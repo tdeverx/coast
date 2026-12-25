@@ -5,7 +5,7 @@ export type Beside = {
   /** Another one is about something else, so it comes into focus in place of the one before. */
   id: string;
   title: string;
-  content: Snippet<[here: boolean]>;
+  content: Snippet<[here: boolean, page: { id: string }]>;
   /** The thing itself, for above its options. Only where the side covers the page. */
   preview?: Snippet;
   /** Someone is done with it: they closed the side, or went back. */

@@ -1,7 +1,7 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity, Settings and the way Backstage in its place. Goes in the hub layer. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, type NoteContent, type SidePage } from '../../coastal';
+  import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -20,6 +20,8 @@
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
+  /** What is set up on the page stays in use beside it, where there is room for both. */
+  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived(!!hub.beside && !screen.narrow);
   /** What the bell and the settings button bring, in the place of the rows. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
@@ -31,7 +33,7 @@
     return page && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
   });
   /** Activity and Settings close with their own button, what is deeper has a way back. */
-  const back = $derived(deeper && hub.out);
+  const back = $derived(deeper ? hub.out : hub.return);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
@@ -41,7 +43,7 @@
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : beside} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

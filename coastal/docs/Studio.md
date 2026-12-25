@@ -14,10 +14,10 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `art` | `string` |  | A picture behind it. |
 | `pattern` | `Pattern` |  | In place of a picture: marks on a colour, so it shows how glass bends and blurs. |
 | `full` | `boolean` | `false` | As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. |
-| `fill` | `boolean` | `false` | The thing has no size of its own and takes all of it, under the side too, like a canvas. |
+| `fill` | `boolean` | `false` | The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. |
 | `wide` | `boolean` | `false` | The thing is a line, and gets the width of one. |
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
-| `options` | `Snippet` |  | What it can be set to: `Cells`, in groups. |
+| `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |
 | `words` | `Snippet` |  | What there is to say about it, along the foot. |
 | `children` | `Snippet<[small: boolean]>` | required | The thing itself. Hears whether it stands above its options. |
 
@@ -44,5 +44,5 @@ For anything someone sets up while they look at it: a card and what stands on it
 - Options are lines like everywhere else: `Cells` with a `title`, each a `Picker`, or a `Cell` with a `Switch`, a `Slider` or a `Field`. Hand each its `onreset` while it is set to something else. What brings back all of it comes last.
 - With other `options`, or none, only the side changes. `id` says when it is about something else.
 - `full` for a page of its own. Without it, put it in the `hero` of a [Page](Page.md), with sections under it.
-- `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, which keeps what it is about in sight itself.
+- `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself.
 - Glass shows little on black, so give it a picture (`art`) or a `pattern`.

@@ -1,5 +1,6 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
 import type { NoteContent } from '../../coastal';
+import type { Beside } from '../../coastal/studio';
 import { History } from '../activity/history.svelte';
 import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
@@ -22,6 +23,9 @@ export class Hub {
   place = $state<HubPlace>();
   /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
   at = $state.raw<string[]>([]);
+  #beside = $state.raw<Beside>();
+  /** Where the hub was before that, to go back to. */
+  #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
@@ -68,7 +72,20 @@ export class Hub {
   get status() { return this.settings.status; }
   set status(status) { this.settings.status = status; }
   get open() { return this.#door.open; }
-  set open(open) { this.#door.open = open; if (!open) { this.who = false; this.place = undefined; this.at = []; } }
+  set open(open) { this.#door.open = open; if (open) return; this.who = false; this.place = undefined; this.at = []; const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
+  /** Whatever is on the page puts its options here, and the sidebar opens with them. Another `id` takes their place, and without any the hub is again as it was before. Activity and Settings still come over it. */
+  get beside() { return this.#beside; }
+  set beside(beside) {
+    const before = this.#beside;
+    this.#beside = beside;
+    if (beside) {
+      if (before?.id === beside.id) return;
+      if (!before) this.#was = { open: this.open, place: this.place, at: this.at };
+      this.open = true; this.who = false; this.home();
+    } else if (before && !this.place) {
+      if (this.#was?.open) { this.place = this.#was.place; this.at = this.#was.at; } else this.open = false;
+    }
+  }
   flip = () => { this.open = !this.open; };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
@@ -82,7 +99,9 @@ export class Hub {
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
+  /** From what is beside the page back to where the hub was. */
+  readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.open = false; };
+  out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
   stop() { this.history.stop(); }
 }

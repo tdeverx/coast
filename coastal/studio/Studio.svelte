@@ -30,14 +30,14 @@
     pattern?: Pattern;
     /** As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. */
     full?: boolean;
-    /** The thing has no size of its own and takes all of it, under the side too, like a canvas. */
+    /** The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. */
     fill?: boolean;
     /** The thing is a line, and gets the width of one. */
     wide?: boolean;
     /** This many px wide instead, or as wide as there is room. */
     width?: number;
-    /** What it can be set to: `Cells`, in groups. */
-    options?: Snippet;
+    /** What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. */
+    options?: Snippet<[id: string]>;
     /** What there is to say about it, along the foot. */
     words?: Snippet;
     /** The thing itself. Hears whether it stands above its options. */
@@ -45,33 +45,36 @@
   } = $props();
   const { share, follow } = useMotion();
   /** Then the side goes over the page. The thing is only ever in one place, since glass costs for as long as it is there. */
-  const narrow = $derived(screen.narrow), away = $derived(narrow && open && !!options && !fill);
+  const narrow = $derived(screen.narrow), away = $derived(narrow && open && !!options);
+  let last = $state.raw(untrack(() => options));
+  $effect(() => { if (options) last = options; });
   $effect(() => {
-    const beside = options && { id, title, content, preview: narrow && !fill ? preview : undefined, gone: onclose };
+    const beside = options && { id, title, content, preview: narrow ? preview : undefined, gone: onclose };
     untrack(() => onbeside(beside));
   });
   $effect(() => () => untrack(() => onbeside(undefined)));
   const painted: Attachment<HTMLCanvasElement> = (node) => { const now = pattern; if (now) return resized(() => paint(node, now), node); };
 </script>
 
-{#snippet content(_: boolean)}{@render options?.()}{/snippet}
+{#snippet content(_: boolean, { id }: { id: string })}{@render (options ?? last)?.(id)}{/snippet}
 {#snippet behind()}
   {#if pattern && !art}<canvas aria-hidden="true" {@attach painted}></canvas>{/if}
   <Swap id={art} what={art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small)}</div>{/snippet}
-{#snippet preview()}<div class="preview" data-corner>{@render behind()}<div class="middle">{@render thing(true)}</div></div>{/snippet}
+{#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle">{@render thing(true)}</div>{/if}</div>{/snippet}
 
 <section class:full aria-label={title} {@attach share('--beside', () => open && !narrow)}>
   <div class="behind">{@render behind()}{#if !full}<Shade edge="bottom" solid />{/if}</div>
-  {#if fill}<div class="fill">{@render children(false)}</div>
+  {#if fill}<div class="fill">{#if !away}{@render children(false)}{/if}</div>
   {:else}<div class="on"><div class="middle">{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}</div>{/if}
 </section>
 
 <style>
   section { --beside: 0; --high: var(--size-hero); position: relative; min-height: var(--high); pointer-events: auto; }
   .full { --high: 100svh; }
-  .behind, .fill { position: absolute; inset: 0; overflow: hidden; }
+  .behind, .all { position: absolute; inset: 0; overflow: hidden; }
+  .fill { position: relative; min-height: var(--high); box-sizing: border-box; padding-block: var(--reach-blur); }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* Clear of the bar along the top, and of the side for as much of that as is there. */
   .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }
