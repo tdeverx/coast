@@ -12,7 +12,6 @@
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import type { Held } from './hands.svelte';
-  import { pointed } from '../materials/pointed';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
 
@@ -30,14 +29,15 @@
   const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song');
   const line = $derived(host ? `${host} has the controls` : playing.line ?? playing.chapters?.findLast((one) => one.at <= playing.at)?.title);
   const left = $derived(clock(playing.length - playing.at));
-  // A hand has to move there: the row grows out under a pointer that only wanted the times.
-  let near = $state(false);
-  const pointing: Attachment<HTMLElement> = (node) => {
-    const stop = new AbortController(), away = pointed(node, (is) => { if (!is) near = false; });
-    node.addEventListener('pointermove', ({ pointerType }) => { near = pointerType !== 'touch'; }, { signal: stop.signal });
-    return () => { away(); stop.abort(); };
+  // The button for the sound is pressed: it has grown into what its line stands in. A press anywhere else or Escape makes it a button again.
+  let loud = $state(false);
+  const around: Attachment<HTMLElement> = (node) => {
+    const stop = new AbortController(), { signal } = stop;
+    window.addEventListener('pointerdown', ({ target }) => { if (!node.contains(target as Node)) loud = false; }, { signal, capture: true });
+    node.addEventListener('focusout', ({ relatedTarget }) => { if (relatedTarget && !node.contains(relatedTarget as Node)) loud = false; }, { signal });
+    node.addEventListener('keydown', (event) => { if (event.key !== 'Escape' || !loud) return; event.preventDefault(); event.stopPropagation(); loud = false; }, { signal });
+    return () => stop.abort();
   };
-  const loud = $derived(near || hands.keys);
   const go = (by: number) => player.onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   /** A page that closes gives the keyboard back to its button. */
   function turn(id: string, { currentTarget }: MouseEvent) { const button = currentTarget as HTMLElement; hands.page = hands.page === id ? undefined : id; void tick().then(() => button.isConnected && button.matches(':focus-visible') && button.focus()); }
@@ -65,9 +65,9 @@
     {#if screen.narrow}<span class="line"></span>{:else}{@render where()}{/if}
     <div class="some">
       {#each pages as { id, icon, label } (id)}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/each}
-      {#if player.volume !== undefined}<div class="volume" {@attach pointing}>
-        <div class="loud" inert={!loud} {@attach share('--loud', () => loud, 'carry')} {@attach focus(() => loud, 'carry')}><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div>
-        <Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={player.onmute} />
+      {#if player.volume !== undefined}<div class="volume" {@attach around} {@attach share('--loud', () => loud, 'push')}>
+        <div class="loud" inert={!loud} {@attach focus(() => loud, 'push')}><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div>
+        <Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={!loud ? 'Volume' : player.muted ? 'Sound on' : 'Mute'} open={loud} onclick={() => { if (loud) player.onmute?.(); else loud = true; }} />
       </div>{/if}
       {#if hands.full !== undefined && !(screen.phone && social && pages.length > 1)}<Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} />{/if}
       {#if !(screen.phone && social)}<Button bare material="none" icon="exit" label={host ? 'Leave' : 'Stop'} onclick={player.onstop} />{/if}
@@ -92,10 +92,14 @@
   /* As high as the pill, so the line is easy to hit. */
   .row .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
   .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block-start: var(--space-nest); }
-  .lead { display: flex; align-items: end; gap: var(--space-nest); }
+  /* What is left of it goes out of sight where its name would have too little room. */
+  .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
   .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .names { flex: 1; min-width: 0; }
+  .names { flex: 1 1 calc(2 * var(--size-control)); min-width: 0; }
   /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
   .name > :global(:last-child:not(:first-child)) { flex: 1 1 calc(2 * var(--size-control)); }
-  .loud { --loud: 0; width: calc(max(0, var(--loud)) * 2 * var(--size-control)); opacity: 0; visibility: hidden; }
+  /* The button's own circle, that grows to hold the line too. */
+  .volume { --loud: 0; position: relative; }
+  .volume::before { content: ''; position: absolute; inset: 0; border-radius: var(--radius-round); background: color-mix(in srgb, var(--fill-quiet) calc(100% * var(--loud)), transparent); }
+  .loud { width: calc(max(0, var(--loud)) * 2.5 * var(--size-control)); padding-inline-start: calc(max(0, var(--loud)) * var(--space-gap)); opacity: 0; visibility: hidden; }
 </style>
