@@ -40,17 +40,20 @@
   }
 </script>
 
-<span class="stars" role="slider" tabindex={off ? -1 : 0} aria-label={label} aria-labelledby={label ? undefined : line?.id} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value} aria-valuetext={value ? `${value} of ${of} stars` : 'Not rated'} aria-disabled={off || undefined}
+<span class="stars" class:alone={line?.alone} role="slider" tabindex={off ? -1 : 0} aria-label={label} aria-labelledby={label ? undefined : line?.id} aria-valuemin={0} aria-valuemax={of} aria-valuenow={value} aria-valuetext={value ? `${value} of ${of} stars` : 'Not rated'} aria-disabled={off || undefined}
   data-ink={inkOf(answer.steps, off)} bind:this={element} {@attach answer.watch} onclick={press} onkeydown={key} onpointermove={(event) => { over = off || event.pointerType === 'touch' ? undefined : under(event); }} onpointerleave={() => (over = undefined)}>
   {#each { length: of } as _, i (i)}<span class="star"><Icon name="star" /><span class="fill" data-full={shown >= i + 1 ? 'whole' : shown > i ? 'half' : undefined}><Icon name="star" on /></span></span>{/each}
 </span>
 {#if name}<input type="hidden" {name} {value} disabled={off} />{/if}
 
 <style>
-  .stars { display: flex; gap: var(--space-tight); border-radius: var(--radius-round); cursor: pointer; touch-action: manipulation; pointer-events: auto; }
+  .stars { --above: var(--space-nest); display: flex; border-radius: var(--radius-round); cursor: pointer; touch-action: manipulation; pointer-events: auto; }
+  .stars:not(.alone) { gap: var(--space-tight); }
+  /* With the line to itself each star has the same share of it, a whole control high. */
+  .stars.alone { --above: calc((var(--size-control) - var(--size-icon)) / 2); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; width: 100%; }
   .stars[aria-disabled] { cursor: default; }
-  .star { position: relative; padding-block: var(--space-nest); }
-  .fill { position: absolute; inset: var(--space-nest) 0; width: 0; overflow: hidden; }
+  .star { position: relative; padding-block: var(--above); }
+  .fill { position: absolute; inset: var(--above) 0; width: 0; overflow: hidden; }
   .fill[data-full='half'] { width: calc(var(--size-icon) / 2); }
   .fill[data-full='whole'] { width: var(--size-icon); }
 </style>

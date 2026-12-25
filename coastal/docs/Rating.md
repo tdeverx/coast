@@ -24,3 +24,5 @@ Stars, by halves. Press the same again to take it back. Stands in a `Cell`, whic
 ```
 
 Half stars. Pressing the same again takes it back. The arrow keys go by halves, a digit sets that many, Delete clears.
+
+In a `Cell` with `only` the stars run over the whole line, each with the same share of it, and the whole share can be pressed.
