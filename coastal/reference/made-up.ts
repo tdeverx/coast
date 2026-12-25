@@ -21,6 +21,7 @@ const none = () => {};
 export const notes = {
   invite: { id: 'invite', title: 'June saved you a seat', line: 'Night Ferry, with Sol', faces: faces(june, sol), art: ferry.wide, left: 252, actions: [{ text: 'Join', tone: 'success', run: none }] },
   party: { id: 'party', title: 'Kestrel Station', line: 'With June and Sol', faces: faces(june, sol), art: kestrel.wide, big: true, actions: [{ text: 'Leave', tone: 'danger', run: none }] },
+  now: { id: 'now', title: 'Night Ferry', line: 'With June and Sol', faces: faces(morgan, june, sol), art: ferry.wide, big: 'tall', actions: [{ text: 'See more', run: none }, { text: 'Leave', icon: 'logout', tone: 'danger', run: none }], open: none },
   asked: { id: 'asked', title: 'Rowan asked for a film', line: 'The Amber Route', faces: faces(rowan), art: amber.wide, actions: [{ text: 'Approve', icon: 'check', tone: 'success', run: none }, { text: 'Turn down', icon: 'close', tone: 'danger', run: none }] },
   friend: { id: 'friend', title: 'Rowan', line: 'Saltglass', faces: [{ name: rowan.name, art: rowan.face, status: { label: 'Online', tone: 'success' } }], art: saltglass.wide, sign: 'film', open: none },
   coming: { id: 'coming', title: 'Winterkeep is coming', line: 'Downloading', art: winter.wide, done: 0.6 },

@@ -13,7 +13,7 @@ import { people } from './people';
 
 class Door { open = $state(false); }
 /** Backstage has an activity of its own. */
-export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends';
+export type HubPlace = 'settings' | 'activity' | 'backstage' | 'friends' | 'party';
 
 export class Hub {
   who = $state(false);
@@ -23,7 +23,7 @@ export class Hub {
   running = new Running();
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
-  /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
+  /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is, with a party its film. */
   at = $state.raw<string[]>([]);
   /** Set by a page that can show a kind of card while it is set up. Without it only its options are shown. */
   makes?: (kind: Kind) => void;
@@ -71,9 +71,13 @@ export class Hub {
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
   #door: { open: boolean };
+  /** Opens the page of a title. Without it a title is only shown. */
+  shows?: (id: string) => void;
+  /** Hears what you feel about what is on, for whoever shows it over the film. */
+  feels?: (sign: string) => void;
 
   /** `door` is whatever already knows whether it is open. `settings` are shared with the search. */
-  constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.#door = door; }
+  constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.#door = door; this.going.see = this.party; this.going.ongone = (film) => { if (this.place === 'party' && this.at[0] === film) this.home(); }; }
   get me() { return this.#me; }
   set me(me) {
     if (me === this.#me) return;
@@ -113,11 +117,13 @@ export class Hub {
   into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** The page of a friend, or without an id the one with everyone. */
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
+  /** The page of the party for a film. */
+  party = (film: string) => { this.open = true; this.who = false; this.place = 'party'; this.at = [film]; };
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
   /** From what is beside the page back to where the hub was. */
   readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
+  out = () => { if (this.at.length && this.place !== 'party' && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
   stop() { this.history.stop(); }
 }

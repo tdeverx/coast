@@ -5,12 +5,15 @@ import type { Running } from '../settings/running.svelte';
 import { capped, requests, unwatched } from '../settings/server/waits';
 
 const pictures = { ...import.meta.glob('../notes/faces/*.svg', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../hub/faces/*.svg', { eager: true, query: '?url', import: 'default' }) } as Record<string, string>;
-const face = (name: string): Face => ({ name, art: Object.entries(pictures).find(([path]) => path.endsWith(`/${name.toLowerCase()}.svg`))?.[1] });
+export const face = (name: string): Face => ({ name, art: Object.entries(pictures).find(([path]) => path.endsWith(`/${name.toLowerCase()}.svg`))?.[1] });
 const film = (id: string) => from(0).find((title) => title.id === id)!;
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 
-type Party = { id: string; film: string; with: string[]; how: 'asked' | 'sent' | 'planned' | 'in' | 'joined'; when?: string; before?: 'asked'; paused?: boolean };
+export type Party = { id: string; film: string; with: string[]; how: 'asked' | 'sent' | 'planned' | 'in' | 'joined'; when?: string; before?: 'asked'; paused?: boolean };
 type Mine = { film: string; state: 'Ready to watch' | 'Waiting for an answer' | 'On its way' };
+
+/** What is on the page of a party. */
+export type Page = { party: Party; name: string; art: string; /** Everyone in it, or going, and you among them once you are. */ people: string[]; you?: string; host?: string; inside: boolean };
 
 /** You are in it. */
 const on = ({ how }: Party) => how === 'in' || how === 'joined';
@@ -25,12 +28,21 @@ export class Going {
   /** All requests are in sight. In Coast the row for the rest will lead to the page of requests, here it shows them. */
   all = $state(false);
 
+  /** What each feels right now, by name, for as long as a party lasts. */
+  felt = $state.raw<Record<string, string>>({});
+  /** The last one that ended, still known for its page as that leaves. */
+  #gone = $state.raw<Party>();
+  /** Opens the page of the party for a film. */
+  see?: (film: string) => void;
+  /** A party is over, or you can’t go after all. */
+  ongone?: (film: string) => void;
+
   /** `onin` hears which film you are in a party for, so that an invite to it elsewhere is answered too. */
   constructor(readonly running: Running, private onin: (film: string) => void = () => {}) {}
 
   /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. */
   pinned(role: 'owner' | 'admin' | 'member', news: number, backstage: () => void): NoteContent[] {
-    return [...this.parties.map((party) => this.#party(party)), ...(role === 'member' ? [] : [this.#server(backstage, news)])];
+    return [...this.parties.map((party) => this.#row(party)), ...(role === 'member' ? [] : [this.#server(backstage, news)])];
   }
   /** The owner answers requests, everyone else sees what became of their own, what Coast asks about them, and the way to the rest. */
   notes(role: 'owner' | 'admin' | 'member', mine: () => void): NoteContent[] {
@@ -47,13 +59,42 @@ export class Going {
     if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', tone: 'danger', run: () => this.#drop(party) });
     return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), big: inside, actions };
   }
+  get #you() { return this.running.people.me.name; }
+  /** Everyone who is there, or going. You are, once you said yes, and stand at the front. */
+  #all = (party: Party) => [...(on(party) || party.how === 'planned' ? [this.#you] : []), ...party.with];
+  readonly #leaving = $derived.by(() => (party: Party): NoteAction => (party.how === 'planned' ? { text: 'Can’t go', tone: 'danger', run: () => { this.#leave(party); this.ongone?.(party.film); } } : { text: 'Leave', icon: 'logout', tone: 'danger', run: () => this.#leave(party) }));
+  /** Its row in the hub: small for an invite, two rows high once you are going, three while you are in it. It opens the page of the party. */
+  #row(party: Party): NoteContent {
+    const said = this.#party(party), open = this.see && (() => this.see!(party.film));
+    if (!said.big) return { ...said, open };
+    const more: NoteAction[] = on(party) && open ? [{ text: 'See more', run: open }] : [];
+    return { ...said, faces: this.#all(party).map(face), big: on(party) ? 'tall' : true, actions: [...more, this.#leaving(party)], open };
+  }
+  /** The page of the party for a film, and once it is over what that last was. */
+  page = (id: string): Page | undefined => {
+    const party = this.parties.find((one) => one.film === id) ?? (this.#gone?.film === id ? this.#gone : undefined);
+    if (!party) return;
+    const { name, wide } = film(id), people = this.#all(party);
+    return { party, name, art: wide, people, you: people.includes(this.#you) ? this.#you : undefined, host: party.how === 'asked' || party.before ? party.with[0] : this.#you, inside: on(party) };
+  };
+  /** The same thing in one slim line, for that page: what is on and the one thing left to do about it. */
+  line = ({ party }: Page): NoteContent => { const said = this.#party(party); return { ...said, faces: undefined, big: undefined, actions: party.how === 'asked' ? said.actions : party.how === 'sent' ? [{ text: 'Take back', tone: 'danger', run: () => this.#drop(party) }] : [party.how === 'planned' ? this.#leaving(party) : { ...this.#leaving(party), icon: undefined }] }; };
+  /** Which note it is in the list, and who stands on that. */
+  rowOf = (id: string) => { const party = this.parties.find((one) => one.film === id); return party && { from: `party-${party.id}`, faces: this.#row(party).faces }; };
+  /** Everyone in it sees what you feel, and someone feels the same. */
+  react = (sign: string) => {
+    const { inside } = this, you = this.#you;
+    if (!inside) return;
+    this.felt = { ...this.felt, [you]: sign };
+    setTimeout(() => { if (this.inside?.id === inside.id) this.felt = { ...this.felt, [inside.with[0]!]: sign }; }, arrives / 4);
+  };
   #swap(party: Party) { this.parties = this.parties.map((one) => (one.id === party.id ? party : one)); }
   /** One for later only takes the yes. */
   #join(party: Party) { if (party.when) this.#swap({ ...party, how: 'planned', before: 'asked' }); else this.#arrive({ ...party, how: 'in', before: 'asked' }); }
   /** Says yes to an invite, wherever it was answered. */
   accept = (film: string, names: string[]) => { if (this.inside?.film !== film) this.#join(this.parties.find((one) => one.film === film) ?? { id: `new-${this.#next++}`, film, with: names, how: 'asked' }); };
-  #leave(party: Party) { if (party.before) this.#swap({ ...party, how: party.before, before: undefined }); else this.#drop(party); }
-  #drop(party: Party) { this.parties = this.parties.filter(({ id }) => id !== party.id); }
+  #leave(party: Party) { this.felt = {}; if (party.before) this.#swap({ ...party, how: party.before, before: undefined }); else this.#drop(party); }
+  #drop(party: Party) { this.#gone = party; this.parties = this.parties.filter(({ id }) => id !== party.id); this.ongone?.(party.film); }
 
   #own({ film: id, state }: Mine): NoteContent {
     const { name, wide } = film(id), done = () => { this.mine = this.mine.filter((one) => one.film !== id); };
@@ -66,7 +107,7 @@ export class Going {
   }
 
   /** What is on between you and a friend, as the row that says so. */
-  about = (name: string) => { const party = this.parties.find((one) => one.with.includes(name)); return party && this.#party(party); };
+  about = (name: string) => { const party = this.parties.find((one) => one.with.includes(name)); return party && this.#row(party); };
   /** The party you are in. */
   readonly inside = $derived(this.parties.find(on));
   /** Who is in it with you. */

@@ -115,6 +115,7 @@
   let stands = $state(0), said = $state<NoteContent>();
   /** The chat is there for as long as you are in a party. */
   const chat = new Talk(() => hub.going.friends), party = $derived(hub.settings.now.parties ? hub.going.inside?.id : undefined);
+  hub.shows = open; hub.feels = (sign) => chat.react(sign);
   let writes = $state(false);
   /** Between a film on the whole screen and the pill, which holds its controls. */
   const hands = new Hands();

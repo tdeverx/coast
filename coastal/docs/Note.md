@@ -10,7 +10,7 @@ One thing the app tells you: who or what it is about, what happened, and what yo
 | `loud` | `boolean` | `false` | Says it in the size of a title, for when it is the only thing being said. |
 | `more` | `number` | `0` | How many wait behind it. |
 | `short` | `boolean` | `false` | Keeps the title and the line under it to one line each, for rows that are all as high. |
-| `big` | `boolean` | `false` | On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. |
+| `big` | `boolean \| 'tall'` | `false` | On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. `tall` leaves more of the picture between the two. |
 | `turned` | `boolean` | `false` | The other way round, behind a picture that stands there already: it leaves room for that at its end, and the words run up to it. |
 
 <!-- /options -->

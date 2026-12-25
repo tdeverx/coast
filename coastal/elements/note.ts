@@ -26,12 +26,12 @@ export type NoteContent = {
   line?: string;
   /** It is on its way: empty shapes stand where its words will. Its title is what a screen reader says meanwhile. Hand over the real one with the same `id`. */
   loading?: boolean;
-  /** Who it is about. They stand in front, the first three of them. */
+  /** Who it is about. They stand in front, the first three of them, or six when it is `big`. */
   faces?: Face[];
   /** What it is about. It stands in front when there is nobody to show. */
   art?: string;
-  /** Part of what someone is doing now or said yes to: in `Rows` it is two rows high, with its picture in full. `false` for one that may become it, so that it grows into it. */
-  big?: boolean;
+  /** Part of what someone is doing now or said yes to: in `Rows` it is two rows high, with its picture in full and up to six faces in a line. `tall` is three rows high, for what they are in right now. `false` for one that may become it, so that it grows into it. */
+  big?: boolean | 'tall';
   /** For when there is neither. */
   icon?: IconName;
   /** How it went, as the colour of the icon. Say it in the words too. */

@@ -68,3 +68,9 @@ Each page scrolls by itself and is made anew when it opens, so what is in it can
 What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in.
 
 With a [Rail](Rail.md) it is never quite gone: a slim strip of what is in it stays while it is closed.
+
+A page can be about something with a picture, like a party and its film. `art` puts that in the corner behind it, see [Scene](Scene.md). `faces` are the people it is about. With `from`, the `id` of the note in [Rows](Rows.md) that was pressed, the picture and the faces go over from that row to the page and back again: the faces to wherever the page shows them, like in a [Crowd](Crowd.md). Without it they come up where they are.
+
+```svelte
+<Side page={{ id: 'party', title: 'Party', art: film.wide, faces, from: note.id, content }} back={close} …>…</Side>
+```

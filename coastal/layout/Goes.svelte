@@ -6,7 +6,7 @@
   import type { ComponentProps } from 'svelte';
   import Avatar from '../elements/Avatar.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  let { face, out, from, to, onback }: {
+  let { face, out, from, to, hides = false, onback }: {
     /** Whose it is, as it looks in both places. */
     face: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status'>;
     /** It belongs over there now. */
@@ -14,11 +14,13 @@
     /** The two places. They are asked with every step, since either may move meanwhile. */
     from: () => HTMLElement | null | undefined;
     to: () => HTMLElement | null | undefined;
+    /** Hides the one it comes from as well, for as long as this is there. */
+    hides?: boolean;
     /** It is back where it came from. */
     onback: () => void;
   } = $props();
   const { share } = useMotion();
-  let node = $state<HTMLElement>(), at = $state(0), set = $state(false), there: HTMLElement | null | undefined;
+  let node = $state<HTMLElement>(), at = $state(0), set = $state(false), there: HTMLElement | null | undefined, home: HTMLElement | null | undefined;
   /** Where the two were last, for one that is gone before this has arrived. */
   let ends: [DOMRect?, DOMRect?] = [];
   // It starts where it was, and only then sets off.
@@ -32,14 +34,16 @@
     if (now !== there) show(there, true);
     there = now;
     show(now, here === 1);
-    ends = [spot(from(), ends[0]), spot(now, ends[1])];
+    const start = from();
+    if (hides) { if (start !== home) show(home, true); show((home = start), false); }
+    ends = [spot(start, ends[0]), spot(now, ends[1])];
     const [a, b] = ends, base = node.offsetParent?.getBoundingClientRect();
     if (!a || !b || !base) return;
     const way = (a: number, b: number) => a + (b - a) * here;
     node.style.width = node.style.height = `${way(a.width, b.width).toFixed(2)}px`;
     node.style.translate = `${(way(a.x, b.x) - base.x).toFixed(2)}px ${(way(a.y, b.y) - base.y).toFixed(2)}px`;
   });
-  $effect(() => () => show(there, true));
+  $effect(() => () => { show(there, true); show(home, true); });
 </script>
 
 <span class="goes" class:there={at === 1} aria-hidden="true" data-lg-ignore bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: (share) => { at = share; }, gone: () => { if (set) onback(); } })}><Avatar {...face} size="fill" /></span>
