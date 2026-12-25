@@ -1,4 +1,4 @@
-// Who lives in your home, as Coast keeps it. Each change is saved by itself, one after the other, and shows at once.
+// Who lives in your home, or in the one an admin looks at, as Coast keeps it. Each change is saved by itself, one after the other, and shows at once.
 import { deserialize } from '$app/forms';
 import type { HomeMemberProof, OwnProfile, Profile, ProfileLibrary } from '#lib/auth/home-profile.js';
 import { api, ApiError, coastConnectionMessage, message, refreshRouteDependencies } from '#lib/ui/client.js';
@@ -18,8 +18,11 @@ async function send(command: string, fields: Record<string, string> = {}): Promi
   throw new ApiError(typeof said === 'string' ? said : 'Something went wrong. Please try again.', 'status' in result && result.status ? result.status : 500);
 }
 
-class Homes {
+export class Homes {
   #who = '';
+  /** `owner`: someone else's home, which an admin looks at. */
+  constructor(readonly owner?: string) {}
+  #send = (command: string, fields?: Record<string, string>) => send(command, { ...fields, ...(this.owner && { adminOwner: this.owner }) });
   #known = $state.raw<Living>({ profiles: [], own: [], scope: null });
   /** What is on its way, laid over what Coast said last. */
   #going = $state.raw<{ id: string; change: Change }[]>([]);
@@ -38,6 +41,7 @@ class Homes {
 
   #take(next: Partial<Living>) {
     this.#known = { ...this.#known, ...next };
+    if (this.owner) return;
     names.clear();
     for (const { id, name } of this.#known.profiles) names.set(id, name);
     for (const { id, home } of this.#known.own) names.set(id, `${home}’s home`);
@@ -47,7 +51,7 @@ class Homes {
     if (who !== this.#who) { this.#who = who; this.ready = false; this.libraries = undefined; this.#take({ profiles: [], own: [], scope: null }); }
     const turn = ++this.#turn;
     this.busy = true;
-    try { const now = await api<Living>('home-profiles', undefined, 'GET'); if (turn === this.#turn) { this.#take(now); this.ready = true; this.failed = ''; } }
+    try { const now = await api<Living>(`home-profiles${this.owner ? `?${new URLSearchParams({ owner: this.owner })}` : ''}`, undefined, 'GET'); if (turn === this.#turn) { this.#take(now); this.ready = true; this.failed = ''; } }
     catch (cause) { if (turn === this.#turn) this.failed = message(cause); }
     finally { if (turn === this.#turn) this.busy = false; }
   };
@@ -60,13 +64,13 @@ class Homes {
     if (this.looking) return;
     const who = this.#who;
     this.looking = true; this.silent = '';
-    try { const { libraries } = await send('libraries'); if (who === this.#who) this.libraries = libraries ?? []; } catch (cause) { this.silent = message(cause); } finally { this.looking = false; }
+    try { const { libraries } = await this.#send('libraries'); if (who === this.#who) this.libraries = libraries ?? []; } catch (cause) { this.silent = message(cause); } finally { this.looking = false; }
   };
 
   /** One after the other. An answer Coast gave is newer than any reading that was still on its way. */
   #next<T>(run: () => Promise<T>): Promise<T> { const now = this.#last.then(run); this.#last = now.catch(() => {}); return now; }
   async #does(command: string, fields?: Record<string, string>) {
-    const answer = await send(command, fields);
+    const answer = await this.#send(command, fields);
     this.#turn += 1; this.busy = false;
     this.#take({ ...(answer.profiles && { profiles: answer.profiles }), ...(answer.own && { own: answer.own }) });
     return answer;
@@ -96,7 +100,7 @@ class Homes {
 
   /** Hands back who it became. These two throw, so the form that asked can say it. */
   add = async (name: string, pin: string) => (await this.#next(() => this.#does('save', { profile: JSON.stringify(fresh(name, pin)) }))).profile!.id;
-  verify = async (username: string, password: string) => (await send('verify', { username, password })).member!;
+  verify = async (username: string, password: string) => (await this.#send('verify', { username, password })).member!;
   link = (proof: string, pin: string) => this.#next(() => this.#does('link', { proof, ...(pin && { pin }) }));
 
   /** Something done to someone once, that only one of can go on. */
@@ -122,7 +126,7 @@ class Homes {
 export const homes = new Homes();
 
 /** What Jellyfin holds one profile to, as any page of settings takes it. */
-export function insideOf(id: () => string): Sets {
+export function insideOf(homes: Homes, id: () => string): Sets {
   const one = () => homes.one(id())!;
   return {
     value: (setting) => read(setting, one()),

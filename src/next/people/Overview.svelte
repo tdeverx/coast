@@ -3,7 +3,7 @@
   import { Button, Cell, Cells, Dialog, Picker, Rows, Section, Stack, type NoteContent } from 'coastal';
   import type { Snippet } from 'svelte';
   import { rightOf, says, type RightValue } from '#lib/auth/rights.js';
-  import { didWords, endOf, labelOf, lengths, nameOf, people as many, reachCount, roleOf, runners, seen, told, type Ask } from './access';
+  import { didWords, endOf, labelOf, lengths, nameOf, people as many, reachCount, roleOf, runners, seen, told, type Ask, type Wish } from './access';
   import type { People } from './roster.svelte';
   import RightLine from './RightLine.svelte';
   let { people, end, children, onpath }: { people: People; end?: Snippet; children?: Snippet; onpath: (path: string[]) => void } = $props();
@@ -20,14 +20,27 @@
     return [{ id: one.id, title: what, line: [nameOf(who), one.why].filter(Boolean).join(', '), faces: [{ name: nameOf(who), art: who.avatar ?? undefined }], open: may ? () => look(one) : undefined,
       actions: may ? [{ text: `Yes, ${what}`, icon: 'check', tone: 'success', run: () => void people.settle(one, { value: one.value, until: null }) }, { text: `No, ${what}`, icon: 'close', tone: 'danger', run: () => void people.settle(one) }] : undefined }];
   }));
+  // An invite to give away. Whoever comes with it needs a group to come into.
+  let wanted = $state.raw<Wish>(), inviting = $state(false), group = $state('');
+  const consider = (one: Wish) => { wanted = one; group = people.group(people.one(one.userId)?.groupId)?.id ?? people.groups[0]?.id ?? ''; inviting = true; };
+  const answer = (yes: boolean) => { if (yes && !group) return; inviting = false; if (wanted) void people.grant(wanted, yes ? group : undefined); };
+  const wisher = $derived(wanted && people.one(wanted.userId));
+  const wishes = $derived(people.wishes.flatMap((one): NoteContent[] => {
+    const who = people.one(one.userId);
+    if (!who) return [];
+    const may = who.mayChange;
+    return [{ id: one.id, title: 'An invite to give away', line: [nameOf(who), one.note].filter(Boolean).join(', '), faces: [{ name: nameOf(who), art: who.avatar ?? undefined }], open: may ? () => consider(one) : undefined,
+      actions: may ? [{ text: 'Yes, and for which group', icon: 'check', tone: 'success', run: () => consider(one) }, { text: 'No invite', icon: 'close', tone: 'danger', run: () => void people.grant(one) }] : undefined }];
+  }));
+  const all = $derived([...asks, ...wishes]);
   const asker = $derived(ask && people.one(ask.userId));
   const changed = $derived(told(people.did).slice(0, 8));
 </script>
 
 <Section title="People" list {end} alone={!!end}>
   <Stack gap="nest">
-    <Rows label="What people ask for" notes={asks} />
-    {#if !asks.length}<Cells label="What people ask for"><Cell icon="check" label="Nobody asks for anything" /></Cells>{/if}
+    <Rows label="What people ask for" notes={all} />
+    {#if !all.length}<Cells label="What people ask for"><Cell icon="check" label="Nobody asks for anything" /></Cells>{/if}
   </Stack>
   <Cells title="Runs the server">
     {#each runners(people.everyone) as one (one.id)}<Cell icon="user" art={one.avatar ?? undefined} label={nameOf(one)} value={roleOf(one)} opens onclick={() => onpath(['person', one.id])} />{/each}
@@ -52,4 +65,9 @@
     <Picker icon="clock" label="For how long" options={lengths} empty="No end" bind:value={() => until, (to) => { until = to as string; }} />
   </Cells>
   {#snippet actions()}<Button label="No" onclick={() => settle(false)} /><Button tinted submit label="Yes" />{/snippet}
+</Dialog>
+
+<Dialog bind:open={inviting} title={wisher ? `An invite for ${nameOf(wisher)}?` : ''} message={[wanted?.note && `“${wanted.note}”`, people.groups.length ? 'They can invite one person.' : 'Make a group first, for whoever they invite.'].filter(Boolean).join(' ')} onsend={() => answer(true)} onclose={() => (wanted = undefined)}>
+  <Cells material="fill"><Picker icon="friends" label="Comes into" disabled={!people.groups.length} options={people.groups.map(({ id, name }) => ({ value: id, label: name }))} empty="No group yet" bind:value={() => group, (to) => { group = to as string; }} /></Cells>
+  {#snippet actions()}<Button label="No" onclick={() => answer(false)} /><Button tinted submit label="Yes" disabled={!group} />{/snippet}
 </Dialog>

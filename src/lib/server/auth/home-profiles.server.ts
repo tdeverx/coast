@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { primaryProfile, profileArtwork, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
-import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireUser, verifyPassword, type SessionUser } from './index';
+import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireChangeOf, requireUser, verifyPassword, type SessionUser } from './index';
 import { getSql } from '../db';
 import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
 import { decryptCredential, encryptCredential } from '../security/credentials';
@@ -223,6 +223,8 @@ async function managedOwner(actor:SessionUser,adminOwner?:string) {
   requireAdmin(actor, 'people');
   const [owner] = await getSql()`SELECT * FROM users WHERE id=${checked(uuid,adminOwner)} AND NOT disabled`;
   if (!owner) throw new AppError(404,'Household owner not found.');
+  // A home belongs to the account of whoever looks after it, so it follows who may change that account.
+  if (owner.id !== actor.id) await requireChangeOf(actor,owner);
   return publicUser(owner);
 }
 

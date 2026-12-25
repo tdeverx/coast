@@ -387,8 +387,9 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
         role: v.picklist(['admin', 'user']),
         disabled: v.boolean(),
         allowPlaybackSharing: v.boolean(),
-        personalBitrateMbps: v.pipe(v.number(),v.minValue(1),v.maxValue(1000)),
-        sharedBitrateMbps: v.pipe(v.number(),v.minValue(1),v.maxValue(1000)),
+        // Null takes the limit away again, which leaves it to the server.
+        personalBitrateMbps: v.nullable(v.pipe(v.number(),v.minValue(1),v.maxValue(1000))),
+        sharedBitrateMbps: v.nullable(v.pipe(v.number(),v.minValue(1),v.maxValue(1000))),
         password: passwordSchema,
       })
     ),
@@ -417,6 +418,8 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     // Your own email is yours to change; everything else about an account follows who may change whom.
     if (admin.id !== userId) await requireChangeOf(admin, target);
     else if (target.owner && (patch.role === 'user' || patch.disabled)) throw new AppError(409, 'This is the server’s owner. Hand the server over first.', 'coast_owner_required');
+    else if (!target.owner && [patch.allowPlaybackSharing, patch.personalBitrateMbps, patch.sharedBitrateMbps].some((limit) => limit !== undefined))
+      throw new AppError(403, 'Only the owner changes an admin.', 'coast_owner_required');
     if (patch.role === 'admin' && target.role !== 'admin') await requireMakesAdmins(admin);
     const role = patch.role ?? target.role;
     const disabled = patch.disabled ?? target.disabled;
@@ -427,7 +430,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     }
     const [row] =
       await transaction`UPDATE users SET email = ${patch.email === undefined ? target.email : patch.email || null}, role = ${role}, disabled = ${disabled}, settings = ${{...target.settings,...(patch.allowPlaybackSharing===undefined?{}:{allowPlaybackSharing:patch.allowPlaybackSharing,
-        featurePermissions:{...target.settings.featurePermissions,sharing:patch.allowPlaybackSharing}}),...(patch.personalBitrateMbps===undefined?{}:{personalBitrateMbps:patch.personalBitrateMbps}),...(patch.sharedBitrateMbps===undefined?{}:{sharedBitrateMbps:patch.sharedBitrateMbps})}}::jsonb, password_hash = ${hash ?? target.password_hash} WHERE id = ${userId} RETURNING *`;
+        featurePermissions:{...target.settings.featurePermissions,sharing:patch.allowPlaybackSharing}}),...(patch.personalBitrateMbps===undefined?{}:{personalBitrateMbps:patch.personalBitrateMbps??undefined}),...(patch.sharedBitrateMbps===undefined?{}:{sharedBitrateMbps:patch.sharedBitrateMbps??undefined})}}::jsonb, password_hash = ${hash ?? target.password_hash} WHERE id = ${userId} RETURNING *`;
     if (role === 'admin' && target.membership_expires_at)
       throw new AppError(409,'Clear membership expiry before granting administrator access.');
     // An admin gets everything, so a group and what was theirs alone no longer say anything about them.

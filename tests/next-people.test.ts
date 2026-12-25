@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { openAreas } from '../src/lib/auth/admin-areas';
 import { inviteDraftSchema } from '../src/lib/auth/invites';
 import { rightOf, rights, type Sheet } from '../src/lib/auth/rights';
-import { about, blank, bodyOf, changesLine, choices, didWords, differs, endOf, held, iconOf, inside, lengths, lines, meant, member, missedWords, picked, reach, reachCount, refuses, runners, said, seen, sheetOf, terms, told, underway, until, valueOf, withAccount, type Did, type Someone } from '../src/next/people/access';
+import { about, blank, bodyOf, changesLine, choices, counted, didWords, differs, endOf, held, iconOf, inside, lengths, lines, meant, member, missedWords, outside, picked, reach, reachCount, refuses, runners, said, seen, sheetOf, terms, told, underway, until, valueOf, withAccount, type Did, type Someone } from '../src/next/people/access';
 
 const now = new Date(2026, 0, 31, 20, 15), server = '11111111-1111-4111-8111-111111111111', library = 'a'.repeat(32);
 const someone = (id: string, more: Partial<Someone> = {}): Someone => ({ id, username: id, name: null, avatar: null, role: 'user', owner: false, groupId: null, disabled: false, expiresAt: null, seenAt: null, managed: false, homeOf: null, exceptions: 0, createdAt: now.toISOString(), mayChange: true, ...more });
@@ -119,4 +119,17 @@ test('what changed, without what was written down twice', () => {
   expect(didWords(did('9', 'account.exception', 0, { right: 'music', value: false, until: endOf('tonight', now) }), {}, now)?.line).toBe('Off, until 31 January');
   expect(didWords(did('7', 'admins.areas', 0, { areas: { server: 'view' }, makes: true }), {}, now)).toEqual({ label: 'What admins get to', line: 'Server: View, Make admins: On' });
   expect(didWords(did('8', 'something.else', 0))).toBeUndefined();
+});
+test('whether Jellyfin keeps someone out, and whether it knows yet', () => {
+  const at = (remoteState: string | null, remoteFailure = false) => outside({ remoteState, remoteFailure });
+  expect([null, '', 'active', 'apply-pending', 'restore-pending'].map((state) => at(state).on)).toEqual([false, false, false, false, false]);
+  expect(['disable-pending', 'disabled-manual', 'disabled-expiry', 'disabled-external'].map((state) => at(state).on)).toEqual([true, true, true, true]);
+  expect([at('disable-pending'), at('restore-pending')].map(({ late, line }) => [late, line])).toEqual([[true, 'On its way to Jellyfin'], [true, 'On its way to Jellyfin']]);
+  expect([at('disable-pending', true), at('failed')].map(({ late, line }) => [late, line])).toEqual([[false, 'Jellyfin didn’t take it'], [false, 'Jellyfin didn’t take it']]);
+  expect(at('disabled-manual').line).toBeUndefined();
+});
+test('a number someone writes is one Coast takes, or nothing at all', () => {
+  expect(['', ' ', '1', '12.5', '1000'].map((text) => counted(text, 1000))).toEqual([null, null, 1, 12.5, 1000]);
+  expect(['0', '-4', '1001', 'fast'].map((text) => counted(text, 1000))).toEqual([undefined, undefined, undefined, undefined]);
+  expect([counted('2.5', 50, true), counted('50', 50, true)]).toEqual([undefined, 50]);
 });

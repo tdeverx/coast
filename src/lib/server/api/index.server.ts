@@ -153,7 +153,7 @@ export const handler: RequestHandler = async (event) => {
       if (method==='POST' && path.length===2) return Response.json(await createInvite(user,await readBody(request)));
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }
-    if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home));
+    if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home,url.searchParams.get('owner')));
     if(path[0]==='member-invites') {
       await requireFeature(uid,'social');
       if(method==='GET'&&path.length===1)return Response.json(await memberInviteOverview(user,url.searchParams));

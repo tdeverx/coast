@@ -12,6 +12,7 @@
   import Overview from './Overview.svelte';
   import { People, type Moving } from './roster.svelte';
   import Person from './Person.svelte';
+  import Profile from '../settings/yours/Profile.svelte';
   let { path, onpath, end, hours, children }: {
     /** What follows `people` in Backstage. */
     path: string[]; onpath: (path: string[]) => void;
@@ -30,7 +31,7 @@
     const [kind, id] = path;
     if (people.stage !== 'ready') return { id: people.stage };
     if (kind === 'everyone' || kind === 'admins') return { id: kind };
-    if (kind === 'person' && id) { const who = people.one(id); return { id: `person ${id}`, who, gone: !who }; }
+    if (kind === 'person' && id) { const who = people.one(id), inside = path[2] === 'home' && path[3] ? path.slice(3) : undefined; return { id: [kind, id, ...(inside ?? [])].join(' '), who, inside, gone: !who }; }
     if (kind === 'group' && id) { const group = people.group(id), making = id === 'new' && people.may.change; return { id: `group ${id}`, group, making, gone: !group && !making }; }
     return { id: 'all' };
   });
@@ -66,6 +67,8 @@
   <Page>
     {#if at.id === 'loading' || at.id === 'closed' || at.id === 'failed'}<Section title="People" list {end} alone={!!end} instead={at.id === 'loading' ? waiting : at.id === 'closed' ? closed : failed}>{''}</Section>
     {:else if at.gone}<Section title="People" list instead={gone}>{''}</Section>
+    {:else if at.who && at.inside}{@const { who, inside } = at}{@const homes = people.home(who.id)}
+      <Section title={homes.one(inside[0]!)?.name ?? 'Profile'} list><Profile path={inside} user={{ id: who.id, settings: {} }} {homes} whose={nameOf(who)} disabled={!who.mayChange} onopen={(id) => onpath(['person', who.id, 'home', ...inside, id])} onback={() => onpath(['person', who.id])} /></Section>
     {:else if at.who}<Person who={at.who} {people} busy={looking} {hours} onmove={look} {onpath} />
     {:else if at.group || at.making}<Group group={at.group} {people} {hours} {onpath} />
     {:else if at.id === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />

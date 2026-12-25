@@ -3,7 +3,8 @@ import type { AdminAreas } from '#lib/auth/admin-areas.js';
 import { rightOf, sameValue, type RightValue, type Sheet } from '#lib/auth/rights.js';
 import { api, ApiError, change, message } from '#lib/ui/client.js';
 import { told } from '../notes/told';
-import { bodyOf, inside, labelOf, meant, missedWords, nameOf, refuses, type Ask, type Change, type Details, type Did, type Everything, type Has, type Library, type Missed, type Server, type Someone } from './access';
+import { Homes } from '../settings/yours/homes.svelte';
+import { bodyOf, inside, labelOf, meant, missedWords, nameOf, refuses, type Ask, type Behind, type Change, type Details, type Did, type Everything, type Has, type Library, type Missed, type Server, type Someone, type Wish } from './access';
 
 const get = <T>(path: string) => api<T>(path, undefined, 'GET');
 type Look = { version: string; changes: Change[] };
@@ -24,6 +25,11 @@ export class People {
   /** People who could not be read. */
   lost = $state.raw<string[]>([]);
   did = $state.raw<Did[]>([]);
+  /** Who asks for an invite to give away. */
+  wishes = $state.raw<Wish[]>([]);
+  #behind = $state.raw<Record<string, Behind>>({});
+  /** The homes that were looked at. Each keeps its own, so a change on its way stays with the home it was for. */
+  #homes = new Map<string, Homes>();
   servers = $state.raw<Server[]>([]);
   #last: Promise<unknown> = Promise.resolve();
   #turn = 0;
@@ -36,8 +42,8 @@ export class People {
     catch (cause) { if (turn !== this.#turn) return; if (cause instanceof ApiError && cause.status === 403) this.stage = 'closed'; else if (!quiet) this.stage = 'failed'; return; }
     void this.#changed();
   };
-  /** What changed is only there to read, so without it the rest still works. */
-  async #changed() { try { this.did = (await get<{ audit: Did[] }>('admin/invites/overview')).audit; } catch { /* It comes with the next change. */ } }
+  /** What changed, and who asks for an invite. Without it the rest still works. */
+  async #changed() { try { const { audit, requests } = await get<{ audit: Did[]; requests: Wish[] }>('admin/invites/overview'); this.did = audit; this.wishes = requests; } catch { /* It comes with the next change. */ } }
 
   readonly everyone = $derived(this.#all?.everyone ?? []);
   readonly groups = $derived(this.#all?.groups ?? []);
@@ -51,13 +57,15 @@ export class People {
   inside = (group: string | null) => inside(this.everyone, group);
 
   has = (id: string): Has | undefined => this.#has[id];
+  behind = (id: string): Behind | undefined => this.#behind[id];
+  home = (id: string) => { let home = this.#homes.get(id); if (!home) this.#homes.set(id, (home = new Homes(id))); return home; };
   details = (id: string): Details | undefined => this.#details[id];
   /** What someone has, with what is theirs alone and what was just set. */
   value(id: string, right: string): RightValue { const key = `${id} ${right}`, has = this.#has[id]!, own = has.exceptions.find((one) => one.right === right); return key in this.#waits ? this.#waits[key]! : own ? own.value : rightOf(right)!.read(has.now); }
   /** One person, and what else there is to know about them. */
   read = async (id: string) => {
     this.lost = this.lost.filter((one) => one !== id);
-    try { const has = await get<Has>(`admin/people/${id}`); this.#has = { ...this.#has, [id]: has }; } catch { if (!this.#has[id]) this.lost = [...this.lost, id]; }
+    try { const { account, ...has } = await get<Has & { account: Behind }>(`admin/people/${id}`); this.#has = { ...this.#has, [id]: has }; this.#behind = { ...this.#behind, [id]: account }; } catch { if (!this.#has[id]) this.lost = [...this.lost, id]; }
     try { const details = await get<Details>(`admin/members/${id}`); this.#details = { ...this.#details, [id]: details }; if (details.authority) void this.seek(details.authority); } catch { /* The rest is still there. */ }
   };
 
@@ -103,6 +111,17 @@ export class People {
 
   role = (who: Someone, role: Someone['role']) => this.#does(`The role of ${nameOf(who)}`, () => api(`admin/users/${who.id}`, { role }, 'PATCH'), who.id);
   suspend = (who: Someone, disabled: boolean) => this.#does(`Your change to ${nameOf(who)}`, () => api(`admin/users/${who.id}`, { disabled }, 'PATCH'), who.id);
+  email = (who: Someone, email: string) => this.#does(`The email of ${nameOf(who)}`, () => api(`admin/users/${who.id}`, { email }, 'PATCH'), who.id);
+  /** Throws, so the form that asked can say it. */
+  password = (who: Someone, password: string) => this.#run(() => api(`admin/users/${who.id}`, { password }, 'PATCH'), who.id);
+  /** Nothing leaves it to the server. */
+  speed = (who: Someone, what: { personalBitrateMbps: number | null } | { sharedBitrateMbps: number | null }) => this.#does(`The speed for ${nameOf(who)}`, () => api(`admin/users/${who.id}`, what, 'PATCH'), who.id);
+  /** Keeps them out of Jellyfin, or lets them back in. */
+  shut = (who: Someone, on: boolean) => this.#does(`Jellyfin for ${nameOf(who)}`, () => api(`admin/members/${who.id}`, { action: on ? 'jellyfin-disable' : 'jellyfin-restore' }), who.id);
+  /** Into which group they may invite, and how many in 30 days. Without a group they may not. */
+  lets = (who: Someone, presetId: string | null, limit?: number) => this.#does(`Invites for ${nameOf(who)}`, () => api(`admin/invites/grant/${who.id}`, { presetId, limit }), who.id);
+  /** Yes to one invite, and what group it is for, or no. */
+  grant = ({ id, userId }: Wish, presetId?: string) => this.#does('Your answer', () => api(`admin/invites/grant/${userId}`, { requestId: id, decision: presetId ? 'approved' : 'denied', presetId }), userId);
   lasts = (who: Someone, expiresAt: string | null) => this.#does(`The end for ${nameOf(who)}`, () => api(`admin/members/${who.id}`, { action: 'membership', expiresAt }), who.id);
   signOut = async (who: Someone) => { if (await this.#does(`Signing ${nameOf(who)} out`, () => api(`admin/members/${who.id}`, { action: 'revoke-sessions' }), who.id)) told.say({ icon: 'check', tone: 'success', title: `${nameOf(who)} is signed out everywhere` }); };
   /** Hands back whether they are gone. */

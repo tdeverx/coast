@@ -51,7 +51,8 @@ const uses: Record<Use, string> = { screen: 'Films and series', playback: 'Playi
 /** What they may use. Coast keeps apart what they may and what is on: here it is one thing. */
 export const usesOf = ({ permissions, preferences }: Pick<ManagedProfileAccess, 'permissions' | 'preferences'>, scope: HomeAccessScope | null) =>
   homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && scope?.features[key] !== false; });
-export const useOptions = (scope: HomeAccessScope | null) => homeProfileFeatures.map((value) => { const not = scope?.features[value] === false; return { value, label: uses[value], disabled: not, line: not ? 'You can’t use this yourself' : undefined }; });
+/** `whose`: who looks after the home, when that is not you. */
+export const useOptions = (scope: HomeAccessScope | null, whose?: string) => homeProfileFeatures.map((value) => { const not = scope?.features[value] === false; return { value, label: uses[value], disabled: not, line: not ? (whose ? `${whose} can’t use this` : 'You can’t use this yourself') : undefined }; });
 /** Only what is another now is said anything about. */
 export const using = (to: string[], scope: HomeAccessScope | null): Change => inAccess((access) => {
   const now = new Set<string>(usesOf(access, scope)), next = new Set(to), moved = homeProfileFeatures.filter((key) => now.has(key) !== next.has(key));
@@ -60,11 +61,11 @@ export const using = (to: string[], scope: HomeAccessScope | null): Change => in
 });
 
 const serverOf = (id: string) => id.split(':')[0]!;
-/** Yours to share. All of theirs have to be on one server. One they have that is not yours any more is still there to take away. */
-export function shelves(all: ProfileLibrary[], theirs: string[]) {
+/** Yours to share, or of `whose` home it is. All of theirs have to be on one server. One they have that is not yours any more is still there to take away. */
+export function shelves(all: ProfileLibrary[], theirs: string[], whose?: string) {
   const there = all.filter(({ ownerHasAccess }) => ownerHasAccess), on = theirs[0] && serverOf(theirs[0]);
   return [...there.map(({ id, name }) => ({ value: id, label: name, disabled: !!on && serverOf(id) !== on && !theirs.includes(id) })),
-    ...theirs.filter((id) => !there.some((one) => one.id === id)).map((value) => ({ value, label: 'One you no longer have', disabled: false }))];
+    ...theirs.filter((id) => !there.some((one) => one.id === id)).map((value) => ({ value, label: whose ? `One ${whose} no longer has` : 'One you no longer have', disabled: false }))];
 }
 
 export const accountStates: Record<string, string> = { complete: 'Ready', applying: 'Changing', pending: 'Not made yet', creating: 'Being made', configuring: 'Being set up', uncertain: 'Needs an admin' };

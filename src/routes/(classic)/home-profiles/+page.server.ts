@@ -19,7 +19,7 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
     const adminOwner = url.searchParams.get('owner') ?? undefined;
     const mayManage = !home.choosing && !home.profileId;
     if (adminOwner) {
-      requireAdmin(locals.user);
+      requireAdmin(locals.user,'people','view');
       if (!mayManage || !/^[0-9a-f-]{36}$/i.test(adminOwner)) error(403,'Choose an account from Users.');
     }
     // A linked account manages itself without having Home profiles on its own account.
@@ -45,7 +45,7 @@ export const actions = {
       if (adminOwner !== null && (typeof adminOwner!=='string' || !/^[0-9a-f-]{36}$/i.test(adminOwner)))
         return fail(400,{error:'Choose an account from Users.'});
       if (adminOwner) {
-        requireAdmin(user);
+        requireAdmin(user,'people',command === 'libraries' ? 'view' : 'change');
         if (home.choosing || home.profileId || !['libraries','save','syncJellyfin','revokeSessions'].includes(String(command)))
           return fail(403,{error:'Choose a managed profile to edit.'});
       }

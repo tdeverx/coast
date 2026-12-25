@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { getSql } from '../src/lib/server/db';
-import { createUser, deleteUser, updateUser, type SessionUser } from '../src/lib/server/auth';
+import { createUser, deleteUser, updateMemberFeatures, updateUser, type SessionUser } from '../src/lib/server/auth';
 import { askAccess, endExceptions, handOver, moveToGroup, people, person, saveAdminAreas, saveGroup, setException, settleAsk, dropException } from '../src/lib/server/auth/people.server';
-import { manageAccount } from '../src/lib/server/auth/account-management.server';
+import { accountDetails, manageAccount } from '../src/lib/server/auth/account-management.server';
+import { inviteOverview, memberInviteGrant, memberInviteOverview, requestMemberInvite } from '../src/lib/server/auth/invites.server';
+import { changeManagedHomeSuspension, homeProfilePicker, revokeManagedHomeSessions, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
+import { initialManagedAccess } from '../src/lib/auth/home-profile';
+import { handleHomeProfiles } from '../src/lib/server/api/home-profiles.server';
+import { actions } from '../src/routes/(classic)/home-profiles/+page.server';
 import { replaceRequestConfig, getConfig } from '../src/lib/server/config';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -31,6 +36,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
+  await sql`delete from users where id in (select h.member_id from home_profiles h join users u on u.id=h.owner_id where u.username like ${`${tag}-%`})`;
   await sql`delete from users where username like ${`${tag}-%`}`;
   await sql`delete from invite_presets where name like ${`${tag}%`}`;
   if (before) await sql`update system_settings set value=${before as never}::jsonb where key='coast'`; else await sql`delete from system_settings where key='coast'`;
@@ -179,6 +185,121 @@ run('asking for something, and a yes that is an exception', async () => {
   expect((await fresh('ben')).permissions).toMatchObject({ requests: true });
   expect((await people(who.owner)).asks.filter(({ userId }) => userId === who.ben.id)).toHaveLength(0);
   expect((await refused(settleAsk(who.owner, mine[0].id, { grant: false })))?.status).toBe(404);
+});
+
+/** An admin on a request carries what the owner lets admins get to. */
+const looks = (level: 'view' | 'hidden'): SessionUser => ({ ...who.admin, areas: { people: level, requests: level, automations: level, services: level, server: level } });
+const letAdmins = async (level: 'view' | 'hidden' | 'change') => { await saveAdminAreas(who.owner, { areas: { people: level } }); await reread(); };
+
+run('a password, an email and the speed of someone else', async () => {
+  const account = async (name: string) => (await person(who.owner, who[name].id)).account;
+  const before = (await sql`select password_hash as hash from users where id=${who.ann.id}`)[0].hash;
+  expect(await account('ann')).toEqual({ email: null, password: true, stream: null, shared: null });
+  await sql`insert into sessions(user_id, token_hash, expires_at) values(${who.ann.id}, ${`${tag}-session`}, now() + interval '1 day')`;
+  await updateUser(who.admin, who.ann.id, { email: 'ann@example.com', personalBitrateMbps: 12.5, sharedBitrateMbps: 30 });
+  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, stream: 12.5, shared: 30 });
+  expect(await sql`select 1 from sessions where user_id=${who.ann.id}`).toHaveLength(1);
+  // Nothing leaves it to the server again, and the rest stays.
+  await updateUser(who.admin, who.ann.id, { personalBitrateMbps: null });
+  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, stream: null, shared: 30 });
+  expect((await sql`select settings ? 'personalBitrateMbps' as kept from users where id=${who.ann.id}`)[0].kept).toBe(false);
+  await updateUser(who.admin, who.ann.id, { password: 'Other-pass2' });
+  expect((await sql`select password_hash as hash from users where id=${who.ann.id}`)[0].hash).not.toBe(before);
+  expect(await sql`select 1 from sessions where user_id=${who.ann.id}`).toHaveLength(0);
+  await updateUser(who.admin, who.ann.id, { email: '', sharedBitrateMbps: null });
+  // An admin is the owner's to change, also when it is about themselves. Their own email stays theirs.
+  for (const patch of [{ personalBitrateMbps: 900 }, { sharedBitrateMbps: null }, { allowPlaybackSharing: true }])
+    expect((await refused(updateUser(who.admin, who.admin.id, patch)))?.code).toBe('coast_owner_required');
+  await updateUser(who.admin, who.admin.id, { email: 'admin@example.com' });
+  await updateUser(who.owner, who.admin.id, { email: '', personalBitrateMbps: 40 });
+  await updateUser(who.owner, who.owner.id, { personalBitrateMbps: 80 });
+  expect((await account('owner')).stream).toBe(80);
+  await letAdmins('view');
+  for (const patch of [{ password: 'Other-pass3' }, { email: 'x@example.com' }, { personalBitrateMbps: 5 }])
+    expect((await refused(updateUser(who.admin, who.ann.id, patch)))?.code).toBe('coast_owner_required');
+  await letAdmins('change');
+});
+
+run('who may invite, and an answer to someone who asks', async () => {
+  await memberInviteGrant(who.admin, who.cy.id, { presetId: group, limit: 7 });
+  expect(await accountDetails(who.admin, who.cy.id)).toMatchObject({ memberPreset: group, quota: 7 });
+  expect((await memberInviteOverview(who.cy, new URLSearchParams())).grant).toMatchObject({ quota: 7, remaining: 7 });
+  await memberInviteGrant(who.admin, who.cy.id, { presetId: null });
+  expect(await accountDetails(who.admin, who.cy.id)).toMatchObject({ memberPreset: null, quota: null });
+  for (const decision of ['denied', 'approved'] as const) {
+    await requestMemberInvite(who.cy, { note: 'For a neighbour' });
+    const [ask] = (await inviteOverview(looks('view'))).requests.filter(({ userId }) => userId === who.cy.id);
+    expect(ask).toMatchObject({ note: 'For a neighbour' });
+    const answer = { requestId: ask.id, decision, ...(decision === 'approved' && { presetId: group }) };
+    expect((await refused(memberInviteGrant(looks('view'), who.cy.id, answer)))?.code).toBe('coast_owner_required');
+    await memberInviteGrant(who.admin, who.cy.id, answer);
+    expect((await memberInviteOverview(who.cy, new URLSearchParams())).request).toBe(decision);
+  }
+  expect((await refused(memberInviteGrant(looks('view'), who.cy.id, { presetId: group })))?.code).toBe('coast_owner_required');
+  expect((await refused(memberInviteGrant(who.owner, who.admin.id, { presetId: group })))?.status).toBe(404);
+});
+
+run('Jellyfin off and on is for a member, by an admin who may change them', async () => {
+  for (const action of ['jellyfin-disable', 'jellyfin-restore']) {
+    expect((await refused(manageAccount(looks('view'), who.ann.id, { action })))?.code).toBe('coast_owner_required');
+    expect((await refused(manageAccount(who.admin, who.owner.id, { action })))?.status).toBe(409);
+    // Without an account Coast looks after there is nothing to switch off.
+    expect((await refused(manageAccount(who.admin, who.ann.id, { action })))?.status).toBe(409);
+  }
+  const [server] = await sql`insert into provider_instances(provider, name, base_url, settings) values('jellyfin', ${`${tag} server`}, ${`http://${tag}.invalid`}, '{}'::jsonb) returning id`;
+  try {
+    await sql`insert into onboarding_provisioning(user_id, authority_instance_id, account_generation, folders, state, remote_id, lifecycle)
+      values(${who.ann.id}, ${server.id}, ${crypto.randomUUID()}, '[]'::jsonb, 'complete', ${'c'.repeat(32)}, 'active')`;
+    await manageAccount(who.admin, who.ann.id, { action: 'jellyfin-disable' });
+    expect((await accountDetails(looks('view'), who.ann.id)).remoteState).toBe('disable-pending');
+    await manageAccount(who.admin, who.ann.id, { action: 'jellyfin-restore' });
+    expect((await accountDetails(looks('view'), who.ann.id)).remoteState).toBe('restore-pending');
+  } finally {
+    await sql`delete from outbox_actions where user_id=${who.ann.id}`;
+    await sql`delete from onboarding_provisioning where user_id=${who.ann.id}`;
+    await sql`delete from provider_instances where id=${server.id}`;
+  }
+});
+
+run('an admin looks at someone else’s home, and changes it only where they may change whose it is', async () => {
+  const profiles: Record<string, string> = {};
+  for (const name of ['ben', 'owner']) {
+    await updateMemberFeatures(who.owner, who[name].id, { permissions: { homeProfiles: true }, preferences: { homeProfiles: true } });
+    await sql`update users set access_defaults='{}'::jsonb where id=${who[name].id}`;
+    profiles[name] = (await saveHomeProfile(who[name], { name: 'Kit', access: initialManagedAccess() })).id;
+  }
+  const at = (id: string, more = {}) => ({ sessionId: crypto.randomUUID(), ownerId: id, profileId: null, choosing: false, ownerVerified: true, ...more });
+  const seen = await handleHomeProfiles(who.admin, at(who.admin.id), who.ben.id);
+  // Only who has no account of their own: whoever looks after the home is not in it.
+  expect(seen.profiles).toMatchObject([{ id: profiles.ben, name: 'Kit', locked: false }]);
+  expect(seen).toMatchObject({ own: [], scope: { features: { homeProfiles: true } } });
+  await letAdmins('view');
+  expect((await handleHomeProfiles(who.admin, at(who.admin.id), who.ben.id)).profiles).toHaveLength(1);
+  await letAdmins('hidden');
+  expect((await refused(handleHomeProfiles(who.admin, at(who.admin.id), who.ben.id)))?.code).toBe('coast_owner_required');
+  await letAdmins('change');
+  expect((await refused(handleHomeProfiles(who.ann, at(who.ann.id), who.ben.id)))?.status).toBe(403);
+  for (const more of [{ ownerVerified: false }, { profileId: crypto.randomUUID() }, { choosing: true }, { ownerId: crypto.randomUUID() }])
+    expect((await refused(handleHomeProfiles(who.admin, at(who.admin.id, more), who.ben.id)))?.status).toBe(403);
+
+  const change = (actor: SessionUser, name: string) => saveHomeProfile(actor, { id: profiles[name], name: 'Kit too', access: initialManagedAccess() }, who[name].id);
+  await change(who.admin, 'ben');
+  expect((await homeProfilePicker(who.ben.id, true)).map(({ name }) => name)).toContain('Kit too');
+  // The owner's home is the owner's.
+  for (const work of [() => change(who.admin, 'owner'), () => changeManagedHomeSuspension(who.admin, profiles.owner, true, who.owner.id), () => revokeManagedHomeSessions(who.admin, profiles.owner, who.owner.id)])
+    expect((await refused(work()))?.code).toBe('coast_owner_required');
+  expect((await refused(change(looks('view'), 'ben')))?.code).toBe('coast_owner_required');
+
+  // The form both interfaces send, by an admin who may not change or not even look.
+  const send = async (user: SessionUser, command: string) => {
+    const body = new FormData(); for (const [key, value] of Object.entries({ command, adminOwner: who.ben.id, id: profiles.ben })) body.set(key, value);
+    return actions.command({ locals: { home: at(user.id), user }, cookies: { get: () => 'token' }, url: new URL('http://localhost/home-profiles'), getClientAddress: () => 'local',
+      request: new Request('http://localhost/home-profiles', { method: 'POST', body }) } as never) as Promise<{ status?: number; profiles?: unknown[] }>;
+  };
+  expect((await send(looks('view'), 'libraries')).profiles).toHaveLength(1);
+  expect((await send(looks('view'), 'revokeSessions')).status).toBe(403);
+  expect((await send(looks('hidden'), 'libraries')).status).toBe(403);
+  expect((await send(who.admin, 'revokeSessions')).profiles).toHaveLength(1);
 });
 
 run('handing the server over wants the owner’s password and leaves exactly one owner', async () => {

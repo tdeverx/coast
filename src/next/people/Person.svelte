@@ -6,9 +6,13 @@
   import { rightOf, says } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
   import { asker } from '../ask.svelte';
-  import { didWords, endOf, held, heldLine, iconOf, labelOf, lengths, lines, meant, member, nameOf, newLine, reach, reachCount, said, seen, terms, told, underway, until, type Exception, type Someone } from './access';
+  import { didWords, endOf, held, heldLine, iconOf, labelOf, lengths, lines, meant, member, nameOf, newLine, outside, reach, reachCount, said, seen, terms, told, underway, until, type Exception, type Someone } from './access';
   import type { People } from './roster.svelte';
+  import Allowance from './Allowance.svelte';
+  import Household from './Household.svelte';
+  import Password from './Password.svelte';
   import RightLine from './RightLine.svelte';
+  import Speed from './Speed.svelte';
   let { who, people, busy, hours, onmove, onpath }: {
     who: Someone; people: People; busy: boolean;
     /** Draws the hours someone can play in, for whoever has a way to change them. */
@@ -20,6 +24,10 @@
 
   const name = $derived(nameOf(who)), off = $derived(!who.mayChange), group = $derived(people.group(who.groupId)), home = $derived(people.one(who.homeOf));
   const has = $derived(people.has(who.id)), details = $derived(people.details(who.id)), isMember = $derived(who.role === 'user');
+  /** Your own email is yours, and the owner's speed is the owner's. The rest about an account follows who may change it. */
+  const behind = $derived(people.behind(who.id)), me = $derived(who.id === people.you.id), shut = $derived(isMember && !home && who.managed && details ? outside(details) : undefined);
+  const mail = (email: string) => { if (email.trim() !== (behind?.email ?? '')) void people.email(who, email.trim()); };
+  let secret = $state(false);
   const own = $derived(has?.exceptions ?? []), of = (right: string) => own.find((one) => one.right === right);
   const usual = $derived(group?.name ?? 'what they had'), parts = $derived(lines(!!has?.managed));
   const set = (right: string, value: RightValue, end = of(right)?.until ?? null) => {
@@ -35,7 +43,7 @@
     return [one ? `Only for ${name}` : late && group && `${group.name} says ${says(right, right.read(meant(has!)), people.names)}`, one?.until && until(one.until).replace(/^./, (first) => first.toLowerCase()), late].filter(Boolean).join(', ') || undefined;
   };
   const late = $derived(!!has && !details?.remoteFailure && parts.some(({ rights }) => rights.some((right) => underway(right, has))));
-  $effect(() => { if (!late) return; const { id } = who, timer = setInterval(() => { if (!document.hidden) void people.read(id); }, 5000); return () => clearInterval(timer); });
+  $effect(() => { if (!late && !shut?.late) return; const { id } = who, timer = setInterval(() => { if (!document.hidden) void people.read(id); }, 5000); return () => clearInterval(timer); });
   /** The list of everyone says more about each, for as long as it is in there. */
   const changed = $derived(told((details?.audit ?? []).map((one) => people.did.find(({ id }) => id === one.id) ?? one)).slice(0, 6));
 
@@ -57,6 +65,12 @@
 </script>
 
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
+<!-- A profile in someone's home has none of these: it goes by the home. -->
+{#snippet more()}{#if !home}
+  {#if behind}<Speed {who} {people} {behind} disabled={off && !(me && who.owner)} />{/if}
+  {#if details && isMember}<Allowance {who} {people} {details} disabled={off} />{/if}
+  {#if details?.homeProfileCount && !me}<Household homes={people.home(who.id)} onopen={(id) => onpath(['person', who.id, 'home', id])} />{/if}
+{/if}{/snippet}
 
 <Section title={name} list>
   <Stack>
@@ -86,16 +100,21 @@
       <Cell icon="calendar" label="Here since" value={new Date(who.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} />
       {#if details}<Cell icon="mail" label="Came by" value={details.source === 'Invitation' ? (details.inviter ? `Invite from ${details.inviter}` : 'Invite') : details.source === 'Registration' ? 'Signing up' : 'Made by hand'} />{/if}
       {#each details?.connections ?? [] as one, i (i)}<Cell icon="link" label={one.name} line={one.username ?? undefined} value={one.status === 'connected' ? 'Connected' : 'Not connected'} />{/each}
+      {#if behind && !home}
+        <Cell icon="mail" label="Email" disabled={off && !me}><Field kind="email" length={254} autocomplete="off" placeholder="None" value={behind.email ?? ''} ondone={mail} /></Cell>
+        <Cell icon="key" label="Password" value={behind.password ? undefined : 'None'} disabled={off} opens open={secret} onclick={() => (secret = true)} />
+      {/if}
       {#if people.you.owner && !isMember && !who.owner}<Cell icon="key" label="Make the server’s owner" line={who.disabled ? 'Not while suspended' : undefined} disabled={who.disabled} opens onclick={() => { word = wrong = ''; handing = true; }} />{/if}
       <Cell icon="logout" label="Sign out everywhere" disabled={off} onclick={signOut} />
       <Cell icon="pause" label="Suspend" disabled={off}><Switch bind:on={() => who.disabled, (on) => void people.suspend(who, on)} /></Cell>
+      {#if shut}<Cell icon="server" label="Suspend in Jellyfin" line={shut.line} disabled={off}><Switch bind:on={() => shut.on, (on) => void people.shut(who, on)} /></Cell>{/if}
       <Cell icon="trash" label="Delete" danger disabled={off} onclick={remove} />
     </Cells>
     {#if changed.length}<Cells title="What changed">{#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={words.label} line={words.line} long value={seen(one.createdAt)} />{/each}</Cells>{/if}
   </Stack>
-  {#if !isMember}<Cells title="What they can do"><Cell icon="check" label="Everything" line="Groups are for members" /></Cells>
+  {#if !isMember}<Stack><Cells title="What they can do"><Cell icon="check" label="Everything" line="Groups are for members" /></Cells>{@render more()}</Stack>
   {:else if has}
-    {#each [parts.slice(0, 1), parts.slice(1)] as column, i (i)}{#if column.length}
+    {#each [parts.slice(0, 1), parts.slice(1)] as column, i (i)}{#if column.length || (i && !home)}
       <Stack>
         {#each column as { name: section, rights } (section)}
           {#if section === 'Hours' && hours}{@render hours(people.value(who.id, 'hours') as Hours, off, (value) => set('hours', value))}
@@ -106,6 +125,7 @@
             {/each}
           </Cells>{/if}
         {/each}
+        {#if i}{@render more()}{/if}
       </Stack>
     {/if}{/each}
   {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Cell icon="refresh" label="Try again" line="Coast did not answer" onclick={() => void people.read(who.id)} /></Cells>
@@ -118,3 +138,5 @@
   </Cells>
   {#snippet actions()}<Button label="Cancel" disabled={sending} onclick={() => (handing = false)} /><Button tinted danger submit label={`Hand over to ${name}`} disabled={!word} busy={sending} />{/snippet}
 </Dialog>
+
+<Password {who} {people} bind:open={secret} />

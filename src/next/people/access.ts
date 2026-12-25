@@ -26,6 +26,10 @@ export type Everything = {
 export type Exception = { right: string; value: RightValue; until: string | null };
 /** What one person has, what their group says, and what is theirs alone. */
 export type Has = { id: string; managed: boolean; groupId: string | null; now: Sheet; group: Sheet | null; exceptions: Exception[] };
+/** The account behind it: how they sign in, and what is held back of the server's own speed. Without a number it is the server's. */
+export type Behind = { email: string | null; password: boolean; stream: number | null; shared: number | null };
+/** Someone who would like to send an invite. */
+export type Wish = { id: string; userId: string; note: string };
 export type Change = { right: string; from: RightValue; to: RightValue };
 export type Missed = { id: string; username: string; message: string };
 export type Library = { ItemId: string; Name?: string };
@@ -36,6 +40,12 @@ export type Did = { id: string; event: string; createdAt: string; actor?: string
 export type Details = { source: string; inviter: string | null; provisioning: string | null; authority: string | null; authorityName: string | null; connections: { name: string; username: string | null; status: string }[]; audit: Did[];
   /** Jellyfin did not take the last change to what they can do. */
   remoteFailure: boolean;
+  /** How their Jellyfin account stands. */
+  remoteState: string | null;
+  /** The group whoever they invite comes into, and how many in 30 days. Without one they may not. */
+  memberPreset: string | null; quota: number | null;
+  /** How many live in their home without an account of their own. */
+  homeProfileCount: number;
 };
 
 export const nameOf = ({ name, username }: Pick<Someone, 'name' | 'username'>) => name || username;
@@ -135,6 +145,18 @@ export function refuses(sheet: Sheet): string | undefined {
   return undefined;
 }
 
+/** Whether Jellyfin keeps them out, and why or whether it knows. */
+export function outside({ remoteState: state, remoteFailure }: Pick<Details, 'remoteState' | 'remoteFailure'>): { on: boolean; late: boolean; line?: string } {
+  const on = !!state?.startsWith('disable'), late = !remoteFailure && (state === 'disable-pending' || state === 'restore-pending');
+  return { on, late, line: remoteFailure || state === 'failed' ? 'Jellyfin didn’t take it' : late ? 'On its way to Jellyfin' : state === 'disabled-expiry' ? 'Their account ended' : state === 'disabled-external' ? 'Someone did this in Jellyfin' : undefined };
+}
+/** A number as it is written, or nothing. Only one Coast takes comes back. */
+export function counted(text: string, most: number, whole = false): number | null | undefined {
+  if (!text.trim()) return null;
+  const value = Number(text);
+  return value >= 1 && value <= most && (!whole || Number.isInteger(value)) ? value : undefined;
+}
+
 // A group that is being changed.
 /** What a new group starts as: everything as the server says, and nothing in Jellyfin. */
 export const blank = (): Sheet => ({ defaults: { account: 'coast', folders: [], jellyfin: {}, access: {}, preferences: {}, membershipDays: null }, features: {} });
@@ -180,6 +202,7 @@ const events: Record<string, string> = {
   'account.membership': 'Another end for the account', 'account.revoke-sessions': 'Signed out everywhere', 'account.owner': 'Owner now', 'account.home-policy': 'Limits of the home changed',
   'account.jellyfin-disable': 'Jellyfin switched off', 'account.jellyfin-restore': 'Jellyfin back on', 'invite.claimed': 'Joined with an invite', 'invite.ready': 'Ready to go', 'invite.provisioning-failed': 'Jellyfin account not made',
   'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to',
+  'member.grant-updated': 'What they may invite', 'member.approved': 'An invite to give away', 'member.denied': 'No invite to give away',
 };
 const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
 /** One thing that changed: what, and what about it. Nothing for what Coast wrote down for something else. */

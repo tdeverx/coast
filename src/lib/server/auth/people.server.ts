@@ -140,13 +140,15 @@ export async function people(actor: SessionUser | null) {
   };
 }
 
-/** One person: what they have, what their group says, and what is theirs alone. */
+/** One person: what they have, what their group says, what is theirs alone, and the account behind it. */
 export async function person(actor: SessionUser | null, id: string) {
   await requireArea(actor, 'people', 'view');
   const db = getSql(), [target] = await targets(db, { ids: [v.parse(uuid, id)] });
   if (!target) throw new AppError(404, 'Account not found.');
-  const [[group], exceptions] = await Promise.all([target.groupId ? groupRows(db, target.groupId) : Promise.resolve([]), exceptionsOf(db, [target.id])]);
-  return { id: target.id, managed: target.managed, groupId: target.groupId, now: sheetNow(target), group: group ? groupSheet(target, group) : null,
+  const [[group], exceptions, [account]] = await Promise.all([target.groupId ? groupRows(db, target.groupId) : Promise.resolve([]), exceptionsOf(db, [target.id]),
+    db<{ email: string | null; password: boolean; stream: number | null; shared: number | null }[]>`select email, password_hash is not null as password,
+      (settings->>'personalBitrateMbps')::float8 as stream, (settings->>'sharedBitrateMbps')::float8 as shared from users where id = ${target.id}`]);
+  return { id: target.id, account, managed: target.managed, groupId: target.groupId, now: sheetNow(target), group: group ? groupSheet(target, group) : null,
     exceptions: exceptions.map(({ right, value, until }) => ({ right, value, until })) };
 }
 
