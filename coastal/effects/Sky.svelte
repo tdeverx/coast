@@ -6,10 +6,10 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { springOf } from '../tokens/motion';
-import { skies, type SkyName } from '../tokens/sky';
+  import { aside, skies, type SkyName } from '../tokens/sky';
   import { useLink } from '../materials/linked.svelte';
   import { createSpring, springSet, springTo, stepSpring } from '../materials/liquid-glass/vendor';
-import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { vouchFor } from '../materials/liquid-glass/vendor/capture/media';
   import { resized } from '../materials/resized';
   import Shade from '../materials/Shade.svelte';
@@ -32,7 +32,7 @@ import { useMaterialScene } from '../materials/liquid-glass/scene-context';
     return resized(() => {
       const { clientWidth: width, clientHeight: height } = node;
       if (!width || !height) return;
-      const found = drawn(weather, skies[weather], sharp(Math.ceil(width / STEP) * STEP, Math.ceil(height / STEP) * STEP, devicePixelRatio));
+      const found = drawn(moves ? weather : `${weather} aside`, moves ? skies[weather] : { ...skies[weather], across: aside }, sharp(Math.ceil(width / STEP) * STEP, Math.ceil(height / STEP) * STEP, devicePixelRatio));
       broken = !found; picture = found || undefined;
     }, node);
   };

@@ -21,7 +21,7 @@
     keys?: boolean;
     /** Someone writes. Hand it to `Whole` as `quiet`. */
     open?: boolean;
-    /** With both, its pill holds the controls of what has the whole screen. Hand the same `hands` to `Whole`. */
+    /** With both, its pill holds the controls of what has the whole screen. Hand the same `hands` to `Whole`, which needs them. */
     playback?: Playback; hands?: Hands;
     volume?: number;
   } = $props();

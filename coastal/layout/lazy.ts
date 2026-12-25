@@ -39,7 +39,7 @@ export function around(laid: Laid, top: number, bottom: number, reach: number, w
 /** How high something is that has not been made yet: like the others of its kind, or else like all others. */
 export function guesses() {
   const known = new Map<string, { sum: number; count: number }>(), all = { sum: 0, count: 0 };
-  /** After this many it is known well enough, and what is not there yet stops moving about. */
+  /** After this many it is known well enough, and what is not there yet stops moving about. by hand: an average hardly moves after so many */
   const enough = 24;
   const add = (to: { sum: number; count: number }, height: number) => { if (to.count < enough) { to.sum += height; to.count += 1; } };
   return {

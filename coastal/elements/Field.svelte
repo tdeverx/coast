@@ -4,6 +4,7 @@
   import type { FullAutoFill } from 'svelte/elements';
   import { MediaQuery } from 'svelte/reactivity';
   import Swap from '../materials/Swap.svelte';
+  import { lasts } from '../tokens/hands';
   import Button from './Button.svelte';
   import Cell from './Cell.svelte';
   import { isDate, partsOf, read, say, shape, stepped, wrong, type Part } from './dates';
@@ -103,7 +104,7 @@
     await navigator.clipboard.writeText(value);
     copied = true;
     clearTimeout(forget);
-    forget = setTimeout(() => (copied = false), 2000);
+    forget = setTimeout(() => (copied = false), lasts.brief * 1000);
   }
   $effect(() => () => clearTimeout(forget));
 
@@ -154,6 +155,7 @@
   input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: color-mix(in srgb, currentColor var(--share), transparent); font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
   input { field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }
+  /* by hand: lines of a longer text before it scrolls */
   textarea { max-height: calc(4 * var(--size-control)); overscroll-behavior: contain; scrollbar-width: none; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button, input::-webkit-search-cancel-button { display: none; }
   /* The browser paints what it filled in itself. This keeps that to the letters. */

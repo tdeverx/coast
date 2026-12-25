@@ -35,4 +35,4 @@ Goes in the `header` of a `Side`. Tell the side it is `covered` while this is op
 - What is in it comes into focus while the content goes out of it, like a `page` of the [Side](Side.md). It has no background of its own: the blur and the shade behind the side stay as they are.
 - Close it when the side closes. Escape goes back one step at a time: the PIN, then the dial, then the side.
 - The face on top is the one from the [Pill](Pill.md): it comes from there when the side opens and goes back when it closes, from wherever it is, also from the dial.
-- `leave` is the room the buttons of the pill take in the layer above. Bind it from their `Bar`.
+- `leave` is the room the buttons of the pill take in the layer above. Bind it from their `Dock`.

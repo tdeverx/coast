@@ -3,6 +3,7 @@
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import Icon from './Icon.svelte';
   import { useLine } from './line';
+  // by hand: five stars
   let { value = $bindable(0), of = 5, label, disabled = false, name, onchange }: {
     /** 0 is not rated. */
     value?: number;

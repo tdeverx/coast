@@ -3,7 +3,7 @@ export type Phase = 'picture' | 'trailer' | 'after' | 'done';
 type Clock = { now(): number; set(call: () => void, wait: number): unknown; clear(timer: unknown): void };
 const real: Clock = { now: () => performance.now(), set: (call, wait) => setTimeout(call, wait), clear: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>) };
 
-/** How long a trailer may take to start. How long it then lasts is up to the trailer. */
+/** How long a trailer may take to start, in ms. How long it then lasts is up to the trailer. by hand: a slow connection, not a movement */
 const START = 30_000;
 
 /** One turn of one title. It stands still until `running(true)`, and goes on from where it was after every pause. */

@@ -1,6 +1,6 @@
 <!-- A party that talks: a film on the whole screen, and the chat in its corner. Leave the film and the chat stays with you on the page. -->
 <script lang="ts">
-  import { Bar, Button, Card, Cell, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
+  import { Button, Card, Cell, Dock, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -17,7 +17,7 @@
   playback.subtitles = 'Off';
   playback.full();
   $effect(() => () => { hub.stop(); talk.stop(); });
-  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), rises = $state(0), as = $state(true), open = $state(false), volume = $state(70);
+  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), rises = $state(0), open = $state(false), volume = $state(70);
   let solo = $state(false);
   const hands = new Hands();
   const play = (...what: Parameters<Playback['start']>) => { playback.start(...what); playback.full(); };
@@ -31,13 +31,10 @@
     <Section title="New to you">{#each titles.slice(1) as one (one.id)}<Card art={one.tall} name={one.name} />{/each}</Section>
   </Page>
 {/snippet}
-{#snippet stage()}<Whole {playback} covered={hub.open} quiet={open} hands={as ? hands : undefined} bind:volume bind:controls bind:stands={rises} />{/snippet}
+{#snippet stage()}<Whole {playback} covered={hub.open} quiet={open} {hands} bind:volume bind:controls bind:stands={rises} />{/snippet}
 {#snippet tries()}
   <Cell label="A friend says something" icon="chat" onclick={talk.speak} />
   <Cell label="Friends react" icon="smile" onclick={talk.cheer} />
-  <Cell label="The film's controls" heading />
-  <Cell label="In the chat's pill" pressed={as} one keeps onclick={() => (as = true)} />
-  <Cell label="Along the foot" pressed={!as} one keeps onclick={() => (as = false)} />
   <Cell label="What is on" heading />
   <Cell label="A film" icon="film" onclick={() => play(film)} />
   <Cell label="A series" icon="party" onclick={() => play(season.list[0]!, season)} />
@@ -51,7 +48,7 @@
   <Cell label="Friends start by themselves" pressed={talk.alive} keeps onclick={() => (talk.alive = !talk.alive)} />
 {/snippet}
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : room + 104} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Dock at="top" leave={hub.open ? hub.rest : room + 104} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} />{/snippet}
@@ -61,8 +58,8 @@
   </Player>
 {/snippet}
 {#snippet player()}
-  <Bar shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Bar>
-  <PartyChat {hub} {talk} party={solo ? undefined : 'demo'} {playback} hands={as ? hands : undefined} bind:volume keys={playback.whole && !hub.open} bind:open above={playback.whole && !as ? rises : 0} shown={!playback.whole || controls || hub.open} />
+  <Dock at="top" shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Dock>
+  <PartyChat {hub} {talk} party={solo ? undefined : 'demo'} {playback} {hands} bind:volume keys={playback.whole && !hub.open} bind:open shown={!playback.whole || controls || hub.open} />
 {/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} />

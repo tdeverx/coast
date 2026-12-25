@@ -35,6 +35,7 @@ import {
   readingLevels,
   stepAdapt,
   tintTone,
+  TONE_FADE_S,
 } from "../core/adapt";
 import { materialReach, reflectionFrostOf, resolveMaterial, tuneMaterial } from "../core/material";
 import type { OpticalTuning, TintAmount } from "../core/material";
@@ -42,6 +43,8 @@ import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
 import type { RenderClient } from "../render/client";
 import { createActivity } from "./activity";
+import { createAhead } from "./ahead";
+import { FIXED, VIEWPORT } from "../capture/frames";
 import { isRevealStyle, panelBoxes, panelChildBox } from "./ios/panel";
 import { supportsIOSPacing, isAppleTouchDevice } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
@@ -877,6 +880,19 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let lastScrollAt = -Infinity;
   let lastScrollPollAt = -Infinity;
   let lastScroll: Float32Array = new Float32Array(0);
+  // Coast: where the page will be by the next picture, and which glass rides along with it.
+  const guess = createAhead();
+  const rides = new WeakMap<Element, boolean>();
+  const ridesPage = (element: Element) => {
+    let known = rides.get(element);
+    if (known === undefined) {
+      known = true;
+      for (let at: Element | null = element; at && known; at = at.parentElement)
+        if (getComputedStyle(at).position === "fixed") known = false;
+      rides.set(element, known);
+    }
+    return known;
+  };
   /** `wants` skipped comparing scroll offsets because a full frame was coming anyway. */
   let scrollUnchecked = false;
 
@@ -1977,25 +1993,27 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
             labels: fixedTone === "dark" ? 1 : 0,
           };
       } else {
-        const next = stepAdapt(record.adapt, input, dt, motionQuery.matches);
+        const before = record.adapt;
+        const next = stepAdapt(before, input, dt, motionQuery.matches);
         const host = adaptiveTint ? record.adaptParent?.adapt : undefined;
         const state = next.state;
-        record.adapt =
+        if (
           host &&
           (state.tone !== host.tone ||
             state.mix !== host.mix ||
             state.labels !== host.labels ||
             state.pending !== host.pending ||
             state.pendingFor !== host.pendingFor)
-            ? {
-                ...state,
-                tone: host.tone,
-                mix: host.mix,
-                labels: host.labels,
-                pending: host.pending,
-                pendingFor: host.pendingFor,
-              }
-            : state;
+        ) {
+          // Coast: glass that comes to follow other glass, or another one than before, fades to
+          // its tone as that glass itself would. Taking it at once cut its labels and its dimming
+          // over while a side opened. In step with it, the two stay the same.
+          const at = motionQuery.matches ? Infinity : Math.max(0, Math.min(dt, 0.1)) / TONE_FADE_S;
+          const toward = (from: number, to: number) => (to > from ? Math.min(to, from + at) : Math.max(to, from - at));
+          const mix = toward(before.mix, host.mix), labels = toward(before.labels, host.labels);
+          if (mix !== host.mix || labels !== host.labels) moving = true;
+          record.adapt = { ...state, tone: host.tone, mix, labels, pending: host.pending, pendingFor: host.pendingFor };
+        } else record.adapt = state;
         if (next.moving) moving = true;
       }
       const tone = adaptsOf(record) ? record.adapt.tone : fixedTone;
@@ -2069,7 +2087,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     lastViewportWidth = viewport.width;
     lastViewportHeight = viewport.height;
     const page = doc.documentElement;
-    const pageLeft = -window.scrollX, pageTop = -window.scrollY;
+    // Coast: the page is drawn where it will be. Glass that rides with it is asked for that much further on, which comes to the same picture as before.
+    const [aheadX, aheadY] = guess.read(now, window.scrollX, window.scrollY);
+    const pageLeft = -window.scrollX - aheadX, pageTop = -window.scrollY - aheadY;
     // Canvases reach past their surfaces; near the right or bottom edge of the page that would
     // make it scroll. When the page's overflow on an axis is no more than what canvases added
     // last frame, it is theirs, and their sides on that axis are trimmed to the page's size.
@@ -2243,7 +2263,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         id: record.id,
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
-        screen: record.screen,
+        screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,
         bleed: record.bleed,
@@ -2327,7 +2347,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       sequence,
       time: now,
       viewport: { ...viewport, page: [pageLeft, pageTop, pageLeft + Math.max(viewport.width, page.scrollWidth), pageTop + Math.max(viewport.height, page.scrollHeight)] },
-      scroll,
+      scroll: aheadX || aheadY ? scroll.map((value, i) => (i % 3 === 0 ? value : scroll[i - (i % 3)] === VIEWPORT ? value + (i % 3 === 1 ? aheadX : aheadY) : scroll[i - (i % 3)] === FIXED ? value - (i % 3 === 1 ? aheadX : aheadY) : value)) : scroll,
       surfaces: frames,
       offscreen,
     });

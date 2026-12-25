@@ -1,10 +1,12 @@
 import type { Attachment } from 'svelte/attachments';
 import { pointed } from './pointed';
 
-/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. */
+/** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. by hand: steps, see tokens/ink.css */
 const PRESS = 3;
 /** What is tinted holds as much as something else does while it is held down, and answers on top of that. */
 export const TINTED = PRESS;
+/** A tint in a colour holds less, so that it stays a tint of what is behind it, and answers in one step more than the rest. */
+export const deepOf = (steps: number, coloured: boolean, off: boolean) => (off ? 1 : coloured ? TINTED - 1 + steps + Math.sign(steps) : TINTED + steps);
 
 /**
  * How far something answers, in steps: pointed at, reached by keyboard, held down, or on.
@@ -28,12 +30,12 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
   return { watch, get steps() { return steps; } };
 }
 
-/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
-export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
+/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. `coloured`: it stands on a tint of its own colour, so all of the ink is needed to read it. */
+export const inkOf = (steps: number, off = false, coloured = false) => (off ? 'off' : steps >= PRESS ? 'press' : coloured ? 'whole' : steps ? 'over' : 'rest');
 
-/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. */
-export function tintOf(steps: number, node: Element | undefined, colour?: string) {
+/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. `on` is what the rest of it is. */
+export function tintOf(steps: number, node: Element | undefined, colour?: string, on = 'transparent') {
   if (!steps || !node) return undefined;
   const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
-  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
+  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, ${on})`;
 }

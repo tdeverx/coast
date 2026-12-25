@@ -26,6 +26,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went, in its icon, or in all of it when it is `tinted`. Only next to words that say it too. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. A bare one shows its label by itself. |
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
+| `ends` | `Ends` |  | When it goes by itself: a tint in it runs out until then. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
 | `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |
@@ -56,10 +57,11 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 <Button tinted tone="info" icon="friends" label="Join" onclick={join} />
 ```
 
+- With very little to say, like `1`, it is a circle: it is never narrower than it is high.
 - Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
 - `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
 - `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.
-- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour, without one they stay white. It works on glass and on clear glass. Without glass only the colour is left.
+- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour and it holds two, without one they stay white. It works on glass and on clear glass. Without glass only the colour is left.
 - `danger` is for what takes something away. Without anything to do it is a badge.
 
 ## Without glass

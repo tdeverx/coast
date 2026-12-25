@@ -6,7 +6,7 @@ import { forecastSprings, lookAhead } from './vendor/scene/ios/forecast';
 import { springOf } from '../../tokens/motion';
 import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
-import { rebound } from './press-surface';
+import { meets, rebound } from './press-surface';
 import { handSpeed } from '../hand';
 import { morphPose, morphScale, placeOf } from './surface-context';
 import { resized } from '../resized';
@@ -118,13 +118,15 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
       held = undefined;
       go(!!target);
       let told = false;
-      return link.run((dt) => {
+      const done = meets(node, home), stop = link.run((dt) => {
         const moving = stepSpring(spring, dt);
+        if (!moving) done();
         // Told once, also when it was let go or turned round so close that nothing was run into.
         if ((step(spring.velocity) || !moving) && !out && !told) { told = true; onjoin?.(); }
         draw(moving);
         return moving;
       });
+      return () => { stop(); done(); };
     });
     return () => {
       bounce.stop();

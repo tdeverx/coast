@@ -7,6 +7,7 @@
   import { useJelly } from '../materials/jelly.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
+  import { throws, waits } from '../tokens/hands';
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
@@ -24,8 +25,6 @@
     /** Hears which, and whether that was back (-1) or on (1). */
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
-  /** For how long a row that is let go of would have gone on at the speed it had, in s. */
-  const GOES_ON = 0.15;
   const id = $props.id(), { scroll } = useMotion(), link = useLink();
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   const at = $derived(options.findIndex((option) => option.value === value));
@@ -35,6 +34,7 @@
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
   const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)),
     flow: { by: (px) => { if (!view) return; view.scrollLeft += px; link.moved([view]); wrap(); jelly.place(false); }, land } });
+  // by hand: one before it, one after it
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
   const slots = $derived(Array.from({ length: copies }, (_, copy) => options.map((option, index) => ({ option, index, copy, real: copy === (copies - 1) / 2 }))).flat());
 
@@ -83,7 +83,7 @@
   function land(speed = 0) {
     if (!view || !track || !jelly.scrolls) return;
     if (!touched && !speed) return show();
-    const far = speed * GOES_ON;
+    const far = speed * throws.row;
     let best = -1, least = Infinity;
     list(track).forEach((node, i) => { const off = Math.abs(away(node) - far); if (off < least && !options[i % options.length]!.disabled) { best = i; least = off; } });
     if (best >= 0) pick(best % options.length, undefined, Math.floor(best / options.length), speed);
@@ -101,6 +101,7 @@
   }
   /** Which copy of the chosen one is nearest to the middle of the view. */
   function follow() {
+    // by hand: the same three
     if (!view || !track || at < 0 || copies < 3) return;
     const all = list(track), box = view.getBoundingClientRect(), off = (copy: number) => { const one = all[copy * options.length + at].getBoundingClientRect(); return Math.abs(one.x + one.width / 2 - box.x - box.width / 2); };
     const best = [0, 1, 2].reduce((a, b) => (off(b) < off(a) ? b : a));
@@ -115,7 +116,7 @@
     rests();
   }
   /** A finger that lets go leaves it rolling, so it lands once it is still. */
-  function rests() { clearTimeout(rest); if (!finger) rest = setTimeout(land, 150); }
+  function rests() { clearTimeout(rest); if (!finger) rest = setTimeout(land, waits.lands); }
   // Someone else's hand on it goes before our glide.
   const taken = () => { stop(); clearTimeout(rest); gliding = false; touched = true; };
   const lifts = () => { finger = false; if (touched) rests(); };
@@ -188,8 +189,9 @@
     position: relative;
     display: block;
     flex: 0 1 auto;
-    min-width: 0;
-    height: var(--outer-height, var(--size-control));
+    --high: var(--outer-height, var(--size-control));
+    min-width: var(--high);
+    height: var(--high);
     padding: var(--space-tight);
     border-radius: var(--radius-round);
     pointer-events: auto;
@@ -198,9 +200,9 @@
   }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
-  /* Each as wide as what it says, and the whole as wide as they are together. */
+  /* Each as wide as what it says but never narrower than it is high, and the whole as wide as they are together. */
   .list { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; width: max-content; height: 100%; }
-  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: calc(var(--high) - 2 * var(--space-tight)); min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
   /* Inside, because the row is cut off at its ends. */
   :is(button, a):focus-visible { outline-offset: calc(-1 * var(--size-line)); }
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */

@@ -4,7 +4,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 | Folder | What it holds |
 | --- | --- |
-| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
+| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `hands.ts` for how long something waits and how far a hand goes, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
 | `materials/` | Liquid glass and progressive blur, what fades, darkens and veils on their curve, and `Swap`, the one way what stands in glass changes. Any surface can be made of either |
 | `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
@@ -18,12 +18,13 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## The rules
 
-1. A value comes from `tokens/`. If it is not there, it does not exist.
+1. A value comes from `tokens/`. If it is not there, it does not exist. That goes for a size that is a token times a number and for every wait, distance and share in a script too. What is only worked out in one place, like half of a star or the steps of a curve, says so in a comment above it, `by hand:` and why. `bun run why` reads all of those out.
 2. Values can move. A new token needs a good reason and Taylor's yes, then its name goes in `tokens/approved.json`. Until that yes it waits in `tokens/proposed.json`, and every check says so.
-3. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
-4. Everything is reusable. A page only arranges pieces and has no styling of its own.
-5. A piece that changes takes its docs along.
-6. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
+3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte) and `coastal/tokens.css`. Nothing else is a door.
+4. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
+5. Everything is reusable. A page only arranges pieces and has no styling of its own.
+6. A piece that changes takes its docs along.
+7. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
 
@@ -107,6 +108,8 @@ Every corner is worked out, never picked. `--radius` is the outside one. Whateve
 
 Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
 
+What is as long as what it says, a button, a badge, a choice, is never narrower than it is high, and what it says stands in the middle. Where the two are the same it is a true circle: the corner has no room left to ease into a side, so its smoothing is gone, and it comes back bit by bit with the length. `Surface` and `Segmented` see to it, and the check refuses a round piece of its own without it.
+
 ## Space
 
 | Token | Stands between |
@@ -138,6 +141,10 @@ Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set 
 The page is drawn past the edges of the screen, as far as the strongest blur on it reaches, so what leaves the screen fades out of a blur instead of dropping out of it. The pieces that cover the screen go past it too, by `--space-section`. Where the page itself ends, its last line goes on.
 
 A button's tint for pointing, being on and being held is one rule (`materials/answer.svelte.ts`), and it belongs to glass and to the lines of a list. A button without glass never has a background, whatever its state: its text and icons say it. What is not a surface takes it with `data-tint`.
+
+A device that cannot keep up is noticed once, for everything: `watchDevice()` in the app's root counts slow pictures, and `device.struggles` goes from 0 to 2 when three stretches of two seconds in a row spent more than three tenths of their time on pictures slower than thirty a second. The app takes one thing away with each step, the costliest first, and only where the choice was left to it: at 1 what scrolls away fades (`blurs.away`), at 2 the weather is half as strong. A step is taken while nothing moves. It is kept on the device, never goes back by itself, and 0 starts it over.
+
+`ahead.on` is an experiment and off: a finger moves the page before any script hears of it, so glass that stands still over the page shows it a picture late. On, the page is drawn for that glass where its speed says it will be one picture on. Not for an app until it has been judged on a phone.
 
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 

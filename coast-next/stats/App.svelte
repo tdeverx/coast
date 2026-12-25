@@ -1,7 +1,7 @@
 <!-- For You with the widgets as the left half of the sidebar, and the pages they lead to: Stats and Calendar. The segments top left go round between them. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Card, Cell, Cells, Edge, Frame, Link, Page, Rows, Scroll, Section, Segmented, Stack, Swap, screen } from '../../coastal';
+  import { Button, Card, Cell, Cells, Dock, Edge, Frame, Link, Page, Rows, Scroll, Section, Segmented, Stack, Swap, screen } from '../../coastal';
   import type { Beside as Shown } from '../../coastal/studio';
   import { Wall } from '../../coastal/charts';
   import { from } from '../for-you/media';
@@ -61,7 +61,7 @@
   {:else}<Page><Section title="Carry on">{#each from(0).slice(0, 8) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section><Section title="New to you">{#each from(5) as title (title.id)}<Card art={title.tall} name={title.name} />{/each}</Section></Page>{/if}
 {/snippet}</Swap>{/snippet}
 
-{#snippet bar()}<Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}<Segmented label="Where" options={places} bind:value={() => stats.page, go} />{/snippet}</Bar>{/snippet}
+{#snippet bar()}<Dock at="top" leave={hub.rest} shown={!hub.over}>{#snippet start()}<Segmented label="Where" options={places} bind:value={() => stats.page, go} />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} further={stats.halved && stats.reach === 'further'} />{/snippet}
 {#snippet rows()}<Stack>
   <Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />

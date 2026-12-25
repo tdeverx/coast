@@ -77,7 +77,7 @@
       {#if it_is}<Button bare material="none" icon="check" label="Mark as watched" pressed={!!now.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={!here} onclick={() => (now.watched ? mine.set(it_is.id, { watched: false }) : mine.watched(it_is.id))} />
       {:else}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={saved(title.id)} whenOn={{ label: 'Kept for later' }} onclick={() => onsave(title.id)} />{/if}
       <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(it_is?.id ?? title.id, { liked: !now.liked })} />
-      <Button bare material="none" icon="more" label="More" {menu} />
+      {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
       {#if it.id !== title.id}<Button bare material="none" icon="close" label={`Back to ${title.name}`} onclick={() => (chosen = undefined)} />{/if}
     {/snippet}
   </TitleMenu>

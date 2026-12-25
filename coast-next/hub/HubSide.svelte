@@ -1,7 +1,8 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity, Settings and the way Backstage in its place. Goes in the hub layer. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { blurs, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -20,8 +21,13 @@
     half?: Snippet;
     halved?: boolean;
   } = $props();
-  // What someone chose for a slow device reaches every blur in the kit.
-  $effect(() => { blurs.progressive = hub.settings.now.progressive !== false; });
+  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
+  const held = new MediaQuery('pointer: coarse');
+  $effect(() => {
+    const chosen = hub.settings.now.progressive;
+    blurs.progressive = chosen !== 'off';
+    blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
+  });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
@@ -32,23 +38,25 @@
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: yours },
   };
+  /** What takes the place of the rows: that, or the party whose row was pressed. */
+  const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.place ? pages[hub.place] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
   const deeper = $derived.by((): SidePage | undefined => {
     const page = hub.open ? pageOf(hub) : undefined;
-    return page && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
+    return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
   });
-  /** Activity and Settings close with their own button, what is deeper has a way back. */
-  const back = $derived(deeper ? hub.out : hub.return);
+  /** Activity and Settings close with their own button, a party and what is deeper have a way back. */
+  const back = $derived(deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
 
-{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} />{/snippet}
+{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} whole={page.href} />{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : beside} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} {half} {halved} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} {half} {halved} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

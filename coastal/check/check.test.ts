@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { PHONE, SIDE } from '../tokens/screen';
-import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
+import { centreOf, iconsIn } from './centre';
+import { looseNumbers, looseStyles } from './numbers';
+import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, idle, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -121,6 +123,12 @@ test('buttons beside each other keep their distance', () => {
   expect(file('<Stack across gap="nest"><Icon name="play" /><Text>Play</Text></Stack><Stack across><Button label="a" /></Stack>', 'page')).toBe(0);
 });
 
+test('what is as long as what it says is never narrower than it is high', () => {
+  for (const css of ['a { height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { min-width: 0; white-space: nowrap; padding: var(--space-gap); border-radius: var(--radius-round) }']) expect(styles(css)).toBe(1);
+  for (const css of ['a { min-width: 100%; height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { height: 100%; border-radius: var(--radius-round) }', 'a { height: 100%; padding: 0 var(--space-gap) }']) expect(styles(css)).toBe(0);
+  const surface = readFileSync(new URL('../elements/Surface.svelte', import.meta.url), 'utf8');
+  expect(surface.match(/\n  \.inside \{([^}]*)\}/)?.[1]).toMatch(/min-width: var\(--height\);\s*min-height: var\(--height\);/);
+});
 test('a button without glass has no background', () => {
   const bad = ['<Button label="a" material="fill" onclick={go} />', '<Button label="a" material={sky ? \'clear\' : \'fill\'} menu={all} />', '<Surface onclick={go}>a</Surface>', '{#if a}<Surface material="fill" href="/a">a</Surface>{/if}'];
   for (const text of bad) expect(filledButtons(text)).toHaveLength(1);
@@ -172,4 +180,43 @@ test('what is said once is not said again by hand', () => {
   for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
   expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
   expect(file('<script>let left = innerWidth - 3;</script><b></b>', 'kit')).toBe(0);
+});
+
+test('an icon moves in a circle only where its weight and its gap to the rim both say so', () => {
+  const of = (d: string) => centreOf([['path', { d }]], 2);
+  expect(of('M4 4H20V20H4Z')).toEqual([0, 0]);
+  // A triangle that points right goes right, one that points up goes up, and never more than one px.
+  const [across, down] = of('M6 4L18 12L6 20Z');
+  expect(across).toBeGreaterThan(0.5); expect(across).toBeLessThanOrEqual(1.2); expect(down).toBe(0);
+  expect(of('M4 20L12 4L20 20Z')[1]).toBeLessThan(-0.5);
+  // The weight of an arrow lies at its head, but it is as far from the rim on both sides.
+  expect(of('M4 12H20M15 7L20 12L15 17')).toEqual([0, 0]);
+  expect(centreOf([['circle', { cx: '7', cy: '12', r: '5', transform: 'matrix(-1 0 0 1 19 0)' }]], 2)).toEqual([0, 0]);
+  expect(() => of('M4 4A2 2 0 0 1 8 8')).toThrow();
+  expect(iconsIn('const icons = { play: PlayIcon,\n left: ArrowLeft01Icon } as const')).toEqual({ play: 'PlayIcon', left: 'ArrowLeft01Icon' });
+});
+test('a size is never a token times something', () => {
+  for (const css of ['a { width: calc(1.5 * var(--size-panel)) }', 'a { width: calc(var(--size-panel) * 1.25) }', 'a { width: calc(2 * var(--size-control)) }', 'a { width: calc(var(--size-panel) / 2) }', 'a { width: calc(var(--size-panel) / 3 + var(--space-gap)) }', 'a { --deep: 3 }', 'a { width: min(100%, 2 * var(--size-panel)) }']) expect(looseStyles(css).filter(({ why }) => !why)).toHaveLength(1);
+  // Both sides, the middle, and a switch.
+  for (const css of ['a { height: calc(var(--size-control) - 2 * var(--space-nest)) }', 'a { top: calc(var(--size-control) / 2) }', 'a { width: clamp(0px, (100vw - var(--reach-side)) * 1000, 100%) }', 'a { grid-area: 3 / 4 }', 'a { --open: 0 }', 'a { margin: calc(-1 * var(--space-nest)) }']) expect(looseStyles(css)).toHaveLength(0);
+  expect(looseStyles('/* by hand: five stars */\na {\n  --deep: 3;\n}')[0]!.why).toBeUndefined();
+  expect(looseStyles('a {\n  /* by hand: five stars */\n  --deep: 3;\n}')[0]!.why).toBe('five stars');
+});
+test('a wait or a distance in a script is a token', () => {
+  for (const code of ['setTimeout(go, 150);', 'const LONG = 500;', 'if (Math.abs(x) > 45) go();', 'const steps = { a: -3 };']) expect(looseNumbers(code, false).filter(({ why }) => !why)).toHaveLength(1);
+  for (const code of ['setTimeout(go, waits.lands);', 'const half = width / 2;', 'x.toFixed(4);', 'let lines: 1 | 2 | 3;', 'list.slice(-3);', 'if (off < 0.01) stop();']) expect(looseNumbers(code, false)).toHaveLength(0);
+  expect(looseNumbers('// by hand: a PIN has four digits\nconst places = 4;', false)[0]!.why).toBe('a PIN has four digits');
+  expect(looseNumbers('<script lang="ts">let of = 5;</script>\n<p>{of > 7}</p>', true).map(({ line }) => line)).toEqual([1, 2]);
+});
+test('a piece gives itself no name that is never read, and no other value to a token', () => {
+  const css = (body: string) => new Map([['elements/x.svelte', `<style>a { ${body} }</style>`]]);
+  expect(idle(css('--far: 1; width: var(--far)'), [])).toHaveLength(0);
+  expect(idle(css('--far: 1'), [])).toHaveLength(1);
+  expect(idle(css('--size-control: 1px; width: var(--size-control)'), ['size-control'])).toHaveLength(1);
+  expect(idle(css('--ink: var(--danger); color: var(--ink)'), ['ink'])).toHaveLength(0);
+});
+test('a page comes in through a door', () => {
+  expect(file("<script>import { a } from '../../coastal';import { b } from '../../coastal/tools';</script>", 'page')).toBe(0);
+  expect(file("<script>import a from '../../coastal/layout/Bar.svelte';</script>", 'page')).toBe(1);
+  expect(file('const note = { stays: 4 };', 'page', 'x.ts')).toBe(1);
 });

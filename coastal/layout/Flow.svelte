@@ -74,9 +74,10 @@
     const node = view, moves = sheet, under = dots;
     return untrack(() => {
       const now = roams = roam(link, node, { aim, taken: () => (whole = false), put: ({ x, y, zoom }) => {
+        // by hand: half, in percent
         moves.style.translate = `calc(${x.toFixed(2)}px - ${(50 * zoom).toFixed(3)}%) ${y.toFixed(2)}px`;
         moves.style.scale = zoom.toFixed(4);
-        // Far off there are fewer dots, or they would run into each other.
+        // Far off there are fewer dots, or they would run into each other. by hand: fewer dots before they run together
         for (const [name, value] of Object.entries({ '--x': `${x.toFixed(2)}px`, '--y': `${y.toFixed(2)}px`, '--zoom': zoom.toFixed(4), '--every': zoom < 0.35 ? '4' : zoom < 0.7 ? '2' : '1' })) under.style.setProperty(name, value);
       } });
       const leave = together(node, now.again), stop = resized(now.again, node, moves);
@@ -118,6 +119,7 @@
     {#if step.ways?.length}
       <span class="line" class:on={step.ways.some((way) => is(`${step.id}/${way.id}`))}></span>
       <div class="ways">{#each step.ways as way, i (way.id)}<div class="way" role="list" aria-label={way.label}>
+        <!-- by hand: a quarter to each side, where the line turns -->
         <div class="turn" class:on={is(`${step.id}/${way.id}`)}><span class:over={over(step, i - 0.25)}></span><span class:over={over(step, i + 0.25)}></span></div>
         {@render column(way.steps as T[], { step, way })}
       </div>{/each}</div>
@@ -144,9 +146,11 @@
   /* The section it is in keeps clear of the `Rail`, and that is where the side comes. */
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   .full { --above: 0px; height: 100svh; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); scroll-padding-block: var(--reach-blur); }
+  /* by hand: its own edges and those of the page */
   .within { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); height: 100%; }
   /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. They start one dot past the edge and never go further than that, so there is no end to them. */
   .dots {
+    /* by hand: dots from one step to the next */
     --x: 0px; --y: 0px; --zoom: 1; --every: 1; --tile: calc((var(--wide) + var(--space-gap)) / 16 * var(--zoom) * var(--every)); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent);
     position: absolute; inset: calc(-1 * var(--tile)); translate: mod(var(--x), var(--tile)) mod(var(--y), var(--tile)); pointer-events: none;
     background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) calc(var(--tile) / -2) calc(var(--tile) / -2) / var(--tile) var(--tile);

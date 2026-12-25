@@ -41,6 +41,13 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkAtRules('media', (rule) => {
     if (/width|height/.test(rule.params)) add(rule.source!.start!.line, `screen sizes belong in the token file: @media ${rule.params}`);
   });
+  // What is as long as what it says stops at a circle. `Surface` sees to that, and so does the little that is round by itself.
+  root.walkRules((rule) => {
+    const said = (prop: RegExp) => rule.nodes.find((one): one is postcss.Declaration => one.type === 'decl' && prop.test(one.prop))?.value;
+    const padding = said(/^padding(-inline)?$/), long = said(/^(height|min-height|white-space)$/) !== undefined;
+    if (/^var\(--radius-round\)$/.test(said(/^border-radius$/) ?? '') && padding && long && /^(undefined|\w+-content)$/.test(String(said(/^width$/))) && sides(padding).some((side) => side !== '0') && /^(0|undefined)$/.test(String(said(/^min-width$/))))
+      add(rule.source!.start!.line, `${rule.selector} is round and as long as what it says, so its min-width is its height`);
+  });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
@@ -224,6 +231,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   const markup = text.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, (part) => part.replace(/[^\n]/g, ' '));
 
   if (where === 'page') {
+    // The kit has a few doors, and what is behind them can move.
+    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(charts|studio|tools|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/charts, coastal/studio, coastal/tools or coastal/plain`);
     const style = text.search(/<style[\s>]/);
     if (style >= 0) add(style, 'a page has no styling of its own, use or extend a piece');
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
@@ -239,10 +248,10 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
       // Only the browser knows how wide a piece in another layer is.
-      if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
+      if (match[2] === 'width' && file.endsWith('layout/Dock.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
-      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'background' && /(materials\/Shade|layout\/Hero)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
       // The picture in a strip comes up on that same curve.
@@ -253,6 +262,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Only what is counted knows how high a bar is or where a face stands. A chart hands over the number, its style block makes a size of it.
       if (match[2]?.startsWith('--') && /^charts\//.test(file)) continue;
+      // Every icon has its own place in a circle, from `elements/centre.ts`.
+      if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -286,6 +297,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
   if (file.endsWith('.svelte')) for (const at of glassLists(text)) add(at, 'a list of glass is a Lazy, so only what is on and near the screen exists');
+  // How long a note stays is a token, wherever the note is written.
+  for (const match of markup.matchAll(/\bstays: *[\d.]+|\bhold=\{[\d.]+\}/g)) add(match.index, `${match[0]} is a loose time, use lasts`);
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);
@@ -293,9 +306,21 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
-const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
+const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
+
+/** Names a piece gives itself: one that nothing reads, and one that is a token's, which then means something else in there. */
+export function idle(files: Map<string, string>, tokens: string[]): Problem[] {
+  const all = [...files.values()].join('\n'), read = new Set([...all.matchAll(/(?:var\(\s*|['"`])(--[\w-]+)/g)].map((match) => match[1]!));
+  return [...files].flatMap(([file, text]) => [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((style) => [...style[1]!.matchAll(/(?<![\w(-])(--[\w-]+)\s*:/g)].flatMap((match): Problem[] => {
+    const name = match[1]!, line = lineOf(text, style.index + style[0].indexOf('>') + 1 + match.index);
+    // The vendored controls read theirs, and only the ink takes the colour of what is said.
+    if (!/^--_?lg-/.test(name) && !read.has(name)) return [{ file, line, text: `${name} is set and nothing reads it` }];
+    if (tokens.includes(name.slice(2)) && name !== '--ink' && !file.endsWith('effects/Shimmer.svelte')) return [{ file, line, text: `${name} is a token, a piece cannot give it another value` }];
+    return [];
+  })));
+}
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];
 

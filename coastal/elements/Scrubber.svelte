@@ -6,7 +6,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { clock } from './note';
-  import type { Chapter } from './playing';
+  import { hops, type Chapter } from './playing';
 
   let { label, at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
@@ -53,7 +53,7 @@
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
     return () => { stop.abort(); pointing = undefined; };
   };
-  const steps: Record<string, number> = { ArrowLeft: -10, ArrowDown: -10, ArrowRight: 10, ArrowUp: 10, PageDown: -60, PageUp: 60, Home: -Infinity, End: Infinity };
+  const steps: Record<string, number> = { ArrowLeft: -hops.back, ArrowDown: -hops.back, ArrowRight: hops.back, ArrowUp: hops.back, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity };
   function key(event: KeyboardEvent) {
     const by = steps[event.key];
     if (by === undefined || disabled) return;

@@ -12,6 +12,8 @@ A list that can get long. Only what is on and near the screen exists, so a thous
 | `kind` | `(item: T) => string` | `() => ''` | Things of one kind are about as high, like the days between the rows. It makes a better guess of what is not there yet. |
 | `gap` | `'tight' \| 'nest' \| 'gap' \| 'section'` | `'gap'` | What stands between them. |
 | `scroller` | `HTMLElement` | `$bindable()` | What it scrolls in: the nearest thing round it that does. |
+| `grows` | `boolean` | `false` | What comes or goes grows and shrinks where it stands, and so does one that gets another place. For pictures alone, not for glass. Without it one that gets another place glides there. |
+| `onmove` | `() => void` |  | Something glides to another place right now. For what stands next to one of them. |
 | `onlaid` | `() => void` |  | Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. |
 | `children` | `Snippet<[item: T]>` | required | Draws one. |
 
@@ -33,7 +35,7 @@ Anything that can grow: a history, requests, search results, a queue. Only what 
 
 It opens with only what can be seen, and makes a quarter of a screen more at both ends once it has settled. What is further off than twice that is taken away, except the one that has the keyboard. Its room stays, so the scroller is always as long as the whole list. When something above turns out to be higher or lower than was guessed, the scroller goes along and nothing in sight moves.
 
-Something new in sight opens its room and comes into focus. What comes in elsewhere is simply there.
+Something new in sight opens its room and comes into focus. What comes in elsewhere is simply there. When the order changes, everything in sight glides to its new place. With `grows`, for pictures alone, what comes, goes or changes places grows and shrinks where it stands, and only the rest glides.
 
 A screen reader is told how many there are and which one this is. The browser's own search on a page only finds what has been made, so an app gives a long list a search of its own.
 

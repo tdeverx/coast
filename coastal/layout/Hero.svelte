@@ -18,19 +18,21 @@
   import { nearScreen } from '../materials/near';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
+  import Material from '../materials/liquid-glass/Material.svelte';
+  import { drawn, fade, letting, onPicture } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
   import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
-  import Veil from '../materials/Veil.svelte';
   import { useWhole } from '../materials/whole.svelte';
+  import { moves, lasts, waits } from '../tokens/hands';
   import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
-  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = 5, menu: offers, onopen, onplace, actions, row }: {
+  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
     /** What it shows. With more than one they take turns, in this order. */
     titles: Featured[];
     /** Which of them, counted from 0. */
@@ -63,6 +65,10 @@
   let over = $state(false), near = $state(false);
   /** Glass costs for as long as it is there, so further down it only is when it is about to be seen. */
   const made = $derived(top || near);
+  /** Hears how far the blur under the words goes on past the picture, see `drawn`. */
+  let spill = $state(0);
+  const past = (node: HTMLElement) => resized(() => { spill = parseFloat(getComputedStyle(node).getPropertyValue('--over')) || 0; }, node);
+  const { dark } = onPicture;
   const attend: Attachment<HTMLElement> = (node) => { const past = pointed(node, (is) => { over = is; }), gone = nearScreen(node, (is) => { near = is; }); return () => { past(); gone(); }; };
 
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
@@ -124,6 +130,7 @@
 
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, calm = matchMedia('(prefers-reduced-motion: reduce)');
+    // by hand: less of it in sight and nobody is looking at it
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
     const size = resized(() => { const style = getComputedStyle(node); narrow = node.clientWidth < 2 * parseFloat(style.getPropertyValue('--size-panel')) + parseFloat(style.getPropertyValue('--space-section')); }, node);
     sight.observe(node);
@@ -140,17 +147,17 @@
     node.addEventListener('wheel', (event) => {
       if (titles.length < 2 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       event.preventDefault();
-      clearTimeout(quiet); quiet = setTimeout(() => { held = false; far = 0; }, 220);
+      clearTimeout(quiet); quiet = setTimeout(() => { held = false; far = 0; }, waits.quiet);
       if (held) return;
       far += event.deltaX;
-      if (Math.abs(far) > 45) { held = true; void step(Math.sign(far)); }
+      if (Math.abs(far) > moves.turns) { held = true; void step(Math.sign(far)); }
     }, { signal, passive: false });
     node.addEventListener('touchstart', ({ touches: [one, two] }) => { start = two ? undefined : { x: one.clientX, y: one.clientY }; }, { signal, passive: true });
     node.addEventListener('touchend', ({ changedTouches: [one] }) => {
       if (!start) return;
       const x = one.clientX - start.x, y = one.clientY - start.y;
       start = undefined;
-      if (Math.abs(x) > 45 && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
+      if (Math.abs(x) > moves.turns && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
     }, { signal, passive: true });
     return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size(); };
   };
@@ -176,7 +183,23 @@
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}
   </div>
-  {#if made}<Veil {narrow} {card} blurred={scenic} />{/if}
+  {#if made}
+  <!-- The blur and the dark the words stand on, as in Everyday Coast's hero. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. -->
+  <div class="veil">
+    {#if scenic}<div class="haze" {@attach past}><Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, { words: true, over: spill })} /></div>{/if}
+    <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
+    <Plane>
+      {#if card}<div class="dark" style:background={fade('bottom', 'var(--fill-shade)')}></div>
+      {:else if !scenic}<div class="dark" style:background={letting('to top', dark.none)}></div>
+      {:else if narrow}<div class="dark" style:background={letting('to top', dark.foot)}></div>
+      {:else}
+        <div class="dark" style:background={letting('to top', dark.wide.start)}></div>
+        <div class="dark" style:background={letting('to top', dark.wide.middle)} style:mask-image={letting('to right', dark.across.middle)}></div>
+        <div class="dark" style:background={letting('to top', dark.wide.end)} style:mask-image={letting('to right', dark.across.end)}></div>
+      {/if}
+    </Plane>
+  </div>
+  {/if}
   </div>
   <Plane>
   {#if pressed}<button class="open" type="button" data-corner={card ? '' : undefined} data-lg-whole data-tint={card ? '' : undefined} data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
@@ -187,6 +210,7 @@
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : card ? 'h3' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
+        <!-- by hand: lines of the story -->
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
         {/if}
       </div>
@@ -213,8 +237,8 @@
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: calc(var(--size-panel) * 1.75); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
-  [data-place='across'] { height: calc(var(--size-panel) * 1.25 + var(--more)); }
+  header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   /* As wide as a wide card would be at that height, and never wider than the page has room for. */
   [data-place='card'] { width: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); height: var(--size-panel); pointer-events: auto; }
   .scene { position: absolute; inset: 0; }
@@ -249,4 +273,15 @@
   .aside, .note { flex: 1; min-width: 0; }
   .narrow .does { flex-direction: column; align-items: stretch; }
   .narrow .aside { flex: none; }
+  /* The blur goes on past the left of the picture by a section's space, and so does the picture, so there is something real to blur there. */
+  .veil { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); pointer-events: none; }
+  /* by hand: as far as the words of a hero reach, measured from Everyday Coast */
+  .haze { --over: var(--space-section); position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
+  /* by hand: the same, on a phone */
+  .narrow .haze { --over: 0px; inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
+  /* The card cuts it off, so it goes on past every side, or a lifted card shows a sharp line where the blur ends first. */
+  [data-place='card'].narrow .haze { --over: var(--space-nest); right: calc(-1 * var(--space-nest)); bottom: calc(-1 * var(--space-nest)); width: auto; }
+  .haze > :global(.coastal-veil) { width: 100%; height: 100%; }
+  /* It goes on a little under the picture, or a blur over both picks up a line of light where they end together. */
+  .dark { position: absolute; inset: 0 0 calc(-1 * var(--space-nest)) var(--space-section); }
 </style>

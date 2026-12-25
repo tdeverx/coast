@@ -24,13 +24,14 @@
     more?: number;
     /** Keeps the title and the line under it to one line each, for rows that are all as high. */
     short?: boolean;
-    /** On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. */
-    big?: boolean;
+    /** On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. `tall` leaves more of the picture between the two. */
+    big?: boolean | 'tall';
     /** The other way round, behind a picture that stands there already: it leaves room for that at its end, and the words run up to it. */
     turned?: boolean;
   } = $props();
   const answer = useAnswer(() => !!note.open, () => false);
-  const faces = $derived(note.faces?.slice(0, 3) ?? []);
+  // by hand: as many heads as fit beside the words, and on a picture
+  const faces = $derived(note.faces?.slice(0, big ? 6 : 3) ?? []);
 </script>
 
 {#snippet lead()}{#if faces.length || note.art || note.icon}<div class="lead">
@@ -42,19 +43,22 @@
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#if note.news}<Badge count={note.news} />{/if}
 {/snippet}
+{#snippet does()}
+  {#each note.actions as action (action.text)}
+    <div class="end"><Button size={loud || big || turned ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={!!action.tone} tone={action.tone} danger={action.tone === 'danger'} ends={action.runs ? note.ends : undefined} onclick={action.run} /></div>
+  {/each}
+{/snippet}
 
-<div class="note" class:loud class:big class:turned data-ink={note.open && inkOf(answer.steps)}>
+<div class="note" class:loud class:big={!!big} class:tall={big === 'tall'} class:turned data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" data-corner type="button" data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   {#if big && !note.loading}<div class="top">{#if faces.length}{@render lead()}{/if}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
-  {#if turned}{@render count()}{:else if !big}{@render lead()}{/if}
+  {#if turned}{@render does()}{@render count()}{:else if !big}{@render lead()}{/if}
   <div class="words"><Text as="p" role={loud || big ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
   {#if !turned}{@render count()}{/if}
-  {#each note.actions as action (action.text)}
-    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
-  {/each}
+  {#if !turned}{@render does()}{/if}
   {#if note.sign && !note.actions?.length}<Icon name={note.sign} />{/if}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   {#if turned}<span class="room" data-body></span>{/if}
@@ -66,7 +70,9 @@
   .row { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--outer-height, var(--size-control)); }
   .loud > .row { gap: var(--space-gap); }
   /* Two rows high, less the gap round it. */
-  .big { grid-template-rows: 1fr auto; min-height: calc(2 * var(--height-row) - 2 * var(--space-nest)); }
+  .big { grid-template-rows: 1fr auto; min-height: calc(var(--height-rows) - 2 * var(--space-nest)); }
+  /* Less the gap round it. by hand: three rows and the gaps between them */
+  .tall { min-height: calc(3 * var(--height-row) + 2 * var(--space-gap) - 2 * var(--space-nest)); }
   .big > .row { align-items: end; }
   .top { display: flex; }
   .own { position: relative; }

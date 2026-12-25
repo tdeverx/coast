@@ -3,17 +3,23 @@
   export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [] };
 </script>
 <script lang="ts">
-  import { Frame, FullPlayer, type Playing } from '../../index';
+  import { Chat, Frame, FullPlayer, Hands, type Held, type Playing } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import { film, song } from '../made-up';
   import type { Shown } from '../examples';
   let { options, change }: Shown = $props();
   const { of, ...rest } = $derived(options);
-  let own = $state<Partial<Playing>>({});
+  let own = $state<Partial<Playing>>({}), controls = $state(false);
   const now = $derived({ ...(of === 'song' ? song : film), ...own });
+  // Its controls stand in the pill of a `Chat`, so the two share these.
+  const hands = new Hands();
+  const flip = () => (own = { ...own, paused: !now.paused }), seek = (at: number) => (own = { ...own, at }), stop = () => change('open', false);
+  const player = $derived<Held | undefined>(options.open ? { hands, playing: now, host: options.host, volume: options.volume, muted: !!options.muted, onplay: flip, onstop: stop, onseek: seek,
+    onvolume: (to) => { change('volume', to); change('muted', false); }, onmute: () => change('muted', !options.muted) } : undefined);
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet stage()}<FullPlayer {...rest} open={!!options.open} playing={now} bind:volume={() => options.volume, (volume) => change('volume', volume)} bind:muted={() => !!options.muted, (muted) => change('muted', muted)}
-  onclose={() => change('open', false)} onplay={() => (own = { ...own, paused: !now.paused })} onstop={() => change('open', false)} onseek={(at) => (own = { ...own, at })} onskip={() => (own = {})} onback={() => (own = {})} />{/snippet}
-<Frame {content} {stage} />
+{#snippet stage()}<FullPlayer {...rest} {hands} open={!!options.open} playing={now} bind:controls bind:volume={() => options.volume, (volume) => change('volume', volume)} bind:muted={() => !!options.muted, (muted) => change('muted', muted)}
+  onclose={stop} onplay={flip} onstop={stop} onseek={seek} onskip={() => (own = {})} onback={() => (own = {})} />{/snippet}
+{#snippet pill()}<Chat lines={[]} {player} alone at="middle" shown={!!player && controls} onsend={() => {}} onreact={() => {}} ongone={() => {}} />{/snippet}
+<Frame {content} {stage} player={pill} />

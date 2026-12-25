@@ -5,18 +5,27 @@
 -->
 <script module lang="ts">
   import type { Snippet } from 'svelte';
+  import type { Face } from '../elements/note';
   /** What opens in a side, like its settings. */
   export type SidePage = {
     id: string;
     title: string;
     /** Where the whole of it is. The title, the first thing in it, leads there. */
     href?: string;
+    /** What is in it says itself what it is about, like a `Profile`, so no title stands over it. */
+    named?: boolean;
+    /** What it is about, as a picture in the corner behind it. See `Scene`. */
+    art?: string;
+    /** Who it is about: their pictures go over from the row it came out of to where the page shows them, and back. */
+    faces?: Face[];
+    /** The `id` of the note in the content that it came out of. Its picture and its faces are the ones that go over. */
+    from?: string;
     /** Made when it opens and gone when it is out of sight. Hears whether it is still the one that counts, and which page it is: one that leaves goes on showing what it was. */
     content: Snippet<[here: boolean, page: SidePage]>;
   };
 </script>
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Link from '../elements/Link.svelte';
@@ -30,7 +39,9 @@
   import { useAside } from './aside.svelte';
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
+  import Goes from './Goes.svelte';
   import { handKeys } from './keyboard';
+  import Scene from './Scene.svelte';
   import { screen } from '../tokens/screen';
   let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, half, halved = true, children }: {
     open: boolean;
@@ -85,6 +96,17 @@
       if (returns) handKeys(() => (returns?.isConnected ? returns : element), () => !there(), () => element);
     });
   }
+  /** The page whose picture and people are over there, or on their way there or back. */
+  let over = $state.raw<SidePage>();
+  $effect.pre(() => { const next = page; untrack(() => { if (next?.art || next?.faces) over = next.id === over?.id ? { ...next, faces: over.faces?.filter(({ name }) => next.faces?.some((face) => face.name === name)) } : next; }); });
+  const away = $derived(open && !!over && page?.id === over.id);
+  const isBack = () => { if (!away) over = undefined; };
+  /** In that row, and not in what is just leaving it. */
+  const inRow = (what: string) => (over?.from ? [...element?.querySelectorAll<HTMLElement>(`[data-row="${CSS.escape(over.from)}"]:not(:has([data-connected="true"])) ${what}`) ?? []].find((one) => !one.closest('.slot[inert]')) : undefined);
+  // Whoever the row no longer shows has nowhere to go back to, and leaves with the page.
+  $effect(() => { if (!away && untrack(() => over)) void tick().then(() => { if (over?.faces && !away) over = { ...over, faces: over.faces.filter(({ name }) => inRow(who(name))) }; }); });
+  const who = (name: string) => `.avatar[data-who="${CSS.escape(name)}"]`;
+  const onPage = (name: string) => (over ? element?.querySelector<HTMLElement>(`[data-page="${CSS.escape(over.id)}"] ${who(name)}`) : undefined);
   givesBack(() => open);
   givesBack(() => page?.id);
   givesBack(() => deeper?.id);
@@ -92,8 +114,8 @@
 
 {#snippet column(page: SidePage, here: boolean)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-  <div class="column page" role="region" aria-label={page.title} tabindex="0">
-    <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
+  <div class="column page" data-page={page.id} role="region" aria-label={page.title} tabindex="0">
+    {#if !page.named}<div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/if}
     {@render page.content(here && !covered, page)}
   </div>
 {/snippet}
@@ -105,6 +127,7 @@
   <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true, came: () => { aside.there = aside.near; }, gone: () => { aside.near = aside.there = false; } })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
     <!-- Not in sight and no stop for Tab, which has Escape. It is here too, since the one in sight stands in another layer. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
+    {#if over?.art}{#key over.id}<Scene art={over.art} out={away} from={() => inRow('.art')} onback={isBack} />{/key}{/if}
     <Plane past><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
       <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
@@ -128,6 +151,8 @@
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
     <Plane><div class="back" inert={!back || covered} {@attach slide(() => !!back && !covered, 'push')}><Button bare icon="left" label="Back" onclick={() => back?.()} /></div></Plane>
     {#if corner}<Plane><div class="corner">{@render corner()}</div></Plane>{/if}
+    <!-- Whoever is in front in the row is in front on the way. -->
+    {#if over?.faces}{#each over.faces.toReversed() as face (`${over.id} ${face.name}`)}<Goes {face} hides out={away} from={() => inRow(who(face.name))} to={() => onPage(face.name)} onback={isBack} />{/each}{/if}
   </div>
 </aside>
 
@@ -185,4 +210,7 @@
   /* A section runs past the margins by itself, as it does on the page. */
   .column > :global(:not(section)) { margin-inline: var(--space-edge); }
   .column > :global(.swap) { width: auto; }
+  /* A row of cards in here is three controls high, so there is more than one to see in this little room. */
+  .column { --outer-card: var(--size-dial); }
+  .column > :global(section) { margin-block: var(--space-gap); }
 </style>

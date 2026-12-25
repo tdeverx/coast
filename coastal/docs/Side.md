@@ -59,7 +59,7 @@ A `corner` stays put in the right-hand corner of the foot, over the content and 
 
 `back` puts an arrow in the left-hand corner of the foot for as long as it is there. It is the way out of what is `deeper`: the line that opened that is out of sight by then. A `page` closes with the button that opened it, which stays.
 
-A `page` takes the place of the content, for what one button in the header or the corner opens, like settings. The content goes out of focus while the page comes into it, and back the same way. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
+A `page` takes the place of the content, for what one button in the header or the corner opens, like settings. The content goes out of focus while the page comes into it, and back the same way. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`. A page that begins with a `Profile` is `named`: that says whose it is, and no title stands over it.
 
 ```svelte
 <Side label="Your hub" open={hub} onclose={close} page={at && pages[at]}>…</Side>
@@ -70,6 +70,12 @@ Each page scrolls by itself and is made anew when it opens, so what is in it can
 What a line in the content or in a page leads to is `deeper`, a page too. It comes from the right on push while what it came from steps left under it, and leaves the same way back. As deep as it takes: hand over another `id`, and the one before to go back a step. So a button of the frame changes what is there, and a line in it goes further in.
 
 With a [Rail](Rail.md) it is never quite gone: a slim strip of what is in it stays while it is closed.
+
+A page can be about something with a picture, like a party and its film. `art` puts that in the corner behind it, see [Scene](Scene.md). `faces` are the people it is about. With `from`, the `id` of the note in [Rows](Rows.md) that was pressed, the picture and the faces go over from that row to the page and back again: the faces to wherever the page shows them, like in a [Crowd](Crowd.md). Without it they come up where they are.
+
+```svelte
+<Side page={{ id: 'party', title: 'Party', art: film.wide, faces, from: note.id, content }} back={close} …>…</Side>
+```
 
 A `half` is a second column to the left of the content: as wide as it, one gap from it, with the same top, the same foot and the same blurs at its ends, so the two read as one side. It has no header and no button of its own: what turns it on and off stands with the other buttons of the side, and sets `halved`. It comes and goes with the side on push, and with `halved` in place.
 

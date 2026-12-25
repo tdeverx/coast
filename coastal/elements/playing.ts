@@ -33,7 +33,10 @@ export type Chapter = { at: number; title: string };
 export type Segment = { type: string; start: number; end: number };
 
 const skips: Record<string, string> = { Intro: 'Skip intro', Recap: 'Skip recap', Preview: 'Skip preview', Commercial: 'Skip ads', Outro: 'Skip credits' };
-/** Too short to be worth a press, and how near its end counts as the end. */
+/** How far one press goes in a film, in seconds: back, on, and a page at a time. */
+// by hand: what people know from every other player
+export const hops = { back: 10, on: 30, page: 60 };
+/** Too short to be worth a press, and how near its end counts as the end. by hand: seconds in a film, not on the screen */
 const SHORT = 3, NEAR = 2;
 /** What can be skipped where it is now, and what a button for that says. Nothing where it would only end: what comes next is offered in its own way. */
 export function skippable({ at, length, segments = [] }: Pick<Playing, 'at' | 'length' | 'segments'>): (Segment & { label: string }) | undefined {

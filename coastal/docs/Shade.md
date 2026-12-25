@@ -20,4 +20,4 @@ Behind text on a picture, or behind a dialog.
 <Shade edge="bottom" solid />
 ```
 
-`glow` with a colour stands in for a picture that is not there. For words on a picture there is `Veil`.
+`glow` with a colour stands in for a picture that is not there. For words on a picture there is `Hero`.

@@ -100,6 +100,7 @@
     VolumeHighIcon,
     VolumeOffIcon,
   } from '@hugeicons/core-free-icons';
+  import { centre } from './centre';
 
   /** A name says what the picture is. The first part has the names of Coast's own Icon. */
   const icons = {
@@ -213,9 +214,10 @@
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
   /** One closed shape, so it can be filled when it is on. */
-  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat']);
-  /** What stands inside the shape goes when it is filled, or it would be lost in it. The shape itself comes first. */
-  const parts = (name: IconName, full: boolean) => (full && fillable.has(name) ? shapes[name]!.slice(0, 1) : shapes[name]!);
+  const fillable = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat', 'pin']);
+  /** What stands inside the shape goes when it is filled, or it would be lost in it. The shape itself comes first. Nothing stands inside a bell or a pin, their other part hangs under it. */
+  const whole = new Set<IconName>(['bell', 'pin']);
+  const parts = (name: IconName, full: boolean) => (full && fillable.has(name) && !whole.has(name) ? shapes[name]!.slice(0, 1) : shapes[name]!);
 </script>
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
@@ -231,12 +233,20 @@
     turned?: boolean;
   } = $props();
   const { follow } = useMotion();
+  const [across, down] = $derived(centre[name] ?? [0, 0]);
 </script>
 
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}>{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</svg>
+<!-- by hand: a quarter of a turn -->
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
 
 <style>
-  svg { --icon: var(--size-icon); display: block; flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
+  /* Alone in a circle it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */
+  :global(:where(.coastal-surface)) { --round: 0; }
+  :global(.coastal-surface[data-shape='circle']) { --round: 1; }
+  /* A number stands in this one, in the middle of the picture. */
+  :global(.badge) g { --round: 0; }
+  g { --across: 0px; --down: 0px; transform: translate(calc(var(--round, 0) * var(--across)), calc(var(--round, 0) * var(--down))); }
+  svg { --icon: var(--size-icon); display: block; flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   [data-size='small'] { --icon: var(--size-icon-small); }
   [data-size='large'] { --icon: var(--size-icon-large); }
   [data-tone='success'] { color: var(--success); }

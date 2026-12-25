@@ -7,7 +7,7 @@
   import type { ComponentProps, Snippet } from 'svelte';
   import { tick, untrack } from 'svelte';
   import { useAside } from '../layout/aside.svelte';
-  import Bar from '../layout/Bar.svelte';
+  import Dock from '../layout/Dock.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
@@ -116,9 +116,9 @@
 
 <!-- svelte-ignore a11y_no_static_element_interactions (Escape goes one step back from anything in it) -->
 <div class="switcher" onkeydown={key}>
-  <Bar shown={!open} {leave}>{#snippet start()}
+  <Dock at="top" shown={!open} {leave}>{#snippet start()}
     <button type="button" class="name" bind:this={name} data-ink={inkOf(answer.steps)} {@attach answer.watch} {@attach (node) => pointed(node, (is) => (near = is))} aria-expanded={open} aria-label={`${me.name}, ${word}. Switch profile`} onclick={show}><Text role={long ? 'body' : 'title'} lines={1}>{me.name}</Text><span class="line">{#if said}<Dot tone={said.tone} />{/if}<Text role="small" quiet lines={1}>{word}</Text></span></button>
-  {/snippet}</Bar>
+  {/snippet}</Dock>
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
@@ -150,9 +150,11 @@
     align-content: center;
     /* A long name comes as near the buttons as things in glass are to each other. */
     width: max-content;
+    min-width: var(--size-control);
     max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;
+    /* by hand: the stack beside it shows two more faces, one nest each, and then the gap */
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));
     border: 0;
     border-radius: var(--radius-round);
@@ -168,7 +170,7 @@
   .body {
     position: absolute;
     /* Starts under the dial: one control, the dial of three, and the gaps between them. */
-    inset: calc(var(--space-edge) + 4 * var(--size-control) + 2 * var(--space-gap)) 0 0;
+    inset: calc(var(--space-edge) + var(--size-control) + var(--size-dial) + 2 * var(--space-gap)) 0 0;
     display: grid;
     align-content: start;
     grid-template-columns: minmax(0, 1fr);

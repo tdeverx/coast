@@ -7,6 +7,7 @@ import { yours } from './yours';
 export function titleOf(path: string[], people: People, server = false): string {
   const [tab, id, further] = path;
   if (!id) return yours.find((one) => one.id === tab)?.label ?? 'Settings';
+  if (id === 'invites') return 'Invites';
   if (further === 'jellyfin') return 'Jellyfin';
   if (id === 'credits') return 'Credits';
   return people.one(id)?.name ?? people.group(id)?.name ?? (server ? connected : logins).find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? (id === 'mix' ? 'Your own mix' : 'Automation');

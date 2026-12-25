@@ -6,12 +6,12 @@
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { sigmas, tables, way } from './content-blur';
-  import { fade, late as runsOut, opposite, type Edge } from './materials';
+  import { across as from, fade, late as runsOut, type Edge } from './materials';
   import { useMotion } from './linked.svelte';
   import { resized } from './resized';
-  let { edge, late = false, blurs = false, stands, past = false, much = 1, flows = false, children }: {
-    /** Where nothing is left of it. */
-    edge: 'top' | 'right' | 'bottom' | 'left';
+  let { edge: to, late = false, blurs = false, stands, past = false, much = 1, lets = false, flows = false, children }: {
+    /** Where nothing is left of it. Towards a corner it runs out along the whole diagonal, and then it is neither `late` nor does it blur. */
+    edge: 'top' | 'right' | 'bottom' | 'left' | 'top left' | 'top right' | 'bottom left' | 'bottom right';
     /** All of it is there up to the last stretch, as long as a blur reaches. For what moves out of sight there. */
     late?: boolean;
     /** The progressive blur, on what is in it and never on what is behind it. It costs something with every picture something in it changes, so only while something stands there. */
@@ -20,12 +20,15 @@
     stands?: number;
     /** For `late`: what it is in goes on past the screen, like a `Plane` that is `past`. The stretch ends at the edge of the screen. */
     past?: boolean;
-    /** For `late`: how much is taken away, while it comes and goes. At 0 it does nothing. */
+    /** How much is taken away, while it comes and goes. At 0 it does nothing. */
     much?: number;
+    /** Lets a little of what is behind it through even where it is strongest, as much as text at rest does. Not for `late`. */
+    lets?: boolean;
     /** As high as what is in it, where it would fill what it stands in. */
     flows?: boolean;
     children: Snippet;
   } = $props();
+  const edge = $derived(to as Edge);
   const id = $props.id(), { follow } = useMotion();
   /** How big it is, and the stretch it runs out over. */
   let size = $state({ wide: 0, high: 0, last: 0 });
@@ -41,7 +44,7 @@
   const on = $derived(blurs && stretch.width > 0 && stretch.height > 0);
 </script>
 
-<div class="fade" class:late class:past class:flows style:mask-image={late ? (much > 0 ? runsOut(edge, much) : undefined) : fade(opposite[edge], 'var(--canvas)')} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
+<div class="fade" class:late class:past class:flows style:mask-image={much <= 0 ? undefined : late ? runsOut(edge, much) : fade(from(to), 'var(--canvas)', Math.min(1, much), lets ? '--opacity-rest' : undefined)} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
   {@render children()}
   {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
 </div>

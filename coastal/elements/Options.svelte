@@ -2,6 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useOpener } from '../layout/menus.svelte';
+  import { moves, waits } from '../tokens/hands';
   let { label, menu, children }: {
     /** For a screen reader. */
     label: string;
@@ -12,7 +13,6 @@
   let element = $state<HTMLElement>();
   const opener = useOpener(() => ({ label, menu, element: element?.querySelector<HTMLElement>('button, a') ?? element }));
   // Some phones never ask for a menu, so a finger that stays put does.
-  const LONG = 500, STILL = 10;
   let wait: ReturnType<typeof setTimeout> | undefined, from = { x: 0, y: 0 }, opened = false;
   const ask = (at?: { x: number; y: number }) => { if (!opener.open) opener.toggle(at); };
   const drop = () => clearTimeout(wait);
@@ -24,9 +24,9 @@
     drop();
     if (event.pointerType !== 'touch' || other(event)) return;
     from = { x: event.clientX, y: event.clientY };
-    wait = setTimeout(() => { opened = true; ask(from); }, LONG);
+    wait = setTimeout(() => { opened = true; ask(from); }, waits.holds);
   };
-  const move = (event: PointerEvent) => { if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > STILL) drop(); };
+  const move = (event: PointerEvent) => { if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > moves.swipes) drop(); };
   // The finger that asked for the menu presses nothing when it leaves.
   const click = (event: MouseEvent) => { if (opened) { event.preventDefault(); event.stopPropagation(); } opened = false; };
   $effect(() => drop);
