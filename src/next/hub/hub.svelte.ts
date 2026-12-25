@@ -37,8 +37,9 @@ export class Hub {
   /** `me` is the id of whoever looks, `may` what they may see. `told` is what Coast told them, once that is known. `leads` opens a page outside the hub. */
   constructor(me: () => string | undefined, may: () => May, told: () => History | undefined, leads: { requests: () => void; backstage: () => void }) {
     this.may = may; this.told = told;
-    this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id));
     this.going = new Going(may, me, leads);
+    this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id),
+      { join: (id) => void this.going.along(id), inside: (id) => !may().parties || this.going.with(id) });
   }
 
   /** What the account says, when it is read again. */

@@ -16,27 +16,30 @@ async function updateStatus(action:string,body:unknown) {
  finally {userStatus.busy=false;}
 }
 export function startPresence(isPlaying:()=>boolean,refreshFriends:()=>boolean) {
- let lastInput=Date.now(),acknowledgedInput=0,inFlight=false,stopped=false;
+ let lastInput=Date.now(),acknowledgedInput=0,inFlight=false,stopped=false,lastBeat=0;
  const controller=new AbortController();
  const input=()=>{lastInput=Date.now();};
  const events=['pointerdown','pointermove','keydown','scroll','touchstart'] as const;
  events.forEach(event=>window.addEventListener(event,input,{passive:true}));
  async function beat() {
   if(stopped||inFlight||document.visibilityState!=='visible'&&!isPlaying())return;
-  inFlight=true;
+  inFlight=true;lastBeat=Date.now();
   const observedInput=lastInput;
   try {
-   const result=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean}>('session/heartbeat',{active:isPlaying()||observedInput>acknowledgedInput},'POST',{signal:controller.signal});
+   const {party,...result}=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean;party?:string}>('session/heartbeat',{active:isPlaying()||observedInput>acknowledgedInput},'POST',{signal:controller.signal});
    if(stopped||controller.signal.aborted)return;
    acknowledgedInput=observedInput;
    if(!userStatus.busy)Object.assign(userStatus,result);
+   // A friend joined what plays here: the party made of it is taken up without stopping the film.
+   if(party)void import('#lib/playback/synced/client.svelte.js').then(synced=>synced.adoptSynced(party)).catch(()=>{/* The next check brings it again. */});
    if(refreshFriends()){invalidateContentRevision(['social']);await refreshRouteDependencies(['social']);}
   } catch { /* Presence expires naturally if a connection is interrupted. */ }
   finally {inFlight=false;}
  }
  const visible=()=>{if(document.visibilityState==='visible'){input();void beat();}};
  document.addEventListener('visibilitychange',visible);
- const timer=setInterval(()=>void beat(),30_000);
+ // Someone who is Open and watching can be joined at any moment, so they check every five seconds instead of thirty.
+ const timer=setInterval(()=>{if(Date.now()-lastBeat>=(userStatus.preference==='open'&&isPlaying()?5_000:30_000)-500)void beat();},5_000);
  void beat();
  return ()=>{stopped=true;controller.abort();clearInterval(timer);events.forEach(event=>window.removeEventListener(event,input));document.removeEventListener('visibilitychange',visible);};
 }

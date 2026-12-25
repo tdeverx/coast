@@ -1,15 +1,14 @@
 // Who your friends are and what each is on, in the order they are shown. Read from Coast every half minute while someone can see them.
 import type { IconName, NoteContent } from 'coastal';
 import type { FriendEntry } from '#lib/social/model.js';
-import type { ActivityStatus } from '#lib/social/status.js';
 import { api } from '#lib/ui/client.js';
 import { asker } from '../ask.svelte';
-import { hows, order, seen } from './statuses';
+import { hows, order, seen, type How } from './statuses';
 
 /** What someone is on right now, as Coast tells it. */
 type Checkin = { userId: string; title: string; href: string; category: string; artwork?: string; progress: number | null };
 export type Doing = { name: string; href: string; art?: string; sign: IconName; done?: number };
-export type Known = { id: string; /** Of the friendship, to end it. */ key: string; name: string; art?: string; how: ActivityStatus; doing?: Doing; seen?: string; status?: (typeof hows)[ActivityStatus]; note: NoteContent };
+export type Known = { id: string; /** Of the friendship, to end it. */ key: string; name: string; art?: string; how: How; /** What they watch can be joined right now, without an invite. */ joins?: boolean; doing?: Doing; seen?: string; status?: (typeof hows)[How]; note: NoteContent };
 
 /** More than this and the rest waits behind one row. */
 const most = 6;
@@ -39,7 +38,9 @@ export class Friends {
   });
 
   /** `me` is who looks. `pins` are whoever they keep at the top, and `keep` saves that. `meet` opens the page of one of them, or without an id the page with everyone. */
-  constructor(private me: () => string | undefined, private pins: () => string[], private keep: (pins: string[]) => void, private meet: (id?: string) => void) {}
+  constructor(private me: () => string | undefined, private pins: () => string[], private keep: (pins: string[]) => void, private meet: (id?: string) => void,
+    /** Joins what an Open friend watches, when parties are there. `inside` says whether they already watch with you. */
+    private party?: { join: (id: string) => void; inside: (id: string) => boolean }) {}
 
   /** One who was just removed is still known, for the page that leaves. */
   of = (id: string) => this.all.find((friend) => friend.id === id) ?? (this.#gone?.id === id ? this.#gone : undefined);
@@ -91,10 +92,11 @@ export class Friends {
   };
 
   #known(friend: FriendEntry): Known {
-    const { userId: id, username: name } = friend, on = this.#on.get(id), how = friend.activityStatus, status = hows[how], art = friend.avatar ?? undefined;
+    const { userId: id, username: name } = friend, on = this.#on.get(id), how: How = friend.open && friend.activityStatus === 'online' ? 'open' : friend.activityStatus, status = hows[how], art = friend.avatar ?? undefined;
     const doing: Doing | undefined = on && { name: on.title, href: on.href, art: on.artwork, sign: signs[on.category] ?? 'film', done: on.progress ?? undefined };
     const away = how === 'offline' ? seen(friend.lastActiveAt, this.now) : undefined;
-    const note: NoteContent = { id: `friend-${id}`, title: name, line: doing?.name ?? away ?? status?.label ?? 'Offline', art: doing?.art, faces: [{ name, art, status, pinned: this.pinned({ id }) }], sign: doing?.sign, open: () => this.meet(id) };
-    return { id, key: friend.id, name, art, how, doing, seen: away, status, note };
+    const joins = how === 'open' && on?.category === 'screen' && !!this.party && !this.party.inside(id);
+    const note: NoteContent = { id: `friend-${id}`, title: name, line: doing?.name ?? away ?? status?.label ?? 'Offline', art: doing?.art, faces: [{ name, art, status, pinned: this.pinned({ id }) }], sign: doing?.sign, actions: joins ? [{ text: 'Join', tone: 'success', run: () => this.party!.join(id) }] : undefined, open: () => this.meet(id) };
+    return { id, key: friend.id, name, art, how, joins, doing, seen: away, status, note };
   }
 }

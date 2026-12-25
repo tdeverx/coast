@@ -83,7 +83,7 @@ export async function createRoom(userId:string,input:unknown){
   closeLeft(userId,id,ended);
   return roomState(userId,id);
 }
-export async function inviteParticipant(userId:string,id:string,input:unknown){
+export async function inviteParticipant(userId:string,id:string,input:unknown,told=true){
   const room=await authorized(userId,id);
   if(room.ended_at)throw new AppError(409,'This session has ended.');
   const {friendId}=v.parse(v.object({friendId:uuid}),input);await requireFriend(userId,friendId);
@@ -99,6 +99,8 @@ export async function inviteParticipant(userId:string,id:string,input:unknown){
     const [count]=await sql`SELECT count(*)::int AS total FROM synced_participants WHERE room_id=${id}`;
     if(count.total>=16)throw new AppError(409,'This session already has 16 participants.');
     await sql`INSERT INTO synced_participants (room_id,user_id) VALUES (${id},${friendId}) ON CONFLICT DO NOTHING`;
+    // Someone who joins an Open friend asked for it themselves, and needs no invitation in their notifications.
+    if(!told)return;
     await sql`DELETE FROM notifications WHERE user_id=${friendId} AND source_key=${`synced:${id}`}`;
     await notify({userId:friendId,kind:'synced-invite',title:'Join a party',sourceKey:`synced:${id}`,data:{actorId:userId,subjectId:id,workId:room.media_id,destination:`/synced/${id}`}},sql);
   });return {invited:true};

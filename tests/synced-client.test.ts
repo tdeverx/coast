@@ -272,3 +272,18 @@ test('a timeline from the open line moves the party at once, and a chosen place 
   expect(sync.partyLine.messages).toEqual([]);
  }finally{delete (globalThis as any).EventSource;}
 });
+test('a party made of what plays here is taken up once, as its host, with the exact place and without moving this player',async()=>{
+ const playback=await import(playbackUrl);
+ sync.syncedPlayer.userId='host';playback.player.paused=false;
+ const made={...room,id:'made',revision:1,paused:true,positionSeconds:20},sent:any[]=[],moved=playback.alignments.length;
+ client.delivery((path:string,body:any)=>{if(path==='synced/made')return Promise.resolve(made);if(path.endsWith('/command')){sent.push(body);return Promise.resolve({...made,revision:made.revision+sent.length,paused:body.action==='play'?false:made.paused});}return Promise.resolve({});});
+ await sync.adoptSynced('made');
+ expect(sync.syncedPlayer.room?.id).toBe('made');expect(stored.get('coast:synced')).toBe('made');
+ expect(sent.map(body=>body.action)).toEqual(['seek','play']);
+ expect(playback.alignments.slice(moved).every((one:any)=>!one.force)).toBe(true);
+ // Somebody else's party, or one that is over, is left alone; a party that was left is not taken up again.
+ await sync.leaveSynced();sent.length=0;
+ await sync.adoptSynced('made');expect(sync.syncedPlayer.room).toBeNull();
+ client.delivery(()=>Promise.resolve({...made,id:'other',hostId:'someone'}));
+ await sync.adoptSynced('other');expect(sync.syncedPlayer.room).toBeNull();expect(sent).toHaveLength(0);
+});

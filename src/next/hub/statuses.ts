@@ -4,15 +4,16 @@ import type { ActivityStatus, StatusPreference } from '#lib/social/status.js';
 type Shown = { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' };
 /** What you can set for yourself. Online is Coast working it out. */
 export const statuses: ({ value: StatusPreference } & Shown)[] = [
-  { value: 'automatic', label: 'Online', tone: 'success' }, { value: 'away', label: 'Away', tone: 'warning' },
+  { value: 'automatic', label: 'Online', tone: 'success' }, { value: 'open', label: 'Open', tone: 'info' }, { value: 'away', label: 'Away', tone: 'warning' },
   { value: 'busy', label: 'Busy', tone: 'danger' }, { value: 'invisible', label: 'Invisible' },
 ];
-/** How a friend is right now. Someone who is not here has no dot. */
-export const hows: Record<ActivityStatus, Shown | undefined> = {
-  online: { label: 'Online', tone: 'success' }, away: { label: 'Away', tone: 'warning' }, busy: { label: 'Busy', tone: 'danger' }, offline: undefined,
+/** How a friend is right now. Someone who is not here has no dot. Open is online, and can be joined without an invite. */
+export type How = ActivityStatus | 'open';
+export const hows: Record<How, Shown | undefined> = {
+  open: { label: 'Open', tone: 'info' }, online: { label: 'Online', tone: 'success' }, away: { label: 'Away', tone: 'warning' }, busy: { label: 'Busy', tone: 'danger' }, offline: undefined,
 };
 /** First who is on something, then who is around, then who is not. */
-export const order = (how: ActivityStatus, doing: boolean) => (how === 'offline' ? 9 : (doing ? 0 : 4) + ['online', 'away', 'busy'].indexOf(how));
+export const order = (how: How, doing: boolean) => (how === 'offline' ? 9 : (doing ? 0 : 5) + ['open', 'online', 'away', 'busy'].indexOf(how));
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 /** When someone who is not here was last around, in a few words. */

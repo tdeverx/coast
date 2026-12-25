@@ -25,7 +25,11 @@ test('nothing is said of a time that is not known, or still to come', () => {
 });
 
 test('every way to be has its words, and only who is not here has no dot', () => {
-  expect(statuses.map(({ value }) => value)).toEqual(['automatic', 'away', 'busy', 'invisible']);
+  expect(statuses.map(({ value }) => value)).toEqual(['automatic', 'open', 'away', 'busy', 'invisible']);
   expect(hows.offline).toBeUndefined();
-  for (const how of ['online', 'away', 'busy'] as const) expect(hows[how]?.tone).toBeDefined();
+  for (const how of ['open', 'online', 'away', 'busy'] as const) expect(hows[how]?.tone).toBeDefined();
+  // Open is the kit's blue, and comes first among those who watch something.
+  expect(hows.open?.tone).toBe('info');
+  expect(order('open', true)).toBeLessThan(order('online', true));
+  expect(order('busy', true)).toBeLessThan(order('open', false));
 });

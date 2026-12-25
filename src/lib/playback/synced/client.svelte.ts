@@ -83,6 +83,26 @@ async function attachPrepared(id:string,playbackId:string,reading=false){
   }
   throw new Error('The session kept changing while joining. Try again.');
 }
+const adopted=new Set<string>();
+/** A friend joined while this person was Open, and Coast made a party of what plays here. Take it up as its host without stopping. */
+export async function adoptSynced(id:string){
+  if(adopted.has(id)||syncedPlayer.room||syncedPlayer.busy||syncedPlayer.changing)return;
+  adopted.add(id);loadSyncPreferences();
+  const epoch=generation;
+  try{
+    const room=await api<RoomState>(`synced/${id}`,undefined,'GET');
+    if(epoch!==generation||syncedPlayer.room||room.ended||room.hostId!==syncedPlayer.userId||!matchesPlayback(room))return;
+    // Coast only knew the last place this player reported. Everyone gets the exact one, and whether it is paused. Until then
+    // nothing moves this player, so its film never jumps.
+    syncedPlayer.changing=true;
+    try{
+      syncedPlayer.room=room;remember(id);followLine();lastResponse=Date.now();offset=Date.parse(room.serverTime)-Date.now();
+      const snapshot=playbackSnapshot();
+      if(snapshot)await syncedCommand('seek',{positionSeconds:snapshot.positionSeconds});
+      if(syncedPlayer.room?.id===id&&player.paused!==syncedPlayer.room.paused)await syncedCommand(player.paused?'pause':'play');
+    }finally{syncedPlayer.changing=false;align();}
+  }catch{adopted.delete(id);}
+}
 export async function joinSynced(room:RoomState){
   loadSyncPreferences();
   if(syncedPlayer.busy)return;

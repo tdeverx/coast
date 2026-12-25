@@ -79,6 +79,17 @@ export class Going {
     else await api(`synced/${room.id}/leave`, {}).catch(() => { this.failed = true; });
     void this.read();
   };
+  /** They already watch with you. */
+  with = (friendId: string) => !!syncedPlayer.room?.participants.some(({ userId, joined }) => userId === friendId && joined);
+  /** Straight into what an Open friend watches. Coast makes a party of it, and their film goes on. */
+  along = async (friendId: string) => {
+    beginPlaybackGesture('video');
+    try {
+      const { id } = await api<{ id: string }>('synced/open', { friendId });
+      await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET'));
+    } catch (cause) { told.failed('Joining', cause); }
+    void this.read();
+  };
   /** Asks a friend to what plays here. Without a party yet, that makes one. */
   invite = async (friendId: string) => {
     try {
