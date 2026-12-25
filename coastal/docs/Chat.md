@@ -44,7 +44,7 @@ People who watch something together. It goes in the `player` layer, and follows 
 - At rest up to five are in sight, for six seconds each, or for as long as a pointer is on them. Open, it is the last ten, since a `Group` draws twelve pieces of glass at most.
 - A line with `writing` is a friend who is still at it: three dots with their head, where the message will come. Give the message the same `id` and it takes their place in the same glass. Leave the line out and it flows back. It counts as nothing said, and stays for as long as it is there, so take it out when someone stops.
 - The head of whoever feels something stands behind the emoji that rises, yours too.
-- What is said can go as high as a panel and a half, or as high as there is room. The upper two thirds of that are the way out: it gets less and less there, on the same curve as everything else that runs out. Only the messages do, so what is behind them stays as it is. `overflow` in `materials/materials.ts` brings the progressive blur back, here as in the side.
+- What is said can go as high as a panel and a half, or as high as there is room. The upper two thirds of that are the way out: it gets less and less there, on the same curve as everything else that runs out. Only the messages do, so what is behind them stays as it is. `blurs.away` brings the progressive blur back, here as in the side.
 - Heads stand at the edge the chat stands at, one under the other, and so does the button in the pill. Hand it `you` for yours.
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
