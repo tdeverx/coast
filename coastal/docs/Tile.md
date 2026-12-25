@@ -25,5 +25,3 @@ One of [Tiles](Tiles.md), which draws it. It takes everything it says as one `Ti
 ```
 
 Give the big fit to the one that is most likely meant. Someone is a `person`, drawn as an [Avatar](Avatar.md) with their status. `bare` is for what lies outside the app. The one you are on is marked with the ink, like any other choice.
-
-In a row with a poster or a cover the name and its line stand at the foot of the picture.
