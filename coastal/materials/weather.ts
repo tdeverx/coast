@@ -54,6 +54,9 @@ export function outline({ box: { width, height }, corner }: Pick<Ledge, 'box' | 
   return off <= 0 ? 0 : round - Math.sqrt(Math.max(0, round * round - off * off));
 }
 
+/** How far it hangs over the edge there. What is low, like a button, keeps its label free. */
+export const hangs = ({ box, snow, lip }: Ledge, i: number) => Math.min(box.height / 10, snow[i]! * lip[i]!);
+
 export function makeLedge(layer: number, now: number, seed = Math.random() * 100): Ledge {
   return { box: { x: 0, y: 0, width: 0, height: 0 }, corner: 0, layer, share: 1, dry: false, snow: new Float32Array(0), lip: new Float32Array(0), seed, beads: [], trails: [], seen: now };
 }
@@ -90,8 +93,13 @@ export class Weather {
     const t = this.now;
     return 9 * Math.sin(t * 0.13) + 7 * Math.sin(t * 0.31 + 2) + 26 * Math.max(0, Math.sin(t * 0.17 + 1) * Math.sin(t * 0.41)) ** 3;
   }
-  /** The highest snow lies: the top of a drift, most of a gap at the usual strength. */
-  get most() { return this.sizes.gap * (0.25 + this.strength); }
+  /** The highest snow lies: the top of a drift, most of a gap at the usual strength. Never more than one: a row cuts off what stands out further. */
+  get most() { return this.sizes.gap * Math.min(0.95, 0.25 + this.strength); }
+  /** On the screen or half of one away. A finger brings that into sight before anybody hears of it, so there is weather on it already. */
+  near({ x, y, width, height }: Box) {
+    const wide = this.width / 2, high = this.height / 2;
+    return width > 0 && y > -height - high && y < this.height + high && x > -width - wide && x < this.width + wide;
+  }
   /** As high as snow can lie there. Uneven, and nothing on the steep part of a corner. */
   #room(ledge: Ledge, i: number) {
     const { width, height } = ledge.box, step = this.sizes.tight, u = Math.min(i * step, width), round = Math.min(ledge.corner, width / 2, height / 2);
@@ -249,7 +257,7 @@ export class Weather {
 
   /** What lies or hangs on something, and what becomes of it. */
   #rest(ledge: Ledge, dt: number, chance: () => number) {
-    const { snow, box } = ledge, { tight, line } = this.sizes, seen = box.y > -box.height && box.y < this.height && box.x < this.width && box.x + box.width > 0;
+    const { snow, box } = ledge, { tight, line } = this.sizes, seen = this.near(box);
     if (this.kind === 'snow' && !ledge.dry && this.strength) {
       // It snowed out of sight too, so what scrolls into view is not bare.
       if (seen) { const away = this.now - ledge.seen; if (away > 1) for (let i = 0; i < snow.length; i++) snow[i] = Math.max(snow[i]!, this.#room(ledge, i) * clamp((away * this.strength) / 40, 0, 0.9)); }

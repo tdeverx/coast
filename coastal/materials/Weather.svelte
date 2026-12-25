@@ -9,6 +9,7 @@
   import { useLink } from './linked.svelte';
   import { Marks } from './marks';
   import { resized } from './resized';
+  import { settled } from './settled';
   import { Weather, type WeatherKind } from './weather';
   import { weatherCard } from './weather-card';
   let { kind, strength = 65, shown = true }: {
@@ -32,7 +33,7 @@
     const paint = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3).map((part) => Number(part) / 255) as [number, number, number];
     const ink = paint(style.color), ground = paint(getComputedStyle(probe).backgroundColor);
     const weather = new Weather({ line: size('size-line'), tight: size('space-tight'), nest: size('space-nest'), gap: size('space-gap') });
-    const ledges = watchLedges(frame, node, weather), marks = new Marks();
+    const ledges = watchLedges(frame, node, weather), marks = new Marks(), lying = settled(weather, style.color, getComputedStyle(probe).backgroundColor);
     $effect(() => { weather.kind = kind; weather.strength = strength / 100; });
     $effect(() => weather.come(falls));
 
@@ -48,7 +49,9 @@
       weather.step(passed);
       passed = 0;
       marks.draw(weather, covers, PAGE);
-      card.draw(marks, width, height, Math.min(devicePixelRatio, 2), ink, ground);
+      const density = Math.min(devicePixelRatio, 2);
+      lying.draw(ledges.page(), covers, density);
+      card.draw(marks, width, height, density, ink, ground);
       if (weather.gone) made = false;
     }, probe);
     let last: PointerEvent | undefined;
@@ -58,7 +61,7 @@
       last = event;
     };
     addEventListener('pointermove', move, { passive: true });
-    return () => { stop(); quiet(); ledges.stop(); card.stop(); removeEventListener('pointermove', move); };
+    return () => { stop(); quiet(); lying.stop(); ledges.stop(); card.stop(); removeEventListener('pointermove', move); };
   };
 </script>
 
@@ -68,5 +71,7 @@
   .weather { position: absolute; inset: 0; overflow: clip; pointer-events: none; visibility: hidden; color: var(--ink); }
   canvas { display: block; width: 100%; height: 100%; visibility: visible; }
   /* It has no height, so its colour is only there to be read. On what fills the screen Safari on a phone paints it, hidden or not. */
+  /* On what it lies on, wherever in the page that is. See `settled.ts`. */
+  :global(.coastal-settled) { position: absolute; max-width: none; pointer-events: none; }
   .probe { position: absolute; background: var(--canvas); }
 </style>

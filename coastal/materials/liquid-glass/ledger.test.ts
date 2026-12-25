@@ -37,3 +37,14 @@ test('what stands on glass that slides keeps its place when only the paint order
   at(0);
   expect(anchor(1)).toBe(0);
 });
+
+test('what stays where it is while the corner of its glass moves is placed anew', () => {
+  const ledger = new Ledger(store), first = box(1, 80);
+  const say = (draft: Draft) => { ledger.adopt(draft); ledger.markStructural(); ledger.commit(page([draft])); return ledger.take().upsert.length; };
+  ledger.stands(1, 0, 0);
+  expect(say(first)).toBe(1);
+  expect(say(box(1, 80))).toBe(0);
+  ledger.stands(1, 40, 0);
+  expect(say(box(1, 80))).toBe(1);
+  expect(say(box(1, 80))).toBe(0);
+});

@@ -8,7 +8,7 @@ function sky(kind: WeatherKind, strength = 0.65) {
   const weather = new Weather(sizes, chance());
   Object.assign(weather, { kind, strength, width: 1440, height: 900 });
   weather.come(true);
-  const card = makeLedge(1, 0, 3);
+  const card = makeLedge(3, 0, 3);
   weather.ledges.set('card', card);
   const stand = (box = { x: 300, y: 400, width: 173, height: 260 }, scrolls = true) => { weather.place(card, box, scrolls); card.corner = 20; };
   stand();
@@ -44,7 +44,7 @@ describe('snow', () => {
     const hangs = over(), middle = hangs.slice(8, -8);
     expect(Math.max(...middle)).toBeGreaterThan(3);
     expect(Math.min(...middle)).toBeLessThan(1.5);
-    const other = makeLedge(1, 0, 40); weather.place(other, card.box, true);
+    const other = makeLedge(3, 0, 40); weather.place(other, card.box, true);
     expect(other.lip).not.toEqual(card.lip);
     expect(Math.max(...over({ ...card, box: { ...card.box, height: 20 } }))).toBeLessThanOrEqual(2);
   });
@@ -105,7 +105,8 @@ test('glass and blur hide what is behind them, a blur only towards its edge', ()
   expect(hides(strip, 905, 10)).toBeLessThan(0.01);
   expect(hides(strip, 1100, 10)).toBe(1);
   expect(hides(strip, 100, 10)).toBe(0);
-  const { weather, run } = sky('snow'), marks = new Marks();
+  const { weather, card, run } = sky('snow'), marks = new Marks();
+  card.layer = 1;
   run(5); marks.draw(weather, [strip], 1);
   expect(marks.runs.filter(({ takes }) => takes).length).toBe(2);
   expect(marks.runs.at(-1)!.to).toBe(marks.count);

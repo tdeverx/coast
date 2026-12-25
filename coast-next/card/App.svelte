@@ -1,36 +1,22 @@
-<!-- The card in every kind, and beside it which badge goes where. A change shows on every card at once. -->
+<!-- A card of every kind to set up, one at a time, in the same layout as the docs of the kit. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Edge, Frame, Icon, Page, Pill, Section, Segmented, Side, Stack, Swap, Text, screen } from '../../coastal';
+  import { Edge, Frame, Icon, Pill, Side, Stack, Swap, Text, screen } from '../../coastal';
+  import type { Beside } from '../../coastal/studio';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
-  import Plate from '../../coastal/tools/Plate.svelte';
-  import { kinds, type Kind } from './badges';
-  import { row, sample } from './titles';
-  import Title from './Title.svelte';
+  import type { Kind } from './badges';
+  import Making from './Making.svelte';
   import Where from './Where.svelte';
-  let kind = $state<Kind>('film');
-  const small = $derived(screen.narrow);
-  let open = $state(untrack(() => !small));
-  const rate = new URLSearchParams(location.search).has('fps');
-  const rows = kinds.map(({ id, label }) => ({ id, label, titles: row(id) }));
+  const small = $derived(screen.narrow), rate = new URLSearchParams(location.search).has('fps');
+  let kind = $state<Kind>('film'), open = $state(untrack(() => !small)), beside = $state.raw<Beside>();
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && small) open = false; }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented) open = false; }} />
 
-{#snippet content()}
-  <Page aside={open}>
-    {#each rows as { id, label, titles } (id)}<Section title={label}>{#each titles as title (title.id)}<Title {title} kind={id} caption={id === 'episode' || id === 'album'} />{/each}</Section>{/each}
-  </Page>
-{/snippet}
-{#snippet preview()}<Plate stage="half"><Title title={sample(kind)} {kind} /></Plate>{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={open && small} />{/snippet}
-{#snippet hub()}
-  <Side label="Badges" {open} preview={small ? preview : undefined}>
-    {#snippet foot()}<Segmented arrows label="Kind of card" bind:value={() => kind, (id) => (kind = id as Kind)} options={kinds.map(({ id, label }) => ({ value: id, label }))} />{/snippet}
-    <Where {kind} />
-  </Side>
-{/snippet}
-{#snippet pill()}<Pill label="Badges" pressed={open} onclick={() => (open = !open)}><Stack across gap="nest"><Text>Badges</Text><Swap fit what={open ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Stack></Pill>{/snippet}
+{#snippet content()}<Making bind:kind {open} onbeside={(to) => (beside = to)} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={open} />{/snippet}
+{#snippet hub()}<Side label="Cards" {open} onclose={small ? () => (open = false) : undefined} page={beside} preview={beside?.preview}><Where {kind} /></Side>{/snippet}
+{#snippet pill()}<Pill label={open ? 'Close' : 'Options'} upright={open} pressed={open} onclick={() => (open = !open)}><Swap fit id={String(open)} what={{ open }}>{#snippet children({ open })}{#if open}<Icon name="close" />{:else}<Stack across gap="nest"><Icon name="sliders" /><Text>Options</Text></Stack>{/if}{/snippet}</Swap></Pill>{/snippet}
 
 <Frame {content} {blur} {hub} {pill} />
 {#if rate}<FrameRate />{/if}

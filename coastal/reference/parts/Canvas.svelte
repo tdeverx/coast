@@ -1,7 +1,7 @@
 <!-- What the one in the middle stands on, and what helps to look at it. -->
 <script lang="ts">
   import { Button, Cell, Cells, Picker, Slider, Stack, Switch } from '../../index';
-  import { patternColours, patterns, startPattern, washes, type Pattern } from '../../tools/pattern';
+  import { patternColours, patterns, startPattern, washes, type Pattern } from '../../studio';
   import { titles } from '../made-up';
   import { called, type Reference } from '../state.svelte';
   let { reference }: { reference: Reference } = $props();

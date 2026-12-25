@@ -24,7 +24,7 @@ function cornerOf(node: HTMLElement) {
 export function watchLedges(frame: Element, own: Element, weather: Weather) {
   let found: Found[] = [], stale = true, asked = -Infinity;
   const front = names.indexOf(own.closest<HTMLElement>('[data-layer]')?.dataset.layer ?? 'player');
-  const news = new MutationObserver((records) => { if (records.some(({ target }) => !own.contains(target))) stale = true; });
+  const news = new MutationObserver((records) => { if (records.some(({ target, addedNodes, removedNodes }) => !own.contains(target) && [...addedNodes, ...removedNodes].some((node) => !(node instanceof Element && node.matches('[data-settled]'))))) stale = true; });
   news.observe(frame, { childList: true, subtree: true });
 
   const look = () => {
@@ -85,6 +85,8 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       }
       return covers;
     },
+    /** What lies on the page itself, and what it lies on. */
+    *page() { for (const { node, layer, ledge } of found) if (ledge && layer === PAGE) yield { node, ledge }; },
     stop: () => news.disconnect(),
   };
 }

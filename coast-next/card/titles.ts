@@ -67,7 +67,11 @@ export const row = (kind: Kind, titles: Title[] = from(0), fits: (facts: Facts) 
   const all = known[kind].filter(({ facts }) => fits(facts));
   return titles.map((title, i) => ({ ...title, out: ahead(-300 - 40 * i), ...all[i % all.length]! }));
 };
-/** One of its kind that has something to say in every corner, to look at while they are set. */
-export const sample = (kind: Kind): Shown => ({ ...from(kind === 'album' ? 6 : 1)[0], line: known[kind][0].line, facts: {
+const some: Record<string, Facts> = { new: { match: 84 }, seen: { watched: true, rating: 4 }, asked: { request: 'asked' }, coming: { request: 'coming' }, soon: { comes: ahead(24), saved: true }, bare: {} };
+/** What a card can be looked at with while it is set up. The first has something to say in every corner. */
+export const samples: { id: string; label: string }[] = [
+  { id: 'all', label: 'Everything at once' }, { id: 'new', label: 'New to you' }, { id: 'seen', label: 'Behind you' }, { id: 'asked', label: 'Asked for' }, { id: 'coming', label: 'On its way' }, { id: 'soon', label: 'Not out yet' }, { id: 'bare', label: 'Nothing to say' },
+];
+export const sample = (kind: Kind, which = 'all'): Shown => ({ ...from(kind === 'album' ? 6 : 1)[0], id: `sample-${kind}-${which}`, line: known[kind][0].line, facts: some[which] ?? {
   ...(kind === 'episode' ? { left: 24 } : kind === 'series' ? { behind: 3 } : kind === 'film' ? { left: 38 } : { request: 'coming' }), rating: 4.5, match: 92, watched: true, saved: true, friends: who('rowan', 'june'),
 } });

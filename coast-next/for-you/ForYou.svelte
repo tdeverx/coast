@@ -28,6 +28,8 @@
   import Feature from '../title/Feature.svelte';
   import Marks from '../title/Marks.svelte';
   import Poster from '../title/Poster.svelte';
+  import type { Kind as Carded } from '../card/badges';
+  import Making from '../card/Making.svelte';
   import Titled from '../card/Title.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
@@ -57,6 +59,9 @@
   search.reaches = ([side, tab]) => side === 'you' || levelOf(hub.running.people.me, tab) !== 'hidden';
   search.leads = ([side, ...path]) => (side === 'you' ? hub.into(path) : behind(path));
   search.meets = hub.meet;
+  /** The kind of card that is being set up, in place of the page. Its options stand in the hub. */
+  let making = $state<Carded>();
+  hub.makes = (kind) => { making = kind; };
   untrack(() => { if (at) search.leads?.(at); });
   // Whoever does not look after the server has nothing to look for there.
   $effect(() => { if (deep && !hub.admin) untrack(() => search.go({ world: 'watch', page: 'For You' })); });
@@ -114,7 +119,7 @@
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={home ? hub.me : deep ? 'backstage' : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={making ? 'card' : home ? hub.me : deep ? 'backstage' : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ making, home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
 {#snippet cards(titles: Title[])}
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
