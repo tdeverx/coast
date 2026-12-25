@@ -26,7 +26,7 @@
 </script>
 
 <Stack>
-  <Profile {name} {art} {status} line={seen} href={whole} />
+  <Profile {name} {art} {status} pinned={friends.pinned(friend)} line={seen} href={whole} />
   {#if now}<Rows label={`What ${name} is on`} notes={[now]} />{/if}
   <Cells label={`You and ${name}`}>
     <Cell icon="party" label="Watch together" bind:open={choosing}>

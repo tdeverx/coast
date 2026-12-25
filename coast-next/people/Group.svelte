@@ -5,7 +5,7 @@
   import { mayChangeGroup, rights, sections, type Rights } from './access';
   import type { Group, People } from './people.svelte';
   import RightLine from './RightLine.svelte';
-  let { group, people, onback, onopen, onjellyfin }: { group: Group; people: People; onback: () => void; onopen: (id: string) => void; /** To what Jellyfin itself holds them to. */ onjellyfin?: () => void } = $props();
+  let { group, people, onback, onopen, hours, onjellyfin }: { group: Group; people: People; onback: () => void; onopen: (id: string) => void; /** The hours they can play in, in a few words, and the way to what Jellyfin itself holds them to. */ hours?: string; onjellyfin?: () => void } = $props();
   const copy = () => $state.snapshot(group.rights) as Rights;
   let next = $state<Rights>(untrack(copy)), name = $state(untrack(() => group.name)), saving = $state(false), removing = $state(false);
   const different = (id: string) => JSON.stringify(next[id]) !== JSON.stringify(group.rights[id]);
@@ -33,6 +33,7 @@
         {#each part as section (section)}
           <Cells title={section}>
             {#each rights.filter((right) => right.section === section) as right (right.id)}<RightLine {right} value={next[right.id]} disabled={off} onreset={different(right.id) ? () => { next[right.id] = copy()[right.id]; } : undefined} onchange={(value) => { next[right.id] = value; }} />{/each}
+            {#if onjellyfin && section === 'In Coast'}<Cell icon="clock" label="Hours" value={hours} opens onclick={onjellyfin} />{/if}
             {#if onjellyfin && section === 'Quality'}<Cell icon="server" label="More in Jellyfin" opens onclick={onjellyfin} />{/if}
           </Cells>
         {/each}

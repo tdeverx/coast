@@ -1,7 +1,7 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Bar, Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Media, Page, Player, Section, Stack, Surface, Swap, Text, Weather, device, screen, watchDevice, type Featured, type NoteContent } from '../../coastal';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
@@ -51,9 +51,14 @@
   const home = $derived(search.at.world === 'watch' && search.at.page === 'For You' && !search.at.title);
   // On a phone the open search takes the whole width.
   const alone = $derived(screen.phone && search.open);
+  // One watch for a device that cannot keep up, see the kit.
+  $effect(() => watchDevice());
   $effect(() => { if (search.open) hub.open = false; });
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
+  // The strength nobody picked is Coast's to lower on a device that struggles. One that someone set stays as set.
+  const usual = untrack(() => hub.settings.now.strength as number);
+  const falls = $derived((hub.settings.now.strength as number) * (hub.settings.now.strength === usual && device.struggles > 1 ? 0.5 : 1));
   // Your own settings stand in the hub, those of the server are pages here.
   const deep = $derived(search.at.world === 'backstage' ? search.at.path ?? [] : undefined);
   const behind = (path: string[]) => { const { people } = hub.running, tab = tabsOf(people.me).find(({ value }) => value === path[0]); search.go({ world: 'backstage', page: path.length > 1 ? called(path, people, true) : tab?.label ?? 'Overview', path }); if (screen.phone) hub.open = false; };
@@ -166,7 +171,7 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack><Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{#if !search.open}{@render hub.below?.()}{/if}</Stack>{/snippet}</Bar>
+  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack><Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{#if !search.open}{@render hub.below?.()}{/if}</Stack>{/snippet}</Dock>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
@@ -195,7 +200,7 @@
 {#snippet player()}<PartyChat {hub} talk={chat} {party} {playback} {hands} bind:volume={search.set.volume} shown={on.stage ? controls || (on.hub && !!party) : !alone} above={lifted} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
-{#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
+{#snippet weather()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
 
@@ -216,4 +221,4 @@
   menu={on.menu ? menu : undefined}
   {toast}
 />
-{#if review.rate}<FrameRate />{/if}
+{#if review.rate}<FrameRate pauses={!!import.meta.env.VITE_BLUR_TEST} />{/if}

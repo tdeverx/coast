@@ -1,8 +1,8 @@
 import type { Snippet } from 'svelte';
 import type { IconName } from './Icon.svelte';
 
-/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. */
-export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' } };
+/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. `pinned` is whether they are kept at the top, for whoever can be: a pin across from the dot. */
+export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' }; pinned?: boolean };
 /** One thing you can do about it, right where it is said. */
 export type NoteAction = {
   text: string;

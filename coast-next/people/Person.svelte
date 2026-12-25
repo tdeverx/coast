@@ -4,7 +4,7 @@
   import { areas, levels, mayChange, rightOf, rights, says, sections, type Level, type Right, type Role } from './access';
   import { lengths, type People, type Someone } from './people.svelte';
   import RightLine from './RightLine.svelte';
-  let { who, people, onback, onas, ongroup, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** To what Jellyfin itself holds them to. */ onjellyfin?: () => void } = $props();
+  let { who, people, onback, onas, ongroup, hours, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** The hours they can play in, in a few words, and the way to what Jellyfin itself holds them to. */ hours?: string; onjellyfin?: () => void } = $props();
   let removing = $state(false), handing = $state(false);
   const own = $derived(people.me.role === 'owner'), off = $derived(!mayChange(people.me, who)), group = $derived(people.group(who.group)!);
   /** For someone else than yourself: the owner stays the owner until it is handed over. */
@@ -22,7 +22,7 @@
     <Stack>
       <Cells label={who.name} message={said}>
         {#if who.home}<Cell icon="home" label="Profile in" value={`${who.home.of}’s home`} />
-        {:else}<Picker icon="shield" label="Role" disabled={fixed || !own} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
+        {:else}<Picker icon="shield" label="Role" disabled={fixed || !people.mayMake} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
         <Picker icon="friends" label="Group" disabled={off} options={people.groups.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => who.group, (to) => people.move(who, to as string)} />
         <Picker icon="calendar" label="Member" disabled={fixed} options={lengths.filter(({ value }) => value !== 'tonight')} empty="No end" bind:value={() => who.until ?? '', (until) => (who.until = (until as string) || undefined)} />
         <Cell icon="clock" label="Last here" value={who.seen} />
@@ -30,6 +30,7 @@
       {#if who.role === 'admin'}
         <Cells title="As an admin" message={own ? 'The same for every admin.' : undefined}>
           {#each areas as area (area.id)}<Picker icon={area.icon} label={area.label} disabled={off} options={levels} bind:value={() => who.areas[area.id] as string, (level) => people.area(area.id, level as Level)} />{/each}
+          <Cell icon="shield" label="Make admins" disabled={!own}><Switch bind:on={() => people.makes, (on) => people.letMake(on)} /></Cell>
         </Cells>
       {/if}
       <Cells title={`Only for ${who.name}`} message={ours.length || off ? undefined : `Change a line and it counts for ${who.name} alone.`}>
@@ -56,6 +57,7 @@
             {#each rights.filter((right) => right.section === section) as right (right.id)}{@const now = people.can(who, right.id)}
               <RightLine {right} value={now.value} line={people.why(who, now)} most={most(right)} disabled={off} onreset={!off && (who.except[right.id] || who.automated[right.id]) ? () => people.back(who, right.id) : undefined} onchange={(value) => people.except(who, right.id, value)} />
             {/each}
+            {#if onjellyfin && section === 'In Coast'}<Cell icon="clock" label="Hours" value={hours} opens onclick={onjellyfin} />{/if}
             {#if onjellyfin && section === 'Quality'}<Cell icon="server" label="More in Jellyfin" opens onclick={onjellyfin} />{/if}
           </Cells>
         {/each}

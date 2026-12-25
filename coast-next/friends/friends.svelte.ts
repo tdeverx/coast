@@ -61,7 +61,7 @@ export class Friends {
 
   #note(friend: Friend, status: Known['status']): NoteContent {
     const { id, name, art, doing, seen } = friend, join = this.join(friend);
-    return { id: `friend-${id}`, title: name, line: doing ? (this.with(friend) ? `${doing.name}, with you` : doing.name) : seen ?? status?.label, art: doing?.art, faces: [{ name, art, status }],
+    return { id: `friend-${id}`, title: name, line: doing ? (this.with(friend) ? `${doing.name}, with you` : doing.name) : seen ?? status?.label, art: doing?.art, faces: [{ name, art, status, pinned: this.pinned({ id }) }],
       sign: doing && signs[doing.medium], actions: join && [{ text: 'Join', tone: 'success', run: join }], open: () => this.meet(id) };
   }
 }

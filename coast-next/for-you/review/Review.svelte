@@ -1,10 +1,13 @@
 <!-- Review tool, only for trying the structure. Says things, switches layers on and off and lists every value. -->
 <script lang="ts">
-  import { blurs, Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
+  import { ahead, blurs, device, Button, Dock, Icon, layers, Scroll, Stack, Surface, Swap, Text, type LayerName } from '../../../coastal';
   import { groups as told, type Kind } from '../../notes/kinds';
   import { review } from './state.svelte';
   import { groups } from './values';
 
+  // Only on a test copy: the glass that stands still over the page guesses where the page will be.
+  let guesses = $state(!!import.meta.env.VITE_BLUR_TEST);
+  ahead.on = guesses;
   let { say, above }: {
     /** Makes it happen. */
     say: (kind: Kind) => void;
@@ -38,6 +41,14 @@
               <Surface material="line" pressed={blurs.away} onclick={() => (blurs.away = !blurs.away)}>
                 <Text quiet={!blurs.away}>Where things scroll away</Text>
                 {@render state(blurs.away ? 'Progressive blur' : 'Fade')}
+              </Surface>
+              <Surface material="line" pressed={guesses} onclick={() => (ahead.on = guesses = !guesses)}>
+                <Text quiet={!guesses}>Corner glass while scrolling</Text>
+                {@render state(guesses ? 'One picture ahead' : 'As it was')}
+              </Surface>
+              <Surface material="line" pressed={device.struggles > 0} onclick={() => (device.struggles = (device.struggles + 1) % 3)}>
+                <Text quiet={!device.struggles}>This device struggles</Text>
+                {@render state(['Not at all', 'Fades what scrolls away', 'And half the weather'][device.struggles]!)}
               </Surface>
             {/if}
             <Surface material="line" pressed={review.materials} onclick={() => (review.materials = !review.materials)}>

@@ -8,7 +8,7 @@
   import { useMotion } from '../materials/linked.svelte';
   let { face, out, from, to, hides = false, onback }: {
     /** Whose it is, as it looks in both places. */
-    face: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status'>;
+    face: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status' | 'pinned'>;
     /** It belongs over there now. */
     out: boolean;
     /** The two places. They are asked with every step, since either may move meanwhile. */
@@ -41,12 +41,13 @@
     if (!a || !b || !base) return;
     const way = (a: number, b: number) => a + (b - a) * here;
     node.style.width = node.style.height = `${way(a.width, b.width).toFixed(2)}px`;
+    node.style.setProperty('--outer-height', node.style.width);
     node.style.translate = `${(way(a.x, b.x) - base.x).toFixed(2)}px ${(way(a.y, b.y) - base.y).toFixed(2)}px`;
   });
   $effect(() => () => { show(there, true); show(home, true); });
 </script>
 
-<span class="goes" class:there={at === 1} aria-hidden="true" data-lg-ignore bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: (share) => { at = share; }, gone: () => { if (set) onback(); } })}><Avatar {...face} size="fill" /></span>
+<span class="goes" class:there={at === 1} aria-hidden="true" data-lg-ignore bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: (share) => { at = share; }, gone: () => { if (set) onback(); } })}><Avatar {...face} /></span>
 
 <style>
   .goes { position: absolute; top: 0; left: 0; pointer-events: none; }
