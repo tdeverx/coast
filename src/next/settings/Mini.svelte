@@ -9,6 +9,8 @@
   const near = $derived(settings.near);
   /** The ones with nothing at hand, and only those with something in them for whoever is in use. */
   const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (built(id) ?? groups.some((group) => settings.of(group.settings).length))));
+  // The server answers this address, not the app, so the browser has to ask for it.
+  const classic = () => location.assign('/classic');
 </script>
 
 <Stack>
@@ -19,5 +21,5 @@
       <Cell icon="more" label={`More in ${group.name}`} opens onclick={() => onopen(yours.find(({ label }) => label === group.name)!.id)} />
     </Cells>
   {/each}
-  <Cells label="More"><Cell icon="left" label="Classic Coast" href="/classic" /></Cells>
+  <Cells label="More"><Cell icon="left" label="Classic Coast" onclick={classic} /></Cells>
 </Stack>

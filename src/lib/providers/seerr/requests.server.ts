@@ -694,7 +694,8 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
 export async function manageRequest(
   userId: string,
   requestId: string,
-  action: 'cancel' | 'approve' | 'decline'
+  action: 'cancel' | 'approve' | 'decline',
+  actor: import('#lib/server/auth/index.js').SessionUser | null = null
 ) {
   if (action !== 'cancel') {
     await requireFeature(userId,'requests');
@@ -707,6 +708,8 @@ export async function manageRequest(
   if (!request) throw new Error('Request not found.');
   if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,'Only pending requests can be approved or declined.');
   if (!request.externalId) {
+    // One that waits its turn here has no job yet, so it is answered where it waits.
+    if (actor?.id === userId && await (await import('#lib/server/automations/view.server.js')).answerHeld(actor, request, action)) return;
     if (request.userId !== userId || action !== 'cancel')
       throw new Error('This request cannot be changed.');
     await getDb().transaction(async (tx) => {

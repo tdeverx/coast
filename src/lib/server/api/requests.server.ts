@@ -38,7 +38,8 @@ export async function handleRequests(context: ApiContext): Promise<Response | un
         result = await manageRequest(
           uid,
           uuid(path[1]),
-          v.parse(v.picklist(['cancel', 'approve', 'decline']), body.action)
+          v.parse(v.picklist(['cancel', 'approve', 'decline']), body.action),
+          context.user
         );
       else throw new AppError(404, 'Action not found.');
     } else return undefined;

@@ -126,7 +126,9 @@ export class Screen {
       this.data = result;
       this.checkin = result.activeCheckin ?? null;
       // Its cards say the same from now on.
-      changed.set(target.id, factsOf(result.item));
+      // What was asked for is with the title's own data, not on its card.
+      const asked = result.requests.some(({ state }) => state === 'pending') ? 'asked' : result.requests.some(({ state }) => ['approved', 'processing'].includes(state)) ? 'coming' : undefined;
+      changed.set(target.id, { ...factsOf(result.item), ...(asked && { request: asked }) });
     } catch (cause) {
       if (!signal.aborted) { this.failed = true; this.#ways.failed('This menu', cause); }
     } finally { if (this.#reading === reading) this.loading = false; }
@@ -322,10 +324,10 @@ export class Screen {
     if (!item) return false;
     const done = await this.#run('Your request', () => change('requests', { mediaId: item.id, instanceId: ask.server, is4k: ask.sharp, seasons: ask.seasons, watchlist: ask.keep }),
       { art: item.backdrop ?? item.poster ?? undefined, icon: 'download', title: `Asked for ${item.title}`, line: 'Waiting for a yes' });
-    if (done) this.options = undefined;
+    if (done) { this.options = undefined; changed.set(item.id, { request: 'asked' }); }
     return done;
   }
   answer(request: Asked, action: 'cancel' | 'approve' | 'decline') {
-    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); this.options = undefined; }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
+    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); this.options = undefined; if (action !== 'approve' && this.wanted) changed.set(this.wanted.id, { request: undefined }); }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
   }
 }

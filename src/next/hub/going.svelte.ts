@@ -37,7 +37,7 @@ export class Going {
     const { signal } = (this.#reading = new AbortController()), { parties, requests, admin } = this.can();
     const [rooms, asked, streams] = await Promise.allSettled([
       parties ? api<Room[]>('synced', undefined, 'GET', { signal }) : Promise.resolve<Room[]>([]),
-      only ? Promise.resolve(this.asked) : requests ? api<Asked>(`requests?preview=true${admin ? '&state=pending' : ''}`, undefined, 'GET', { signal }) : Promise.resolve<Asked>({ total: 0, items: [] }),
+      only ? Promise.resolve(this.asked) : requests ? api<Asked>(`requests?preview=true&state=${admin ? 'pending' : 'all'}`, undefined, 'GET', { signal }) : Promise.resolve<Asked>({ total: 0, items: [] }),
       admin && !only ? api<{ active: number | null }>('providers/streams/count', undefined, 'GET', { signal }) : Promise.resolve(undefined),
     ]);
     if (signal.aborted) return;
@@ -63,6 +63,11 @@ export class Going {
   readonly inside = $derived(this.rooms.find(({ joined }) => joined));
   /** Says it, and reads again once Coast has heard. What did not work shows as it was. */
   #say = (path: string, body: unknown = {}) => () => { void api(path, body).catch(() => { this.failed = true; }).finally(() => void this.read()); };
+  /** Requests that were answered here. Coast passes an answer on in its own time, so the row leaves at once and the list is read again a little later. */
+  #answered: string[] = $state.raw([]);
+  #answer = (id: string, action: 'approve' | 'decline' | 'cancel') => () => {
+    void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { told.failed('That answer', cause); void this.read(); });
+  };
 
   /** Its row in the hub: small for an invite, three rows high while you are in it. */
   #party(room: Room): NoteContent {
@@ -110,12 +115,12 @@ export class Going {
   #wanted(item: MediaView): NoteContent {
     const { name, wide } = shownOf(item), who = item.captionActor, id = item.entryId!;
     return { id: `asked-${id}`, title: name, line: who ? `${who.username} asked for it` : 'Asked for', art: wide, faces: who && [face({ username: who.username, avatar: who.avatar ?? null })],
-      actions: [{ text: `Approve ${name}`, icon: 'check', tone: 'success', run: this.#say(`requests/${id}`, { action: 'approve' }) }, { text: `Decline ${name}`, icon: 'close', tone: 'danger', run: this.#say(`requests/${id}`, { action: 'decline' }) }] };
+      actions: [{ text: `Approve ${name}`, icon: 'check', tone: 'success', run: this.#answer(id, 'approve') }, { text: `Decline ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'decline') }] };
   }
   /** What became of one of your own. */
   #own(item: MediaView): NoteContent {
     const { name, wide } = shownOf(item), state = item.captionStatus?.label ?? '', id = item.entryId!;
-    return { id: `mine-${id}`, title: name, line: states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#say(`requests/${id}`, { action: 'cancel' }) }] : undefined };
+    return { id: `mine-${id}`, title: name, line: states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'cancel') }] : undefined };
   }
   #server(news: number): NoteContent {
     return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };
@@ -126,7 +131,7 @@ export class Going {
   notes = (): NoteContent[] => {
     const { requests, admin } = this.can(), { total, items } = this.asked;
     if (!requests) return [];
-    const shown = items.filter(({ entryId }) => entryId).slice(0, few), rest = total - shown.length;
+    const shown = items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few), rest = total - shown.length;
     return [...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: this.leads.requests }];
   };
 }

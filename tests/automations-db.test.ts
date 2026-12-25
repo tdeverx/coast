@@ -3,10 +3,11 @@ import { getSql } from '../src/lib/server/db';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { fire, gated, refused, requested, round } from '../src/lib/server/automations/engine.server';
 import { automations, checked, fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
-import { automationsView, ownStanding, settleHeld } from '../src/lib/server/automations/view.server';
+import { answerHeld, automationsView, ownStanding, settleHeld } from '../src/lib/server/automations/view.server';
 import { taskShape, timings, usualTiming } from '../src/lib/server/automations/tasks.server';
 import { taskOf, tasks } from '../src/lib/automations/ready';
 import type { SessionUser } from '../src/lib/server/auth';
+import { manageRequest } from '../src/lib/providers/seerr/requests.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
 const sql = on ? getSql() : (undefined as never as ReturnType<typeof getSql>);
@@ -98,6 +99,23 @@ run('an admin sends a waiting request by hand or declines it, and it is never re
   await round(sql, new Date(Date.now() + 2 * 3600_000));
   expect(await sent(one)).toBe(1);
   expect(await sent(two)).toBe(0);
+});
+
+run('a waiting request is answered where requests are answered: taken back by its person, sent on or declined by an admin', async () => {
+  const [one, two, three, four] = [await ask(), await ask(), await ask(), await ask()], member = { id: ann, username: `${tag}-ann`, email: null, role: 'user', settings: {} } as SessionUser;
+  for (const request of [one, two, three, four]) await requested({ request, person: ann, title: film, quota: 0, units: 1 }, sql);
+  const state = async (id: string) => (await sql<{ state: string }[]>`select state from media_requests where id = ${id}`)[0].state;
+  // Through the same call the sidebar and the menus make.
+  await manageRequest(ann, one, 'cancel', member);
+  expect([await state(one), await sent(one), !!(await held(one)).released]).toEqual(['cancelled', 0, true]);
+  expect(await answerHeld(owner, { id: two, userId: ann }, 'approve')).toBe(true);
+  expect([await state(two), await sent(two)]).toEqual(['pending', 1]);
+  expect(await answerHeld(owner, { id: three, userId: ann }, 'decline')).toBe(true);
+  expect([await state(three), await sent(three)]).toEqual(['declined', 0]);
+  // Not by another member, and nothing that waits no more.
+  expect(answerHeld({ ...member, id: crypto.randomUUID() }, { id: four, userId: ann }, 'cancel')).rejects.toMatchObject({ status: 403 });
+  expect(await answerHeld(owner, { id: two, userId: ann }, 'decline')).toBe(false);
+  expect(await sql`select 1 from media_requests where id in ${sql([one, two, three, four])}`).toHaveLength(4);
 });
 
 run('an automation that fails says so, and the request still goes', async () => {
