@@ -20,4 +20,4 @@
 {#if id === 'settings'}<Mini {hub} />
 {:else if path[0] === 'settings' && path[1] === 'cards'}<Stack><Where kind={(path[2] ?? 'film') as Kind} onkind={(kind) => (hub.at = ['cards', kind])} /></Stack>
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
-{:else if friend}<One {friend} {whole} friends={hub.friends} ongone={hub.out} />{/if}
+{:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties ? hub.going : undefined} ongone={hub.out} />{/if}

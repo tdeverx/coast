@@ -2,6 +2,10 @@
 import type { Face, NoteAction, NoteContent } from 'coastal';
 import type { MediaView } from '#lib/ui/types.js';
 import { api } from '#lib/ui/client.js';
+import { beginPlaybackGesture } from '#lib/playback/client.svelte.js';
+import { joinSynced, leaveSynced, startSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+import type { RoomState } from '#lib/playback/synced/model.js';
+import { told } from '../notes/told';
 import { shownOf } from '../titles';
 
 type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
@@ -58,10 +62,32 @@ export class Going {
     const others = (room.participants ?? []).filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined);
     const title = room.playingItem ? shownOf(room.playingItem, true).name : 'A party', art = room.backgroundArtwork ?? (room.playingItem ? shownOf(room.playingItem).wide : undefined);
     if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }],
-      actions: [{ text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
-    const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: this.#say(`synced/${room.id}/leave`) };
+      actions: [{ text: 'Join', tone: 'success', run: () => void this.#join(room) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
+    const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
     return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: here.map(face), big: 'tall', actions: [leave] };
   }
+  /** Into a party: its film starts here, at the place the others are. */
+  #join = async (room: Room) => {
+    // Pressed by hand, so the film may start with its sound.
+    beginPlaybackGesture('video');
+    try { await joinSynced(await api<RoomState>(`synced/${room.id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
+    void this.read();
+  };
+  /** Out of it. The one that plays here goes through the player, which then knows. */
+  #leave = async (room: Room) => {
+    if (syncedPlayer.room?.id === room.id) await leaveSynced();
+    else await api(`synced/${room.id}/leave`, {}).catch(() => { this.failed = true; });
+    void this.read();
+  };
+  /** Asks a friend to what plays here. Without a party yet, that makes one. */
+  invite = async (friendId: string) => {
+    try {
+      if (!syncedPlayer.room) await startSynced();
+      if (!syncedPlayer.room) throw new Error(syncedPlayer.notice || 'Could not create a party.');
+      await api(`synced/${syncedPlayer.room.id}/invite`, { friendId });
+    } catch (cause) { told.failed('Inviting', cause); }
+    void this.read();
+  };
   /** Someone asked for a title, and whoever looks after the server answers. */
   #wanted(item: MediaView): NoteContent {
     const { name, wide } = shownOf(item), who = item.captionActor, id = item.entryId!;

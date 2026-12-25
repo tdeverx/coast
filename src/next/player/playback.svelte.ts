@@ -1,6 +1,7 @@
 // What is playing, for the small player, the one on the whole screen and the first row in the hub. It stands on the engine the
 // classic player stands on, so resuming, progress, watch history and parties are the same code. Make it while a component is
 // being made, once, and hand `reel` the elements.
+import { untrack } from 'svelte';
 import { page } from '$app/state';
 import { Hands, type Chapter, type NoteContent, type Playing } from 'coastal';
 import { advanceMusic, playMedia, playMusic, playMusicArtist, playMusicQueue } from '#lib/playback/client.svelte.js';
@@ -46,6 +47,8 @@ export class Playback {
       void engine.playContinuation(next);
     });
     $effect(() => { if (this.#now) this.#last = this.#now; });
+    // The party went somewhere: that is where it is now.
+    $effect(() => { void this.engine.partyRoom?.updatedAt; untrack(() => { if (this.#aim !== undefined && !this.#waits) this.#aim = undefined; }); });
     // Whoever asks for the whole screen, there is something on it.
     $effect.pre(() => { if (this.whole) this.there = true; });
     // Nothing plays any more: the whole screen is given back.
@@ -53,7 +56,15 @@ export class Playback {
   }
 
   /** Who has the controls, when that is someone else. */
-  readonly host = $derived(this.engine.followingHost ? 'The host' : undefined);
+  readonly host = $derived.by(() => {
+    const room = this.engine.partyRoom;
+    return this.engine.followingHost ? room?.participants.find(({ userId }) => userId === room.hostId)?.username ?? 'The host' : undefined;
+  });
+  /** In a party: where it was just sent to, until the others have been told. Presses on skip add up from here. */
+  #aim: number | undefined = $state();
+  #telling: ReturnType<typeof setTimeout> | undefined;
+  /** Still collecting presses. */
+  #waits = false;
   readonly #now = $derived.by((): Playing | undefined => {
     const { engine } = this, session = engine.player.session;
     if (!session || !engine.active) return;
@@ -61,7 +72,7 @@ export class Playback {
     return {
       id: session.mediaId, kind: song ? 'song' : 'film', ...namesOf(session), art: session.artwork ?? '',
       paused: engine.player.paused, loading: engine.player.loading || !!engine.switchingVideo, wrong: engine.error || undefined,
-      at: Math.min(engine.current, length), length,
+      at: Math.min(this.#aim ?? engine.current, length), length,
       chapters: chaptersOf(session.chapters), segments: session.segments,
     };
   });
@@ -89,7 +100,20 @@ export class Playback {
     if (session && engine.player.role === 'postplay' && !engine.audioMode) return void this.media(session.mediaId, { fromStart: true, sequence: session.sequence });
     void engine.toggle();
   };
-  seek = (at: number) => this.engine.seek(at);
+  seek = (at: number) => {
+    const { engine } = this;
+    if (!engine.partyRoom || engine.followingHost) return engine.seek(at);
+    // The party hears the last place after a quarter of a second, so a few presses on skip are one jump for everyone. Until
+    // the party has answered, the line shows where it is going.
+    this.#aim = at;
+    this.#waits = true;
+    clearTimeout(this.#telling);
+    this.#telling = setTimeout(() => {
+      this.#waits = false;
+      engine.seek(at);
+      this.#telling = setTimeout(() => { this.#aim = undefined; }, 1500);
+    }, 250);
+  };
   /** On to the next: the next song, or the next episode. */
   skip = () => {
     if (this.engine.audioMode) return void advanceMusic().catch((cause) => told.failed('Playing', cause));
