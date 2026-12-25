@@ -65,8 +65,10 @@ export class Going {
   #say = (path: string, body: unknown = {}) => () => { void api(path, body).catch(() => { this.failed = true; }).finally(() => void this.read()); };
   /** Requests that were answered here. Coast passes an answer on in its own time, so the row leaves at once and the list is read again a little later. */
   #answered: string[] = $state.raw([]);
+  /** Why an answer was refused, by request. It stands on the row, because a note is behind the open sidebar. */
+  #refused: Record<string, string> = $state.raw({});
   #answer = (id: string, action: 'approve' | 'decline' | 'cancel') => () => {
-    void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { told.failed('That answer', cause); void this.read(); });
+    void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { this.#refused = { ...this.#refused, [id]: cause instanceof Error ? cause.message : 'That didn’t go through.' }; told.failed('That answer', cause); void this.read(); });
   };
 
   /** Its row in the hub: small for an invite, three rows high while you are in it. */
@@ -114,13 +116,13 @@ export class Going {
   /** Someone asked for a title, and whoever looks after the server answers. */
   #wanted(item: MediaView): NoteContent {
     const { name, wide } = shownOf(item), who = item.captionActor, id = item.entryId!;
-    return { id: `asked-${id}`, title: name, line: who ? `${who.username} asked for it` : 'Asked for', art: wide, faces: who && [face({ username: who.username, avatar: who.avatar ?? null })],
+    return { id: `asked-${id}`, title: name, line: this.#refused[id] ?? (who ? `${who.username} asked for it` : 'Asked for'), art: wide, faces: who && [face({ username: who.username, avatar: who.avatar ?? null })],
       actions: [{ text: `Approve ${name}`, icon: 'check', tone: 'success', run: this.#answer(id, 'approve') }, { text: `Decline ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'decline') }] };
   }
   /** What became of one of your own. */
   #own(item: MediaView): NoteContent {
     const { name, wide } = shownOf(item), state = item.captionStatus?.label ?? '', id = item.entryId!;
-    return { id: `mine-${id}`, title: name, line: states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'cancel') }] : undefined };
+    return { id: `mine-${id}`, title: name, line: this.#refused[id] ?? states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'cancel') }] : undefined };
   }
   #server(news: number): NoteContent {
     return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };

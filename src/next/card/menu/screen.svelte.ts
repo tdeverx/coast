@@ -127,7 +127,9 @@ export class Screen {
       this.checkin = result.activeCheckin ?? null;
       // Its cards say the same from now on.
       // What was asked for is with the title's own data, not on its card.
-      const asked = result.requests.some(({ state }) => state === 'pending') ? 'asked' : result.requests.some(({ state }) => ['approved', 'processing'].includes(state)) ? 'coming' : undefined;
+      // One that was just taken back may still read as waiting, until Coast has passed that on.
+      const open = result.requests.filter(({ id }) => !this.#back.has(id));
+      const asked = open.some(({ state }) => state === 'pending') ? 'asked' : open.some(({ state }) => ['approved', 'processing'].includes(state)) ? 'coming' : undefined;
       changed.set(target.id, { ...factsOf(result.item), ...(asked && { request: asked }) });
     } catch (cause) {
       if (!signal.aborted) { this.failed = true; this.#ways.failed('This menu', cause); }
@@ -327,7 +329,8 @@ export class Screen {
     if (done) { this.options = undefined; changed.set(item.id, { request: 'asked' }); }
     return done;
   }
+  #back = new Set<string>();
   answer(request: Asked, action: 'cancel' | 'approve' | 'decline') {
-    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); this.options = undefined; if (action !== 'approve' && this.wanted) changed.set(this.wanted.id, { request: undefined }); }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
+    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); this.options = undefined; if (action !== 'approve') { this.#back.add(request.id); if (this.wanted) changed.set(this.wanted.id, { request: undefined }); } }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
   }
 }

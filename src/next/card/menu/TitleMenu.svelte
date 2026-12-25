@@ -21,12 +21,14 @@
   import Opens from './Opens.svelte';
   import { Screen, type Asked } from './screen.svelte';
   import TitleAsk, { type Ask } from './TitleAsk.svelte';
-  let { title, now, can, entry, onpick, children }: {
+  let { title, now, can, entry, onpick, ahead = false, children }: {
     title: Shown;
     /** What is known about it at this moment. */
     now: Facts;
     /** What this person may do. The menu leaves out the rest, or says why not. */
     can: Can;
+    /** Reads what the menu knows before it is opened, for a page that has to say it without, such as whether the title was asked for. */
+    ahead?: boolean;
     /** It stands in a list someone ordered themselves, so it can be moved and taken out there. */
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
@@ -50,6 +52,7 @@
   })) }).it;
   });
   $effect(() => { const item = title.item; if (item) untrack(() => it?.renew(item)); });
+  $effect(() => { const menu = it; if (ahead && menu) untrack(() => { if (!menu.data && !menu.loading) void menu.load(); }); });
 
   /** Subtitles of what plays, for the menu and for the search it leads to. */
   const subs = $derived(it && can.subtitles ? new Subtitles({

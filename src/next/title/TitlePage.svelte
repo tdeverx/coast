@@ -89,7 +89,7 @@
 {#snippet actions(it: Featured)}
   {#if about && item}
     {#key about.id}
-      <TitleMenu title={shownOf(about)} now={facts} {can}>
+      <TitleMenu title={shownOf(about)} now={facts} {can} ahead={!about.available && can.request}>
         {#snippet children(menu, behind, _, screenOf)}
           {#if goes && can.play && !facts.comes}<Button material="clear" icon="play" label={halfway ? 'Resume' : 'Play'} onclick={play} />
           {:else if facts.comes && screenOf}<Button material="clear" icon="bell" label="Tell me" pressed={screenOf.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={screenOf.working} onclick={() => screenOf.keep('watchlist')} />
