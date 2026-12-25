@@ -21,6 +21,8 @@
   import Button from '../elements/Button.svelte';
   import Link from '../elements/Link.svelte';
   import Text from '../elements/Text.svelte';
+  import Fade from '../materials/Fade.svelte';
+  import { overflow } from '../materials/materials';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
@@ -55,6 +57,7 @@
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
+  const runs = Number(overflow === 'opacity');
   let element = $state<HTMLElement>(), before = untrack(() => open);
   $effect(() => { const over = open && !!onclose; aside.over = over; if (over) aside.near = true; return () => { aside.over = false; }; });
   $effect(() => () => { aside.near = aside.there = false; });
@@ -97,7 +100,7 @@
   <div class="body" inert={!open} {@attach slide(() => open && 1 - aside.held, 'push', { rows: true, came: () => { aside.there = aside.near; }, gone: () => { aside.near = aside.there = false; } })} {@attach onclose && swipe((share) => { aside.held = share; }, () => onclose())} {@attach follow('--stands', () => stands)}>
     <!-- Not in sight and no stop for Tab, which has Escape. It is here too, since the one in sight stands in another layer. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
-    <Plane past>
+    <Plane past><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
       <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
         <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
@@ -107,10 +110,9 @@
         </div>
         <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
       </div>
-    </Plane>
+    </Fade></Fade></Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
-    <Edge at="top" falloff="left" />
-    <Edge at="bottom" falloff="left" />
+    {#if !runs}<Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" />{/if}
     {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}

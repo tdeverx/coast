@@ -18,6 +18,8 @@
   import Text from '../elements/Text.svelte';
   import { called, reads, type NoteContent } from '../elements/note';
   import { useMotion } from '../materials/linked.svelte';
+  import Fade from '../materials/Fade.svelte';
+  import { overflow } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
@@ -49,7 +51,8 @@
     /** Someone wants the page gone: a press beside it, or Escape. */
     onclose?: () => void;
   } = $props();
-  const { focus, follow, share } = useMotion(), aside = useAside();
+  const { deepen, focus, follow, share } = useMotion(), aside = useAside();
+  const runs = Number(overflow === 'opacity');
   const shown = $derived(there && !open);
   $effect(() => { aside.page = shown && !!page; return () => { aside.page = false; }; });
   $effect(() => { aside.rail = there; return () => { aside.rail = false; }; });
@@ -82,6 +85,8 @@
     moves = $state(false);
     /** There is more of its page than fits, and which way. */
     long = $state(false); up = $state(false); down = $state(false); head = $state(0);
+    /** How much of its page runs out there, on the way from none to all of it. */
+    above = $state(0); below = $state(0);
     box = $state<HTMLElement>();
     /** The one it came out from behind, and goes back to. */
     home: HTMLElement | undefined;
@@ -177,12 +182,12 @@
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="body" class:long={it.long} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div>
-        {#if it.long && here}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
+        <div class="ends" {@attach runs && deepen(() => it.up, (now) => (it.above = now))} {@attach runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
+        {#if it.long && here && !runs}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
         <Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>
       </div>{/if}
     {/snippet}</Swap></div>
-    {#if it.long}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
+    {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
   </div>{/if}
 {/snippet}
 
@@ -192,9 +197,9 @@
 {#if page && shown}<div class="outside" onclick={onclose}></div>{/if}
 <div class="rail" role="group" aria-label={label} inert={!shown} bind:this={root} {@attach fits} {@attach focus(() => shown, 'push')} {@attach follow('--held', () => aside.past, 'carry')} {@attach follow('--top', () => top, 'carry')} {@attach follow('--bottom', () => bottom, 'carry')}>
   {@render says(under)}
-  <Plane past><div class="many" onscroll={place} onpointerleave={quit} role="presentation"><Lazy {label} items={notes} key={({ id }) => id}>{#snippet children(note)}{@render one(note)}{/snippet}</Lazy></div></Plane>
+  <Plane past><Fade edge="top" late past stands={top} much={runs}><Fade edge="bottom" late past stands={bottom} much={runs}><div class="many" onscroll={place} onpointerleave={quit} role="presentation"><Lazy {label} items={notes} key={({ id }) => id}>{#snippet children(note)}{@render one(note)}{/snippet}</Lazy></div></Fade></Fade></Plane>
   <!-- As everywhere in a side, what scrolls goes on under what stays put. -->
-  <div data-lg-live><Edge at="top" within falloff="left" stands={top} /><Edge at="bottom" within falloff="left" stands={bottom} /></div>
+  {#if !runs}<div data-lg-live><Edge at="top" within falloff="left" stands={top} /><Edge at="bottom" within falloff="left" stands={bottom} /></div>{/if}
   {@render says(over)}
   <Plane><div class="few" bind:this={few}>
     {#each foot as note (note.id)}{@render one(note)}{/each}
@@ -221,7 +226,8 @@
   .title { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); }
   h2 { margin: 0; font: inherit; pointer-events: auto; }
   /* It goes on to the edge of the glass on every side, under the title too, and ends nowhere before that. */
-  .body { min-height: 0; margin: calc(-1 * var(--space-nest)); }
+  .ends { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; margin: calc(-1 * var(--space-nest)); }
+  .body { min-height: 0; }
   .body > div { padding: calc(var(--size-control) + 2 * var(--space-nest)) var(--space-nest) var(--space-nest); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
