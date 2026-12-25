@@ -1,0 +1,35 @@
+{
+  "epoch": "player-engine-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "The classic player's script moves, line for line, out of PersistentPlayer.svelte into src/lib/playback/engine.svelte.ts, so that the new interface's player can stand on the same code. The component keeps its markup and styles and reads everything from the engine. What earlier reviews pinned in the component's script now lives in the engine and is to be read there. No server code, query or schema changes with it, so there is nothing to time on the server.",
+    "Checked here: type check; the tests that run the player's own handlers (stop and final save, reports, recovery from stream failures, lazy imports, preview guards) now read them from the engine and pass unchanged otherwise. Playing a film, an episode and music through the classic interface on the offline copy against a media server is recorded with the new player's first step."
+  ],
+  "files": {
+    "src/lib/ui/components/PersistentPlayer.svelte": {
+      "previous": "6b043968428ba5e60dcc46622936fc8cdb362f3376a1eb612635ab4f06fdc190",
+      "current": "1c0f78ea7160ac92b7c505f3fa9305c26b4ab280d4535a960213c47855c50d7d"
+    },
+    "tests/lazy-import-lifetimes.test.ts": {
+      "previous": "2aa06624e4da909c69d6368112c1279f44298c479560a127581c215d818db362",
+      "current": "f53da318c1c19fa73cb14a883a8d9706d0c835c8ca06064be4f886b0afe0d289"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "35ce47fd71160ce19d033d4ccdf9433f8fdf4a2fa3d8171ea9ae5dae4c93a3f8",
+      "current": "b49413867331ee32c349c94e7e17f44ee70e1dea5f2a70e5512061ec037b0b32"
+    },
+    "tests/playback-reports.test.ts": {
+      "previous": "d2da4050f3cb9ae5e1e2cdaa747a305cb5ae83a3cc7e48af5048bc3037329a6b",
+      "current": "94f4890a2b5fa912047f6f10246fafc6427acc7e40520aca48cff958fc1e1d94"
+    },
+    "tests/player-recovery.test.ts": {
+      "previous": "1b65461abaf97d3cd3e3af9082d9bc6bcbb7a83a06562ab5a5d63c9bc64aca29",
+      "current": "92faa3575783c14d4b0809f1f6197829058f0a0cda81ace84cedd1270d85b451"
+    },
+    "tests/player-stop-lifecycle.test.ts": {
+      "previous": "43dbfec59d30daf9aa18f4b65604c7da10675a516f98dd0ae11c55a071f263fa",
+      "current": "7dd04afaa7a8c57b5dbb6ac7263a76c1a93e3d49a933e8f2256810573619c7bd"
+    }
+  }
+}
