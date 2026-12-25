@@ -86,6 +86,17 @@ run('undo restore preserves preferences edited after the reset', async () => {
  const [row] = await getSql()`select settings from users where id=${a}`;
  expect(row.settings).toMatchObject({region:'GB',fullWidth:false});
 });
+run('the sidebar keeps its pinned friends, its mini strip and the side of the player pill, and refuses what it cannot hold', async () => {
+ await updateUserSettings(actor, {miniSidebar:false,pinnedFriends:[b],playerPillSide:'left'});
+ const [row] = await getSql()`select settings from users where id=${a}`;
+ expect(row.settings).toMatchObject({miniSidebar:false,pinnedFriends:[b],playerPillSide:'left'});
+ await expect(updateUserSettings(actor, {pinnedFriends:[b,b]})).rejects.toThrow();
+ await expect(updateUserSettings(actor, {pinnedFriends:['not-an-id']})).rejects.toThrow();
+ await expect(updateUserSettings(actor, {playerPillSide:'top' as never})).rejects.toThrow();
+ await updateUserSettings(actor, {pinnedFriends:[]});
+ const [after] = await getSql()`select settings from users where id=${a}`;
+ expect(after.settings).toMatchObject({miniSidebar:false,pinnedFriends:[],playerPillSide:'left'});
+});
 run('partial feature saves retain other choices and appearance reset preserves opt-outs',async()=>{
  await updateUserSettings(actor,{features:{music:false,social:false}});
  await updateUserSettings(actor,{features:{reader:false}});
