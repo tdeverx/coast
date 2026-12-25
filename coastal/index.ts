@@ -58,7 +58,6 @@ export { default as Trailer } from './elements/Trailer.svelte';
 export { filled, type Part } from './elements/crop';
 export { default as Icon } from './elements/Icon.svelte';
 export { default as Faces, type Person } from './elements/Faces.svelte';
-export { default as Pictures } from './elements/Pictures.svelte';
 export { default as Pin } from './elements/Pin.svelte';
 export { default as Segmented } from './elements/Segmented.svelte';
 export { default as Switcher } from './elements/Switcher.svelte';
