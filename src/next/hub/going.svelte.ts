@@ -1,0 +1,88 @@
+// What is going on: the parties you are in or asked to, requests, and for whoever looks after the server how many are watching. Read from Coast while someone can see it.
+import type { Face, NoteAction, NoteContent } from 'coastal';
+import type { MediaView } from '#lib/ui/types.js';
+import { api } from '#lib/ui/client.js';
+import { shownOf } from '../titles';
+
+type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
+/** A party as Coast lists it. */
+export type Room = { id: string; host: string; hostId: string; joined: boolean; paused: boolean; playingItem: MediaView | null; backgroundArtwork?: string; participants?: Member[] };
+type Asked = { total: number; items: MediaView[] };
+
+const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
+const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
+/** What became of a request, in a few words. */
+const states: Record<string, string> = { Available: 'Ready to watch', Pending: 'Waiting for an answer', Declined: 'Has to wait', Failed: 'Didn’t arrive', Cancelled: 'Cancelled' };
+/** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
+const few = 3;
+
+export class Going {
+  rooms = $state.raw<Room[]>([]);
+  asked = $state.raw<Asked>({ total: 0, items: [] });
+  /** How many are watching right now, for whoever may know. `null` while Coast is not sure. */
+  watching = $state<number | null>();
+  failed = $state(false);
+
+  /** `can` says what whoever looks may see. `me` is their id. `requests` opens the page with all requests, `backstage` the server's. */
+  constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean }, private me: () => string | undefined, private leads: { requests: () => void; backstage: () => void }) {}
+
+  #reading: AbortController | undefined;
+  read = async () => {
+    this.#reading?.abort();
+    const { signal } = (this.#reading = new AbortController()), { parties, requests, admin } = this.can();
+    const [rooms, asked, streams] = await Promise.allSettled([
+      parties ? api<Room[]>('synced', undefined, 'GET', { signal }) : Promise.resolve<Room[]>([]),
+      requests ? api<Asked>(`requests?preview=true${admin ? '&state=pending' : ''}`, undefined, 'GET', { signal }) : Promise.resolve<Asked>({ total: 0, items: [] }),
+      admin ? api<{ active: number | null }>('providers/streams/count', undefined, 'GET', { signal }) : Promise.resolve(undefined),
+    ]);
+    if (signal.aborted) return;
+    if (rooms.status === 'fulfilled') this.rooms = rooms.value;
+    if (asked.status === 'fulfilled') this.asked = asked.value;
+    if (streams.status === 'fulfilled') this.watching = streams.value?.active;
+    this.failed = [rooms, asked, streams].some(({ status }) => status === 'rejected');
+  };
+  /** Reads it now and every half minute for as long as `seen` says someone can see it. Gives back how to stop. */
+  watch = (seen: () => boolean) => {
+    void this.read();
+    const clock = setInterval(() => { if (!document.hidden && seen()) void this.read(); }, 30_000);
+    return () => { clearInterval(clock); this.#reading?.abort(); };
+  };
+
+  /** The party you are in. */
+  readonly inside = $derived(this.rooms.find(({ joined }) => joined));
+  /** Says it, and reads again once Coast has heard. What did not work shows as it was. */
+  #say = (path: string, body: unknown = {}) => () => { void api(path, body).catch(() => { this.failed = true; }).finally(() => void this.read()); };
+
+  /** Its row in the hub: small for an invite, three rows high while you are in it. */
+  #party(room: Room): NoteContent {
+    const others = (room.participants ?? []).filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined);
+    const title = room.playingItem ? shownOf(room.playingItem, true).name : 'A party', art = room.backgroundArtwork ?? (room.playingItem ? shownOf(room.playingItem).wide : undefined);
+    if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }],
+      actions: [{ text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
+    const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: this.#say(`synced/${room.id}/leave`) };
+    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: here.map(face), big: 'tall', actions: [leave] };
+  }
+  /** Someone asked for a title, and whoever looks after the server answers. */
+  #wanted(item: MediaView): NoteContent {
+    const { name, wide } = shownOf(item), who = item.captionActor, id = item.entryId!;
+    return { id: `asked-${id}`, title: name, line: who ? `${who.username} asked for it` : 'Asked for', art: wide, faces: who && [face({ username: who.username, avatar: who.avatar ?? null })],
+      actions: [{ text: `Approve ${name}`, icon: 'check', tone: 'success', run: this.#say(`requests/${id}`, { action: 'approve' }) }, { text: `Decline ${name}`, icon: 'close', tone: 'danger', run: this.#say(`requests/${id}`, { action: 'decline' }) }] };
+  }
+  /** What became of one of your own. */
+  #own(item: MediaView): NoteContent {
+    const { name, wide } = shownOf(item), state = item.captionStatus?.label ?? '', id = item.entryId!;
+    return { id: `mine-${id}`, title: name, line: states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#say(`requests/${id}`, { action: 'cancel' }) }] : undefined };
+  }
+  #server(news: number): NoteContent {
+    return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined ? undefined : this.watching === null ? 'Looking who’s watching' : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };
+  }
+  /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. */
+  pinned = (news = 0): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news)] : [])];
+  /** Whoever looks after the server answers requests, everyone else sees what became of their own. Both get the way to the rest. */
+  notes = (): NoteContent[] => {
+    const { requests, admin } = this.can(), { total, items } = this.asked;
+    if (!requests) return [];
+    const shown = items.filter(({ entryId }) => entryId).slice(0, few), rest = total - shown.length;
+    return [...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: this.leads.requests }];
+  };
+}

@@ -422,6 +422,10 @@ const userSettingsPatchSchema = v.partial(v.object({
   socialNotifications: socialNotificationSettingsSchema,
   collection: collectionPreferencesSchema,
   cards: cardPlacesSchema,
+  // The new interface: the strip of friends beside a closed sidebar, who stands first among them, and where the player's controls stand.
+  miniSidebar: v.boolean(),
+  pinnedFriends: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60), v.check((ids) => new Set(ids).size === ids.length, 'A friend is pinned once.')),
+  playerPillSide: v.picklist(['middle', 'right', 'left']),
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),

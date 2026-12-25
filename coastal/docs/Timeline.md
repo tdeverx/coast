@@ -12,6 +12,7 @@ What happened, on one line that runs down to now. It opens at now, or where you 
 | `looked` | `number` | required | When someone last saw all of it. It moves up to now by itself once now has been in sight. |
 | `shown` | `boolean` | `true` | Whether it can be seen. Each time it opens it goes back to its place. |
 | `ahead` | `number` | `$bindable()` | What is further down and out of sight, for a button that goes there: how many are new, or 0 for now itself. |
+| `onearlier` | `() => void` |  | Someone came near the oldest of what is here: the moment to fetch what is older. What it adds comes in above, and they stay where they are. |
 
 <!-- /options -->
 
@@ -35,6 +36,8 @@ Time runs down. Nothing new since `looked`: it opens at now, at the very end, wi
 What waits stands under now however old it is, so it is never lost in the past. Answered, it says so in place, and takes its place in the past the next time it opens.
 
 `ahead` says what is out of sight further down, for one button at the foot: a number for what is new, 0 for now, and nothing when now can be seen. `forward()` goes there. While now is in sight the list stays with it when something comes in. Someone who scrolled away is left where they are.
+
+`onearlier` is called when someone comes within a view of the oldest row, so the app can fetch what is older. It may be called more than once, so the app ignores it while it is fetching. What comes in above leaves them where they are.
 
 `since(moments, looked)` counts what is new, for a number on whatever opens this. What waits is not in it, so add those.
 

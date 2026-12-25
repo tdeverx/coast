@@ -279,6 +279,9 @@ export const handler: RequestHandler = async (event) => {
         ),
       });
     }
+    // The search of the new interface: what the classic search page finds, as one list.
+    if (path[0] === 'search' && path.length === 1 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/search-content.js')).searchContent(uid, url, request.signal));
     if (path[0] === 'library' && path.length === 1 && method === 'GET')
       return Response.json(await libraryContent(uid, url,request.signal));
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')

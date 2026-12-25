@@ -67,6 +67,9 @@ export type UserSettings = {
   syncConflictWinner?: string;
   clearPlaysOnUnwatch?: boolean;
   fullWidth?: boolean;
+  miniSidebar?: boolean;
+  pinnedFriends?: string[];
+  playerPillSide?: 'middle' | 'right' | 'left';
   liquidGlass?: boolean;
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;

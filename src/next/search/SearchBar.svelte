@@ -1,0 +1,60 @@
+<!-- The way to the pages and Coast's search: what the brain knows, in the kit's pieces. It opens on its own glass, without a blur behind it. -->
+<script lang="ts">
+  import { onMount, type Snippet } from 'svelte';
+  import { afterNavigate, beforeNavigate } from '$app/navigation';
+  import { Button, Empty, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from 'coastal';
+  import { useBar } from './bar.svelte';
+  import { sourceOf, type Item } from './found';
+  import Links from './Links.svelte';
+  let { small = false, back = true, room, nothing }: {
+    /** Only the magnifying glass, until it opens. */
+    small?: boolean;
+    /** The way back stands before the pages, once there is one. */
+    back?: boolean;
+    /** How wide it can be, from its `Dock`. */
+    room?: number;
+    /** Said in place of what it found. Without it, it says so itself when the search is away. */
+    nothing?: Snippet;
+  } = $props();
+  const bar = useBar();
+  beforeNavigate(bar.leaving);
+  afterNavigate(bar.arrived);
+  onMount(() => bar.stop);
+
+  type Found = TileContent & { item: Item };
+  const picture = ({ fit, kind, person, title }: Item): Pick<TileContent, 'art' | 'shape'> => {
+    if (person) return { art: person.art };
+    const wide = title?.wide || title?.tall || undefined;
+    if (fit === 'banner' || kind === 'universe') return { art: wide, shape: 'behind' };
+    if (fit !== 'row') return {};
+    return { art: title?.tall || undefined, shape: title?.kind === 'artist' ? 'circle' : title?.medium === 'listen' ? 'square' : 'poster' };
+  };
+  const tile = (item: Item): Found => ({
+    item, id: `bar-${item.id}`, label: item.name, line: item.note, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
+    person: item.person && { name: item.person.name, status: item.person.status },
+    done: item.kind === 'title' || item.fit === 'banner' ? item.title?.done : undefined,
+    bare: item.kind === 'outside', here: bar.isHere(item), opens: !!item.next && !item.to && !item.control,
+    says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
+  });
+  const instead = $derived(nothing ?? (bar.failed && !bar.step ? away : undefined));
+  const tiles = $derived((instead ? [] : bar.list).map(tile));
+</script>
+
+{#snippet away()}<Empty sky={bar.busy ? 'search' : 'night'} title={bar.tries ? 'Still away' : 'Search is away'} line="Your pages still open."><Button material="clear" icon="retry" label="Try again" busy={bar.busy} onclick={bar.again} /></Empty>{/snippet}
+{#snippet end({ item }: Found)}
+  {#if item.control?.type === 'switch'}<Switch label={item.name} on={item.control.on} onchange={item.control.set} />
+  {:else if item.control?.type === 'slider'}<Slider label={item.name} value={item.control.value} onchange={item.control.set} />
+  {:else if item.aside}<Button bare material="none" icon={item.aside.icon} label="{item.aside.name}, {item.name}" onclick={item.aside.run} />
+  {:else if item.href && item.title && item.fit === 'row'}<Text role="small" quiet>{sourceOf(item.title.medium).name}</Text><Icon name="external" />{/if}
+{/snippet}
+{#snippet under({ item: { name, control } }: Found)}
+  {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
+{/snippet}
+
+<Search open={bar.open} label="Search and go" about="Places, people and results" said={bar.said} {small} {room} over={bar.paged}
+  query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.path.length ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
+  active={instead || !bar.current ? undefined : `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
+  onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
+  {#snippet start(taken, into)}<Links {back} {taken} {into} />{/snippet}
+  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
+</Search>

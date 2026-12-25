@@ -178,11 +178,22 @@
     "src/lib/ui/work-menu/ReadingCommands.svelte": 1,
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
+    "src/next/Asking.svelte": 1,
     "src/next/card/Title.svelte": 2,
     "src/next/card/Where.svelte": 1,
     "src/next/ForYou.svelte": 1,
+    "src/next/hub/Everyone.svelte": 1,
+    "src/next/hub/HubPage.svelte": 2,
+    "src/next/hub/HubPill.svelte": 1,
+    "src/next/hub/HubRail.svelte": 1,
+    "src/next/hub/HubSide.svelte": 1,
+    "src/next/hub/Mini.svelte": 1,
+    "src/next/hub/One.svelte": 1,
+    "src/next/hub/Rest.svelte": 1,
     "src/next/NotYet.svelte": 1,
     "src/next/progress/Progress.svelte": 1,
+    "src/next/search/Links.svelte": 1,
+    "src/next/search/SearchBar.svelte": 1,
     "src/next/Shell.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
@@ -607,7 +618,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 28,
+    "clear": 29,
     "glassDark": 4
   },
   "charts": {

@@ -15,7 +15,7 @@
   import Text from './Text.svelte';
   import { lay, short, since, time, type Line, type Moment } from './timeline';
 
-  let { label, moments, now, looked = $bindable(), shown = true, ahead = $bindable() }: {
+  let { label, moments, now, looked = $bindable(), shown = true, ahead = $bindable(), onearlier }: {
     /** For a screen reader. */
     label: string;
     /** In any order. Each is a note, when it happened, and whether it still waits for an answer. */
@@ -28,6 +28,8 @@
     shown?: boolean;
     /** What is further down and out of sight, for a button that goes there: how many are new, or 0 for now itself. */
     ahead?: number;
+    /** Someone came near the oldest of what is here: the moment to fetch what is older. What it adds comes in above, and they stay where they are. */
+    onearlier?: () => void;
   } = $props();
   const link = useLink();
   let list = $state<Lazy<Line>>(), scroller = $state<HTMLElement>();
@@ -69,8 +71,13 @@
     stood = scroller.scrollTop;
     link.moved([scroller]);
   }
+  /** The oldest that is here, and how far the view stood from the end, so it stays put when older ones come in above it. */
+  let oldest = Infinity, under = 0;
   function look() {
     if (!scroller || !shown) return;
+    under = scroller.scrollHeight - scroller.scrollTop;
+    // Within a view of the oldest, and only for someone who went there themselves.
+    if (theirs && !anchor && scroller.scrollTop < scroller.clientHeight) onearlier?.();
     const foot = scroller.scrollTop + scroller.clientHeight - hidden().bottom, last = end() - scroller.scrollTop <= 1;
     const below = (id: string) => { const line = !last && list?.place(id); return !!line && line.top + line.high > foot + 1; };
     const far = below('now');
@@ -118,7 +125,15 @@
       caught = false;
     });
   });
-  $effect(() => { void lines; untrack(look); });
+  $effect(() => {
+    void lines;
+    untrack(() => {
+      const first = Math.min(...moments.map(({ at }) => at));
+      if (scroller && !anchor && first < oldest && oldest !== Infinity) { scroller.scrollTo({ top: scroller.scrollHeight - under, behavior: 'instant' }); stood = scroller.scrollTop; link.moved([scroller]); }
+      oldest = first;
+      look();
+    });
+  });
 
   $effect(() => {
     const view = scroller;
