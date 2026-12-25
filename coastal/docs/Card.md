@@ -9,7 +9,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string` |  |  |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `caption` | `boolean` | `false` | The name under the picture, for a picture that does not say it itself. |
+| `caption` | `boolean \| 'inside'` | `false` | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
@@ -22,7 +22,6 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at, or picked. |
 | `done` | `number` |  | How far along it is, from 0 to 1, for a look that shows it. |
-| `by` | `'slice' \| 'disc' \| 'ring'` |  | How the pie in a badge is drawn. |
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
@@ -49,7 +48,8 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - `look` is how it answers, how it says it is picked and how far along it is. The same on every shape. See [Look](Look.md).
 - `place` makes it a line, for the side or for what a search found. It keeps its shape, its look and its badges, there without glass. In a search it says its `kind`. With `level` every picture takes the same room.
-- `picked` is only there while someone picks several. A badge with `done` has a [Pie](Pie.md) for an icon.
+- `picked` is only there while someone picks several. A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills.
+- `caption="inside"` stands the name in the foot of the picture, on every look and shape. Leave the corners there free: the badges go on top.
 
 ### Badges
 

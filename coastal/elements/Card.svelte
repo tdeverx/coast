@@ -20,19 +20,19 @@
   import Look from './Look.svelte';
   import Media from './Media.svelte';
   import Options from './Options.svelte';
-  import Pie from './Pie.svelte';
+  import Sign from './Sign.svelte';
   import Shimmer from '../effects/Shimmer.svelte';
   import Stack from '../layout/Stack.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, look = 'lift', place = 'page', level = true, kind, picked, aside = false, done, by, as, href, onclick, onpoint }: {
+  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, look = 'lift', place = 'page', level = true, kind, picked, aside = false, done, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     art?: string;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
-    /** The name under the picture, for a picture that does not say it itself. */
-    caption?: boolean;
+    /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
+    caption?: boolean | 'inside';
     /** One line under the name, like which episode. Only with `caption`. */
     line?: string;
     /** Everything there is to say about it now. See `elements/card.ts`. */
@@ -57,8 +57,6 @@
     aside?: boolean;
     /** How far along it is, from 0 to 1, for a look that shows it. */
     done?: number;
-    /** How the pie in a badge is drawn. */
-    by?: 'slice' | 'disc' | 'ring';
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
     href?: string;
@@ -84,7 +82,7 @@
   const down = $derived(as === 'held' || answer.steps > 2);
   $effect(() => { onpoint?.(over || at); });
   /** The plate is what answers there, and not the picture on it. */
-  const plate = $derived(look === 'plate'), tints = $derived(look === 'lift' || look === 'frame' || look === 'cut' || look === 'foot');
+  const plate = $derived(look === 'plate'), tints = $derived(look === 'lift' || look === 'frame' || look === 'cut');
   const steps = $derived(!tints ? 0 : as === 'held' ? 3 : Math.max(answer.steps, Number(used))); // by hand: held down is three steps
   const round = $derived(shape === 'circle');
   const attend: Attachment<HTMLElement> = (node) => {
@@ -131,9 +129,9 @@
       <Heads faces={it.faces.slice(0, many ? 1 : 2)} />
       {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
     </Surface>
-  {:else if it.done !== undefined}
+  {:else if it.sign}
     <Surface material="clear" shape={it.bare === true || (it.bare === 'tight' && close) ? 'circle' : 'round'} size="small" fit={!(it.bare === true || (it.bare === 'tight' && close))} label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Pie done={it.done} size="small" {by} />{#if !(it.bare === true || (it.bare === 'tight' && close))}<Text role="small">{it.label}</Text>{/if}</Stack></Shimmer>
+      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}<Text role="small">{it.label}</Text>{/if}</Stack></Shimmer>
     </Surface>
   {:else}
     <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
@@ -144,8 +142,8 @@
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} data-look={look} {@attach !plate && whole} {@attach !plate && attend} {@attach watch}>
-    <Look {look} {shape} near={used} held={down} {picked} {aside} {done} {name} {line}><Media {art} {name} {shape} /></Look>
-    {#if !art && shape !== 'circle' && look !== 'foot'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
+    <Look {look} {shape} near={used} held={down} {picked} {aside} {done} inside={caption === 'inside' && !plate} {name} {line}><Media {art} {name} {shape} /></Look>
+    {#if !art && shape !== 'circle' && caption !== 'inside'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={steps} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={steps} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -177,7 +175,7 @@
       <span class="lead" class:level><Look {look} shape={cut} small near={used} held={down} {picked} {aside} {done}><Media {art} {name} shape={cut} size="control" /></Look></span>
       <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
-      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.done !== undefined}<Pie done={it.done} size="small" {by} />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && it.done === undefined)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
+      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
       {#if picked && look !== 'cut'}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
     </Surface>
   </div>
@@ -188,7 +186,7 @@
     <!-- Its room is always there, so every plate is as high as the next. -->
     <span class="bar" class:none={!done || done >= 1}><span {@attach follow('--full', () => done ?? 0, 'push', '')}></span></span>
     <div class="words" class:round><Stack across gap="nest"><span class="about"><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</span>{#if picked || done === 1}<Icon name={picked ? 'checkCircle' : 'check'} />{/if}</Stack></div>
-  {:else if caption && look !== 'foot'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
+  {:else if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
 {/if}
 

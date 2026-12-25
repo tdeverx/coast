@@ -27,6 +27,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `connected` | `boolean \| number` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. |
 | `from` | `HTMLElement` |  | The glass in its `Group` it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
+| `much` | `number` | `1` | How much of the glass there is, from 0 to 1, while it comes and goes: it starts to bend, then it is there. Hand it what `share` or `focus` hears. Only for glass. |
 | `href` | `string` |  | Makes it a link. |
 | `submit` | `boolean` | `false` | Makes it the button that sends a form. |
 | `form` | `string` |  | The id of that form, when it does not stand in it. |

@@ -3,6 +3,15 @@
   import {
     Alert02Icon,
     AudioBook01Icon,
+    AudioWave01Icon,
+    FourKIcon,
+    HourglassIcon,
+    FireIcon,
+    Flag02Icon,
+    BubbleChatTranslateIcon,
+    PuzzleIcon,
+    DashboardSpeed01Icon,
+    TrendingUpIcon,
     ChampionIcon,
     ArrowDown01Icon,
     Delete02Icon,
@@ -207,6 +216,15 @@
     globe: GlobeIcon,
     audiobook: AudioBook01Icon,
     trophy: ChampionIcon,
+    uhd: FourKIcon,
+    wave: AudioWave01Icon,
+    hourglass: HourglassIcon,
+    fire: FireIcon,
+    flag: Flag02Icon,
+    translate: BubbleChatTranslateIcon,
+    puzzle: PuzzleIcon,
+    speed: DashboardSpeed01Icon,
+    rising: TrendingUpIcon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */

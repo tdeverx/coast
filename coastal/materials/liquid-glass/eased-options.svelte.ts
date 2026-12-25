@@ -7,6 +7,14 @@ import { mixOptics } from './optics-motion';
 const stock = resolveMaterial({ kind: 'clear', appearance: 'dark', width: 200, height: 120, tint: null });
 const reach = (optics: OpticalTuning) => Math.ceil(materialReach(tuneMaterial(stock, optics), 0, 3) / 16) * 16;
 
+/** Looks that someone else is moving already, picture by picture. */
+const moved = new WeakSet<OpticalTuning>();
+/** Glass that comes or goes by a share its piece hands in. It is drawn as it is, with room for all of its shadow from the start. */
+export function onItsWay(options: SurfaceOptions, whole: OpticalTuning): SurfaceOptions {
+  if (options.optics) moved.add(options.optics);
+  return { ...options, bleed: reach(whole) };
+}
+
 /** A tint on its way to another. One that comes or goes only changes in strength. */
 function mixTint(before: string | null | undefined, after: string | null | undefined, t: number) {
   const a = before ? parseColor(before) : null, b = after ? parseColor(after) : null;
@@ -28,7 +36,7 @@ export function easedOptions(target: () => SurfaceOptions, node: () => Element |
     shown = to;
     const from = before?.optics, next = to.optics;
     // A blur has a direction and no look to ease, and another kind of glass is another thing.
-    if (!element || !before || !from || !next || from.progressiveBlur || next.progressiveBlur || link.still) return;
+    if (!element || !before || !from || !next || from.progressiveBlur || next.progressiveBlur || moved.has(from) || moved.has(next) || link.still) return;
     if (from === next && (before.tint ?? null) === (to.tint ?? null)) return;
     // The canvas keeps the size of the larger shadow meanwhile. A new one every frame would flicker.
     const bleed = from === next ? to.bleed : to.bleed ?? Math.max(reach(from), reach(next));

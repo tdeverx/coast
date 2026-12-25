@@ -275,7 +275,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
   if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
-  if (!/elements\/(Text|Icon|Pie)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Pie let their ink through');
+  if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.

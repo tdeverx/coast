@@ -10,12 +10,14 @@
   import type { Attachment } from 'svelte/attachments';
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
+  import Glide from '../materials/Glide.svelte';
+  import { provideGlide } from '../materials/gliding.svelte';
   import { useAside } from './aside.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
   const side = useAside(), { share } = useMotion();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, glides = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -31,10 +33,13 @@
     alone?: boolean;
     /** A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. */
     aside?: boolean;
+    /** One sheet of glass goes from card to card in a row, to whichever is pointed at. For cards with that look, a concept. */
+    glides?: boolean;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
     children: Snippet<[shown: string]>;
   } = $props();
+  provideGlide(() => glides);
   /** Only a row that is new goes to where it starts. Where someone scrolled to stays. */
   const start: Attachment<HTMLElement> = (node) => {
     const first = untrack(() => at);
@@ -52,7 +57,7 @@
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}</div>
+  <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}{#if glides}<Glide />{/if}</div>
   {/if}{/snippet}</Swap>
 </section>
 
@@ -69,6 +74,7 @@
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .whole { grid-template-columns: minmax(0, 1fr); }
   .row {
+    position: relative;
     display: flex;
     align-items: center;
     gap: var(--space-gap);

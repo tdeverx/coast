@@ -14,7 +14,8 @@ How a picture answers and what it says about itself, whatever its shape: pointed
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at, for a look where the rest steps back. |
 | `done` | `number` |  | How far along it is, from 0 to 1. |
-| `name` | `string` |  | For the look that says it in the picture. |
+| `inside` | `boolean` | `false` | Its name stands in the foot of the picture, over any glass. The line under it comes up when it is pointed at. |
+| `name` | `string` |  |  |
 | `line` | `string` |  |  |
 | `children` | `Snippet` | required | The picture: a `Media`. |
 

@@ -42,4 +42,6 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   eyeOff: [0, 0.4],
   undo: [0, 1.2],
   trophy: [0, 0.9],
+  translate: [0.4, -0.4],
+  puzzle: [1.1, -1.1],
 };
