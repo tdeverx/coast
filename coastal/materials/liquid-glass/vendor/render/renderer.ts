@@ -1756,9 +1756,10 @@ export class Renderer {
     const gl = this.gl;
     // Retain the higher-resolution glyphs through magnification. This texture
     // stays cached while the lens moves, and needs no room for glass shadows.
+    // Coast: also at 2x, where a bar that grows under the pointer stretches its words by 4%.
     const magnified =
       plan.set.shapes[0]?.selectionColor &&
-      plan.dpr < 2 &&
+      plan.dpr <= 2 &&
       Math.max(plan.width, plan.height) * 2 <= this.maxTexture;
     const dpr = plan.dpr * (magnified ? 2 : 1);
     const top = magnified ? 1 : surface.bleed[0];
