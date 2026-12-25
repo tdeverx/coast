@@ -1,3 +1,4 @@
+import { isAppleEngine } from "../scene/ios/detect";
 import { lensReach } from "../core/backdrop";
 import { reflectionFrostOf } from "../core/material";
 import { DEFAULT_REFLECTION_EDGE, REFLECTION_EDGES } from "../protocol";
@@ -94,6 +95,10 @@ const SHRINK_AFTER_FRAMES = 60;
  * scrolling needs is a fraction of what the first frame did.
  */
 const IOS_SHRINK_AFTER_FRAMES = 12;
+/** Coast: how many times the screen the canvas may hold where all of it is copied with every picture. More is drawn in turns. */
+const MOST_SCREENS = 1.5;
+/** Coast: how long the backdrop of a level nothing stands on any more is kept, in ms. Each is as large as the screen. */
+const DEEP_FOR = 1000;
 /**
  * On iOS a change in the glass under a frosted placeholder that its blur hides can wait this
  * long, ms, and then takes turns, one placeholder a frame. The button that opened a popover would
@@ -339,6 +344,8 @@ interface Layer {
   /** Where the layer holds what its signature says, CSS px. */
   valid: Region;
   usedAt: number;
+  /** Coast: when a frame last had this many levels, whether or not it drew this one. */
+  wantedAt?: number;
   /** The frame it was last painted afresh, for a new signature. */
   paintedAt: number;
 }
@@ -687,6 +694,7 @@ export class Renderer {
     const gl = this.gl;
     this.frameIndex += 1;
     gpu.frost.beginFrame();
+    this.settle();
 
     const { width: seenWidth, height: seenHeight, dpr } = frame.viewport;
     if (seenWidth <= 0 || seenHeight <= 0) return timings;
@@ -842,6 +850,7 @@ export class Renderer {
         usedAt: 0,
         paintedAt: -Infinity,
       });
+      layer.wantedAt = now;
       // The layer depends on the lower surfaces that can draw where it holds pixels or is about
       // to (`need` and the margin composed around it), so glass moving elsewhere keeps it.
       hash.begin();
@@ -1146,6 +1155,7 @@ export class Renderer {
           jobs.length = 0;
           timings.copy += this.take(copies);
           copies = [];
+          this.shows?.();
           overflow.reset();
           spot = overflow.place(width, height);
         }
@@ -2023,10 +2033,28 @@ export class Renderer {
    * Safari's engine copies all of it with every picture, so there it gets no more than it has to have.
    */
   private roomy(width: number, height: number): number {
-    if (!this.linksInBackground) return height;
+    if (this.copiesAll) return height;
     let most = width * height;
     for (let index = 0; index < this.recentCount; index += 1) most = Math.max(most, (this.recentWidths[index] ?? 0) * (this.recentHeights[index] ?? 0));
     return Math.max(height, Math.min(this.maxCanvas, Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
+  }
+
+  /** Coast: whether every picture copies all of the canvas, so it has to stay small. */
+  private readonly copiesAll = isAppleEngine();
+
+  /** Coast: puts what is drawn so far where it goes, when a frame takes more than one turn, so no turn waits in memory for the next. */
+  shows: (() => void) | undefined;
+
+  /** Coast: lets go of the backdrops that are deeper than glass has stood lately, like after a side has closed. */
+  settle(now = performance.now()): void {
+    for (const layer of this.layers) {
+      if (!layer?.target || now - (layer.wantedAt ?? 0) < DEEP_FOR) continue;
+      this.forgetMeasurements(this.gpu);
+      deleteTarget(this.gl, layer.target);
+      layer.target = null;
+      layer.signature = "";
+      layer.valid = [];
+    }
   }
 
   /** Coast: grows the canvas at a quiet moment. A side that opens needs more, and growing step by step held the page each time. */
@@ -2075,13 +2103,15 @@ export class Renderer {
       }
       return true;
     };
+    // Coast: Safari's engine copies all of the canvas with every picture, so there it never holds more than this.
+    const cap = !this.copiesAll ? Infinity : Math.max(MOST_SCREENS * this.sceneWidth * this.sceneHeight, widest * (sorted[0]?.h ?? 0));
     const width = Math.min(
       this.maxCanvas,
-      roundUp(Math.max(widest, Math.sqrt(area) * 1.25, CANVAS_STEP), CANVAS_STEP),
+      roundUp(Math.max(widest, Math.sqrt(Math.min(area, cap / 1.5625)) * 1.25, CANVAS_STEP), CANVAS_STEP),
     );
     const dry = new Packer(width, this.maxCanvas);
     for (const { w, h } of sorted) dry.place(w, h);
-    const height = Math.min(this.maxCanvas, roundUp(Math.max(dry.used, CANVAS_STEP), CANVAS_STEP));
+    const height = Math.min(this.maxCanvas, roundUp(Math.max(Math.min(dry.used, Math.max(cap / width, sorted[0]?.h ?? 0)), CANVAS_STEP), CANVAS_STEP));
     // The size the last frames needed: shrinking to less would only grow again.
     this.recentWidths[this.recentNext] = width;
     this.recentHeights[this.recentNext] = height;
@@ -2103,7 +2133,9 @@ export class Renderer {
     }
     oversized ||= this.recentCount >= SHRINK_AFTER_FRAMES && areaNow > 2 * keepWidth * keepHeight;
     if (!oversized && pack(this.canvas.width, this.canvas.height)) return spots;
-    const wide = Math.max(width, keepWidth), high = Math.max(height, keepHeight);
+    // Coast: in turns, and it is large enough for each of them.
+    if (!oversized && dry.used > height && this.canvas.width >= width && this.canvas.height >= height) { spots.clear(); return spots; }
+    const wide = Math.max(width, keepWidth), high = Math.max(height, Math.min(keepHeight, roundUp(cap / wide, CANVAS_STEP)));
     this.resize(wide, oversized ? high : this.roomy(wide, high));
     if (!pack(this.canvas.width, this.canvas.height)) spots.clear();
     return spots;

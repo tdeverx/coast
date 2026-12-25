@@ -13,3 +13,8 @@ export function isAppleTouchDevice(): boolean {
   if (/\b(iPhone|iPad|iPod)\b/.test(navigator.userAgent)) return true;
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
+
+/** Coast: Safari's engine, which is every browser on an iPhone. A worker can't tell, and says no. */
+export function isAppleEngine(): boolean {
+  return typeof navigator !== "undefined" && (navigator.vendor ?? "").startsWith("Apple");
+}
