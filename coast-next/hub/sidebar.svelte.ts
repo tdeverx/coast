@@ -1,6 +1,7 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
 import type { NoteContent } from '../../coastal';
 import type { Beside } from '../../coastal/studio';
+import type { Kind } from '../card/badges';
 import { History } from '../activity/history.svelte';
 import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
@@ -23,6 +24,8 @@ export class Hub {
   place = $state<HubPlace>();
   /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is. */
   at = $state.raw<string[]>([]);
+  /** Set by a page that can show a kind of card while it is set up. Without it only its options are shown. */
+  makes?: (kind: Kind) => void;
   #beside = $state.raw<Beside>();
   /** Where the hub was before that, to go back to. */
   #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
