@@ -12,11 +12,11 @@ import { morphPose, morphScale, placeOf } from './surface-context';
 import { resized } from '../resized';
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
-/** Slow to shrink away, quick to grow. */
-const grown = (apart: number) => 1 - (1 - within(apart)) ** 2;
+/** It is small while it touches what it leaves or flows into, so that never bulges: at half the way it has a quarter of its size. Most of it grows and shrinks clear of that. */
+const grown = (apart: number) => within(apart) ** 2;
 const smooth = (value: number) => value * value * (3 - 2 * value);
-/** What is in it is there only while there is room for it. */
-const there = (apart: number) => smooth(within((apart - 0.25) * 2));
+/** What is in it is there only while it stands clear: gone before it runs into something, and not there yet when it comes out. */
+const there = (apart: number) => smooth(within((apart - 0.5) / 0.45));
 
 type Place = ReturnType<typeof placeOf>;
 

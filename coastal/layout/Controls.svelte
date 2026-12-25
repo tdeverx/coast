@@ -57,12 +57,14 @@
 </div>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
-{#if all}<div class="all">
+{#if all}<div class="all" data-at={at}>
   {#if screen.narrow}{@render where()}{/if}
   <div class="row" data-at={at}>
-    <span class="hole"></span>
-    <div class="some">{@render step(true)}{@render step(false)}</div>
-    {#if screen.narrow}<span class="line"></span>{:else}{@render where()}{/if}
+    <div class="first">
+      <span class="hole"></span>
+      <div class="some">{@render step(true)}{@render step(false)}</div>
+      {#if !screen.narrow}{@render where()}{/if}
+    </div>
     <div class="some">
       {#each pages as { id, icon, label } (id)}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/each}
       {#if player.volume !== undefined}<div class="volume" {@attach around} {@attach share('--loud', () => loud, 'push')}>
@@ -86,11 +88,18 @@
   .time { --share: 100%; display: flex; gap: var(--space-nest); padding-inline: var(--space-nest); }
   .hole { flex: none; width: var(--outer-height); }
   .both { width: calc(2 * var(--outer-height) + var(--space-tight)); }
-  .all { width: calc(min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); }
+  /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
+  .all { --full: calc(min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
+  .all[data-at='left'] { justify-items: start; }
+  .all[data-at='middle'] { justify-items: center; }
+  .all > :global(*) { width: var(--wide, var(--full)); }
+  .all > .row { justify-content: end; }
+  .first { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; overflow-x: clip; }
+  [data-at='left'] > .first { flex-direction: row-reverse; }
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
   .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); }
   /* As high as the pill, so the line is easy to hit. */
-  .row .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
+  .first .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
   .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block-start: var(--space-nest); }
   /* What is left of it goes out of sight where its name would have too little room. */
   .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }

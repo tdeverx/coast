@@ -107,8 +107,8 @@
   const up = $derived(shown || open || offering);
   const beside = $derived.by(() => {
     if (screen.narrow || !root) return false;
-    const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * (size('--space-edge') + (place === 'middle' ? wide + size('--space-gap') : 0));
-    return !all || room - 2 * size('--size-panel') >= (place === 'middle' ? 0 : wide + size('--space-gap'));
+    const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * size('--space-edge');
+    return !all || room - 2 * size('--size-panel') >= wide + size('--space-gap');
   });
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
@@ -117,15 +117,15 @@
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
-  const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; }, node);
+  const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
   /** Right over that place, in the same frame as the hand, and never past the ends of the pill. */
   const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
     if (!what || !line || !home || !now || !size.wide) return;
-    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
-    const left = Math.min(whole.width - size.wide, Math.max(0, track.left - whole.left + share * track.width - size.wide / 2));
+    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), pill = line.closest('.one')!.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
+    const left = Math.min(pill.right - size.wide, Math.max(pill.left, track.left + share * track.width - size.wide / 2)) - whole.left;
     node.style.setProperty('--ahead', `${left.toFixed(2)}px`);
     link.run(() => false);
   };
@@ -376,8 +376,8 @@
             {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
             <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
-          <div class="one">
-          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out} {@attach follow('--aid', () => Number(aid.out), 'push', '')}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
+          <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
+          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
@@ -387,7 +387,7 @@
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare material="none" icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -476,7 +476,10 @@
   .page:has(> :global(section)) { margin-inline: calc(-1 * var(--space-gap)); }
   .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
   /* Behind the pill until it is out, at the end that has room, and in the middle at the right. */
-  .aid { --aid: 0; --far: calc(var(--aid) * (100% + var(--space-gap))); height: calc(var(--aid) * (var(--size-control) + var(--space-gap))); }
+  .one { --aid: 0; --its: 0px; }
+  /* In the middle the two stand there as one, so the pill makes room for it. */
+  [data-at='middle'] .paired { translate: calc(var(--aid) * (var(--its) + var(--space-gap)) / -2); }
+  .aid { --far: calc(var(--aid) * (100% + var(--space-gap))); height: calc(var(--aid) * (var(--size-control) + var(--space-gap))); }
   .aid.beside { position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; height: auto; translate: calc(-1 * var(--far)); }
   .chat:not([data-at='right']) .aid.beside { inset: 0 0 0 auto; translate: var(--far); }
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
