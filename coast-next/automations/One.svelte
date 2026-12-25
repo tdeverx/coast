@@ -74,7 +74,7 @@
   {:else}<Cells label="What starts it">{#each starts as block (block.id)}<Cell icon={block.icon} label={block.label} onclick={() => change(() => { const first = made(block.id, { may }); one.steps = [first]; at = first.id; })} />{/each}</Cells>{/if}
 {/snippet}
 {#snippet flow(within: boolean)}
-  <Flow label={`${one.name}, step by step`} steps={one.steps} {lit} {within} aside={!!panel && hub.open} {at} onadd={still ? undefined : look}>
+  <Flow label={`${one.name}, step by step`} steps={one.steps} {lit} {within} full={!within} aside={hub.open && (!!panel || !!hub.along)} {at} onadd={still ? undefined : look} start={begin}>
     {#snippet children(step)}<Block {step} trouble={wrong.get(step.id)} open={at === step.id} onopen={() => look(step.id)} />{/snippet}
   </Flow>
 {/snippet}
@@ -109,20 +109,17 @@
         {:else}<Cell icon="trash" label="Delete" danger onclick={() => { onback(); automations.drop(one.id); }} />{/if}
       </Cells>
     </Stack>
-    <Cells title="What it did" message={did.length ? undefined : 'Nothing yet.'}>
-      {#each did as run (run.id)}<Cell icon="history" label={run.title} line={run.line} value={run.when} opens onclick={() => { looked = run.id; view = 'canvas'; }} />{/each}
+    <Cells title="What it did">
+      {#each did as run (run.id)}<Cell icon="history" label={run.title} line={run.line} value={run.when} opens onclick={() => { looked = run.id; view = 'canvas'; }} />{:else}<Cell icon="history" label="Nothing yet" />{/each}
     </Cells>
   </Stack>
 {/snippet}
 
-{#snippet drawn(within: boolean)}
-  {#if one.steps.length}{@render flow(within)}
-  {:else if !within}<Empty icon="sparkle" title="What starts it?"><Button tinted icon="plus" label="Choose" pressed={!!panel} onclick={() => look(START)} /></Empty>{/if}
-{/snippet}
+{#snippet begin()}<Empty icon="sparkle" title="What starts it?"><Button tinted icon="plus" label="Choose" pressed={!!panel} onclick={() => look(START)} /></Empty>{/snippet}
 
 {#snippet hero()}<Studio fill full id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>
-  {#snippet children(small)}{#if small}{@render drawn(true)}{:else}<Section title={one.name} list="whole" shown={view} end={choose}>
-    {#snippet children(shown)}{#if shown === 'canvas'}{@render drawn(false)}{:else}{@render list()}{/if}{/snippet}
+  {#snippet children(small)}{#if small}{@render flow(true)}{:else}<Section title={one.name} list="whole" aside={view === 'list' && hub.open && !!hub.along} shown={view} end={choose}>
+    {#snippet children(shown)}{#if shown === 'canvas'}{@render flow(false)}{:else}{@render list()}{/if}{/snippet}
   </Section>{/if}{/snippet}
 </Studio>{/snippet}
 <Page {hero} />

@@ -25,6 +25,9 @@ export class Running {
   ]);
   /** Those nobody has answered yet. */
   readonly open = $derived(this.pending.filter(({ said }) => !said).length);
+  /** What whoever looks asked for: what waits, and what they never watched. */
+  readonly held = $derived(this.automations.runs ? this.queue.held.filter(({ who }) => who === this.people.you) : []);
+  readonly unsure = $derived(this.automations.runs ? this.queue.quiet.filter(({ who }) => who === this.people.you) : []);
   #timers = new Map<string, ReturnType<typeof setTimeout>>();
   answer(ask: Ask, said?: Ask['said']) {
     clearTimeout(this.#timers.get(ask.id));

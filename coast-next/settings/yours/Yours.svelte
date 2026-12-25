@@ -12,10 +12,12 @@
   import Service from '../Service.svelte';
   import { logins } from '../services';
   import Account from './Account.svelte';
+  import Automatic from './Automatic.svelte';
   import Credits from './Credits.svelte';
   import Profile from './Profile.svelte';
+  import Requested from './Requested.svelte';
   import Services from './Services.svelte';
-  let { path, me, mine, running, settings, managed, onopen, onback, onmake }: {
+  let { path, me, mine, running, settings, managed, onopen, onback, onmake, along, onautomation }: {
     path: string[];
     /** Whose they are, by the `id` in the hub. */
     me: string;
@@ -23,6 +25,8 @@
     onopen: (path: string[]) => void; onback: () => void;
     /** Sets up a kind of card on the page itself. */
     onmake?: (kind: Kind) => void;
+    /** Which automation is open on the page, and what opens one there. */
+    along?: string; onautomation?: (id: string) => void;
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])!), in1 = $derived(path[1]);
   const into = (id: string) => onopen([...path, id]);
@@ -38,6 +42,8 @@
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
+{:else if path[0] === 'requests'}<Requested {me} {running} />
+{:else if path[0] === 'automations'}<Automatic {me} {running} {along} onopen={onautomation} />
 {:else if path[0] === 'services'}<Services {mine} {settings} onopen={into} />
 {:else}
   <Stack>

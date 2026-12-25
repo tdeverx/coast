@@ -9,7 +9,7 @@
   } = $props();
   const near = $derived(settings.for(managed));
   /** The ones with nothing at hand, and for a managed profile only those with something in them. */
-  const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (id === 'account' || !managed || groups.some((group) => settings.of(group.settings, true).length))));
+  const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (id === 'account' || id === 'requests' || !managed || groups.some((group) => settings.of(group.settings, true).length))));
 </script>
 
 <Stack>

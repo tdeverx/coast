@@ -20,6 +20,7 @@
   import { featured, heroOf, made, title as known, titles as all, universes, type Title } from '../search/brain/library';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
+  import Automatic from '../automations/One.svelte';
   import Backstage from '../settings/server/Backstage.svelte';
   import { tabsOf } from '../settings/server/tabs';
   import { titleOf as called } from '../settings/titles';
@@ -62,6 +63,12 @@
   /** The kind of card that is being set up, in place of the page. Its options stand in the hub. */
   let making = $state<Carded>();
   hub.makes = (kind) => { making = kind; };
+  // One of your own automations is a page too, opened from the hub.
+  const own = $derived(search.at.world === 'yours' ? search.at.path?.[0] : undefined);
+  const canvas = $derived(!!own || (deep?.[0] === 'automations' && deep.length > 1));
+  hub.opens = (id) => search.go({ world: 'yours', page: hub.running.automations.one(id)!.name, path: [id] });
+  $effect(() => { hub.along = own; });
+  $effect(() => { if (own && hub.running.automations.one(own)?.by !== hub.me) untrack(() => search.go({ world: 'watch', page: 'For You' })); });
   untrack(() => { if (at) search.leads?.(at); });
   // Whoever does not look after the server has nothing to look for there.
   $effect(() => { if (deep && !hub.admin) untrack(() => search.go({ world: 'watch', page: 'For You' })); });
@@ -119,7 +126,7 @@
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={making ? 'card' : home ? hub.me : deep ? 'backstage' : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ making, home, titles, others, leads, at: search.at }}>{#snippet children(now, here)}{#if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={making ? 'card' : home ? hub.me : deep ? 'backstage' : own ? `own ${own}` : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ making, home, titles, others, leads, at: search.at, own: own ? hub.running.automations.one(own) : undefined }}>{#snippet children(now, here)}{#if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.own}<Automatic {hub} one={now.own} automations={hub.running.automations} who={hub.me} onback={search.return} onopen={hub.opens!} />{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
 {#snippet cards(titles: Title[])}
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
@@ -179,8 +186,8 @@
 <!-- On a phone what Caption says takes the whole foot, so it stands on that. -->
 {#snippet player()}<PartyChat {hub} talk={chat} {party} shown={on.stage ? controls || on.hub : !alone} above={rises + (screen.phone && said ? stands : 0)} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
-<!-- Not over a film: that has the screen to itself. -->
-{#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage} />{/snippet}
+<!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
+{#snippet weather()}<Weather kind={review.falls} strength={hub.settings.now.strength as number} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
 
