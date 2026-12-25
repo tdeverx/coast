@@ -1,6 +1,6 @@
 <!-- The pill, Caption, and the note they share with everything else. The rows on the page are that same note. -->
 <script lang="ts">
-  import { Bar, Button, Caption, Dock, Edge, Frame, Hero, Media, Note, Page, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
+  import { Button, Caption, Dock, Edge, Frame, Hero, Media, Note, Page, Section, Stack, Stage, Surface, Text, type NoteContent } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -44,14 +44,14 @@
 {#snippet stage()}<Stage art={film.wide} />{/snippet}
 
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : hub.room} shown={!hub.over}>
+  <Dock at="top" leave={hub.open ? hub.rest : hub.room} shown={!hub.over}>
     {#snippet start()}
       <Stack across>
         <Button icon="film" label="Film" pressed={on.film} whenOn={{ icon: 'close' }} onclick={() => { on.film = !on.film; if (on.film) say(groups[0].kinds[0]); }} />
         <Button icon="play" label="Player" pressed={on.player} whenOn={{ icon: 'close' }} onclick={() => (on.player = !on.player)} />
       </Stack>
     {/snippet}
-  </Bar>
+  </Dock>
 {/snippet}
 
 {#snippet blur()}

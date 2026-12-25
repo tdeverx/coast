@@ -35,7 +35,7 @@
     open?: boolean;
     /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. */
     pinned?: boolean;
-    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. */
+    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** On a small screen, opened out it takes the whole width: let what else is up there step aside. */
     over?: boolean;

@@ -1,6 +1,6 @@
 <!-- A party that talks: a film on the whole screen, and the chat in its corner. Leave the film and the chat stays with you on the page. -->
 <script lang="ts">
-  import { Bar, Button, Card, Cell, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
+  import { Button, Card, Cell, Dock, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text } from '../../coastal';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -48,7 +48,7 @@
   <Cell label="Friends start by themselves" pressed={talk.alive} keeps onclick={() => (talk.alive = !talk.alive)} />
 {/snippet}
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : room + 104} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Dock at="top" leave={hub.open ? hub.rest : room + 104} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} />{/snippet}
@@ -58,7 +58,7 @@
   </Player>
 {/snippet}
 {#snippet player()}
-  <Bar shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Bar>
+  <Dock at="top" shown={!hub.over && !over && !hub.open} leave={(playback.whole ? hub.rest : room) + 104}>{#snippet end()}<Button icon="sparkle" label="Try" menu={tries} />{/snippet}</Dock>
   <PartyChat {hub} {talk} party={solo ? undefined : 'demo'} {playback} {hands} bind:volume keys={playback.whole && !hub.open} bind:open shown={!playback.whole || controls || hub.open} />
 {/snippet}
 

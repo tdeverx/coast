@@ -42,7 +42,7 @@
     shown?: boolean;
     /** Stands upright at rest, with what is in it below each other, on top of a `Rail`. In a `Player` it lies down. Lay out `children` the same way: they hear it. */
     upright?: boolean;
-    /** How wide it is at rest, in px, to pass on to the `Bar` as `leave`. */
+    /** How wide it is at rest, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** How wide it is together with what is `beside` it, in px, for what stands left of both. */
     reach?: number;

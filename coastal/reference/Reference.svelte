@@ -1,7 +1,7 @@
 <!-- Every piece of the kit, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Bar, Button, Edge, Frame, Hero, Icon, Lazy, Page, Pill, Search, Section, Side, Stack, Swap, Text, Tiles, screen, type SidePage } from '../index';
+  import { Dock, Button, Edge, Frame, Hero, Icon, Lazy, Page, Pill, Search, Section, Side, Stack, Swap, Text, Tiles, screen, type SidePage } from '../index';
   import FrameRate from '../tools/FrameRate.svelte';
   import Spaces from '../tools/Spaces.svelte';
   import { Finding, pieces } from './finding.svelte';
@@ -68,13 +68,13 @@
   {/snippet}</Swap>
 {/snippet}
 {#snippet bar()}
-  <Bar leave={alone ? 0 : room} shown={!(small && reference.open)}>{#snippet start()}
+  <Dock at="top" leave={alone ? 0 : room} shown={!(small && reference.open)}>{#snippet start()}
     <Search open={finding.open} label="Find a piece" about="Pages of the reference" name={reference.at?.name ?? 'Coastal'} line={reference.at?.folder ?? 'Everything'} query={finding.query} hint="Search" path={finding.folder ? [{ id: finding.folder, name: finding.folder }] : []}
       list={finding.list} view={`${finding.query ? 'found' : 'open'} ${finding.folder ?? ''}`} active={finding.current?.id} before={reference.at && 'everything'} onreturn={() => { location.hash = 'all'; }} bind:input={finding.input} bind:element={finding.element}
       onopen={finding.show} onclose={finding.hide} ontype={finding.type} onback={finding.back} onkeydown={finding.keydown}>
       {#snippet children(list, now)}<Tiles tiles={list} {now} lit={finding.cursor} empty="Nothing called that" onpick={finding.pick} onpoint={(at) => (finding.cursor = at)} />{/snippet}
     </Search>
-  {/snippet}</Bar>
+  {/snippet}</Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={reference.open} />{/snippet}
 {#snippet hub()}
