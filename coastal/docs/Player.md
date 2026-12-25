@@ -11,7 +11,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
-| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. |
+| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
 | `onplay` | `() => void` | required | Plays or pauses. |
 | `onskip` | `() => void` |  | On to the next one. Only for a song. |

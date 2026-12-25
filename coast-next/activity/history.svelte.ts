@@ -48,7 +48,7 @@ export class History {
 
   #moment(kind: Kind, at: number): Moment {
     const waits = kind.how === 'waits';
-    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => this.leave(kind.note), actions: kind.answers?.map((answer, i) => ({ text: answer.text, main: !i, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
+    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => this.leave(kind.note), actions: kind.answers?.map((answer) => ({ text: answer.text, tone: answer.tone, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
   }
   #change(id: string, note: NoteContent, waits?: boolean) { this.moments = this.moments.map((moment) => (moment.note.id === id ? { ...moment, note, waits } : moment)); }
   #answer(kind: Kind, { then, undo }: Answer) {

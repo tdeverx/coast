@@ -1,7 +1,7 @@
 <!-- The whole hub: who you are and switching, what is going on, and Activity behind the bell that breaks off from the pill, and Settings behind the button in the corner of the foot. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Bar, Edge, Frame, Hero, Icon, Card, Page, screen, Section, Stack, Surface, Text } from '../../coastal';
+  import { Dock, Edge, Frame, Hero, Icon, Card, Page, screen, Section, Stack, Surface, Text } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import type { History } from '../activity/history.svelte';
   import { from } from '../for-you/media';
@@ -39,7 +39,7 @@
 {/snippet}
 
 {#snippet bar()}
-  <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}{#if first}{@render first(hub.history)}{:else}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/if}{/snippet}</Bar>
+  <Dock at="top" leave={hub.rest} shown={!hub.over}>{#snippet start()}{#if first}{@render first(hub.history)}{:else}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/if}{/snippet}</Dock>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub.open} {rail} />{/snippet}

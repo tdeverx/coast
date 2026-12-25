@@ -7,13 +7,15 @@
   import Shimmer from '../effects/Shimmer.svelte';
   import Badge from './Badge.svelte';
   import Dot from './Dot.svelte';
+  import Ring from './Ring.svelte';
+  import type { Ends } from './note';
   import Icon, { type IconName } from './Icon.svelte';
   import Stack from '../layout/Stack.svelte';
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, colour, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -52,6 +54,8 @@
     hint?: string;
     /** Light keeps passing through it, for a badge that stands out. */
     lit?: boolean;
+    /** When it goes by itself: a tint in it runs out until then. */
+    ends?: Ends;
     /** The colour of its light, like one taken from a picture. */
     colour?: string;
     /** One with its neighbour in a `Group`, or pulled away from it, or held between the two. */
@@ -90,7 +94,8 @@
 
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
   {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {onjoin} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
-  <span class="middle"><Shimmer on={lit || undefined} {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
+  {#if ends}<Ring {ends} />{/if}
+  <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign"><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}

@@ -41,10 +41,10 @@ export class Going {
     const { id, how } = party, { name, wide } = film(party.film), [first] = party.with;
     const line = { asked: party.when ? `${party.when}, with ${first}` : `${first} saved you a seat`, sent: `Waiting for ${and(party.with)}`, planned: party.when, in: `With ${and(party.with)}`, joined: `${first} joined you` }[how];
     const inside = on(party) || how === 'planned';
-    const actions: NoteAction[] = how === 'sent' ? [{ text: `Take back your invite to ${name}`, icon: 'close', run: () => this.#drop(party) }] : inside ? [{ text: 'Leave', run: () => this.#leave(party) }] : [{ text: 'Join', main: true, run: () => this.#join(party) }];
+    const actions: NoteAction[] = how === 'sent' ? [{ text: `Take back your invite to ${name}`, icon: 'close', tone: 'danger', run: () => this.#drop(party) }] : inside ? [{ text: 'Leave', tone: 'danger', run: () => this.#leave(party) }] : [{ text: 'Join', tone: 'success', run: () => this.#join(party) }];
     // They are watching along with you, so you still have the controls.
     if (how === 'joined') actions.unshift({ text: party.paused ? 'Play' : 'Pause', icon: party.paused ? 'play' : 'pause', run: () => this.#swap({ ...party, paused: !party.paused }) });
-    if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', run: () => this.#drop(party) });
+    if (how === 'asked') actions.push({ text: `Decline ${first}’s invite`, icon: 'close', tone: 'danger', run: () => this.#drop(party) });
     return { id: `party-${id}`, title: name, line, art: wide, faces: (how === 'asked' ? [first] : party.with.slice(0, 2)).map(face), big: inside, actions };
   }
   #swap(party: Party) { this.parties = this.parties.map((one) => (one.id === party.id ? party : one)); }
@@ -57,7 +57,7 @@ export class Going {
 
   #own({ film: id, state }: Mine): NoteContent {
     const { name, wide } = film(id), done = () => { this.mine = this.mine.filter((one) => one.film !== id); };
-    const action: NoteAction[] = state === 'Ready to watch' ? [{ text: `Play ${name}`, icon: 'play', run: done }] : state === 'Waiting for an answer' ? [{ text: `Cancel ${name}`, icon: 'close', run: done }] : [];
+    const action: NoteAction[] = state === 'Ready to watch' ? [{ text: `Play ${name}`, icon: 'play', tone: 'success', run: done }] : state === 'Waiting for an answer' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: done }] : [];
     return { id: `mine-${id}`, title: name, line: state, art: wide, actions: action };
   }
   #server(open: () => void, news: number): NoteContent {

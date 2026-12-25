@@ -1,6 +1,6 @@
 <!-- The player on the whole screen, and how it comes out of the small one: a film, a series, a record, and a film someone else has the controls of. -->
 <script lang="ts">
-  import { Bar, Button, Caption, Card, Edge, Frame, Hero, Icon, Page, Player, Section, Surface, Text, type NoteContent } from '../../coastal';
+  import { Button, Caption, Card, Dock, Edge, Frame, Hands, Hero, Icon, Page, Player, Section, Surface, Text, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import { Hub } from '../hub/sidebar.svelte';
@@ -9,11 +9,15 @@
   import { film, Playback, songs } from '../player/playback.svelte';
   import { season } from '../player/season';
   import Whole from '../player/Whole.svelte';
+  import PartyChat from '../chat/PartyChat.svelte';
+  import { Talk } from '../chat/talk.svelte';
 
   const titles = from(0), playback = new Playback(), hub = new Hub();
   playback.start(film);
+  /** Between the film and the pill that holds its controls. Nobody is here to talk to. */
+  const hands = new Hands(), talk = new Talk(() => []);
   $effect(() => hub.stop);
-  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), said = $state<NoteContent>(), high = $state(0);
+  let room = $state(0), over = $state(false), pinned = $state(true), controls = $state(false), stands = $state(0), said = $state<NoteContent>(), high = $state(0), volume = $state(70);
   const play = (...what: Parameters<Playback['start']>) => { playback.start(...what); playback.full(); };
 </script>
 
@@ -31,10 +35,10 @@
 {/snippet}
 
 {#snippet stage()}
-  <Whole {playback} covered={hub.open} under={said ? high : 0} bind:controls bind:stands />
+  <Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume bind:controls bind:stands />
 {/snippet}
 {#snippet bar()}
-  <Bar leave={hub.open ? hub.rest : room} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Bar>
+  <Dock at="top" leave={hub.open ? hub.rest : room} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
 {/snippet}
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said && !controls} stands={high} />
@@ -46,7 +50,8 @@
     <HubPill {hub} shown={!playback.whole || controls || hub.open} />
   </Player>
 {/snippet}
+{#snippet player()}<PartyChat {hub} {talk} party={undefined} {playback} {hands} bind:volume shown={controls} />{/snippet}
 {#snippet toast()}<Caption notes={playback.offer} above={stands} aside={hub.open} onleave={playback.stay} bind:saying={said} bind:stands={high} />{/snippet}
 
-<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {toast} />
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} {toast} />
 <FrameRate />

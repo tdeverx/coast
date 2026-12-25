@@ -106,6 +106,8 @@ Every corner is worked out, never picked. `--radius` is the outside one. Whateve
 
 Every corner is continuous unless the thing is round by name (a capsule, a circle). Glass draws that curve itself. Every other box takes it from `tokens/corners.css`: put `data-corner` on it, with its `--corner` and the length of its shorter side as `--side`. It is the same curve, to within half a pixel, and the glass draws it the same way when it shows that box. A browser that cannot draw it (`corner-shape`) shows a plain round corner of the same size.
 
+What is as long as what it says, a button, a badge, a choice, is never narrower than it is high, and what it says stands in the middle. Where the two are the same it is a true circle: the corner has no room left to ease into a side, so its smoothing is gone, and it comes back bit by bit with the length. `Surface` and `Segmented` see to it, and the check refuses a round piece of its own without it.
+
 ## Space
 
 | Token | Stands between |

@@ -301,19 +301,65 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: (
 }
 
 /** Something new: from the moment it is made it comes into focus where it is, on refocus. */
-const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (node) => untrack(() => {
+const arrive = (link: Link, late: () => boolean, grows = false): Attachment<HTMLElement> => (node) => untrack(() => {
   if (link.still || !late()) return;
   const clock = springClock('refocus');
   clock.to(1, node);
   const parts = focus.start(node, 0, undefined);
-  focus.between(node, 0, parts);
+  const write = () => { focus.between(node, clock.value, parts); if (grows) node.style.scale = within(clock.value).toFixed(4); };
+  write();
   return link.run((dt) => {
     const on = clock.step(dt);
-    if (on) focus.between(node, clock.value, parts);
-    else { focus.rest!(parts); node.style.removeProperty('opacity'); }
+    if (on) write();
+    else { focus.rest!(parts); for (const name of ['opacity', 'scale']) node.style.removeProperty(name); }
     return on;
   });
 });
+
+/** One that is gone from a list, as a picture of it that goes out of focus and small where it stood. Nobody can press it. */
+function leaves(link: Link, node: HTMLElement) {
+  if (link.still) return node.remove();
+  const clock = springClock('refocus'), parts = focus.start(node, 1, undefined);
+  clock.set(1); clock.to(0, node);
+  link.run((dt) => {
+    const on = clock.step(dt) && node.isConnected;
+    if (on) { focus.between(node, clock.value, parts); node.style.scale = within(clock.value).toFixed(4); } else node.remove();
+    return on;
+  });
+}
+
+/**
+ * Things in a list that stand elsewhere after it changed: each glides there from where it was, on push. `stood` says where each is on the screen
+ * right now, asked before the change, and `go` brings them from there. `moved` hears every step, for what stands next to one of them.
+ */
+function shifting(link: Link, moved?: () => void) {
+  const off = new Map<HTMLElement, { by: number; clock: Clock }>();
+  const top = (node: HTMLElement) => node.getBoundingClientRect().top;
+  let stop = () => {}, runs = false;
+  const place = (node: HTMLElement) => { const one = off.get(node); node.style.translate = one ? `0 ${(one.by * (1 - one.clock.value)).toFixed(2)}px` : ''; };
+  return {
+    stood: (nodes: Iterable<HTMLElement>) => new Map([...nodes].map((node) => [node, top(node)])),
+    go(stood: ReadonlyMap<HTMLElement, number>) {
+      if (link.still) return;
+      const nodes = [...stood.keys()].filter((node) => node.isConnected), now = nodes.map((node) => { const one = off.get(node); return top(node) - (one ? one.by * (1 - one.clock.value) : 0); });
+      nodes.forEach((node, i) => {
+        const by = stood.get(node)! - now[i]!;
+        if (Math.abs(by) < 0.5) { if (off.delete(node)) place(node); return; }
+        const clock = springClock('push');
+        clock.to(1, node); off.set(node, { by, clock }); place(node);
+      });
+      if (runs || !off.size) return;
+      runs = true;
+      stop = link.run((dt) => {
+        for (const [node, { clock }] of [...off]) { if (!clock.step(dt) || !node.isConnected) off.delete(node); place(node); }
+        moved?.();
+        runs = off.size > 0;
+        return runs;
+      });
+    },
+    stop: () => stop(),
+  };
+}
 
 type Follows = { there?: () => void; pushes?: () => Iterable<Element> };
 
@@ -432,13 +478,13 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const hold = (parts: readonly { node: HTMLElement; own: Size }[], on: boolean) => {
       for (const { node, own } of parts) node.style.scale = on ? `${(wide.target ? stretched(wide.value, own.wide, own.wide, own.high) : 1).toFixed(4)} ${stretched(high.value, own.high, own.wide, own.high).toFixed(4)}` : '';
     };
-    const bounce = rebound(() => ways);
+    const bounce = rebound(() => ways, { gives: true });
     $effect(() => {
       const next = read();
       if (!next) return;
       if (fresh || link.still) { fresh = false; bounce.stop(); springSet(wide, next.wide); springSet(high, next.high); return write(); }
       const more = { x: next.wide - wide.value, y: next.high - high.value }, long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
-      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part) => part instanceof HTMLElement && part.dataset.stands !== 'beside').map((node) => { const { width, height } = getComputedStyle(node); return { node, own: { wide: parseFloat(width) || node.offsetWidth, high: parseFloat(height) || node.offsetHeight } }; });
+      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part): part is HTMLElement => part instanceof HTMLElement && part.dataset.stands !== 'beside').map((node) => { const { width, height } = getComputedStyle(node); return { node, own: { wide: parseFloat(width) || node.offsetWidth, high: parseFloat(height) || node.offsetHeight } }; });
       if (glass && far) {
         // Where all of it will stand, asked before it sets off.
         const all = [glass, ...along(glass)], places = all.map(middle);
@@ -610,7 +656,8 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `swipe` lets a finger push a side back to where it came from, or pull down what has the whole screen: hand `slide` or `share` what it hears, as how far it still is here.
- * `arrive` is for one more in a list that is already there, like a result while someone types.
+ * `arrive` is for one more in a list that is already there, like a result while someone types. With `grows` it also comes from nothing to its size, and `leave` undoes that, for a picture of it.
+ * `shifts` brings what stands elsewhere in a list to its new place.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
@@ -624,7 +671,9 @@ export function useMotion() {
     page: (where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean) => pageOf(link, where, gone, back),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
-    arrive: (late: () => boolean = () => true) => arrive(link, late),
+    arrive: (late: () => boolean = () => true, grows = false) => arrive(link, late, grows),
+    leave: (node: HTMLElement) => leaves(link, node),
+    shifts: (moved?: () => void) => shifting(link, moved),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
     scroll: (view: HTMLElement, by: number, done: () => void, speed?: number) => sideways(link, view, by, done, speed),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),

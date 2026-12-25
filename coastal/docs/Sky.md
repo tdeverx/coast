@@ -13,7 +13,7 @@ A stretch of sea with a lighthouse, for where there is nothing else to show. The
 
 ## Use
 
-For where there is nothing to show and something to say. It fills what it stands in, so the words go over it, on a `Shade` or a `Veil`. Most of the time you want an `Empty`, or a `Hero` with `sky`, which do that by themselves.
+For where there is nothing to show and something to say. It fills what it stands in, so the words go over it, on a `Shade`. Most of the time you want an `Empty`, or a `Hero` with `sky`, which do that by themselves.
 
 ```svelte
 <Sky weather="clear" />
@@ -35,4 +35,4 @@ For where there is nothing to show and something to say. It fills what it stands
 - The sun goes on refocus, the same movement as the words that change along with it.
 - `moves` is for one as large as a `Hero`. The glass over it is drawn with every one of its pictures, as with a trailer. Out of sight it stops. Without it, it is one picture, painted once and kept.
 - With reduced motion it never moves. Without a graphics card there is a glow.
-- Its colours are in `tokens/sky.ts` and are only for this picture.
+- Its colours are mixes of the kit's own, in `tokens/sky.ts`. Only the violet of its nights is its own, and nothing else may use it.

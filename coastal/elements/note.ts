@@ -1,16 +1,16 @@
 import type { Snippet } from 'svelte';
 import type { IconName } from './Icon.svelte';
 
-/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. */
-export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' } };
+/** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. `pinned` is whether they are kept at the top, for whoever can be: a pin across from the dot. */
+export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' }; pinned?: boolean };
 /** One thing you can do about it, right where it is said. */
 export type NoteAction = {
   text: string;
   /** Stands in for the text, which a screen reader still reads out. */
   icon?: IconName;
-  /** What most people will want. It is tinted green, the others are plain. One at most. */
-  main?: boolean;
-  /** Only for as long as the note is there, like Undo: with an `icon`, a line round it runs out until the note goes. */
+  /** What it does, as the colour it is tinted in: `success` says yes or starts what the note offers, `danger` says no, leaves, or takes something away. Without one it is plain, for all that does neither, like Undo or Try again. */
+  tone?: 'success' | 'danger';
+  /** Only for as long as the note is there, like Undo: with an `icon`, a tint in the button runs out until the note goes. */
   runs?: boolean;
   run: () => void;
 };
@@ -44,7 +44,7 @@ export type NoteContent = {
   own?: Snippet;
   /** What kind of thing it is about, like a film or a game, as a quiet icon at the end. It steps aside for `actions`. */
   sign?: IconName;
-  /** Two at most, the main one first. */
+  /** Two at most, the yes first. */
   actions?: NoteAction[];
   /** How many new things are in it, for one that leads to more. */
   news?: number;

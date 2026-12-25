@@ -3,7 +3,7 @@
   export const about: About = { screen: true, base: { label: 'Your hub' } };
 </script>
 <script lang="ts">
-  import { Badge, Bar, Button, Edge, Frame, Pill, Side, type NoteContent } from '../../index';
+  import { Badge, Button, Dock, Edge, Frame, Pill, Side, type NoteContent } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import Lines from '../parts/Lines.svelte';
   import { morgan, notes } from '../made-up';
@@ -15,7 +15,7 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet bar()}<Bar leave={room} shown={!over}>{#snippet start()}<Button icon="bell" label="Say something" onclick={say} />{/snippet}</Bar>{/snippet}
+{#snippet bar()}<Dock at="top" leave={room} shown={!over}>{#snippet start()}<Button icon="bell" label="Say something" onclick={say} />{/snippet}</Dock>{/snippet}
 {#snippet pill()}<Pill you={{ name: morgan.name, art: morgan.face, status: { label: 'Online', tone: 'success' } }} {...options} notes={said} onleave={(note) => (said = said.filter(({ id }) => id !== note.id))} onclick={() => change('pressed', !options.pressed)} bind:width={room} bind:over>
   {#snippet beside(connected)}<Button bare icon="settings" label="Settings" {connected} onclick={say} />{/snippet}
   <Badge count={3} />

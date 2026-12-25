@@ -41,6 +41,13 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkAtRules('media', (rule) => {
     if (/width|height/.test(rule.params)) add(rule.source!.start!.line, `screen sizes belong in the token file: @media ${rule.params}`);
   });
+  // What is as long as what it says stops at a circle. `Surface` sees to that, and so does the little that is round by itself.
+  root.walkRules((rule) => {
+    const said = (prop: RegExp) => rule.nodes.find((one): one is postcss.Declaration => one.type === 'decl' && prop.test(one.prop))?.value;
+    const padding = said(/^padding(-inline)?$/), long = said(/^(height|min-height|white-space)$/) !== undefined;
+    if (/^var\(--radius-round\)$/.test(said(/^border-radius$/) ?? '') && padding && long && /^(undefined|\w+-content)$/.test(String(said(/^width$/))) && sides(padding).some((side) => side !== '0') && /^(0|undefined)$/.test(String(said(/^min-width$/))))
+      add(rule.source!.start!.line, `${rule.selector} is round and as long as what it says, so its min-width is its height`);
+  });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
@@ -239,10 +246,10 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
       // Only the browser knows how wide a piece in another layer is.
-      if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
+      if (match[2] === 'width' && file.endsWith('layout/Dock.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
-      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'background' && /(materials\/Shade|layout\/Hero)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
       // The picture in a strip comes up on that same curve.
@@ -251,6 +258,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
+      // Every icon has its own place in a circle, from `elements/centre.ts`.
+      if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {

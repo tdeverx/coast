@@ -1,7 +1,7 @@
 <!-- The page of a title in its place in Coast, with everything round it, and a choice of cases at the foot. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Caption, Dock, Edge, Frame, Player, Segmented, Swap, screen, type NoteContent } from '../../coastal';
+  import { Caption, Dock, Edge, Frame, Hands, Player, Segmented, Swap, screen, type NoteContent } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -10,6 +10,8 @@
   import Place from '../search/Place.svelte';
   import SearchBar from '../search/SearchBar.svelte';
   import Whole from '../player/Whole.svelte';
+  import PartyChat from '../chat/PartyChat.svelte';
+  import { Talk } from '../chat/talk.svelte';
   import { cases, placeOf } from './library';
   import { begin } from './play';
 
@@ -18,6 +20,8 @@
   const clean = asked.has('clean');
   const search = new Search(), hub = new Hub(search.shared), playback = new Playback();
   provideBar(search);
+  /** Between a film on the whole screen and the pill that holds its controls. Nobody is here to talk to. */
+  const hands = new Hands(), talk = new Talk(() => []);
   const alone = $derived(screen.phone && search.open);
   $effect(() => { if (search.open) hub.open = false; });
   $effect(() => hub.stop);
@@ -36,8 +40,8 @@
     {#snippet children(at, here)}<Place {at} later={search.later} covered={search.open || playback.there || !here} owner={hub.me === 'morgan'} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={go} />{/snippet}
   </Swap>
 {/snippet}
-{#snippet stage()}<Whole {playback} covered={hub.open} under={said ? high : 0} bind:volume={search.set.volume} bind:controls bind:stands />{/snippet}
-{#snippet bar()}<Bar shown={!hub.over && !over && !playback.whole} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>{/snippet}
+{#snippet stage()}<Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands />{/snippet}
+{#snippet bar()}<Dock at="top" shown={!hub.over && !over && !playback.whole} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !controls} stands={high} /><Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}
 {#snippet pill()}
@@ -45,9 +49,10 @@
     <HubPill {hub} notes={hub.history.notes} onleave={hub.history.leave} shown={!alone && (!playback.whole || controls || hub.open)} />
   </Player>
 {/snippet}
+{#snippet player()}<PartyChat {hub} {talk} party={undefined} {playback} {hands} bind:volume={search.set.volume} shown={controls} />{/snippet}
 {#snippet toast()}
   <Caption notes={playback.offer} above={stands} aside={hub.open} onleave={playback.stay} bind:saying={said} bind:stands={high} />
   {#if !clean && !playback.there && !hub.open && !alone}<Dock at="bottom"><Segmented label="Which title" options={cases.map(({ name, title }) => ({ value: title.id, label: name }))} bind:value={() => search.at.title ?? '', go} /></Dock>{/if}
 {/snippet}
 
-<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {toast} />
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} {toast} />

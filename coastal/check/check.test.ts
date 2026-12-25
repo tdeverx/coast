@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { PHONE, SIDE } from '../tokens/screen';
+import { centreOf, iconsIn } from './centre';
 import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
@@ -121,6 +122,12 @@ test('buttons beside each other keep their distance', () => {
   expect(file('<Stack across gap="nest"><Icon name="play" /><Text>Play</Text></Stack><Stack across><Button label="a" /></Stack>', 'page')).toBe(0);
 });
 
+test('what is as long as what it says is never narrower than it is high', () => {
+  for (const css of ['a { height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { min-width: 0; white-space: nowrap; padding: var(--space-gap); border-radius: var(--radius-round) }']) expect(styles(css)).toBe(1);
+  for (const css of ['a { min-width: 100%; height: 100%; padding: 0 var(--space-gap); border-radius: var(--radius-round) }', 'a { height: 100%; border-radius: var(--radius-round) }', 'a { height: 100%; padding: 0 var(--space-gap) }']) expect(styles(css)).toBe(0);
+  const surface = readFileSync(new URL('../elements/Surface.svelte', import.meta.url), 'utf8');
+  expect(surface.match(/\n  \.inside \{([^}]*)\}/)?.[1]).toMatch(/min-width: var\(--height\);\s*min-height: var\(--height\);/);
+});
 test('a button without glass has no background', () => {
   const bad = ['<Button label="a" material="fill" onclick={go} />', '<Button label="a" material={sky ? \'clear\' : \'fill\'} menu={all} />', '<Surface onclick={go}>a</Surface>', '{#if a}<Surface material="fill" href="/a">a</Surface>{/if}'];
   for (const text of bad) expect(filledButtons(text)).toHaveLength(1);
@@ -172,4 +179,18 @@ test('what is said once is not said again by hand', () => {
   for (const css of ['a { text-overflow: ellipsis }', 'a { -webkit-line-clamp: 2 }', 'a { background: color-mix(in srgb, var(--ink) calc(var(--steps) * var(--opacity-hover)), transparent) }']) expect(styles(css)).toBe(1);
   expect(file('<script>let small = innerWidth <= 640;</script><b></b>', 'kit')).toBe(1);
   expect(file('<script>let left = innerWidth - 3;</script><b></b>', 'kit')).toBe(0);
+});
+
+test('an icon moves in a circle only where its weight and its gap to the rim both say so', () => {
+  const of = (d: string) => centreOf([['path', { d }]], 2);
+  expect(of('M4 4H20V20H4Z')).toEqual([0, 0]);
+  // A triangle that points right goes right, one that points up goes up, and never more than one px.
+  const [across, down] = of('M6 4L18 12L6 20Z');
+  expect(across).toBeGreaterThan(0.5); expect(across).toBeLessThanOrEqual(1.2); expect(down).toBe(0);
+  expect(of('M4 20L12 4L20 20Z')[1]).toBeLessThan(-0.5);
+  // The weight of an arrow lies at its head, but it is as far from the rim on both sides.
+  expect(of('M4 12H20M15 7L20 12L15 17')).toEqual([0, 0]);
+  expect(centreOf([['circle', { cx: '7', cy: '12', r: '5', transform: 'matrix(-1 0 0 1 19 0)' }]], 2)).toEqual([0, 0]);
+  expect(() => of('M4 4A2 2 0 0 1 8 8')).toThrow();
+  expect(iconsIn('const icons = { play: PlayIcon,\n left: ArrowLeft01Icon } as const')).toEqual({ play: 'PlayIcon', left: 'ArrowLeft01Icon' });
 });

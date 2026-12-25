@@ -57,7 +57,7 @@ A `corner` stays put in the right-hand corner of the foot, over the content and 
 
 `back` puts an arrow in the left-hand corner of the foot for as long as it is there. It is the way out of what is `deeper`: the line that opened that is out of sight by then. A `page` closes with the button that opened it, which stays.
 
-A `page` takes the place of the content, for what one button in the header or the corner opens, like settings. The content goes out of focus while the page comes into it, and back the same way. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`.
+A `page` takes the place of the content, for what one button in the header or the corner opens, like settings. The content goes out of focus while the page comes into it, and back the same way. Only the content changes: the header stays as it is, and so do the blur and the shade behind it, so a page never brings its own. The button is on while its page is there, and pressing it again takes `page` away. So does Escape. The content underneath keeps its place. The title is the first thing in the page, scrolls with it, and leads to the whole of it with `href`. A page that begins with a `Profile` is `named`: that says whose it is, and no title stands over it.
 
 ```svelte
 <Side label="Your hub" open={hub} onclose={close} page={at && pages[at]}>…</Side>

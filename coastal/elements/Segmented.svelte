@@ -188,8 +188,9 @@
     position: relative;
     display: block;
     flex: 0 1 auto;
-    min-width: 0;
-    height: var(--outer-height, var(--size-control));
+    --high: var(--outer-height, var(--size-control));
+    min-width: var(--high);
+    height: var(--high);
     padding: var(--space-tight);
     border-radius: var(--radius-round);
     pointer-events: auto;
@@ -198,9 +199,9 @@
   }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
-  /* Each as wide as what it says, and the whole as wide as they are together. */
+  /* Each as wide as what it says but never narrower than it is high, and the whole as wide as they are together. */
   .list { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; width: max-content; height: 100%; }
-  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: 0; min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
+  button, a { position: relative; display: flex; justify-content: center; align-items: center; gap: var(--space-nest); min-width: calc(var(--high) - 2 * var(--space-tight)); min-height: 0; margin: 0; padding: 0 calc(var(--space-gap) - var(--space-tight)); border: 0; border-radius: var(--radius-round); background: none; color: inherit; font: inherit; text-decoration: none; white-space: nowrap; cursor: pointer; }
   /* Inside, because the row is cut off at its ends. */
   :is(button, a):focus-visible { outline-offset: calc(-1 * var(--size-line)); }
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */

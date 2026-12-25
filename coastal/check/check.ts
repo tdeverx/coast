@@ -1,6 +1,9 @@
 // The strict check. `bun run check` fails on anything outside the system, `bun run docs` refreshes the option tables.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import * as pictures from '@hugeicons/core-free-icons';
+import { centre } from '../elements/centre';
+import { centreOf, iconsIn } from './centre';
 import { kit, kitFiles, pieces, reference, walk, withOptions } from './pieces';
 import { layers } from '../tokens/layers';
 import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } from './rules';
@@ -8,8 +11,8 @@ import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } fro
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
 const tokens = tokenNames(read(join(kit, 'tokens/tokens.css')));
-/** What needs Taylor's yes besides the CSS values: every layer, and a file of colours of its own. */
-const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...(existsSync(join(kit, 'tokens/sky.ts')) ? ['the colours of Sky'] : [])];
+/** What needs Taylor's yes besides the CSS values: every layer, and every colour that is only for the sky. */
+const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...[...read(join(kit, 'tokens/sky.ts')).matchAll(/(\w+): '#/g)].map(([, name]) => `the ${name} of Sky`)];
 const approved: string[] = JSON.parse(read(join(kit, 'tokens/approved.json')));
 
 /** In use, but still waiting for Taylor: the name and its reason. Said out loud on every run, never passed off as approved. */
@@ -24,6 +27,14 @@ for (const name of greys(read(join(kit, 'tokens/tokens.css')))) problems.push({ 
 
 const heavier = iconWeight(read(join(kit, 'tokens/tokens.css')), read(join(kit, 'elements/Icon.svelte')));
 if (!(heavier >= 1.1 && heavier <= 1.25)) problems.push({ file: 'elements/Icon.svelte', line: 0, text: `an icon is 10 to 25% heavier than the text beside it, this is ${Math.round((heavier - 1) * 100)}%. Move its stroke-width` });
+
+// Every icon knows where it looks centred in a circle, so nothing that uses one has to.
+const icon = read(join(kit, 'elements/Icon.svelte')), centres: Record<string, readonly [number, number] | undefined> = { ...centre }, icons = iconsIn(icon);
+for (const [name, picture] of Object.entries(icons)) {
+  const [across, down] = centreOf((pictures as unknown as Record<string, Parameters<typeof centreOf>[0]>)[picture]!, Number(/stroke-width:\s*([\d.]+)/.exec(icon)?.[1])), [x, y] = centres[name] ?? [0, 0];
+  if (Math.abs(across - x) > 0.05 || Math.abs(down - y) > 0.05) problems.push({ file: 'elements/centre.ts', line: 0, text: `${name} looks centred in a circle at [${across}, ${down}], not at [${x}, ${y}]` });
+}
+for (const name of Object.keys(centres)) if (!(name in icons)) problems.push({ file: 'elements/centre.ts', line: 0, text: `there is no icon called ${name}` });
 
 for (const file of kitFiles()) {
   if (!/\.(svelte|css|ts)$/.test(file) || /\/(tokens|check|docs|fonts)\//.test(file)) continue;

@@ -11,7 +11,7 @@
     hub: Hub;
     /** Of `pageOf`. One that leaves goes on showing what it was, so it goes by its own. */
     id: string;
-    /** Where the whole of it is, when no title over it leads there. */
+    /** Where the whole of it is. */
     whole?: string;
   } = $props();
   const path = $derived(id.split('/')), friend = $derived(path[0] === 'friends' && path[1] ? hub.friends.of(path[1]) : undefined);

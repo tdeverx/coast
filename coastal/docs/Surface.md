@@ -20,7 +20,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `disabled` | `boolean` | `false` | Cannot be used now. |
 | `busy` | `boolean` | `false` | Is doing it. Cannot be pressed again meanwhile. |
 | `danger` | `boolean` | `false` | Takes something away or cannot be undone. What it says and how it answers are in `--danger`. |
-| `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too. |
+| `tinted` | `boolean \| 'success' \| 'warning' \| 'info' \| 'danger'` |  | Holds a tint of its own, for what is asked for most: in the ink, or in the colour of a tone, and then what it says is in that colour too, on a little shade that keeps it readable on any picture. |
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
 | `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
@@ -50,9 +50,9 @@ Anything with a body: a button, a row, a panel, a pill. Before making a new piec
 
 A button is tinted by one step of `--opacity-hover` when it is pointed at or on, two when it is both, and three when it is held down. Glass takes the tint into the glass itself. Without glass a button has no background and no tint, only its text and icons answer, so `fill` draws nothing under one. A `line` is for one of many in a list or a menu, and takes the tint while it answers. Clear glass takes none, since it would no longer be clear.
 
-With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. Clear glass takes this one too.
+With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. In a colour it holds two and answers in one step more: it is only a tint of what is behind it, and livelier when pointed at. Clear glass takes this one too.
 
-Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
+Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. With a tint in a colour they are whole until they are held down, or they would sink into it. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
@@ -61,6 +61,8 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 `art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row.
 
 An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
+
+What is as long as what it says is never narrower than it is high, however little that is, and then it stands in the middle. So a round one stops at a true circle: a round end is a half circle, and it only eases into the long sides as far as there is length for it, so on a circle nothing is left of the continuous corner and it comes back bit by bit as it gets longer. A `fit` one with the system's corner, like the bubble of one letter, gets there too: its corner is at least half of its height. That is so for all of it, glass or not, and a piece never sets it.
 
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
