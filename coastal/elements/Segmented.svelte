@@ -1,11 +1,12 @@
 <!--
   One of a few, side by side, on one piece of glass. A press sends clear glass over to it, a hand on the chosen one takes it along, and it colours what it passes over.
-  When there are more than fit they scroll, and go round without an end.
+  When there are more than fit the clear glass stands still in the middle and they flow under it, round without an end. The one that lands there is chosen.
 -->
 <script lang="ts">
   import { tick, untrack, type Snippet } from 'svelte';
   import { useJelly } from '../materials/jelly.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
+  import { resized } from '../materials/resized';
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
@@ -23,30 +24,37 @@
     /** Hears which, and whether that was back (-1) or on (1). */
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
-  const id = $props.id(), { scroll } = useMotion();
+  /** For how long a row that is let go of would have gone on at the speed it had, in s. */
+  const GOES_ON = 0.15;
+  const id = $props.id(), { scroll } = useMotion(), link = useLink();
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   const at = $derived(options.findIndex((option) => option.value === value));
   const leads = $derived(options.some(({ href }) => href));
   /** Going round, the whole list stands there three times. The middle one is the real one, the others only fill the view. */
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
-  const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)) });
+  const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)),
+    flow: { by: (px) => { if (!view) return; view.scrollLeft += px; link.moved([view]); wrap(); jelly.place(false); }, land } });
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
   const slots = $derived(Array.from({ length: copies }, (_, copy) => options.map((option, index) => ({ option, index, copy, real: copy === (copies - 1) / 2 }))).flat());
 
   let mine = false, stop = () => {}, gliding = false, rest: ReturnType<typeof setTimeout> | undefined;
+  /** Where the row was last seen, whether a hand moved it since it landed, and whether a finger is still on it. */
+  let left = 0, touched = false, finger = false;
+  /** What was chosen last, as far as this knows. */
+  let known: string | undefined;
   /** `to`: which of the copies of it is meant, when they go round. */
-  function pick(index: number, direction: -1 | 1 = index < at ? -1 : 1, to = turn) {
+  function pick(index: number, direction: -1 | 1 = index < at ? -1 : 1, to = turn, speed?: number) {
     const next = options[index];
     if (!next || next.disabled) return;
     if (next.value !== value) {
       turn = Math.min(copies - 1, Math.max(0, to));
-      value = next.value;
+      known = value = next.value;
       onchange?.(next.value, direction);
       // A link goes where it goes by being pressed.
       if (next.href && !mine) { mine = true; track && list(track)[index]?.click(); mine = false; }
-    }
-    void tick().then(show);
+    } else if (jelly.scrolls) turn = to;
+    void tick().then(() => show(speed));
   }
   /** One on or back, past what cannot be chosen and round the end. */
   function go(direction: -1 | 1) {
@@ -56,23 +64,40 @@
     }
   }
 
+  /** How far something is from the middle of the view, in px of the row. */
+  function away(node: HTMLElement) {
+    const to = node.getBoundingClientRect(), box = view!.getBoundingClientRect();
+    return (to.x + to.width / 2 - box.x - box.width / 2) / (box.width / view!.offsetWidth || 1);
+  }
   /** Brings the chosen one to the middle, with the others gliding along. */
-  function show() {
+  function show(speed?: number) {
     const node = track && list(track)[turn * options.length + at];
     if (!view || !node || !jelly.scrolls) return;
-    const to = node.getBoundingClientRect(), box = view.getBoundingClientRect(), scale = box.width / view.offsetWidth || 1;
-    stop(); gliding = true;
-    stop = scroll(view, (to.x + to.width / 2 - box.x - box.width / 2) / scale, () => { gliding = false; settle(); });
+    const by = away(node);
+    stop(); clearTimeout(rest);
+    gliding = true; touched = false;
+    if (Math.abs(by) > 1) jelly.flows(true);
+    stop = scroll(view, by, () => { gliding = false; wrap(); follow(); jelly.place(); jelly.flows(false); }, speed);
+  }
+  /** Nobody holds it any more. What is nearest to where it would come to rest is chosen, and goes on to the middle. */
+  function land(speed = 0) {
+    if (!view || !track || !jelly.scrolls) return;
+    if (!touched && !speed) return show();
+    const far = speed * GOES_ON;
+    let best = -1, least = Infinity;
+    list(track).forEach((node, i) => { const off = Math.abs(away(node) - far); if (off < least && !options[i % options.length]!.disabled) { best = i; least = off; } });
+    if (best >= 0) pick(best % options.length, undefined, Math.floor(best / options.length), speed);
   }
   /** Back to the middle list, which stands there just the same, so nobody sees it. */
-  function settle() {
-    if (!view || !track || copies < 3) return;
-    const all = list(track), far = (all[options.length].getBoundingClientRect().x - all[0].getBoundingClientRect().x) / (view.getBoundingClientRect().width / view.offsetWidth || 1);
-    const box = view.getBoundingClientRect(), middle = box.x + box.width / 2, first = all[options.length].getBoundingClientRect(), last = all[2 * options.length - 1].getBoundingClientRect();
-    const low = Math.min(first.left, last.left), high = Math.max(first.right, last.right), by = middle < low ? -Math.abs(far) : middle >= high ? Math.abs(far) : 0;
-    if (by) { view.scrollLeft -= by; turn = Math.min(2, Math.max(0, turn - Math.sign(by * far))); }
-    follow();
-    jelly.place();
+  function wrap() {
+    if (!view || !track) return;
+    if (copies > 2) {
+      const all = list(track), scale = view.getBoundingClientRect().width / view.offsetWidth || 1, far = (all[options.length].getBoundingClientRect().x - all[0].getBoundingClientRect().x) / scale;
+      const box = view.getBoundingClientRect(), middle = box.x + box.width / 2, first = all[options.length].getBoundingClientRect(), last = all[2 * options.length - 1].getBoundingClientRect();
+      const low = Math.min(first.left, last.left), high = Math.max(first.right, last.right), by = middle < low ? -Math.abs(far) : middle >= high ? Math.abs(far) : 0;
+      if (by) { view.scrollLeft -= by; turn = Math.min(2, Math.max(0, turn - Math.sign(by * far))); jelly.place(); }
+    }
+    left = view.scrollLeft;
   }
   /** Which copy of the chosen one is nearest to the middle of the view. */
   function follow() {
@@ -82,21 +107,34 @@
     if (best !== turn) { turn = best; jelly.place(); }
   }
   function scrolled() {
-    if (gliding) return;
+    if (!view || Math.abs(view.scrollLeft - left) < 0.5) return;
+    left = view.scrollLeft;
+    if (gliding || !jelly.scrolls) return;
+    jelly.flows(true);
     follow();
-    clearTimeout(rest);
-    rest = setTimeout(settle, 150);
+    rests();
   }
+  /** A finger that lets go leaves it rolling, so it lands once it is still. */
+  function rests() { clearTimeout(rest); if (!finger) rest = setTimeout(land, 150); }
   // Someone else's hand on it goes before our glide.
-  const taken = () => { stop(); gliding = false; };
+  const taken = () => { stop(); clearTimeout(rest); gliding = false; touched = true; };
+  const lifts = () => { finger = false; if (touched) rests(); };
+  /** The chosen one stands in the middle, also when there is more room or the words get wider. Nobody sees it get there. */
+  function stand() {
+    const node = track && list(track)[turn * options.length + Math.max(0, at)];
+    if (!view || !node || !jelly.scrolls || gliding || touched) return;
+    view.scrollLeft += away(node);
+    left = view.scrollLeft;
+    jelly.place();
+  }
   $effect(() => {
     void copies;
     untrack(() => { turn = (copies - 1) / 2; });
-    void tick().then(() => { const node = track && list(track)[turn * options.length + Math.max(0, at)]; if (view && node && jelly.scrolls) { const to = node.getBoundingClientRect(), box = view.getBoundingClientRect(); view.scrollLeft += to.x + to.width / 2 - box.x - box.width / 2; jelly.place(); } });
+    void tick().then(stand);
   });
+  $effect(() => (view && jelly.scrolls ? resized(stand, view, view.firstElementChild as HTMLElement) : undefined));
   // Chosen from outside.
-  let known: string | undefined;
-  $effect(() => { const now = value; untrack(() => { if (known !== undefined && known !== now && !gliding) void tick().then(show); known = now; }); });
+  $effect(() => { const now = value; untrack(() => { if (known !== undefined && known !== now) void tick().then(() => show()); known = now; }); });
   $effect(() => () => { stop(); clearTimeout(rest); });
 
   function key(event: KeyboardEvent) {
@@ -126,8 +164,8 @@
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
   <svelte:element this={leads ? 'nav' : 'div'} class="track" data-body role={leads ? undefined : 'radiogroup'} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
-    <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only stops its glide) -->
-    <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={taken}>
+    <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
+    <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={() => { taken(); rests(); }} ontouchstart={() => { finger = true; }} ontouchend={lifts} ontouchcancel={lifts}>
       <div class="list">
         {#each slots as { option, index, copy, real } (`${copy}-${option.value}`)}
           {@const chosen = index === at}

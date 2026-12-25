@@ -2,7 +2,7 @@
 import type { Face, NoteAction, NoteContent } from '../../coastal';
 import { from } from '../for-you/media';
 import type { Running } from '../settings/running.svelte';
-import { capped, requests } from '../settings/server/waits';
+import { capped, requests, unwatched } from '../settings/server/waits';
 
 const pictures = { ...import.meta.glob('../notes/faces/*.svg', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../hub/faces/*.svg', { eager: true, query: '?url', import: 'default' }) } as Record<string, string>;
 const face = (name: string): Face => ({ name, art: Object.entries(pictures).find(([path]) => path.endsWith(`/${name.toLowerCase()}.svg`))?.[1] });
@@ -32,9 +32,9 @@ export class Going {
   pinned(role: 'owner' | 'admin' | 'member', news: number, backstage: () => void): NoteContent[] {
     return [...this.parties.map((party) => this.#party(party)), ...(role === 'member' ? [] : [this.#server(backstage, news)])];
   }
-  /** The owner answers requests, everyone else sees what became of their own. */
-  notes(role: 'owner' | 'admin' | 'member'): NoteContent[] {
-    return role === 'owner' ? capped(requests(this.running), this.all, { icon: 'ticket', title: 'Requests', open: () => { this.all = true; } }) : this.mine.map((one) => this.#own(one));
+  /** The owner answers requests, everyone else sees what became of their own, what Coast asks about them, and the way to the rest. */
+  notes(role: 'owner' | 'admin' | 'member', mine: () => void): NoteContent[] {
+    return role === 'owner' ? capped(requests(this.running), this.all, { icon: 'ticket', title: 'Requests', open: () => { this.all = true; } }) : [...unwatched(this.running), ...this.mine.map((one) => this.#own(one)), { id: 'requests', icon: 'ticket', title: 'Your requests', line: this.running.held.length ? `${this.running.held.length} waiting` : 'Nothing waits', open: mine }];
   }
 
   #party(party: Party): NoteContent {

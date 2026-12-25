@@ -3,7 +3,6 @@
   export const about: About = {
     base: { label: 'Play', icon: 'play' },
     with: { news: { bare: true, icon: 'bell', label: 'Activity' }, pressed: { icon: 'check', label: 'Watched' }, danger: { icon: 'trash', label: 'Remove' }, tone: { icon: 'info', label: 'News' } },
-    same: ['wide', 'connected', 'submit', 'opens', 'open'],
     more: [
       { title: 'tone, tinted', all: Object.fromEntries(['success', 'warning', 'info', 'danger'].map((tone) => [tone, { tinted: true, tone }])) },
       { title: 'label, icon, sign', all: { 'A word': { icon: undefined }, 'Both': {}, 'An emoji': { icon: undefined, sign: '🎉', label: '12' } } },

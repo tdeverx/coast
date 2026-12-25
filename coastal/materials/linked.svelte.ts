@@ -588,11 +588,11 @@ function bring(link: Link, view: HTMLElement, to: () => HTMLElement | undefined)
   return { stop, again };
 }
 /** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
-function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
+function sideways(link: Link, view: HTMLElement, by: number, done: () => void, speed?: number) {
   const spring = createSpring(), from = view.scrollLeft;
   const put = (far: number) => { view.scrollLeft = from + far; link.moved([view]); };
   if (link.still) { put(by); done(); return () => {}; }
-  springTo(spring, by, springOf('push'));
+  springTo(spring, by, springOf('push'), speed);
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
 }
 
@@ -629,7 +629,7 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * `slide` comes from the place the piece has in its CSS (`translate`), `focus` comes into focus where it is, on refocus, or
  * in glass on push, together with the glass, and `fade` comes up from nothing, for a picture or a shade, which has nothing
  * to focus on. All on one of the three springs, by its name. `page` is a page over another one, on push. With `rows` what is in it and says `data-arrives` comes one after the other. `pull` lets a finger pull something away, down or up, `follow` keeps a length, an angle or a plain number in its CSS that something
- * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, from the speed a hand gave it, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
  * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
@@ -650,7 +650,7 @@ export function useMotion() {
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
-    scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
+    scroll: (view: HTMLElement, by: number, done: () => void, speed?: number) => sideways(link, view, by, done, speed),
     bring: (view: HTMLElement, to: () => HTMLElement | undefined) => bring(link, view, to),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),

@@ -27,12 +27,12 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Reference
 
-`reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. A folder is a row, a piece stands in it as it looks, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar and its docs further down the page. The button beside the pill changes what it stands on, how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.
+`reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. Every piece is there once, as it looks by itself, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar. How else it can look is one of those options. A segment on top of them swaps it for its docs. The button beside the pill changes what it stands on, how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.
 
     bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
     bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview
 
-It reads itself from the kit (`reference/read.ts`): the pieces and their options from the pieces, the words from `docs/` and this file, the values from `tokens/`. So nothing is written twice, and an option that is new is there by itself. What a piece needs is one example, `reference/examples/<Name>.svelte`: what to show it with, and what its options alone do not show. The check fails without one. It is a page like any other, so it only arranges pieces. Everything on it is made up.
+It reads itself from the kit (`reference/read.ts`): the pieces and their options from the pieces, the words from `docs/` and this file, the values from `tokens/`. So nothing is written twice, and an option that is new is there by itself. What a piece needs is one example, `reference/examples/<Name>.svelte`: what to show it with, and as `more` what its options alone do not show. The check fails without one. It is a page like any other, so it only arranges pieces. Everything on it is made up.
 
 ## Motion
 
@@ -129,7 +129,7 @@ One `curve`, in the same file, decides how anything goes from nothing to full: t
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 
-Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
+Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A row of a `Section` settles on a card: under a finger the browser does that, and what is moved from here goes to its card on push (`materials/rests.ts`). A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
 
 `materials/liquid-glass` is the glass from Coast's UI refactor and its material lab, made faster but looking the same. Left out are the menus and toolbars built on it, and what joined it to the old UI. It has two physics: touch, for things that stay put (`press-surface.ts`), and jelly, for clear glass that travels over something, like in `Segmented`, `Switch` and `Slider` (`jelly.svelte.ts`). They are two presets of one calculation, `vendor/motion/physics.ts`, which a drag, a split and a join use too. It is a Svelte port of [unzoid/liquid-glass](https://github.com/unzoid/liquid-glass) (MIT). The licence is in `vendor/LICENSE`, the pinned version and the local changes in `vendor/UPSTREAM.md`.
 

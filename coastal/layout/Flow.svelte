@@ -1,5 +1,6 @@
 <!--
   Steps under each other with a line from each to the next, on a sheet that goes on sideways. Where a step has several ways on, they stand side by side and each goes its own way.
+  The sheet has dots on it, as far apart as makes every line run along a row of them.
   The steps find their own places, so nobody has to tidy up and every distance stays the same.
 -->
 <script lang="ts" generics="T extends FlowStep">
@@ -12,7 +13,7 @@
   import { together } from '../materials/together';
   import { useAside } from './aside.svelte';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, steps, lit, at, within = false, aside = false, onadd, children }: {
+  let { label, steps, lit, at, within = false, full = false, aside = false, onadd, start, children }: {
     /** For a screen reader. */
     label: string;
     /** From the top down. After one with `ways` nothing follows, what comes next stands in those. */
@@ -23,14 +24,18 @@
     at?: string | FlowPlace;
     /** It is as high as what it stands in, and scrolls up and down too. For above the options in a side. */
     within?: boolean;
+    /** It is all there is to the page: the sheet goes on under what stands above it, and down to the foot of the screen. */
+    full?: boolean;
     /** A side stands over the end of it, like in a `Studio` with `fill`. It goes on under that, and what is looked at stands clear of it. Not on a screen too small for both. */
     aside?: boolean;
     /** Something is to come in at a place. Every line then gets a plus for it. */
     onadd?: (place: FlowPlace) => void;
+    /** Stands in the middle of the sheet while there are no steps. */
+    start?: Snippet;
     /** Draws a step, one panel wide. */
     children: Snippet<[step: T]>;
   } = $props();
-  const { arrive, bring, share } = useMotion(), side = useAside();
+  const { arrive, bring, follow, share } = useMotion(), side = useAside();
   let there = false;
   $effect(() => { there = true; });
   /** The first step stands in the middle, and what is looked at stays put when the sheet gets wider. */
@@ -45,6 +50,16 @@
       wide = now;
     };
     const leave = together(view, read), stop = resized(read, view.firstElementChild as HTMLElement);
+    return () => { leave(); stop(); };
+  };
+  /** How far down the page the sheet would start, so it can go on up to the top. */
+  let above = $state(0);
+  const far = (node: HTMLElement) => { let y = 0; for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) y += at.offsetTop; return y; };
+  const fills: Attachment<HTMLElement> = (view) => {
+    const page = view.closest<HTMLElement>('main');
+    if (!full || !page) return;
+    const read = () => { above = Math.max(0, far(view) - parseFloat(getComputedStyle(view).marginTop) - far(page)); };
+    const leave = together(view, read), stop = resized(read, page, view);
     return () => { leave(); stop(); };
   };
   const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
@@ -83,20 +98,25 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-<div class="view" class:within class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach share('--beside', () => aside, 'push', { hear: () => brought?.again() })}><div class="sheet" role="list">{@render column(steps)}</div></div>
+<div class="view" class:within class:full class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach fills} {@attach follow('--above', () => above)} {@attach share('--beside', () => aside, 'push', { hear: () => brought?.again() })}><div class="sheet" role="list">{#if steps.length || !start}{@render column(steps)}{:else}<div class="start">{@render start()}</div>{/if}</div></div>
 
 <style>
   /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
   .view { --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
   /* The section it is in keeps clear of the `Rail`, and that is where the side comes. */
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
+  .full { --above: 0px; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); }
   .within { height: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
   .within > .sheet { min-height: 100%; }
+  /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. */
+  .sheet { --wide: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); --apart: calc((var(--wide) + var(--space-gap)) / 16); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) top / var(--apart) var(--apart) content-box border-box; }
+  .within > .sheet { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
   /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
   .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding: var(--space-gap) var(--end) var(--space-gap) var(--space-edge); overflow: clip; }
+  .full > .sheet { min-height: 100svh; padding-block: calc(var(--above) + var(--space-gap)) calc(var(--reach-blur) + var(--space-gap)); }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
-  .step { width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
-  .within .step { width: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
+  .step { width: var(--wide); }
+  .start { margin-block: auto; }
   .join { display: flex; flex-direction: column; align-items: center; }
   .name { padding-block: var(--space-tight); }
   .line, .turn { --wire: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }

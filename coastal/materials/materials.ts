@@ -9,6 +9,8 @@ export type Edge = 'top' | 'right' | 'bottom' | 'left';
 // The direction the blur builds in: the screen's right is 0, clockwise from there.
 const angles: Record<Edge, number> = { right: 0, bottom: 90, left: 180, top: 270 };
 
+export const opposite: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. */
@@ -26,6 +28,13 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 /** A colour that builds towards an edge on the same curve as the blur. */
 export const fade = (edge: Edge, colour: string) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+
+/** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. One gradient, since the glass reads no more than that. */
+export const late = (edge: Edge, much = 1) =>
+  `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
+
+/** For now what scrolls away in a side and its `Rail` runs out in opacity, on the curve of the blur, to save work. `blur` brings the progressive blur back. */
+export const overflow = 'opacity' as 'opacity' | 'blur';
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */
 export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);

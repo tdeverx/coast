@@ -2,7 +2,7 @@
   import type { About } from '../examples';
   const lose = { title: 'Remove from history?', message: 'Night Ferry goes from your history. Your place in the film is kept.' };
   export const about: About = {
-    screen: true, base: { open: true, ...lose }, same: ['alert'],
+    screen: true, base: { open: true, ...lose },
     more: [{ title: 'inside', all: {
       question: { inside: 'question' },
       form: { inside: 'form', title: 'Plan a party', message: undefined },

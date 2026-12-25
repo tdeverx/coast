@@ -1,4 +1,4 @@
-<!-- Every piece of the kit in every size and state, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
+<!-- Every piece of the kit, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
   import { Bar, Button, Edge, Frame, Hero, Icon, Lazy, Page, Pill, Search, Section, Side, Stack, Swap, Text, Tiles, screen, type SidePage } from '../index';
@@ -8,7 +8,7 @@
   import { sun } from './made-up';
   import Canvas from './parts/Canvas.svelte';
   import Folders from './parts/Folders.svelte';
-  import Looks from './parts/Looks.svelte';
+  import One from './parts/One.svelte';
   import Piece from './parts/Piece.svelte';
   import Shelf from './parts/Shelf.svelte';
   import Values from './parts/Values.svelte';
@@ -61,7 +61,7 @@
       {#snippet hero()}<Hero titles={[{ id: 'coastal', name: 'Coastal', art: sun.wide, story: about }]} covered={finding.open}>{#snippet actions()}<Button material="clear" icon="search" label="Find a piece" onclick={finding.show} /><Button material="none" icon="layers" label="Browse" onclick={() => { reference.panel = undefined; reference.open = true; }} />{/snippet}</Hero>{/snippet}
       <Page {hero} aside={reference.open}>
         <Lazy bind:this={all} label="Everything in the kit" gap="section" items={shown} key={({ id }) => id} kind={({ folder }) => folder} onlaid={laid}>{#snippet children(entry)}
-          <Section title={entry.name} href="#{entry.id}" list="whole">{#if entry.values}<Values values={entry.values} />{:else}<Stack gap="section"><Looks {entry} /></Stack>{/if}</Section>
+          <Section title={entry.name} href="#{entry.id}" list="whole">{#if entry.values}<Values values={entry.values} />{:else}<One {entry} />{/if}</Section>
         {/snippet}</Lazy>
       </Page>
     {:else}<Piece {reference} entry={at} {small} />{/if}

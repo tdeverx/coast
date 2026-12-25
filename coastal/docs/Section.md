@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One titled part of a page. A row runs past both edges and starts and stops on them, a list fills the width in columns, and a whole one is as wide as the page.
+One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, and a whole one is as wide as the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
+| `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
@@ -20,7 +21,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 
 ## Use
 
-One row of a page. Put any pieces in it, they line up and scroll together.
+One row of a page. Put any pieces in it, they line up and scroll together. However it is scrolled, a row settles: with a card at the page's edge, or at its end. A step of a mouse wheel or an arrow key goes one card on.
 
 ```svelte
 <Section title="Carry on">{#each titles as title}<Card shape="wide" art={title.art} name={title.name} />{/each}</Section>
@@ -54,3 +55,5 @@ With `alone` what is in `end` stands there without the title, for a page whose t
 ```
 
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
+
+Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, same: ['covered', 'controls', 'stands'], more: [] };
+  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [] };
 </script>
 <script lang="ts">
   import { Frame, FullPlayer, type Playing } from '../../index';

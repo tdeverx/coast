@@ -111,6 +111,9 @@ export const yours: Tab[] = [
       onOff('mix-paused', 'Hold it still', 'pause', false, { keeps: 'seasonalEffects.mix.paused', needs: 'mix' }),
     ] },
   ] },
+  // What stands in these two is no setting, see `yours/`.
+  { id: 'requests', label: 'Requests', icon: 'ticket', groups: [] },
+  { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },
   { id: 'services', label: 'Services', icon: 'link', groups: [
     { id: 'differs', name: 'When they differ', settings: [
       one('winner', 'Follow', 'link', choices({ manual: 'Ask you', coast: 'Coast', jellyfin: 'Jellyfin', trakt: 'Trakt' }), { keeps: 'syncConflictWinner', own, also: 'sync conflict preferred account' }),

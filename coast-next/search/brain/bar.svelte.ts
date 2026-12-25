@@ -90,7 +90,7 @@ export class Bar {
     });
     return lines;
   });
-  readonly here = $derived({ name: named(this.at), world: worlds.find((world) => world.id === this.at.world) ?? { name: 'Backstage' } });
+  readonly here = $derived({ name: named(this.at), world: worlds.find((world) => world.id === this.at.world) ?? { name: this.at.world === 'yours' ? 'Automations' : 'Backstage' } });
 
   show = async () => {
     if (this.open) return this.input?.focus();

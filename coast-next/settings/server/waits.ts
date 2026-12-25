@@ -27,6 +27,10 @@ export const access = (people: People, look?: (ask: Asked) => void): NoteContent
     actions: may ? [{ text: `Yes, ${wish(ask)}`, icon: 'check', main: true, run: () => people.settle(ask, { value: ask.value, until: '' }) }, { text: `No, ${wish(ask)}`, icon: 'close', run: () => people.settle(ask) }] : undefined };
 });
 
+/** What someone asked for and never watched, before it goes. Only whoever looks sees their own. */
+export const unwatched = (running: Running): NoteContent[] => running.unsure.map(({ id, title: { name, wide }, days }) => ({ id: `unwatched-${id}`, title: 'Still want to watch it?', line: `${name} goes in ${days} days`, art: wide,
+  actions: [{ text: `Keep ${name}`, icon: 'check', main: true, run: () => running.queue.settle(id) }, { text: `Let ${name} go`, icon: 'close', run: () => running.queue.settle(id) }] }));
+
 /** What went wrong, and what can be done about it. */
 export const trouble = (running: Running): NoteContent[] => [
   ...(running.down ? [{ id: 'down', icon: 'warning', tone: 'warning', title: 'Jellyfin', line: 'Stopped answering' } satisfies NoteContent] : []),

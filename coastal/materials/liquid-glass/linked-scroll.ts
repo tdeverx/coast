@@ -1,4 +1,7 @@
+import { springOf } from '../../tokens/motion';
 import { answerClock, shifted, type Link } from '../linked.svelte';
+import { nearest, onward, restsOf } from '../rests';
+import { createSpring, springSet, springTo, stepSpring } from './vendor';
 
 type Axis = 'x' | 'y';
 /** Wheel events have no gesture of their own. A pause this long starts a new one. */
@@ -85,6 +88,48 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     return now !== before;
   };
 
+  // A row that settles on its cards. The browser would do that after every small step, and hold a swipe back at each card.
+  // So it lets go of a row while that is moved from here, and gets it back once it rests on a card.
+  type Row = { el: HTMLElement; spring: ReturnType<typeof createSpring>; from: number; wanted: number; to: number; stop?: () => void; wait?: ReturnType<typeof setTimeout> };
+  const rows = new Map<Element, Row>();
+  /** Takes a row over, still where it was going. Nothing for what does not settle. */
+  const take = (el: Element): Row | undefined => {
+    let row = rows.get(el);
+    if (!row) {
+      if (!(el instanceof HTMLElement) || !getComputedStyle(el).scrollSnapType.startsWith('x')) return;
+      row = { el, spring: createSpring(), from: 0, wanted: 0, to: 0 };
+      el.style.scrollSnapType = 'none';
+      rows.set(el, row);
+    }
+    clearTimeout(row.wait);
+    return row;
+  };
+  const leave = (row: Row) => {
+    clearTimeout(row.wait);
+    row.stop?.();
+    row.el.style.scrollSnapType = '';
+    rows.delete(row.el);
+  };
+  /** On to a card, on push. Told of another one on the way, it goes there without a stop. */
+  const settle = (row: Row, to: number) => {
+    const { el, spring } = row;
+    row.to = to;
+    const go = (left: number) => { el.scrollTo({ left, behavior: 'instant' }); link.moved([el]); };
+    if (link.still || !el.isConnected) { go(to); leave(row); return; }
+    if (!row.stop) springSet(spring, el.scrollLeft);
+    springTo(spring, to, springOf('push'));
+    let was = el.scrollLeft;
+    row.stop ??= link.glide((dt) => {
+      // Somebody else scrolled it meanwhile, like a finger. Theirs goes first, and the browser settles it.
+      if (Math.abs(el.scrollLeft - was) > 1) { row.stop = undefined; leave(row); return false; }
+      const on = stepSpring(spring, dt);
+      go(spring.value);
+      was = el.scrollLeft;
+      if (!on) { row.stop = undefined; leave(row); }
+      return on;
+    });
+  };
+
   let gliding: { el: Element; to: number; stop: () => void } | undefined;
   const halt = () => { gliding?.stop(); gliding = undefined; };
   const glide = (el: Element, way: Axis, by: (el: Element) => number) => {
@@ -92,6 +137,16 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     halt();
     axis = way;
     scroller = el;
+    const row = way === 'x' ? take(el) : undefined;
+    if (row) {
+      // A wheel that turns smoothly sends many small steps, which add up. A whole one always goes one card on from the last.
+      const far = by(el);
+      if (!row.stop) row.from = row.wanted = row.to = el.scrollLeft;
+      else if (Math.abs(far) >= LINE) { row.from = row.to; if ((row.to - row.wanted) * far > 0) row.wanted = row.to; }
+      row.wanted = Math.max(0, Math.min(el.scrollWidth - el.clientWidth, row.wanted + far));
+      settle(row, onward(restsOf(el), row.from, row.wanted));
+      return;
+    }
     at = read(el);
     const end = way === 'x' ? el.scrollWidth - el.clientWidth : el.scrollHeight - el.clientHeight;
     let start = at, to = Math.max(0, Math.min(end, (from ?? at) + by(el))), before = shifted(el);
@@ -143,10 +198,13 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
     if (delta && room(scroller, axis, delta) <= 0.5) return;
     event.preventDefault();
     if (!delta || stuck(scroller)) return;
+    const row = axis === 'x' ? take(scroller) : undefined;
+    row?.stop?.();
     const now = read(scroller);
     if (Math.abs(now - at) > 1) at = now;
     at += delta;
     put(scroller);
+    if (row) { row.stop = undefined; row.wait = setTimeout(() => settle(row, nearest(restsOf(row.el), row.el.scrollLeft)), GESTURE_GAP); }
   };
 
   const onKey = (event: KeyboardEvent) => {
@@ -164,6 +222,7 @@ export function linkScroll(host: HTMLElement, link: Link, held: () => boolean = 
   doc.addEventListener('keydown', onKey);
   return () => {
     halt();
+    for (const row of rows.values()) leave(row);
     host.removeEventListener('wheel', onWheel);
     doc.removeEventListener('keydown', onKey);
   };

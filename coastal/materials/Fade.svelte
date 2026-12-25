@@ -6,18 +6,27 @@
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { sigmas, tables, way } from './content-blur';
-  import { fade, type Edge } from './materials';
+  import { fade, late as runsOut, opposite, type Edge } from './materials';
+  import { useMotion } from './linked.svelte';
   import { resized } from './resized';
-  let { edge, late = false, blurs = false, children }: {
+  let { edge, late = false, blurs = false, stands, past = false, much = 1, flows = false, children }: {
     /** Where nothing is left of it. */
     edge: 'top' | 'right' | 'bottom' | 'left';
     /** All of it is there up to the last stretch, as long as a blur reaches, or `long`: one control more. For what moves out of sight there. */
     late?: boolean | 'long';
     /** The progressive blur, on what is in it and never on what is behind it. It costs something with every picture something in it changes, so only while something stands there. */
     blurs?: boolean;
+    /** For `late`: how long that stretch is, in px, when it is not as long as a blur reaches. */
+    stands?: number;
+    /** For `late`: what it is in goes on past the screen, like a `Plane` that is `past`. The stretch ends at the edge of the screen. */
+    past?: boolean;
+    /** For `late`: how much is taken away, while it comes and goes. At 0 it does nothing. */
+    much?: number;
+    /** As high as what is in it, where it would fill what it stands in. */
+    flows?: boolean;
     children: Snippet;
   } = $props();
-  const id = $props.id(), back: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+  const id = $props.id(), { follow } = useMotion();
   /** How big it is, and the stretch it runs out over. */
   let size = $state({ wide: 0, high: 0, last: 0 });
   const across = $derived(edge === 'left' || edge === 'right');
@@ -32,7 +41,7 @@
   const on = $derived(blurs && stretch.width > 0 && stretch.height > 0);
 </script>
 
-<div class="fade" class:late={!!late} class:long={late === 'long'} data-edge={edge} style:mask-image={fade(back[edge], 'var(--canvas)') + (late ? ', linear-gradient(var(--canvas), var(--canvas))' : '')} style:filter={on ? `url(#${id})` : undefined}>
+<div class="fade" class:late={!!late} class:long={late === 'long'} class:past class:flows style:mask-image={late ? (much > 0 ? runsOut(edge, much) : undefined) : fade(opposite[edge], 'var(--canvas)')} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
   {@render children()}
   {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
 </div>
@@ -55,15 +64,10 @@
 {/if}
 
 <style>
-  .fade { --last: var(--reach-blur); position: absolute; inset: 0; pointer-events: none; }
+  .fade { --from: 0px; --last: var(--reach-blur); position: absolute; inset: 0; pointer-events: none; }
   .long { --last: calc(var(--reach-blur) + var(--size-control)); }
   svg { position: absolute; }
   .reach { position: absolute; top: 0; width: 0; height: var(--last); visibility: hidden; }
-  .late { mask-repeat: no-repeat; }
-  .late:is([data-edge='top'], [data-edge='bottom']) { mask-size: 100% var(--last), 100% calc(100% - var(--last)); }
-  .late:is([data-edge='left'], [data-edge='right']) { mask-size: var(--last) 100%, calc(100% - var(--last)) 100%; }
-  .late[data-edge='top'] { mask-position: top, bottom; }
-  .late[data-edge='bottom'] { mask-position: bottom, top; }
-  .late[data-edge='left'] { mask-position: left, right; }
-  .late[data-edge='right'] { mask-position: right, left; }
+  .past { --from: var(--space-section); }
+  .flows { position: relative; inset: auto; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; pointer-events: inherit; }
 </style>

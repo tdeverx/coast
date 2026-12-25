@@ -26,6 +26,10 @@ export class Hub {
   at = $state.raw<string[]>([]);
   /** Set by a page that can show a kind of card while it is set up. Without it only its options are shown. */
   makes?: (kind: Kind) => void;
+  /** Opens one of someone's own automations as a page. Without it they are only listed. */
+  opens?: (id: string) => void;
+  /** Which of those is open. The hub stays in use next to it, where there is room for both. */
+  along = $state<string>();
   #beside = $state.raw<Beside>();
   /** Where the hub was before that, to go back to. */
   #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
@@ -47,13 +51,15 @@ export class Hub {
   readonly news = $derived({ activity: this.history.own.filter(({ at }) => at > this.looked.activity).length, backstage: this.history.backstage.filter(({ at }) => at > this.looked.backstage).length });
   /** Requests wait for an answer on the hub's own rows of whoever has them there, so they count as yours, and not Backstage too. */
   readonly #asked = $derived(this.running.people.me.role === 'owner' ? this.running.open : 0);
+  /** Coast wants to know about these before it takes them away. */
+  readonly #unsure = $derived(this.running.people.me.role === 'owner' ? 0 : this.running.unsure.length);
   /** For the pill: what is new and what waits on your own rows, each once. */
-  readonly count = $derived(this.news.activity + this.#asked);
+  readonly count = $derived(this.news.activity + this.#asked + this.#unsure);
   /** The same for Backstage, on its row and on its pill. The server's news is not yours, even when you run it. */
   readonly behind = $derived(this.news.backstage - (this.#asked && this.history.backstage.filter(({ at, note }) => at > this.looked.backstage && note.id === 'rowan').length) + this.running.waits - this.#asked);
   /** What always stands first, and the rest of what is going on. */
   readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.behind, () => this.go('backstage')));
-  readonly rows = $derived(this.going.notes(this.running.people.me.role));
+  readonly rows = $derived(this.going.notes(this.running.people.me.role, () => this.into(['requests'])));
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
