@@ -70,6 +70,9 @@
     get full() { return here && !beside; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
+  // What went wrong is not left for someone to find: it opens out and says so, also where it is only a frame round the pill.
+  const amiss = $derived(here && !!playing?.wrong && sizes.panel > 0);
+  $effect(() => { if (amiss) open = true; });
   const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
   $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */

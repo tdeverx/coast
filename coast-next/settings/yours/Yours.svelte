@@ -35,7 +35,7 @@
 
 {#snippet history()}<Cell icon="download" label="Bring everything over again" onclick={() => (asker.now = { title: `Bring everything over again?`, message: 'Coast looks through all of it once more. What is already here stays as it is.', yes: 'Start', run: () => {} })} />{/snippet}
 
-{#if path[2] === 'jellyfin' && who}<Jellyfin values={mine.jellyfin(who.id)} />
+{#if path[2] === 'jellyfin' && who}<Jellyfin values={mine.jellyfin(who.id)} hours={mine.hours(who.id)} instead={mine.homeHours(who, running.people.one(me)) && 'Your own hours count for everyone in your home.'} />
 {:else if who}<Profile {who} {mine} {running} {onback} onjellyfin={() => into('jellyfin')} />
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>

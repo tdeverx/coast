@@ -1,11 +1,11 @@
 <!-- One person: who they are here, what they can do and why, and for an admin which parts of the server are theirs. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Page, Picker, Section, Stack, Switch } from '../../coastal';
+  import { Button, Cell, Cells, Dialog, Field, Page, Picker, Section, Stack, Switch } from '../../coastal';
   import { areas, levels, mayChange, rightOf, rights, says, sections, type Level, type Right, type Role } from './access';
   import { lengths, type People, type Someone } from './people.svelte';
   import RightLine from './RightLine.svelte';
-  let { who, people, onback, onas, ongroup, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** To what Jellyfin itself holds them to. */ onjellyfin?: () => void } = $props();
-  let removing = $state(false), handing = $state(false);
+  let { who, people, onback, onas, ongroup, hours, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** The hours they can play in, in a few words, and the way to what Jellyfin itself holds them to. */ hours?: string; onjellyfin?: () => void } = $props();
+  let removing = $state(false), handing = $state(false), word = $state('');
   const own = $derived(people.me.role === 'owner'), off = $derived(!mayChange(people.me, who)), group = $derived(people.group(who.group)!);
   /** For someone else than yourself: the owner stays the owner until it is handed over. */
   const fixed = $derived(off || who.role === 'owner');
@@ -22,7 +22,7 @@
     <Stack>
       <Cells label={who.name} message={said}>
         {#if who.home}<Cell icon="home" label="Profile in" value={`${who.home.of}’s home`} />
-        {:else}<Picker icon="shield" label="Role" disabled={fixed || !own} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
+        {:else}<Picker icon="shield" label="Role" disabled={fixed || !people.mayMake} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
         <Picker icon="friends" label="Group" disabled={off} options={people.groups.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => who.group, (to) => people.move(who, to as string)} />
         <Picker icon="calendar" label="Member" disabled={fixed} options={lengths.filter(({ value }) => value !== 'tonight')} empty="No end" bind:value={() => who.until ?? '', (until) => (who.until = (until as string) || undefined)} />
         <Cell icon="clock" label="Last here" value={who.seen} />
@@ -30,6 +30,7 @@
       {#if who.role === 'admin'}
         <Cells title="As an admin" message={own ? 'The same for every admin.' : undefined}>
           {#each areas as area (area.id)}<Picker icon={area.icon} label={area.label} disabled={off} options={levels} bind:value={() => who.areas[area.id] as string, (level) => people.area(area.id, level as Level)} />{/each}
+          <Cell icon="shield" label="Make admins" disabled={!own}><Switch bind:on={() => people.makes, (on) => people.letMake(on)} /></Cell>
         </Cells>
       {/if}
       <Cells title={`Only for ${who.name}`} message={ours.length || off ? undefined : `Change a line and it counts for ${who.name} alone.`}>
@@ -43,7 +44,7 @@
         {/each}
       </Cells>
       <Cells label={`Account of ${who.name}`}>
-        {#if own && who.role === 'admin'}<Cell icon="key" label="Make the owner" opens onclick={() => (handing = true)} />{/if}
+        {#if own && who.role === 'admin'}<Cell icon="key" label="Make the server’s owner" opens onclick={() => (handing = true)} />{/if}
         <Cell icon="pause" label="Suspend" disabled={fixed}><Switch bind:on={() => !!who.suspended, (on) => people.suspend(who, on)} /></Cell>
         <Cell icon="trash" label="Delete" danger disabled={fixed} onclick={() => (removing = true)} />
       </Cells>
@@ -56,6 +57,7 @@
             {#each rights.filter((right) => right.section === section) as right (right.id)}{@const now = people.can(who, right.id)}
               <RightLine {right} value={now.value} line={people.why(who, now)} most={most(right)} disabled={off} onreset={!off && (who.except[right.id] || who.automated[right.id]) ? () => people.back(who, right.id) : undefined} onchange={(value) => people.except(who, right.id, value)} />
             {/each}
+            {#if onjellyfin && section === 'In Coast'}<Cell icon="clock" label="Hours" value={hours} opens onclick={onjellyfin} />{/if}
             {#if onjellyfin && section === 'Quality'}<Cell icon="server" label="More in Jellyfin" opens onclick={onjellyfin} />{/if}
           </Cells>
         {/each}
@@ -67,6 +69,9 @@
 <Dialog bind:open={removing} alert title={`Delete ${who.name}?`} message={`Their history, lists and ratings go too${people.all.some(({ home }) => home?.of === who.name) ? ', and so do the profiles in their home' : ''}. This can’t be undone.`}>
   {#snippet actions()}<Button label="Cancel" onclick={() => (removing = false)} /><Button tinted danger label="Delete" onclick={() => { removing = false; onback(); people.remove(who); }} />{/snippet}
 </Dialog>
-<Dialog bind:open={handing} alert title={`Make ${who.name} the owner?`} message={`${who.name} can then change everything, also what you can do. You stay an admin. Only ${who.name} can give it back.`}>
-  {#snippet actions()}<Button label="Cancel" onclick={() => (handing = false)} /><Button tinted danger label={`Hand over to ${who.name}`} onclick={() => { handing = false; people.hand(who); }} />{/snippet}
+<Dialog bind:open={handing} title={`Make ${who.name} the owner of this server?`} message={`${who.name} can then change everything, also what you can do. You become an admin, and only ${who.name} can give it back.`} onsend={() => { handing = false; people.hand(who); }} onclose={() => (word = '')}>
+  <Cells material="fill">
+    <Cell icon="key" label="Your password"><Field kind="password" required autocomplete="current-password" bind:value={word} /></Cell>
+  </Cells>
+  {#snippet actions()}<Button label="Cancel" onclick={() => (handing = false)} /><Button tinted danger submit label={`Hand over to ${who.name}`} disabled={!word} />{/snippet}
 </Dialog>

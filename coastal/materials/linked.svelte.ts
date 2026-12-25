@@ -19,8 +19,8 @@ export type Link = ReturnType<typeof linkTo>;
 const shifts = new WeakMap<Element, number>();
 export const shifted = (scroller: Element) => shifts.get(scroller) ?? 0;
 
-/** One step for every picture the screen shows, with no glass drawn along. */
-function frames(step: Step) {
+/** One step for every picture the screen shows, with no glass drawn along. Also for what only watches, like `watchDevice`. */
+export function frames(step: Step) {
   let last = performance.now();
   const tick = (now: number) => {
     const on = step(Math.max(0, now - last) / 1000);

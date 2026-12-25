@@ -62,6 +62,13 @@
 
   /** What someone points at, or is on with the keyboard, and where that is. */
   let at = $state.raw<{ id: string; node: HTMLElement }>(), root = $state<HTMLElement>(), few = $state<HTMLElement>();
+  /** Nobody changes places under whoever is pointing at one or has a page open: how they are changes at once, where they stand waits until all of that has gone back. */
+  let stood: string[] = [];
+  const stand = $derived.by(() => {
+    if (!page && !at && !all[0].seen && !outs.length) { stood = notes.map(({ id }) => id); return notes; }
+    const place = new Map(stood.map((id, i) => [id, i]));
+    return notes.toSorted((one, other) => (place.get(one.id) ?? stood.length) - (place.get(other.id) ?? stood.length));
+  });
   const said = $derived([...notes, ...foot].find(({ id }) => id === at?.id));
   // The strip shows the face or the icon already. What it says is only the words, and what one can do right there.
   const words = (note: NoteContent): NoteContent => ({ ...note, sign: undefined, open: undefined });
@@ -126,6 +133,8 @@
     high = $state(0); tall = $state(0);
     /** On its way between the two, so there is less of the glass than of the page. */
     moves = $state(false);
+    /** There is enough of it to see. */
+    seen = $state(false);
     /** There is more of its page than fits, and which way. */
     long = $state(false); up = $state(false); down = $state(false); head = $state(0);
     /** How much of its page runs out there, on the way from none to all of it. */
@@ -173,6 +182,8 @@
     for (const one of all) one.place();
     const room = root?.getBoundingClientRect();
     if (!room) return;
+    const list = root?.querySelector('.many');
+    if (list) more = Math.max(0, list.scrollHeight - list.clientHeight - list.scrollTop);
     if (few) ends = few.getBoundingClientRect().bottom - room.top;
     for (const one of outs) {
       const box = nodes.get(one.id)?.getBoundingClientRect(), at = box && box.top + box.height / 2 - room.top;
@@ -180,12 +191,9 @@
       one.seen = at !== undefined && (!!which(one.id) || (at > top - size / 2 && at < room.height - bottom + size / 2));
     }
   };
-  /** The pill stands in the glass of its page, so its place among what stays put is kept for it. */
-  const pill: Attachment<HTMLElement> = (node) => resized(() => { few?.querySelector<HTMLElement>('.kept')?.style.setProperty('--pill', `${node.offsetHeight}px`); }, node);
-
-  /** How far the pill reaches down and what stays put up, with the gap to what scrolls. Between the two it is in sight, and past them under the blur. At the foot the blur begins one of them earlier, so there is enough of it where the first icon stands on it. */
-  let unit = $state(0), rest = $state(0), foots = $state(0), size = $state(0);
-  const top = $derived((Math.max(aside.past, aside.pill) || rest) + unit), bottom = $derived(foots + unit + (foot.length || last ? size : 0));
+  /** How far the pill reaches down and what stays put up, with the gap to what scrolls. Between the two it is in sight, and past them under the blur. At the foot it goes under one of them earlier, so there is enough of it where the first icon stands on it, but only as far as there is more to come: the last one ends up clear of it. */
+  let unit = $state(0), rest = $state(0), foots = $state(0), size = $state(0), more = $state(0);
+  const top = $derived((Math.max(aside.past, aside.pill) || rest) + unit), bottom = $derived(foots + unit), under = $derived(bottom + (foot.length || last ? Math.min(size, more) : 0));
   const fits: Attachment<HTMLElement> = (node) => resized(() => {
     unit = px(node, '--space-gap'); size = px(node, '--size-control'); rest = px(node, '--space-edge') + size;
     foots = few ? node.offsetHeight - few.offsetTop : px(node, '--space-edge');
@@ -201,11 +209,15 @@
   // The glass may still have to be made for it.
   $effect(() => { const box = page && all[which(from)].box; if (box && untrack(() => nodes.get(from ?? ''))?.querySelector(':focus-visible')) void tick().then(() => box.focus({ preventScroll: true })); });
   const key = (event: KeyboardEvent) => { if (event.key === 'Escape' && page && shown && !event.defaultPrevented) { event.preventDefault(); if (back) back(); else onclose?.(); } };
+  /** Whether one that scrolls stands between the pill and what stays put. Past that it lies under those, and a pointer there means them. */
+  const clear = (node: HTMLElement) => { const box = node.getBoundingClientRect(), room = root!.getBoundingClientRect(), middle = box.top + box.height / 2 - room.top; return middle > top && middle < room.height - bottom; };
   /** It was brought into sight from under the blur, so another one lies under the pointer. That one is only pointed at once the pointer moves. */
   let led = false;
-  const go = (id: string, node: HTMLElement) => {
+  /** Only the keyboard brings one into sight: under a pointer nothing moves. */
+  const go = (id: string, node: HTMLElement, keys = false) => {
+    if (!root || (!keys && !which(id) && !clear(node))) return;
     at = { id, node }; place();
-    if (which(id) || !root) return;
+    if (which(id) || !keys) return;
     const box = node.getBoundingClientRect(), all = root.getBoundingClientRect();
     if (box.top - all.top < top || all.bottom - box.bottom < bottom) { led = true; node.scrollIntoView({ block: 'nearest' }); }
   };
@@ -222,7 +234,7 @@
     // To the next one it goes straight on, without a moment of nothing in between.
     const past = pointed(node, (is) => { if (led) return; if (is) go(id, node); else setTimeout(leave); });
     node.addEventListener('pointermove', () => { if (led) { led = false; go(id, node); } }, { signal });
-    node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) go(id, node); }, { signal });
+    node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) go(id, node, true); }, { signal });
     // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
     node.addEventListener('focusout', () => queueMicrotask(() => { if (!signal.aborted) leave(); }), { signal });
     return () => { if (nodes.get(id) === node) nodes.delete(id); stop.abort(); past(); untrack(leave); };
@@ -233,16 +245,15 @@
 {#snippet one(note: NoteContent)}
   {@const face = note.faces?.[0]}{@const id = note.id}{@const over = outs.find((one) => one.id === id)}
   <div class="one" inert={over?.out} {@attach watch(id)}>
-    <Surface material="none" shape="circle" label={called(note)} tells={{ open: !!page && from === note.id }} onclick={note.open}>
-      {#if face || note.art}<span class:away={over}><Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={face?.status} /></span>{:else if note.icon}<Swap fit={false} id={note.icon} what={over?.out ? undefined : note}>{#snippet children(note)}<span class="sign"><span class="icon"><Icon name={note.icon!} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span></span>{/snippet}</Swap>{/if}
-      {#if note.done !== undefined}<Ring done={note.done} />{/if}
-    </Surface>
+    {#if face || note.art}<span class:away={over}><Avatar name={face?.name ?? note.title} art={face ? face.art : note.art} status={face?.status} pinned={face?.pinned} label={called(note)} open={!!page && from === note.id} onclick={note.open} /></span>
+    {:else}<Surface material="none" shape="circle" label={called(note)} tells={{ open: !!page && from === note.id }} onclick={note.open}>{#if note.icon}<Swap fit={false} id={note.icon} what={over?.out ? undefined : note}>{#snippet children(note)}<span class="sign"><span class="icon"><Icon name={note.icon!} tone={note.tone} />{#if note.news}<span class="news"><Dot full /></span>{/if}</span></span>{/snippet}</Swap>{/if}</Surface>{/if}
+    {#if note.done !== undefined}<Ring done={note.done} />{/if}
   </div>
 {/snippet}
 
 {#snippet says(it: Says)}
   {@const own = it.kind === 2 ? last : undefined}
-  {#if own || it.made}<div class="says" data-lg-live {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => !!own || it.here, 'push', { gone: it.gone })}><Group>
+  {#if own || it.made}<div class="says" data-lg-live {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => !!own || it.here, 'push', { gone: it.gone, hear: (share) => { it.seen = share > 0.02; } })}><Group>
     {#if it.made && it.shown}<div class="box" bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page && !it.shown.note?.actions} inert={!it.here} {@attach it.begin} {@attach holds}>
     <Surface material="glass" size="panel" shape="pill" nest fit connected={own && !it.here} onjoin={it.gone}><div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => !!own || (it.here && !!it.now?.page), 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={own || it.here ? it.shown.id : 'nothing'} what={own || it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
@@ -256,7 +267,7 @@
     {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
     </div>{:else if own}<div class="kept"></div>{/if}
     {#each outs.filter(({ id }) => which(id) === it.kind) as one (one)}<div class="close" {@attach one.begin} {@attach one.stands}><Button bare icon="close" label="Close {one.title}" connected={!(one.made && one.out && one.seen)} onjoin={() => { if (!one.out) one.joined = true; }} onclick={onclose} /></div>{/each}
-    {#if own}<div class="own" {@attach (node) => { node.style.setProperty('--at', `${ends}px`); }}><div class="one" {@attach watch(own.id)} {@attach pill}><Surface material="glass" shape="pill" size="panel" nest label={closes ? `Close ${own.title}` : called(own)} tells={{ open: closes }} onclick={closes ? onclose : own.open}><Swap id={closes ? 'close' : String(!!own.news)} what={closes ? { ...own, icon: 'close' as const, news: undefined } : own}>{#snippet children(note)}<div class="stack" data-body>{#if note.news}<Badge count={note.news} />{/if}{#if note.icon}<Icon name={note.icon} tone={note.tone} />{/if}</div>{/snippet}</Swap></Surface></div></div>{/if}
+    {#if own}<div class="own" {@attach (node) => { node.style.setProperty('--at', `${ends}px`); }}><div class="one" {@attach watch(own.id)}><Surface material="glass" shape="pill" size="panel" nest label={closes ? `Close ${own.title}` : called(own)} tells={{ open: closes }} onclick={closes ? onclose : own.open}><Swap id={closes ? 'close' : String(!!own.news)} what={closes ? { ...own, icon: 'close' as const, news: undefined } : own}>{#snippet children(note)}<div class="stack" data-body>{#if note.news}<Badge count={note.news} />{/if}{#if note.icon}<Icon name={note.icon} tone={note.tone} />{/if}</div>{/snippet}</Swap></Surface></div></div>{/if}
   </Group>  </div>{/if}
 {/snippet}
 
@@ -266,13 +277,13 @@
 {#if page && shown}<div class="outside" onclick={onclose}></div>{/if}
 <div class="rail" role="group" aria-label={label} inert={!shown} bind:this={root} {@attach fits} {@attach focus(() => shown, 'push')} {@attach follow('--held', () => aside.past, 'carry')} {@attach follow('--top', () => top, 'carry')} {@attach follow('--bottom', () => bottom, 'carry')}>
   {@render says(all[0])}
-  <Plane past><Fade edge="top" late past stands={top} much={runs}><Fade edge="bottom" late past stands={bottom} much={runs}><div class="many" onscroll={place} onpointerleave={quit} role="presentation"><Lazy {label} items={notes} key={({ id }) => id} grows onmove={place}>{#snippet children(note)}{@render one(note)}{/snippet}</Lazy></div></Fade></Fade></Plane>
+  <Plane past><Fade edge="top" late past stands={top} much={runs}><Fade edge="bottom" late past stands={under} much={runs}><div class="many" {@attach (node) => resized(place, node, node.firstElementChild!)} onscroll={place} onpointerleave={quit} role="presentation"><Lazy {label} items={stand} key={({ id }) => id} grows onmove={place}>{#snippet children(note)}{@render one(note)}{/snippet}</Lazy></div></Fade></Fade></Plane>
   <!-- As everywhere in a side, what scrolls goes on under what stays put. -->
-  {#if !runs}<div data-lg-live><Edge at="top" within falloff="left" stands={top} /><Edge at="bottom" within falloff="left" stands={bottom} /></div>{/if}
+  {#if !runs}<div data-lg-live><Edge at="top" within falloff="left" stands={top} /><Edge at="bottom" within falloff="left" stands={under} /></div>{/if}
   {@render says(all[1])}
   <Plane><div class="few" bind:this={few}>
     {#each foot as note (note.id)}{@render one(note)}{/each}
-    {#if last}<div class="kept"></div>{/if}
+    {#if last}<div class="kept" {@attach follow('--news', () => Number(!!last.news), 'push', '')}></div>{/if}
   </div></Plane>
   {@render says(all[2])}
   {#each outs as one (one)}{#if one.face}<Goes face={one.face} out={one.out} from={one.from} to={one.to} onback={() => { one.home = true; }} />{/if}{/each}
@@ -284,7 +295,8 @@
   /* From under the pill, or the player it stands in, to what stays put. The sheet goes on past the screen and so does this, for the blur to see. As wide as leaves room for the ring of the keyboard. */
   .many { position: absolute; inset: 0 calc(var(--space-section) + var(--space-edge) - var(--space-nest)) 0 auto; width: calc(var(--size-control) + 2 * var(--space-nest)); padding-inline: var(--space-nest); padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); scroll-padding-block: calc(var(--space-section) + var(--top)) calc(var(--space-section) + var(--bottom)); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none; }
   .few { position: absolute; inset: auto var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
-  .kept { --pill: var(--size-control); width: var(--size-control); height: var(--pill); }
+  /* As high as the pill is at rest: an icon, and the number over it. What it turns into while its page is open stands in this place too, so nothing else moves. */
+  .kept { --news: 0; width: var(--size-control); height: calc(var(--size-control) + var(--news) * (var(--space-nest) + var(--size-icon))); }
   .stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
   /* Up to halfway to the next, so there is always one that is pointed at. */
   .one { position: relative; pointer-events: auto; }
