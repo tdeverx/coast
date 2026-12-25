@@ -25,6 +25,7 @@
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tailwindcss/vite": "^4.3.5",
         "@types/bun": "^1.4.5",
+        "coastal": "workspace:*",
         "@types/three": "^0.187.0",
         "@typescript/native": "npm:typescript@7.0.2",
         "drizzle-kit": "^0.31.11",
@@ -33,6 +34,20 @@
         "tailwindcss": "^4.3.5",
         "typescript": "^6.0.3",
         "vite": "^8.4.2",
+      },
+    },
+    "coastal": {
+      "name": "coastal",
+      "version": "0.0.0",
+      "dependencies": {
+        "@hugeicons/core-free-icons": "^4.5.0",
+      },
+      "devDependencies": {
+        "postcss": "^8.5.0",
+        "typescript": "^6.0.3",
+      },
+      "peerDependencies": {
+        "svelte": "^5.60.2",
       },
     },
   },
@@ -394,6 +409,8 @@
     "chokidar": ["chokidar@4.0.3", "", { "dependencies": { "readdirp": "^4.0.1" } }, "sha512-Qgzu8kfBvo+cA4962jnP1KkS6Dop5NS6g7R5LFYJr4b8Ub94PPQXUksCw9PvXoeXPRRddRNC5C1JQUR2SMGtnA=="],
 
     "clsx": ["clsx@2.1.1", "", {}, "sha512-eYm0QWBtUrBWZWG0d386OGAw16Z995PiOVo2B7bjWSbHedGl5e0ZWaq65kOGgUSNesEIDkB9ISbTg/JK9dhCZA=="],
+
+    "coastal": ["coastal@workspace:coastal"],
 
     "cookie": ["cookie@2.0.1", "", {}, "sha512-yuToqVvRrj6pfDXREyQAAv8SkAEk/8GS3jQRTiUMm66TVtBYmqQeoEjL2Lmq8Rpo6271vH76InTChTitEAm65w=="],
 

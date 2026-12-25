@@ -7,6 +7,7 @@ COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends g++ libarchive-dev ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package.json bun.lock ./
+COPY coastal/package.json ./coastal/package.json
 COPY patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY . .
@@ -15,6 +16,7 @@ RUN bun run build
 FROM bun-runtime AS production-dependencies
 WORKDIR /app
 COPY package.json bun.lock ./
+COPY coastal/package.json ./coastal/package.json
 COPY patches/ ./patches/
 RUN bun install --frozen-lockfile --production
 

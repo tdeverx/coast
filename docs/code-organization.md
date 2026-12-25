@@ -25,6 +25,8 @@ Keep code beside the feature that owns it. Share a helper when it has a concrete
 | `src/lib/ui/work-menu` | Medium-specific action composition and stable game, reading and music command dialogs, behind the shared `WorkMenu` component. |
 | `src/lib/ui/panels` | Browser navigation and URL state for Friends, Notifications and Streams. |
 | `src/routes/ui-preview`, `src/lib/ui/charts` | Preview recipes, fictional chart data and experimental chart examples. |
+| `coastal` | The Coastal UI kit, a workspace package that imports nothing from Coast. Its README, `docs/` and strict check own its rules; `bun run kit:check` runs them. |
+| `coast-next` | The locked v0.1 design built on the kit, with fictional data. A drawing to compare with, outside the application build, and deleted before the new interface merges. |
 | `tests`, `scripts`, `drizzle`, `docs` | Verification, operational tooling, immutable schema history and source-of-truth guidance. |
 
 The physical reader lives under `src/lib/reading/reader/physical/`: `book-model` and `page-geometry` own the binding and leaf shapes, `turn-gesture`/`turn-cascade` own interactive timelines, and `view` owns pure framing math. `physical-reader.ts` adapts Coast locations, `physical-pages.ts` uses the existing archive owner, and `physical-pdf.ts` rasterizes PDF.js pages. The local-only isolated lab imports this core while retaining its own host and server; the lab and its checkpoints are excluded from Git and container build context.
