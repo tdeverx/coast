@@ -6,10 +6,10 @@ Run: `EXPLORATION=party bun run --bun vite --config ui-next/explorations/vite.co
 Add `#full` or `#mini` for a sidebar. The sliders button beside them fills the party up to 13.
 
 ## What Taylor picked (25 December)
-- An invite is a small row like every other cell. A party that is yours is a card with the film's picture, everyone in a line and the text under them (`Tall.svelte`): tall while you are in it, only as high as its content while it is planned. "Can’t go" is tinted red like Leave.
+- An invite is a small row like every other cell. A party that is yours is a card with the film's picture, everyone in a line and the text under them (`Tall.svelte`): tall while you are in it, only as high as its content while it is planned. "Can’t go" is tinted red like Leave, and both keep their red under the pointer and when pressed (`Red.svelte`).
 - In a party the full sidebar has that tall card under its header, with See more and a small red Leave; pressing the card is See more too. No picture across the top yet, no reactions or up next. The usual rows follow.
 - Mini sidebar: the same in a glass panel beside the strip, only as tall as the party, with the heads as circles above the bar and the film's picture behind them.
-- That picture, there and on See more, fades from the top right corner to the bottom left on the curve of the progressive blur, and lets a little through even where it is brightest.
+- That picture, there and on See more, fades from the top right corner to the bottom left on the curve of the progressive blur, and lets a little through even where it is brightest. It stays in the corner while the page scrolls.
 - See more changes the sidebar's page, the way Activity and Settings do (`More.svelte`): heads, the bar, reactions, up next and asking people in. In the mini sidebar that happens inside the panel; it never opens the full sidebar. The panel's first page has no header, title or back button; a press outside or Escape closes it. There is no full page.
 
 The first takes (Soft edge, Panel, Whole screen) and the page of everyone are in this folder's history. `Circles.svelte` can still draw that page's ring (`room`); nothing asks for it.

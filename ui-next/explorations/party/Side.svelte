@@ -20,7 +20,8 @@
   // The one picture. Without a party there is nothing to carry.
   const home = $derived(party.side.now.page.kind === 'home'), more = $derived(party.side.now.page.kind === 'extra'), settled = $derived(o > .995 && j < .004);
   const seat = $derived.by<Box>(() => { void [o, j, top, H, W]; const r = home ? party.cell?.getBoundingClientRect() : undefined; return r?.width ? { x: r.left, y: r.top, w: r.width, h: r.height, r: 24 } : { x: hub.x, y: hub.y, w: hub.w, h: 200, r: 24 }; });
-  const sky = $derived<Box>({ x: hub.x + hub.w - 568, y: hub.y - top * .55, w: 568, h: 560, r: 0 });
+  // It stays in the corner, whatever scrolls over it.
+  const sky = $derived<Box>({ x: hub.x + hub.w - 568, y: hub.y, w: 568, h: 560, r: 0 });
   // It fills the glass while the glass is small, then settles into its place.
   // In the full sidebar it stays in the bar, and See more brings the one across the top up in its place.
   const there = $derived(panel ? j : j > .004 ? 1 : 0), shows = $derived(panel || o < .98 ? 1 : Math.min(1, j));
@@ -45,7 +46,7 @@
 <svelte:window bind:innerWidth={W} bind:innerHeight={H} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keys} />
 {#if party.right || o > .002}<Grown {box} bind:el label="Your hub" inert={!party.right} glass={panel ? 1 : Math.max(0, 1 - k * 1.8)} edge={panel ? 1 : Math.max(0, 1 - k * 1.6)}>
   {#if !panel}<div class="veil" class:phone style:opacity={1}>{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><div class="black" style:mask-image={light}><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} /></div>{/if}</div>{/if}
-  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * shows * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" decoding="sync" style:object-position={`${50 - 11 * Math.min(1, there) * k}% 50%`} /></div>{/if}
+  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * shows} style:mask-image={mask}><img src={large(film.title)} alt="" decoding="sync" style:object-position={`${50 - 11 * Math.min(1, there) * k}% 50%`} /></div>{/if}
   <div class="column" class:boxed={panel} style:left={`${W - wide - (panel ? pad + strip : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? hub.h : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
     <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content" bind:offsetHeight={inner}><Home {bare} mini={panel} /></div>{:else if page.kind === 'extra'}<div class="content"><More /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
     {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}{#if !panel || inner > H - 32 || party.side.now.page.kind !== 'home'}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>{/if}
