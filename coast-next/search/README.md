@@ -5,7 +5,7 @@ It grew out of Chain, one of four takes (the other three are in the history of t
 
 - **At rest** it is a pill at the top left, right of the button for the pages, as high as a button and only as wide as the word Search in it. What you just did takes the place of that for a moment. `/` or Cmd/Ctrl+K opens it.
 - **Open** it grows into a line made like the one of the chat, with a button to close it at its end. Nothing stands below it yet.
-- **The pages** are behind a round button on the left edge of the screen: Watch, Listen, Read and Play split off below that button, their pages one step in (`Links.svelte`). Universes are found by name, and from the titles in them.
+- **The pages** are behind a round button on the left edge of the screen: pressed, the button itself grows into Watch, Listen, Read and Play, their pages one step in (`Links.svelte`). Universes are found by name, and from the titles in them.
 - **Back** to the page you came from is a round button that splits off on the left of that one, at the edge of the screen.
 - **Typing** splits a panel off below the line. It finds pages, universes, titles, people and settings, then what is not in the library, with a link out.
 - **Picking** goes one step further in: a title to what you can do with it, a friend to what you can do together. What you picked stands in the field, and typing then searches inside it.

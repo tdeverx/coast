@@ -173,7 +173,7 @@
 
 {#snippet pages()}<Links back={!hub.corner} />{/snippet}
 {#snippet bar()}
-  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} whole={alone} leave={hub.open ? hub.rest : wide} under={hub.below}>
+  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} over={search.paged} whole={alone} leave={hub.open ? hub.rest : wide} under={hub.below}>
     <!-- An open page's own choices take the place of the pages on a phone. Where there is room they stand after the search, until that opens. -->
     {#snippet start()}<Swap fit id={screen.phone && hub.corner ? 'corner' : 'pages'} what={(screen.phone && hub.corner) || pages}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap>{/snippet}
     {#snippet beside(room)}<Stack across><SearchBar {room} small={!!hub.corner && screen.phone} />{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}

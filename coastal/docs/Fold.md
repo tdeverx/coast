@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A round button of glass that holds more than it shows. Pressed, what it holds splits off below it, and flows back in on the way out. Away from where you started, a way back splits off on its left. A press anywhere else, Escape and going on somewhere else close it.
+A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out. Away from where you started, a way back splits off on its left. A press anywhere else, Escape and going on somewhere else close it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ The ways to every page, on the left of the strip along the top.
 </Dock>
 ```
 
-What it holds splits off below the button and flows back in the way everything in a [Group](Group.md) does, far enough under it to be free of a [Search](Search.md) on the same strip. Call `leave` once someone picked something.
+The button itself becomes what it holds: one piece of glass that grows from its place at the top left, and shrinks back into the button. Its place on the strip stays as large as the button, so nothing beside it moves. It grows over that, so tell the `Dock` with `over`, and what stands `beside` goes out of focus until it is closed. Call `leave` once someone picked something.
 
 It is for a few lasting places. What you can do with one thing goes in a [Menu](Menu.md).
 

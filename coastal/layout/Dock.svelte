@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
-  let { at, wide = false, above = false, shown = true, whole = false, children, start, beside, end, under, leave = 0, width = $bindable(0) }: {
+  let { at, wide = false, above = false, shown = true, whole = false, over = false, children, start, beside, end, under, leave = 0, width = $bindable(0) }: {
     /** Middle of the foot, middle of the screen, the foot of the left side, or middle of the top. With `start`, `beside` or `end` it is the strip along the top. */
     at: 'bottom' | 'center' | 'left' | 'top';
     /** From edge to edge instead of one panel wide. */
@@ -17,6 +17,8 @@
     shown?: boolean;
     /** What stands `beside` needs the whole strip, like a search on a phone. The rest steps aside. */
     whole?: boolean;
+    /** What stands at the `start` has opened over what stands `beside` it, like a `Fold`. That steps aside, and is back in its place after. */
+    over?: boolean;
     /** The one thing that stands there. */
     children?: Snippet;
     /** In place of one thing: what stands on the left of the strip along the top. It takes the room it needs, up to what stands on the right. */
@@ -39,7 +41,7 @@
 </script>
 
 <div class="dock" class:ends={start || beside || end} class:three={beside} class:phone={screen.phone} class:wide class:above={above === true} data-at={at} inert={!shown} {@attach focus(() => shown)} {@attach follow('--above', () => (typeof above === 'number' ? above : 0), 'refocus')} {@attach share('--whole', () => whole)}>
-  {#if start || beside || end}<div class="first" bind:clientWidth={head} inert={whole} {@attach focus(() => !whole)}>{@render start?.()}</div>{#if beside}<div class="beside" {@attach follow('--head', () => head, 'push')}>{@render beside(room)}</div>{/if}<div class="last" class:leaves={leave} bind:clientWidth={tail} bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div>{#if beside}<div class="strip" bind:clientWidth={strip}></div>{#if under && !whole}<div class="under">{@render under()}</div>{/if}{/if}
+  {#if start || beside || end}<div class="first" bind:clientWidth={head} inert={whole} {@attach focus(() => !whole)}>{@render start?.()}</div>{#if beside}<div class="beside" inert={over} {@attach focus(() => !over)} {@attach follow('--head', () => head, 'push')}>{@render beside(room)}</div>{/if}<div class="last" class:leaves={leave} bind:clientWidth={tail} bind:offsetWidth={width} style:width={leave ? `${leave}px` : undefined}>{@render end?.()}</div>{#if beside}<div class="strip" bind:clientWidth={strip}></div>{#if under && !whole}<div class="under">{@render under()}</div>{/if}{/if}
   {:else}<div>{@render children?.()}</div>{/if}
 </div>
 
@@ -69,6 +71,8 @@
   .three > .first:not(:empty) { padding-inline-end: var(--space-gap); }
   .phone > .first:not(:empty) { padding-inline-end: var(--space-nest); }
   .three > .last:is(.leaves, :not(:empty)) { box-sizing: content-box; padding-inline-start: var(--space-gap); }
+  /* How they are when they have stepped aside. */
+  .first, .beside { opacity: 0; visibility: hidden; }
   /* With the strip to itself it reaches over both ends, from the edge. */
   .beside { --head: 0px; justify-self: start; translate: calc(-1 * var(--whole) * var(--head)); }
   .strip { position: absolute; inset: 0 var(--space-edge) auto; }

@@ -11,6 +11,7 @@ Stands things in their layer, always the same distance from the edge. One thing,
 | `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, and it goes along when that changes. |
 | `shown` | `boolean` | `true` | Lets it step aside, like when a film hides its controls. |
 | `whole` | `boolean` | `false` | What stands `beside` needs the whole strip, like a search on a phone. The rest steps aside. |
+| `over` | `boolean` | `false` | What stands at the `start` has opened over what stands `beside` it, like a `Fold`. That steps aside, and is back in its place after. |
 | `children` | `Snippet` |  | The one thing that stands there. |
 | `start` | `Snippet` |  | In place of one thing: what stands on the left of the strip along the top. It takes the room it needs, up to what stands on the right. |
 | `beside` | `Snippet<[room: number \| undefined]>` |  | What stands right beside that, and can open from there. Hears how much room there is, in px. |
@@ -31,7 +32,7 @@ For a player or a toast: one thing standing in its layer.
 
 With `start`, `beside` or `end` it is the strip along the top: one thing on the left, one beside that, one on the right, the outer two on the edge. What stands on the left takes the room it needs, up to what stands on the right.
 
-What stands `beside` can open from there, like a [Search](Search.md), and is handed how much room there is. With `whole` it has the strip to itself, like an open search on a phone, and the rest goes out of focus. What has no room on the strip on a phone goes in `under`, on a line of its own.
+What stands `beside` can open from there, like a [Search](Search.md), and is handed how much room there is. With `whole` it has the strip to itself, like an open search on a phone, and the rest goes out of focus. What has no room on the strip on a phone goes in `under`, on a line of its own. With `over` something at the start has opened over it, like a [Fold](Fold.md), and it steps aside where it stands.
 
 Once in the bar layer with the search, and once in the pill layer with the pill. The second one says how wide the pill is, and the first leaves that much room, so the search never runs under it.
 

@@ -67,6 +67,8 @@ export class Bar {
   playing = $state<Title>();
   /** The answer to what was just done, for a moment, in the bar itself. */
   said = $state('');
+  /** Whether the way to the pages is open. */
+  paged = $state(false);
   input = $state<HTMLInputElement>();
   /** The bar at rest, to hand the keys back to. */
   button = $state<HTMLElement>();
