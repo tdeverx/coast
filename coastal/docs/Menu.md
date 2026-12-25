@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Choices and actions that come up next to what was pressed. `Button`, `Cell` and `Options` open one by themselves, and `Frame` draws it in the menu layer. A cell with a menu of its own goes one deeper in the same glass, which glides to its new size.
+Choices and actions that come up next to what was pressed. `Button`, `Cell` and `Options` open one by themselves, and `Frame` draws it in the menu layer. A cell with a menu of its own opens that on top, as wide and in the same glass, and the one it came from goes under it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -34,7 +34,8 @@ Nobody places this one. `Button`, `Cell`, `Picker` and `Options` open it with th
 
 - Its lines stand `tight` from the glass and from each other, at every level. What is chosen has a tick and no tint.
 - It stands under what opened it, or over it when there is more room, and always on the screen.
-- A cell with a `menu` of its own goes one deeper in the same glass, with a line back at the top. The glass takes the new size.
+- A cell with a `menu` of its own opens that on top: its own glass, as wide as the one it came from, with a line back at the top. The one it came from goes under it, one `nest` back and as quiet as what cannot be used, and never shows past its foot. A press on what still shows of it goes back to it.
+- A line with only things to press in it, like stars, reactions or what to keep, is a `Cell` with `only`.
 - What is pressed closes it. A cell with `keeps` and a button with `pressed` leave it open.
 - Up, down, Home and End go through it, letters go to what starts with them, right goes in, left goes back, Escape goes back or closes. The keyboard then stands where it was.
 - The first press beside it only closes it.
