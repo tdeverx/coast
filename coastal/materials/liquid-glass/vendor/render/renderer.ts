@@ -2048,7 +2048,7 @@ export class Renderer {
     if (this.copiesAll) return height;
     let most = width * height;
     for (let index = 0; index < this.recentCount; index += 1) most = Math.max(most, (this.recentWidths[index] ?? 0) * (this.recentHeights[index] ?? 0));
-    return Math.max(height, Math.min(this.maxCanvas, Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
+    return Math.max(height, Math.min(this.highest(width), Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
   }
 
   /** Coast: whether every picture copies all of the canvas, so it has to stay small. */
@@ -2077,10 +2077,25 @@ export class Renderer {
     if (this.recentCount) this.resize(this.canvas.width, this.roomy(this.canvas.width, this.canvas.height));
   }
 
+  /**
+   * Coast: the most px a browser gave a canvas that asked for more. Chrome stops at 5760 by 5760 and says nothing: the canvas keeps
+   * the size it asked for and what is drawn is a smaller one stretched over it, so every picture would be cut out in the wrong place.
+   */
+  private mostArea = Infinity;
+
+  /** Coast: how high a canvas this wide can be. */
+  private highest(width: number): number {
+    return Math.min(this.maxCanvas, Math.max(CANVAS_STEP, Math.floor(this.mostArea / width / CANVAS_STEP) * CANVAS_STEP));
+  }
+
   /** Coast: each of the two makes a new drawing buffer, also with the size it has. */
   private resize(width: number, height: number): void {
     if (this.canvas.width !== width) this.canvas.width = width;
     if (this.canvas.height !== height) this.canvas.height = height;
+    const { drawingBufferWidth, drawingBufferHeight } = this.gl;
+    if (drawingBufferWidth >= width && drawingBufferHeight >= height) return;
+    this.mostArea = Math.min(this.mostArea, drawingBufferWidth * drawingBufferHeight);
+    this.canvas.height = Math.min(height, this.highest(width));
   }
 
   /**
@@ -2122,11 +2137,12 @@ export class Renderer {
     const cap = !this.copiesAll ? Infinity : Math.max(MOST_SCREENS * this.sceneWidth * this.sceneHeight, widest * (sorted[0]?.h ?? 0));
     const width = Math.min(
       this.maxCanvas,
+      Math.max(roundUp(widest, CANVAS_STEP), Math.floor(this.mostArea / Math.max(1, sorted[0]?.h ?? 1) / CANVAS_STEP) * CANVAS_STEP),
       roundUp(Math.max(widest, Math.sqrt(Math.min(area, cap / 1.5625)) * 1.25, CANVAS_STEP), CANVAS_STEP),
     );
     const dry = new Packer(width, this.maxCanvas);
     for (const { w, h } of sorted) dry.place(w, h);
-    const height = Math.min(this.maxCanvas, roundUp(Math.max(Math.min(dry.used, Math.max(cap / width, sorted[0]?.h ?? 0)), CANVAS_STEP), CANVAS_STEP));
+    const height = Math.min(this.highest(width), roundUp(Math.max(Math.min(dry.used, Math.max(cap / width, sorted[0]?.h ?? 0)), CANVAS_STEP), CANVAS_STEP));
     // The size the last frames needed: shrinking to less would only grow again.
     this.recentWidths[this.recentNext] = width;
     this.recentHeights[this.recentNext] = height;
@@ -2150,7 +2166,7 @@ export class Renderer {
     if (!oversized && pack(this.canvas.width, this.canvas.height)) return spots;
     // Coast: in turns, and it is large enough for each of them.
     if (!oversized && dry.used > height && this.canvas.width >= width && this.canvas.height >= height) { spots.clear(); return spots; }
-    const wide = Math.max(width, keepWidth), high = Math.max(height, Math.min(keepHeight, roundUp(cap / wide, CANVAS_STEP)));
+    const wide = Math.max(width, keepWidth), high = Math.min(this.highest(wide), Math.max(height, Math.min(keepHeight, roundUp(cap / wide, CANVAS_STEP))));
     this.resize(wide, oversized ? high : this.roomy(wide, high));
     if (!pack(this.canvas.width, this.canvas.height)) spots.clear();
     return spots;

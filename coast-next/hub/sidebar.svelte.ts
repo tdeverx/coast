@@ -106,7 +106,9 @@ export class Hub {
       if (this.#was?.open) { this.place = this.#was.place; this.at = this.#was.at; } else this.open = false;
     }
   }
-  flip = () => { this.open = !this.open; };
+  flip = () => { if (this.place === 'party') this.at = this.at.slice(0, 1); this.open = !this.open; };
+  /** The pill beside the strip: in a party it brings that first, and pressed again the whole sidebar. */
+  press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party' && this.settings.now.parties) this.party(inside.film); else this.flip(); };
   close = () => { this.open = false; };
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. Open the hub and it is there. */
@@ -117,13 +119,15 @@ export class Hub {
   into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** The page of a friend, or without an id the one with everyone. */
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
-  /** The page of the party for a film. */
-  party = (film: string) => { this.open = true; this.who = false; this.place = 'party'; this.at = [film]; };
+  /** The page of the party for a film, in the sidebar, or beside the strip while that is closed. */
+  party = (film: string) => { this.who = false; this.place = 'party'; this.at = [film]; };
+  /** Beside the strip a party you are in starts with who is there. This is for the rest. */
+  more = () => { this.at = [this.at[0]!, 'more']; };
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
   /** From what is beside the page back to where the hub was. */
   readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length && this.place !== 'party' && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
+  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
   stop() { this.history.stop(); }
 }

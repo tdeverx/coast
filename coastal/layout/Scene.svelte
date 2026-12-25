@@ -6,14 +6,16 @@
   import Fade from '../materials/Fade.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  let { art, out, from, onback }: {
+  let { art, out, within = false, from, onback }: {
     art: string;
     /** It belongs in the corner now. */
     out: boolean;
+    /** In the corner of what it stands in, like a panel, instead of the screen's. That clips it. */
+    within?: boolean;
     /** What shows it small. That is asked with every step, since it may move meanwhile. Without it the picture comes up where it is. */
-    from: () => HTMLElement | null | undefined;
+    from?: () => HTMLElement | null | undefined;
     /** It is back where it came from. */
-    onback: () => void;
+    onback?: () => void;
   } = $props();
   const { share } = useMotion();
   let corner = $state<HTMLElement>(), node = $state<HTMLElement>(), at = $state(0), set = $state(false);
@@ -25,7 +27,7 @@
   function place(share: number) {
     at = share;
     if (!node || !corner) return;
-    const now = from();
+    const now = from?.();
     if (now !== small) { show(0); small = now; }
     // The two lie on each other at the start, so one gives way to the other without a gap.
     show(share);
@@ -45,17 +47,20 @@
   const between = $derived(Math.min(soft, 4 * Math.max(0, 1 - at)));
 </script>
 
-<Plane past>
-  <div class="corner" aria-hidden="true" bind:this={corner}>
-    <div class="picture" bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: place, gone: () => { if (set) onback(); } })}>
+{#snippet picture()}
+  <div class="corner" class:within aria-hidden="true" bind:this={corner}>
+    <div class="picture" bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: place, gone: () => { if (set) onback?.(); } })}>
       <Fade edge="bottom left" lets much={at}><Fade edge="left" late much={soft}><Fade edge="bottom" late much={soft}><Fade edge="top" late much={between}><Fade edge="right" late much={between}><img src={art} alt="" draggable="false" /></Fade></Fade></Fade></Fade></Fade>
     </div>
   </div>
-</Plane>
+{/snippet}
+
+{#if within}{@render picture()}{:else}<Plane past>{@render picture()}</Plane>{/if}
 
 <style>
   /* As wide as the blur it stands on, and as high. On a phone that is the whole screen. */
   .corner { position: absolute; top: var(--space-section); right: var(--space-section); width: min(100vw, var(--reach-side)); aspect-ratio: var(--shape-square); }
+  .within { top: 0; right: 0; width: 100%; pointer-events: none; }
   /* As round as what it comes out of, and square once it is in the corner. */
   .picture { --over: 0; --corner: calc(var(--radius) * max(0, 1 - var(--over))); position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: var(--corner); overflow: clip; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
