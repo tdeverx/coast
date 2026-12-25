@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it. Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from.
+A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it. Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from. Someone's picture goes over into their page, and what closes that stands in its place until it is back.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -41,6 +41,7 @@ It is one piece of glass: it goes along from one to the next and takes the next 
 
 - `page` is a page of the side, the same one it would show open, and `from` the `id` of the one it belongs to. The glass that says what is pointed at grows into it, and while it is there it goes along to the next one that is pressed. It never goes away in between. It stands beside the one it belongs to, as near as the screen has room for. What does not fit scrolls, out to the edge of the glass on every side and there under an `Edge` of its own, but only at an end that has more to scroll to. Nothing in it is cut off, also not while it grows.
 - The first page has no title over it, because the picture or icon it is about stands right beside it. A screen reader still hears the title. If the page has an `href`, put a line in it that leads there.
+- Someone's picture goes over into their page when the same face stands in it, like at the front of a row, and a round button to close the page stands in its place on the strip. It comes back when that closes. Nothing has to be handed over for that.
 - `back` is for a page deeper in, and that one has its title over it, with the way back. `onclose` is a press beside it, Escape, or the same one pressed again: put `page` back to nothing. The side stays closed throughout. What the pill has to say waits until the page is gone, because a note would stand over it.
 - `notes` can be any number. They scroll, and only those in sight exist. At both ends they go on under the pill and under what stays put, behind the same blur as in a side. Reach one there by pointer or keyboard and it comes into sight first.
 - `foot` is for the few that stay put.

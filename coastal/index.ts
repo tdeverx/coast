@@ -21,6 +21,7 @@ export { Hands, type Held } from './layout/hands.svelte';
 export { default as Search } from './layout/Search.svelte';
 export { default as Menu } from './layout/Menu.svelte';
 export { default as Stack } from './layout/Stack.svelte';
+export { default as Goes } from './layout/Goes.svelte';
 export { default as Lazy } from './layout/Lazy.svelte';
 export { default as Scroll } from './layout/Scroll.svelte';
 export { default as Surface } from './elements/Surface.svelte';
