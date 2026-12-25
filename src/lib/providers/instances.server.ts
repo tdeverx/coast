@@ -278,8 +278,8 @@ export async function listProviders(userId: string, includeDisabled = false) {
       username: providerConnections.username,
       status: providerConnections.status,
       settings: providerConnections.settings,
-      historyApproved:sql<boolean>`exists(select 1 from history_previews h where h.connection_id=${providerConnections.id}
-        and h.account_id=${providerConnections.syncAccountId} and h.account_generation=${providerConnections.accountGeneration} and h.approved)`,
+      historyApproved:sql<boolean>`exists(select 1 from history_previews h where h.connection_id=provider_connections.id
+        and h.account_id=provider_connections.sync_account_id and h.account_generation=provider_connections.account_generation and h.approved)`,
       updatedAt: providerConnections.updatedAt,
     }).from(providerConnections).where(eq(providerConnections.userId, userId)),
     includeDisabled ? db.select({
@@ -336,6 +336,7 @@ export async function listProviders(userId: string, includeDisabled = false) {
                 importAchievements: connection.settings.importAchievements,
                 historyApproved:connection.historyApproved,
                 reconcileTracking: connection.settings.reconcileTracking,
+                ...(instance.provider === 'jellyfin' ? { syncWatchRemovals: connection.settings.syncWatchRemovals } : {}),
                 collectionProjection: connection.settings.collectionProjection,
                 collectionProjectionVersion: connection.settings.collectionProjectionVersion,
                 importPlayback: instance.provider === 'jellyfin' && connection.settings.importPlayback !== false,
