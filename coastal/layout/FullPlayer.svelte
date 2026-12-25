@@ -155,7 +155,7 @@
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
       <div class="picture" data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
-        <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+        <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
