@@ -16,7 +16,7 @@ A page a day. Pull it off and it falls away, and the next day was under it all a
 
 ## Use
 
-One day, as big as there is room. With `pulls` someone pulls the page off, up for the next day and down for the one before. It is optional, so it comes from `coastal/charts`.
+One day on a pad: upright, as high as there is room and no wider than a poster, with the date over the day's picture. Where it is big it says what is on that day at its foot. With `pulls` someone pulls the page off, up for the next day and down for the one before. It is optional, so it comes from `coastal/charts`.
 
 ```svelte
 <Sheet bind:this={pad} pulls {days} bind:at label="A page for each day" />

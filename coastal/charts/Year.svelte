@@ -37,8 +37,8 @@
   .months { grid-template-rows: minmax(0, 1fr) auto; }
   .room { position: relative; min-height: 0; }
   .days { display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(var(--weeks), minmax(0, 1fr)); height: 100%; }
-  /* With the whole year in sight it is no wider than its squares, and what is over stays free. */
-  .all :is(.days, .names) { width: min(100%, var(--weeks) * var(--cell)); }
+  /* With the whole year in sight its days are squares, and up to half as wide again where that fills the room: so it ends where the glass does, at any width a wall gives it. */
+  .all :is(.days, .names) { width: min(100%, var(--weeks) * var(--cell) * 1.5); }
   /* What is between two of them belongs to both, so a pointer is always on one. */
   .day { --week: 1; --day: 1; --mark: var(--fill-quiet); grid-area: var(--day) / var(--week); display: block; min-width: 0; min-height: 0; padding: calc(var(--size-line) / 2); }
   .day > span { --corner: calc(var(--space-tight) / 2); display: block; width: 100%; height: 100%; border-radius: var(--corner); background: var(--mark); }

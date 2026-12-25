@@ -26,4 +26,5 @@ For a page or a part of one that is made of many [Widget](Widget.md)s. Say how w
 
 - Someone holds a widget to move it, and the others make room. With `editing` one comes along at once. `still` leaves all of them where they are, for a short version in a side.
 - A tall one is as high as a panel is wide, two low ones with their gap make one tall one. `roomy` is for a page that is about them.
+- On a narrow wall, like a column, nothing is squeezed in beside something that fills a line by itself. A small one that ends up alone is stretched to a whole line.
 - It hands over a new list when the order changes. Keep that, it is all there is to remember.

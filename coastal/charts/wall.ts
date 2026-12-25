@@ -28,7 +28,9 @@ export function fits(items: WallItem[], width: number, gap: number): { places: M
   for (let end = 1; end <= blocks.length; end += 1) {
     cost[end] = Infinity;
     for (let start = 0; start < end; start += 1) {
-      const row = blocks.slice(start, end), off = Math.log(width / (row.reduce((sum, { wide }) => sum + wide, 0) + (row.length - 1) * gap));
+      const row = blocks.slice(start, end), all = row.reduce((sum, { wide }) => sum + wide, 0) + (row.length - 1) * gap, off = Math.log(width / all);
+      // On a narrow wall nothing is squeezed in beside something that fills a line by itself: a small one before a big one gets its own line.
+      if (slim && row.length > 1 && all > width * 1.25) continue;
       // Squeezed is worse than stretched.
       const now = cost[start] + off * off * (off < 0 ? 1.6 : 1);
       if (now < cost[end]) { cost[end] = now; from[end] = start; }

@@ -5,6 +5,7 @@
   import { useLink } from '../materials/linked.svelte';
   import Shade from '../materials/Shade.svelte';
   import { createSpring, springSet, springTo, stepSpring } from '../materials/liquid-glass/vendor';
+  import { resized } from '../materials/resized';
   import { springOf } from '../tokens/motion';
   import { weekday, type ChartDay } from './data';
   let { days, at = $bindable(), label, pulls = false }: {
@@ -17,6 +18,9 @@
     /** It can be pulled off. Leave it out in a `Widget` that is pressed as a whole. */
     pulls?: boolean;
   } = $props();
+  /** Big enough to say what is on that day. */
+  let roomy = $state(false);
+  const measure: Attachment<HTMLElement> = (node) => resized(() => { roomy = node.clientHeight >= 5 * parseFloat(getComputedStyle(node).getPropertyValue('--size-control')); }, node);
   const link = useLink(), i = $derived(Math.max(0, days.findIndex((day) => day.at === at))), last = $derived(i >= days.length - 1);
   let falling = $state.raw<{ id: number; day: ChartDay; x: number; y: number; turn: number; back: boolean }[]>([]), made = 0;
   const pulled = { x: createSpring(), y: createSpring() };
@@ -65,12 +69,13 @@
 </script>
 
 {#snippet page({ date, things }: ChartDay)}
-  {#if things[0]}<img src={things[0].art} alt="" draggable="false" /><Shade /><Shade edge="top" />{:else}<span class="empty"></span>{/if}
+  {#if things[0]}<img src={things[0].art} alt="" draggable="false" /><Shade edge="top" />{#if roomy}<Shade edge="bottom" />{/if}{:else}<span class="empty"></span>{/if}
   <span class="top"><Text role="small">{weekday(date, pulls ? 'long' : 'short')}</Text><Text role="small">{date.toLocaleDateString(undefined, { month: pulls ? 'long' : 'short' })}</Text></span>
   <span class="number"><Text role="hero">{date.getDate()}</Text></span>
+  {#if roomy && things[0]}<span class="foot"><Text lines={1}>{things[0].name}</Text>{#if things[0].line}<Text role="small" quiet lines={1}>{things[0].line}</Text>{/if}</span>{/if}
 {/snippet}
 
-<span class="sheet">
+<span class="sheet" {@attach measure}>
   <span class="under" data-corner></span><span class="under second" data-corner></span>
   {#if !last}<span class="page" data-corner aria-hidden="true">{@render page(days[i + 1])}</span>{/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -79,8 +84,8 @@
 </span>
 
 <style>
-  /* As big as its room, less what the pages under it need at the foot. */
-  .sheet { position: absolute; inset: 0 0 var(--space-nest); }
+  /* A pad, so upright: as high as its room, less what the pages under it need at the foot, and no wider than a poster. In a room narrower than that it fills it. */
+  .sheet { position: absolute; inset: 0 auto var(--space-nest) calc(100% / 2); translate: calc(-100% / 2); max-width: 100%; aspect-ratio: var(--shape-poster); color: var(--ink); }
   .page { --x: 0px; --y: 0px; --turn: 0turn; --corner: var(--outer-corner, var(--radius)); --side: var(--size-control); position: absolute; inset: 0; overflow: clip; background: var(--canvas); translate: var(--x) var(--y); rotate: var(--turn); transform-origin: top; }
   .under { --corner: var(--outer-corner, var(--radius)); --side: var(--size-control); position: absolute; inset: var(--space-gap) var(--space-tight) calc(-1 * var(--space-tight)); background: var(--fill-quiet); }
   .second { inset: var(--space-gap) var(--space-nest) calc(-1 * var(--space-nest)); }
@@ -91,4 +96,5 @@
   .empty { background: var(--fill-quiet); }
   .top { position: absolute; inset: var(--space-gap) var(--space-gap) auto; display: flex; justify-content: space-between; }
   .number { position: absolute; inset: 0; display: grid; place-items: center; }
+  .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); display: grid; }
 </style>

@@ -13,3 +13,8 @@ for (const width of [358, 640, 1000, 1500]) test(`every line fills a wall of ${w
   }
 });
 test('nothing on it takes no room', () => expect(fits([], 500, 16).lines).toBe(0));
+test('on a narrow wall a small one before one that fills a line gets a line of its own', () => {
+  const { places } = fits([{ id: 'small', wide: 172 }, { id: 'big', wide: 360, tall: true }], 360, 16);
+  expect(places.get('small')).toEqual({ x: 0, wide: 360, line: 0, lines: 1 });
+  expect(places.get('big')).toEqual({ x: 0, wide: 360, line: 1, lines: 2 });
+});
