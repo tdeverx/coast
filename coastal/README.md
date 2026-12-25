@@ -138,6 +138,8 @@ The page is drawn past the edges of the screen, as far as the strongest blur on 
 
 A button's tint for pointing, being on and being held is one rule (`materials/answer.svelte.ts`), and it belongs to glass and to the lines of a list. A button without glass never has a background, whatever its state: its text and icons say it. What is not a surface takes it with `data-tint`.
 
+A device that cannot keep up is noticed once, for everything: `watchDevice()` in the app's root counts slow pictures, and `device.struggles` goes from 0 to 2 when three stretches of two seconds in a row spent more than three tenths of their time on pictures slower than thirty a second. The app takes one thing away with each step, the costliest first, and only where the choice was left to it: at 1 what scrolls away fades (`blurs.away`), at 2 the weather is half as strong. A step is taken while nothing moves. It is kept on the device, never goes back by itself, and 0 starts it over.
+
 Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

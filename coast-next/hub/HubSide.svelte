@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
-  import { blurs, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
+  import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -18,12 +18,12 @@
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
-  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands.
+  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
   const held = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = hub.settings.now.progressive;
     blurs.progressive = chosen !== 'off';
-    blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current);
+    blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
   });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});

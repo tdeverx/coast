@@ -79,6 +79,7 @@ export type { WeatherKind } from './effects/weather';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
+export { device, watchDevice } from './effects/device';
 export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';
 export { default as Chat } from './layout/Chat.svelte';
