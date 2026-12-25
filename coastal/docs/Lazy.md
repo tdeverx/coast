@@ -12,6 +12,8 @@ A list that can get long. Only what is on and near the screen exists, so a thous
 | `kind` | `(item: T) => string` | `() => ''` | Things of one kind are about as high, like the days between the rows. It makes a better guess of what is not there yet. |
 | `gap` | `'tight' \| 'nest' \| 'gap' \| 'section'` | `'gap'` | What stands between them. |
 | `scroller` | `HTMLElement` | `$bindable()` | What it scrolls in: the nearest thing round it that does. |
+| `grows` | `boolean` | `false` | What comes or goes grows and shrinks where it stands, and so does one that gets another place. For pictures alone, not for glass. Without it one that gets another place glides there. |
+| `onmove` | `() => void` |  | Something glides to another place right now. For what stands next to one of them. |
 | `onlaid` | `() => void` |  | Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. |
 | `children` | `Snippet<[item: T]>` | required | Draws one. |
 

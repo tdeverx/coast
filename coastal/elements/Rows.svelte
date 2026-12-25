@@ -21,7 +21,7 @@
     /** Says the label over them, where everyone reads it, like the title of `Cells`. */
     named?: boolean;
   } = $props();
-  const { follow } = useMotion();
+  const { follow, shifts } = useMotion(), glides = shifts();
   let rows = $state.raw<Row[]>(untrack(() => notes.map((note) => ({ note, here: true, open: true }))));
   let heights = $state<Record<string, number>>({});
   const places = new Map<string, HTMLElement>();
@@ -32,6 +32,9 @@
     untrack(() => {
       const standing = [...(list?.querySelectorAll<HTMLElement>('[role="listitem"]') ?? [])], at = standing.findIndex((node) => node.contains(document.activeElement));
       const id = rows[at]?.note.id;
+      const ids = rows.map(({ note }) => note.id), before = next.map(({ id }) => ids.indexOf(id)).filter((i) => i >= 0);
+      // The same ones in another order glide past each other.
+      if (list?.isConnected && before.some((spot, i) => i && spot < before[i - 1]!)) { const stood = glides.stood(places.values()); void tick().then(() => glides.go(stood)); }
       rows = rowsAfter(rows, next);
       // Whoever was on a row with the keyboard goes on to the next one when it leaves.
       if (id && !next.some((note) => note.id === id)) void tick().then(() => [...standing.slice(at + 1), ...standing.slice(0, at).toReversed()].flatMap((node) => [...node.querySelectorAll<HTMLElement>('button')]).find((button) => !button.closest('[inert]'))?.focus());
