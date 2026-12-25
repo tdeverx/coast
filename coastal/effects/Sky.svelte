@@ -6,15 +6,13 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { springOf } from '../tokens/motion';
-import { skies, type SkyName } from '../tokens/sky';
+  import { skies, type SkyName } from '../tokens/sky';
   import { useLink } from '../materials/linked.svelte';
   import { createSpring, springSet, springTo, stepSpring } from '../materials/liquid-glass/vendor';
-import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { vouchFor } from '../materials/liquid-glass/vendor/capture/media';
   import { resized } from '../materials/resized';
   import Shade from '../materials/Shade.svelte';
-  import Swap from '../materials/Swap.svelte';
-  import { glows, useBehind } from './behind';
   import { onScreen } from './shimmer';
   import { flat, painter, sharp, still as drawn, toward, type Painter } from './sky';
   let { weather, moves = false }: {
@@ -23,7 +21,6 @@ import { useMaterialScene } from '../materials/liquid-glass/scene-context';
     /** The water, the clouds and the lamp move. Only for one as large as a hero: all glass over it is drawn along with it. */
     moves?: boolean;
   } = $props();
-  const behind = useBehind();
   const link = useLink(), scene = useMaterialScene();
   const live = $derived(moves && !link.still), now = $derived<SkyName>(weather);
   /** Steps of the size a still one is painted in, so it is not painted again for every px. */
@@ -72,9 +69,7 @@ import { useMaterialScene } from '../materials/liquid-glass/scene-context';
 </script>
 
 <div class="sky" aria-hidden="true">
-  {#if behind() === 'words'}{:else if behind() === 'glow' && !moves}<Shade glow={glows[weather]} from="top" />
-  {:else if behind() === 'glow'}<Swap id={glows[weather]} what={glows[weather]} by="fade">{#snippet children(colour)}<Shade glow={colour} from="top" />{/snippet}</Swap>
-  {:else if broken}<Shade glow="var(--info)" />
+  {#if broken}<Shade glow="var(--info)" />
   {:else if live}<canvas {@attach runs}></canvas>
   {:else}<div class="still" {@attach stands}>{#if picture}<img src={picture} alt="" draggable="false" />{/if}</div>{/if}
 </div>

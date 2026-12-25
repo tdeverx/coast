@@ -1,7 +1,7 @@
 <!-- For You while it loads, while there is nothing in it and when something is wrong, one part at a time. What picks them is in the middle of the foot, or of a page that is nothing but words, and not part of the page. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, provideBehind, screen, type Behind, type Featured, type NoteContent } from '../../coastal';
+  import { Bar, Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
@@ -14,12 +14,9 @@
 
   const states = new States(), hub = new Hub(), playback = new Playback(), search = new Search();
   provideBar(search);
-  /** What stands behind the words, to pick one of the three. An address can say it too, like `#page-empty-words`. */
-  let behind = $state<Behind>('glow');
-  provideBehind(() => behind);
   $effect(() => () => { states.stop(); hub.stop(); });
   // The address can say where to start, like `#rows-empty`.
-  const read = () => { const [place, look, back] = location.hash.slice(1).split('-'); if (back === 'glow' || back === 'words' || back === 'sky') behind = back; if (place in places) states.go(place as PlaceName, look); };
+  const read = () => { const [place, look] = location.hash.slice(1).split('-'); if (place in places) states.go(place as PlaceName, look); };
   read();
   let wide = $state(0), over = $state(false);
   const alone = $derived(screen.phone && search.open);
@@ -104,7 +101,6 @@
 
 {#snippet toast()}
   {#if !plain && (picks || !screen.phone)}<Dock at={says ? 'center' : 'bottom'} above={screen.phone && hub.open}><Stack gap="nest">
-    <Segmented label="Behind the words" options={[{ value: 'glow', label: 'Glow' }, { value: 'words', label: 'Just words' }, { value: 'sky', label: 'Lighthouse' }]} bind:value={behind} />
     <Segmented label="State" options={looks[states.place]} bind:value={() => states.look, (look) => states.go(states.place, look)} />
     <Segmented label="Where" options={Object.entries(places).map(([value, label]) => ({ value, label }))} bind:value={() => states.place, (place) => states.go(place as PlaceName)} />
   </Stack></Dock>{/if}
