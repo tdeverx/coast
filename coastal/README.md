@@ -27,7 +27,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## Reference
 
-`reference/` is the documentation of the kit as a page, and the place to see drift. It shows every piece side by side in every value of its options, and every token. Pick one and it stands alone in the middle, with its options as lines beside it, or under it on a phone, and with its docs further down the page. That is how Coast's own UI reference and its editor for media cards work. Under Canvas is what it stands on: a pattern, a picture or black. Under Options it can be put in a ready look, made wider or narrower, and played again.
+`reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. A folder is a row, a piece stands in it as it looks, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar and its docs further down the page. The button beside the pill changes what it stands on, how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.
 
     bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
     bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview

@@ -787,6 +787,7 @@ export class Walker {
         this.background(record, style, image, rect, borders, base, zoom, radiiNow);
     }
     const childOwner = surface ? surface.id : input.owner;
+    if (surface) this.ledger.stands(surface.id, rect.x, rect.y);
     if (display === "list-item")
       this.marker(record, style, rect, borders, { ...base, owner: childOwner }, zoom);
     const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow);

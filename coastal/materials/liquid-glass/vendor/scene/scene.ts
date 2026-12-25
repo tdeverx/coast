@@ -1286,6 +1286,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     node instanceof Element &&
     (node.hasAttribute("data-lg-canvas") || node.closest("[data-lg-ignore]") !== null);
 
+  /** Coast: only something the glass never sees came or went, like the snow on a card. Its own canvases are something else. */
+  const beside = ({ type, addedNodes, removedNodes }: MutationRecord) =>
+    type === "childList" &&
+    [...addedNodes, ...removedNodes].every(
+      (node) => node instanceof Element && node.hasAttribute("data-lg-ignore") && !node.hasAttribute("data-lg-canvas"),
+    );
+
   const unseen = (style: string | null) => /(?:^|;)\s*opacity:\s*0\s*(?:;|$)/.test(style ?? "");
 
   /** Coast: takes note of what changed; whether any of it can matter to the glass. */
@@ -1293,7 +1300,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     let relevant = false;
     let restyled = false;
     for (const record of records) {
-      if (ours(record.target) || isRevealStyle(record)) continue;
+      if (ours(record.target) || isRevealStyle(record) || beside(record)) continue;
       // Press elevation changes the order of independent canvases too.
       // Shared group members only reorder their DOM labels.
       if (record.attributeName === "data-lg-press" && record.target instanceof HTMLElement) {

@@ -15,12 +15,14 @@
   import Credits from './Credits.svelte';
   import Profile from './Profile.svelte';
   import Services from './Services.svelte';
-  let { path, me, mine, running, settings, managed, onopen, onback }: {
+  let { path, me, mine, running, settings, managed, onopen, onback, onmake }: {
     path: string[];
     /** Whose they are, by the `id` in the hub. */
     me: string;
     mine: Mine; running: Running; settings: Settings; managed: boolean;
     onopen: (path: string[]) => void; onback: () => void;
+    /** Sets up a kind of card on the page itself. */
+    onmake?: (kind: Kind) => void;
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])!), in1 = $derived(path[1]);
   const into = (id: string) => onopen([...path, id]);
@@ -46,7 +48,7 @@
             {#snippet menu()}<Cell icon="copy" label="Copy the link" /><Cell icon="trash" label="Stop sharing" danger onclick={() => { mine.links = mine.links.filter(({ id }) => id !== one.id); }} />{/snippet}
             <Cell art={one.art} label={one.title} line={one.until} {menu} />
           {/each}
-        {:else if id === 'cards'}{#each kinds as { id, label } (id)}<Cell icon={signs[id]} {label} opens disabled={!settings.now.badges} onclick={() => into(id)} />{/each}
+        {:else if id === 'cards'}{#each kinds as { id, label } (id)}<Cell icon={signs[id]} {label} opens disabled={!settings.now.badges} onclick={() => (onmake ? onmake(id) : into(id))} />{/each}
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={settings.now.mix ? 'On' : 'Off'} opens disabled={!settings.now.weather} onclick={() => into('mix')} />{/if}
       </Lines>
     {/each}

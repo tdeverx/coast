@@ -50,7 +50,7 @@ export const groupsOf = (entry: Entry): { title: string; all: Knob[] }[] => {
 const set = (entry: Entry, given: Given) => (entry.knobs ?? []).filter(({ name, start, takes }) => given[name] !== undefined && given[name] !== '' && given[name] !== (start ?? (takes === 'switch' ? false : undefined)));
 /** How it is written the way it stands there now. */
 export function written(entry: Entry, given: Given): string {
-  const parts = set(entry, given).map(({ name }) => { const value = given[name]; return value === true ? ` ${name}` : typeof value === 'string' ? ` ${name}="${value}"` : ` ${name}={${JSON.stringify(value)}}`; });
+  const parts = set(entry, given).map(({ name }) => { const value = given[name]; return value === true ? ` ${name}` : typeof value === 'string' ? ` ${name}="${value}"` : ` ${name}={${JSON.stringify(value, (_, part) => (typeof part === 'string' && part.startsWith('data:') ? '…' : part))}}`; });
   return entry.knobs?.some(({ name, required }) => name === 'children' && required) ? `<${entry.name}${parts.join('')}>…</${entry.name}>` : `<${entry.name}${parts.join('')} />`;
 }
 /** The page that draws one piece on a screen of its own. */
