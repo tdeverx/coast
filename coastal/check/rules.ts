@@ -41,6 +41,13 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkAtRules('media', (rule) => {
     if (/width|height/.test(rule.params)) add(rule.source!.start!.line, `screen sizes belong in the token file: @media ${rule.params}`);
   });
+  // What is as long as what it says stops at a circle. `Surface` sees to that, and so does the little that is round by itself.
+  root.walkRules((rule) => {
+    const said = (prop: RegExp) => rule.nodes.find((one): one is postcss.Declaration => one.type === 'decl' && prop.test(one.prop))?.value;
+    const padding = said(/^padding(-inline)?$/), long = said(/^(height|min-height|white-space)$/) !== undefined;
+    if (/^var\(--radius-round\)$/.test(said(/^border-radius$/) ?? '') && padding && long && /^(undefined|\w+-content)$/.test(String(said(/^width$/))) && sides(padding).some((side) => side !== '0') && /^(0|undefined)$/.test(String(said(/^min-width$/))))
+      add(rule.source!.start!.line, `${rule.selector} is round and as long as what it says, so its min-width is its height`);
+  });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.

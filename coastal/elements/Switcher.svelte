@@ -150,6 +150,7 @@
     align-content: center;
     /* A long name comes as near the buttons as things in glass are to each other. */
     width: max-content;
+    min-width: var(--size-control);
     max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;

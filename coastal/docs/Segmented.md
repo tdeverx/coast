@@ -25,7 +25,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 <Segmented label="Library" arrows options={places.map(({ name, path }) => ({ value: path, label: name, href: path }))} value={here} />
 ```
 
-Short words, an icon beside them if it helps. Every choice is as wide as what it says, and the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With `href` they are links.
+Short words, an icon beside them if it helps. Every choice is as wide as what it says, but never narrower than it is high, so a single digit stands in a circle. And the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With `href` they are links.
 
 A choice with a `tone` is in that colour while it is chosen, its words and its tint, like a status. Its words are only ever in its own colour, with a sharp edge where the glass ends. The glass is tinted too, and turns gradually from the one colour into the next on its way. Without one it is `--highlight`, white unless someone picks their own.
 

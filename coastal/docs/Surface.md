@@ -62,6 +62,8 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
 
+What is as long as what it says is never narrower than it is high, however little that is, and then it stands in the middle. So a round one stops at a true circle: a round end is a half circle, and it only eases into the long sides as far as there is length for it, so on a circle nothing is left of the continuous corner and it comes back bit by bit as it gets longer. A `fit` one with the system's corner, like the bubble of one letter, gets there too: its corner is at least half of its height. That is so for all of it, glass or not, and a piece never sets it.
+
 Corners and heights nest by themselves: what stands inside is less round by the gap round it, whatever it is. With `nest`, things with a shape of their own can stand inside, and text beside them still ends well clear of the side. Without it, put text or an icon inside.
 
 The space at both ends is worked out too (`tokens/ends.css`): a picture or a button stands as far from the side as from the top, text and icons stand `gap` from the glass, and 8 further in a capsule one row high. A line of its own inside a surface puts `data-ends` on itself, and something new with a body puts `data-body` on itself. The check refuses side padding in any other piece.
