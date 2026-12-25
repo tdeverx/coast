@@ -22,10 +22,17 @@ function followLine(){
     onchange:up=>{if(lineRoom===id)partyLine.up=up;},
     ontimeline:next=>{if(lineRoom===id)followTimeline(next);},
     onitem:({item})=>{const r=syncedPlayer.room;if(lineRoom===id&&r&&(item.mediaId!==r.mediaId||item.edition!==r.edition||item.durationSeconds!==r.durationSeconds))void pollSynced();},
-    onmessage:next=>{if(lineRoom===id&&!partyLine.messages.some(message=>message.id===next.id))partyLine.messages=[...partyLine.messages,next].slice(-keptMessages);},
+    onmessage:next=>{if(lineRoom===id)keepMessage(next);},
     onremoved:removed=>{if(lineRoom===id)partyLine.messages=partyLine.messages.filter(message=>message.id!==removed);},
     onclosed:()=>{if(lineRoom===id)void pollSynced();}
   });
+}
+function keepMessage(next:PartyMessage){if(!partyLine.messages.some(message=>message.id===next.id))partyLine.messages=[...partyLine.messages,next].slice(-keptMessages);}
+/** Says something in the party, or feels something: about what is on, or about a message. It is there at once for whoever said it. */
+export async function sayInParty(input:{text:string}|{emoji:string;target?:string}){
+  const r=syncedPlayer.room;if(!r)return;
+  const sent=await api<PartyMessage>(`synced/${r.id}/messages`,input);
+  if(lineRoom===r.id)keepMessage(sent);
 }
 function followTimeline(next:PartyTimeline){
   const r=syncedPlayer.room;if(!r||syncedPlayer.changing||next.revision<r.revision)return;

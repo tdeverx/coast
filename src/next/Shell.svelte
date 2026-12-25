@@ -22,6 +22,7 @@
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
   import { Playback } from './player/playback.svelte';
+  import { Talk } from './player/talk.svelte';
   import Whole from './player/Whole.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
@@ -60,6 +61,8 @@
 
   // What plays, for every page. Cards, menus and pages start it through `plays`.
   const playback = new Playback();
+  /** The chat of the party you are in. */
+  const talk = new Talk(() => user?.id);
   $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
   let wide = $state(0), over = $state(false);
   // What the shared workings have to say, like progress that could not be saved, is said here as a note, once each.
@@ -139,8 +142,8 @@
   </Player>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} part="stage" covered={hub.open} />{/snippet}
-{#snippet held()}<Whole {playback} part="pill" covered={hub.open} aside={hub.open} at={user?.settings.playerPillSide ?? 'middle'} shown={!alone} />{/snippet}
+{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} />{/snippet}
+{#snippet held()}<Whole {playback} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={user?.settings.playerPillSide ?? 'middle'} shown={!alone} />{/snippet}
 
 {#snippet toast()}<Picking />{/snippet}
 

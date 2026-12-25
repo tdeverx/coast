@@ -1,14 +1,17 @@
 <!--
   What is playing on the whole screen, and the pill that holds its controls. `stage` goes in the stage layer while `playback.there`,
-  `pill` in the player layer. The party's chat comes into the same pill.
+  `pill` in the player layer. The chat of the party you are in lives in the same pill, also while nothing has the whole screen.
 -->
 <script lang="ts">
-  import { Chat, FullPlayer, screen, type Held } from 'coastal';
+  import { Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
   import type { Playback } from './playback.svelte';
   import Sets from './Sets.svelte';
-  let { playback, part, covered = false, aside = false, at = 'middle', shown = true }: {
+  import type { Talk } from './talk.svelte';
+  let { playback, talk, you, part, covered = false, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
+    /** What is said in the party, and you beside what you say. */
+    talk: Talk; you?: Who;
     part: 'stage' | 'pill';
     /** Something else has the screen for a moment, like the hub. */
     covered?: boolean;
@@ -35,11 +38,13 @@
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} {covered} host={playback.host} words={playback.words} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} {covered} quiet={playback.writes} host={playback.host} words={playback.words} {hands}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />
   {/if}
 {:else}
-  <Chat lines={[]} alone player={held} {at} {aside} shown={!!held && shown && (playback.controls || covered)} onsend={() => {}} onreact={() => {}} ongone={() => {}} />
+  <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->
+  <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} keys={playback.whole && !covered}
+    shown={shown && (playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party)} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
 {/if}

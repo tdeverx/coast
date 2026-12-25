@@ -27,6 +27,8 @@ export class Playback {
   readonly hands = new Hands();
   /** Whether those controls are there, and how high they stand, in px. */
   controls = $state(false);
+  /** Someone writes in the chat, so the controls keep still. */
+  writes = $state(false);
   stands = $state(0);
   /** Asked to stay with the credits of this one. */
   #stays = $state<string>();
