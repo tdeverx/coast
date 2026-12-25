@@ -4,7 +4,7 @@
   const party = useParty(), moves = useMoves();
 </script>
 <div class="bar"><span data-back><Button actionSize="regular" iconShape="circle" contentSpec={{ icon: 'arrowLeft', label: 'Back' }} onclick={() => party.side.back()} /></span><h1>Party</h1></div>
-<div><div class="heads" class:many={party.everyone.length > 9}><Circles /></div><Cell bare={false} /></div>
+<div><div class="heads" class:many={party.everyone.length > 9}><Circles /></div><Cell bare={false} full /></div>
 <Reactions id="ferry" />
   <Group title="Up next" i={1}><Strip><Card id="understory" shape="wide" line="Devi’s pick" /><Card id="parallax-motel" shape="wide" line="Joss’s pick" /><Card id="amber-route" shape="wide" line="Your pick" /></Strip></Group>
   {#if party.outside.length}<Group title="Ask someone in" i={2}><div class="stack">{#each party.outside as id (id)}{@const p = someone(id)}{@const sent = party.asked.includes(id)}<div out:moves.fold><Plate art={p.title} strength={.95} label={`${p.name}, ${titles[p.title!].name}`} onclick={e => party.open({ kind: 'friend', id }, e)}><div class="person"><Face person={p} size={40} /><span class="two"><strong>{p.name}</strong><span>{titles[p.title!].name}</span></span><Button actionSize="badge" activeMode="action" active={sent} activeIcon="check" activeLabel="Asked" contentSpec={{ text: 'Invite', icon: 'plus' }} onclick={() => party.ask(id)} /></div></Plate></div>{/each}</div></Group>{/if}

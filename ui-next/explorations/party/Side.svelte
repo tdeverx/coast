@@ -20,11 +20,13 @@
   // The one picture. Without a party there is nothing to carry.
   const home = $derived(party.side.now.page.kind === 'home'), more = $derived(party.side.now.page.kind === 'extra'), settled = $derived(o > .995 && j < .004);
   const seat = $derived.by<Box>(() => { void [o, j, top, H, W]; const r = home ? party.cell?.getBoundingClientRect() : undefined; return r?.width ? { x: r.left, y: r.top, w: r.width, h: r.height, r: 24 } : { x: hub.x, y: hub.y, w: hub.w, h: 200, r: 24 }; });
-  const sky = $derived<Box>({ x: panel ? hub.x : hub.x + over * .35, y: hub.y - top * .55, w: panel ? hub.w : hub.w - over * .35, h: phone ? 320 : 372, r: 0 });
+  const sky = $derived<Box>({ x: hub.x + hub.w - 568, y: hub.y - top * .55, w: 568, h: 560, r: 0 });
   // It fills the glass while the glass is small, then settles into its place.
-  const art = $derived(between(box, between(seat, sky, j), k * k)), soft = $derived(panel ? (1 - k) * .9 : Math.max(1 - k, Math.min(1, j * 2.5))), low = $derived(Math.min(1, j) * k);
+  const art = $derived(between(box, between(seat, sky, j), k * k)), soft = $derived((1 - k) * (panel ? .9 : 1)), low = $derived(Math.min(1, j * 2.5) * k);
   const bare = $derived(!settled), seen = $derived(party.on && !settled ? home || more ? 1 : 1 - k : 0);
-  const mask = $derived(`linear-gradient(to right, rgb(0 0 0 / ${1 - soft}), rgb(0 0 0 / ${1 - soft * .35}) 26%, #000 58%), linear-gradient(to top, rgb(0 0 0 / ${1 - low}), rgb(0 0 0 / ${1 - low * .62}) 34%, #000 72%)`);
+  // Once you are in, it fades from the top right corner down to the opposite one, and is gone before it has an edge.
+  const fall = $derived(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(0 0 0 / ${(1 - low * t * t * (3 - 2 * t)).toFixed(3)}) ${(20 + t * 30).toFixed(1)}%`; }).join(', '));
+  const mask = $derived(`linear-gradient(to right, rgb(0 0 0 / ${1 - soft}), rgb(0 0 0 / ${1 - soft * .35}) 26%, #000 58%), linear-gradient(to bottom left, ${fall})`);
   // Drag it back towards the pill, and it goes back into the pill.
   let held = false, live = false, sx = 0, sy = 0, last = 0, speed = 0, from = 0;
   function down(e: PointerEvent) { const t = e.target as HTMLElement, mine = el?.contains(t) && !t.closest('.strip, input, [data-own-drag], .segmented-control'), rim = W - e.clientX < 22; if (!(party.right ? mine : rim)) return; held = true; live = false; sx = last = e.clientX; sy = e.clientY; from = open.current; speed = 0; }
@@ -35,7 +37,7 @@
 <svelte:window bind:innerWidth={W} bind:innerHeight={H} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={keys} />
 {#if party.right || o > .002}<Grown {box} bind:el label="Your hub" inert={!party.right} glass={panel ? 1 : Math.max(0, 1 - k * 1.8)} edge={panel ? 1 : Math.max(0, 1 - k * 1.6)}>
   {#if !panel}<div class="veil" class:phone style:opacity={1}>{#if !phone}<ProgressiveBlur edge="right" size="100%" radius={16} steps={5} trimBands /><ProgressiveBlur edge="right" size="100%" radius={0} tint="black" tintOpacity={.9} />{/if}</div>{/if}
-  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" style:object-position={`${50 - 38 * Math.min(1, j) * k}% 50%`} /></div>{/if}
+  {#if seen > .01}<div class="art" style:left={`${art.x}px`} style:top={`${art.y}px`} style:width={`${art.w}px`} style:height={`${art.h}px`} style:border-radius={`${art.r}px`} style:opacity={seen * (1 - Math.min(.7, low * top / 500))} style:mask-image={mask}><img src={large(film.title)} alt="" style:object-position={`${50 - 11 * Math.min(1, j) * k}% 50%`} /></div>{/if}
   <div class="column" class:boxed={panel} style:left={`${W - wide - (panel ? pad + strip : 0)}px`} style:top={`${panel ? pad : 0}px`} style:width={`${wide}px`} style:height={`${panel ? hub.h : H}px`} style:--hub-width={`${wide}px`} style:opacity={phone ? Math.min(1, Math.max(0, (k - .2) * 2)) : k > .98 ? 1 : Math.max(0, (k - .2) * 1.6)}>
     <Pages trail={party.side} onscroll={y => top = y}>{#snippet children(page)}{#if page.kind === 'home'}<div class="content" bind:offsetHeight={inner}><Home {bare} mini={panel} /></div>{:else if page.kind === 'extra'}<div class="content"><More /></div>{:else}<HubPage {page} />{/if}{/snippet}</Pages>
     {#if top > 6}<div class="lip"><ProgressiveBlur edge="top" size="100%" radius={10} steps={3} /></div><div class="lip shade"></div>{/if}{#if !panel || inner > H - 32 || party.side.now.page.kind !== 'home'}<div class="lip low"><ProgressiveBlur edge="bottom" size="100%" radius={6} steps={2} /></div>{/if}
