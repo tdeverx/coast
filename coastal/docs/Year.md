@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Every day of a year as a small mark, week by week, brighter the more there was. As much of the year as there is room for, and it ends with the last.
+Every day of a year as a small square, week by week, brighter the more there was. As much of the year as there is room for, and it ends with the last.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

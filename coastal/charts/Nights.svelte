@@ -43,8 +43,9 @@
   .number { display: grid; place-items: center; min-width: var(--size-icon); height: var(--size-icon); border-radius: var(--radius-round); }
   .today { background: var(--ink); color: var(--canvas); }
   .says { position: absolute; inset: auto var(--space-nest) var(--space-nest); }
-  .lying .date { inset: 0 auto 0 var(--space-nest); align-content: center; }
-  .lying .says { inset: 0 var(--space-section) 0 calc(var(--space-nest) + var(--size-control)); display: grid; align-content: center; }
+  /* Lying down, the day and its number stand beside each other. */
+  .lying .date { inset: 0 auto 0 var(--space-nest); grid-template-columns: calc(var(--size-icon) + var(--space-gap)) auto; align-items: center; gap: var(--space-tight); }
+  .lying .says { inset: 0 var(--space-section) 0 calc(2 * var(--space-nest) + var(--size-control) + var(--space-gap)); display: grid; align-content: center; }
   .lying .faces { position: absolute; inset: 0 var(--space-nest) 0 auto; display: grid; align-content: center; }
   .ready { background: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-quiet)), transparent); }
   .on, .over { outline: var(--size-line) solid var(--ink); }

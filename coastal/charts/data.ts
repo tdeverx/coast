@@ -10,6 +10,8 @@ export type Bar = { at: number; value: number; parts?: { art: string; value: num
 export type Heaped = { id: string; pile: number; name: string; art: string };
 /** `skips` is how often it is skipped, from 0 to 1. */
 export type Track = { name: string; length: number; value: number; skips?: number };
+/** One part of a whole, with a picture of what it mostly was. */
+export type Part = { name: string; value: number; art: string };
 /** Something two people both have an opinion on, each from 0 to 100. */
 export type Share = { name: string; art: string; a: number; b: number };
 

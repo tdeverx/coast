@@ -1,5 +1,5 @@
 // Made up, like everything in the reference: five weeks of days for the charts and calendars, and what they need besides.
-import type { Bar, ChartDay, ChartThing, Heaped, Share, Track } from '../charts';
+import type { Bar, ChartDay, ChartThing, Heaped, Part, Share, Track } from '../charts';
 import { june, titles } from './made-up';
 
 const now = new Date(2026, 11, 16), number = (at: number, of: number) => (at * 7919 + 13) % of;
@@ -14,3 +14,5 @@ export const tracks: Track[] = [['Slow Harbour', 214, 61], ['Tin Roof', 188, 22,
 export const shares: Share[] = [['Slow drama', 88, 80], ['Science fiction', 70, 91], ['Mystery', 45, 52], ['Comedy', 30, 66], ['Horror', 12, 24]].map(([name, a, b], i) => ({ name, a, b, art: titles[i]!.wide }) as Share);
 export const year = Array.from({ length: 365 }, (_, at) => (at > 349 ? 0 : number(at, 9) < 2 ? 0 : number(at, 240)));
 export const rings = Array.from({ length: 40 }, (_, at) => (at === 17 ? 0 : 200 + number(at, 700)));
+export const parts: Part[] = [['Watch', 570, 0], ['Play', 210, 2], ['Listen', 95, 3], ['Read', 85, 4]].map(([name, value, which]) => ({ name: name as string, value: value as number, art: titles[which as number]!.wide }));
+export const picks: ChartThing[] = [['A film, 1h 41m', 3], ['A series, 48m each', 5], ['A film, 2h 4m', 1]].map(([line, which]) => { const title = titles[which as number]!; return { id: title.id, name: title.name, art: title.tall, line: line as string }; });

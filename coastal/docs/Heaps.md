@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One cover for every thing, dropped on the pile it belongs to.
+One cover for every thing, dropped on the pile it belongs to. The piles are real ones: each cover lies on the one before, and the higher the pile, the more there are.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

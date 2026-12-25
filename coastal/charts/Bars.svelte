@@ -1,4 +1,4 @@
-<!-- How much there was of something, bar by bar, and each is made of the pictures of what it was. Or all are cut from one picture. -->
+<!-- How much there was of something, bar by bar, and each is made of the pictures of what it was. Or all are cut from one picture. A bar that has no picture is in the ink. -->
 <script lang="ts">
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -18,7 +18,7 @@
 
 <span class="bars" class:fine class:one={!!art} style:--many={bars.length}>{#each bars as bar, i (i)}
   <span class="bar" data-i={bar.at} style:--i={i}>
-    <span class="body" data-corner class:none={!bar.value} class:back={some ? bar.at !== on : bar.ahead} {@attach follow('--share', () => Math.min(1, bar.value / top), 'push', '')}>
+    <span class="body" data-corner class:none={!bar.value} class:ink={!art && !bar.parts?.length && !!bar.value} class:back={some ? bar.at !== on : bar.ahead} {@attach follow('--share', () => Math.min(1, bar.value / top), 'push', '')}>
       {#if art}{#if bar.value}<img src={art} alt="" draggable="false" />{/if}{:else}{#each bar.parts ?? [] as part, i (i)}<span class="part" style:--of={part.value}><img src={part.art} alt="" draggable="false" /></span>{/each}{/if}
     </span>
     {#if bar.label}<Text role="small" quiet={bar.at !== on}>{bar.label}</Text>{/if}
@@ -36,6 +36,7 @@
   .fine .body { --corner: var(--space-tight); min-height: var(--space-tight); }
   /* A day with nothing on is still a day. */
   .none { min-height: var(--size-line); background: var(--fill-quiet); }
+  .ink { background: var(--ink); }
   .part { --of: 1; position: relative; flex: var(--of) 1 0; min-height: 0; overflow: clip; }
   img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .one img { inset: auto auto 0 calc(-100cqw * var(--i) / var(--many)); width: 100cqw; height: 100cqh; max-width: none; }

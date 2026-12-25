@@ -79,8 +79,8 @@
 </span>
 
 <style>
-  /* It keeps its shape, and leaves room at the foot for the pages under it. */
-  .sheet { --across: min(100cqw, (100cqh - var(--space-nest)) * 0.84); position: absolute; left: calc((100cqw - var(--across)) / 2); top: 0; width: var(--across); height: calc(100cqh - var(--space-nest)); }
+  /* As big as its room, less what the pages under it need at the foot. */
+  .sheet { position: absolute; inset: 0 0 var(--space-nest); }
   .page { --x: 0px; --y: 0px; --turn: 0turn; --corner: var(--outer-corner, var(--radius)); --side: var(--size-control); position: absolute; inset: 0; overflow: clip; background: var(--canvas); translate: var(--x) var(--y); rotate: var(--turn); transform-origin: top; }
   .under { --corner: var(--outer-corner, var(--radius)); --side: var(--size-control); position: absolute; inset: var(--space-gap) var(--space-tight) calc(-1 * var(--space-tight)); background: var(--fill-quiet); }
   .second { inset: var(--space-gap) var(--space-nest) calc(-1 * var(--space-nest)); }
@@ -89,6 +89,6 @@
   .falling { pointer-events: none; }
   img, .empty { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .empty { background: var(--fill-quiet); }
-  .top { position: absolute; inset: var(--space-nest) var(--space-nest) auto; display: flex; justify-content: space-between; }
+  .top { position: absolute; inset: var(--space-gap) var(--space-gap) auto; display: flex; justify-content: space-between; }
   .number { position: absolute; inset: 0; display: grid; place-items: center; }
 </style>

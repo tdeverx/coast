@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-How much there was of something, bar by bar, and each is made of the pictures of what it was. Or all are cut from one picture.
+How much there was of something, bar by bar, and each is made of the pictures of what it was. Or all are cut from one picture. A bar that has no picture is in the ink.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
