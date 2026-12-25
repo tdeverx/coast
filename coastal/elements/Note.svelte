@@ -53,7 +53,7 @@
   <div class="words"><Text as="p" role={loud || big ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
   {#if !turned}{@render count()}{/if}
   {#each note.actions as action (action.text)}
-    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
+    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={!!action.tone} tone={action.tone} danger={action.tone === 'danger'} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
   {/each}
   {#if note.sign && !note.actions?.length}<Icon name={note.sign} />{/if}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
