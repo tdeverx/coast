@@ -936,7 +936,7 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
       // its silhouette across that footprint to avoid a hard RGB contour.
       float footprint = 0.8 * uPixel + spread;
       cover = (1.0 - smoothstep(-footprint, footprint, f.d)) * f.alpha;
-      dark = hairline(p, f.n, f.d, roundness(f.h, f.r)) * f.alpha * (uPixel / (uPixel + spread));
+      dark = hairline(p, f.n, f.d) * f.alpha * (uPixel / (uPixel + spread));
       dark *= 1.0 - 0.8 * tabLift;
     }
     if (uParams.z > 0.0 && cover < 1.0) {
@@ -1169,7 +1169,7 @@ vec4 composeWithLens(vec2 p) {
     shade = clamp(strength * lift * f.alpha * ring * (1.0 - cover), 0.0, 1.0);
     // The dispersion pass adds its own outer lip after sampling this hairline.
     float line = thumb ? thumbHairline(p, f.n, f.d)
-                       : min((tab ? 0.3 : 1.35) * lift * hairline(p, f.n, f.d, 0.0), 0.6);
+                       : min((tab ? 0.3 : 1.35) * lift * hairline(p, f.n, f.d), 0.6);
     shade += line * f.alpha * (1.0 - shade);
   }
 

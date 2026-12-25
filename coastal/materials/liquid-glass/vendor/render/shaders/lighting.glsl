@@ -19,14 +19,6 @@ const float SHADE_DEPTH = 18.0;
 const float SHEEN_DEPTH = 6.0;
 const float SHADE = 0.019;
 const float HAIRLINE_WIDTH = 0.85;
-// What `flank` comes to on average round a circle: 1 - 2 / pi.
-const float FLANK_OF_CIRCLE = 0.36338023;
-
-// 1 for a circle, 0 for all that is half as long again as it is wide, or has straight sides up to its corners.
-float roundness(vec2 h, float r) {
-  float least = max(min(h.x, h.y), 1e-3);
-  return clamp(3.0 - 2.0 * max(h.x, h.y) / least, 0.0, 1.0) * smoothstep(0.9, 1.0, r / least);
-}
 
 // The lighting on the face: a faint shade inside the lit edge and along the flanks, a sheen
 // screen-blended just inside the top and bottom, and two thin specular rims on the bevel.
@@ -55,13 +47,11 @@ vec3 finish(vec3 seen, vec2 n, float d) {
 
 // Darken only the part of the pixel occupied by the outer hairline. Bound the opacity
 // before weighting it, so shades near black cannot turn a sliver into a solid dot.
-// `round`: how much of a circle it is (see `roundness`). The line stands outside the glass, so on the flanks
-// alone it makes a circle wider than it is high. There the same dark goes all the way round.
-float hairline(vec2 p, vec2 n, float d, float round) {
+float hairline(vec2 p, vec2 n, float d) {
   float band = rimCoverage(d, HAIRLINE_WIDTH);
   float dark = 0.0;
   if (band > 0.0) {
-    float flank = mix(1.0 - abs(dot(n, LIGHT_AXIS)), FLANK_OF_CIRCLE, round);
+    float flank = 1.0 - abs(dot(n, LIGHT_AXIS));
     float strength = uLighting.z * mix(uLighting.w, 1.0, flank);
     float luma = dot(sharpAt(p), LUMA);
     dark = band * min(strength / max(luma, 0.35), 0.9);
@@ -70,7 +60,7 @@ float hairline(vec2 p, vec2 n, float d, float round) {
 }
 
 float thumbHairline(vec2 p, vec2 n, float d) {
-  return min((1.45 + 0.6 * abs(n.y)) * hairline(p, n, d, 0.0), 0.95);
+  return min((1.45 + 0.6 * abs(n.y)) * hairline(p, n, d), 0.95);
 }
 
 #if defined(GLASS_SLIDER) || defined(GLASS_SWITCH) || defined(GLASS_EXTENDED) || defined(GLASS_TAB_DISPERSION)
