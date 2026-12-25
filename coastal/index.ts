@@ -79,6 +79,7 @@ export type { WeatherKind } from './effects/weather';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
+export { lasts } from './tokens/hands';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';

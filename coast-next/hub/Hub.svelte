@@ -2,7 +2,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Dock, Edge, Frame, Hero, Icon, Card, Page, screen, Section, Stack, Surface, Text } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import type { History } from '../activity/history.svelte';
   import { from } from '../for-you/media';
   import { untrack } from 'svelte';

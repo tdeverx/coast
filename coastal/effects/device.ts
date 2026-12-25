@@ -1,15 +1,15 @@
 import { createSubscriber } from 'svelte/reactivity';
 import { frames } from '../materials/linked.svelte';
 
-/** A picture that takes longer than this is under thirty a second. */
+/** by hand: a picture that takes longer than this is under thirty a second. */
 const SLOW = 34;
-/** How long a stretch is that is judged as one, how much of it may go to slow pictures, and how many such stretches in a row it takes. One hiccup is not a struggle. */
+/** by hand: how long a stretch is that is judged as one, how much of it may go to slow pictures, and how many such stretches in a row it takes. One hiccup is not a struggle. */
 const STRETCH = 2000, MAY = 0.3, RUNS = 3;
-/** Longer than this between two pictures and nobody was looking. */
+/** by hand: longer than this between two pictures and nobody was looking. */
 const AWAY = 5000;
-/** What a page does while it loads says nothing. */
+/** by hand: what a page does while it loads says nothing. */
 const SETTLES = 8000;
-/** Nothing changes under a finger or while the page moves. */
+/** by hand: nothing changes under a finger or while the page moves. */
 const QUIET = 400;
 /** As far down as it goes. */
 export const MOST = 2;

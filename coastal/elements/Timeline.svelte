@@ -36,7 +36,7 @@
   /** Answered while someone is looking: it says so where it stands, and only takes its place in the past the next time. */
   const held = new SvelteSet<string>();
   const placed = $derived(moments.map((moment) => (held.has(moment.note.id) ? { ...moment, waits: true } : moment)));
-  /** Nothing here says more than the minute, so in between the clock changes nothing. */
+  /** Nothing here says more than the minute, so in between the clock changes nothing. by hand: a minute */
   const minute = $derived(now - (now % 60_000));
   const lines = $derived(lay(placed, minute, seen, mark));
   const fresh = $derived(mark === undefined ? 0 : since(placed, mark));

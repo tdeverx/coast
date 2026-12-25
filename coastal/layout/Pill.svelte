@@ -23,6 +23,7 @@
   import { useAside } from './aside.svelte';
   import { useCorner } from './corner';
   import { resized } from '../materials/resized';
+  import { lasts } from '../tokens/hands';
 
   let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
@@ -53,9 +54,7 @@
     /** What else is in it at rest, only to look at: the pill itself is the button. */
     children?: Snippet<[upright: boolean]>;
   } = $props();
-  /** Seconds the activity is said for when someone asks for it. */
-  const AGAIN = 6;
-  /** How much news is said at once. The activity can stand on top of it, so there are as many places below. */
+  /** How much news is said at once. The activity can stand on top of it, so there are as many places below. by hand: as many as fit under each other on a phone */
   const MOST = 3, below = [0, 1, 2];
   const { focus, pull, follow } = useMotion();
   // In a `Player` it stands in that one's corner. It stays itself, and only tells how much room it takes.
@@ -67,7 +66,7 @@
   let asked = $state(false);
   const lone = $derived(!news.length && activity?.id !== ongoing?.id);
   // At rest again after a while, when it had been asked for. As a note it says for itself how long it stays.
-  const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: AGAIN } : activity);
+  const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: lasts.read } : activity);
   const leave = (note: NoteContent) => {
     if (note.id === activity?.id) asked = false;
     if (note.id !== ongoing?.id) onleave?.(note);
@@ -224,7 +223,7 @@
     pointer-events: none;
   }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
-  /* What holds it takes some of the width for itself. */
+  /* What holds it takes some of the width for itself. by hand: the pill and the player round it, two sides each */
   .full { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
   .full { --past: var(--space-nest); }

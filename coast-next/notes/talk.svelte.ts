@@ -1,9 +1,9 @@
 // What a page has to do for its notes: keep the list, count down, and hand over a new one when something changes.
 import type { Snippet } from 'svelte';
-import type { NoteContent } from '../../coastal';
+import { lasts, type NoteContent } from '../../coastal';
 import type { Answer, Kind } from './kinds';
 
-const stays = { passes: 4, stays: 6, waits: undefined };
+const stays = { passes: lasts.undo, stays: lasts.read, waits: undefined };
 type Own = Pick<NoteContent, 'own'>;
 
 export class Talk {
@@ -30,15 +30,15 @@ export class Talk {
   stop() { clearInterval(this.#count); }
 
   #change(id: string, change: Partial<NoteContent>) { this.notes = this.notes.map((note) => (note.id === id ? { ...note, ...change } : note)); }
-  #undo(id: string) { return { text: 'Undo', icon: 'undo' as const, runs: true, run: () => this.#change(id, { title: 'Put back', actions: undefined, stays: 2 }) }; }
+  #undo(id: string) { return { text: 'Undo', icon: 'undo' as const, runs: true, run: () => this.#change(id, { title: 'Put back', actions: undefined, stays: lasts.brief }) }; }
   #answer(kind: Kind, { then, undo }: Answer) {
-    this.#change(kind.note.id, { left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(kind.note.id, this.note(kind)) }] : undefined });
+    this.#change(kind.note.id, { left: undefined, stays: lasts.undo, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(kind.note.id, this.note(kind)) }] : undefined });
   }
   #work(id: string) {
     const beat = setInterval(() => {
       const note = this.notes.find((one) => one.id === id), done = (note?.done ?? 1) + 1 / 24;
       if (!note || done >= 1) clearInterval(beat);
-      if (note) this.#change(id, done < 1 ? { done } : { title: '24 films added', done: undefined, stays: 4, actions: [this.#undo(id)] });
+      if (note) this.#change(id, done < 1 ? { done } : { title: '24 films added', done: undefined, stays: lasts.undo, actions: [this.#undo(id)] });
     }, 120);
   }
 }

@@ -28,6 +28,7 @@ export function day(at: number, now: number): string {
   if (ago <= 0) return 'Today';
   if (ago === 1) return 'Yesterday';
   const year = new Date(at).getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric';
+  // by hand: days of a week
   return format(ago < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short', year }).format(at);
 }
 /** 8:46, without the AM or PM: the line it stands on already says what came before what. */
@@ -35,6 +36,7 @@ export const time = (at: number) =>
   format({ hour: 'numeric', minute: '2-digit' }).formatToParts(at).filter(({ type }) => type !== 'dayPeriod').map(({ value }) => value).join('').trim();
 /** For what waits, which has no day above it: the time when that was today, or else the day. */
 export const short = (at: number, now: number) => (midnight(at) === midnight(now) ? time(at)
+  // by hand: days until the same weekday comes round
   : format(now - at < 6 * 86_400_000 ? { weekday: 'short' } : { day: 'numeric', month: 'short' }).format(at));
 
 /** What happened since, apart from what waits, which stands at now anyway. */

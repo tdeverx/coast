@@ -148,8 +148,8 @@
   .heading { padding-block: var(--space-nest) var(--space-tight); }
   /* Up to half a panel it is there whole, and so is the sign after it. The name gives way. */
   .value, .cell > :global(.swap) { flex: none; }
-  .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
-  /* What someone fills in gets the room, the label only what it needs. */
+  .value :global(.slot) { max-width: var(--width-half); }
+  /* What someone fills in gets the room, the label only what it needs. by hand: the label keeps the other two thirds */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }
   .end { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
   /* Closed, it leaves no gap behind. */

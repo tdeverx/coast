@@ -37,10 +37,10 @@
   .avatar { --marked: 1; --pinned: 0; position: relative; display: block; flex: none; width: max-content; }
   .avatar[data-size='fill'] { width: 100%; height: 100%; }
   .face { position: relative; display: block; height: 100%; }
-  /* The picture makes room for the dot, so whatever it stands on shows between the two. */
+  /* The picture makes room for the dot, so whatever it stands on shows between the two. by hand: a soft edge as thin as a hair, so the cut does not look torn */
   .marked, .pins { --in: calc(var(--space-nest) / 2); --at: calc(100% - var(--in)); --clear: calc(var(--in) + var(--size-line)); --dot: radial-gradient(circle at var(--at) var(--at), transparent calc(var(--marked) * var(--clear)), var(--canvas) calc(var(--marked) * (var(--clear) + var(--size-line) / 4))); }
   .marked > .face { mask: var(--dot); }
-  /* As far in as the dot, and as much clear round it. */
+  /* As far in as the dot, and as much clear round it. by hand: the same soft edge */
   .pins { --round: calc(var(--size-icon-small) / 2 + var(--size-line)); --kept: radial-gradient(circle at var(--in) var(--at), transparent calc(var(--marked) * var(--pinned) * var(--round)), var(--canvas) calc(var(--marked) * var(--pinned) * (var(--round) + var(--size-line) / 4))); }
   .pins > .face { mask: var(--kept); }
   .pins.marked > .face { mask: var(--dot), var(--kept); mask-composite: intersect; }

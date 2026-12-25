@@ -8,6 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
+  import { waits } from '../tokens/hands';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
 
   let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, onmove, onlaid, children }: {
@@ -34,8 +35,6 @@
   } = $props();
   const link = useLink(), { arrive, leave, share, shifts } = useMotion();
   const glides = shifts(() => onmove?.());
-  /** A pause this long is the end of a scroll, and of the way in. */
-  const PAUSE = 160, SETTLED = 700;
 
   let list = $state<HTMLOListElement>(), space = $state(0), first = $state(0);
   // What has been measured, kept for when it comes back.
@@ -200,10 +199,10 @@
     const still = resized(sized, node, found);
     alive = true;
     const quiet = () => { busy = false; look(); };
-    const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, PAUSE); look(); };
+    const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, waits.pauses); look(); };
     (found === document.scrollingElement ? document : found).addEventListener('scroll', scrolled, { signal, passive: true });
-    // First only what can be seen, so it opens at once, and then a little more on both sides.
-    const more = setTimeout(() => { reach = found.clientHeight / 4; look(); }, SETTLED);
+    // First only what can be seen, so it opens at once, and then a little more on both sides. by hand: a quarter of what is in sight, once it lies still
+    const more = setTimeout(() => { reach = found.clientHeight / 4; look(); }, waits.settles);
     node.addEventListener('focusin', ({ target }) => { kept = (target as Element).closest<HTMLElement>('[data-key]')?.dataset.key; }, { signal });
     node.addEventListener('focusout', ({ relatedTarget }) => { if (!node.contains(relatedTarget as Node | null)) kept = undefined; }, { signal });
     untrack(() => { scroller = found; });

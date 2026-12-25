@@ -141,9 +141,9 @@
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
-  /* Where the round edge is as far away as a side is elsewhere. */
+  /* Where the round edge is as far away as a side is elsewhere. by hand: (1 - √½) / 2 of the width */
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
-  .open { --corner: var(--radius); --side: var(--size-card); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
+  .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
   .missing { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }

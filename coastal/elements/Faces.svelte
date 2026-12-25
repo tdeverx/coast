@@ -18,6 +18,7 @@
   import { untrack } from 'svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import { useSpring } from '../materials/spring';
+  import { moves, throws, waits } from '../tokens/hands';
   import Media from './Media.svelte';
   let { people, value, open = false, near = false, front = $bindable(value), label, away: gone = false, top = $bindable(), onopen, onpick }: {
     people: Person[];
@@ -43,6 +44,7 @@
   // Who is in use changes, and the face with it.
   $effect(() => { void people; top = dial?.querySelector<HTMLElement>(`[data-id="${CSS.escape(value)}"]`) ?? undefined; });
 
+  // by hand: with more than three beside each other and one to come, it can go round
   const count = $derived(people.length), round = $derived(count > 4);
   const place = (id: string) => Math.max(0, people.findIndex((person) => person.id === id));
   // On top is last on the page, so nothing has to be stacked by hand.
@@ -73,7 +75,7 @@
     dial.style.setProperty('--spread', spread.value.toFixed(4));
     for (const node of dial.children as Iterable<HTMLElement>) {
       const id = node.dataset.id!, at = away(id), depth = deep(id);
-      // Three show at a time. The next one along is gone before it would stand outside what the dial is in.
+      // Three show at a time. The next one along is gone before it would stand outside what the dial is in. by hand: out of sight before the edge of the dial, and three in the stack
       const inDial = Math.min(1, Math.max(0, 1.75 - Math.abs(at)) / 0.75), inStack = Number(depth < 3);
       const seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
@@ -115,7 +117,7 @@
 
   let held: { id: number; x: number; from: number; moved: boolean; trail: { x: number; at: number }[] } | undefined;
   let dragged = false;
-  // The dial shows three places next to each other.
+  // The dial shows three places next to each other. by hand: three places
   const width = () => (dial?.clientWidth ?? 1) / 3;
   function down(event: PointerEvent) {
     dragged = false;
@@ -125,10 +127,10 @@
   function move(event: PointerEvent) {
     if (held?.id !== event.pointerId) return;
     const gone = event.clientX - held.x;
-    if (!held.moved && Math.abs(gone) < 5) return;
+    if (!held.moved && Math.abs(gone) < moves.drags) return;
     if (!held.moved) dial?.setPointerCapture(event.pointerId);
     held.moved = dragged = true;
-    held.trail = [...held.trail.filter(({ at }) => event.timeStamp - at < 80), { x: event.clientX, at: event.timeStamp }];
+    held.trail = [...held.trail.filter(({ at }) => event.timeStamp - at < waits.rests), { x: event.clientX, at: event.timeStamp }];
     turn.at(held.from - gone / width());
   }
   function up(event: PointerEvent) {
@@ -136,9 +138,9 @@
     const { moved, trail } = held, first = trail[0];
     held = undefined;
     if (!moved) return;
-    const time = first ? event.timeStamp - first.at : 0, speed = time > 0 && time < 160 ? (event.clientX - first.x) / time : 0;
+    const time = first ? event.timeStamp - first.at : 0, speed = time > 0 && time < 2 * waits.rests ? (event.clientX - first.x) / time : 0;
     // A flick goes as far as it would have in the next fifth of a second.
-    settle(turn.value - (speed * 200) / width());
+    settle(turn.value - (speed * throws.free * 1000) / width());
   }
   function press(id: string) {
     if (dragged) return void (dragged = false);
@@ -174,7 +176,7 @@
     --open: 0;
     --spread: 0;
     /* In the middle it is three controls high, beside it half of that. */
-    --big: calc(3 * var(--size-control));
+    --big: var(--size-dial);
     --small: calc(var(--big) / 2);
     position: relative;
     height: calc(var(--size-control) + var(--space-gap) + var(--big));
@@ -193,9 +195,11 @@
     --beside: clamp(-1, var(--at), 1);
     --aside: max(var(--beside), -1 * var(--beside));
     --reach: calc(var(--size-control) - var(--depth) * var(--space-nest));
+    /* by hand: a face is narrower by one nest with each step back, so half of that and one more shows */
     --stack-x: calc(var(--size-control) / 2 + var(--depth) * (1.5 * var(--space-nest) + var(--spread) * var(--space-tight)));
     --stack-y: calc(var(--size-control) / 2);
     --dial-size: calc(var(--big) - var(--aside) * var(--small));
+    /* by hand: half of the large one and half of the small one */
     --dial-x: calc(var(--beside) * (0.75 * var(--big) + var(--space-gap)) + (var(--at) - var(--beside)) * (var(--small) + var(--space-gap)));
     --dial-y: calc(var(--size-control) + var(--space-gap) + var(--big) / 2);
     --size: calc(var(--reach) + var(--open) * (var(--dial-size) - var(--reach)));

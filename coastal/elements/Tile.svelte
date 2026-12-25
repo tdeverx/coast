@@ -71,7 +71,7 @@
   .cover { flex: none; --outer-height: var(--height-row); }
   .person { flex: none; --outer-height: calc(var(--size-control) - var(--space-nest)); }
 
-  [data-fit='banner'] { --side: calc(2 * var(--height-row)); min-height: calc(2 * var(--height-row)); }
+  [data-fit='banner'] { --side: var(--height-rows); min-height: var(--height-rows); }
   [data-fit='banner'] > .line { margin-block: var(--space-gap); }
   .behind { position: absolute; inset: 0; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }

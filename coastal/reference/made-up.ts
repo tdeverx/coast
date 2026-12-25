@@ -1,6 +1,6 @@
 // All made up, and only here to have something to show: titles, people and what an app might say about them.
 import moving from './art/saltglass-trailer.mp4?url';
-import type { Featured, NoteContent, Person, Playing } from '../index';
+import { lasts, type Featured, type NoteContent, type Person, type Playing } from '../index';
 
 const pictures = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const drawings = import.meta.glob('./faces/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -25,9 +25,9 @@ export const notes = {
   asked: { id: 'asked', title: 'Rowan asked for a film', line: 'The Amber Route', faces: faces(rowan), art: amber.wide, actions: [{ text: 'Approve', icon: 'check', tone: 'success', run: none }, { text: 'Turn down', icon: 'close', tone: 'danger', run: none }] },
   friend: { id: 'friend', title: 'Rowan', line: 'Saltglass', faces: [{ name: rowan.name, art: rowan.face, status: { label: 'Online', tone: 'success' } }], art: saltglass.wide, sign: 'film', open: none },
   coming: { id: 'coming', title: 'Winterkeep is coming', line: 'Downloading', art: winter.wide, done: 0.6 },
-  ready: { id: 'ready', title: 'Low Sun is ready', line: 'You asked for it on Monday', art: sun.wide, stays: 6 },
+  ready: { id: 'ready', title: 'Low Sun is ready', line: 'You asked for it on Monday', art: sun.wide, stays: lasts.read },
   wrong: { id: 'wrong', title: 'Your rating didn’t save', line: 'The server didn’t answer', icon: 'warning', tone: 'danger', actions: [{ text: 'Try again', run: none }] },
-  saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: 6 },
+  saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: lasts.read },
 } satisfies Record<string, NoteContent>;
 
 export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840 };

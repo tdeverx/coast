@@ -94,4 +94,12 @@
   --width-side: calc(var(--size-panel) + 2 * var(--space-edge));
   --reach-side: calc(var(--width-side) + var(--reach-blur));
   --height-row: calc(var(--size-control) + 2 * var(--space-nest));
+  --height-rows: calc(2 * var(--height-row));   /* what is as high as two rows: a tile as a banner, a big note, a song */
+  --size-dial: calc(3 * var(--size-control));   /* a large face in the middle, or a button with words that are not there yet */
+  --width-least: calc(2 * var(--size-control)); /* less than this and what is in it can no longer be read or moved */
+  --width-half: calc(var(--size-panel) / 2);    /* what stands at the end of a line, and the narrowest menu */
+  --width-name: calc(1.25 * var(--size-panel)); /* the name of a title, as a picture */
+  --width-read: calc(1.5 * var(--size-panel));  /* sentences, as long as is easy to read */
+  --width-copy: calc(1.75 * var(--size-panel)); /* all the words on a hero */
+  --width-wide: calc(2 * var(--size-panel));    /* a wide dialog, the open chat, all the controls */
 }

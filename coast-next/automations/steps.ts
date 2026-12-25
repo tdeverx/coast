@@ -1,5 +1,5 @@
 // What an automation is made of, and everything that can be done to it: put a block in, take one out, and say why one does not fit.
-import { flat, type FlowPlace, type FlowWay } from '../../coastal/layout/flow';
+import { flat, type FlowPlace, type FlowWay } from '../../coastal/plain';
 import { aboutWords, all, blockOf, open, says, type About, type Block, type Option, type Scope, type Value } from './blocks';
 
 export type Step = {

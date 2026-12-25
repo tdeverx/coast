@@ -195,6 +195,6 @@
   .column > :global(:not(section)) { margin-inline: var(--space-edge); }
   .column > :global(.swap) { width: auto; }
   /* A row of cards in here is three controls high, so there is more than one to see in this little room. */
-  .column { --size-card: calc(3 * var(--size-control)); }
+  .column { --outer-card: var(--size-dial); }
   .column > :global(section) { margin-block: var(--space-gap); }
 </style>

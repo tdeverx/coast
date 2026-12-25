@@ -9,6 +9,7 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { motions } from '../tokens/motion';
+  import { waits } from '../tokens/hands';
   import { provideInside } from './menus.svelte';
   import { resized } from '../materials/resized';
 
@@ -101,7 +102,7 @@
     else if (event.key === 'ArrowRight' && target.getAttribute('aria-haspopup')) target.click();
     else if (event.key.length === 1 && event.key !== ' ') {
       // Typing goes to what starts with it.
-      typed = event.timeStamp - last > 700 ? event.key : typed + event.key;
+      typed = event.timeStamp - last > waits.settles ? event.key : typed + event.key;
       last = event.timeStamp;
       items().find((item) => item.textContent?.trim().toLowerCase().startsWith(typed.toLowerCase()))?.focus();
     } else return;
@@ -137,7 +138,7 @@
     display: grid;
     gap: var(--space-tight);
     width: max-content;
-    min-width: min(calc(var(--size-panel) / 2 + var(--size-control)), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
+    min-width: min(calc(var(--width-half) + var(--size-control)), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
     max-width: min(var(--size-panel), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
     max-height: calc(var(--room) - 2 * var(--space-tight));
     overflow-y: auto;

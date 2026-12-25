@@ -30,7 +30,7 @@
     // The two lie on each other at the start, so one gives way to the other without a gap.
     show(share);
     const there = share !== 1 && small?.isConnected && small.offsetWidth ? small.getBoundingClientRect() : undefined, rest = corner.getBoundingClientRect(), { style } = node;
-    // The small one may show only a part of it, so this one comes up out of that instead of covering it.
+    // The small one may show only a part of it, so this one comes up out of that instead of covering it. by hand: all there after a quarter of the way
     style.opacity = share === 1 ? '' : Math.min(1, Math.max(0, there ? 4 * share : share)).toFixed(4);
     if (!there) { for (const name of ['width', 'height', 'translate']) style.removeProperty(name); return; }
     const way = (from: number, to: number) => `${(from + (to - from) * share).toFixed(2)}px`;
@@ -39,9 +39,9 @@
     style.translate = `${way(there.x - rest.x, 0)} ${way(there.y - rest.y, 0)}`;
   }
   $effect(() => () => show(0));
-  /** Its sides are soft as soon as it is all there, so it never looks like a box. */
+  /** Its sides are soft as soon as it is all there, so it never looks like a box. by hand: a quarter of the way */
   const soft = $derived(Math.min(1, 4 * at));
-  /** The two that end at the screen's edge are soft only on the way there. */
+  /** The two that end at the screen's edge are soft only on the way there. by hand: the same quarter */
   const between = $derived(Math.min(soft, 4 * Math.max(0, 1 - at)));
 </script>
 

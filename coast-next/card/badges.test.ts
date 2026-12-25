@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { corners } from '../../coastal/elements/card';
+import { corners } from '../../coastal/plain';
 import { badges, badgesOf, hereOf, kinds, standard } from './badges';
 
 const now = new Date(2026, 5, 1), says = (facts: Parameters<typeof badgesOf>[0]) => badgesOf(facts, now).map(({ label }) => label);

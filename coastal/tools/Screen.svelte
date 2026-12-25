@@ -21,7 +21,7 @@
 <div class="screen" class:phone class:asked={width !== undefined} class:fit data-corner {@attach follow('--asked', () => width)}><iframe {src} title={label} loading="lazy"></iframe></div>
 
 <style>
-  .screen { --asked: 0px; --corner: var(--radius); --side: var(--size-panel); width: 100%; height: calc(2 * var(--size-panel)); max-height: calc(100svh - 2 * var(--reach-blur)); overflow: hidden; pointer-events: auto; }
+  .screen { --asked: 0px; --corner: var(--radius); --side: var(--size-panel); width: 100%; height: var(--width-wide); max-height: calc(100svh - 2 * var(--reach-blur)); overflow: hidden; pointer-events: auto; }
   .fit { height: calc((100svh - 2 * var(--reach-blur) - 2 * var(--space-section)) / 2); }
   .phone { margin-inline: auto; flex: none; width: min(100%, var(--size-panel)); }
   .asked { margin-inline: auto; flex: none; width: min(100%, var(--asked)); }
