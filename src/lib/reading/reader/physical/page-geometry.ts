@@ -52,8 +52,9 @@ export function comicSpineProfile(distance: number, offset: number, halfDepth: n
   };
 }
 // Paper keeps one broad bend. Its tightest point never drops below this share
-// of the page width, whatever the grab, the pull or the point of the turn.
+// of the page width, or the smaller one while a pull rolls a corner in.
 export const minBendRadius = .28;
+export const minPulledRadius = .14;
 // Gauss-Legendre nodes and weights on 0..1, for the length of the bent strip.
 const bendNodes = [.0337652429, .1693953068, .3806904070, .6193095930, .8306046932, .9662347571];
 const bendWeights = [.0856622462, .1803807865, .2339569673, .2339569673, .1803807865, .0856622462];
@@ -65,18 +66,21 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 export function pageTurnAngles(progress: number, { width, stiffness = 0, bendScale = 1, curl = .45, corner = 0, grab }: PageOptions) {
   const p = clamp(progress, 0, 1), envelope = p === 0 || p === 1 ? 0 : Math.sin(Math.PI * p);
   const flex = clamp(bendScale, 0, 1) * Math.min(1.2, (1 - clamp(stiffness, 0, 1)) / .6);
-  // Pulling up or down loads the sheet: it lifts and bends by the same travel
-  // that moves its diagonal, reaching full load after half a page-height. The
-  // load eases off as the page comes down, so a pulled edge still lands last.
-  const load = smooth(clamp(Math.abs(grab?.pullY ?? 0) * 2, 0, 1));
-  const lead = (.32 - .19 * p + .55 * load * (1 - p) ** 1.5) * (.35 + clamp(curl, 0, maxPageCurl) / 3) / .5;
-  const lift = flex * envelope * load * .3 * (1 - p);
-  const root = p + flex * (smooth(p) ** 1.7 - p) + lift, edge = Math.min(1, p + flex * envelope * lead + lift);
+  // Pulling up or down first rolls the held corner in along the bottom or top.
+  // After half a page-height the binding stops that roll, so further travel
+  // swings the bend round and brings the rest of the free edge over with it.
+  // Both ease off as the page comes down, so a pulled edge still lands last.
+  const pull = Math.abs(grab?.pullY ?? 0), held = Math.sqrt(envelope) * (1 - smooth(clamp((p - .25) * 2, 0, 1)));
+  const rolled = clamp(pull * 2, 0, 1) * held, swung = smooth(clamp(pull * 2 - 1, 0, 1)) * held;
+  const lead = (.32 - .19 * p) * (.35 + clamp(curl, 0, maxPageCurl) / 3) / .5;
+  const lift = flex * swung * .25;
+  const root = p + flex * (smooth(p) ** 1.7 - p) + lift, edge = Math.min(1, p + flex * (envelope * lead + rolled * .9) + lift);
   const height = curlGrabHeight(grab ?? { v: (1 + clamp(corner, -1, 1)) / 2 });
   // The bend runs diagonally from the held corner and straightens on the way.
-  const axis = (2 * height - 1) * .95 * (1 - p), length = Math.cos(axis) * width;
+  const axis = (2 * height - 1) * .95 * (1 - p) * (1 - .7 * swung), length = Math.cos(axis) * width;
   // Ease into the tightest bend paper allows instead of folding past it.
-  const bend = Math.PI * (edge - root), limit = length / (1.5 * minBendRadius * width);
+  const radius = minBendRadius + (minPulledRadius - minBendRadius) * rolled;
+  const bend = Math.PI * (edge - root), limit = length / (1.5 * radius * width);
   return { root: Math.PI * root, bend: bend / (1 + (bend / limit) ** 4) ** .25, axis, length };
 }
 /** One wide bend carries the page over, like a sheet held by its free edge.

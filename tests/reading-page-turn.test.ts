@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { minBendRadius, samplePage } from '../src/lib/reading/reader/physical/page-geometry';
+import { minBendRadius, minPulledRadius, samplePage } from '../src/lib/reading/reader/physical/page-geometry';
 
 const width = 2.8, height = 4.25, steps = 100;
 const grabs = [{ v: .5, pullY: 0 }, { v: .02, pullY: 0 }, { v: .98, pullY: 0 }, { v: .5, pullY: .5 }, { v: .5, pullY: -.5 }, { v: .02, pullY: .4 }, { v: .98, pullY: -1 }];
@@ -17,7 +17,7 @@ function tightest(points: ReturnType<typeof row>) {
 
 test('a turning page keeps a wide bend from every grab and pull', () => {
   for (const grab of grabs) for (let p = .02; p < 1; p += .02) for (const v of [0, .5, 1])
-    expect(tightest(row(p, v, grab))).toBeGreaterThan(width * minBendRadius * .9);
+    expect(tightest(row(p, v, grab))).toBeGreaterThan(width * (grab.pullY && p < .75 ? minPulledRadius : minBendRadius) * .9);
 });
 
 test('the free edge lands last instead of sliding flat across the next page', () => {
@@ -27,10 +27,17 @@ test('the free edge lands last instead of sliding flat across the next page', ()
   }
 });
 
-test('pulling up or down lifts and bends the page while the binding stays fixed', () => {
-  const plain = samplePage(1, .02, .25, { width, height, stiffness: .4, grab: { v: .02, pullY: 0 } });
-  const pulled = samplePage(1, .02, .25, { width, height, stiffness: .4, grab: { v: .02, pullY: .4 } });
-  expect(pulled.z).toBeGreaterThan(plain.z + width * .1);
+test('pulling rolls the held corner in, then brings the rest of the free edge over', () => {
+  const at = (v: number, pullY: number) => samplePage(1, v, .2, { width, height, stiffness: .4, grab: { v: .02, pullY } });
+  // First the held corner alone travels further with every bit of the pull.
+  const corners = [0, .15, .3, .45].map(pull => at(0, pull).x);
+  for (let i = 1; i < corners.length; i++) expect(corners[i]).toBeLessThan(corners[i - 1] - width * .05);
+  expect(Math.abs(at(1, .45).x - at(1, 0).x)).toBeLessThan(width * .02);
+  // Then the far corner follows, although the sideways drag has not moved.
+  expect(at(1, 1).x).toBeLessThan(at(1, .5).x - width * .1);
+});
+
+test('the binding stays fixed under every grab and pull', () => {
   for (const grab of grabs) for (const v of [0, .5, 1]) {
     const point = samplePage(0, v, .5, { width, height, stiffness: .4, grab });
     expect(point.x).toBe(0);
