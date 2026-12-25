@@ -25,6 +25,7 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `menu` | `Snippet` |  | `Cell`s that come up next to it. In a menu they take its place, with a way back. |
 | `keeps` | `boolean` | `false` | In a menu: it stays open after this, for something that is ticked on and off. |
 | `one` | `boolean` | `false` | The buttons at its end exclude each other: once one is on, the others step back. |
+| `only` | `boolean` | `false` | Only what is at its end shows, spread evenly over the line: a row of stars, or of things to tick. The label is still read out. |
 | `details` | `Snippet` |  | More lines that open right under it, in the same glass. |
 | `open` | `boolean` | `$bindable(false)` | Whether they are open, or what it `opens`. |
 | `onreset` | `() => void` |  | Brings back what it was set to at first. Hand it over only while it is set to something else: a button for it then comes up beside the label, or a line on top of its `menu`. |
@@ -51,3 +52,4 @@ Goes in [Cells](Cells.md).
 - With a control of its own at the end it has no `onclick`, because a button cannot hold a button. The control takes its name from the cell, and a press anywhere on the line goes to it: [Switch](Switch.md), [Slider](Slider.md), [Field](Field.md), [Rating](Rating.md) or a small `Button`.
 - `href` makes it a link, `menu` brings up more next to it, and `details` opens more lines under it, in the same glass.
 - In a [Menu](Menu.md) it is a line of that menu by itself. `keeps` leaves the menu open.
+- `only` leaves the icon and the label out and gives the whole line to what is at its end, each with the same share: a row of stars, of reactions, or of things to keep. The label is still what a screen reader says. Use it for a few things everyone knows by their sign, not to save room.

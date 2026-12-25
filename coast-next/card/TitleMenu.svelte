@@ -243,7 +243,7 @@
 {/snippet}
 
 <!-- Behind the badges. -->
-{#snippet stars()}<Cell icon="star" label="Your rating"><Rating value={now.rating ?? 0} onchange={(rating) => set({ rating })} /></Cell>{/snippet}
+{#snippet stars()}<Cell only label="Your rating"><Rating value={now.rating ?? 0} onchange={(rating) => set({ rating })} /></Cell>{/snippet}
 {#snippet keeps()}<Cell icon="bookmark" label="Keep for later" pressed={!!now.saved} onclick={onsave} />{/snippet}
 {#snippet taste()}<Cell icon="sparkle" label="Matches your taste" value={`${now.match}%`} opens onclick={() => open('match')} />{@render stars()}{/snippet}
 {#snippet seenBy()}
@@ -275,7 +275,7 @@
       {@const going = game ? replaying : !!now.again}
       <Cell icon="replay" label={going ? say.again : say.start} value={going && now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />
     {/if}
-    {#if can.social}<Cell icon="smile" label="Reaction">
+    {#if can.social}<Cell only label="Reaction">
       {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
     </Cell>{/if}
     {#if screened && kind !== 'collection'}
@@ -284,7 +284,7 @@
       {:else}<Cell icon="download" label="Request" hint="Requests are off for you" disabled onclick={() => {}} />{/if}
     {/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
-    <Cell icon="bookmark" label="Keep">
+    <Cell only label="Keep">
       <Button bare size="small" material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
       <Button bare size="small" material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
       <Button bare size="small" material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => set({ liked: !now.liked })} />

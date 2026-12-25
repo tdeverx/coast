@@ -16,7 +16,7 @@
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onreset, onclick, children }: {
+  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, only = false, details, open = $bindable(false), onreset, onclick, children }: {
     label: string;
     icon?: IconName;
     /** A small picture in front, in place of the icon. */
@@ -51,6 +51,8 @@
     keeps?: boolean;
     /** The buttons at its end exclude each other: once one is on, the others step back. */
     one?: boolean;
+    /** Only what is at its end shows, spread evenly over the line: a row of stars, or of things to tick. The label is still read out. */
+    only?: boolean;
     /** More lines that open right under it, in the same glass. */
     details?: Snippet;
     /** Whether they are open, or what it `opens`. */
@@ -121,11 +123,11 @@
 <Surface material="line" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
   <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
-    <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
+    <span class="name" class:lone={!does && !href} class:heard={only} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
     {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet lines={1}>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
-    {#if children}<span class="end" class:one onkeydown={along}>{@render children()}</span>{/if}
+    {#if children}<span class="end" class:one class:spread={only} onkeydown={along}>{@render children()}</span>{/if}
     {#if sign || pressed !== undefined}<Swap what={sign}>{#snippet children(name)}<Icon {name} turned={details ? open : undefined} />{/snippet}</Swap>{/if}
   </span>
 </Surface>
@@ -152,6 +154,10 @@
   /* What someone fills in gets the room, the label only what it needs. by hand: the label keeps the other two thirds */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }
   .end { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
+  /* Only heard: what is at the end says it to the eye, and still takes its name from here. */
+  .heard { display: none; }
+  /* Each gets the same share of the line, and stands in the middle of it. */
+  .end.spread { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; }
   /* Closed, it leaves no gap behind. */
   .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */
