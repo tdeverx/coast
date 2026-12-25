@@ -3,10 +3,7 @@
   import { Button, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from '../../coastal';
   import { statuses } from '../settings/list.svelte';
   import { useBar, type Item } from './brain/bar.svelte';
-  import { lineBadge } from '../card/badges';
-  import { mine } from '../card/yours.svelte';
-  import { goingOf } from '../progress/titles';
-  import { about, factsOf, smallOf, sourceOf, wideOf } from './brain/library';
+  import { smallOf, sourceOf, wideOf } from './brain/library';
   import type { Snippet } from 'svelte';
   import Links from './Links.svelte';
   let { small = false, back = true, room, loading = 0, nothing }: {
@@ -29,11 +26,8 @@
     if (item.fit !== 'row' || item.person) return {};
     return { art: item.title?.tall ?? undefined, shape: item.title?.kind === 'artist' ? 'circle' : item.title?.medium === 'listen' ? 'square' : 'poster' };
   };
-  /** The same badge a card of it has. */
-  const badge = ({ kind, title }: Item) => (kind === 'title' && title ? lineBadge({ ...factsOf(title), ...goingOf(title).facts, ...mine.of(title.id) }) : undefined);
-  const tile = (item: Item, badged = badge(item)): Found => ({
-    // The badge says how much is left, so the line under the name says what it is.
-    item, id: `bar-${item.id}`, label: item.name, line: badged?.id === 'left' ? about(item.title!) : item.note, badge: badged, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
+  const tile = (item: Item): Found => ({
+    item, id: `bar-${item.id}`, label: item.name, line: item.note, icon: item.icon, fit: item.fit, href: item.href, above: item.above, ...picture(item),
     person: item.person && { name: item.person.name, status: statuses.find(({ label }) => label === item.person!.on) },
     done: item.title?.done && item.title.done < 1 && (item.kind === 'title' || item.fit === 'banner') ? item.title.done : undefined,
     bare: item.kind === 'outside', here: bar.isHere(item) || item.id === `world-${bar.at.world}`, opens: !!item.next && !item.aside && !item.control,
