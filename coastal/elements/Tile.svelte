@@ -63,7 +63,7 @@
   .line { --outer-ink: var(--in); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); margin-inline: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
   .low { align-self: end; }
-  .badge { display: block; width: max-content; margin-block-end: var(--space-tight); }
+  .badge { display: block; width: max-content; }
   .under { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin: 0 var(--space-nest) var(--space-nest); }
 
   [data-fit='tile'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
