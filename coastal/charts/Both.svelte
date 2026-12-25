@@ -43,5 +43,4 @@
   .one::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: transparent; pointer-events: none; transition: background var(--motion); }
   .back::after { background: var(--fill-shade); }
   .thing { display: block; height: 100%; aspect-ratio: var(--shape-poster); }
-  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

@@ -8,6 +8,7 @@ Widgets of any width, set so that every line is full whatever is on it and in wh
 | --- | --- | --- | --- |
 | `items` | `WallItem[]` | required | In their order. Moving one hands over a new list. |
 | `label` | `string` | required | For a screen reader. |
+| `title` | `string` |  | A few words over it, like the name of a row, when there is more than one wall. |
 | `roomy` | `boolean` | `false` | Higher ones, for a page that is about them. |
 | `still` | `boolean` | `false` | They stay where they are. |
 | `editing` | `boolean` | `false` | Someone is setting it up: one is picked up at once, and not only after it has been held. |
@@ -28,3 +29,4 @@ For a page or a part of one that is made of many [Widget](Widget.md)s. Say how w
 - A tall one is as high as a panel is wide, two low ones with their gap make one tall one. `roomy` is for a page that is about them.
 - On a narrow wall, like a column, nothing is squeezed in beside something that fills a line by itself. A small one that ends up alone is stretched to a whole line.
 - It hands over a new list when the order changes. Keep that, it is all there is to remember.
+- `title` puts a few words above it, for a page with more than one wall.

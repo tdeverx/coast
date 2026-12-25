@@ -1,6 +1,6 @@
 // Made up, like everything in the reference: five weeks of days for the charts and calendars, and what they need besides.
-import type { Bar, ChartDay, ChartThing, Heaped, Part, Share, Track } from '../charts';
-import { june, titles } from './made-up';
+import type { Asked, Bar, ChartDay, ChartThing, Fit, Heaped, On, Part, Past, Share, Track } from '../charts';
+import { june, morgan, pip, rowan, sol, titles } from './made-up';
 
 const now = new Date(2026, 11, 16), number = (at: number, of: number) => (at * 7919 + 13) % of;
 const thing = (at: number, which: number, wait: boolean): ChartThing => { const title = titles[which % titles.length]!; return { id: `${at} ${title.id}`, name: title.name, art: title.tall, line: wait ? '9 PM with June' : 'Watched for 1h 20m', wait, faces: wait ? [{ name: june.name, art: june.face }] : undefined }; };
@@ -16,3 +16,13 @@ export const year = Array.from({ length: 365 }, (_, at) => (at > 349 ? 0 : numbe
 export const rings = Array.from({ length: 40 }, (_, at) => (at === 17 ? 0 : 200 + number(at, 700)));
 export const parts: Part[] = [['Watch', 570, 0], ['Play', 210, 2], ['Listen', 95, 3], ['Read', 85, 4]].map(([name, value, which]) => ({ name: name as string, value: value as number, art: titles[which as number]!.wide }));
 export const picks: ChartThing[] = [['A film, 1h 41m', 3], ['A series, 48m each', 5], ['A film, 2h 4m', 1]].map(([line, which]) => { const title = titles[which as number]!; return { id: title.id, name: title.name, art: title.tall, line: line as string }; });
+
+// For the widgets that hold things to press.
+const face = ({ name, face }: typeof june, tone: 'info' | 'success' | 'warning' = 'success') => ({ name, art: face, status: { label: tone === 'info' ? 'Open' : tone === 'warning' ? 'Away' : 'Online', tone } });
+export const you = face(morgan);
+export const company = [face(june, 'info'), face(rowan), face(sol, 'warning'), face(pip)];
+export const around: On[] = [{ id: 'night-ferry', name: 'Night Ferry', faces: [face(rowan), face(sol)], can: true }, { id: 'saltglass', name: 'Saltglass', faces: [face(june, 'info')], can: true }, { id: 'low-sun', name: 'Low Sun', faces: [face(pip)], icon: 'book' }];
+export const fits: Fit[] = [8, 24, 41, 72].map((minutes, i) => ({ id: titles[i]!.id, name: titles[i]!.name, art: titles[i]!.wide, minutes }));
+export const spans = [{ value: '15', label: '15m', minutes: 15 }, { value: '30', label: '30m', minutes: 30 }, { value: '60', label: '1h', minutes: 60 }, { value: '120', label: '2h', minutes: 120 }];
+export const asked: Asked[] = [1, 0.6, 0, 0].map((here, i) => ({ id: titles[i + 2]!.id, name: titles[i + 2]!.name, art: titles[i + 2]!.tall, here }));
+export const back: Past[] = ['Last week', 'A month ago', 'Six months ago', 'A year ago'].map((when, i) => ({ id: titles[i + 1]!.id, name: titles[i + 1]!.name, art: titles[i + 1]!.wide, when }));
