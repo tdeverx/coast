@@ -22,7 +22,7 @@
     <Stack>
       <Cells label={who.name} message={said}>
         {#if who.home}<Cell icon="home" label="Profile in" value={`${who.home.of}’s home`} />
-        {:else}<Picker icon="shield" label="Role" disabled={fixed || !own} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
+        {:else}<Picker icon="shield" label="Role" disabled={fixed || !people.mayMake} options={who.role === 'owner' ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (role) => people.role(who, role as Role)} />{/if}
         <Picker icon="friends" label="Group" disabled={off} options={people.groups.map(({ id, name }) => ({ value: id, label: name }))} bind:value={() => who.group, (to) => people.move(who, to as string)} />
         <Picker icon="calendar" label="Member" disabled={fixed} options={lengths.filter(({ value }) => value !== 'tonight')} empty="No end" bind:value={() => who.until ?? '', (until) => (who.until = (until as string) || undefined)} />
         <Cell icon="clock" label="Last here" value={who.seen} />
@@ -30,6 +30,7 @@
       {#if who.role === 'admin'}
         <Cells title="As an admin" message={own ? 'The same for every admin.' : undefined}>
           {#each areas as area (area.id)}<Picker icon={area.icon} label={area.label} disabled={off} options={levels} bind:value={() => who.areas[area.id] as string, (level) => people.area(area.id, level as Level)} />{/each}
+          <Cell icon="shield" label="Make admins" disabled={!own}><Switch bind:on={() => people.makes, (on) => people.letMake(on)} /></Cell>
         </Cells>
       {/if}
       <Cells title={`Only for ${who.name}`} message={ours.length || off ? undefined : `Change a line and it counts for ${who.name} alone.`}>

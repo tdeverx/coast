@@ -1,5 +1,5 @@
 // Everyone on the server, their groups, what they asked for and what was changed. All made up, and kept for as long as the page is open.
-import { answer, areas, levels, newAdmin, rightOf, rights, says, type Answer, type Areas, type Exception, type Level, type Limits, type Rights, type Role, type Value } from './access';
+import { answer, areas, mayMakeAdmin, levels, newAdmin, rightOf, rights, says, type Answer, type Areas, type Exception, type Level, type Limits, type Rights, type Role, type Value } from './access';
 
 const files = { ...import.meta.glob('../notes/faces/*.svg', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../hub/faces/*.svg', { eager: true, query: '?url', import: 'default' }) } as Record<string, string>;
 const faceOf = (id: string) => Object.entries(files).find(([path]) => path.endsWith(`/${id}.svg`))?.[1];
@@ -119,6 +119,15 @@ export class People {
     this.#write(`${areas.find((area) => area.id === id)!.label} for admins`, `${name(before)} to ${name(level)}`);
     for (const one of this.all) if (one.role !== 'owner') one.areas[id] = level;
   }
+  /** Whether admins may make a member an admin as well. The owner's alone to start with, and only the owner's to say. */
+  makes = $state(false);
+  letMake(on: boolean) {
+    if (this.makes === on || this.me.role !== 'owner') return;
+    this.makes = on;
+    this.#write('Make admins for admins', on ? 'Off to On' : 'On to Off');
+  }
+  /** Whether whoever is looking may make an admin. */
+  get mayMake() { return mayMakeAdmin(this.me, this.makes); }
   /** There is always exactly one owner, so the one before becomes an admin. */
   hand(who: Someone) {
     const before = this.me;
@@ -141,7 +150,7 @@ export class People {
   /** An account an admin made by hand, to hand over with its password. Only the owner makes an admin. */
   join(username: string, role: Role, group: string): string {
     const id = username.trim().toLowerCase();
-    this.all.push(someone(id, group, { role: role === 'admin' && this.me.role === 'owner' ? 'admin' : 'member', areas: { ...this.admins }, seen: 'Not yet' }));
+    this.all.push(someone(id, group, { role: role === 'admin' && this.mayMake ? 'admin' : 'member', areas: { ...this.admins }, seen: 'Not yet' }));
     this.#write(id, `Account made, in ${this.group(group)!.name}`);
     return id;
   }
