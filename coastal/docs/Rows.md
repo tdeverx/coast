@@ -26,6 +26,8 @@ It only shows what it is handed. Put a note in `notes` and it pulls away from th
 
 `art` lies in the glass and runs out under the words. With `faces` those stand in front, without them a small copy of the picture does. Title and line keep to one line each, so say the thing in the title and the rest under it. A row with `open` is pressed as a whole, one without it only by its buttons. Every row lifts and gives under a hand, either way. When one comes or leaves, the rows below it go along and bounce the way they went, also those of the next `Rows` in the same side.
 
+`big` makes a row two rows high, on its picture in full: who is in it at the top, the title and the buttons at the foot. It is for what someone is part of, like the party they are in or one they said yes to. What only asks something stays small. Say `false` for one that may become big, and it grows into it, and back, while the rest move along.
+
 In a [Side](Side.md) that opens, the rows arrive one after the other.
 
 With `named` the label stands over them, for a second list under the first, like the friends under what is going on. It looks like the title of `Cells`, so all titles in a side are the same.

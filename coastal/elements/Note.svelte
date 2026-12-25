@@ -15,7 +15,7 @@
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { called, clock, type NoteContent } from './note';
 
-  let { note, loud = false, more = 0, short = false, turned = false }: {
+  let { note, loud = false, more = 0, short = false, big = false, turned = false }: {
     /** What it says. See `elements/note.ts`. */
     note: NoteContent;
     /** Says it in the size of a title, for when it is the only thing being said. */
@@ -24,6 +24,8 @@
     more?: number;
     /** Keeps the title and the line under it to one line each, for rows that are all as high. */
     short?: boolean;
+    /** On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. */
+    big?: boolean;
     /** The other way round, behind a picture that stands there already: it leaves room for that at its end, and the words run up to it. */
     turned?: boolean;
   } = $props();
@@ -31,25 +33,27 @@
   const faces = $derived(note.faces?.slice(0, 3) ?? []);
 </script>
 
+{#snippet lead()}{#if faces.length || note.art || note.icon}<div class="lead">
+    {#if faces.length}<Heads {faces} />
+    {:else if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
+    {#if note.done !== undefined}<Ring done={note.done} />{/if}
+  </div>{/if}{/snippet}
 {#snippet count()}
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#if note.news}<Badge count={note.news} />{/if}
 {/snippet}
 
-<div class="note" class:loud class:turned data-ink={note.open && inkOf(answer.steps)}>
+<div class="note" class:loud class:big class:turned data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" data-corner type="button" data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
+  {#if big && !note.loading}<div class="top">{#if faces.length}{@render lead()}{/if}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
-  {#if turned}{@render count()}{:else if faces.length || note.art || note.icon}<div class="lead">
-    {#if faces.length}<Heads {faces} />
-    {:else if note.art}<Media size="control" shape="circle" art={note.art} name="" />{:else if note.icon}<Surface shape="circle"><Icon name={note.icon} tone={note.tone} /></Surface>{/if}
-    {#if note.done !== undefined}<Ring done={note.done} />{/if}
-  </div>{/if}
-  <div class="words"><Text as="p" role={loud ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
+  {#if turned}{@render count()}{:else if !big}{@render lead()}{/if}
+  <div class="words"><Text as="p" role={loud || big ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
   {#if !turned}{@render count()}{/if}
   {#each note.actions as action (action.text)}
-    <div class="end"><Button size={loud ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
+    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
   {/each}
   {#if note.sign && !note.actions?.length}<Icon name={note.sign} />{/if}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
@@ -61,6 +65,10 @@
   .note { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); width: 100%; pointer-events: none; }
   .row { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--outer-height, var(--size-control)); }
   .loud > .row { gap: var(--space-gap); }
+  /* Two rows high, less the gap round it. */
+  .big { grid-template-rows: 1fr auto; min-height: calc(2 * var(--height-row) - 2 * var(--space-nest)); }
+  .big > .row { align-items: end; }
+  .top { display: flex; }
   .own { position: relative; }
   .open {
     --corner: var(--radius-round);

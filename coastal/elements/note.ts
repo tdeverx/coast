@@ -30,6 +30,8 @@ export type NoteContent = {
   faces?: Face[];
   /** What it is about. It stands in front when there is nobody to show. */
   art?: string;
+  /** Part of what someone is doing now or said yes to: in `Rows` it is two rows high, with its picture in full. `false` for one that may become it, so that it grows into it. */
+  big?: boolean;
   /** For when there is neither. */
   icon?: IconName;
   /** How it went, as the colour of the icon. Say it in the words too. */

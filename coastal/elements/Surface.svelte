@@ -5,12 +5,14 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Fade from '../materials/Fade.svelte';
+  import Shade from '../materials/Shade.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
   import { inkOf, TINTED, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, onjoin, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, a line in a list that is only tinted while it answers, or nothing. A button is glass or nothing: without glass only what it says answers. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'line' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -63,6 +65,8 @@
     element?: HTMLElement;
     /** A picture that lies in it: whole at the end, and nothing left of it under the words at the start. */
     art?: string;
+    /** With `art`: all of the picture, darker towards the words. `false` for one that may show it. */
+    whole?: boolean;
     /** Makes it a button. Every surface then answers the pointer the same way. */
     onclick?: (event: MouseEvent) => void;
     /** With `onclick`: it holds buttons of its own, which are pressed apart from the rest of it. */
@@ -95,7 +99,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade></span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
