@@ -136,6 +136,18 @@ export class People {
     this.#write(who.name, 'Deleted');
   }
 
+  /** Whether someone has that username already. */
+  taken = (username: string) => !!this.one(username.trim().toLowerCase());
+  /** An account an admin made by hand, to hand over with its password. Only the owner makes an admin. */
+  join(username: string, role: Role, group: string): string {
+    const id = username.trim().toLowerCase();
+    this.all.push(someone(id, group, { role: role === 'admin' && this.me.role === 'owner' ? 'admin' : 'member', areas: { ...this.admins }, seen: 'Not yet' }));
+    this.#write(id, `Account made, in ${this.group(group)!.name}`);
+    return id;
+  }
+  /** Something that is about no one person's rights, like an invite. */
+  wrote(what: string, line: string) { this.#write(what, line); }
+
   /** A new profile in someone's home, with the same as the others in it. */
   born(of: Someone): string {
     const id = `profile-${this.#next}`;
