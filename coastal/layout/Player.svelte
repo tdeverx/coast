@@ -14,8 +14,8 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
-  import Sky from '../materials/Sky.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
+  import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { useAside } from './aside.svelte';

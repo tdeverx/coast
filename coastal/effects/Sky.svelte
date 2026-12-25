@@ -7,12 +7,12 @@
   import type { Attachment } from 'svelte/attachments';
   import { springOf } from '../tokens/motion';
 import { skies, type SkyName } from '../tokens/sky';
-  import { useLink } from './linked.svelte';
-  import { createSpring, springSet, springTo, stepSpring } from './liquid-glass/vendor';
-import { useMaterialScene } from './liquid-glass/scene-context';
-  import { vouchFor } from './liquid-glass/vendor/capture/media';
-  import { resized } from './resized';
-  import Shade from './Shade.svelte';
+  import { useLink } from '../materials/linked.svelte';
+  import { createSpring, springSet, springTo, stepSpring } from '../materials/liquid-glass/vendor';
+import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { vouchFor } from '../materials/liquid-glass/vendor/capture/media';
+  import { resized } from '../materials/resized';
+  import Shade from '../materials/Shade.svelte';
   import { onScreen } from './shimmer';
   import { flat, painter, sharp, still as drawn, toward, type Painter } from './sky';
   let { weather, moves = false }: {

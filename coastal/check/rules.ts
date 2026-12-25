@@ -44,7 +44,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
-    if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
+    if (file.endsWith('effects/Shimmer.svelte') && unseen[prop]?.test(value)) return;
     if (/^elements\//.test(file) && !ownSides.test(file) && /^padding(-inline.*|-left|-right)?$/.test(prop) && (prop === 'padding' ? sides(value) : [value]).some((side) => side !== '0'))
       return add(line, `${prop} at the sides is worked out in tokens/ends.css, stand it in a Surface and put data-ends on the line: ${value}`);
     // A picture behind everything, not ink.
@@ -53,7 +53,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/(Segmented|Field)\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
     if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
-    if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('materials/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
+    if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('effects/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
     // Text ends in dots in one way, and what is pointed at is tinted in one way.
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
@@ -234,7 +234,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   } else {
     for (const match of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
       const local = new Set([...match[1].matchAll(/--([\w-]+)\s*:/g)].map(([, name]) => name));
-      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...(file.endsWith('materials/Shimmer.svelte') ? given : []), ...local]), file, lineOf(text, match.index) - 1));
+      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...(file.endsWith('effects/Shimmer.svelte') ? given : []), ...local]), file, lineOf(text, match.index) - 1));
     }
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
@@ -248,7 +248,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
-      if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
+      if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
@@ -263,7 +263,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     }
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
-  if (file !== 'materials/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
+  if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
   if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');

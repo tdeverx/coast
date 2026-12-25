@@ -5,7 +5,8 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | Folder | What it holds |
 | --- | --- |
 | `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
-| `materials/` | Liquid glass and progressive blur. Any surface can be made of either |
+| `materials/` | Liquid glass and progressive blur, what fades, darkens and veils on their curve, and `Swap`, the one way what stands in glass changes. Any surface can be made of either |
+| `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |

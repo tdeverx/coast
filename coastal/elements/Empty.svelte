@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import Stack from '../layout/Stack.svelte';
   import Shade from '../materials/Shade.svelte';
-  import Sky from '../materials/Sky.svelte';
+  import Sky from '../effects/Sky.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   let { title, line, sky, icon, caption = false, children }: {

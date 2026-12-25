@@ -4,7 +4,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Badge from './Badge.svelte';
   import Dot from './Dot.svelte';
   import Icon, { type IconName } from './Icon.svelte';

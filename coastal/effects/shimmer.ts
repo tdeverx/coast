@@ -1,6 +1,6 @@
-import { pointed } from './pointed';
+import { pointed } from '../materials/pointed';
 import { curve } from '../tokens/materials';
-import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
+import { progressiveRamp } from '../materials/liquid-glass/vendor/render/progressive';
 
 /**
  * The shape of the light: a soft band across the middle of its box, rising and falling on the kit's one curve.

@@ -18,7 +18,7 @@ const stopwatch = {
     if (items && id.endsWith('activity/history.svelte.ts')) return swap(code, 'this.moments = past.map(([ago, id]) => this.#moment(kinds.get(id)!, this.now - ago * minute));',
       `this.moments = Array.from({ length: ${items} }, (_, i) => { const [ago, id] = past[i % past.length]!, kind = kinds.get(id)!, turn = Math.floor(i / past.length);
         const moment = this.#moment(kind, this.now - (ago + turn * 9000) * minute); return turn ? { ...moment, waits: false, note: { ...moment.note, id: id + turn, actions: undefined } } : moment; });`);
-    if (id.endsWith('materials/Weather.svelte')) return swap(swap(code, 'const covers = ledges.read();', 'const speedAt = performance.now(); const covers = ledges.read();'), 'ink, ground);', 'ink, ground); (globalThis as any).speed?.weather.push(performance.now() - speedAt);');
+    if (id.endsWith('effects/Weather.svelte')) return swap(swap(code, 'const covers = ledges.read();', 'const speedAt = performance.now(); const covers = ledges.read();'), 'ink, ground);', 'ink, ground); (globalThis as any).speed?.weather.push(performance.now() - speedAt);');
     if (id.endsWith('scene/scene.ts')) return swap(code, 'capture.flush();', 'const speedAt = performance.now(); capture.flush(); (globalThis as any).speed?.capture.push(performance.now() - speedAt);');
     if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', `const speed = (globalThis as any).speed; const speedAt = performance.now();
       const metrics = renderer.render(frame);

@@ -23,7 +23,7 @@ Reactions that go up through a film. `Chat` holds one, so this is only for react
 <Rise all={felt} {you} from={() => ({ x, y })} ongone={(one) => (felt = felt.filter(({ id }) => id !== one.id))} />
 ```
 
-- It has a physics of its own, in `materials/rise.ts`: shot out, braked by the air, then floating and swaying. It is not one of the three movements, since nothing opens, closes or changes place.
+- It has a physics of its own, in `effects/rise.ts`: shot out, braked by the air, then floating and swaying. It is not one of the three movements, since nothing opens, closes or changes place.
 - The head of whoever feels it stands behind each one. Without a `from` that is yours, so hand it `you`.
 - At most 24 at once. The glass does not see them, so it is not drawn again for them.
 - With reduced motion they come and go in place.

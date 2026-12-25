@@ -20,7 +20,7 @@
   import { resized } from '../materials/resized';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
-  import Sky from '../materials/Sky.svelte';
+  import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import Veil from '../materials/Veil.svelte';
   import { useWhole } from '../materials/whole.svelte';

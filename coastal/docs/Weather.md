@@ -30,4 +30,4 @@ Once per screen, in a layer over everything it should land on. It finds that by 
 - With `shown` off, or `strength` at 0, it stops, fades and is gone. Do that while a film plays.
 - With reduced motion there is none at all.
 - The glass never redraws for it, because it is marked `data-lg-ignore`. So glass over the weather shows none of it either. It draws with every picture for as long as it falls: leave it out where nobody sees it.
-- Its sizes and colours are tokens. How things fall, splash and slide is in `materials/weather.ts`.
+- Its sizes and colours are tokens. How things fall, splash and slide is in `effects/weather.ts`.

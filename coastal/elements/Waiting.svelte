@@ -3,7 +3,7 @@
   So nothing moves when it comes.
 -->
 <script lang="ts">
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Media from './Media.svelte';
   let { as = 'cards', shape = 'poster', caption = false, many, label = 'Loading' }: {
     /** A row of `Card`s, a `Note`, the `Tiles` of a list, or the words and the buttons of a `Hero`. */

@@ -7,7 +7,7 @@
   import type { Felt, Who } from '../elements/chat';
   import Media from '../elements/Media.svelte';
   import Text from '../elements/Text.svelte';
-  import { outOfFocus, useLink } from './linked.svelte';
+  import { outOfFocus, useLink } from '../materials/linked.svelte';
   import { rise, riser, shareOf } from './rise';
 
   let { all, you, from, ongone }: {

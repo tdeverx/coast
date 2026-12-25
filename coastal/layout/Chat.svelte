@@ -25,7 +25,7 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
-  import Rise from '../materials/Rise.svelte';
+  import Rise from '../effects/Rise.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
   import { innerWidth } from 'svelte/reactivity/window';

@@ -6,9 +6,9 @@
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import { watchLedges, PAGE } from './ledges';
-  import { useLink } from './linked.svelte';
+  import { useLink } from '../materials/linked.svelte';
   import { Marks } from './marks';
-  import { resized } from './resized';
+  import { resized } from '../materials/resized';
   import { settled } from './settled';
   import { Weather, type WeatherKind } from './weather';
   import { weatherCard } from './weather-card';

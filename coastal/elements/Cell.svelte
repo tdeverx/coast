@@ -6,7 +6,7 @@
   import { useInside, useOpener } from '../layout/menus.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { inkOf } from '../materials/answer.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { provideLine, useLines } from './line';
   import Button from './Button.svelte';

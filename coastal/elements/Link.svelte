@@ -1,7 +1,7 @@
 <!-- Words that lead somewhere, on their own or as a title, with a quiet arrow behind them. -->
 <script lang="ts">
   import { inkOf, useAnswer } from '../materials/answer.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   let { label, href, icon, role = 'body', away = false, onclick }: {

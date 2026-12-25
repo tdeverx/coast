@@ -7,7 +7,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { resized } from '../materials/resized';
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Swap from '../materials/Swap.svelte';
   import Avatar from './Avatar.svelte';
   import Heads from './Heads.svelte';

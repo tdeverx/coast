@@ -42,7 +42,7 @@ export function tokens(css: string): { title: string; values: Value[] }[] {
   return [...chosen, { title: 'Worked out', values: roots.slice(1).flatMap(read) }].filter(({ values }) => values.length);
 }
 
-const folders = ['Guide', 'Elements', 'Layout', 'Materials', 'Tokens', 'Studio', 'Tools'];
+const folders = ['Guide', 'Elements', 'Layout', 'Materials', 'Effects', 'Tokens', 'Studio', 'Tools'];
 export function entries(): Entry[] {
   const file = (path: string) => readFileSync(join(kit, path), 'utf8');
   const all = pieces().sort((a, b) => a.name.localeCompare(b.name)), made = new Map(all.map(({ name, file: path }) => [name, brings(file(path)).filter((other) => other !== name && all.some((piece) => piece.name === other)).sort()]));

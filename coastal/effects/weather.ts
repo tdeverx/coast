@@ -1,4 +1,4 @@
-import { createSpring, springTo, stepSpring } from './liquid-glass/vendor';
+import { createSpring, springTo, stepSpring } from '../materials/liquid-glass/vendor';
 import { springOf } from '../tokens/motion';
 
 /**

@@ -72,8 +72,8 @@ test('icons come from one library, through one piece', () => {
 test('only the shimmer runs on its own, and only on its tokens', () => {
   const css = (time: string) => `a { animation: pass ${time} linear infinite; }`;
   const all = new Set([...tokens, 'motion-shimmer']);
-  expect(checkStyles(css('var(--motion-shimmer)'), all, 'materials/Shimmer.svelte')).toHaveLength(0);
-  expect(checkStyles(css('2s'), all, 'materials/Shimmer.svelte')).toHaveLength(1);
+  expect(checkStyles(css('var(--motion-shimmer)'), all, 'effects/Shimmer.svelte')).toHaveLength(0);
+  expect(checkStyles(css('2s'), all, 'effects/Shimmer.svelte')).toHaveLength(1);
   expect(checkStyles(css('var(--motion-shimmer)'), all, 'elements/x.svelte')).toHaveLength(1);
 });
 test('what stands in glass changes in one way', () => {
