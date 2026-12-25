@@ -3,7 +3,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Dock, Edge, Frame, Player, Reel, screen, watchDevice } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, screen, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
@@ -66,6 +66,10 @@
   /** Coast's own reader, which lies over everything. Fetched when something is first opened in it. */
   let Reading: Component | undefined = $state.raw();
   $effect(() => { if (reader.visible && !Reading) void import('../routes/(next)/next/ReaderOver.svelte').then((piece) => { Reading = piece.default; }).catch((cause) => told.failed('Opening', cause)); });
+  // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest.
+  const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : []);
+  const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note); };
+  let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   /** The chat of the party you are in. */
   const talk = new Talk(() => user?.id);
   $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
@@ -138,7 +142,7 @@
   </Dock>
 {/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={hub.open} rail={rail && (!playback.whole || hub.open)} />{/snippet}
+{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!playback.whole || hub.open)} />{/snippet}
 
 {#snippet side()}<HubRail {hub} there={rail && !alone && (!playback.whole || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
 {#snippet pill()}
@@ -147,10 +151,10 @@
   </Player>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} />{/snippet}
+{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said ? stands : 0} />{/snippet}
 {#snippet held()}<Whole {playback} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={user?.settings.playerPillSide ?? 'middle'} shown={!alone} />{/snippet}
 
-{#snippet toast()}<Picking />{/snippet}
+{#snippet toast()}<Caption notes={loud} above={playback.stands} aside={hub.open} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

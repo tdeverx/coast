@@ -8,13 +8,15 @@
   import type { Playback } from './playback.svelte';
   import Sets from './Sets.svelte';
   import type { Talk } from './talk.svelte';
-  let { playback, talk, you, part, covered = false, aside = false, at = 'middle', shown = true }: {
+  let { playback, talk, you, part, covered = false, under = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
     /** What is said in the party, and you beside what you say. */
     talk: Talk; you?: Who;
     part: 'stage' | 'pill';
     /** Something else has the screen for a moment, like the hub. */
     covered?: boolean;
+    /** How high what is said above the controls is, in px. */
+    under?: number;
     /** The side is open. */
     aside?: boolean;
     /** Where this person has the pill. */
@@ -38,7 +40,7 @@
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} {covered} quiet={playback.writes} host={playback.host} words={playback.words} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} {hands}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />
