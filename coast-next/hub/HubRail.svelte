@@ -9,7 +9,7 @@
     /** There is room for it and nothing else has the screen. */
     there?: boolean;
   } = $props();
-  const friends = $derived(hub.settings.now.social ? hub.friends.all.map(({ id, note }) => ({ ...note, open: () => hub.peek('friends', [id]) })) : []);
+  const friends = $derived(hub.settings.now.social ? hub.friends.all.map(({ id, name, note }) => ({ ...note, actions: [hub.friends.pinned({ id }) ? { text: `Unpin ${name}`, icon: 'unpin' as const, run: () => hub.friends.pin({ id }) } : { text: `Pin ${name} to the top`, icon: 'pin' as const, run: () => hub.friends.pin({ id }) }], open: () => hub.peek('friends', [id]) })) : []);
   const server = $derived(hub.pinned.find(({ id }) => id === 'server')), last = $derived(server && { ...server, open: () => hub.peek('backstage') });
   const foot: NoteContent[] = [{ id: 'settings', icon: 'settings', title: 'Settings', open: () => hub.peek('settings') }];
   const page = $derived.by((): SidePage | undefined => { const page = there && !hub.open ? pageOf(hub) : undefined; return page && { ...page, content: page.id === 'backstage/activity' ? theirs : drawn }; });

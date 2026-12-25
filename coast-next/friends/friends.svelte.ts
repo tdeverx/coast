@@ -17,14 +17,16 @@ const order = ({ how, doing }: Friend) => (how === 'offline' ? 9 : (doing ? 0 : 
 export class Friends {
   #list = $state.raw(friends);
   #gone = $state.raw<Known>();
+  /** Whoever you want at the top, however they are. */
+  #pins = $state.raw<string[]>([]);
   /** Asked to be your friend, and no answer yet. */
   asked = $state.raw<string[]>([]);
-  readonly all = $derived.by(() => this.#list.toSorted((one, other) => order(one) - order(other)).map((friend): Known => {
+  readonly all = $derived.by(() => this.#list.toSorted((one, other) => Number(this.pinned(other)) - Number(this.pinned(one)) || order(one) - order(other)).map((friend): Known => {
     const status = statuses.find(({ value }) => value === friend.how);
     return { ...friend, status, note: this.#note(friend, status) };
   }));
-  /** Everyone who is not offline. */
-  readonly around = $derived(this.all.filter(({ how }) => how !== 'offline'));
+  /** Everyone who is not offline, and whoever is pinned. */
+  readonly around = $derived(this.all.filter((friend) => friend.how !== 'offline' || this.pinned(friend)));
   /** The first of them, and the way to everyone. */
   readonly rows = $derived.by((): NoteContent[] => {
     const shown = this.around.slice(0, most), rest = this.all.length - shown.length;
@@ -35,6 +37,20 @@ export class Friends {
   constructor(private going: Going, private meet: (id?: string) => void) {}
   /** One who was just removed is still known, for the page that leaves. */
   of = (id: string) => this.all.find((friend) => friend.id === id) ?? (this.#gone?.id === id ? this.#gone : undefined);
+  pinned = ({ id }: Pick<Friend, 'id'>) => this.#pins.includes(id);
+  pin = ({ id }: Pick<Friend, 'id'>) => { this.#pins = this.#pins.includes(id) ? this.#pins.filter((one) => one !== id) : [...this.#pins, id]; };
+  /** Someone comes, goes, or starts something. */
+  changes = (id: string, to: Partial<Friend>) => { this.#list = this.#list.map((friend) => (friend.id === id ? { ...friend, ...to } : friend)); };
+  /** Made up: every so often one of them comes, goes, or stops what they were on, as it will be with real ones. Gives back how to stop. */
+  live = () => {
+    const { doing } = friends.find(({ id }) => id === 'devi')!, story: [string, Partial<Friend>][] = [
+      ['noor', { how: 'online', seen: undefined }], ['devi', { doing: undefined }], ['theo', { how: 'offline', seen: 'Here just now' }], ['wren', { how: 'online' }],
+      ['devi', { doing }], ['theo', { how: 'online', seen: undefined }], ['noor', { how: 'offline', seen: 'Here just now' }], ['wren', { how: 'away' }],
+    ];
+    let at = 0;
+    const clock = setInterval(() => this.changes(...story[at++ % story.length]!), 15_000);
+    return () => clearInterval(clock);
+  };
   /** You are in this one together. */
   with = ({ name, doing }: Friend) => !!doing && this.going.inside?.film === doing.id && this.going.inside.with.includes(name);
   /** Straight in, when they are Open. Everyone else you ask. */
@@ -46,6 +62,6 @@ export class Friends {
   #note(friend: Friend, status: Known['status']): NoteContent {
     const { id, name, art, doing, seen } = friend, join = this.join(friend);
     return { id: `friend-${id}`, title: name, line: doing ? (this.with(friend) ? `${doing.name}, with you` : doing.name) : seen ?? status?.label, art: doing?.art, faces: [{ name, art, status }],
-      sign: doing && signs[doing.medium], actions: join && [{ text: 'Join', main: true, run: join }], open: () => this.meet(id) };
+      sign: doing && signs[doing.medium], actions: join && [{ text: 'Join', tone: 'success', run: join }], open: () => this.meet(id) };
   }
 }

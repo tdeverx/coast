@@ -90,7 +90,7 @@
 
 <Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
   {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {onjoin} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
-  <span class="middle"><Shimmer on={lit || undefined} {colour}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
+  <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign"><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}

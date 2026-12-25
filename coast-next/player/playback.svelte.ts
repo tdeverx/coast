@@ -77,7 +77,7 @@ export class Playback {
   readonly offer = $derived.by((): NoteContent[] => {
     const now = this.playing, next = this.next;
     if (!this.whole || !now || now.kind === 'song' || !next || this.host || this.#stays === now.id || now.length - now.at > NEXT) return [];
-    return [{ id: `next-${next.id}`, title: 'Next episode', line: next.line, art: next.art, left: Math.max(0, now.length - now.at), actions: [{ text: 'Play now', icon: 'play', main: true, run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
+    return [{ id: `next-${next.id}`, title: 'Next episode', line: next.line, art: next.art, left: Math.max(0, now.length - now.at), actions: [{ text: 'Play now', icon: 'play', tone: 'success', run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
   });
 
   /** A song goes on to others, so it always comes with some. */

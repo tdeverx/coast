@@ -28,12 +28,12 @@ export function useAnswer(live: () => boolean, on: () => boolean) {
   return { watch, get steps() { return steps; } };
 }
 
-/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. */
-export const inkOf = (steps: number, off = false) => (off ? 'off' : steps >= PRESS ? 'press' : steps ? 'over' : 'rest');
+/** How much of the ink the text and icons in it let through, for `data-ink`. The levels are in tokens/ink.css. `coloured`: it stands on a tint of its own colour, so all of the ink is needed to read it. */
+export const inkOf = (steps: number, off = false, coloured = false) => (off ? 'off' : steps >= PRESS ? 'press' : coloured ? 'whole' : steps ? 'over' : 'rest');
 
-/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. */
-export function tintOf(steps: number, node: Element | undefined, colour?: string) {
+/** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. `on` is what the rest of it is. */
+export function tintOf(steps: number, node: Element | undefined, colour?: string, on = 'transparent') {
   if (!steps || !node) return undefined;
   const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
-  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, transparent)`;
+  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, ${on})`;
 }

@@ -20,13 +20,13 @@ Lets what is in it run out towards one edge, on the same curve as the blur. For 
 ## Use
 
 ```svelte
-<Fade edge="bottom"><Fade edge="left"><Pictures all={people} shown={id} /></Fade></Fade>
+<Fade edge="bottom"><Fade edge="left"><img src={art} alt="" /></Fade></Fade>
 ```
 
 It fills what it is in. Use `Shade` instead when the picture may run into the page colour; this is for a picture that ends over something else, like a blur. The glass sees it too.
 
 `late` keeps all of it up to the last stretch, for things that move out of sight there, like the messages of a `Chat`. `stands` makes that stretch as long as what stands over it, `past` ends it at the edge of the screen in a `Plane` that goes on past it, and `much` brings it in and out. With `flows` it is as high as what is in it, like a panel that scrolls.
 
-What scrolls away in a `Side` and a `Rail`, and what is said in a `Chat`, uses this for now, in place of the progressive blur. `overflow` in `materials/materials.ts` is the one switch for all three: `blur` brings the strips of `Edge` back, for everyone who has not turned the progressive blur off (`blurs.progressive`, see `Surface`).
+What scrolls away in a `Side` and a `Rail`, and what is said in a `Chat`, uses this for now, in place of the progressive blur. `blurs.away` from the kit is the one switch for all three, off for now: on brings the strips of `Edge` back, for everyone who has not turned the progressive blur off (`blurs.progressive`, see `Surface`).
 
 `blurs` puts the progressive blur on what is in it, glass included, on the same curve and as strong as the blur a `Surface` has. What is behind it is never touched, and nothing of it has to be read, so it fits where content leaves over something else that stays sharp. Use `Surface material="blur"` when what is behind has to blur too. Switch it on only while something stands in the stretch: the browser makes the blur again whenever something in it changes.

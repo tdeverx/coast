@@ -93,6 +93,7 @@
   const covered = $derived(playback.there || on.dialog || on.menu || review.materials || search.open);
   let wide = $state(0), over = $state(false), controls = $state(false), rises = $state(0);
   $effect(() => () => { hub.stop(); talk.stop(); chat.stop(); });
+  $effect(() => hub.friends.live());
   type Titles = ReturnType<typeof from>;
   const open = (id: string) => { const to = placeOf(id); if (to) search.go(to); };
   const play = (id: string, start = false) => { const title = titleOf(id); if (title) begin(playback, title, undefined, start); };

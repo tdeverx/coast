@@ -42,6 +42,11 @@
   {#if note.left !== undefined}<div role="timer"><Text quiet counts>{clock(note.left)}</Text></div>{/if}
   {#if note.news}<Badge count={note.news} />{/if}
 {/snippet}
+{#snippet does()}
+  {#each note.actions as action (action.text)}
+    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={!!action.tone} tone={action.tone} danger={action.tone === 'danger'} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
+  {/each}
+{/snippet}
 
 <div class="note" class:loud class:big class:turned data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
@@ -49,12 +54,10 @@
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
   {#if big && !note.loading}<div class="top">{#if faces.length}{@render lead()}{/if}</div>{/if}
   {#if note.loading}<Waiting as="note" label={note.title} />{:else}<div class="row" data-ends>
-  {#if turned}{@render count()}{:else if !big}{@render lead()}{/if}
+  {#if turned}{@render does()}{@render count()}{:else if !big}{@render lead()}{/if}
   <div class="words"><Text as="p" role={loud || big ? 'title' : 'body'} lines={short ? 1 : undefined}>{note.title}</Text>{#if note.line}<Text as="p" quiet role={loud ? 'body' : 'small'} lines={short ? 1 : undefined}>{note.line}</Text>{/if}</div>
   {#if !turned}{@render count()}{/if}
-  {#each note.actions as action (action.text)}
-    <div class="end"><Button size={loud || big ? 'normal' : 'small'} bare={!!action.icon} icon={action.icon} label={action.text} tinted={action.main} tone={action.main ? 'success' : undefined} onclick={action.run} />{#if action.runs && action.icon && note.ends}<Ring ends={note.ends} />{/if}</div>
-  {/each}
+  {#if !turned}{@render does()}{/if}
   {#if note.sign && !note.actions?.length}<Icon name={note.sign} />{/if}
   {#if more}<Text quiet counts>+{more}</Text>{/if}
   {#if turned}<span class="room" data-body></span>{/if}

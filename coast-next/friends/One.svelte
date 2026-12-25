@@ -1,6 +1,6 @@
 <!-- A friend's page in the hub: what they are on, watching something together, and what they did lately. The title above it leads to their whole profile. -->
 <script lang="ts">
-  import { Cell, Cells, Rows, Stack, type NoteContent } from '../../coastal';
+  import { Cell, Cells, Rows, Stack, Switch, type NoteContent } from '../../coastal';
   import { from } from '../for-you/media';
   import type { Going } from '../hub-rows/going.svelte';
   import { goingOf } from '../progress/titles';
@@ -33,6 +33,7 @@
     <Cell icon="party" label="Watch together" bind:open={choosing}>
       {#snippet details()}{#each titles as { id: film, name: title, wide } (film)}<Cell art={wide} label={title} line={film === inside?.film ? 'Your party' : `${goingOf({ id: film }).facts.left} min left`} onclick={() => { going.invite(film, name); choosing = false; }} />{/each}{/snippet}
     </Cell>
+    <Cell icon="pin" label="Pin to the top"><Switch bind:on={() => friends.pinned(friend), () => friends.pin(friend)} /></Cell>
     {#if doing}<Cell icon="heart" label="Match" value={`${match}%`} />{/if}
   </Cells>
   {#if friend.lately.length}<Cells title="Lately">{#each friend.lately as one (one.id)}<Cell art={one.art} label={one.name} line={one.line} />{/each}</Cells>{/if}
