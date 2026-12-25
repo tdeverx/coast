@@ -6,6 +6,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import { watchLedges, PAGE } from './ledges';
+  import { useAside } from '../layout/aside.svelte';
   import { useLink } from '../materials/linked.svelte';
   import { Marks } from './marks';
   import { resized } from '../materials/resized';
@@ -19,7 +20,7 @@
     /** Lets it come and go. Gone, it costs nothing. */
     shown?: boolean;
   } = $props();
-  const link = useLink(), still = new MediaQuery('(prefers-reduced-motion: reduce)');
+  const link = useLink(), aside = useAside(), still = new MediaQuery('(prefers-reduced-motion: reduce)');
   const falls = $derived(shown && strength > 0);
   // It exists from the first time it falls until it is gone again.
   let made = $state(false);
@@ -39,15 +40,13 @@
 
     // Everything else that moves takes its step first, whenever it asked for one. Only then is it known where things are.
     // The browser tells of sizes after all of that and before the screen shows it, so one that changes with every picture is the sign.
-    let passed = 0, turn = false, sided = false;
+    let passed = 0, turn = false;
     const stop = link.glide((dt) => { passed += dt; turn = !turn; probe.style.width = turn ? '1px' : '0'; return true; });
     const quiet = resized(() => {
       const { clientWidth: width, clientHeight: height } = canvas;
       if (!passed || !width) return;
       weather.width = width; weather.height = height;
       const covers = ledges.read();
-      // While a side is open the page stands still, and so does what lies on it: a pointer brushes nothing off.
-      sided = covers.some(({ shows, share }) => shows && share > 0);
       weather.step(passed);
       passed = 0;
       marks.draw(weather, covers, PAGE);
@@ -59,7 +58,8 @@
     let last: PointerEvent | undefined;
     const move = (event: PointerEvent) => {
       const time = last ? (event.timeStamp - last.timeStamp) / 1000 : 0;
-      if (last && time > 0 && time < 0.1 && !sided) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
+      // While a side is open the page stands still, and so does what lies on it: a pointer brushes nothing off. Beside its `Rail` the page is in use.
+      if (last && time > 0 && time < 0.1 && !aside.near) weather.stir(event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
     addEventListener('pointermove', move, { passive: true });
