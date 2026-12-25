@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Bar, Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, screen, type Featured, type NoteContent } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';

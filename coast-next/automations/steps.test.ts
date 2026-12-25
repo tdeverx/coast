@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { flat } from '../../coastal/layout/flow';
+import { flat } from '../../coastal/plain';
 import { all, blockOf, blocks, open, type Scope } from './blocks';
 import { againstAt, find, lacks, made, put, take, touches, troubles } from './steps';
 

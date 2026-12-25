@@ -69,7 +69,7 @@
   .row { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--outer-height, var(--size-control)); }
   .loud > .row { gap: var(--space-gap); }
   /* Two rows high, less the gap round it. */
-  .big { grid-template-rows: 1fr auto; min-height: calc(2 * var(--height-row) - 2 * var(--space-nest)); }
+  .big { grid-template-rows: 1fr auto; min-height: calc(var(--height-rows) - 2 * var(--space-nest)); }
   .big > .row { align-items: end; }
   .top { display: flex; }
   .own { position: relative; }

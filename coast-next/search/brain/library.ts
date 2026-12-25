@@ -5,7 +5,7 @@ import { hereOf, type Facts, type Made } from '../../card/badges';
 import { friends } from '../../friends/who';
 import { goingOf, unseen } from '../../progress/titles';
 import type { Featured } from '../../../coastal';
-import type { IconName } from '../../../coastal/elements/Icon.svelte';
+import type { IconName } from '../../../coastal';
 import clip from '../../hero/clip.webm';
 import { say } from '../../hero/said';
 

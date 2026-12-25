@@ -1,7 +1,7 @@
 <!-- The shimmer in every place it is for. Every piece is from the kit. -->
 <script lang="ts">
   import { Bar, Frame, Hero, Icon, Media, Page, Section, Shimmer, Stack, Surface, Swap, Text } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import { from, hero } from '../for-you/media';
   import { accent } from './colour';
 

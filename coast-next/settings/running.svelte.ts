@@ -1,7 +1,7 @@
 // What an admin looks after, beside the settings themselves. The People and Automations pages read the same one. All made up.
 import { Automations } from '../automations/automations.svelte';
 import { Queue } from '../automations/queue.svelte';
-import type { NoteContent } from '../../coastal';
+import { lasts, type NoteContent } from '../../coastal';
 import { from, type Title } from '../for-you/media';
 import { People } from '../people/people.svelte';
 import { another } from './mine.svelte';
@@ -10,7 +10,7 @@ const film = (id: string) => from(0).find((title) => title.id === id)!;
 /** Something someone asked for. Once it is answered it says so for a moment, and that can be taken back. */
 export type Ask = { id: string; title: Title; who: string; said?: 'Approved' | 'Declined'; ends?: NoteContent['ends'] };
 /** How long an answer can be taken back. */
-const undoable = 4000;
+const undoable = lasts.undo * 1000;
 
 export class Running {
   people = new People();

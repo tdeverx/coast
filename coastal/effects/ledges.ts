@@ -14,6 +14,7 @@ const boxOf = (node: Element) => { const { x, y, width, height } = node.getBound
 /** How round a box is, as a circle that touches the corner in the same place. See tokens/corners.css. */
 function cornerOf(node: HTMLElement) {
   const radius = parseFloat(getComputedStyle(node).borderTopLeftRadius) || 0;
+  // by hand: how much further a continuous corner reaches, see tokens/corners.css
   return node.hasAttribute('data-corner') && CSS.supports('corner-shape: squircle') ? radius / 1.8125 : radius;
 }
 
@@ -60,6 +61,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
     /** Where everything is right now. Gives back what hides the weather. */
     read(): Cover[] {
       const now = performance.now();
+      // by hand: ms. Looking the page over costs, and nobody sees snow arrive this much later
       if (stale && now - asked > 250) { asked = now; look(); }
       const covers: Cover[] = [];
       for (const { node, layer, over, reach, corner, ledge, to } of found) {

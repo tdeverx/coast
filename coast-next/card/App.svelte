@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { Edge, Frame, Icon, Pill, Side, Stack, Swap, Text, screen } from '../../coastal';
   import type { Beside } from '../../coastal/studio';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { FrameRate } from '../../coastal/tools';
   import type { Kind } from './badges';
   import Making from './Making.svelte';
   import Where from './Where.svelte';

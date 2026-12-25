@@ -20,7 +20,7 @@
   .avatar { --marked: 1; position: relative; display: block; flex: none; width: max-content; }
   .avatar[data-size='fill'] { width: 100%; height: 100%; }
   .face { display: block; height: 100%; }
-  /* The picture makes room for the dot, so whatever it stands on shows between the two. */
+  /* The picture makes room for the dot, so whatever it stands on shows between the two. by hand: a soft edge as thin as a hair, so the cut does not look torn */
   .marked > .face { --at: calc(100% - var(--space-nest) / 2); --clear: calc(var(--space-nest) / 2 + var(--size-line)); mask: radial-gradient(circle at var(--at) var(--at), transparent calc(var(--marked) * var(--clear)), var(--canvas) calc(var(--marked) * (var(--clear) + var(--size-line) / 4))); }
   .status { position: absolute; right: 0; bottom: 0; display: flex; scale: var(--marked); }
 </style>

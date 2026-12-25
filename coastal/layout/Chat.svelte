@@ -28,6 +28,7 @@
   import Rise from '../effects/Rise.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
+  import { lasts, waits } from '../tokens/hands';
   import { innerWidth } from 'svelte/reactivity/window';
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
@@ -66,8 +67,8 @@
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
-  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws twelve pieces of glass at most: these, the pill and one on its way out. */
-  const MOST = 10, FEW = 5, STAYS = 6, APART = 200;
+  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws twelve pieces of glass at most: these, the pill and one on its way out. by hand: see above */
+  const MOST = 10, FEW = 5;
   const { focus, follow, share } = useMotion(), link = useLink(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
@@ -106,7 +107,7 @@
   const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
   // It brings the pill along at first. After that the two come and go together.
-  $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, STAYS * 1000); return () => { clearTimeout(waits); offering = false; }; });
+  $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, lasts.read * 1000); return () => { clearTimeout(waits); offering = false; }; });
   const up = $derived(shown || open || offering);
   const beside = $derived.by(() => {
     if (screen.narrow || !root) return false;
@@ -147,18 +148,18 @@
   let old = $state.raw(saidOf(untrack(() => lines))), lingers = $state.raw(new Set<string>()), unseen = $state(0);
   const since = new Map<string, number>(), known = saidOf(untrack(() => lines));
   /** From now on they are there for their whole time, and the oldest leaves first. */
-  const stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => since.set(id, from + i * APART));
+  const stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => since.set(id, from + i * waits.follows));
   const fresh = $derived(lines.filter(({ id }) => !old.has(id)));
   $effect.pre(() => {
     const news = lines.filter(({ id, writing }) => !writing && !known.has(id)), here = open;
     untrack(() => {
-      for (const { id, from } of news) { known.add(id); stay([id], Math.max(performance.now(), Math.max(0, ...since.values()) + APART)); if (from && !here) unseen += 1; }
+      for (const { id, from } of news) { known.add(id); stay([id], Math.max(performance.now(), Math.max(0, ...since.values()) + waits.follows)); if (from && !here) unseen += 1; }
       if (here) { unseen = 0; if (fresh.length) old = saidOf(lines); }
     });
   });
   $effect(() => {
     if (open || over || about) return;
-    const waits = fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (since.get(id) ?? 0)))));
+    const waits = fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, lasts.read * 1000 - (performance.now() - (since.get(id) ?? 0)))));
     // Let go by the pointer, they are there for their whole time again.
     return () => { waits.forEach(clearTimeout); if (over || about) stay(fresh.map(({ id }) => id)); };
   });
@@ -306,6 +307,7 @@
     if (!one.from && from?.isConnected) return middle(from);
     if (!home) return;
     const { left, right, height } = home.getBoundingClientRect();
+    // by hand: over the round end of the pill
     return open || all ? middle(home, edge === 'left' ? 0.85 : 0.15) : { x: edge === 'left' ? right + height : left - height, y: middle(home).y };
   };
 
@@ -314,7 +316,7 @@
   $effect(() => {
     const view = window.visualViewport;
     if (!view || !open) return void (keyboard = 0);
-    // Zoomed in, the same numbers say something else.
+    // Zoomed in, the same numbers say something else. by hand: zoomed in by hand, not a keyboard
     const read = () => { keyboard = view.scale > 1.01 ? 0 : Math.max(0, Math.round(window.innerHeight - view.height - view.offsetTop)); }, stop = new AbortController();
     for (const name of ['resize', 'scroll']) view.addEventListener(name, read, { signal: stop.signal, passive: true });
     read();
@@ -407,7 +409,7 @@
     --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --broad: var(--most);
     /* What is said goes up as high as this, a panel and a half. */
-    --tall: calc(var(--size-panel) * 3 / 2);
+    --tall: var(--width-read);
     /* What stands at the end of it, once it is open. */
     --ends: var(--size-control);
     position: absolute;
@@ -419,7 +421,7 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --broad: min(2 * var(--size-panel), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  .held { --broad: min(var(--width-wide), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
   /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
   .aided { width: min(100vw, var(--broad) + var(--size-panel)); }
   /* As far from what is in the side as from the edge. */
@@ -431,6 +433,7 @@
   .stand { display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; padding: 0 var(--space-edge) var(--under); }
   /* What is said has this much, and the upper two thirds of it are the way out. */
   .room { position: absolute; inset: 0 0 calc(var(--under) + var(--height-row) + var(--more)); visibility: hidden; }
+  /* by hand: two thirds of what is there */
   .room > div { height: calc(100% * 2 / 3); }
   /* It says how far, and what there is to see stays in the same place. */
   .scroll { --length: 0px; height: 100%; overflow: hidden; overflow-anchor: none; overscroll-behavior: contain; scrollbar-width: none; }
@@ -488,11 +491,12 @@
   .aid.beside { position: absolute; inset: 0 auto 0 0; display: grid; align-items: center; height: auto; translate: calc(-1 * var(--far)); }
   .chat:not([data-at='right']) .aid.beside { inset: 0 0 0 auto; translate: var(--far); }
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
+  /* by hand: a picture that small still shows who is in it */
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
   .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }
   .short { padding-block-end: var(--space-nest); }
-  textarea { flex: 1; min-width: 0; max-height: calc(2 * var(--size-control)); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+  textarea { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
   ::placeholder { color: inherit; opacity: 1; }
 </style>

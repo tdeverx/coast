@@ -3,17 +3,14 @@ import { handSpeed } from './hand';
 import { exact, LINE } from './liquid-glass/linked-scroll';
 import { createSpring, springTo, stepSpring } from './liquid-glass/vendor';
 import { springOf } from '../tokens/motion';
+import { moves, throws } from '../tokens/hands';
 
 /** Where a sheet lies: the middle of its top, in px of what it is seen in, and how big it is drawn. */
 export type Lies = { x: number; y: number; zoom: number };
 type Box = { x: number; y: number; width: number; height: number };
 
-/** As small and as big as it gets. */
+/** As small and as big as it gets. by hand: how small a sheet can still be told apart */
 const LEAST = 0.2, MOST = 2;
-/** For how long a sheet that is let go of would have gone on at the speed it had, in s. */
-const GOES_ON = 0.2;
-/** How far a finger goes before it moves the sheet and presses nothing, in px. */
-const FAR = 10;
 export const within = (zoom: number) => Math.min(MOST, Math.max(LEAST, zoom));
 
 /** So a part of the sheet stands in the middle of the room there is, never bigger than life. `part` goes by the sheet's own px, from the middle of its top. */
@@ -72,7 +69,7 @@ export function roam(link: Link, view: HTMLElement, { aim, put, taken }: { aim: 
     fingers.set(event.pointerId, point(event));
     const { x, y, apart } = now();
     if (!holds) {
-      if (fingers.size < 2 && Math.hypot(x - began.x, y - began.y) < FAR) return;
+      if (fingers.size < 2 && Math.hypot(x - began.x, y - began.y) < moves.swipes) return;
       // Whatever was being pressed under the finger no longer is.
       if (event.target !== view) event.target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, bubbles: false }));
       holds = moved = true; last = { x, y, apart };
@@ -92,9 +89,9 @@ export function roam(link: Link, view: HTMLElement, { aim, put, taken }: { aim: 
     delete view.dataset.held;
     if (!holds) return;
     holds = false;
-    const x = across.speed(event.timeStamp) * GOES_ON, y = down.speed(event.timeStamp) * GOES_ON;
+    const x = across.speed(event.timeStamp) * throws.free, y = down.speed(event.timeStamp) * throws.free;
     across.letGo(); down.letGo();
-    if (name === 'pointerup' && Math.hypot(x, y) > FAR) send((from) => ({ ...from, x: from.x + x, y: from.y + y }), 'refocus', 1 / GOES_ON);
+    if (name === 'pointerup' && Math.hypot(x, y) > moves.swipes) send((from) => ({ ...from, x: from.x + x, y: from.y + y }), 'refocus', 1 / throws.free);
   }, { signal });
   // What was moved was not pressed.
   view.addEventListener('click', (event) => { if (moved) { event.stopPropagation(); event.preventDefault(); } moved = false; }, { signal, capture: true });
@@ -120,7 +117,9 @@ export function roam(link: Link, view: HTMLElement, { aim, put, taken }: { aim: 
     if (event.target !== view || event.ctrlKey || event.metaKey || event.altKey) return;
     const steps: Record<string, [number, number]> = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }, step = steps[event.key];
     if (step) send((from) => ({ ...from, x: from.x + step[0] * 2 * LINE, y: from.y + step[1] * 2 * LINE }));
+    // by hand: a quarter bigger
     else if (event.key === '+' || event.key === '=') send((from) => zoomed(from, from.zoom * 1.25, middle()));
+    // by hand: and back
     else if (event.key === '-') send((from) => zoomed(from, from.zoom / 1.25, middle()));
     else return;
     event.preventDefault();

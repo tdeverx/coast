@@ -154,6 +154,7 @@
     max-width: calc(100% + var(--space-nest));
     height: var(--size-control);
     margin: 0;
+    /* by hand: the stack beside it shows two more faces, one nest each, and then the gap */
     padding: 0 0 0 calc(var(--size-control) + 3 * var(--space-nest));
     border: 0;
     border-radius: var(--radius-round);
@@ -169,7 +170,7 @@
   .body {
     position: absolute;
     /* Starts under the dial: one control, the dial of three, and the gaps between them. */
-    inset: calc(var(--space-edge) + 4 * var(--size-control) + 2 * var(--space-gap)) 0 0;
+    inset: calc(var(--space-edge) + var(--size-control) + var(--size-dial) + 2 * var(--space-gap)) 0 0;
     display: grid;
     align-content: start;
     grid-template-columns: minmax(0, 1fr);

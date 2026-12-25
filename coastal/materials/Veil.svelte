@@ -39,7 +39,9 @@
 
 <style>
   .veil { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); pointer-events: none; }
+  /* by hand: as far as the words of a hero reach, measured from Everyday Coast */
   .blur { --over: var(--space-section); position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
+  /* by hand: the same, on a phone */
   .narrow .blur { --over: 0px; inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
   /* The card cuts it off, so it goes on past every side, or a lifted card shows a sharp line where the blur ends first. */
   .card.narrow .blur { --over: var(--space-nest); right: calc(-1 * var(--space-nest)); bottom: calc(-1 * var(--space-nest)); width: auto; }

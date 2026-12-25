@@ -5,14 +5,16 @@ import * as pictures from '@hugeicons/core-free-icons';
 import { centre } from '../elements/centre';
 import { centreOf, iconsIn } from './centre';
 import { kit, kitFiles, pieces, reference, walk, withOptions } from './pieces';
+import { hands } from '../tokens/hands';
 import { layers } from '../tokens/layers';
-import { checkFile, greys, iconWeight, sameNames, tokenNames, type Problem } from './rules';
+import { drawn, loose } from './numbers';
+import { checkFile, greys, idle, iconWeight, sameNames, tokenNames, type Problem } from './rules';
 
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
 const tokens = tokenNames(read(join(kit, 'tokens/tokens.css')));
-/** What needs Taylor's yes besides the CSS values: every layer, and a file of colours of its own. */
-const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...(existsSync(join(kit, 'tokens/sky.ts')) ? ['the colours of Sky'] : [])];
+/** What needs Taylor's yes besides the CSS values: every layer, every wait and distance, and a file of colours of its own. */
+const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...hands.map(({ name }) => name), ...(existsSync(join(kit, 'tokens/sky.ts')) ? ['the colours of Sky'] : [])];
 const approved: string[] = JSON.parse(read(join(kit, 'tokens/approved.json')));
 
 /** In use, but still waiting for Taylor: the name and its reason. Said out loud on every run, never passed off as approved. */
@@ -41,6 +43,20 @@ for (const file of kitFiles()) {
   problems.push(...checkFile(relative(kit, file), read(file), 'kit', new Set(tokens)));
 }
 
+// Every number that is not a token says why it is worked out by hand. `--why` reads them all out.
+const byHand: string[] = [], styled = new Map<string, string>();
+for (const file of kitFiles()) {
+  const name = relative(kit, file);
+  if (/^(check|docs|fonts|tokens)\//.test(name)) continue;
+  if (/\.(svelte|css|ts)$/.test(name)) styled.set(name, read(file));
+  for (const { line, what, why } of styled.has(name) ? loose(name, styled.get(name)!) : []) {
+    if (why) byHand.push(`${name}:${line}  ${what}: ${why}`);
+    else problems.push({ file: name, line, text: `${what} is a loose number. Take it from tokens/, or say \`by hand:\` and why in a comment above it` });
+  }
+}
+for (const name of Object.keys(drawn)) if (!styled.has(name)) problems.push({ file: 'check/numbers.ts', line: 0, text: `${name} is excused and no longer exists` });
+problems.push(...idle(styled, tokens));
+
 problems.push(...sameNames(kitFiles().map((file) => relative(kit, file))));
 
 const index = read(join(kit, 'index.ts')), apart = read(join(kit, 'studio/index.ts'));
@@ -66,5 +82,7 @@ for (const page of [reference, ...args.filter((arg) => !arg.startsWith('--'))]) 
 
 for (const { file, line, text } of problems) console.error(`${file}${line ? `:${line}` : ''}  ${text}`);
 for (const [name, reason] of Object.entries(proposed)) console.log(`${name} is waiting for Taylor's yes: ${reason}`);
+if (args.includes('--why')) for (const one of byHand) console.log(one);
+console.log(`${byHand.length} numbers are worked out by hand and say why, bun run why reads them out`);
 console.log(problems.length ? `${problems.length} outside the system` : 'Everything is in the system');
 process.exitCode = problems.length ? 1 : 0;

@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass/vendor';
 import { useMaterialScene } from './liquid-glass/scene-context';
+import { moves } from '../tokens/hands';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
 import { scrolled } from './pointed';
 import { stretched } from './liquid-glass/vendor/motion/physics';
@@ -127,6 +128,7 @@ export function answerClock(): Clock {
       const [, time, unit] = /([\d.]+)(m?s)/.exec(token) ?? [];
       const points = /cubic-bezier\(([^)]+)\)/.exec(token)?.[1].split(',').map(Number);
       length = Number(time ?? 0) / (unit === 'ms' ? 1000 : 1);
+      // by hand: a curve has four numbers
       if (points?.length === 4) curve = points as typeof curve;
       from = value; target = next; passed = 0;
     },
@@ -279,6 +281,7 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: (
     const write = () => {
       const at = clock.value;
       node.style.translate = `${(at * (at > 0 ? over : under) * 100).toFixed(3)}%`;
+      // by hand: all there a little before it lies still
       node.style.opacity = within((1 + at) * 1.25).toFixed(4);
     };
     const rest = (to: number) => {
@@ -371,6 +374,7 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   return (node) => {
     let fresh = true, far = 0;
     const bounce = rebound(() => [...(pushes?.() ?? [])].map((glass) => [glass, { x: 0, y: far }] as const));
+    // by hand: decimals
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(unit ? 2 : 4)}${unit}`);
     $effect(() => {
       const next = read();
@@ -518,7 +522,7 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
     const move = (event: PointerEvent) => {
       if (start === undefined) return;
       const far = way === 'up' ? start - event.clientY : event.clientY - start;
-      // A press that trembles is still a press.
+      // A press that trembles is still a press. by hand: a share of its own height, so small things need less
       if (!held && far > node.offsetHeight / 8) { held = true; node.setPointerCapture(event.pointerId); }
       if (held) { springSet(spring, Math.max(0, far)); write(() => false); }
     };
@@ -581,7 +585,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
       if (start?.id !== event.pointerId) return;
       const x = event.clientX - start.x, y = event.clientY - start.y;
       if (!holds) {
-        if (Math.hypot(x, y) < 10) return;
+        if (Math.hypot(x, y) < moves.swipes) return;
         if (down ? y < 2 * Math.abs(x) : x < 2 * Math.abs(y)) return void (start = undefined);
         // Whatever was being pressed under the finger no longer is.
         if (event.target !== node) event.target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, bubbles: false }));
@@ -592,6 +596,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
         return;
       }
       hand.at(along(event), event.timeStamp);
+      // by hand: never quite away while it is held
       held(Math.min(0.999, Math.max(0, (along(event) - start.from) / start.far)));
     }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) node.addEventListener(name, (event) => {
@@ -600,6 +605,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
       start = undefined;
       if (!holds) return;
       holds = false; swiped = true;
+      // by hand: a third of the way, or a flick, in px per ms. Going back a little faster than a tremble takes it back
       if (name === 'pointerup' && speed > -0.2 && (by > size() / 3 || speed > 0.5)) away();
       held(0);
     }, { signal });

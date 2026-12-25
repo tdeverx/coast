@@ -312,7 +312,7 @@
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
   .long > div { overflow: visible clip; }
-  /* Halfway there is more of the page than of the glass. Then it runs out towards the ends it grows to, and is cut off nowhere. */
+  /* Halfway there is more of the page than of the glass. Then it runs out towards the ends it grows to, and is cut off nowhere. by hand: nothing at both ends and all of it halfway */
   .sheet { --grown: 0; --out-over: calc(4 * var(--grown) * (1 - var(--grown)) * var(--size-control)); margin: calc(-1 * var(--space-nest)); padding: var(--space-nest); }
   [data-moves] { mask: linear-gradient(to left, transparent, var(--canvas) var(--out-over)), linear-gradient(to top, transparent, var(--canvas) var(--out-over)); mask-composite: intersect; }
   .end { position: absolute; inset: calc(-1 * var(--space-nest)); overflow: clip; --side: var(--size-panel); pointer-events: none; }

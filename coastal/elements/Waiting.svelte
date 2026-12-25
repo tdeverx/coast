@@ -17,6 +17,7 @@
     /** What a screen reader says. */
     label?: string;
   } = $props();
+  // by hand: enough to fill a wide screen
   const count = $derived(Array.from({ length: many ?? { cards: 14, tiles: 3, note: 1, words: 1, buttons: 1 }[as] }, (_, i) => i));
 </script>
 
@@ -43,15 +44,18 @@
   .line[data-role='hero'] { font: var(--text-hero); }
   .line[data-role='read'] { font: var(--text-read); }
   .line[data-role='small'] { font: var(--text-small); }
+  /* by hand: lines of different length read as text */
   [data-wide='most']::before { width: calc(100% * 0.75); }
+  /* by hand: the same */
   [data-wide='half']::before { width: calc(100% * 0.5); }
+  /* by hand: the same */
   [data-wide='some']::before { width: calc(100% * 0.35); }
   .note { display: flex; align-items: center; gap: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
   .tiles { display: grid; gap: var(--space-tight); }
   .tile { --side: var(--size-control); --corner: var(--outer-corner, var(--radius)); height: var(--side); background: var(--fill-quiet); }
-  .hero { display: grid; gap: var(--space-gap); max-width: calc(var(--size-panel) * 1.25); }
+  .hero { display: grid; gap: var(--space-gap); max-width: var(--width-name); }
   .buttons { display: flex; gap: var(--space-gap); }
   .button, .round { width: var(--size-control); height: var(--size-control); border-radius: var(--radius-round); background: var(--fill-quiet); }
-  .button { width: calc(3 * var(--size-control)); }
+  .button { width: var(--size-dial); }
 </style>

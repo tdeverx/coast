@@ -1,7 +1,7 @@
 <!-- Every way a line can start and end, in every piece that has lines, beside the hub. -->
 <script lang="ts">
   import { Button, Cell, Cells, Hero, Icon, Card, Note, Page, Section, Segmented, Stack, Surface, Text, type NoteContent } from '../../coastal';
-  import Spaces from '../../coastal/tools/Spaces.svelte';
+  import { Spaces } from '../../coastal/tools';
   import { from } from '../for-you/media';
   import { people } from '../hub/people';
   import Hub from '../hub/Hub.svelte';

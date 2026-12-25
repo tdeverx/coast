@@ -4,7 +4,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 | Folder | What it holds |
 | --- | --- |
-| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
+| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `hands.ts` for how long something waits and how far a hand goes, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
 | `materials/` | Liquid glass and progressive blur, what fades, darkens and veils on their curve, and `Swap`, the one way what stands in glass changes. Any surface can be made of either |
 | `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
@@ -17,12 +17,13 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 ## The rules
 
-1. A value comes from `tokens/`. If it is not there, it does not exist.
+1. A value comes from `tokens/`. If it is not there, it does not exist. That goes for a size that is a token times a number and for every wait, distance and share in a script too. What is only worked out in one place, like half of a star or the steps of a curve, says so in a comment above it, `by hand:` and why. `bun run why` reads all of those out.
 2. Values can move. A new token needs a good reason and Taylor's yes, then its name goes in `tokens/approved.json`. Until that yes it waits in `tokens/proposed.json`, and every check says so.
-3. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
-4. Everything is reusable. A page only arranges pieces and has no styling of its own.
-5. A piece that changes takes its docs along.
-6. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
+3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte) and `coastal/tokens.css`. Nothing else is a door.
+4. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
+5. Everything is reusable. A page only arranges pieces and has no styling of its own.
+6. A piece that changes takes its docs along.
+7. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
 

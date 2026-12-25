@@ -24,13 +24,14 @@
   import Swap from '../materials/Swap.svelte';
   import Veil from '../materials/Veil.svelte';
   import { useWhole } from '../materials/whole.svelte';
+  import { moves, lasts, waits } from '../tokens/hands';
   import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
   import { takeTurn, type Phase } from './turn';
 
-  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = 5, menu: offers, onopen, onplace, actions, row }: {
+  let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
     /** What it shows. With more than one they take turns, in this order. */
     titles: Featured[];
     /** Which of them, counted from 0. */
@@ -124,6 +125,7 @@
 
   const watch: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop, calm = matchMedia('(prefers-reduced-motion: reduce)');
+    // by hand: less of it in sight and nobody is looking at it
     const sight = new IntersectionObserver((entries) => { const last = entries.at(-1)!; insight = last.isIntersecting && last.intersectionRatio >= 0.3; }, { threshold: [0, 0.3] });
     const size = resized(() => { const style = getComputedStyle(node); narrow = node.clientWidth < 2 * parseFloat(style.getPropertyValue('--size-panel')) + parseFloat(style.getPropertyValue('--space-section')); }, node);
     sight.observe(node);
@@ -140,17 +142,17 @@
     node.addEventListener('wheel', (event) => {
       if (titles.length < 2 || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
       event.preventDefault();
-      clearTimeout(quiet); quiet = setTimeout(() => { held = false; far = 0; }, 220);
+      clearTimeout(quiet); quiet = setTimeout(() => { held = false; far = 0; }, waits.quiet);
       if (held) return;
       far += event.deltaX;
-      if (Math.abs(far) > 45) { held = true; void step(Math.sign(far)); }
+      if (Math.abs(far) > moves.turns) { held = true; void step(Math.sign(far)); }
     }, { signal, passive: false });
     node.addEventListener('touchstart', ({ touches: [one, two] }) => { start = two ? undefined : { x: one.clientX, y: one.clientY }; }, { signal, passive: true });
     node.addEventListener('touchend', ({ changedTouches: [one] }) => {
       if (!start) return;
       const x = one.clientX - start.x, y = one.clientY - start.y;
       start = undefined;
-      if (Math.abs(x) > 45 && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
+      if (Math.abs(x) > moves.turns && Math.abs(x) > 2 * Math.abs(y)) void step(-Math.sign(x));
     }, { signal, passive: true });
     return () => { stop.abort(); clearTimeout(quiet); sight.disconnect(); size(); };
   };
@@ -187,6 +189,7 @@
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : card ? 'h3' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
+        <!-- by hand: lines of the story -->
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
         {/if}
       </div>
@@ -213,8 +216,8 @@
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: calc(var(--size-panel) * 1.75); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
-  [data-place='across'] { height: calc(var(--size-panel) * 1.25 + var(--more)); }
+  header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   /* As wide as a wide card would be at that height, and never wider than the page has room for. */
   [data-place='card'] { width: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); height: var(--size-panel); pointer-events: auto; }
   .scene { position: absolute; inset: 0; }

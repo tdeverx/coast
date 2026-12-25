@@ -23,6 +23,7 @@
   import { flies, through, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
   import { screen } from '../tokens/screen';
+  import { waits } from '../tokens/hands';
 
   let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
     /** What is playing. Without it there is only the pill. */
@@ -53,9 +54,9 @@
   } = $props();
   const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside();
   const SIDES = ['left', 'top', 'width', 'height'] as const;
-  /** How far open it is before there is room for what comes out. */
+  /** How far open it is before there is room for what comes out. by hand: measured: there the frame is wider than what comes out */
   const ROOM = { film: 0.4, song: 0.7 };
-  /** Less of it than this is only the light along its rim, a line. */
+  /** Less of it than this is only the light along its rim, a line. by hand: a share of its height */
   const FLAT = 0.02;
 
   let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
@@ -71,20 +72,21 @@
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
   const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
+  // by hand: a film is 16 by 9, like --shape-wide
   $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !beside && !corner.saying);
   $effect(() => { over = small && open; });
 
   // Glass, picture, buttons and pill lift and give as one.
-  // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
+  // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer. by hand: a film is 16 by 9
   const large = () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 });
   const whole = useWhole(() => here && !beside, large);
   // Beside the side it is without the pill, whose place the buttons of the side have taken, and they answer for themselves.
   const lone = useWhole(() => beside, large);
 
   let stand = $state<HTMLElement>(), picture = $state<HTMLElement>(), film = $state<HTMLElement>();
-  /** All there, and held there, so it does not come or go by itself meanwhile. */
+  /** All there, and held there, so it does not come or go by itself meanwhile. by hand: as good as all of it */
   const HELD = 0.9999;
   /** Goes up whenever the frame moves. */
   let stirs = $state(0);
@@ -106,6 +108,7 @@
     const place = (back: boolean) => {
       if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
       const { panel, row, nest, gap, edge, tight, screen } = sizes, stands = (pinned || besides) && !small, wide = stands ? panel : corner.width + 2 * nest;
+      // by hand: a film is 16 by 9
       const high = !stands ? row : song ? 2 * row + gap : (panel * 9) / 16;
       return { left: screen - edge - (besides ? panel + edge : 0) - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
     };
@@ -134,13 +137,13 @@
     const inPill = (event: Event) => !!(event.target as Element).closest('[data-pill]');
     const later = (to: boolean, wait: number) => { clearTimeout(timer); timer = setTimeout(() => { if (here && !held) open = to || stays; }, wait); };
     const inside = ({ clientX: x, clientY: y }: PointerEvent) => { const box = node.querySelector('.glass')?.getBoundingClientRect(); return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom; };
-    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; near = here && inside(event); if (open || !near) clearTimeout(timer); else later(true, 120); }, { signal });
-    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') { near = false; later(false, 420); } }, { signal });
+    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; near = here && inside(event); if (open || !near) clearTimeout(timer); else later(true, waits.opens); }, { signal });
+    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') { near = false; later(false, waits.leaves); } }, { signal });
     node.addEventListener('pointerdown', (event) => { held = true; touched = event.pointerType === 'touch'; }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (event) => {
       if (!held) return;
       held = false;
-      if (event.pointerType !== 'touch' && !node.contains(document.elementFromPoint(event.clientX, event.clientY))) later(false, 420);
+      if (event.pointerType !== 'touch' && !node.contains(document.elementFromPoint(event.clientX, event.clientY))) later(false, waits.leaves);
     }, { signal });
     window.addEventListener('pointerdown', (event) => { if (!node.contains(event.target as Node)) open = stays; }, { signal });
     node.addEventListener('focusin', (event) => { if (here && !inPill(event) && (event.target as Element).matches(':focus-visible')) open = true; }, { signal });
@@ -198,7 +201,7 @@
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
-    --high: calc((1 - var(--song)) * var(--panel) * 9 / 16 + var(--song) * (2 * var(--height-row) + var(--space-gap)));
+    --high: calc((1 - var(--song)) * var(--panel) / (var(--shape-wide)) + var(--song) * (var(--height-rows) + var(--space-gap)));
     position: relative;
     flex: none;
     display: grid;

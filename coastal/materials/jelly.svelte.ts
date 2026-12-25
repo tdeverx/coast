@@ -2,6 +2,7 @@ import { untrack } from 'svelte';
 import { drawn } from './materials';
 import { tintOf } from './answer.svelte';
 import { useHighlight } from './highlight';
+import { moves } from '../tokens/hands';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
 import { resolveColor } from './liquid-glass/vendor/core/color';
@@ -53,7 +54,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const colour = own[0]?.colour, rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
       const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
-      // The same steps as everything else: on is one, pointed at is one more, held is three.
+      // The same steps as everything else: on is one, pointed at is one more, held is three. by hand: steps, see tokens/ink.css
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
       const pills = shapes.filter(({ role }) => role === 'pill');
@@ -67,6 +68,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   /** The ink of each choice while it is chosen, its tint for so many steps, and what it gives the clear glass: nothing without a colour of its own. */
   const tones = (node: HTMLElement) => items.map((_, index) => {
     const own = colours?.()[index], tint = (steps: number) => resolveColor(tintOf(steps, node, own)!, node);
+    // by hand: the same
     return { colour: resolveColor(own ?? 'var(--highlight)', node), tint, glass: own ? tint(3) : CLEAR };
   });
   let inks: { to: number; color: Rgba }[] | undefined, known = '';
@@ -157,7 +159,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     if (hold) {
       hand.at(point.x);
       // A press that trembles is still a press.
-      if (!hold.goes && Math.abs(point.x - hold.from) > 3) { hold.goes = true; machine?.up(true); }
+      if (!hold.goes && Math.abs(point.x - hold.from) > moves.trembles) { hold.goes = true; machine?.up(true); }
       if (hold.goes) { flow!.by(hold.at - point.x); hold.at = point.x; }
     }
     glass.wake();
