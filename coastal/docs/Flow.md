@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Steps under each other with a line from each to the next, on a sheet that goes on sideways. Where a step has several ways on, they stand side by side and each goes its own way. The steps find their own places, so nobody has to tidy up and every distance stays the same.
+Steps under each other with a line from each to the next, on a sheet that goes on sideways. Where a step has several ways on, they stand side by side and each goes its own way. The sheet has dots on it, as far apart as makes every line run along a row of them. The steps find their own places, so nobody has to tidy up and every distance stays the same.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -11,8 +11,10 @@ Steps under each other with a line from each to the next, on a sheet that goes o
 | `lit` | `ReadonlySet<string>` |  | What something passed on its way, by the ids of steps and by `step/way`. Those lines are bright. See `passed`. |
 | `at` | `string \| FlowPlace` |  | What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes to the middle of the sheet. |
 | `within` | `boolean` | `false` | It is as high as what it stands in, and scrolls up and down too. For above the options in a side. |
+| `full` | `boolean` | `false` | It is all there is to the page: the sheet goes on under what stands above it, and down to the foot of the screen. |
 | `aside` | `boolean` | `false` | A side stands over the end of it, like in a `Studio` with `fill`. It goes on under that, and what is looked at stands clear of it. Not on a screen too small for both. |
 | `onadd` | `(place: FlowPlace) => void` |  | Something is to come in at a place. Every line then gets a plus for it. |
+| `start` | `Snippet` |  | Stands in the middle of the sheet while there are no steps. |
 | `children` | `Snippet<[step: T]>` | required | Draws a step, one panel wide. |
 
 <!-- /options -->
@@ -37,4 +39,6 @@ What a step can be set to, and what can come in at a place, stand in a [Side](Si
 
 `lit` is what something passed, for showing what happened that time. `passed(steps, ['check/yes'])` works it out from the ways it took. `flat(steps)` gives every step in one list.
 
-Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. When it is wider than the screen it scrolls sideways, and starts with the first step in the middle.
+Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. The sheet has a grid of dots, and every line runs along a row of them. Alone on a page, give it `full`: the dots then reach every edge of the screen, also behind the title and the bar, and scroll along with the steps. In a `Section` that takes `list="whole"`. `start` is what stands on it while there are no steps, like an [Empty](Empty.md) with a button.
+
+When it is wider than the screen it scrolls sideways, and starts with the first step in the middle.

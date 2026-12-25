@@ -20,8 +20,8 @@
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
-  /** What is set up on the page stays in use beside it, where there is room for both. */
-  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived(!!hub.beside && !screen.narrow);
+  /** What is set up on the page, or was opened from here, stays in use beside it, where there is room for both. */
+  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((!!hub.beside || !!hub.along) && !screen.narrow);
   /** What the bell and the settings button bring, in the place of the rows. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
