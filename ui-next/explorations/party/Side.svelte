@@ -27,9 +27,10 @@
   // Once you are in, it fades from the top right corner down to the opposite one, and is gone before it has an edge.
   const fall = $derived(Array.from({ length: 9 }, (_, i) => { const t = i / 8; return `rgb(0 0 0 / ${(1 - low * t * t * (3 - 2 * t)).toFixed(3)}) ${(20 + t * 30).toFixed(1)}%`; }).join(', '));
   const mask = $derived(`linear-gradient(to right, rgb(0 0 0 / ${1 - soft}), rgb(0 0 0 / ${1 - soft * .35}) 26%, #000 58%), linear-gradient(to bottom left, ${fall})`);
+  // The panel has no close button: a press anywhere else, Escape or a drag puts it away.
   // Drag it back towards the pill, and it goes back into the pill.
   let held = false, live = false, sx = 0, sy = 0, last = 0, speed = 0, from = 0;
-  function down(e: PointerEvent) { const t = e.target as HTMLElement, mine = el?.contains(t) && !t.closest('.strip, input, [data-own-drag], .segmented-control'), rim = W - e.clientX < 22; if (!(party.right ? mine : rim)) return; held = true; live = false; sx = last = e.clientX; sy = e.clientY; from = open.current; speed = 0; }
+  function down(e: PointerEvent) { const t = e.target as HTMLElement; if (panel && party.right && !el?.contains(t) && !t.closest('[data-own-drag]')) { party.right = false; return; } const mine = el?.contains(t) && !t.closest('.strip, input, [data-own-drag], .segmented-control'), rim = W - e.clientX < 22; if (!(party.right ? mine : rim)) return; held = true; live = false; sx = last = e.clientX; sy = e.clientY; from = open.current; speed = 0; }
   function move(e: PointerEvent) { if (!held) return; const d = sx - e.clientX; if (!live) { if (Math.abs(e.clientY - sy) > 10) { held = false; return; } if (Math.abs(d) < 8) return; live = true; } speed = last - e.clientX; last = e.clientX; let v = from + d / 420; if (v > 1) v = 1 + (v - 1) * .1; open.set(Math.max(0, v), { instant: true }); }
   function up() { if (!held) return; held = false; if (!live) return; live = false; const stay = open.current + speed / 30 > .55; party.right = stay; open.target = stay ? 1 : 0; addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); setTimeout(() => live = false); }
   function keys(e: KeyboardEvent) { if (e.key !== 'Escape' || !party.right || party.picking || party.finding) return; if (party.side.deep) party.side.back(); else party.right = false; }

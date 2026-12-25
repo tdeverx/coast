@@ -1,4 +1,5 @@
-<!-- The sidebar's first page. Header, then the party: a bar while it is an invite; in it, everyone's heads with the bar below. Then the sidebar as usual. -->
+<!-- The sidebar's first page. Header, then the party: a bar while it is an invite; in it, everyone's heads with the bar below. Then the sidebar as usual.
+     The panel beside the strip is only the party: no header, title or back button on its first page. -->
 <script lang="ts">
   import Head from '../demo/hub/Head.svelte'; import MusicCell from '../demo/hub/MusicCell.svelte'; import Waiting from '../demo/hub/Waiting.svelte'; import Yours from '../demo/hub/Yours.svelte';
   import Group from '../sidebar/parts/Group.svelte'; import PersonRow from '../sidebar/parts/PersonRow.svelte'; import NewsRow from '../sidebar/parts/NewsRow.svelte'; import MiniWeek from '../sidebar/parts/MiniWeek.svelte'; import { useMoves } from '../../system/feel';
@@ -7,7 +8,7 @@
   // Whoever is in the party with you is up there already.
   const apart = (f: { id: string }) => !party.joined || !party.here.includes(f.id);
 </script>
-<Head />
+{#if !mini}<Head />{/if}
 {#if party.on}<div class="party"><div class="heads" class:open={party.joined} class:many={party.everyone.length > 9}>{#if party.joined}<div class="circles" in:moves.arrive={{ y: 24 }} out:moves.pop><Circles /></div>{/if}</div>
   <Cell {bare} /></div>{/if}
 {#if !mini}<div class="rest" in:moves.arrive={{ y: 24 }}>{#if party.music && !party.joined}<MusicCell />{/if}{#if party.going}<div out:moves.fold><Planned /></div>{/if}<Waiting />
