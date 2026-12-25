@@ -5,11 +5,13 @@
   import Avatar from './Avatar.svelte';
   import Link from './Link.svelte';
   import Text from './Text.svelte';
-  let { name, art, status, line = status?.label, href }: {
+  let { name, art, status, pinned, line = status?.label, href }: {
     name: string;
     art?: string;
     /** How they are, as a dot on the picture. */
     status?: ComponentProps<typeof Avatar>['status'];
+    /** Kept at the top, as a pin on the other side of it. */
+    pinned?: boolean;
     /** Under the name. How they are, unless there is something better to say, like when they were last here. */
     line?: string;
     /** Where their whole profile is. */
@@ -18,7 +20,7 @@
 </script>
 
 <div class="profile" data-arrives>
-  <span class="picture"><Avatar {name} {art} {status} /></span>
+  <span class="picture"><Avatar {name} {art} {status} {pinned} /></span>
   <div class="words"><h2>{#if href}<Link role="title" label={name} {href} />{:else}<Text role="title" lines={1}>{name}</Text>{/if}</h2><Swap what={line}>{#snippet children(line)}<Text role="small" quiet lines={1}>{line}</Text>{/snippet}</Swap></div>
 </div>
 

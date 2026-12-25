@@ -9,6 +9,7 @@ Someone at the top of what is about them: their picture, their name and how they
 | `name` | `string` | required |  |
 | `art` | `string` |  |  |
 | `status` | `ComponentProps<typeof Avatar>['status']` |  | How they are, as a dot on the picture. |
+| `pinned` | `boolean` |  | Kept at the top, as a pin on the other side of it. |
 | `line` | `string` | `status?.label` | Under the name. How they are, unless there is something better to say, like when they were last here. |
 | `href` | `string` |  | Where their whole profile is. |
 
