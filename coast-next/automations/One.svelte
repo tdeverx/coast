@@ -44,8 +44,8 @@
   /** All of it is in sight. */
   let whole = $state(true);
   // Both are for as long as this is the page, and the next one may be there before this has gone.
-  $effect(() => { const mine = choose; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = undefined; hub.canvas = false; } }; });
-  $effect(() => { if (hub.corner === choose) hub.canvas = view === 'canvas' && !screen.narrow; });
+  $effect(() => { const mine = choose; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = hub.below = undefined; hub.canvas = false; } }; });
+  $effect(() => { if (hub.corner !== choose) return; hub.canvas = view === 'canvas' && !screen.narrow; hub.below = screen.phone && view === 'canvas' ? tools : undefined; });
   /** The way out, along with the search: first what is open over it, then this. */
   const onkeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !hub.open && !(event.target instanceof HTMLInputElement)) onback(); };
   type Panel = { id: string; title: string; step?: Step; place?: FlowPlace };
@@ -64,13 +64,15 @@
 
 <svelte:window {onkeydown} />
 
-{#snippet choose()}<Stack across="wrap">
-  <Segmented label="How to look at it" options={[{ value: 'list', label: 'Settings', icon: screen.phone ? undefined : 'sliders' }, { value: 'canvas', label: 'Canvas', icon: screen.phone ? undefined : 'layers' }]} bind:value={() => view, (to) => { view = to; at = undefined; whole = true; }} />
-  <Swap fit id={view} what={view === 'canvas'}>{#snippet children(canvas)}{#if canvas}<Stack across="wrap">
+{#snippet tools()}<Stack across="wrap">
     {#if !whole}<Button bare icon="fullscreen" label="Show all of it" onclick={() => { at = undefined; whole = true; }} />{/if}
     {#if !still}<Button bare icon="undo" label="Undo" disabled={!before.length} onclick={undo} />{/if}
     {#if run}<Button icon="close" label={`${run.title}, ${run.when}`} onclick={() => (looked = undefined)} />{/if}
-  </Stack>{/if}{/snippet}</Swap>
+  </Stack>{/snippet}
+<!-- On a phone these stand under it, or it would move down with them. -->
+{#snippet choose()}<Stack across="wrap">
+  <Segmented label="How to look at it" options={[{ value: 'list', label: 'Settings', icon: screen.phone ? undefined : 'sliders' }, { value: 'canvas', label: 'Canvas', icon: screen.phone ? undefined : 'layers' }]} bind:value={() => view, (to) => { view = to; at = undefined; whole = true; }} />
+  <Swap fit id={view} what={view === 'canvas' && !screen.phone}>{#snippet children(canvas)}{#if canvas}{@render tools()}{/if}{/snippet}</Swap>
 </Stack>{/snippet}
 
 {#snippet add(place: FlowPlace)}

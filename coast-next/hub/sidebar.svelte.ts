@@ -33,6 +33,8 @@ export class Hub {
   along = $state<string>();
   /** What the page has for the top corner, like how to look at it. */
   corner = $state.raw<Snippet>();
+  /** What goes with that, on a line of its own where there is no room beside it. */
+  below = $state.raw<Snippet>();
   /** The page is a canvas that goes on under the sidebar, so nothing is blurred or dark behind that. */
   canvas = $state(false);
   #beside = $state.raw<Beside>();

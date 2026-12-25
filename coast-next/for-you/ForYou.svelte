@@ -158,7 +158,7 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack><Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{#if !search.open}{@render hub.below?.()}{/if}</Stack>{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}

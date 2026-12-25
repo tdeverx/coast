@@ -40,7 +40,7 @@
 {#snippet bar()}
   <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}
     <Stack across>
-      {#if hub.corner}{@render hub.corner()}
+      {#if hub.corner}<Stack>{@render hub.corner()}{@render hub.below?.()}</Stack>
       {:else}<Segmented label="Who is looking" options={[{ value: 'owner', label: 'Owner' }, { value: 'admin', label: 'Admin' }, { value: 'member', label: 'Member' }]} bind:value={who} />
         <Button bare icon="server" label="The server can run them" pressed={automations.runs} onclick={() => (automations.runs = !automations.runs)} />{/if}
     </Stack>
