@@ -6,11 +6,15 @@ import { blur, clear, curve, glass, onPicture } from '../tokens/materials';
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
 export type MaterialName = 'glass' | 'clear' | 'blur' | 'fill';
 export type Edge = 'top' | 'right' | 'bottom' | 'left';
+export type Corner = `${'top' | 'bottom'} ${'left' | 'right'}`;
 
 // The direction the blur builds in: the screen's right is 0, clockwise from there.
 const angles: Record<Edge, number> = { right: 0, bottom: 90, left: 180, top: 270 };
 
 export const opposite: Record<Edge, Edge> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
+/** Where something comes from that runs out there. */
+export const across = (to: Edge | Corner) => to.split(' ').map((edge) => opposite[edge as Edge]).join(' ') as Edge | Corner;
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
@@ -39,9 +43,9 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
 // Sixteen is the most the glass can read out of a mask.
 const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progressiveRamp(i / 15, curve) }));
 
-/** A colour that builds towards an edge on the same curve as the blur. */
-export const fade = (edge: Edge, colour: string) =>
-  `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${(amount * 100).toFixed(2)}%, transparent) ${at * 100}%`).join(', ')})`;
+/** A colour that builds towards an edge, or a corner, on the same curve as the blur. `much`: how far along that is, 0 is the colour all over. `most`: how much of it there is where it is strongest, as a token. */
+export const fade = (edge: Edge | Corner, colour: string, much = 1, most?: `--${string}`) =>
+  `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${most ? `calc(${((1 - much) * 100).toFixed(2)}% + ${(much * amount).toFixed(4)} * var(${most}))` : `${((1 - much * (1 - amount)) * 100).toFixed(2)}%`}, transparent) ${at * 100}%`).join(', ')})`;
 
 /** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. One gradient, since the glass reads no more than that. */
 export const late = (edge: Edge, much = 1) =>

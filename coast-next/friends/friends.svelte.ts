@@ -27,9 +27,9 @@ export class Friends {
   }));
   /** Everyone who is not offline, and whoever is pinned. */
   readonly around = $derived(this.all.filter((friend) => friend.how !== 'offline' || this.pinned(friend)));
-  /** The first of them, and the way to everyone. */
+  /** The first of them, and the way to everyone. Whoever is in your party stands in that. */
   readonly rows = $derived.by((): NoteContent[] => {
-    const shown = this.around.slice(0, most), rest = this.all.length - shown.length;
+    const shown = this.around.filter((friend) => !this.going.inside?.with.includes(friend.name)).slice(0, most), rest = this.all.length - shown.length;
     return [...shown.map(({ note }) => note), { id: 'everyone', icon: 'friends', title: rest ? 'Everyone else' : 'All friends', line: rest ? `${rest} more` : this.all.length ? undefined : 'Nobody yet', open: () => this.meet() }];
   });
 

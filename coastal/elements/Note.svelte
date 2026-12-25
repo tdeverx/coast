@@ -24,13 +24,13 @@
     more?: number;
     /** Keeps the title and the line under it to one line each, for rows that are all as high. */
     short?: boolean;
-    /** On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. */
-    big?: boolean;
+    /** On its picture in full: who it is about at the top, and what it says at the foot in the size of a title. `tall` leaves more of the picture between the two. */
+    big?: boolean | 'tall';
     /** The other way round, behind a picture that stands there already: it leaves room for that at its end, and the words run up to it. */
     turned?: boolean;
   } = $props();
   const answer = useAnswer(() => !!note.open, () => false);
-  const faces = $derived(note.faces?.slice(0, 3) ?? []);
+  const faces = $derived(note.faces?.slice(0, big ? 6 : 3) ?? []);
 </script>
 
 {#snippet lead()}{#if faces.length || note.art || note.icon}<div class="lead">
@@ -48,7 +48,7 @@
   {/each}
 {/snippet}
 
-<div class="note" class:loud class:big class:turned data-ink={note.open && inkOf(answer.steps)}>
+<div class="note" class:loud class:big={!!big} class:tall={big === 'tall'} class:turned data-ink={note.open && inkOf(answer.steps)}>
   <!-- Under the rest, so the buttons on it can be pressed on their own. -->
   {#if note.open}<button class="open" data-corner type="button" data-tint data-answer={answer.steps} {@attach answer.watch} aria-label={called(note)} onclick={note.open}></button>{/if}
   {#if note.own}<div class="own" data-ends="all">{@render note.own()}</div>{/if}
@@ -70,6 +70,8 @@
   .loud > .row { gap: var(--space-gap); }
   /* Two rows high, less the gap round it. */
   .big { grid-template-rows: 1fr auto; min-height: calc(2 * var(--height-row) - 2 * var(--space-nest)); }
+  /* Three rows and the gaps between them, less the gap round it. */
+  .tall { min-height: calc(3 * var(--height-row) + 2 * var(--space-gap) - 2 * var(--space-nest)); }
   .big > .row { align-items: end; }
   .top { display: flex; }
   .own { position: relative; }

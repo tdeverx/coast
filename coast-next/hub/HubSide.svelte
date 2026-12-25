@@ -35,13 +35,15 @@
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', href: '#all-activity', content: yours },
   };
+  /** What takes the place of the rows: that, or the party whose row was pressed. */
+  const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.place ? pages[hub.place] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
   const deeper = $derived.by((): SidePage | undefined => {
     const page = hub.open ? pageOf(hub) : undefined;
-    return page && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
+    return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
   });
-  /** Activity and Settings close with their own button, what is deeper has a way back. */
-  const back = $derived(deeper ? hub.out : hub.return);
+  /** Activity and Settings close with their own button, a party and what is deeper have a way back. */
+  const back = $derived(deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
@@ -51,7 +53,7 @@
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={hub.open && hub.place ? pages[hub.place] : beside} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={!!hub.feed && ahead[hub.feed] !== undefined}>
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

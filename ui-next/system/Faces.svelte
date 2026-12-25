@@ -3,7 +3,7 @@
   let { list, size = 24, max = 4 }: { list: (FacePerson & { id: string })[]; size?: number; max?: number } = $props();
 </script>
 <span class="faces" style:--over={`${-size * .3}px`}>
-  {#each list.slice(0, max) as person (person.id)}<span><Face {person} {size} dot={false} /></span>{/each}
+  {#each list.slice(0, max) as person (person.id)}<span data-face={person.id}><Face {person} {size} dot={false} /></span>{/each}
   {#if list.length > max}<b style:min-width={`${size}px`} style:height={`${size}px`}>+{list.length - max}</b>{/if}
 </span>
 <style>

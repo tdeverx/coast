@@ -66,8 +66,8 @@
 {#snippet all()}<div bind:this={list} role="list" aria-label={label}>
   <Group gap="gap" down>
     {#each rows as row (row.note.id)}
-      <div class="place" role="listitem" data-row data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', { there: () => closed(row.note.id), pushes: () => under(row.note.id) })}>
-        <Surface material="glass" size="row" nest interactive holds={!!row.note.open} art={row.note.art} whole={row.note.big} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
+      <div class="place" role="listitem" data-row={row.note.id} data-arrives {@attach place(row.note.id)} {@attach follow('--room', () => room(row), 'push', 'px', { there: () => closed(row.note.id), pushes: () => under(row.note.id) })}>
+        <Surface material="glass" size="row" nest interactive holds={!!row.note.open} art={row.note.art} whole={row.note.big === undefined ? undefined : !!row.note.big} connected={!row.here} onjoin={() => joined(row.note.id)} label={row.note.open && called(row.note)} onclick={row.note.open}>
           <Swap id={reads(row.note)} what={row.note} fit={row.note.big === undefined ? false : 'high'}>{#snippet children(note)}<Note short big={note.big} note={plain(note)} />{/snippet}</Swap>
         </Surface>
       </div>
