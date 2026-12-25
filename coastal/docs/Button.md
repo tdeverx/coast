@@ -79,3 +79,5 @@ Everything that is pressed and stands on its own is one of these. A line in a li
 | Disabled | Quiet, and still | The same |
 
 The lift belongs to the glass, so every surface of glass that can be pressed has it. Without glass a button stays where it is.
+
+In a `Cell` that cannot be used, or in lines that cannot, it cannot be used either.

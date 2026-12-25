@@ -2,6 +2,7 @@
   The one button: an icon, a word, or both. Light passes through what it says while it is pointed at, on or busy.
 -->
 <script lang="ts">
+  import { useLine } from './line';
   import type { Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
   import Shimmer from '../effects/Shimmer.svelte';
@@ -15,7 +16,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled: mine, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -80,6 +81,8 @@
     onclick?: (event: MouseEvent) => void;
   } = $props();
   let element = $state<HTMLElement>();
+  const line = useLine();
+  const disabled = $derived(mine || line?.disabled || undefined);
   const opener = useOpener(() => ({ label, menu, element })), inside = useInside();
   const now = $derived<Says>({ ...(pressed && whenOn), ...(busy && whenBusy) });
   const says = $derived(now.label ?? label), picture = $derived(sign ? undefined : now.icon ?? icon);
@@ -96,15 +99,15 @@
   {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {onjoin} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   {#if ends}<Ring {ends} />{/if}
   <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
-    {#if sign}<span class="sign"><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
+    {#if sign}<span class="sign" class:own={!disabled}><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
 
 <style>
-  /* It has colours of its own, like a picture, so it is not ink that steps back. */
-  .sign { --share: 100%; }
+  /* It has colours of its own, like a picture, so it is not ink that steps back, unless it cannot be used. */
+  .sign.own { --share: 100%; }
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
   .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>
