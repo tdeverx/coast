@@ -39,3 +39,4 @@ Nobody places this one. `Button`, `Cell`, `Picker` and `Options` open it with th
 - What is pressed closes it. A cell with `keeps` and a button with `pressed` leave it open.
 - Up, down, Home and End go through it, letters go to what starts with them, right goes in, left goes back, Escape goes back or closes. The keyboard then stands where it was.
 - The first press beside it only closes it.
+- A [Divider](Divider.md) sets its groups apart.
