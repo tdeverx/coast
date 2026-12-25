@@ -5,6 +5,8 @@ import { Renderer } from "./renderer";
 /** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
 const WARM_POLL_MS = 50;
 const WARM_IDLE_MS = 400;
+/** Coast: this long after the last picture, what only a deeper stack of glass needed is let go. */
+const REST_MS = 1200;
 
 type ClientOptions = Parameters<typeof import("./client").createRenderClient>[0];
 
@@ -30,6 +32,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   let meterTimer: ReturnType<typeof setTimeout> | undefined;
   let redrawTimer: ReturnType<typeof setTimeout> | undefined;
   let warmTimer: ReturnType<typeof setTimeout> | undefined;
+  let restTimer: ReturnType<typeof setTimeout> | undefined;
   let lastDraw = -Infinity;
 
   const fail = (error: unknown) => {
@@ -120,6 +123,8 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
         for (const listener of listeners) listener(frame.sequence, at);
         if (metrics.redrawn) options.telemetry.frame(at, metrics.redrawn);
       });
+      clearTimeout(restTimer);
+      restTimer = setTimeout(() => { if (renderer && ready && !disposed && !renderer.lost) renderer.settle(); }, REST_MS);
       if (metrics.held) redrawTimer = setTimeout(() => draw(frame), metrics.held);
       watchMeter();
     } catch (error) { fail(error); }
@@ -131,7 +136,8 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       scratch = new OffscreenCanvas(256, 256);
       const gl = scratch.getContext("webgl2", contextOptions);
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");
-      renderer = new Renderer(scratch, gl, true);
+      const made = renderer = new Renderer(scratch, gl, true);
+      made.shows = () => showPictures(made.takePictures(), canvases);
       // Surfaces may have already attached while context startup was deferred.
       for (const [id, pair] of canvases) {
         if (pair.glass) renderer.attach(id, null);
@@ -174,6 +180,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       clearTimeout(meterTimer);
       clearTimeout(redrawTimer);
       clearTimeout(warmTimer);
+      clearTimeout(restTimer);
       scratch?.removeEventListener("webglcontextlost", lost);
       scratch?.removeEventListener("webglcontextrestored", restored);
       renderer?.dispose();

@@ -44,7 +44,61 @@ function createsContext(
   return false;
 }
 
+/**
+ * Coast: what the last ranking read. With it, a change to one element's own inline style reads
+ * again only what stands between that element and the glass in it, as nothing else can have
+ * changed. A page where something moves by a custom property ranks with every picture.
+ */
+export interface Ranking {
+  readonly infos: Map<Element, Info>;
+  readonly ranks: Map<HTMLElement, number>;
+}
+
+/** Coast: whether `last` still holds after the inline styles of `changed` did. */
+export function stillRanked(last: Ranking, surfaces: Iterable<HTMLElement>, changed: ReadonlySet<Element>): boolean {
+  const read = new Set<Element>();
+  const styles = new Map<Element, CSSStyleDeclaration>();
+  const styleOf = (element: Element) => {
+    let style = styles.get(element);
+    if (!style) styles.set(element, (style = getComputedStyle(element)));
+    return style;
+  };
+  for (const surface of surfaces) {
+    // From the glass up to the outermost element that changed.
+    const path: Element[] = [];
+    let count = 0;
+    for (let node: Element | null = surface; node; node = node.parentElement) {
+      path.push(node);
+      if (changed.has(node)) count = path.length;
+    }
+    for (const element of path.slice(0, count)) {
+      if (read.has(element)) break;
+      read.add(element);
+      const known = last.infos.get(element);
+      // The glass itself is only read when it was compared by its own level.
+      if (!known) {
+        if (element === surface) continue;
+        return false;
+      }
+      const now = infoFrom(element, styleOf);
+      if (now.context !== known.context || now.z !== known.z) return false;
+    }
+  }
+  return true;
+}
+
+function infoFrom(element: Element, styleOf: (element: Element) => CSSStyleDeclaration): Info {
+  const style = styleOf(element);
+  const parent = element.parentElement ? styleOf(element.parentElement) : null;
+  const z = style.zIndex !== "auto" && zApplies(style, parent) ? parseInt(style.zIndex, 10) || 0 : 0;
+  return { context: createsContext(element, style, parent), z };
+}
+
 export function rankSurfaces(surfaces: readonly HTMLElement[]): Map<HTMLElement, number> {
+  return rankAll(surfaces).ranks;
+}
+
+export function rankAll(surfaces: readonly HTMLElement[]): Ranking {
   const infos = new Map<Element, Info>();
   const styles = new Map<Element, CSSStyleDeclaration>();
   const styleOf = (element: Element) => {
@@ -58,11 +112,7 @@ export function rankSurfaces(surfaces: readonly HTMLElement[]): Map<HTMLElement,
   const infoOf = (element: Element): Info => {
     let info = infos.get(element);
     if (!info) {
-      const style = styleOf(element);
-      const parent = element.parentElement ? styleOf(element.parentElement) : null;
-      const z =
-        style.zIndex !== "auto" && zApplies(style, parent) ? parseInt(style.zIndex, 10) || 0 : 0;
-      info = { context: createsContext(element, style, parent), z };
+      info = infoFrom(element, styleOf);
       infos.set(element, info);
     }
     return info;
@@ -98,7 +148,7 @@ export function rankSurfaces(surfaces: readonly HTMLElement[]): Map<HTMLElement,
   };
 
   const sorted = [...surfaces].sort(compare);
-  return new Map(sorted.map((surface, index) => [surface, index + 1]));
+  return { infos, ranks: new Map(sorted.map((surface, index) => [surface, index + 1])) };
 }
 
 const TRANSFORMS = ["transform", "translate", "rotate", "scale"] as const;

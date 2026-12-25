@@ -23,5 +23,7 @@ export type Playing = {
   length: number;
   /** Its parts, in order, and where each begins, in seconds. */
   chapters?: Chapter[];
+  /** What it looks like there, in seconds, for whoever goes along its line. Nothing where there is no picture yet. */
+  still?: (seconds: number) => string | undefined;
 };
 export type Chapter = { at: number; title: string };

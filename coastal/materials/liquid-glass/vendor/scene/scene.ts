@@ -52,7 +52,7 @@ import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
 import { createPacer } from "./pacer";
-import { rankSurfaces, transformOnlyChange } from "./stacking";
+import { rankAll, stillRanked, transformOnlyChange, type Ranking } from "./stacking";
 import { freshClass, injectStyles, internalScroll } from "./styles";
 import {
   canvasGeometry,
@@ -851,6 +851,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let dirty = true;
   let measureAll = true;
   let ranksDirty = true;
+  /** Coast: the last ranking, and what had its inline style changed since. See `stillRanked`. */
+  let ranking: Ranking | null = null;
+  const restacked = new Set<Element>();
   /** Something adaptive grouping reads changed other than a measurement (options, appearance). */
   let groupsDirty = true;
   /** Surfaces came, went or changed what they can show (see `preparedMotion`). */
@@ -1348,7 +1351,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if (surface) {
           surface.cssRadii = null;
           surface.styleDirty = true;
-        } else if (!restyled && target.querySelector("[data-lg-surface]")) {
+        } else if (restyled || restacked.has(target)) {
+          // Everything in it is read again already.
+        } else if (record.attributeName === "style") {
+          // Coast: an inline style reaches only what stands in it.
+          if (target.querySelector("[data-lg-surface]")) {
+            restacked.add(target);
+            for (const [element, inside] of surfaces) if (target.contains(element)) inside.styleDirty = true;
+          }
+        } else if (target.querySelector("[data-lg-surface]")) {
           // Only a change on something that contains surfaces can restack or restyle them.
           ranksDirty = true;
           restyled = true;
@@ -1882,10 +1893,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;
 
+    if (restacked.size) {
+      if (!ranksDirty) ranksDirty = !ranking || !stillRanked(ranking, ranking.ranks.keys(), restacked);
+      restacked.clear();
+    }
     if (ranksDirty) {
       ranksDirty = false;
       groupsDirty = true;
-      const ranks = rankSurfaces([...surfaces.keys()].filter((element) => element.isConnected));
+      ranking = rankAll([...surfaces.keys()].filter((element) => element.isConnected));
+      const { ranks } = ranking;
       for (const record of surfaces.values()) {
         record.rank = ranks.get(record.element) ?? 0;
         // Which surface one sits in changes only with the tree or the set of surfaces, and
