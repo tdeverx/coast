@@ -199,8 +199,9 @@
     {@const fourK = !!it.options?.some((one) => one.variants.fourK)}
     {@const plain = !!it.options?.some((one) => one.variants.standard?.requestable)}
     {@const sharp = !!it.options?.some((one) => one.variants.fourK?.requestable)}
-    <Opens onopen={() => { it.open(); void it.lookOptions(); }} onclose={it.close} />
-    {#if it.optionsBusy}<Cell label="Looking where it can go" busy disabled onclick={() => {}} />
+    <Opens onopen={() => void it.lookRequest()} />
+    {#if it.optionsBusy || (it.loading && !it.data)}<Cell label="Looking where it can go" busy disabled onclick={() => {}} />
+    {:else if it.unaskable && !it.asks.length}<Cell icon="info" label={it.unaskable} disabled onclick={() => {}} />
     {:else if it.optionsFailed}<Cell icon="info" label="Requests can’t be reached" disabled onclick={() => {}} />{/if}
     {#if standard}
       {#if series}{@render seasons('standard')}

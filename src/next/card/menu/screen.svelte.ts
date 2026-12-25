@@ -308,6 +308,8 @@ export class Screen {
     catch { this.optionsFailed = true; }
     finally { this.optionsBusy = false; }
   }
+  /** The Request part came up, maybe before anything else of the menu was read. */
+  async lookRequest() { if (!this.data) await this.load(); await this.lookOptions(); }
   /** Asks for it. `keep` also keeps it for later. */
   async request(ask: { server: string; sharp: boolean; seasons: number[]; keep: boolean }) {
     const item = this.wanted;

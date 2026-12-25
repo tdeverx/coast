@@ -15,7 +15,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, caption = false, guide = false, known }: {
+  let { title, wide: lies = false, caption = false, guide = false, known, here = false, onopen }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -24,6 +24,10 @@
     guide?: boolean;
     /** Which friends were there, and how well it fits. */
     known?: Known;
+    /** It is what stands at the top of the page. */
+    here?: boolean;
+    /** A press does this where it should not go to the title's own page, like an episode on the page of its series. */
+    onopen?: () => void;
   } = $props();
   const kind = $derived(title.kind);
   /** The kind whose look and badges it has. */
@@ -36,7 +40,7 @@
   // While several are picked a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
   const onpick = $derived(target && (() => picks.start(target)));
-  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
+  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
   const corners = $derived.by(() => {
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));
     return guide && !placed ? { ...set, 'top-left': [...(set['top-left'] ?? []), 'watched'] } : set;
@@ -51,7 +55,7 @@
       : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} art={(wide ? title.wide : title.tall) || undefined} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
-      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(picked ? [{ id: 'picked', icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : [])]}
-      corners={picking ? { ...corners, 'top-right': ['picked'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} href={title.href} onclick={go} />
+      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(picked ? [{ id: 'picked', icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : here ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
+      corners={picking ? { ...corners, 'top-right': ['picked'] } : here ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} href={title.href} onclick={go} />
   {/snippet}
 {#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}
