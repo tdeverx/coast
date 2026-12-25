@@ -15,7 +15,7 @@
     volume?: number;
     /** Whether its controls are there, and how high they stand. */
     controls?: boolean; stands?: number;
-    /** The controls stand in the pill of the chat, a take next to the bar along the foot. Hand the same ones to `PartyChat`. */
+    /** The controls stand in the pill of the chat, as on For You. Without it they stand along the foot. Hand the same ones to `PartyChat`. */
     hands?: Hands;
   } = $props();
   const now = $derived(playback.last), song = $derived(now.kind === 'song');

@@ -17,6 +17,8 @@ export class Hands {
   /** From the pill: the keyboard is in it, and how high it stands from the foot of the screen, in px. */
   keys = $state(false);
   high = $state(0);
+  /** What is said or written stands where the subtitles do, so those come up at the top. */
+  talks = $state(false);
   /** What is open in it, by its id. */
   page = $state<string>();
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
