@@ -276,7 +276,7 @@
       <Cell icon="replay" label={going ? say.again : say.start} value={going && now.again ? `Since ${day(now.again)}` : undefined} menu={agains} />
     {/if}
     {#if can.social}<Cell only label="Reaction">
-      {#each REACTIONS as [sign, label] (sign)}<Button bare size="small" material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
+      {#each REACTIONS as [sign, label] (sign)}<Button bare material="none" {sign} {label} pressed={now.reaction === sign} passed={!!now.reaction} onclick={() => set({ reaction: now.reaction === sign ? undefined : sign })} />{/each}
     </Cell>{/if}
     {#if screened && kind !== 'collection'}
       {#if can.request || (can.answer && asks.length)}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} menu={requests} />
@@ -285,10 +285,10 @@
     {/if}
     <Cell icon="sliders" label="Manage" menu={manage} />
     <Cell only label="Keep">
-      <Button bare size="small" material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
-      <Button bare size="small" material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
-      <Button bare size="small" material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => set({ liked: !now.liked })} />
-      <Button bare size="small" material="none" icon="image" label="Set as profile background" pressed={mine.behind === id} whenOn={{ icon: 'check', label: 'Your profile background' }} onclick={() => (mine.behind = mine.behind === id ? undefined : id)} />
+      <Button bare material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={onsave} />
+      <Button bare material="none" icon="collection" label="Add to collection" pressed={!!now.collected} whenOn={{ icon: 'check', label: 'In your collection' }} onclick={() => set({ collected: !now.collected })} />
+      <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => set({ liked: !now.liked })} />
+      <Button bare material="none" icon="image" label="Set as profile background" pressed={mine.behind === id} whenOn={{ icon: 'check', label: 'Your profile background' }} onclick={() => (mine.behind = mine.behind === id ? undefined : id)} />
     </Cell>
     {#if (here && can.links && linked(kind)) || can.social || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
     {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}

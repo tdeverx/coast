@@ -68,7 +68,7 @@
   let element = $state<HTMLElement>(), high = $state(0), control = $state.raw<() => void>(), works = $state(false), more = $state<HTMLElement>();
   const inside = useInside(), lines = useLines(), disabled = $derived(off || !!lines?.disabled);
   const opener = useOpener(() => ({ label, menu: menu && (onreset ? choices : menu), element }));
-  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
+  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, get alone() { return only; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
 
   const does = $derived(!!onclick || !!menu || !!details);
   const press = $derived(does || (href && inside) ? (event: MouseEvent) => {
@@ -127,7 +127,7 @@
     {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet lines={1}>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
-    {#if children}<span class="end" class:one class:spread={only} onkeydown={along}>{@render children()}</span>{/if}
+    {#if children}<span class="end" class:one class:spread={only} data-body={only || undefined} onkeydown={along}>{@render children()}</span>{/if}
     {#if sign || pressed !== undefined}<Swap what={sign}>{#snippet children(name)}<Icon {name} turned={details ? open : undefined} />{/snippet}</Swap>{/if}
   </span>
 </Surface>
@@ -153,11 +153,12 @@
   .value :global(.slot) { max-width: var(--width-half); }
   /* What someone fills in gets the room, the label only what it needs. by hand: the label keeps the other two thirds */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }
-  .end { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
+  .end { display: flex; flex: none; align-items: center; justify-content: flex-end; min-width: 0; }
+  .end:not(.spread) { gap: var(--space-nest); }
   /* Only heard: what is at the end says it to the eye, and still takes its name from here. */
   .heard { display: none; }
-  /* Each gets the same share of the line, and stands in the middle of it. */
-  .end.spread { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; }
+  /* Each gets the same share of the whole line, from side to side and from top to bottom, so the line is no higher than the ones round it and there is nowhere to miss. */
+  .end.spread { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; margin: calc(-1 * var(--space-tight)); }
   /* Closed, it leaves no gap behind. */
   .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */

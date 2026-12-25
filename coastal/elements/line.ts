@@ -7,6 +7,8 @@ export type Line = {
   readonly label: string;
   readonly disabled: boolean;
   readonly busy: boolean;
+  /** Whether the control has the whole line to itself, so it runs from one end to the other. */
+  readonly alone: boolean;
   /** A press anywhere on the line goes to this. Gives back how to let go again. */
   holds(press: () => void): () => void;
   /** Whether the control is looking something up, so the light passes through the label. */
