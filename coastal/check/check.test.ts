@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'bun:test';
 import { PHONE, SIDE } from '../tokens/screen';
-import { checkFile, checkStyles, filledButtons, glassLists, greys, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
+import { checkFile, checkStyles, filledButtons, glassLists, greys, hiddenColours, iconWeight, loneIcons, sameNames, swapsByHand } from './rules';
 
 const tokens = new Set(['opacity-shade', 'space-gap', 'radius', 'radius-round', 'ink', 'motion', 'opacity-hover', 'text-body']);
 const styles = (css: string) => checkStyles(css, tokens).length;
@@ -126,6 +126,11 @@ test('a button without glass has no background', () => {
   for (const text of bad) expect(filledButtons(text)).toHaveLength(1);
   const good = ['<Button label="a" onclick={go} />', '<Button label="a" material="none" onclick={go} />', '<Button label="4K" material="fill" />', '<Surface>a</Surface>', '<Surface material="line" onclick={go}>a</Surface>'];
   for (const text of good) expect(filledButtons(text)).toHaveLength(0);
+});
+
+test('what is hidden keeps no background', () => {
+  for (const css of ['visibility: hidden; background: var(--canvas);', 'background: var(--canvas); opacity: 0.5; visibility: hidden;']) expect(hiddenColours(`<p>a</p><style>.a { ${css} }</style>`)).toHaveLength(1);
+  for (const css of ['visibility: hidden; opacity: 0; background: var(--canvas);', 'visibility: hidden;', 'background: var(--canvas);', 'visibility: hidden; background: none;']) expect(hiddenColours(`<style>.a { ${css} }</style>`)).toHaveLength(0);
 });
 
 test('an icon alone stands in a circle', () => {

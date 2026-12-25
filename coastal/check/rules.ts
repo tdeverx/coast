@@ -211,6 +211,13 @@ export function glassLists(text: string): number[] {
   return found;
 }
 
+/** Something out of sight that keeps a colour and leaves it to `visibility`: Safari on an iPhone paints it all the same, and what fills the screen covers the page. */
+export function hiddenColours(text: string): number[] {
+  return [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((style) => [...style[1].matchAll(/\{([^{}]*)\}/g)]
+    .filter(([, rule]) => /(?:^|[\s;])visibility: hidden/.test(rule) && /(?:^|[\s;])background(?:-color)?: (?!none|transparent)/.test(rule) && !/(?:^|[\s;])opacity: 0(?![.\d])/.test(rule))
+    .map((match) => style.index + style[0].indexOf(style[1]) + match.index));
+}
+
 export function checkFile(file: string, text: string, where: Where, tokens: Set<string>): Problem[] {
   const problems: Problem[] = [];
   const add = (at: number, message: string) => problems.push({ file, line: lineOf(text, at), text: message });
@@ -272,6 +279,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (file.endsWith('.svelte')) for (const [at, what] of answersByHand(text)) add(at, what);
   if (file.endsWith('.svelte')) for (const at of loneIcons(text)) add(at, 'an icon alone stands in a circle. Use a bare Button, or shape="circle"');
   if (file.endsWith('.svelte')) for (const at of filledButtons(text)) add(at, 'a button without glass never has a background. Give it material="glass", "clear" or "none", or "line" for a Surface in a list');
+  if (file.endsWith('.svelte')) for (const at of hiddenColours(text)) add(at, 'Safari on an iPhone paints the background of something that is only hidden. Give it opacity: 0 as well, or no background');
   if (file.endsWith('.svelte')) for (const at of buttonsTooClose(text)) add(at, 'buttons beside each other stand --space-gap apart, so they never touch when they lift. Leave out gap');
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
