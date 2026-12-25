@@ -17,7 +17,10 @@ export function settled(weather: Weather, ink: string, ground: string) {
     const canvas = document.createElement('canvas'), { overflowX, overflowY } = getComputedStyle(node);
     canvas.setAttribute('data-lg-ignore', ''); canvas.setAttribute('data-settled', ''); canvas.setAttribute('aria-hidden', 'true');
     canvas.className = 'coastal-settled';
-    if (overflowX === 'visible' && overflowY === 'visible') node.prepend(canvas); else node.after(canvas);
+    // The glass keeps its own canvas first, and would put it back there and draw again.
+    const glass = node.firstElementChild;
+    if (overflowX !== 'visible' || overflowY !== 'visible') node.after(canvas);
+    else if (glass?.matches('[data-lg-canvas]')) glass.after(canvas); else node.prepend(canvas);
     const spot = { ledge, canvas, wide: 0, high: 0, x: 0, y: 0, shown: new Float32Array(0), wet: false, run: '' };
     spots.set(node, spot);
     return spot;
