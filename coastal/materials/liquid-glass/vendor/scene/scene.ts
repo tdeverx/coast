@@ -1685,7 +1685,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       : "";
     const opticsKey = optics
       ? "|" + [
-          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.progressiveOver, optics.progressiveSliver?.join(), optics.progressiveFalloff?.join(), optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
+          optics.frost, optics.progressiveBlur, optics.progressiveAngle, optics.progressiveCurve, optics.progressiveOver, optics.progressiveSliver?.join(), optics.progressiveFalloff?.join(), optics.progressivePlain, optics.minimumFrost, optics.frostSpread, optics.frostLow, optics.cloudFrostMax, optics.frostTexture, optics.textureFollowsFrost, optics.textureStyle, optics.textureScale,
           optics.bezel, optics.falloff, optics.bend, optics.dispersion,
           optics.shine, optics.sheen, optics.lightAngle, optics.shadow, optics.rimProfile,
           optics.shadowBlur, optics.shadowSpread, optics.shadowX, optics.shadowY,

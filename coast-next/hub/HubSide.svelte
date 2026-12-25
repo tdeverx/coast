@@ -1,7 +1,7 @@
 <!-- The hub itself: who you are and switching, what is going on, and Activity, Settings and the way Backstage in its place. Goes in the hub layer. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
+  import { blurs, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -17,6 +17,8 @@
     /** Stands in the place of what is going on, or of a page, while there is nothing in it. */
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
   } = $props();
+  // What someone chose for a slow device reaches every blur in the kit.
+  $effect(() => { blurs.progressive = hub.settings.now.progressive !== false; });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};
