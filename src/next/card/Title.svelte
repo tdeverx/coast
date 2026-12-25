@@ -13,6 +13,7 @@
   import { changed } from './menu/changed.svelte';
   import CatalogueMenu from './menu/CatalogueMenu.svelte';
   import TitleMenu from './menu/TitleMenu.svelte';
+  import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
   let { title, wide: lies = false, caption = false, guide = false, known }: {
     title: Shown;
@@ -32,7 +33,10 @@
   // What its menu changed since comes over what the row said.
   const now = $derived({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id] });
   const can = $derived(canOf(page.data));
-  const go = (event: MouseEvent) => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
+  // While several are picked a press picks this one, and nothing else comes up on it.
+  const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
+  const onpick = $derived(target && (() => picks.start(target)));
+  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
   const corners = $derived.by(() => {
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));
     return guide && !placed ? { ...set, 'top-left': [...(set['top-left'] ?? []), 'watched'] } : set;
@@ -41,9 +45,13 @@
 
 {#snippet card(menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined)}
     <!-- The one thing to do right here: play it, or ask for it when it is not there. Someone who only looks has neither. -->
-    {@const action = !menu ? undefined : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
+    {@const reads = title.kind === 'book' || title.kind === 'comic'}
+    {@const action = !menu || title.kind === 'game' || title.kind === 'volume' ? undefined
+      : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void plays.other(reads) } : undefined)
+      : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} art={(wide ? title.wide : title.tall) || undefined} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
-      badges={badgesOf(now).map((badge) => ({ ...badge, menu: behind[badge.id] }))} {corners} {action} {menu} href={title.href} onclick={go} />
+      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(picked ? [{ id: 'picked', icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : [])]}
+      corners={picking ? { ...corners, 'top-right': ['picked'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} href={title.href} onclick={go} />
   {/snippet}
-{#if title.thing}<CatalogueMenu thing={title.thing} children={card} />{:else}<TitleMenu {title} {now} {can} children={card} />{/if}
+{#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}

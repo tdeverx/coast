@@ -32,7 +32,7 @@
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away where that is one question. Without `can.use` there is no menu. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
   /** Films, series and their parts. Other kinds get theirs from the catalogue. */
@@ -326,6 +326,6 @@
 
   {@render children(can.use ? menu : undefined,
     can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
-    can.use && can.request && title.kind === 'film' && !now.request ? () => open('request', { sharp: false }) : undefined)}
+    can.use && can.request && title.kind === 'film' && !now.request ? () => open('request', { sharp: false }) : undefined, can.use ? it : undefined)}
   {#if ask}<TitleAsk {it} {ask} {can} {now} {subs} onclose={() => { ask = undefined; picked = { standard: [], fourK: [] }; }} />{/if}
-{:else}{@render children(undefined, {}, undefined)}{/if}
+{:else}{@render children(undefined, {}, undefined, undefined)}{/if}

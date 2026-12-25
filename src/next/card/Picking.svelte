@@ -1,0 +1,38 @@
+<!-- What stands at the foot while several titles are picked: how many, what to do with all of them, and the way out. -->
+<script lang="ts">
+  import { Button, Cell, Dock, Stack, Swap, type IconName } from 'coastal';
+  import type { Relationship } from '#lib/ui/relationships.js';
+  import { asker } from '../ask.svelte';
+  import { picks } from './picks.svelte';
+  let { above = false }: { /** Leaves the strip along the bottom free, for the player. */ above?: boolean | number } = $props();
+  const keeps: { what: Exclude<Relationship, 'queued'>; icon: IconName; label: string }[] = [{ what: 'watchlist', icon: 'bookmark', label: 'Kept for later' }, { what: 'collected', icon: 'collection', label: 'Collection' }, { what: 'favourite', icon: 'heart', label: 'Liked' }];
+  const titles = (count: number) => `${count} ${count === 1 ? 'title' : 'titles'}`;
+  const watch = () => { asker.now = { title: `Mark ${titles(picks.count)} as watched?`, message: 'All of a series or a collection counts. What you watched before stays in your history.', yes: 'Mark as watched', run: () => void picks.watched() }; };
+  const forget = () => { asker.now = { title: `Forget your place in ${titles(picks.count)}?`, message: 'Each starts from the beginning again. What you watched and your history stay.', yes: 'Forget', danger: true, run: () => void picks.forget() }; };
+</script>
+
+{#snippet actions()}
+  {#each keeps as { what, icon, label } (what)}
+    {#snippet both()}
+      <Cell icon="plus" label={`Add to ${label}`} onclick={() => picks.keep(what, true)} />
+      <Cell icon="close" label={`Remove from ${label}`} onclick={() => picks.keep(what, false)} />
+    {/snippet}
+    <Cell {icon} {label} menu={both} />
+  {/each}
+  {#if picks.tracked}
+    <Cell icon="check" label="Mark as watched" opens onclick={watch} />
+    <Cell icon="rewind" label="Forget your place" danger opens onclick={forget} />
+  {/if}
+{/snippet}
+
+<Dock at="bottom" {above}>
+  <Swap fit stands="middle" id={picks.on ? 'picking' : undefined} what={picks.on || undefined}>
+    {#snippet children()}
+      <Stack across>
+        <Button label={picks.busy ? 'Updating' : picks.full ? `${picks.count} selected, the most at once` : `${picks.count} selected`} busy={picks.busy} />
+        <Button icon="more" label="Actions" menu={actions} disabled={!picks.count || picks.busy} />
+        <Button bare icon="close" label="Stop selecting" onclick={picks.stop} />
+      </Stack>
+    {/snippet}
+  </Swap>
+</Dock>

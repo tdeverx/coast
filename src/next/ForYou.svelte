@@ -11,6 +11,7 @@
   import type { PageData } from '../routes/(next)/next/for-you/$types';
   import { Known } from './card/known.svelte';
   import Title from './card/Title.svelte';
+  import Marks from './title/Marks.svelte';
   import Progress from './progress/Progress.svelte';
   import { Row } from './rows.svelte';
   import { heroOf, shownOf } from './titles';
@@ -61,12 +62,16 @@
   const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && !universes.busy && !news.length && !shared.length && !worlds.length);
 </script>
 
-{#snippet actions(it: Featured)}<Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />{/snippet}
+{#snippet actions(it: Featured)}
+  {@const item = picked.find(({ id }) => id === it.id)}
+  <Button material="clear" icon="info" label="Learn more" onclick={() => open(it.id)} />
+  {#if item}<Marks {item} />{/if}
+{/snippet}
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
 {#snippet waiting()}<Waiting />{/snippet}
 {#snippet between(item: MediaView, place: 'across' | 'card')}
   <Hero {place} titles={[heroOf(item)]} onopen={() => open(item.id)}>
-    {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} />{/snippet}
+    {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
   </Hero>
 {/snippet}
 

@@ -4,6 +4,8 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Dock, Edge, Frame, screen, watchDevice } from 'coastal';
+  import Picking from './card/Picking.svelte';
+  import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
@@ -57,6 +59,8 @@
   const collects = $derived(data.analyticsEnabled && user ? data.analyticsPeriod : null);
   $effect(() => { if (!collects) return; const actor = user?.id ?? null; untrack(() => configureCollection(actor)); return () => configureCollection(undefined); });
   $effect(() => { if (!collects) return; const visit = `${page.url.pathname}:next`; untrack(() => analyticsVisit(visit)); });
+  // Going somewhere else is done with picking several.
+  $effect(() => { void page.url.pathname; untrack(picks.stop); });
 
   $effect(() => {
     userStatus.preference = user?.settings.activityStatus ?? 'automatic';
@@ -99,4 +103,6 @@
 {#snippet side()}<HubRail {hub} there={rail && !alone} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
 {#snippet pill()}<HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone} upright={rail} />{/snippet}
 
-<Frame {content} {bar} {blur} hub={side} {pill} />
+{#snippet toast()}<Picking />{/snippet}
+
+<Frame {content} {bar} {blur} hub={side} {pill} {toast} />
