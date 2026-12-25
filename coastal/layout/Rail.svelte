@@ -265,9 +265,9 @@
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure} {@attach lands}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} class:deep role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
+        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} {@attach follow('--deep', () => Number(!!deep && !page.named), 'push', '')} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
         {#if it.long && here && !runs}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
-        {#if deep}<Plane><div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div></Plane>{/if}
+        <Plane><Swap id={deep ? page.id : undefined} what={deep ? page : undefined}>{#snippet children(page)}<div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.named}<!-- What is in it says so. -->{:else if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/snippet}</Swap></Plane>
       </div>{/if}
     {/snippet}</Swap></div>
     {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
@@ -329,9 +329,12 @@
   .body { min-height: 0; }
   .body > div { padding: var(--space-nest); }
   /* Cards as high as in a side. A section goes on to the edge of the glass, and no strip stands over it here. */
-  .body { --outer-card: var(--size-dial); }
+  .body { --deep: 0; --outer-card: var(--size-dial); }
   .body :global(section) { --clear: 0px; margin: var(--space-gap) calc(-1 * var(--space-nest)); }
-  .deep > div { padding-block-start: calc(var(--size-control) + 2 * var(--space-nest)); }
+  /* Room for the title over it, which comes and goes. */
+  .body > div { padding-block-start: calc(var(--space-nest) + var(--deep) * (var(--size-control) + var(--space-nest))); }
+  /* What a page has more of for a while brings the gap over it along, so none is left when it goes. */
+  .body > div > :global(.swap > .slot) { box-sizing: border-box; padding-block-start: var(--space-gap); }
   .long { overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
   .long > div { overflow: visible clip; }
