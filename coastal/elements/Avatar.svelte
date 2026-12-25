@@ -13,7 +13,7 @@
   } = $props();
 </script>
 
-<span class="avatar" class:marked={!!status} data-body data-size={size}><span class="face"><Media {art} {name} shape="circle" {size} /></span>{#if status}<span class="status" title={status.label}><Dot tone={status.tone} /></span>{/if}</span>
+<span class="avatar" class:marked={!!status} data-who={name} data-body data-size={size}><span class="face"><Media {art} {name} shape="circle" {size} /></span>{#if status}<span class="status" title={status.label}><Dot tone={status.tone} /></span>{/if}</span>
 
 <style>
   /* How big the dot is, for a picture that goes somewhere where its status stands beside it. */

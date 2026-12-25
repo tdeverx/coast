@@ -83,6 +83,8 @@ export const yours: Tab[] = [
       // New: Coast has no such preference yet.
       onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends along the side', also: 'rail strip compact hub friends faces' }),
     ] },
+    // New: Coast has no such preference yet. Off is for a slow device: one strength under a fade.
+    { id: 'blur', name: 'Blur', settings: [onOff('progressive', 'Progressive blur', 'layers', true, { keeps: 'progressiveBlur', line: 'Turn off on a slow device', also: 'performance slow potato glass fade speed' })] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
       onOff('weather', 'Seasonal effects', 'snow', true, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),
