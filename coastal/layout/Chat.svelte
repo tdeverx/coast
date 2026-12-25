@@ -31,6 +31,7 @@
   import { innerWidth } from 'svelte/reactivity/window';
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
+  import { Feed, MOST, STAYS } from './feed.svelte';
   import { Drop, type Held } from './hands.svelte';
 
   let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
@@ -66,8 +67,6 @@
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
-  /** How many are in sight at once, open and at rest, and how many seconds one stays at rest. Of several that came at once, each leaves so many ms after the one before. One `Group` draws twelve pieces of glass at most: these, the pill and one on its way out. */
-  const MOST = 10, FEW = 5, STAYS = 6, APART = 200;
   const { focus, follow, share } = useMotion(), link = useLink(), side = useAside();
 
   let picking = $state(false), draft = $state(''), about = $state<string>(), root = $state<HTMLElement>(), input = $state<HTMLTextAreaElement>(), home = $state<HTMLElement>(), over = $state(false);
@@ -82,7 +81,7 @@
   $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
   // In the middle, or on a phone, it stands over the subtitles.
-  $effect(() => { if (hands) hands.talks = (open || rows.length > 0) && (place === 'middle' || screen.narrow); });
+  $effect(() => { if (hands) hands.talks = (open || feed.rows.length > 0) && (place === 'middle' || screen.narrow); });
   const pressing: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     node.addEventListener('focusin', ({ target }) => { const to = hands, is = (target as Element).matches(':focus-visible'); if (to && plays) queueMicrotask(() => { to.keys = is; }); }, { signal });
@@ -141,131 +140,16 @@
     if (hands) hands.high = now + (parseFloat(getComputedStyle(node.closest('.stand')!).paddingBottom) || 0);
   }, node);
 
-  /** What is still being written is not said yet, so it is neither old nor news. */
-  const saidOf = (all: ChatLine[]) => new Set(all.filter(({ writing }) => !writing).map(({ id }) => id));
-  // What has been said for long enough at rest, or was there from the start. Open, all of it counts as seen.
-  let old = $state.raw(saidOf(untrack(() => lines))), lingers = $state.raw(new Set<string>()), unseen = $state(0);
-  const since = new Map<string, number>(), known = saidOf(untrack(() => lines));
-  /** From now on they are there for their whole time, and the oldest leaves first. */
-  const stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => since.set(id, from + i * APART));
-  const fresh = $derived(lines.filter(({ id }) => !old.has(id)));
-  $effect.pre(() => {
-    const news = lines.filter(({ id, writing }) => !writing && !known.has(id)), here = open;
-    untrack(() => {
-      for (const { id, from } of news) { known.add(id); stay([id], Math.max(performance.now(), Math.max(0, ...since.values()) + APART)); if (from && !here) unseen += 1; }
-      if (here) { unseen = 0; if (fresh.length) old = saidOf(lines); }
-    });
-  });
-  $effect(() => {
-    if (open || over || about) return;
-    const waits = fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { old = new Set([...old, id]); }, Math.max(0, STAYS * 1000 - (performance.now() - (since.get(id) ?? 0)))));
-    // Let go by the pointer, they are there for their whole time again.
-    return () => { waits.forEach(clearTimeout); if (over || about) stay(fresh.map(({ id }) => id)); };
-  });
-
-  /** How high a line and the space under it are, also of one that is not there now. */
-  let highs = $state.raw<Record<string, number>>({});
-  const measure = (id: string): Attachment<HTMLElement> => (node) => resized(() => {
-    const high = node.offsetHeight, had = highOf(id);
-    if (highs[id] === high) return;
-    highs = { ...highs, [id]: high };
-    // One that comes up from below was only a guess until now. What stands over it stays where it is.
-    if (back && !stood.known.has(id) && rows.at(-1)?.line.id === id) back += high - had;
-    stood.known.add(id);
-  }, node);
-  /** Until it has been there, it counts as one line of words. */
-  const single = $derived(Math.min(...Object.values(highs)));
-  const highOf = (id: string) => highs[id] ?? (Number.isFinite(single) ? single : 0);
-
-  /** How high what is said can go, and how much of that is the way out at the top. */
-  let room = $state({ high: Infinity, last: 1 });
-  const reach: Attachment<HTMLElement> = (node) => resized(() => { room = { high: node.offsetHeight, last: (node.firstElementChild as HTMLElement).offsetHeight }; }, node);
-
-  /** How far someone has scrolled back, in px from the newest. */
-  let back = $state(0), scroller = $state<HTMLElement>();
-  /** Where every line stands over the newest one, and which have been measured. */
-  const stood = { under: new Map<string, number>(), known: new Set<string>() };
-  const unders = $derived.by(() => { const all = new Map<string, number>(); let sum = 0; for (let i = lines.length - 1; i >= 0; i--) { const { id } = lines[i]!; all.set(id, sum); sum += highOf(id); } return { all, sum }; });
-  // The oldest one still comes down clear of the way out.
-  const most = $derived(open ? Math.max(0, unders.sum - (room.high - room.last)) : 0);
-  // What comes in or changes below does not move what someone is reading.
-  $effect.pre(() => {
-    const now = unders.all;
-    untrack(() => {
-      const held = back ? rows.findLast(({ line, out }) => out && now.has(line.id) && (stood.under.get(line.id) ?? 0) >= back)?.line.id : undefined;
-      if (held && open) back = Math.max(0, back + now.get(held)! - stood.under.get(held)!);
-      stood.under = now;
-    });
-  });
-  $effect.pre(() => { if (!open) back = 0; else if (back > most) back = most; });
-  // One that is answered comes down clear of the way out.
-  $effect.pre(() => { const id = about, top = id && open ? (unders.all.get(id) ?? 0) + highOf(id) - (room.high - room.last) : 0; untrack(() => { if (top > back) back = Math.min(top, most); }); });
-  // The scroller only says how far. Everything stands where `back` puts it, so words and glass are never apart.
-  let put = 0;
-  $effect(() => { const top = most - back; put = top; if (scroller && Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTo({ top, behavior: 'instant' }); });
-  function scrolls() {
-    // Where it was put, or as near to that as it got since: that is no hand.
-    if (Math.abs(scroller!.scrollTop - Math.min(put, scroller!.scrollHeight - scroller!.clientHeight)) <= 1) return;
-    const to = Math.min(most, Math.max(0, most - scroller!.scrollTop));
-    if (!open || Math.abs(to - back) < 1 && to) return;
-    flushSync(() => { back = to; });
-    link.run(() => false);
-  }
   /** One less with something beside the pill, which is glass as well. */
   const many = $derived(MOST - Number(!!aid.what));
-  /** What there is to see, and how far the lowest of it has gone down into the pill. It is in it by halfway, so no words lie over the line. */
-  const sight = $derived.by(() => {
-    if (!open) return { lines: fresh.filter(({ id }, i) => i >= fresh.length - FEW || lingers.has(id)).slice(-many), sunk: 0, lowest: 0 };
-    const seen: ChatLine[] = [];
-    let sunk = 0, lowest = 0;
-    for (let i = lines.length - 1; i >= 0 && seen.length < many + Number(back > 0); i--) {
-      const line = lines[i]!, under = unders.all.get(line.id)! - back, high = highOf(line.id);
-      if (under >= room.high) break;
-      if (under + high <= 0 && back) continue;
-      if (!seen.length) { sunk = Math.max(0, -under); lowest = high ? Math.min(1, 2 * sunk / high) : 0; }
-      seen.unshift(line);
-    }
-    return { lines: seen, sunk, lowest };
-  });
-  const wanted = $derived(sight.lines);
-  let said = $state<HTMLElement>();
-  // Before anything else hears of it, so whoever flows into the pill knows how far that is.
-  $effect.pre(() => { said?.style.setProperty('--down', `${sight.sunk.toFixed(2)}px`); scroller?.style.setProperty('--length', `${most}px`); });
+  // What is said: which of it is in sight, for how long, and how far someone has scrolled back.
+  const feed = new Feed({ lines: () => lines, open: () => open, over: () => over, about: () => about, many: () => many, link });
 
-  /** Made while it is still one with the pill, out of it one step later, and gone once it is out at the top: it `rises` there. What nobody came to say flows back instead. `still`: it has pushed up what stands over it, and is as high as it is. */
-  type Row = { line: ChatLine; out: boolean; up: boolean; still: boolean; rises: boolean };
-  let rows = $state.raw<Row[]>([]), was = 0;
-  $effect.pre(() => {
-    const now = wanted, all = lines, at = back;
-    untrack(() => {
-      // Scrolled in or out of sight, it is simply there or not.
-      const scrolled = open && at !== was && (at > 0 || was > 0);
-      was = at;
-      const ids = new Set(now.map(({ id }) => id)), place = new Map(all.map((line, i) => [line.id, i]));
-      // Someone thought better of it: that one flows back from where it stands.
-      rows.forEach(({ line }, i) => { if (!place.has(line.id)) place.set(line.id, i ? place.get(rows[i - 1]!.line.id)! + 0.5 : -1); });
-      const kept = rows.filter(({ line }) => !scrolled || ids.has(line.id)).map((row) => ({ ...row, line: all[place.get(row.line.id) ?? -1] ?? row.line, out: row.out && (ids.has(row.line.id) || !row.line.writing), rises: row.out && !ids.has(row.line.id) && !row.line.writing }));
-      const added = now.filter(({ id }) => !rows.some(({ line }) => line.id === id)).map((line) => ({ line, out: scrolled, up: scrolled, still: scrolled, rises: false }));
-      rows = [...kept, ...added].sort((a, b) => (place.get(a.line.id) ?? -1) - (place.get(b.line.id) ?? -1));
-      // Whatever would be one piece of glass too many is the oldest, which is out of sight by now.
-      while (rows.length > many + 1 && rows.some(({ line }) => !ids.has(line.id))) { const oldest = rows.find(({ line }) => !ids.has(line.id)); rows = rows.filter((row) => row !== oldest); }
-      if (now.length) void tick().then(() => {
-        const ids = new Set(wanted.map(({ id }) => id));
-        if (rows.some((row) => !row.out && ids.has(row.line.id))) rows = rows.map((row) => (ids.has(row.line.id) ? { ...row, out: true, up: true } : row));
-      });
-    });
-  });
-  const joined = (id: string) => { rows = rows.filter(({ line, out }) => out || line.id !== id); };
-
-  const there = $derived((up || rows.length > 0) && !(aside && screen.narrow));
-  const risen = (id: string) => { if (rows.some(({ line, rises }) => rises && line.id === id)) rows = rows.filter(({ line }) => line.id !== id); };
-  const stands = (id: string) => { rows = rows.map((row) => (row.line.id === id && row.up ? { ...row, still: true } : row)); };
+  const there = $derived((up || feed.rows.length > 0) && !(aside && screen.narrow));
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
   let away = $state(untrack(() => !up));
   // It waits for what is still one with it. Once gone it stays gone, whoever leaves after that.
-  $effect.pre(() => { if (up) away = false; else if (rows.every(({ out }) => out)) away = true; });
-  /** Something stands on its way out, or goes there. */
-  const tall = $derived(rows.some(({ rises }) => rises) || rows.reduce((sum, { line }) => sum + (highs[line.id] ?? 0), 0) - sight.sunk > room.high - room.last);
+  $effect.pre(() => { if (up) away = false; else if (feed.rows.every(({ out }) => out)) away = true; });
 
   /** The keyboard of a phone only comes up in the same breath as the press. */
   function write() { if (!open) before = document.activeElement; flushSync(() => { open = true; picking = false; about = undefined; }); input?.focus(); }
@@ -290,12 +174,10 @@
   }
   function send() {
     if (!text) return;
-    const words = text, seen = (back ? lines.slice(-FEW) : wanted).map(({ id }) => id);
+    const words = text;
     draft = '';
     // Only the line goes. What was in sight stays as long as anything that is said, and this comes under it.
-    lingers = new Set(seen);
-    stay(seen);
-    old = new Set([...old].filter((id) => !lingers.has(id)));
+    feed.sent();
     close();
     onsend(words);
   }
@@ -357,16 +239,16 @@
 <svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target)) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
 
 <div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
-  <div class="room" {@attach reach}><div></div></div>
-  <div class="scroll" class:open bind:this={scroller} onscroll={scrolls}><div class="sight"><Fade edge="top" late stands={room.last} blurs={runsOutBlurred() && tall}><div class="stand"><Group down>
+  <div class="room" {@attach feed.reach}><div></div></div>
+  <div class="scroll" class:open bind:this={feed.scroller} onscroll={feed.scrolls}><div class="sight"><Fade edge="top" late stands={feed.room.last} blurs={runsOutBlurred() && feed.tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
-      <div class="said" role="log" aria-label="Chat" aria-live={back ? 'off' : undefined} bind:this={said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
-        {#each rows as { line, out, up, still, rises }, i (line.id)}
+      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
+        {#each feed.rows as { line, out, up, still, rises }, i (line.id)}
           <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
           {@const id = line.id}
-          <div class="row" class:still {@attach follow('--high', () => (up ? highs[id] ?? 0 : 0), 'push', 'px', { there: () => stands(id) })}>
-            <div class="line" inert={rises} {@attach measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === rows.length - 1 && sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => joined(id)} onclick={() => answer(line)} /></div>
+          <div class="row" class:still {@attach follow('--high', () => (up ? feed.highs[id] ?? 0 : 0), 'push', 'px', { there: () => feed.stands(id) })}>
+            <div class="line" inert={rises} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && feed.sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
           </div>
         {/each}
       </div>
@@ -375,22 +257,22 @@
           {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
-          <div class="way" {@attach follow('--way', () => (ahead.out && rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
+          <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
             {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
             <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
-          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', unseen && `${unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
+          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
               {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} />{/if}
-              {:else if form === 'rest'}<div class="rest" data-ends>{#if unseen}<Badge icon="chat" count={unseen} />{:else}<Icon name="chat" />{/if}</div>
+              {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? unseen : 0} label={!plays ? 'Controls' : unseen ? `Chat, ${unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
           </div>
         </Surface></div></div>
       </div>

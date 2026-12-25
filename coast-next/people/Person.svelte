@@ -1,11 +1,11 @@
 <!-- One person: who they are here, what they can do and why, and for an admin which parts of the server are theirs. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Page, Picker, Section, Stack, Switch } from '../../coastal';
+  import { Button, Cell, Cells, Dialog, Field, Page, Picker, Section, Stack, Switch } from '../../coastal';
   import { areas, levels, mayChange, rightOf, rights, says, sections, type Level, type Right, type Role } from './access';
   import { lengths, type People, type Someone } from './people.svelte';
   import RightLine from './RightLine.svelte';
   let { who, people, onback, onas, ongroup, hours, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** The hours they can play in, in a few words, and the way to what Jellyfin itself holds them to. */ hours?: string; onjellyfin?: () => void } = $props();
-  let removing = $state(false), handing = $state(false);
+  let removing = $state(false), handing = $state(false), word = $state('');
   const own = $derived(people.me.role === 'owner'), off = $derived(!mayChange(people.me, who)), group = $derived(people.group(who.group)!);
   /** For someone else than yourself: the owner stays the owner until it is handed over. */
   const fixed = $derived(off || who.role === 'owner');
@@ -44,7 +44,7 @@
         {/each}
       </Cells>
       <Cells label={`Account of ${who.name}`}>
-        {#if own && who.role === 'admin'}<Cell icon="key" label="Make the owner" opens onclick={() => (handing = true)} />{/if}
+        {#if own && who.role === 'admin'}<Cell icon="key" label="Make the server’s owner" opens onclick={() => (handing = true)} />{/if}
         <Cell icon="pause" label="Suspend" disabled={fixed}><Switch bind:on={() => !!who.suspended, (on) => people.suspend(who, on)} /></Cell>
         <Cell icon="trash" label="Delete" danger disabled={fixed} onclick={() => (removing = true)} />
       </Cells>
@@ -69,6 +69,9 @@
 <Dialog bind:open={removing} alert title={`Delete ${who.name}?`} message={`Their history, lists and ratings go too${people.all.some(({ home }) => home?.of === who.name) ? ', and so do the profiles in their home' : ''}. This can’t be undone.`}>
   {#snippet actions()}<Button label="Cancel" onclick={() => (removing = false)} /><Button tinted danger label="Delete" onclick={() => { removing = false; onback(); people.remove(who); }} />{/snippet}
 </Dialog>
-<Dialog bind:open={handing} alert title={`Make ${who.name} the owner?`} message={`${who.name} can then change everything, also what you can do. You stay an admin. Only ${who.name} can give it back.`}>
-  {#snippet actions()}<Button label="Cancel" onclick={() => (handing = false)} /><Button tinted danger label={`Hand over to ${who.name}`} onclick={() => { handing = false; people.hand(who); }} />{/snippet}
+<Dialog bind:open={handing} title={`Make ${who.name} the owner of this server?`} message={`${who.name} can then change everything, also what you can do. You become an admin, and only ${who.name} can give it back.`} onsend={() => { handing = false; people.hand(who); }} onclose={() => (word = '')}>
+  <Cells material="fill">
+    <Cell icon="key" label="Your password"><Field kind="password" required autocomplete="current-password" bind:value={word} /></Cell>
+  </Cells>
+  {#snippet actions()}<Button label="Cancel" onclick={() => (handing = false)} /><Button tinted danger submit label={`Hand over to ${who.name}`} disabled={!word} />{/snippet}
 </Dialog>
