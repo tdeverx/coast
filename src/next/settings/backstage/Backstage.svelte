@@ -11,6 +11,7 @@
   import Hours from '../../people/Hours.svelte';
   import type { Schedule } from '../../people/hours';
   import People from '../../people/People.svelte';
+  import Automations from '../../automations/Automations.svelte';
   import type { Hours as Played, Window } from '#lib/auth/rights.js';
   import Lines from '../Lines.svelte';
   import { connected } from '../services';
@@ -57,6 +58,7 @@
 
 <!-- People draws its own pages: who is there, one of them, a group, the admins. Joining stands on its first page. -->
 {#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
+{:else if tab === 'automations'}<Automations path={path.slice(1)} onpath={(to) => onpath(['automations', ...to])} {end} />
 {:else}
 <Swap by="push" id={at?.id ?? (joins ? path.join('/') : 'tabs')} what={{ at, joins }}>{#snippet children({ at, joins })}
   <Page>

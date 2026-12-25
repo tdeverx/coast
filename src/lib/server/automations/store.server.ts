@@ -3,14 +3,14 @@
 import * as v from 'valibot';
 import { blockOf, blocks, type Value } from '#lib/automations/blocks.js';
 import { cannot, runs } from '#lib/automations/hooked.js';
-import { named, ready, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
+import { named, ready, taskOf, tasks, type Automation, type How, type TaskId } from '#lib/automations/ready.js';
 import { flat, lacks, type Step } from '#lib/automations/steps.js';
 import { changeConfig } from '#lib/application/configuration.server.js';
 import { getConfig } from '../config';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import { requireAdmin, type SessionUser } from '../auth';
-import { freshGates, saveTiming, shown, taskIds, taskShape, timings } from './tasks.server';
+import { freshGates, saveTiming, shown, taskIds, taskShape, timings, usualTiming } from './tasks.server';
 
 type Sql = ReturnType<typeof getSql>;
 type Row = { id: string; name: string; icon: string; about: string | null; on: boolean; how: How; locked: boolean; steps: Step[]; skips: Automation['skips']; madeBy: string | null };
@@ -128,9 +128,13 @@ export async function resetAutomation(actor: SessionUser | null, id: string) {
   const db = getSql(), usual = first().find((one) => one.id === id), task = taskIds.has(id);
   const now = task ? (await read(db)).find((one) => one.id === id) : await automation(id, db);
   if (!usual && !task) throw new AppError(404, 'Only what came with Coast can be put back.');
-  mayChange(actor, { locked: now?.locked ?? tasks.find((one) => one.id === id)?.locked ?? false });
-  if (task) await db`delete from automations where id = ${id}`;
-  else await db`update automations set steps = ${JSON.stringify(usual!.steps)}::jsonb, how = ${usual!.how}, skips = ${JSON.stringify(usual!.skips)}::jsonb, updated_at = now() where id = ${id}`;
+  const admin = mayChange(actor, { locked: now?.locked ?? tasks.find((one) => one.id === id)?.locked ?? false });
+  if (task) {
+    // A task goes back to the timing its service starts with and no longer waits for quiet. Whether it runs, and its lock, stay.
+    const usual = taskOf(id as TaskId, usualTiming(id as TaskId)), on = (await timings(db))[id as TaskId].on;
+    await saveTiming(admin, id as TaskId, on, usual.steps);
+    await db`update automations set steps = ${JSON.stringify(usual.steps)}::jsonb, updated_at = now() where id = ${id}`;
+  } else await db`update automations set steps = ${JSON.stringify(usual!.steps)}::jsonb, how = ${usual!.how}, skips = ${JSON.stringify(usual!.skips)}::jsonb, updated_at = now() where id = ${id}`;
   fresh();
   return { ok: true };
 }

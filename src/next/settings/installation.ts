@@ -14,6 +14,8 @@ export const server: Tab[] = [
       number('session', 'Stay signed in for', 'clock', 30, [1, 365, 'days'], { keeps: 'sessionLifetimeDays', also: 'session lifetime logout' }),
     ] },
   ] },
+  // What runs by itself has pages of its own, like People does: nothing here to list.
+  { id: 'automations', label: 'Automations', icon: 'refresh', groups: [] },
   { id: 'services', label: 'Services', icon: 'link', groups: [
     { id: 'facts', name: 'Where facts come from', settings: [
       one('facts-details', 'Details', 'info', sources, { keeps: 'metadataSource.details', also: 'metadata title description' }),

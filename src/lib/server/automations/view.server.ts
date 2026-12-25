@@ -2,7 +2,7 @@
 // the requests that wait, and how everyone stands. Only read when someone opens the tab.
 import * as v from 'valibot';
 import { tasks, type Automation, type TaskId } from '#lib/automations/ready.js';
-import type { Step } from '#lib/automations/steps.js';
+import { flat, type Step } from '#lib/automations/steps.js';
 import { getConfig } from '../config';
 import { getSql } from '../db';
 import { AppError } from '../security/errors';
@@ -24,8 +24,9 @@ export async function automationsView(actor: SessionUser | null) {
         coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar
       from request_holds h join media_requests r on r.id = h.request_id join media m on m.id = r.media_id join users u on u.id = r.user_id
       where h.released_at is null and r.state = 'pending' order by h.turn, h.request_id limit 100`,
-    db<{ id: string; automationId: string; title: string; line: string; ends: Date | null; step: string | null; person: string | null }[]>`
-      select id, automation_id as "automationId", title, line, wake_at as ends, at_step as step, about->>'person' as person from automation_runs where state = 'asking' order by created_at limit 100`,
+    db<{ id: string; automationId: string; title: string; line: string; ends: Date | null; step: string | null; person: string | null; cleared: boolean }[]>`
+      select id, automation_id as "automationId", title, line, wake_at as ends, at_step as step, about->>'person' as person, coalesce(about->>'cleared', 'false') = 'true' as cleared
+      from automation_runs where state = 'asking' order by created_at limit 100`,
     db<{ id: string; name: string; avatar: string | null; level: Level | null; worked: Level | null; byHand: Level | null; watched: number | null; of: number | null }[]>`
       select u.id, coalesce(nullif(u.settings#>>'{profile,displayName}', ''), u.username) as name, u.settings#>>'{profile,avatar}' as avatar,
         s.level, s.worked, s.by_hand as "byHand", s.watched, s."of" from users u left join account_standing s on s.user_id = u.id
@@ -41,7 +42,13 @@ export async function automationsView(actor: SessionUser | null) {
   return {
     you: { owner: !!admin.owner }, may: { change: !!admin.owner || !admin.areas || admin.areas.automations === 'change' },
     paused: config.developerMode ? 'owner' as const : config.automationsPaused, developer: config.developerMode,
-    all: own, held: held.map((one, at) => ({ ...one, first: held.findIndex(({ person }) => person === one.person) === at })), asked, standing: people,
+    all: own, held: held.map((one, at) => ({ ...one, first: held.findIndex(({ person }) => person === one.person) === at })),
+    // Only what an admin answers. What a member is asked is theirs to answer.
+    asked: asked.filter((one) => {
+      const auto = all.find(({ id }) => id === one.automationId), step = auto && flat(auto.steps).find(({ id }) => id === one.step);
+      return !!auto && !!step && (step.block === 'admin' || (auto.how === 'ask' && !one.cleared));
+    }),
+    standing: people,
   };
 }
 /** What one of them did, newest first. A task's runs are the jobs Coast ran for it, beside what its automation added. */

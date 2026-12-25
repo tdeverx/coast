@@ -179,6 +179,16 @@
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
     "src/next/Asking.svelte": 1,
+    "src/next/automations/Automations.svelte": 1,
+    "src/next/automations/Block.svelte": 1,
+    "src/next/automations/LeaveOut.svelte": 1,
+    "src/next/automations/Mine.svelte": 1,
+    "src/next/automations/One.svelte": 1,
+    "src/next/automations/OptionLine.svelte": 2,
+    "src/next/automations/Options.svelte": 1,
+    "src/next/automations/Overview.svelte": 1,
+    "src/next/automations/Standing.svelte": 1,
+    "src/next/automations/Watching.svelte": 1,
     "src/next/card/asks/AskHistory.svelte": 2,
     "src/next/card/asks/AskLink.svelte": 2,
     "src/next/card/asks/AskMetadata.svelte": 2,
@@ -670,7 +680,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 40,
+    "clear": 42,
     "glassDark": 4
   },
   "charts": {

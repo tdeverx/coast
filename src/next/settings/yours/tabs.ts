@@ -5,7 +5,7 @@ import { yours } from '../yours';
 import { names } from './names';
 
 /** A tab that is a page of its own is there whatever settings it has: `true`. One that is not built yet is not there: `false`. */
-export const built = (tab: string): boolean | undefined => (tab === 'account' || tab === 'services' ? true : tab === 'requests' || tab === 'automations' ? false : undefined);
+export const built = (tab: string): boolean | undefined => (tab === 'account' || tab === 'services' || tab === 'requests' ? true : tab === 'automations' ? false : undefined);
 
 /** What stands over a page in the settings, by how you got there. */
 export function titleOf(path: string[]): string {

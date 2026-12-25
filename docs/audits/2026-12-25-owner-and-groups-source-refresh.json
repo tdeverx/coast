@@ -6,7 +6,8 @@
     "People, part one. There is one owner (users.owner, at most one by a unique index, picked at the update as the admin who has been there longest). What the other admins get to is the owner's to say: five areas, each hidden, view or change, kept in the configuration and all 'change' after the update, so the update changes nobody's access by itself. requireAdmin takes the area a check belongs to; the areas travel with the admin for the request, so the sign-in read gains one column and no statement. Only the owner changes an admin or, until the owner says otherwise, makes one, and the owner can only be replaced by handing the server over with the owner's password.",
     "Groups are the invite presets, which gain the feature permissions they say; users.group_id puts someone in one. Saving a group writes what it says to everyone in it, and something else for one person (access_exceptions, with an end if it has one) is laid over it and ends on the membership round. People can ask for something (access_asks). Everything is still written by changeMemberAccess and updateMemberFeatures into the account's access, its feature permissions and its Jellyfin policy, so what reads access is unchanged. updateMemberFeatures can take a permission away again with null.",
     "Measured on the offline copy of a real server, the commit before against this one, the middle of 12 runs in two passes with the order swapped: a member's For You page in the new interface 1.4 and 1.4 ms before, 1.6 and 1.4 ms after, 5 statements both times; its data 5.0 and 4.6 ms before, 4.9 and 4.8 ms after, 28 statements both times; the classic page 7.8 ms before and 7.9 and 7.2 ms after, 28 statements; for an admin 5, 27 and 27 statements, the same before and after, so reading what an admin gets to adds no statement. Saving a setting 4.2 and 4.6 ms before, 4.6 ms after, 10 statements. The maintenance round with nothing due 0.43 and 0.42 ms before, 0.48 and 0.45 ms after, 5 statements before and 6 now: the one more asks which exceptions have run out. New reads: the people list for 9 people 2.7 and 2.4 ms in 8 statements. The update ran in 0.19 s on that data and changes nothing when run again; it left exactly one owner, and all 9 accounts compared field by field are the same before and after, as are the server's settings.",
-    "After that practice: the update now also finds an owner where no admin signs in with a Coast password (one who does still goes first), and a server whose first admin came later gets its owner when People is read or an exception is due, so a timed exception always ends. In a group a right the group says nothing about is the server's choice again; before, what an exception or an earlier version of the group had written stayed behind as the person's own. Both were found on the copy and are held by tests/people-db.test.ts."
+    "After that practice: the update now also finds an owner where no admin signs in with a Coast password (one who does still goes first), and a server whose first admin came later gets its owner when People is read or an exception is due, so a timed exception always ends. In a group a right the group says nothing about is the server's choice again; before, what an exception or an earlier version of the group had written stayed behind as the person's own. Both were found on the copy and are held by tests/people-db.test.ts.",
+    "tests/home-profiles-db.test.ts is a test: with requests queued by default, a home's request past its quota waits instead of failing, and the test says so. usage.json changed again with the Automations pages."
   ],
   "files": {
     "drizzle/meta/_journal.json": {
@@ -75,7 +76,11 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "d5de7fc7b309a18932b2105e24b4e401b191910b4d35ef2de127bcdde8e3b0ce",
-      "current": "da26ee0327f60588aa9cc2ccaa4e69270a0569e3cc1a1ff4b44c40f9c69505a4"
+      "current": "d131864bcd3bafd510c611b3e554b4b46e8f45ddcf62703928fecd89af1b6d50"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "4e07ae4a94fc06267d986b21fc77dc73fca45041830ed4462b178305426d3f14",
+      "current": "c9be6e96001660d9e358c151a88cba9f1d010aa0bb43215f00da880eb0808732"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "cd91504695a1b18e8e4b436d5db63ac2cd56219713ac9b6b698c0ae7ddbc4490",

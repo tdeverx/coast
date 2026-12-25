@@ -11,7 +11,7 @@ import type { SessionUser } from '../auth';
 
 type Sql = ReturnType<typeof getSql>;
 type Field = keyof ProviderSchedule;
-type Scope = 'all' | 'library' | 'users' | 'tracking' | 'lists' | 'metadata';
+type Scope = 'all' | 'library' | 'users' | 'tracking' | 'lists' | 'metadata' | 'live' | 'streams' | 'catalogue';
 /** Where each task's timing is kept, which jobs it stands for, and how it is started by hand. `gate` says the scheduler can hold it back. */
 const kept: Record<Exclude<TaskId, 'backup'>, { providers: string[]; minutes: Field[]; on: Field; kinds: string[]; gate: boolean; runs: { provider: string; task: Scope; kind?: string }[] }> = {
   library: { providers: ['jellyfin'], minutes: ['intervalMinutes'], on: 'libraryEnabled', kinds: ['jellyfin.library'], gate: true, runs: [{ provider: 'jellyfin', task: 'library' }] },
@@ -22,7 +22,15 @@ const kept: Record<Exclude<TaskId, 'backup'>, { providers: string[]; minutes: Fi
   picks: { providers: ['tmdb', 'trakt', 'igdb'], minutes: ['recommendationsIntervalMinutes'], on: 'recommendationsEnabled', kinds: ['tmdb.recommendations', 'trakt.recommendations', 'igdb.recommendations'], gate: false,
     runs: [{ provider: 'tmdb', task: 'metadata', kind: 'tmdb.recommendations' }, { provider: 'trakt', task: 'tracking', kind: 'trakt.recommendations' }, { provider: 'igdb', task: 'metadata', kind: 'igdb.recommendations' }] },
   details: { providers: ['tmdb'], minutes: ['intervalMinutes'], on: 'enabled', kinds: ['tmdb.refresh'], gate: false, runs: [{ provider: 'tmdb', task: 'metadata', kind: 'tmdb.refresh' }] },
-  steam: { providers: ['steam'], minutes: ['intervalMinutes'], on: 'enabled', kinds: ['steam.sync', 'steam.appinfo', 'steam.achievements'], gate: true, runs: [{ provider: 'steam', task: 'tracking' }] },
+  steam: { providers: ['steam'], minutes: ['intervalMinutes'], on: 'enabled', kinds: ['steam.sync', 'steam.appinfo'], gate: true, runs: [{ provider: 'steam', task: 'tracking' }] },
+  // The finer ones. Each had a switch and an interval of its own with its service, and keeps them here.
+  achievements: { providers: ['steam'], minutes: ['userIntervalMinutes'], on: 'userSyncEnabled', kinds: ['steam.achievements'], gate: true, runs: [{ provider: 'steam', task: 'users' }] },
+  live: { providers: ['jellyfin', 'trakt', 'steam'], minutes: ['liveIdleMinutes'], on: 'liveEnabled', kinds: ['jellyfin.live', 'trakt.live', 'steam.live'], gate: false,
+    runs: [{ provider: 'jellyfin', task: 'live' }, { provider: 'trakt', task: 'live' }, { provider: 'steam', task: 'live' }] },
+  streams: { providers: ['jellyfin'], minutes: ['streamsIntervalMinutes'], on: 'streamsEnabled', kinds: ['jellyfin.streams'], gate: false, runs: [{ provider: 'jellyfin', task: 'streams', kind: 'jellyfin.streams' }] },
+  updates: { providers: ['jellyfin'], minutes: ['updatesIntervalMinutes'], on: 'updatesEnabled', kinds: ['jellyfin.updates'], gate: false, runs: [{ provider: 'jellyfin', task: 'streams', kind: 'jellyfin.updates' }] },
+  catalogue: { providers: ['jellyfin', 'trakt'], minutes: ['catalogueIntervalMinutes'], on: 'catalogueEnabled', kinds: ['catalogue.user-scan', 'trakt.air-schedule'], gate: true,
+    runs: [{ provider: 'jellyfin', task: 'catalogue' }, { provider: 'trakt', task: 'catalogue' }, { provider: 'trakt', task: 'metadata', kind: 'trakt.air-schedule' }] },
 };
 const isTask = (id: string): id is TaskId => tasks.some((task) => task.id === id);
 export const taskIds: ReadonlySet<string> = new Set(tasks.map(({ id }) => id));
@@ -40,11 +48,14 @@ export async function timings(db: Sql = getSql()): Promise<Record<TaskId, Timing
     return { on: !!first && mine.some((one) => { const now = providerSchedule(one.provider, one.settings.schedule); return one.enabled && now.enabled && now[on] !== false; }), minutes: Number(schedule[minutes[0]]), missing: !first };
   };
   return {
-    library: of('library'), history: of('history'), requests: of('requests'), trakt: of('trakt'), picks: of('picks'), details: of('details'), steam: of('steam'),
+    ...(Object.fromEntries((Object.keys(kept) as Exclude<TaskId, 'backup'>[]).map((id) => [id, of(id)])) as Record<Exclude<TaskId, 'backup'>, Timing & { missing: boolean }>),
     backup: { on: !!backup?.enabled, at: backup?.time ?? '03:30', missing: process.env.COAST_BUNDLED_POSTGRES !== '1' },
   };
 }
 
+/** A task's timing as Coast comes: what its service starts with. */
+export const usualTiming = (id: TaskId): Timing => (id === 'backup' ? { on: true, at: '03:30' }
+  : { on: true, minutes: Number(providerSchedule(kept[id].providers[0], undefined)[kept[id].minutes[0]]) });
 /** What may stand in a task: how often or at what time, then for some of them waiting until it's quiet, then the task itself. */
 export function taskShape(id: TaskId, steps: Step[]): { start: Step; quiet?: Step } {
   const [start, ...rest] = steps, job = rest.at(-1), quiet = rest.length === 2 ? rest[0] : undefined, task = tasks.find((one) => one.id === id)!;

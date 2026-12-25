@@ -50,6 +50,11 @@ export const tasks = [
   { id: 'picks', name: 'Recommendations', icon: 'sparkle', which: 'recommendations', locked: false },
   { id: 'details', name: 'Details and artwork', icon: 'image', which: 'details-and-artwork', locked: false },
   { id: 'steam', name: 'Steam', icon: 'gamepad', which: 'steam', locked: false },
+  { id: 'achievements', name: 'Game achievements', icon: 'star', which: 'achievements', locked: false },
+  { id: 'live', name: 'Live activity', icon: 'broadcast', which: 'live-activity', locked: false },
+  { id: 'streams', name: 'Server streams', icon: 'server', which: 'server-streams', locked: false },
+  { id: 'updates', name: 'Changes from Jellyfin', icon: 'refresh', which: 'changes-from-jellyfin', locked: false },
+  { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
   { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
 ] as const;
 export type TaskId = (typeof tasks)[number]['id'];
