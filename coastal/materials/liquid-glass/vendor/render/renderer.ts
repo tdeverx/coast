@@ -346,6 +346,8 @@ interface Layer {
   usedAt: number;
   /** Coast: when a frame last had this many levels, whether or not it drew this one. */
   wantedAt?: number;
+  /** Coast: the picture that last asked for it. */
+  wantedIn?: number;
   /** The frame it was last painted afresh, for a new signature. */
   paintedAt: number;
 }
@@ -694,7 +696,7 @@ export class Renderer {
     const gl = this.gl;
     this.frameIndex += 1;
     gpu.frost.beginFrame();
-    this.settle();
+    this.settle(performance.now(), true);
 
     const { width: seenWidth, height: seenHeight, dpr } = frame.viewport;
     if (seenWidth <= 0 || seenHeight <= 0) return timings;
@@ -851,6 +853,7 @@ export class Renderer {
         paintedAt: -Infinity,
       });
       layer.wantedAt = now;
+      layer.wantedIn = this.frameIndex;
       // The layer depends on the lower surfaces that can draw where it holds pixels or is about
       // to (`need` and the margin composed around it), so glass moving elsewhere keeps it.
       hash.begin();
@@ -2046,9 +2049,12 @@ export class Renderer {
   shows: (() => void) | undefined;
 
   /** Coast: lets go of the backdrops that are deeper than glass has stood lately, like after a side has closed. */
-  settle(now = performance.now()): void {
+  settle(now = performance.now(), drawing = false): void {
     for (const layer of this.layers) {
       if (!layer?.target || now - (layer.wantedAt ?? 0) < DEEP_FOR) continue;
+      // Where a picture takes more than that second, the one before it still counts as lately:
+      // else every backdrop was made anew, and painted whole, with every picture.
+      if (drawing && layer.wantedIn === this.frameIndex - 1) continue;
       this.forgetMeasurements(this.gpu);
       deleteTarget(this.gl, layer.target);
       layer.target = null;
