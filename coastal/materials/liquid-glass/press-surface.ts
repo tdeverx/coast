@@ -14,6 +14,15 @@ const SNAPS = 0.9;
 
 export type Way = { x: number; y: number };
 type Size = { width: number; height: number };
+/** Glass that other glass is just splitting off or flowing into, by who does. */
+const met = new WeakMap<Element, Set<object>>();
+/** From here on `who` splits off `glass` or flows into it. Gives back a way to say that it is done. */
+export function meets(who: object, glass: Element | null | undefined) {
+  if (!glass) return () => {};
+  const all = met.get(glass) ?? new Set();
+  met.set(glass, all.add(who));
+  return () => { all.delete(who); };
+}
 type Touch = { pull(by: object, way: Way | undefined, size: Size): void; push(way: Way, hit: boolean, size: Size): void };
 const touches = new WeakMap<Element, Touch>();
 
@@ -31,8 +40,9 @@ type End = 'leaves' | 'stops' | 'hits';
  * `parts` says who takes part and how far each travels for the whole way, in px. The first sets it off, and is what is left or hit: all of them
  * bounce on the spring of its size, so a small circle and a wide pill move as one. What that one stands in (`useWhole`) goes along and gives as
  * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still.
+ * `gives` is for glass that takes another size: while something splits off it or flows into it that is all it is knocked by, not twice for one press.
  */
-export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false } = {}) {
+export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false, gives = false } = {}) {
   let end: End | undefined, over = true, fast = 0, held = new Map<Touch, Size>();
   const by = {};
   // Heard from the watcher while it goes on: reading it here, between what else moves, would have the page laid out once more for every picture.
@@ -50,7 +60,7 @@ export function rebound(parts: () => Iterable<readonly [Element | null | undefin
   /** Everyone who takes part with the speed it gets, for `speed` whole ways per second. The last says whether it is what is left or hit. */
   function* each(speed: number): Generator<[Touch, Way, Size, boolean]> {
     const all = [...parts()], lead = all[0]?.[0];
-    if (!(lead instanceof HTMLElement)) return;
+    if (!(lead instanceof HTMLElement) || (gives && met.get(lead)?.size)) return;
     const size = sizeOf(lead), times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
     for (const [glass, way] of all) { const touch = glass && touches.get(glass); if (touch) yield [touch, times(way), size, glass === lead]; }
     const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && touches.get(whole);

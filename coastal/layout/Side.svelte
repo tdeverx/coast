@@ -11,6 +11,8 @@
     title: string;
     /** Where the whole of it is. The title, the first thing in it, leads there. */
     href?: string;
+    /** What is in it says itself what it is about, like a `Profile`, so no title stands over it. */
+    named?: boolean;
     /** Made when it opens and gone when it is out of sight. Hears whether it is still the one that counts, and which page it is: one that leaves goes on showing what it was. */
     content: Snippet<[here: boolean, page: SidePage]>;
   };
@@ -88,7 +90,7 @@
 {#snippet column(page: SidePage, here: boolean)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
   <div class="column page" role="region" aria-label={page.title} tabindex="0">
-    <div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>
+    {#if !page.named}<div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/if}
     {@render page.content(here && !covered, page)}
   </div>
 {/snippet}

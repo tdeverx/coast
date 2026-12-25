@@ -478,7 +478,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const hold = (parts: readonly { node: HTMLElement; own: Size }[], on: boolean) => {
       for (const { node, own } of parts) node.style.scale = on ? `${(wide.target ? stretched(wide.value, own.wide, own.wide, own.high) : 1).toFixed(4)} ${stretched(high.value, own.high, own.wide, own.high).toFixed(4)}` : '';
     };
-    const bounce = rebound(() => ways);
+    const bounce = rebound(() => ways, { gives: true });
     $effect(() => {
       const next = read();
       if (!next) return;

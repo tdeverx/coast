@@ -2,9 +2,9 @@
 import { titleOf } from '../settings/titles';
 import type { Hub } from './sidebar.svelte';
 
-export type HubPageOf = { id: string; title: string; /** Where the whole of it is. */ href?: string };
+export type HubPageOf = { id: string; title: string; /** Where the whole of it is. */ href?: string; /** It says itself whose it is. */ named?: boolean };
 export function pageOf(hub: Hub): HubPageOf | undefined {
-  if (hub.friend) return { id: `friends/${hub.friend}`, title: hub.friends.of(hub.friend)?.name ?? '', href: `#profile-${hub.friend}` };
+  if (hub.friend) return { id: `friends/${hub.friend}`, title: hub.friends.of(hub.friend)?.name ?? '', href: `#profile-${hub.friend}`, named: true };
   if (hub.feed === 'backstage') return { id: 'backstage/activity', title: 'Backstage activity' };
   switch (hub.place) {
     case 'friends': return { id: 'friends', title: 'Friends' };
