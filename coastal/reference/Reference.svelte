@@ -1,35 +1,44 @@
-<!-- Every piece of the kit in every size and state, side by side, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
+<!-- Every piece of the kit in every size and state, and its docs. It is made of the kit and reads itself from it, see read.ts. -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Bar, Button, Edge, Frame, Icon, Lazy, Page, Pictures, Pill, Section, Segmented, Shade, Side, Stack, Swap, Text, screen, type SidePage } from '../index';
+  import { Bar, Button, Edge, Frame, Hero, Icon, Lazy, Page, Pill, Search, Section, Side, Stack, Swap, Text, Tiles, screen, type SidePage } from '../index';
   import FrameRate from '../tools/FrameRate.svelte';
   import Spaces from '../tools/Spaces.svelte';
-  import { titles } from './made-up';
-  import Browse from './parts/Browse.svelte';
+  import { Finding, pieces } from './finding.svelte';
+  import { sun } from './made-up';
   import Canvas from './parts/Canvas.svelte';
-  import Knobs from './parts/Knobs.svelte';
+  import Folders from './parts/Folders.svelte';
   import Looks from './parts/Looks.svelte';
   import Piece from './parts/Piece.svelte';
-  import Stage from './parts/Stage.svelte';
+  import Shelf from './parts/Shelf.svelte';
   import Values from './parts/Values.svelte';
-  import { Reference, settable, shown, type Panel } from './state.svelte';
+  import { entries, Reference, shown, type Panel } from './state.svelte';
 
   const reference = new Reference();
   let room = $state(0), all = $state<Lazy<(typeof shown)[number]>>();
-  /** Then the side goes over the page, and makes way once something is picked. */
+  /** Then the side goes over the page, and closes with a press beside it. */
   const small = $derived(screen.narrow);
-  untrack(() => { reference.open = !small; });
-  const pages: Partial<Record<Panel, SidePage>> = { options: { id: 'options', title: 'Options', content: options }, canvas: { id: 'canvas', title: 'Canvas', content: canvas } };
+  const finding = new Finding(() => reference.at?.id, (id) => { location.hash = id; });
+  untrack(() => { reference.open = !small && reference.panel === 'options'; });
+  // On a phone the open search takes the whole width, and there is one thing open at a time.
+  const alone = $derived(screen.phone && finding.open);
+  $effect(() => { if (finding.open && small) reference.open = false; });
+  /** What a button of the frame brings, in the place of the list. */
+  const page = $derived.by((): SidePage | undefined => {
+    const pages: Partial<Record<Panel, SidePage>> = { options: reference.beside, canvas: { id: 'canvas', title: 'Canvas', content: canvas } };
+    return reference.panel && pages[reference.panel];
+  });
+  const deeper = $derived.by((): SidePage | undefined => (reference.folder ? { id: reference.folder, title: reference.folder, content: shelf } : undefined));
+  const about = `${pieces(entries.length)}, made of itself.`;
 
   const go = async () => {
     const back = reference.at?.id;
     reference.read();
     if (reference.at?.id === back) return;
+    // Beside the page there is room for its options. Over it they wait until someone asks.
+    reference.open = !small && (reference.open || reference.panel === 'options');
     await tick();
-    if (!reference.at) return;
-    scrollTo({ top: 0, behavior: 'instant' });
-    // One thing, and what it is set to: on a small screen that is the side, with it on top.
-    if (settable(reference.at)) reference.open = true;
+    if (reference.at) scrollTo({ top: 0, behavior: 'instant' });
   };
   /** Back among all of them, it stands where it was left. What is above it is still being measured, so it asks until that holds, or until someone scrolls. */
   const laid = () => {
@@ -38,48 +47,48 @@
     const top = Math.max(0, there.top - innerHeight / 4);
     if (Math.abs(scrollY - top) < 2) reference.last = undefined; else scrollTo({ top, behavior: 'instant' });
   };
-  /** The list opens where the one that is looked at stands in it. */
-  $effect(() => {
-    if (reference.panel !== 'browse' || !reference.open) return;
-    const id = untrack(() => reference.at?.id);
-    if (id) void tick().then(() => document.querySelector(`aside a[href="#${id}"]`)?.scrollIntoView({ block: 'center' }));
-  });
   const leave = () => { reference.last = undefined; };
 </script>
 
-<svelte:window onhashchange={go} onwheel={leave} onpointerdown={leave} onkeydown={(event) => { if (event.key === 'Escape' && small) reference.open = false; }} />
+<svelte:window onhashchange={go} onwheel={leave} onpointerdown={leave} onkeydown={(event) => { finding.shortcut(event); if (event.key === 'Escape' && !event.defaultPrevented && reference.open) reference.out(); }} />
 
-{#snippet options()}{#if reference.at?.knobs}<Knobs {reference} entry={reference.at} {small} />{/if}{/snippet}
-{#snippet preview()}{#if reference.at}<Stage {reference} entry={reference.at} half />{/if}{/snippet}
-{#snippet beside()}<Button bare icon="left" label="Side by side" connected={!(small && reference.open && reference.at)} onclick={() => { reference.open = false; location.hash = 'all'; }} />{/snippet}
 {#snippet canvas()}<Canvas {reference} />{/snippet}
+{#snippet shelf(_: boolean, { id }: SidePage)}<Shelf {reference} folder={id} />{/snippet}
 
-{#snippet backdrop()}{#if !reference.at && titles.some(({ id }) => id === reference.background)}<Pictures all={titles.map(({ id, wide }) => ({ id, art: wide }))} shown={reference.background} /><Shade />{/if}{/snippet}
 {#snippet content()}
   <Swap id={reference.at?.id ?? 'all'} what={reference.at ?? 'all'}>{#snippet children(at)}
-    <Page aside={reference.open}>
-      {#if at === 'all'}
+    {#if at === 'all'}
+      {#snippet hero()}<Hero titles={[{ id: 'coastal', name: 'Coastal', art: sun.wide, story: about }]} covered={finding.open}>{#snippet actions()}<Button material="clear" icon="search" label="Find a piece" onclick={finding.show} /><Button material="none" icon="layers" label="Browse" onclick={() => { reference.panel = undefined; reference.open = true; }} />{/snippet}</Hero>{/snippet}
+      <Page {hero} aside={reference.open}>
         <Lazy bind:this={all} label="Everything in the kit" gap="section" items={shown} key={({ id }) => id} kind={({ folder }) => folder} onlaid={laid}>{#snippet children(entry)}
           <Section title={entry.name} href="#{entry.id}" list="whole">{#if entry.values}<Values values={entry.values} />{:else}<Stack gap="section"><Looks {entry} /></Stack>{/if}</Section>
         {/snippet}</Lazy>
-      {:else}<Piece {reference} entry={at} away={small && reference.open} />{/if}
-    </Page>
+      </Page>
+    {:else}<Piece {reference} entry={at} {small} />{/if}
   {/snippet}</Swap>
 {/snippet}
-{#snippet bar()}<Bar leave={room} shown={!!reference.at && !(small && reference.open)}>{#snippet start()}<Button icon="left" label="Side by side" href="#all" />{/snippet}</Bar>{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={reference.open && small} />{/snippet}
+{#snippet bar()}
+  <Bar leave={alone ? 0 : room} shown={!(small && reference.open)}>{#snippet start()}
+    <Search open={finding.open} label="Find a piece" about="Pages of the reference" name={reference.at?.name ?? 'Coastal'} line={reference.at?.folder ?? 'Everything'} query={finding.query} hint="Search" path={finding.folder ? [{ id: finding.folder, name: finding.folder }] : []}
+      list={finding.list} view={`${finding.query ? 'found' : 'open'} ${finding.folder ?? ''}`} active={finding.current?.id} before={reference.at && 'everything'} onreturn={() => { location.hash = 'all'; }} bind:input={finding.input} bind:element={finding.element}
+      onopen={finding.show} onclose={finding.hide} ontype={finding.type} onback={finding.back} onkeydown={finding.keydown}>
+      {#snippet children(list, now)}<Tiles tiles={list} {now} lit={finding.cursor} empty="Nothing called that" onpick={finding.pick} onpoint={(at) => (finding.cursor = at)} />{/snippet}
+    </Search>
+  {/snippet}</Bar>
+{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={reference.open} />{/snippet}
 {#snippet hub()}
-  <Side label="Reference" open={reference.open} page={pages[reference.panel]} preview={small && reference.at?.knobs ? preview : undefined}>
-    {#snippet foot()}<Segmented arrows label="Panel" bind:value={() => reference.panel, (panel) => (reference.panel = panel as Panel)} options={[{ value: 'browse', label: 'Browse' }, { value: 'options', label: 'Options', disabled: !reference.at || !settable(reference.at) }, { value: 'canvas', label: 'Canvas' }]} />{/snippet}
-    <Browse {reference} onall={() => { if (small) reference.open = false; }} />
+  <Side label="Reference" open={reference.open} onclose={small ? () => (reference.open = false) : undefined} {page} {deeper} back={reference.folder || reference.panel === 'options' ? reference.out : undefined} preview={reference.panel === 'options' && !reference.folder ? reference.beside?.preview : undefined}>
+    <Folders {reference} />
   </Side>
 {/snippet}
+{#snippet beside(connected: boolean | number)}<Button bare icon="image" label="Canvas" {connected} pressed={reference.panel === 'canvas'} onclick={reference.canvas} />{/snippet}
 {#snippet pill()}
-  <Pill label="Reference" pressed={reference.open} onclick={() => (reference.open = !reference.open)} bind:width={room} beside={small ? beside : undefined}>
-    <Stack across gap="nest"><Text>{reference.at?.name ?? 'Side by side'}</Text><Swap fit what={reference.open ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap></Stack>
+  <Pill label={reference.open ? 'Close' : reference.beside ? 'Options' : 'Browse'} shown={!alone} upright={reference.open} pressed={reference.open} onclick={reference.flip} bind:width={room} {beside}>
+    <Swap fit id={String(reference.open)} what={{ open: reference.open, options: !!reference.beside }}>{#snippet children({ open, options })}{#if open}<Icon name="close" />{:else}<Stack across gap="nest"><Icon name={options ? 'sliders' : 'layers'} /><Text>{options ? 'Options' : 'Browse'}</Text></Stack>{/if}{/snippet}</Swap>
   </Pill>
 {/snippet}
 
-<Frame highlight={reference.highlight || undefined} {backdrop} {content} {bar} {blur} {hub} {pill} />
+<Frame highlight={reference.highlight || undefined} {content} {bar} {blur} {hub} {pill} />
 {#if reference.spaces}<Spaces />{/if}
 {#if reference.rate}<FrameRate />{/if}

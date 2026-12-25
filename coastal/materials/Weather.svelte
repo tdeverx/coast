@@ -30,7 +30,7 @@
     if (!card || !frame) return;
     const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(`--${name}`));
     const paint = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3).map((part) => Number(part) / 255) as [number, number, number];
-    const ink = paint(style.color), ground = paint(style.backgroundColor);
+    const ink = paint(style.color), ground = paint(getComputedStyle(probe).backgroundColor);
     const weather = new Weather({ line: size('size-line'), tight: size('space-tight'), nest: size('space-nest'), gap: size('space-gap') });
     const ledges = watchLedges(frame, node, weather), marks = new Marks();
     $effect(() => { weather.kind = kind; weather.strength = strength / 100; });
@@ -65,7 +65,8 @@
 {#if made && !still.current}<div class="weather" data-lg-ignore aria-hidden="true" {@attach run}><canvas></canvas><span class="probe"></span></div>{/if}
 
 <style>
-  .weather { position: absolute; inset: 0; overflow: clip; pointer-events: none; visibility: hidden; color: var(--ink); background: var(--canvas); }
+  .weather { position: absolute; inset: 0; overflow: clip; pointer-events: none; visibility: hidden; color: var(--ink); }
   canvas { display: block; width: 100%; height: 100%; visibility: visible; }
-  .probe { position: absolute; }
+  /* It has no height, so its colour is only there to be read. On what fills the screen Safari on a phone paints it, hidden or not. */
+  .probe { position: absolute; background: var(--canvas); }
 </style>

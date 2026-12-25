@@ -569,8 +569,10 @@ function bring(link: Link, view: HTMLElement, to: () => HTMLElement | undefined)
     const node = to();
     if (!node) return false;
     const box = node.getBoundingClientRect(), all = view.getBoundingClientRect(), most = { x: view.scrollWidth - view.clientWidth, y: view.scrollHeight - view.clientHeight };
+    // What lies over an end of it does not count as room.
+    const css = getComputedStyle(view), pad = (side: string) => parseFloat(css.getPropertyValue(`scroll-padding-${side}`)) || 0, left = pad('left'), right = pad('right');
     const there = (now: number, start: number, size: number, first: number, room: number, end: number) => Math.max(0, Math.min(end, now + start + size / 2 - first - room / 2));
-    const x = there(view.scrollLeft, box.left, box.width, all.left, all.width, most.x), y = there(view.scrollTop, box.top, box.height, all.top, all.height, most.y);
+    const x = there(view.scrollLeft, box.left, box.width, all.left + left, all.width - left - right, most.x), y = there(view.scrollTop, box.top, box.height, all.top, all.height, most.y);
     view.scrollTo({ left: from.x + (x - from.x) * share, top: from.y + (y - from.y) * share, behavior: 'instant' });
     link.moved([view]);
     return true;

@@ -11,7 +11,7 @@
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, steps, lit, at, low = false, onadd, children }: {
+  let { label, steps, lit, at, within = false, aside = false, onadd, children }: {
     /** For a screen reader. */
     label: string;
     /** From the top down. After one with `ways` nothing follows, what comes next stands in those. */
@@ -20,14 +20,16 @@
     lit?: ReadonlySet<string>;
     /** What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes to the middle of the sheet. */
     at?: string | FlowPlace;
-    /** Half as high as the screen, in a frame, and it scrolls up and down too. For above the options in a side. */
-    low?: boolean;
+    /** It is as high as what it stands in, and scrolls up and down too. For above the options in a side. */
+    within?: boolean;
+    /** A side stands over the end of it, like in a `Studio` with `fill`. It goes on under that, and what is looked at stands clear of it. Not on a screen too small for both. */
+    aside?: boolean;
     /** Something is to come in at a place. Every line then gets a plus for it. */
     onadd?: (place: FlowPlace) => void;
     /** Draws a step, one panel wide. */
     children: Snippet<[step: T]>;
   } = $props();
-  const { arrive, bring } = useMotion();
+  const { arrive, bring, share } = useMotion();
   let there = false;
   $effect(() => { there = true; });
   /** The first step stands in the middle, and what is looked at stays put when the sheet gets wider. */
@@ -79,17 +81,18 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-<div class="view" class:low data-corner={low || undefined} role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle}><div class="sheet" role="list">{@render column(steps)}</div></div>
+<div class="view" class:within role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach share('--beside', () => aside, 'push')}><div class="sheet" role="list">{@render column(steps)}</div></div>
 
 <style>
   /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
-  .view { margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
-  .low { --corner: var(--radius); --side: var(--size-panel); box-sizing: border-box; height: calc((100svh - 2 * var(--reach-blur) - 2 * var(--space-section)) / 2); margin: 0; background: var(--fill-quiet); overflow-y: auto; overscroll-behavior: contain; }
+  .view { --beside: 0; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .within { height: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .within > .sheet { min-height: 100%; }
   /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
-  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding: var(--space-gap) var(--space-edge); overflow: clip; }
+  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding: var(--space-gap) var(--end) var(--space-gap) var(--space-edge); overflow: clip; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
   .step { width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
-  .low .step { width: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
+  .within .step { width: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
   .join { display: flex; flex-direction: column; align-items: center; }
   .name { padding-block: var(--space-tight); }
   .line, .turn { --wire: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }

@@ -146,8 +146,8 @@
   .words { min-width: 0; }
   .words.long { padding-block: var(--space-nest); overflow-wrap: anywhere; }
   .heading { padding-block: var(--space-nest) var(--space-tight); }
-  /* Up to half a panel it is there whole, and the name gives way. */
-  .value { flex: none; }
+  /* Up to half a panel it is there whole, and so is the sign after it. The name gives way. */
+  .value, .cell > :global(.swap) { flex: none; }
   .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
   /* What someone fills in gets the room, the label only what it needs. */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }

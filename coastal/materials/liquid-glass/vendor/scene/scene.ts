@@ -921,6 +921,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
             body: record.options.body,
             // 0 until ranked (a surface added since the last frame): not known.
             rank: record.rank || undefined,
+            clear: !record.options.body && shapesOf(record).length === 0,
           }
         : null;
     },

@@ -1,7 +1,7 @@
 <!-- Everything of your own, by where you are in it. It stands in the sidebar, but it knows nothing of that: it is only lines, one group under the other. -->
 <script lang="ts">
   import { Cell, Cells, Stack } from '../../../coastal';
-  import { kinds, type Kind } from '../../card/badges';
+  import { kinds, signs, type Kind } from '../../card/badges';
   import Where from '../../card/Where.svelte';
   import Jellyfin from '../Jellyfin.svelte';
   import { asker } from '../ask.svelte';
@@ -22,7 +22,6 @@
     mine: Mine; running: Running; settings: Settings; managed: boolean;
     onopen: (path: string[]) => void; onback: () => void;
   } = $props();
-  const signs = { film: 'film', series: 'party', episode: 'play', album: 'headphones' } as const;
   const tab = $derived(yours.find(({ id }) => id === path[0])!), in1 = $derived(path[1]);
   const into = (id: string) => onopen([...path, id]);
   const who = $derived(path[0] === 'account' ? running.people.one(in1) : undefined), service = $derived(path[0] === 'services' ? logins.find(({ id }) => id === in1) : undefined);
