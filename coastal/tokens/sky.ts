@@ -19,6 +19,9 @@ export type Weather = {
 const base = { across: 0.42, stars: 0, cloud: 0.3, fog: 0, lamp: 0, pace: 0.5 };
 const night = { ...base, sun: -0.34, top: { violet: 15 }, mid: { violet: 30 }, low: { danger: 10, violet: 45 }, light: { ink: 15, danger: 25, violet: 60 }, stars: 1, cloud: 0.12, lamp: 1, pace: 0.75 };
 
+/** Where the sun is across a small one: just past the right side. The dark behind the words reaches all through one that small, and a sun in it would be a dull disc. */
+export const aside = 1.05;
+
 export const skies = {
   /** It is on its way. */
   dawn: { ...base, sun: 0.1, top: { accent: 10, violet: 35 }, mid: { ink: 10, danger: 50, violet: 20 }, low: { ink: 25, warning: 25, danger: 50 }, light: { ink: 60, warning: 40 }, cloud: 0.45 },
