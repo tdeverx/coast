@@ -37,11 +37,13 @@ export function seasonsOf(server: RequestDestination | undefined, sharp: boolean
 export function stateOf(server: RequestDestination | undefined, sharp: boolean, series: boolean, picked: readonly number[]) {
   const variant = server?.variants[qualityOf(sharp)], left = variant?.quotaRemaining;
   const open = new Set(seasonsOf(server, sharp).filter((one) => one.open).map(({ number }) => number));
-  const over = series && left !== undefined && left > 0 && picked.length > left;
+  const waits = !!variant?.queues, short = left !== undefined && (left === 0 || (series && picked.length > left));
+  const over = !waits && series && left !== undefined && left > 0 && picked.length > left;
   const ready = !!variant?.requestable && (!series || (picked.length > 0 && picked.every((season) => open.has(season)) && !over));
-  const says = left === 0 ? 'No requests left for now.'
+  const says = waits && short && variant?.requestable ? 'No requests left for now. This one waits its turn.'
+    : left === 0 ? 'No requests left for now.'
     : over ? `Choose up to ${left} ${left === 1 ? 'season' : 'seasons'}. That is what you have left.`
     : !variant?.requestable ? `${requestQualityStatus(server ? [server] : [], qualityOf(sharp)) || 'Unavailable'}. Nothing is left to ask for in this quality here.`
     : left !== undefined ? `${left} ${left === 1 ? 'request' : 'requests'} left.` : undefined;
-  return { ready, wrong: left === 0 || over || !variant?.requestable, says };
+  return { ready, wrong: (left === 0 && !waits) || over || !variant?.requestable, says };
 }

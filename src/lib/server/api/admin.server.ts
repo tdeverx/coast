@@ -14,6 +14,25 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       const people = await import('#lib/server/auth/people.server.js');
       result = method === 'POST' ? await people.askAccess(user, body) : method === 'GET' ? await people.ownAsks(user) : undefined;
       if (result === undefined) throw new AppError(404, 'Action not found.');
+ } else if (path[0] === 'automations' && path.length <= 3) {
+      const view = await import('#lib/server/automations/view.server.js'), [, at, id] = path;
+      if (at === 'standing' && path.length === 2 && method === 'GET') result = await view.ownStanding(user);
+      else if (at === 'asks' && path.length === 3 && method === 'POST') result = await view.answerAsk(user, id, body);
+      else throw new AppError(404, 'Action not found.');
+ } else if (path[0] === 'admin' && path[1] === 'automations') {
+      requireAdmin(user);
+      const view = await import('#lib/server/automations/view.server.js'), store = await import('#lib/server/automations/store.server.js'), [, , id, more] = path;
+      if (path.length === 2 && method === 'GET') result = await view.automationsView(user);
+      else if (path.length === 2 && method === 'POST') result = await store.makeAutomation(user, body);
+      else if (path.length === 3 && id === 'pause' && method === 'POST') result = await store.pauseAutomations(user, body);
+      else if (path.length === 4 && id === 'held' && method === 'POST') result = await view.settleHeld(user, more, body);
+      else if (path.length === 4 && id === 'standing' && method === 'POST') result = await view.setStanding(user, more, body);
+      else if (path.length === 3 && method === 'POST') result = await store.saveAutomation(user, id, body);
+      else if (path.length === 3 && method === 'DELETE') result = await store.dropAutomation(user, id);
+      else if (path.length === 4 && more === 'runs' && method === 'GET') result = await view.automationRuns(user, id);
+      else if (path.length === 4 && more === 'reset' && method === 'POST') result = await store.resetAutomation(user, id);
+      else if (path.length === 4 && more === 'run' && method === 'POST') result = await view.runNow(user, id);
+      else throw new AppError(404, 'Action not found.');
  } else if (path[0] === 'admin' && ['people', 'groups', 'areas', 'owner', 'asks'].includes(path[1])) {
       requireAdmin(user);
       const people = await import('#lib/server/auth/people.server.js'), [, at, id, more, last] = path;

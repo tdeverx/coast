@@ -183,8 +183,17 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'membership-expiry': return told({ icon: 'key', title: 'Your access ends soon', line: 'Ask whoever runs Coast to renew it' });
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
+    // What an automation says. A question of one keeps its answers until it is answered.
+    case 'automation': return told(plain(entry, 'sparkle'));
+    case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
+    case 'automation-still': return told(plain(entry, 'eye'), { answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
+    case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });
     default: return told(plain(entry));
   }
+}
+/** The answers to a question an automation asked. */
+function asks(entry: NotificationEntry, ways: [text: string, way: string, then: string][]): Answer[] | undefined {
+  return entry.subjectId ? ways.map(([text, way, then], at) => ({ text, tone: at ? undefined : 'success', does: { send: `automations/asks/${entry.subjectId}`, body: { way } }, then: { icon: 'check', tone: 'success', title: then } })) : undefined;
 }
 
 /** Someone who wants to be friends. The server keeps those with friends, not with the rest. */

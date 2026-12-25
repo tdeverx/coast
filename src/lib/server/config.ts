@@ -51,6 +51,8 @@ export const configSchema = v.object({
   adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
   /** Whether admins may make a member an admin as well. */
   adminsMakeAdmins: v.optional(v.boolean(), false),
+  /** Who paused every automation. An admin's pause leaves the locked ones going. */
+  automationsPaused: v.optional(v.picklist(['', 'owner', 'admin']), ''),
 });
 export type CoastConfig = v.InferOutput<typeof configSchema>;
 export const defaultConfig: CoastConfig = {
@@ -89,6 +91,7 @@ export const defaultConfig: CoastConfig = {
   enableRequests: true,
   adminAreas: openAreas,
   adminsMakeAdmins: false,
+  automationsPaused: '',
 };
 
 type ConfigDatabase = ReturnType<typeof getSql> | Pick<Database, 'execute'>;

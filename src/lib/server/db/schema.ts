@@ -1938,3 +1938,60 @@ export const accessAsks = pgTable('access_asks', {
   index('access_asks_open_idx').on(t.createdAt).where(sql`${t.settledAt} is null`),
   uniqueIndex('access_asks_one_open_idx').on(t.userId, t.right).where(sql`${t.settledAt} is null`),
 ]);
+/** An automation as it was set. One that came with Coast has a row only once something about it was changed. */
+export const automations = pgTable('automations', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  about: text('about'),
+  on: boolean('on').notNull().default(false),
+  how: text('how').$type<'try' | 'ask' | 'does'>().notNull().default('try'),
+  locked: boolean('locked').notNull().default(false),
+  steps: jsonb('steps').$type<unknown[]>().notNull(),
+  skips: jsonb('skips').$type<{ people: string[]; titles: string[] }>().notNull().default({ people: [], titles: [] }),
+  madeBy: uuid('made_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+/** One time an automation did something, would have, waits, or failed. The key keeps the same thing from starting twice. */
+export const automationRuns = pgTable('automation_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  automationId: text('automation_id').notNull(),
+  key: text('key').notNull().unique(),
+  state: text('state').$type<'going' | 'waiting' | 'asking' | 'done' | 'would' | 'failed'>().notNull().default('going'),
+  about: jsonb('about').$type<Record<string, unknown>>().notNull().default({}),
+  atStep: text('at_step'),
+  wakeAt: timestamp('wake_at', { withTimezone: true }),
+  title: text('title').notNull().default(''),
+  line: text('line').notNull().default(''),
+  ways: text('ways').array().notNull().default([]),
+  error: text('error'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  index('automation_runs_of_idx').on(t.automationId, t.createdAt.desc()),
+  index('automation_runs_wake_idx').on(t.wakeAt).where(sql`${t.state} in ('waiting','asking')`),
+]);
+/** A request Coast holds back before Seerr gets it. The request itself stays pending and is never removed by this. */
+export const requestHolds = pgTable('request_holds', {
+  requestId: uuid('request_id').primaryKey().references(() => mediaRequests.id, { onDelete: 'cascade' }),
+  automationId: text('automation_id').notNull(),
+  why: text('why').$type<'quota' | 'watch' | 'wait' | 'ask'>().notNull(),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  retryAt: timestamp('retry_at', { withTimezone: true }).notNull().defaultNow(),
+  turn: timestamp('turn', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+  releasedAt: timestamp('released_at', { withTimezone: true }),
+}, t => [
+  index('request_holds_waiting_idx').on(t.retryAt).where(sql`${t.releasedAt} is null`),
+]);
+/** How someone stands with what they ask for: worked out once a day, or set by hand. */
+export const accountStanding = pgTable('account_standing', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  level: text('level').$type<'good' | 'reduced' | 'low'>().notNull().default('good'),
+  worked: text('worked').$type<'good' | 'reduced' | 'low'>(),
+  watched: real('watched').notNull().default(0),
+  of: integer('of').notNull().default(0),
+  byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
+  workedAt: timestamp('worked_at', { withTimezone: true }),
+});

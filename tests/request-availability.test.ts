@@ -31,7 +31,9 @@ function fixture(kind:'movie'|'show',details:unknown,permissions=SeerrPermission
   requestIdentity:async()=>({id:1,kind,season:null}),
   getFeatureConfig:async()=>featureConfig,getSeerr:async()=>({adapter,account:{id:7,permissions},connection,linkedJellyfinUserId:'linked-user'}),
   ProviderActionError,instanceFetchConfig:async()=>{throw Error('Unexpected cache fallback');},getInstance:async()=>instance,
-  uuid:v.pipe(v.string(),v.uuid()),requireFeature:async()=>featureConfig,requireFeatureInTransaction:async()=>{},connectionFor:async()=>({connection}),trackInTransaction:async()=>{},context:{getStore:()=>undefined},correlationId:()=>uuid};
+  uuid:v.pipe(v.string(),v.uuid()),requireFeature:async()=>featureConfig,requireFeatureInTransaction:async()=>{},connectionFor:async()=>({connection}),trackInTransaction:async()=>{},context:{getStore:()=>undefined},correlationId:()=>uuid,
+  // No automation holds requests here, so they go as they always did.
+  automationEngine:async()=>({gated:async()=>false,requested:async()=>{},refused:async()=>false})};
  const requestOptions=load(optionsSource,'requestOptions',deps);
  const requestMedia=load(commandSource,'requestMedia',{...deps,requestOptions});
  return{requestOptions:()=>requestOptions(uuid,uuid),requestMedia:(is4k=false,seasons:number[]=[])=>requestMedia(uuid,{mediaId:uuid,instanceId:uuid,is4k,seasons}),counters};

@@ -1,0 +1,490 @@
+// What runs an automation. Something sets it off (a request, a time, someone watching), and from there its steps are walked one by
+// one: a check takes one of its ways, a wait or a question puts the run down until it is time or someone answered, and what it does
+// is done through what Coast already has (the queue for Seerr and for tasks, notes, exceptions). A run is kept in the database under
+// a key of its own, so the same thing never starts twice, also not after a restart, and everything it does can be done again
+// without doing it twice. It only writes down what it would do while it is in "Try out". A step that fails ends its run with the
+// reason, and nothing else waits for it.
+import { blockOf } from '#lib/automations/blocks.js';
+import { hooked, runs as canRun } from '#lib/automations/hooked.js';
+import type { Automation } from '#lib/automations/ready.js';
+import { share, type Watching } from '#lib/automations/share.js';
+import { find, type Step } from '#lib/automations/steps.js';
+import { classifyFailure, logDiagnostic } from '../diagnostics';
+import { getSql } from '../db';
+import { notifyMany, type NotificationInput } from '../notifications';
+import { AppError } from '../security/errors';
+import type { SessionUser } from '../auth';
+import { automations, paused } from './store.server';
+import { runTask, watching } from './tasks.server';
+
+type Sql = ReturnType<typeof getSql>;
+export type About = {
+  person?: string; title?: string; request?: string; session?: string; ask?: string;
+  /** What failed, or what was asked for, in words. */
+  what?: string;
+  /** Quota left in Seerr when the request came in, and how much of it the request takes. Unknown later on. */
+  quota?: number | null; units?: number;
+  /** When a wait or a question began, by step. */
+  since?: Record<string, string>;
+  /** What was answered, by step. */
+  answered?: Record<string, string>;
+  /** An admin said yes to it going ahead, for one that asks each time. */
+  cleared?: boolean;
+  reminded?: boolean;
+};
+export type Run = { id?: string; automationId: string; key: string; state: 'going' | 'waiting' | 'asking' | 'done' | 'would' | 'failed'; about: About; atStep: string | null; wakeAt: Date | null; title: string; line: string; ways: string[]; error?: string | null };
+type Level = 'good' | 'reduced' | 'low';
+const levels: Level[] = ['low', 'reduced', 'good'], levelWord = { good: 'Good', reduced: 'Reduced', low: 'Low' };
+const minute = 60_000, hour = 60 * minute, day = 24 * hour;
+
+/** What a walk has at hand. */
+type Walk = { db: Sql; now: Date; auto: Automation; run: Run; tries: boolean; said: string[]; names: Map<string, string>; owner?: SessionUser };
+type Out = void | { way: string } | { wait: Date; held?: string } | { ask: Date } | { end: string };
+
+const nameOf = async (c: Walk, id: string | undefined, table: 'users' | 'media') => {
+  if (!id) return table === 'users' ? 'someone' : 'a title';
+  if (!c.names.has(id)) {
+    const [row] = table === 'users' ? await c.db<{ name: string }[]>`select coalesce(nullif(settings#>>'{profile,displayName}', ''), username) as name from users where id = ${id}`
+      : await c.db<{ name: string }[]>`select title as name from media where id = ${id}`;
+    c.names.set(id, row?.name ?? (table === 'users' ? 'someone' : 'a title'));
+  }
+  return c.names.get(id)!;
+};
+const who = (c: Walk) => nameOf(c, c.run.about.person, 'users'), what = (c: Walk) => nameOf(c, c.run.about.title, 'media');
+/** Whoever acts where a person has to: the owner. */
+async function ownerOf(c: Pick<Walk, 'db' | 'owner'>): Promise<SessionUser> {
+  if (c.owner) return c.owner;
+  const [row] = await c.db<{ id: string; username: string; email: string | null; settings: SessionUser['settings'] }[]>`select id, username, email, settings from users where owner limit 1`;
+  if (!row) throw new AppError(409, 'This server has no owner yet.');
+  return (c.owner = { ...row, role: 'admin', owner: true });
+}
+const since = (c: Walk, step: Step) => new Date((c.run.about.since ??= {})[step.id] ??= c.now.toISOString());
+/** Requests of theirs that are ready and that they have not begun. */
+const unstarted = async (db: Sql, person: string) => Number((await db`select count(*)::int as many from media_requests r
+  where r.user_id = ${person} and r.state = 'available' and not exists (select 1 from tracking_state t where t.user_id = r.user_id and t.media_id = r.media_id
+    and (t.watched or t.position_seconds > 0 or t.completed_episodes > 0 or t.play_count > 0))`)[0]?.many ?? 0);
+export const standingOf = async (db: Sql, person: string): Promise<Level> => (await db<{ level: Level }[]>`select coalesce(by_hand, level) as level from account_standing where user_id = ${person}`)[0]?.level ?? 'good';
+/** How much they watched of what they asked for: the last so many requests that have been ready for long enough, where one episode counts as it is set. */
+export async function habitOf(db: Sql, person: string, last: number, days: number, one: number) {
+  const rows = await db<{ kind: string; watched: boolean | null; position: number | null; episodes: number | null }[]>`
+    select m.kind, t.watched, t.position_seconds as position, t.completed_episodes as episodes from media_requests r join media m on m.id = r.media_id
+    left join tracking_state t on t.user_id = r.user_id and t.media_id = r.media_id
+    where r.user_id = ${person} and r.state = 'available' and r.ready_at <= now() - make_interval(days => ${days}) order by r.ready_at desc limit ${last}`;
+  const watched = rows.reduce((sum, row) => sum + (row.kind === 'show' ? ((row.episodes ?? 0) >= 2 || row.watched ? 1 : row.episodes === 1 ? one : 0) : row.watched || (row.position ?? 0) > 0 ? 1 : 0), 0);
+  return { watched, of: rows.length };
+}
+/** A note to people, kept under the run and the step so that sending it again changes nothing. */
+async function tell(c: Walk, step: Step, to: string[], kind: string, title: string, body?: string, persistent = false) {
+  const { about } = c.run, base = { kind, title, body, level: persistent ? 'persistent' as const : undefined };
+  const notes: NotificationInput[] = to.map((userId) => ({ ...base, userId, sourceKey: `automation:${c.run.id}:${step.id}`,
+    data: { actorId: about.person ?? userId, subjectId: c.run.id!, destination: about.title ? `/media/${about.title}` : '/for-you', ...(about.title ? { workId: about.title } : {}) } }));
+  await notifyMany(notes, c.db);
+}
+const admins = async (db: Sql) => (await db<{ id: string }[]>`select id from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`).map(({ id }) => id);
+const clock = (at: string, from: Date) => { const [h, m] = at.split(':').map(Number), next = new Date(from); next.setHours(h, m, 0, 0); if (next <= from) next.setDate(next.getDate() + 1); return next; };
+
+/** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
+const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>> = {
+  // Checks
+  quota: async (c, step) => {
+    const { quota, units = 1 } = c.run.about;
+    return { way: quota === undefined || quota === null || quota >= Math.max(units, +step.set.least) ? 'yes' : 'no' };
+  },
+  started: async (c, step) => ({ way: (await unstarted(c.db, c.run.about.person!)) <= +step.set.open ? 'yes' : 'no' }),
+  habit: async (c, step) => {
+    const { watched, of } = await habitOf(c.db, c.run.about.person!, +step.set.last, +step.set.days, { watched: 1, half: 0.5, 'not-watched': 0 }[`${step.set.one}`] ?? 0.5);
+    const part = of ? watched / of : 1, way = part >= 0.7 ? 'most' : part >= 0.4 ? 'some' : 'few';
+    await c.db`insert into account_standing(user_id, worked, watched, "of", worked_at) values(${c.run.about.person!}, ${{ most: 'good', some: 'reduced', few: 'low' }[way]}, ${watched}, ${of}, now())
+      on conflict (user_id) do update set worked = excluded.worked, watched = excluded.watched, "of" = excluded."of", worked_at = now()`;
+    return { way };
+  },
+  standing: async (c, step) => ({ way: levels.indexOf(await standingOf(c.db, c.run.about.person!)) >= levels.indexOf(step.set.level as Level) ? 'yes' : 'no' }),
+  title: async (c, step) => {
+    const [row] = await c.db<{ kind: string; minutes: number | null }[]>`select kind, runtime_minutes as minutes from media where id = ${c.run.about.title!}`;
+    const kinds = step.set.kinds as string[], kind = row?.kind === 'movie' ? 'films' : 'series';
+    return { way: row && (!kinds.length || kinds.includes(kind)) && (row.minutes ?? 0) <= +step.set.long ? 'yes' : 'no' };
+  },
+  hours: async (c, step) => {
+    const at = c.now.getHours() * 60 + c.now.getMinutes(), [from, to] = [step.set.from, step.set.to].map((one) => { const [h, m] = `${one}`.split(':').map(Number); return h * 60 + m; });
+    return { way: (from <= to ? at >= from && at < to : at >= from || at < to) ? 'yes' : 'no' };
+  },
+  streams: async (c, step) => ({ way: (await watching(c.db)) <= +step.set.streams ? 'yes' : 'no' }),
+
+  // Waits
+  wait: async (c, step) => { const until = new Date(since(c, step).getTime() + +step.set.for * hour); return until > c.now ? { wait: until, held: 'wait' } : undefined; },
+  until: async (c, step, again) => { const until = clock(`${step.set.at}`, since(c, step)); return !again || until > c.now ? { wait: until, held: 'wait' } : undefined; },
+  'until-quiet': async (c, step) => (c.now.getTime() - since(c, step).getTime() < +step.set.latest * hour && (await watching(c.db)) > +step.set.streams ? { wait: new Date(c.now.getTime() + minute) } : undefined),
+  'until-watched': async (c, step) => {
+    const before = find(c.auto.steps, step.id)!.before.findLast(({ block }) => block === 'started'), open = before ? +before.set.open : 0;
+    return (await unstarted(c.db, c.run.about.person!)) > open ? (since(c, step), { wait: new Date(c.now.getTime() + 10 * minute), held: 'watch' }) : undefined;
+  },
+  // Coast can't see their quota from here. So the first time it waits a little, and after that it lets the request go to Seerr,
+  // whose "no" puts the run down here again. Requests of one person go in their turn.
+  'until-quota': async (c, step, again) => {
+    const { request, person } = c.run.about;
+    if (!again) return since(c, step), { wait: new Date(c.now.getTime() + 30 * minute), held: 'quota' };
+    const [ahead] = await c.db`select 1 from request_holds h join media_requests r on r.id = h.request_id where r.user_id = ${person!} and h.released_at is null and h.why = 'quota'
+      and h.request_id <> ${request!} and (h.turn, h.request_id) < (select turn, request_id from request_holds where request_id = ${request!}) limit 1`;
+    return ahead ? { wait: new Date(c.now.getTime() + 10 * minute), held: 'quota' } : undefined;
+  },
+
+  // Questions
+  keep: async (c, step, again) => {
+    const { person, title } = c.run.about, asked = since(c, step), ends = new Date(asked.getTime() + +step.set.days * day), name = await what(c);
+    if (!again) await tell(c, step, [person!], 'automation-keep', `Still want to watch ${name}?`, `Nobody has watched it yet. Say so or start it within ${step.set.days} days and it stays.`, true);
+    const [seen] = await c.db`select 1 from tracking_state where user_id = ${person!} and media_id = ${title!} and last_watched_at > ${asked}`;
+    if (seen && step.set.watched === 'keep-it') return { way: 'keep-it' };
+    if (c.now >= ends) return { way: 'no-answer' };
+    const last = new Date(ends.getTime() - +step.set.last * day);
+    if (c.now >= last && !c.run.about.reminded) {
+      c.run.about.reminded = true;
+      await tell(c, { ...step, id: `${step.id}.last` }, [person!], 'automation-keep', `Still want to watch ${name}?`, `${step.set.last} days are left to say so.`, true);
+    }
+    return { ask: c.now < last ? last : ends };
+  },
+  admin: async (c, step, again) => {
+    const ends = new Date(since(c, step).getTime() + +step.set.days * day);
+    if (!again) await tell(c, step, await admins(c.db), 'automation-admin', `${c.auto.name}: ${await subject(c)}`, 'Approve or decline it in Automations.', true);
+    return c.now >= ends ? { way: 'no-answer' } : { ask: ends };
+  },
+  still: async (c, step, again) => {
+    const ends = new Date(since(c, step).getTime() + +step.set.for * minute), { session, person } = c.run.about;
+    const [live] = session ? await c.db`select 1 from playback_sessions where id = ${session} and state = 'active' and updated_at > now() - interval '2 minutes'` : [];
+    if (!live) return { end: 'They had stopped watching already' };
+    if (!again) await tell(c, step, [person!], 'automation-still', 'Still watching?', undefined, true);
+    return c.now >= ends ? { way: 'no-answer' } : { ask: ends };
+  },
+
+  // What it does
+  approve: async (c) => { await release(c.db, c.run.about.request!, c.auto.id); c.said.push(`Sent to Seerr for ${await who(c)}`); },
+  decline: async (c, step) => {
+    const { request, person } = c.run.about, name = await what(c);
+    await c.db.begin(async (tx) => {
+      await tx`update media_requests set state = 'declined', updated_at = now() where id = ${request!} and external_id is null and state = 'pending'`;
+      await tx`update request_holds set released_at = now() where request_id = ${request!} and released_at is null`;
+    });
+    await tell(c, step, [person!], 'automation', `${name} was declined`, 'Whoever runs Coast said no to this request.');
+    c.said.push(`Declined for ${await who(c)}`);
+  },
+  note: async (c, step) => {
+    const to = step.set.who === 'admins' ? await admins(c.db) : step.set.who === 'me' ? [(await ownerOf(c)).id] : c.run.about.person ? [c.run.about.person] : [];
+    const said = `${step.set.words}`.trim(), { title, what: about } = c.run.about;
+    await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title ? await what(c) : said && about ? about : undefined);
+    c.said.push(step.set.who === 'admins' ? 'Told the admins' : step.set.who === 'me' ? 'Told the owner' : `Told ${await who(c)}`);
+  },
+  set: async (c, step) => {
+    const person = c.run.about.person!, now = await standingOf(c.db, person);
+    const to = step.set.level === 'down' ? levels[Math.max(0, levels.indexOf(now) - 1)] : (step.set.level as Level);
+    await c.db`insert into account_standing(user_id, level) values(${person}, ${to}) on conflict (user_id) do update set level = excluded.level`;
+    c.said.push(`${await who(c)} is at ${levelWord[to]}`);
+  },
+  bitrate: async (c, step) => {
+    const { settleAsk, setException } = await import('../auth/people.server'), owner = await ownerOf(c), { person, ask } = c.run.about;
+    const until = new Date(since(c, step).getTime() + +step.set.days * day).toISOString(), value = +step.set.to;
+    const [open] = ask ? await c.db`select 1 from access_asks where id = ${ask} and settled_at is null` : [];
+    if (open) await settleAsk(owner, ask!, { grant: true, value, until });
+    else await setException(owner, person!, { right: 'bitrate', value, until });
+    c.said.push(`${value} Mbps for ${await who(c)}, for ${step.set.days} days`);
+  },
+  job: async (c, step) => { const { queued } = await runTask(await ownerOf(c), `${step.set.which}`); c.said.push(queued ? 'Started the task' : 'The task was running already'); },
+  save: async (c, step) => { c.said.push(`${await who(c)} wants to keep it. Asks again in ${step.set.days} days`); },
+  'round-up': async (c, step) => {
+    const of = step.set.of as string[];
+    const [news] = await c.db<{ titles: number; requests: number }[]>`select (select count(*)::int from media where kind in ('movie', 'show') and created_at > now() - interval '7 days') as titles,
+      (select count(*)::int from media_requests where state = 'available' and ready_at > now() - interval '7 days') as requests`;
+    const parts = [of.includes('new-titles') && news.titles ? `${news.titles} new ${news.titles === 1 ? 'title' : 'titles'}` : '', of.includes('requests') && news.requests ? `${news.requests} ${news.requests === 1 ? 'request is' : 'requests are'} ready` : ''].filter(Boolean);
+    if (!parts.length) { c.said.push('Nothing new to tell'); return; }
+    const to = step.set.who === 'everyone' ? (await c.db<{ id: string }[]>`select id from users where not disabled and coalesce(membership_expires_at > now(), true) and password_hash is not null`).map(({ id }) => id) : [(await ownerOf(c)).id];
+    await tell(c, step, to, 'automation', 'This week on Coast', parts.join(', '));
+    c.said.push(`Sent to ${to.length === 1 ? 'one person' : `${to.length} people`}`);
+  },
+};
+/** What a run is about, in a few words. */
+const subject = async (c: Walk) => (c.run.about.title ? `${await what(c)}${c.run.about.person ? ` for ${await who(c)}` : ''}` : c.run.about.person ? await who(c) : c.run.about.what ?? c.auto.name);
+/** What it would have done, for "Try out" and for what Coast can't do yet. */
+async function would(c: Walk, step: Step): Promise<string> {
+  const person = await who(c), { set, block } = step, lower = (words: string) => words.replace(/^./, (first) => first.toLowerCase());
+  if (block === 'until-quota') return `Would have held it for ${person} until there is quota`;
+  if (block === 'until-watched') return `Would have held it for ${person} until they start one`;
+  if (block === 'approve') return `Would have sent it for ${person}`;
+  if (block === 'decline') return `Would have declined it for ${person}`;
+  if (block === 'set') return set.level === 'down' ? `Would have set ${person} one lower` : `Would have set ${person} to ${levelWord[set.level as Level]}`;
+  if (block === 'limit') return `Would have set ${person}’s quota to ${lower(blockOf(block).options![0].kind === 'choice' ? `${set.share}`.replaceAll('-', ' ') : '')}`;
+  if (block === 'bitrate') return `Would have given ${person} ${set.to} Mbps for ${set.days} days`;
+  if (block === 'remove') return `Would have removed ${await what(c)}`;
+  if (block === 'share') return (await shared(c, step)) ?? 'Nobody was watching';
+  if (blockOf(block).as === 'Ask') return `Would have asked ${block === 'admin' ? 'an admin' : person}`;
+  return `Would have: ${lower(blockOf(block).label)}`;
+}
+/** What sharing the bandwidth would give whoever just started, among everyone watching now. */
+async function shared(c: Walk, step: Step): Promise<string | undefined> {
+  const rows = await c.db<{ id: string; person: string; wants: number; standing: Level | null }[]>`
+    select p.id, p.user_id as person, coalesce(a.bitrate, p.max_bitrate, 20000000)::float8 / 1000000 as wants, coalesce(s.by_hand, s.level) as standing
+    from playback_sessions p left join availability a on a.provider_item_id = p.provider_item_id and a.source_id = p.source_id and a.user_id = p.user_id
+    left join account_standing s on s.user_id = p.user_id
+    where p.state = 'active' and p.updated_at > now() - interval '2 minutes' and p.media_type = 'video' order by p.created_at limit 50`;
+  const all: Watching[] = rows.map(({ id, wants, standing }) => ({ id, wants, standing: standing ?? 'good' }));
+  const gets = share(all, { cap: +step.set.cap, most: +step.set.most, least: +step.set.least, split: `${step.set.split}`, full: `${step.set.full}` });
+  const mine = rows.find(({ person }) => person === c.run.about.person) ?? rows.at(-1);
+  if (!mine) return undefined;
+  const mbps = gets.get(mine.id)!, name = await nameOf(c, mine.person, 'users');
+  return `${rows.length} watching: would have ${mbps ? `given ${name} ${mbps < 10 ? Math.round(mbps * 10) / 10 : Math.round(mbps)} Mbps` : `made ${name} wait`}`;
+}
+
+/** Lets a held request go to Seerr, once and for all that hold it. The job that sends it is the one Coast has always used. */
+export async function release(db: Sql, request: string, by: string) {
+  await db.begin(async (tx) => {
+    const [held] = await tx`update request_holds set released_at = now(), automation_id = ${by} where request_id = ${request} and released_at is null returning request_id`;
+    if (!held) return;
+    const [row] = await tx<{ userId: string; instanceId: string; state: string; sent: string | null }[]>`select user_id as "userId", instance_id as "instanceId", state, external_id as sent from media_requests where id = ${request} for update`;
+    if (!row || row.sent || row.state !== 'pending') return;
+    const [connection] = await tx<{ id: string }[]>`select id from provider_connections where user_id = ${row.userId} and instance_id = ${row.instanceId} and status = 'connected' order by created_at limit 1`;
+    if (!connection) throw new AppError(409, 'Their Seerr account is no longer connected.');
+    await tx`insert into outbox_actions(user_id, connection_id, kind, payload, created_at) values(${row.userId}, ${connection.id}, 'seerr.request', ${JSON.stringify({ requestId: request })}::jsonb, clock_timestamp())`;
+  });
+}
+
+const save = async (db: Sql, run: Run) => {
+  const [row] = await db<{ id: string }[]>`insert into automation_runs(automation_id, key, state, about, at_step, wake_at, title, line, ways, error)
+    values(${run.automationId}, ${run.key}, ${run.state}, ${JSON.stringify(run.about)}::jsonb, ${run.atStep}, ${run.wakeAt}, ${run.title.slice(0, 160)}, ${run.line.slice(0, 300)}, ${run.ways}, ${run.error ?? null})
+    on conflict (key) do update set state = excluded.state, about = excluded.about, at_step = excluded.at_step, wake_at = excluded.wake_at, title = excluded.title, line = excluded.line,
+      ways = excluded.ways, error = excluded.error, updated_at = now() returning id`;
+  run.id = row.id;
+};
+/** Why a held request waits, kept with the request so that lists of requests can say it. */
+const hold = (db: Sql, c: Walk, why: string) => (c.run.about.request && !c.tries
+  ? db`update request_holds set why = ${why}, automation_id = ${c.auto.id}, retry_at = ${c.run.wakeAt ?? c.now} where request_id = ${c.run.about.request} and released_at is null` : undefined);
+
+/** Walks from a step on. Says whether the run was put down. */
+async function walk(c: Walk, list: Step[], from = 0, again = false): Promise<boolean> {
+  for (let at = from; at < list.length; at += 1) {
+    const step = list[at], block = blockOf(step.block), resumed = again && at === from;
+    if (block.as === 'When') continue;
+    const acts = block.as === 'Then' || block.as === 'Ask' || block.as === 'Wait';
+    if (c.tries && acts) {
+      c.said.push(await would(c, step));
+      // What a wait or a question leads to can't be known without waiting or asking.
+      if (block.as !== 'Then') return false;
+      continue;
+    }
+    if (!hooked.has(step.block)) { c.said.push(`Left out: Coast can’t do “${block.label}” yet`); continue; }
+    // One that asks first puts the run down before the first thing it would do, until an admin says yes.
+    if (c.auto.how === 'ask' && acts && !c.run.about.cleared) {
+      const asked = `${step.id}?`, answer = c.run.about.answered?.[asked], ends = new Date(new Date((c.run.about.since ??= {})[asked] ??= c.now.toISOString()).getTime() + 3 * day);
+      if (answer === 'accept') c.run.about.cleared = true;
+      else if (answer || c.now >= ends) { c.said.push(answer ? 'An admin said no' : 'No admin answered'); return false; }
+      else {
+        if (!resumed) { await save(c.db, c.run); await tell(c, { ...step, id: asked }, await admins(c.db), 'automation-admin', `${c.auto.name}: ${await subject(c)}`, 'It asks first. Approve or decline it in Automations.', true); }
+        return put(c, step, 'asking', ends, 'ask');
+      }
+    }
+    const answered = block.as === 'Ask' ? c.run.about.answered?.[step.id] : undefined;
+    const out = answered ? { way: answered } : await does[step.block](c, step, resumed);
+    if (out && 'end' in out) { c.said.push(out.end); return false; }
+    if (out && 'wait' in out) return put(c, step, 'waiting', out.wait, out.held);
+    if (out && 'ask' in out) return put(c, step, 'asking', out.ask, 'ask');
+    if (out && 'way' in out) {
+      c.run.ways.push(`${step.id}/${out.way}`);
+      return walk(c, step.ways?.find(({ id }) => id === out.way)?.steps ?? []);
+    }
+  }
+  return false;
+}
+/** Puts a run down at a step, to be picked up when it is time. */
+async function put(c: Walk, step: Step, state: 'waiting' | 'asking', until: Date, held?: string): Promise<boolean> {
+  Object.assign(c.run, { state, atStep: step.id, wakeAt: until });
+  if (held) await hold(c.db, c, held);
+  return true;
+}
+/** Goes on with a run from where it stands, to its end or to where it is put down next, and keeps what came of it. */
+async function go(db: Sql, auto: Automation, run: Run, now: Date, quiet = false) {
+  const c: Walk = { db, now, auto, run, tries: auto.how === 'try', said: [], names: new Map() };
+  try {
+    if (!run.id && auto.how !== 'try') await save(db, run);
+    const at = run.atStep ? find(auto.steps, run.atStep) : undefined;
+    // A step that is no longer there, because the automation was changed, ends what waited at it.
+    const down = run.atStep && !at ? (c.said.push('It was changed while this waited'), false) : await walk(c, at ? at.list : auto.steps, at ? at.at : 0, !!at);
+    if (!down) Object.assign(run, { state: c.tries ? 'would' : 'done', atStep: null, wakeAt: null });
+    run.title ||= await subject(c);
+    run.line = c.said.filter(Boolean).slice(0, 3).join('. ') || run.line || (down ? '' : 'Nothing to do');
+    if (down && !c.said.length) run.line = run.state === 'asking' ? 'Waits for an answer' : 'Waits';
+  } catch (cause) {
+    const message = cause instanceof AppError ? cause.message : 'Something went wrong';
+    Object.assign(run, { state: 'failed', atStep: null, wakeAt: null, error: message, line: `Failed: ${message}` });
+    run.title ||= auto.name;
+    void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) });
+  }
+  // What only looks at people every day says something when it has something new to say.
+  if (!(quiet && run.state !== 'failed' && run.state !== 'waiting' && run.state !== 'asking' && await same(db, run))) await save(db, run);
+  return run;
+}
+const same = async (db: Sql, run: Run) => (await db<{ line: string }[]>`select line from automation_runs where automation_id = ${run.automationId} and about->>'person' is not distinct from ${run.about.person ?? null}
+  order by created_at desc limit 1`)[0]?.line === run.line;
+
+const kindOf = (kind: string) => (kind === 'movie' ? 'films' : 'series');
+/** Whether what set it off is something this automation is for. */
+async function meant(db: Sql, auto: Automation, about: About): Promise<boolean> {
+  const { set } = auto.steps[0], { person, title } = about;
+  if (person && auto.skips.people.includes(person)) return false;
+  if (title && auto.skips.titles.includes(title)) return false;
+  const whose = set.whose as string | undefined;
+  if (person && whose && whose !== 'everyone') {
+    const [row] = await db<{ managed: boolean; id: string }[]>`select password_hash is null as managed, id from users where id = ${person}`;
+    if (whose === 'me' ? person !== (await ownerOf({ db })).id : (whose === 'managed-profiles') !== !!row?.managed) return false;
+  }
+  const kinds = set.kinds as string[] | undefined;
+  if (title && kinds?.length) {
+    const [row] = await db<{ kind: string }[]>`select kind from media where id = ${title}`;
+    if (!row || !kinds.includes(kindOf(row.kind))) return false;
+  }
+  return true;
+}
+/** The automations something sets off, that are on and that Coast can run. */
+async function setOff(db: Sql, trigger: string) {
+  const all = (await automations(db)).filter((one) => one.on && one.steps[0]?.block === trigger && canRun(one.steps)), going: Automation[] = [];
+  for (const one of all) if (!await paused(one, db)) going.push(one);
+  return going;
+}
+/** Something happened that automations start from. Each one it means starts once for it, and goes as far as it gets right away. */
+export async function fire(trigger: string, about: About, key: string, { db = getSql(), now = new Date(), title = '', quiet = false }: { db?: Sql; now?: Date; title?: string; quiet?: boolean } = {}): Promise<Run[]> {
+  const went: Run[] = [];
+  for (const auto of await setOff(db, trigger)) {
+    if (!await meant(db, auto, about)) continue;
+    const full = `${auto.id}:${trigger}:${key}`;
+    if ((await db`select 1 from automation_runs where key = ${full}`).length) continue;
+    went.push(await go(db, auto, { automationId: auto.id, key: full, state: 'going', about: { ...about }, atStep: null, wakeAt: null, title, line: '', ways: [] }, now, quiet));
+  }
+  return went;
+}
+/** Picks up the runs whose time has come. */
+export async function wake(db: Sql = getSql(), now = new Date()) {
+  const due = await db<Required<Run>[]>`select id, automation_id as "automationId", key, state, about, at_step as "atStep", wake_at as "wakeAt", title, line, ways from automation_runs
+    where state in ('waiting', 'asking') and wake_at <= ${now} order by wake_at limit 50`;
+  if (!due.length) return 0;
+  const all = await automations(db);
+  for (const run of due) {
+    const auto = all.find(({ id }) => id === run.automationId);
+    if (!auto) { await db`update automation_runs set state = 'done', line = 'Its automation is gone', wake_at = null, at_step = null where id = ${run.id}`; continue; }
+    // While it stands still, what waits keeps waiting.
+    if (!auto.on || await paused(auto, db)) { await db`update automation_runs set wake_at = ${new Date(now.getTime() + 10 * minute)} where id = ${run.id}`; continue; }
+    await go(db, auto, run, now);
+  }
+  return due.length;
+}
+/** An answer to a question a run asked. `way` is "accept" or "decline", or one of the question's own ways. */
+export async function answer(actor: SessionUser, id: string, way: string, now = new Date()) {
+  const db = getSql();
+  const [run] = await db<Required<Run>[]>`select id, automation_id as "automationId", key, state, about, at_step as "atStep", wake_at as "wakeAt", title, line, ways from automation_runs where id = ${id} and state = 'asking'`;
+  const auto = run && (await automations(db)).find((one) => one.id === run.automationId), at = auto && run.atStep ? find(auto.steps, run.atStep) : undefined;
+  if (!run || !auto || !at) throw new AppError(404, 'This was answered already.');
+  const step = at.list[at.at], block = blockOf(step.block), clearing = auto.how === 'ask' && !run.about.cleared;
+  const admin = clearing || step.block === 'admin';
+  if (admin ? actor.role !== 'admin' : actor.id !== run.about.person) throw new AppError(403, 'This question is for someone else.');
+  const ways = (block.ways ?? []).map(({ value }) => value), chosen = clearing ? way : ways.includes(way) ? way : way === 'accept' ? ways[0] : way === 'decline' ? ways[1] : undefined;
+  if (!chosen || chosen === 'no-answer' || (clearing && way !== 'accept' && way !== 'decline')) throw new AppError(400, 'Choose one of the answers.');
+  (run.about.answered ??= {})[clearing ? `${step.id}?` : step.id] = chosen;
+  // The question stays in their history. It only stops asking.
+  await db`update notifications set kind = 'automation' where source_key like ${`automation:${run.id}:${step.id}%`}`;
+  await go(db, auto, run, now);
+  return { ok: true };
+}
+
+/** Whether a request passes an automation before it goes to Seerr. Without one that is on and really runs, requests go as they always did. */
+export async function gated(db: Sql = getSql()) {
+  return (await setOff(db, 'request')).some((one) => one.how !== 'try');
+}
+/** A held request that no run waits on any longer goes to Seerr. */
+async function settle(db: Sql, request: string) {
+  const [waits] = await db`select 1 from automation_runs where about->>'request' = ${request} and state in ('waiting', 'asking') limit 1`;
+  if (!waits) await release(db, request, 'coast');
+}
+/** A request was made. The automations for requests look at it, and if none keeps it, it goes on. */
+export async function requested(about: About & { request: string }, db: Sql = getSql()) {
+  await fire('request', about, about.request, { db });
+  await settle(db, about.request);
+}
+/** Seerr had no quota for a request that was let go. It waits again, and is tried again in an hour. Says whether it was one that waits. */
+export async function refused(request: string, db: Sql = getSql()) {
+  const [row] = await db`update request_holds set released_at = null, why = 'quota', retry_at = now() + interval '1 hour' where request_id = ${request} returning request_id`;
+  return !!row;
+}
+/** Held requests whose time has come and that no run looks after: new ones that were missed, and ones Seerr had no quota for. One person's go in their turn. */
+async function retry(db: Sql, now: Date) {
+  const due = await db<{ request: string; person: string; title: string; why: string }[]>`select distinct on (r.user_id) h.request_id as request, r.user_id as person, r.media_id as title, h.why
+    from request_holds h join media_requests r on r.id = h.request_id where h.released_at is null and r.state = 'pending' and h.retry_at <= ${now}
+    and not exists (select 1 from automation_runs a where a.about->>'request' = h.request_id::text and a.state in ('waiting', 'asking'))
+    order by r.user_id, h.turn, h.request_id limit 20`;
+  for (const { request, person, title, why } of due) {
+    if (why === 'new') await requested({ request, person, title }, db).catch(() => {});
+    else await release(db, request, 'coast').catch(() => {});
+  }
+}
+
+const periods: Record<string, number> = { minute, '5-minutes': 5 * minute, '10-minutes': 10 * minute, '30-minutes': 30 * minute, hour, '6-hours': 6 * hour, day, week: 7 * day };
+const dayOf = (now: Date) => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+/** Whether "at a set time" is now: the right day, and the time has come. The key says which day, so that it starts once. */
+function setTime(step: Step, now: Date): string | undefined {
+  const [h, m] = `${step.set.at ?? '00:00'}`.split(':').map(Number), on = now.getDay(), often = `${step.set.often}`;
+  if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return undefined;
+  const fits = often === 'day' || (often === 'friday' && on === 5) || (often === 'weekend' && (on === 6 || on === 0)) || (often === 'month' && now.getDate() === 1);
+  return fits ? dayOf(now) : undefined;
+}
+/** Does something once for a day and an automation, also across restarts: the mark is kept before the work begins. */
+const once = async (db: Sql, auto: Automation, now: Date) => (await db`insert into automation_runs(automation_id, key, state, title, line) values(${auto.id}, ${`${auto.id}:day:${dayOf(now)}`}, 'done', 'Daily look', '')
+  on conflict (key) do nothing returning id`).length > 0;
+const looked = new Map<string, string>();
+let watched = new Set<string>();
+/** What starts by itself: by the clock, once a day for each person, for requests nobody watched, for memberships that end, and for what failed. */
+async function timed(db: Sql, now: Date) {
+  const all = (await automations(db)).filter((one) => one.on && canRun(one.steps));
+  // Who began to watch since the last round. Read here and not when playback starts, so that starting a film costs nothing more.
+  if (all.some((one) => one.steps[0]?.block === 'audience')) {
+    const live = await db<{ session: string; person: string; title: string }[]>`select id as session, user_id as person, media_id as title from playback_sessions where state = 'active' and updated_at > ${new Date(now.getTime() - 2 * minute)} limit 200`;
+    for (const one of live) if (!watched.has(one.session)) await fire('audience', one, one.session, { db, now, quiet: true }).catch(() => {});
+    watched = new Set(live.map(({ session }) => session));
+  }
+  for (const auto of all) {
+    const start = auto.steps[0], trigger = start?.block, daily = trigger === 'person' || trigger === 'quiet' || trigger === 'member';
+    if (!trigger || !['every', 'time', 'person', 'quiet', 'member', 'fails'].includes(trigger)) continue;
+    if (daily && looked.get(auto.id) === dayOf(now)) continue;
+    if (await paused(auto, db)) continue;
+    try {
+      if (trigger === 'every') {
+        const period = periods[`${start.set.often}`] ?? hour;
+        await fire('every', {}, `${Math.floor(now.getTime() / period)}`, { db, now, quiet: true });
+      } else if (trigger === 'time') {
+        const key = setTime(start, now);
+        if (key) await fire('time', {}, key, { db, now });
+      } else if (trigger === 'fails') {
+        const what = (start.set.what as string[] | undefined) ?? [], any = !what.length;
+        if (any || what.includes('syncs')) for (const job of await db<{ id: string; kind: string }[]>`select id, kind from outbox_actions where state = 'failed' and created_at > ${new Date(now.getTime() - day)}
+          and updated_at > ${new Date(now.getTime() - 10 * minute)} and payload ? '_jobPurpose' order by updated_at limit 10`) await fire('fails', { what: `A task failed: ${job.kind}` }, job.id, { db, now });
+        if (any || what.includes('backups')) {
+          const [job] = await db<{ state: string; at: string | null }[]>`select value->>'state' as state, coalesce(value->>'startedAt', updated_at::text) as at from system_settings where key = 'backup-job'`;
+          if (job?.state === 'failed') await fire('fails', { what: 'A backup failed' }, `backup:${job.at}`, { db, now });
+        }
+      } else if (await once(db, auto, now)) {
+        looked.set(auto.id, dayOf(now));
+        if (trigger === 'person') {
+          const people = await db<{ id: string }[]>`select id from users where role = 'user' and not disabled and coalesce(membership_expires_at > now(), true) order by id limit 500`;
+          for (const { id } of people) await fire('person', { person: id }, `${dayOf(now)}:${id}`, { db, now, quiet: true });
+        } else if (trigger === 'quiet') {
+          const rows = await db<{ request: string; person: string; title: string }[]>`select r.id as request, r.user_id as person, r.media_id as title from media_requests r
+            where r.state = 'available' and r.ready_at <= now() - make_interval(days => ${+start.set.days})
+            and not exists (select 1 from tracking_state t where t.media_id = r.media_id and (t.watched or t.position_seconds > 0 or t.completed_episodes > 0 or t.play_count > 0) and t.last_watched_at > r.ready_at)
+            and not exists (select 1 from automation_runs a where a.key = ${auto.id} || ':quiet:' || r.id::text) order by r.ready_at limit 50`;
+          for (const row of rows) await fire('quiet', row, row.request, { db, now });
+        } else {
+          const rows = await db<{ id: string; ends: Date }[]>`select id, membership_expires_at as ends from users where not disabled and membership_expires_at > now() and membership_expires_at <= now() + make_interval(days => ${+start.set.days})`;
+          for (const row of rows) await fire('member', { person: row.id }, `${row.id}:${row.ends.toISOString().slice(0, 10)}`, { db, now });
+        }
+      } else looked.set(auto.id, dayOf(now));
+    } catch (cause) {
+      void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) });
+    }
+  }
+}
+/** The round, once a minute with Coast's own: what waited and is due, held requests, and what starts by itself. One part failing leaves the others. */
+export async function round(db: Sql = getSql(), now = new Date()) {
+  for (const part of [wake, retry, timed]) await part(db, now).catch((cause) => { void logDiagnostic('warn', 'job.failed', { stage: 'automation', failure: classifyFailure(cause) }); });
+}
