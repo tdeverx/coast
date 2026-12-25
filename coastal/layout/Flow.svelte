@@ -1,6 +1,6 @@
 <!--
-  Steps under each other with a line from each to the next, on a sheet that goes on sideways. Where a step has several ways on, they stand side by side and each goes its own way.
-  The sheet has dots on it, as far apart as makes every line run along a row of them.
+  Steps under each other with a line from each to the next, on a canvas without an end. Where a step has several ways on, they stand side by side and each goes its own way.
+  It opens with all of it in sight. From there it goes where a hand takes it, nearer and further off too, and the dots go on in every direction.
   The steps find their own places, so nobody has to tidy up and every distance stays the same.
 -->
 <script lang="ts" generics="T extends FlowStep">
@@ -8,51 +8,43 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Text from '../elements/Text.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import Fade from '../materials/Fade.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
+  import { fits, roam } from '../materials/roam';
   import { together } from '../materials/together';
   import { useAside } from './aside.svelte';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, steps, lit, at, within = false, full = false, aside = false, onadd, start, children }: {
+  let { label, title, steps, lit, at, whole = $bindable(true), within = false, full = false, aside = false, onadd, start, children }: {
     /** For a screen reader. */
     label: string;
+    /** Its name, on the canvas over the first step. */
+    title?: string;
     /** From the top down. After one with `ways` nothing follows, what comes next stands in those. */
     steps: T[];
     /** What something passed on its way, by the ids of steps and by `step/way`. Those lines are bright. See `passed`. */
     lit?: ReadonlySet<string>;
-    /** What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes to the middle of the sheet. */
+    /** What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes near and to the middle, and once there is none any more, all of it is in sight again. */
     at?: string | FlowPlace;
-    /** It is as high as what it stands in, and scrolls up and down too. For above the options in a side. */
+    /** All of it is in sight. A hand that moves the canvas ends that, and setting it brings it back. */
+    whole?: boolean;
+    /** It is as high as what it stands in. For above the options in a side. */
     within?: boolean;
-    /** It is all there is to the page: the sheet goes on under what stands above it, and down to the foot of the screen. */
+    /** It is all there is to the page: the canvas is the screen, also under what stands along its edges. */
     full?: boolean;
-    /** A side stands over the end of it, like in a `Studio` with `fill`. It goes on under that, and what is looked at stands clear of it. Not on a screen too small for both. */
+    /** A side stands over the end of it. The dots go on under that, the steps run out before it, and what is looked at stands clear of it. Not on a screen too small for both. */
     aside?: boolean;
     /** Something is to come in at a place. Every line then gets a plus for it. */
     onadd?: (place: FlowPlace) => void;
-    /** Stands in the middle of the sheet while there are no steps. */
+    /** Stands in the middle while there are no steps. */
     start?: Snippet;
     /** Draws a step, one panel wide. */
     children: Snippet<[step: T]>;
   } = $props();
-  const { arrive, bring, follow, share } = useMotion(), side = useAside();
+  const { arrive, follow, share } = useMotion(), link = useLink(), side = useAside();
   let there = false;
   $effect(() => { there = true; });
-  /** The first step stands in the middle, and what is looked at stays put when the sheet gets wider. */
-  const middle: Attachment<HTMLElement> = (view) => {
-    let wide = 0;
-    const read = () => {
-      const now = view.scrollWidth;
-      if (now === wide) return;
-      // What is looked at is brought there by itself.
-      if (key) return void (wide = now);
-      view.scrollLeft += wide ? (now - wide) / 2 : (now - view.clientWidth) / 2;
-      wide = now;
-    };
-    const leave = together(view, read), stop = resized(read, view.firstElementChild as HTMLElement);
-    return () => { leave(); stop(); };
-  };
-  /** How far down the page the sheet would start, so it can go on up to the top. */
+  /** How far down the page it would start, so it can go on up to the top. */
   let above = $state(0);
   const far = (node: HTMLElement) => { let y = 0; for (let at: HTMLElement | null = node; at; at = at.offsetParent as HTMLElement | null) y += at.offsetTop; return y; };
   const fills: Attachment<HTMLElement> = (view) => {
@@ -63,10 +55,46 @@
     return () => { leave(); stop(); };
   };
   const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
-  let view = $state<HTMLElement>();
+  let view = $state<HTMLElement>(), sheet = $state<HTMLElement>(), dots = $state<HTMLElement>(), roams: ReturnType<typeof roam> | undefined;
   const key = $derived(typeof at === 'object' ? `${at.after}/${at.way ?? ''}` : at);
-  let brought: ReturnType<typeof bring> | undefined;
-  $effect(() => { const node = view; if (!key || !node) return; brought = bring(node, () => node.querySelector<HTMLElement>('[data-at]') ?? undefined); return brought.stop; });
+  /** What there is to see it in, clear of what stands along the edges. */
+  const room = () => {
+    const css = getComputedStyle(view!), pad = (side: string) => parseFloat(css.getPropertyValue(`scroll-padding-${side}`)) || 0, x = pad('left'), y = pad('top');
+    return { x, y, width: Math.max(1, view!.clientWidth - x - pad('right')), height: Math.max(1, view!.clientHeight - y - pad('bottom')) };
+  };
+  /** What is looked at, or all of it, unless a hand put it somewhere else. */
+  const aim = () => {
+    const wide = sheet!.offsetWidth, one = key && sheet!.querySelector<HTMLElement>('[data-at]');
+    if (!one) return whole ? fits({ x: -wide / 2, y: 0, width: Math.max(1, wide), height: Math.max(1, sheet!.offsetHeight) }, room()) : undefined;
+    const all = sheet!.getBoundingClientRect(), box = one.getBoundingClientRect(), zoom = all.width / wide || 1;
+    return fits({ x: (box.left - all.left) / zoom - wide / 2, y: (box.top - all.top) / zoom, width: Math.max(1, box.width / zoom), height: Math.max(1, box.height / zoom) }, room());
+  };
+  $effect(() => {
+    if (!view || !sheet || !dots) return;
+    const node = view, moves = sheet, under = dots;
+    return untrack(() => {
+      const now = roams = roam(link, node, { aim, taken: () => (whole = false), put: ({ x, y, zoom }) => {
+        moves.style.translate = `calc(${x.toFixed(2)}px - ${(50 * zoom).toFixed(3)}%) ${y.toFixed(2)}px`;
+        moves.style.scale = zoom.toFixed(4);
+        // Far off there are fewer dots, or they would run into each other.
+        for (const [name, value] of Object.entries({ '--x': `${x.toFixed(2)}px`, '--y': `${y.toFixed(2)}px`, '--zoom': zoom.toFixed(4), '--every': zoom < 0.35 ? '4' : zoom < 0.7 ? '2' : '1' })) under.style.setProperty(name, value);
+      } });
+      const leave = together(node, now.again), stop = resized(now.again, node, moves);
+      return () => { leave(); stop(); now.stop(); };
+    });
+  });
+  /** Something else is looked at, or all of it again. That a hand took it is no reason to go anywhere. */
+  let looked = untrack(() => ({ key, whole }));
+  $effect(() => { const goes = key !== looked.key || (whole && !looked.whole); looked = { key, whole }; if (goes) untrack(() => roams?.go()); });
+  /** Someone goes through it with the keyboard. */
+  const onfocusin = ({ target }: FocusEvent) => { if (target instanceof HTMLElement && target !== view && target.matches(':focus-visible')) roams?.show(target, room()); };
+  /** How much of the side is there, and how wide it is, in px. */
+  let much = $state(0), wide = $state(0);
+  const beside = (now: number) => {
+    much = Math.min(1, Math.max(0, now));
+    if (now > 0 && view) { const { x, width } = room(); wide = Math.round((view.clientWidth - 2 * x - width) / now); }
+    roams?.again();
+  };
   const is = (id: string) => !!lit?.has(id);
   /** Whether the line from the middle to the way that was taken runs over this half of another. */
   const over = (step: T, half: number) => {
@@ -97,26 +125,36 @@
   {/each}
 {/snippet}
 
-<!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-<div class="view" class:within class:full class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach fills} {@attach follow('--above', () => above)} {@attach share('--beside', () => aside, 'push', { hear: () => brought?.again() })}><div class="sheet" role="list">{#if steps.length || !start}{@render column(steps)}{:else}<div class="start">{@render start()}</div>{/if}</div></div>
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (it moves, so the keyboard has to reach it) -->
+<div class="view" class:within class:full class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {onfocusin} {@attach fills} {@attach follow('--above', () => above)} {@attach share('--beside', () => aside, 'push', { hear: beside })}>
+  <div class="dots" bind:this={dots}></div>
+  <Fade edge="right" late stands={wide} much={wide > 0 ? much : 0}>
+    <div class="sheet" role="list" bind:this={sheet}>{#if title && steps.length}<div class="title"><Text as="h1" role="title">{title}</Text></div>{/if}{#if steps.length || !start}{@render column(steps)}{:else}<div class="start">{@render start()}</div>{/if}</div>
+  </Fade>
+</div>
 
 <style>
-  /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
-  .view { --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .view {
+    --beside: 0; --clear: 0px; --wide: min(var(--size-panel), calc(100vw - 2 * var(--space-edge)));
+    position: relative; height: var(--size-hero); overflow: clip; overscroll-behavior: contain; touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; pointer-events: auto;
+    /* Nothing scrolls. This is what stands along the edges, for whoever asks how much room there is. */
+    scroll-padding: var(--space-edge) calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))) var(--space-edge) var(--space-edge);
+  }
+  .view:global([data-held]) { cursor: grabbing; }
   /* The section it is in keeps clear of the `Rail`, and that is where the side comes. */
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
-  .full { --above: 0px; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); }
-  .within { height: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .within > .sheet { min-height: 100%; }
-  /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. */
-  .sheet { --wide: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); --apart: calc((var(--wide) + var(--space-gap)) / 16); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) top / var(--apart) var(--apart) content-box border-box; }
-  .within > .sheet { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); }
-  /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
-  .sheet { box-sizing: border-box; width: max-content; min-width: 100%; padding: var(--space-gap) var(--end) var(--space-gap) var(--space-edge); overflow: clip; }
-  .full > .sheet { min-height: 100svh; padding-block: calc(var(--above) + var(--space-gap)) calc(var(--reach-blur) + var(--space-gap)); }
+  .full { --above: 0px; height: 100svh; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); scroll-padding-block: var(--reach-blur); }
+  .within { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); height: 100%; }
+  /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. They start one dot past the edge and never go further than that, so there is no end to them. */
+  .dots {
+    --x: 0px; --y: 0px; --zoom: 1; --every: 1; --tile: calc((var(--wide) + var(--space-gap)) / 16 * var(--zoom) * var(--every)); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent);
+    position: absolute; inset: calc(-1 * var(--tile)); translate: mod(var(--x), var(--tile)) mod(var(--y), var(--tile)); pointer-events: none;
+    background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) calc(var(--tile) / -2) calc(var(--tile) / -2) / var(--tile) var(--tile);
+  }
+  .sheet { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; pointer-events: auto; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
+  .title { padding-block-end: var(--space-gap); }
   .step { width: var(--wide); }
-  .start { margin-block: auto; }
   .join { display: flex; flex-direction: column; align-items: center; }
   .name { padding-block: var(--space-tight); }
   .line, .turn { --wire: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }

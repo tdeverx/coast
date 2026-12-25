@@ -30,7 +30,7 @@ function scrollerFor(target: Element, axis: Axis, delta: number): Element | null
  * A trackpad reports exact pixels, and then `wheelDelta` is three times as much. A mouse wheel reports
  * steps, which want a glide from one to the next.
  */
-function exact(event: WheelEvent) {
+export function exact(event: WheelEvent) {
   if (event.deltaMode !== 0) return false;
   const { wheelDeltaX, wheelDeltaY } = event as WheelEvent & { wheelDeltaX?: number; wheelDeltaY?: number };
   if (wheelDeltaX === undefined || wheelDeltaY === undefined) return true;
@@ -38,7 +38,8 @@ function exact(event: WheelEvent) {
 }
 
 /** What browsers scroll for a line, and how much of a page they keep in sight. */
-const LINE = 40, PAGE = 0.875;
+export const LINE = 40;
+const PAGE = 0.875;
 /** Things that do something of their own with the keys that scroll. */
 const TAKES_KEYS = 'input, select, textarea, audio, video, [contenteditable]:not([contenteditable=false]), [role=slider], [role=listbox], [role=menu], [role=radiogroup], [role=tablist], [role=grid], [role=tree], [role=spinbutton], [role=combobox]';
 

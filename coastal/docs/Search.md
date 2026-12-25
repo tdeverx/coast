@@ -18,6 +18,7 @@ The search along the top. At rest it is one button: a magnifying glass, where yo
 | `view` | `string` | required | Which list that is. Another one swaps, the same one only changes. |
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
+| `small` | `boolean` | `false` | At rest only the magnifying glass, for where something else stands beside it and there is little room. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The glass, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
@@ -50,5 +51,7 @@ Give `view` a new name when the list becomes another one, like when someone goes
 It opens on its own glass, with no blur and no darkening behind it.
 
 On a phone it takes the whole width, so let what stands on the right step aside while it is open.
+
+`small` shows only the magnifying glass at rest, for where something else stands beside it on a phone.
 
 Give it `before` once there is a page to go back to. A round button splits off to its left and the search makes room; without `before` it flows back in. What `onreturn` does is up to the page, like landing as far down as they had scrolled. On a phone the button also steps in while the search is open.

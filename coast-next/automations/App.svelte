@@ -1,7 +1,7 @@
 <!-- The Automations tab of the server settings, and for a member what the sidebar has of it. The buttons top left choose who looks and whether the server can run them, and are not part of it. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Card, Edge, Frame, Page, Section, Segmented, Stack, Swap } from '../../coastal';
+  import { Bar, Button, Card, Edge, Frame, Page, Section, Segmented, Stack, Swap, screen } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -15,7 +15,9 @@
   untrack(() => { hub.open = false; });
   $effect(() => () => hub.stop());
   let who = $state(asked.has('member') ? 'member' : asked.has('admin') ? 'admin' : 'owner'), at: string | undefined = $state(asked.get('open') ?? undefined);
-  const go = (to?: string) => { at = to; scrollTo({ top: 0, behavior: 'instant' }); };
+  const go = (to?: string) => { if (to !== at) history.pushState(to, ''); at = to; scrollTo({ top: 0, behavior: 'instant' }); };
+  /** The Automations row of Backstage in the sidebar leads to all of them. */
+  const link = (event: MouseEvent) => { if (event.target instanceof Element && event.target.closest('a[href="#backstage/automations"]')) { event.preventDefault(); go(); if (screen.narrow) hub.open = false; } };
   /** Whoever looks is someone in the hub too. Rowan is the admin, and the member after that is taken away. */
   $effect(() => { const now = who; untrack(() => {
     hub.running.people.one('rowan')!.role = now === 'member' ? 'member' : 'admin';
@@ -27,6 +29,8 @@
   $effect(() => { hub.along = member && one?.id; });
 </script>
 
+<svelte:window onclick={link} onpopstate={({ state }) => (at = state ?? undefined)} />
+
 {#snippet content()}<Swap by="push" id={`${!!member} ${one?.id}`} what={{ one, member }}>{#snippet children({ one, member })}
   {#if one}<One {hub} {one} {automations} who={member} onback={() => go()} onopen={go} />
   {:else if member}<Page><Section title="New to you">{#each titles as title (title.id)}<Card art={title.tall} name={title.name} />{/each}</Section></Page>
@@ -36,13 +40,13 @@
 {#snippet bar()}
   <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}
     <Stack across>
-      {#if one}<Button bare icon="left" label="Back" onclick={() => go()} />
+      {#if hub.corner}{@render hub.corner()}
       {:else}<Segmented label="Who is looking" options={[{ value: 'owner', label: 'Owner' }, { value: 'admin', label: 'Admin' }, { value: 'member', label: 'Member' }]} bind:value={who} />
         <Button bare icon="server" label="The server can run them" pressed={automations.runs} onclick={() => (automations.runs = !automations.runs)} />{/if}
     </Stack>
   {/snippet}</Bar>
 {/snippet}
-{#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} />{/snippet}
 {#snippet side()}<HubSide {hub} />{/snippet}
 {#snippet pill()}<HubPill {hub} />{/snippet}
 

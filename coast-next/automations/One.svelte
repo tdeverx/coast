@@ -1,6 +1,6 @@
 <!-- One automation: what is worth changing in a list, and all of it on a canvas. Both set the same things. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Field, Flow, flat, Page, passed, Picker, Section, Segmented, Stack, Swap, Switch, type FlowPlace } from '../../coastal';
+  import { Button, Cell, Cells, Empty, Field, Flow, flat, Page, passed, Picker, screen, Section, Segmented, Stack, Swap, Switch, type FlowPlace } from '../../coastal';
   import { Studio } from '../../coastal/studio';
   import { untrack } from 'svelte';
   import { from } from '../for-you/media';
@@ -41,6 +41,13 @@
   let at: Of | undefined = $state.raw();
   const START = 'start';
   const look = (to: Of) => { at = JSON.stringify(to) === JSON.stringify(at) ? undefined : to; };
+  /** All of it is in sight. */
+  let whole = $state(true);
+  // Both are for as long as this is the page, and the next one may be there before this has gone.
+  $effect(() => { const mine = choose; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = undefined; hub.canvas = false; } }; });
+  $effect(() => { if (hub.corner === choose) hub.canvas = view === 'canvas' && !screen.narrow; });
+  /** The way out, along with the search: first what is open over it, then this. */
+  const onkeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !hub.open && !(event.target instanceof HTMLInputElement)) onback(); };
   type Panel = { id: string; title: string; step?: Step; place?: FlowPlace };
   const panel = $derived.by((): Panel | undefined => {
     if (view !== 'canvas' || at === undefined) return;
@@ -55,9 +62,12 @@
   const of = (id: string) => (panel?.id === id ? panel : seen.get(id));
 </script>
 
+<svelte:window {onkeydown} />
+
 {#snippet choose()}<Stack across="wrap">
-  <Segmented label="How to look at it" options={[{ value: 'list', label: 'Settings', icon: 'sliders' }, { value: 'canvas', label: 'Canvas', icon: 'layers' }]} bind:value={() => view, (to) => { view = to; at = undefined; }} />
+  <Segmented label="How to look at it" options={[{ value: 'list', label: 'Settings', icon: screen.phone ? undefined : 'sliders' }, { value: 'canvas', label: 'Canvas', icon: screen.phone ? undefined : 'layers' }]} bind:value={() => view, (to) => { view = to; at = undefined; whole = true; }} />
   <Swap fit id={view} what={view === 'canvas'}>{#snippet children(canvas)}{#if canvas}<Stack across="wrap">
+    {#if !whole}<Button bare icon="fullscreen" label="Show all of it" onclick={() => { at = undefined; whole = true; }} />{/if}
     {#if !still}<Button bare icon="undo" label="Undo" disabled={!before.length} onclick={undo} />{/if}
     {#if run}<Button icon="close" label={`${run.title}, ${run.when}`} onclick={() => (looked = undefined)} />{/if}
   </Stack>{/if}{/snippet}</Swap>
@@ -74,7 +84,7 @@
   {:else}<Cells label="What starts it">{#each starts as block (block.id)}<Cell icon={block.icon} label={block.label} onclick={() => change(() => { const first = made(block.id, { may }); one.steps = [first]; at = first.id; })} />{/each}</Cells>{/if}
 {/snippet}
 {#snippet flow(within: boolean)}
-  <Flow label={`${one.name}, step by step`} steps={one.steps} {lit} {within} full={!within} aside={hub.open && (!!panel || !!hub.along)} {at} onadd={still ? undefined : look} start={begin}>
+  <Flow label={`${one.name}, step by step`} title={within ? undefined : one.name} bind:whole steps={one.steps} {lit} {within} full={!within} aside={hub.open} {at} onadd={still ? undefined : look} start={begin}>
     {#snippet children(step)}<Block {step} trouble={wrong.get(step.id)} open={at === step.id} onopen={() => look(step.id)} />{/snippet}
   </Flow>
 {/snippet}
@@ -118,8 +128,6 @@
 {#snippet begin()}<Empty icon="sparkle" title="What starts it?"><Button tinted icon="plus" label="Choose" pressed={!!panel} onclick={() => look(START)} /></Empty>{/snippet}
 
 {#snippet hero()}<Studio fill full id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>
-  {#snippet children(small)}{#if small}{@render flow(true)}{:else}<Section title={one.name} list="whole" aside={view === 'list' && hub.open && !!hub.along} shown={view} end={choose}>
-    {#snippet children(shown)}{#if shown === 'canvas'}{@render flow(false)}{:else}{@render list()}{/if}{/snippet}
-  </Section>{/if}{/snippet}
+  {#snippet children(small)}{#if small}{@render flow(true)}{:else}<Swap id={view} what={view}>{#snippet children(shown)}{#if shown === 'canvas'}{@render flow(false)}{:else}<Section title={one.name} list="whole" aside={hub.open && !!hub.along}>{@render list()}</Section>{/if}{/snippet}</Swap>{/if}{/snippet}
 </Studio>{/snippet}
 <Page {hero} />

@@ -18,7 +18,7 @@
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, name, line, query, hint, path = [], list, view, active, before, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onreturn, onkeydown, children }: {
+  let { open, label, about, name, line, query, hint, path = [], list, view, active, before, small = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onreturn, onkeydown, children }: {
     open: boolean;
     /** What it does, for a screen reader, in front of where you are. */
     label: string;
@@ -41,6 +41,8 @@
     active?: string;
     /** The page you came from. With it a button back to there stands on the left. */
     before?: string;
+    /** At rest only the magnifying glass, for where something else stands beside it and there is little room. */
+    small?: boolean;
     input?: HTMLInputElement;
     /** The glass, to hand the keys back to. */
     element?: HTMLElement;
@@ -74,7 +76,7 @@
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={(event) => { if (open && !inside(event)) onclose(); }} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && inside(event)) event.preventDefault(); }} />
 
-<div class="search" {@attach share('--apart', () => apart)}>
+<div class="search" class:small {@attach share('--apart', () => apart)}>
 <Group gap="gap" at="top">
 <span class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!apart} onclick={goes} /></span>
 <Material bind:element moves class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
@@ -125,6 +127,9 @@
   :global(.coastal-search[data-open]) { width: var(--open); max-width: none; cursor: auto; }
   :global(.coastal-search[data-lg-fallback]) { background: var(--fill-shade); }
   .field { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; height: var(--size-control); padding-inline: var(--space-gap); }
+  /* Round, with its icon in the middle. */
+  .small :global(.coastal-search:not([data-open]) .field) { padding-inline: calc((var(--size-control) - var(--size-icon)) / 2); }
+  .small :global(.coastal-search:not([data-open]) .words) { position: absolute; width: 0; overflow: hidden; }
   .words { position: relative; display: grid; flex: 1; align-items: center; min-width: 0; height: 100%; }
   .where, .type { opacity: 0; visibility: hidden; }
   .name { max-width: calc(100vw - 2 * var(--reach-blur)); }

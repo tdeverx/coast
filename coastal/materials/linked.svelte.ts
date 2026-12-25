@@ -563,30 +563,6 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
   };
 }
 
-/** Brings what stands in a scroller to the middle of it, both ways, on push. Where that is, is asked again with every step, since the room may change meanwhile, and it stays there when that changes later. Someone who scrolls takes over. */
-function bring(link: Link, view: HTMLElement, to: () => HTMLElement | undefined) {
-  const spring = createSpring(), from = { x: view.scrollLeft, y: view.scrollTop };
-  const put = (share: number, along = true) => {
-    const node = to();
-    if (!node) return false;
-    const box = node.getBoundingClientRect(), all = view.getBoundingClientRect(), most = { x: view.scrollWidth - view.clientWidth, y: view.scrollHeight - view.clientHeight };
-    // What lies over an end of it does not count as room.
-    const css = getComputedStyle(view), pad = (side: string) => parseFloat(css.getPropertyValue(`scroll-padding-${side}`)) || 0, left = pad('left'), right = pad('right');
-    const there = (now: number, start: number, size: number, first: number, room: number, end: number) => Math.max(0, Math.min(end, now + start + size / 2 - first - room / 2));
-    const x = there(view.scrollLeft, box.left, box.width, all.left + left, all.width - left - right, most.x), y = there(view.scrollTop, box.top, box.height, all.top, all.height, most.y);
-    view.scrollTo({ left: from.x + (x - from.x) * share, top: from.y + (y - from.y) * share, behavior: 'instant' });
-    if (along) link.moved([view]);
-    return true;
-  };
-  let there = link.still;
-  if (there) put(1); else springTo(spring, 1, springOf('push'));
-  const glides = there ? undefined : link.glide((dt) => { there = !stepSpring(spring, dt); return put(spring.value) && !there; });
-  // What is in it may grow after that, and the room may still change. `again` is for a step that changes the room: the glass draws after that by itself.
-  const again = () => { if (there) put(1, false); }, grows = resized(() => { if (there) put(1); }, view, view.firstElementChild!), hand = new AbortController();
-  const stop = () => { there = false; glides?.(); grows(); hand.abort(); };
-  for (const kind of ['wheel', 'pointerdown', 'keydown']) view.addEventListener(kind, stop, { signal: hand.signal, passive: true });
-  return { stop, again };
-}
 /** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
 function sideways(link: Link, view: HTMLElement, by: number, done: () => void, speed?: number) {
   const spring = createSpring(), from = view.scrollLeft;
@@ -651,7 +627,6 @@ export function useMotion() {
     arrive: (late: () => boolean = () => true) => arrive(link, late),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
     scroll: (view: HTMLElement, by: number, done: () => void, speed?: number) => sideways(link, view, by, done, speed),
-    bring: (view: HTMLElement, to: () => HTMLElement | undefined) => bring(link, view, to),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };

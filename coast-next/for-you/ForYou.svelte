@@ -158,14 +158,14 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>
+  <Bar shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}</Bar>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}
 
 {#snippet blur()}
   <Edge at="bottom" by="focus" shade shown={!!said && on.blur && !controls} {stands} art={said?.art} />
-  <Edge at="right" shade shown={on.hub && on.blur} rail={rail && on.blur} />
+  <Edge at="right" shade shown={on.hub && on.blur && !hub.canvas} rail={rail && on.blur && !hub.canvas} />
 {/snippet}
 
 {#snippet side()}

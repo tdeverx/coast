@@ -22,7 +22,7 @@
     position: absolute;
     inset: 0 0 auto;
     display: grid;
-    grid-template-columns: minmax(0, var(--size-panel)) max-content;
+    grid-template-columns: minmax(0, max-content) max-content;
     min-height: calc(var(--size-control) + 2 * var(--space-edge));
     justify-content: space-between;
     gap: var(--space-gap);

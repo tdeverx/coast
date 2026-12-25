@@ -16,6 +16,8 @@ The strip along the top: one thing on the left, one on the right, both on the ed
 
 ## Use
 
+What stands on the left takes the room it needs, up to what stands on the right.
+
 Once in the bar layer with the search, and once in the pill layer with the pill. The second one says how wide the pill is, and the first leaves that much room, so the search never runs under it.
 
 ```svelte

@@ -1,4 +1,5 @@
 // What the hub is on, and what it knows. The side and the pill read the same one, so every page that has a hub has this hub.
+import type { Snippet } from 'svelte';
 import type { NoteContent } from '../../coastal';
 import type { Beside } from '../../coastal/studio';
 import type { Kind } from '../card/badges';
@@ -30,6 +31,10 @@ export class Hub {
   opens?: (id: string) => void;
   /** Which of those is open. The hub stays in use next to it, where there is room for both. */
   along = $state<string>();
+  /** What the page has for the top corner, like how to look at it. */
+  corner = $state.raw<Snippet>();
+  /** The page is a canvas that goes on under the sidebar, so nothing is blurred or dark behind that. */
+  canvas = $state(false);
   #beside = $state.raw<Beside>();
   /** Where the hub was before that, to go back to. */
   #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
