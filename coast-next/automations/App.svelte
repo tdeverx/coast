@@ -15,7 +15,7 @@
   untrack(() => { hub.open = false; });
   $effect(() => () => hub.stop());
   let who = $state(asked.has('member') ? 'member' : asked.has('admin') ? 'admin' : 'owner'), at: string | undefined = $state(asked.get('open') ?? undefined);
-  const go = (to?: string) => { if (to !== at) history.pushState(to, ''); at = to; scrollTo({ top: 0, behavior: 'instant' }); };
+  const go = (to?: string) => { if (to !== at) history.pushState(to ?? '', ''); at = to; scrollTo({ top: 0, behavior: 'instant' }); };
   /** The Automations row of Backstage in the sidebar leads to all of them. */
   const link = (event: MouseEvent) => { if (event.target instanceof Element && event.target.closest('a[href="#backstage/automations"]')) { event.preventDefault(); go(); if (screen.narrow) hub.open = false; } };
   /** Whoever looks is someone in the hub too. Rowan is the admin, and the member after that is taken away. */
@@ -29,7 +29,7 @@
   $effect(() => { hub.along = member && one?.id; });
 </script>
 
-<svelte:window onclick={link} onpopstate={({ state }) => (at = state ?? undefined)} />
+<svelte:window onclick={link} onpopstate={({ state }) => (at = (state ?? asked.get('open')) || undefined)} />
 
 {#snippet content()}<Swap by="push" id={`${!!member} ${one?.id}`} what={{ one, member }}>{#snippet children({ one, member })}
   {#if one}<One {hub} {one} {automations} who={member} onback={() => go()} onopen={go} />
