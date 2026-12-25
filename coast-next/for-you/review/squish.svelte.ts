@@ -86,12 +86,17 @@ class Squish {
     if (!ink) return 'not read';
     ink.drawImage(canvas, 0, 0);
     const { data } = ink.getImageData(0, 0, copy.width, copy.height);
-    let left = copy.width, right = -1, top = copy.height, bottom = -1;
-    for (let y = 0; y < copy.height; y += 1) for (let x = 0; x < copy.width; x += 1) if (data[(y * copy.width + x) * 4 + 3] > 127) {
-      left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
-    }
     const wide = parseFloat(canvas.style.width) / canvas.width, high = parseFloat(canvas.style.height) / canvas.height;
-    return `drawn ${said([(right - left + 1) * wide, (bottom - top + 1) * high])}`;
+    /** How far all reaches that covers more than this, from 0 to 255. */
+    const reach = (least: number) => {
+      let left = copy.width, right = -1, top = copy.height, bottom = -1;
+      for (let y = 0; y < copy.height; y += 1) for (let x = 0; x < copy.width; x += 1) if (data[(y * copy.width + x) * 4 + 3] > least) {
+        left = Math.min(left, x); right = Math.max(right, x); top = Math.min(top, y); bottom = Math.max(bottom, y);
+      }
+      return said([(right - left + 1) * wide, (bottom - top + 1) * high]);
+    };
+    // The thin dark line just outside the glass never covers a whole px. The glass does.
+    return `glass ${reach(200)}, with its dark line ${reach(127)}`;
   }
 
   /** What is off, and how every round button in sight is drawn right now. */
