@@ -13,7 +13,7 @@
 </script>
 
 {#snippet content()}<Behind />{/snippet}
-{#snippet bar()}<Dock at="top">{#snippet middle(room)}
+{#snippet bar()}<Dock at="top">{#snippet beside(room)}
   <Search {...options} {room} list={options.query ? found : undefined} view="found" onopen={() => change('open', true)} onclose={leave} ontype={(text) => change('query', text)} onback={leave} onkeydown={(event) => { if (event.key === 'Escape') leave(); }}>
     {#snippet children(list: TileContent[], now: boolean)}<Tiles tiles={list} {now} empty="Nothing called that" onpick={leave} />{/snippet}
   </Search>

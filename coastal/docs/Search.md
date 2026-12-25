@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search in the middle of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. It decides nothing: what is found, and what the keys do, is up to the page.
+The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -17,7 +17,7 @@ The search in the middle of the top: the line you type in, made like the one of 
 | `view` | `string` | required | Which list that is. Another one swaps, the same one only changes. |
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
 | `small` | `boolean` | `false` | At rest only the magnifying glass, for where something else stands beside it and there is little room. |
-| `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to its `middle`. |
+| `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The button it is at rest, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
@@ -31,11 +31,11 @@ The search in the middle of the top: the line you type in, made like the one of 
 
 ## Use
 
-The search of a whole app, in the `middle` of a `Dock` along the top. It is the bar and the field and nothing more: the page says what is found and what the keys do.
+The search of a whole app, `beside` the way to the pages, in a `Dock` along the top. It is the bar and the field and nothing more: the page says what is found and what the keys do.
 
 ```svelte
-<Dock at="top" aside={hub.open} whole={screen.phone && search.open}>
-  {#snippet middle(room)}
+<Dock at="top" whole={screen.phone && search.open}>
+  {#snippet beside(room)}
     <Search open={search.open} {room} label="Search" about="Results" hint="Search" query={search.query} list={search.query ? search.found : undefined} view="found"
       onopen={search.show} onclose={search.hide} ontype={search.type} onback={search.back} onkeydown={search.keydown}>
       {#snippet children(list, now)}<Tiles tiles={list} {now} lit={search.at} empty="Nothing called that" onpick={search.pick} />{/snippet}

@@ -1,5 +1,5 @@
 <!--
-  The search in the middle of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
+  The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
   It decides nothing: what is found, and what the keys do, is up to the page.
@@ -35,7 +35,7 @@
     active?: string;
     /** At rest only the magnifying glass, for where something else stands beside it and there is little room. */
     small?: boolean;
-    /** How wide it can be at most, in px. A `Dock` hands it to its `middle`. */
+    /** How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. */
     room?: number;
     input?: HTMLInputElement;
     /** The button it is at rest, to hand the keys back to. */

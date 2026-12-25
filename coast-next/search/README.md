@@ -3,7 +3,7 @@
 The navigation, search and command bar on a page to try it on. Nothing here is in the live app.
 It grew out of Chain, one of four takes (the other three are in the history of this branch, at 1ba1846).
 
-- **At rest** it is a pill in the middle of the top, as high as a button and only as wide as the word Search in it. What you just did takes the place of that for a moment. `/` or Cmd/Ctrl+K opens it.
+- **At rest** it is a pill at the top left, right of the button for the pages, as high as a button and only as wide as the word Search in it. What you just did takes the place of that for a moment. `/` or Cmd/Ctrl+K opens it.
 - **Open** it grows into a line made like the one of the chat, with a button to close it at its end. Nothing stands below it yet.
 - **The pages** are behind a round button on the left edge of the screen: Watch, Listen, Read and Play split off below that button, their pages one step in (`Links.svelte`). Universes are found by name, and from the titles in them.
 - **Back** to the page you came from is a round button that splits off on the left of that one, at the edge of the screen.

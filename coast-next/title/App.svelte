@@ -42,7 +42,7 @@
   </Swap>
 {/snippet}
 {#snippet stage()}<Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands />{/snippet}
-{#snippet bar()}<Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide} aside={hub.open}>{#snippet start()}<Links />{/snippet}{#snippet middle(room)}<SearchBar {room} />{/snippet}</Dock>{/snippet}
+{#snippet bar()}<Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>{#snippet start()}<Links />{/snippet}{#snippet beside(room)}<SearchBar {room} />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !controls} stands={high} /><Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}
 {#snippet pill()}

@@ -68,7 +68,7 @@
   {/snippet}</Swap>
 {/snippet}
 {#snippet bar()}
-  <Dock at="top" whole={alone} leave={room} shown={!(small && reference.open)}>{#snippet start()}<Swap fit id={reference.at && 'back'} what={reference.at}>{#snippet children()}<Button bare icon="left" label="Back to everything" onclick={() => { location.hash = 'all'; }} />{/snippet}</Swap>{/snippet}{#snippet middle(room)}
+  <Dock at="top" whole={alone} leave={room} shown={!(small && reference.open)}>{#snippet start()}<Swap fit id={reference.at && 'back'} what={reference.at}>{#snippet children()}<Button bare icon="left" label="Back to everything" onclick={() => { location.hash = 'all'; }} />{/snippet}</Swap>{/snippet}{#snippet beside(room)}
     <Search open={finding.open} label="Find a piece" about="Pages of the reference" {room} query={finding.query} hint="Search" path={finding.folder ? [{ id: finding.folder, name: finding.folder }] : []}
       list={finding.list} view={`${finding.query ? 'found' : 'open'} ${finding.folder ?? ''}`} active={finding.current?.id} bind:input={finding.input} bind:element={finding.element}
       onopen={finding.show} onclose={finding.hide} ontype={finding.type} onback={finding.back} onkeydown={finding.keydown}>
