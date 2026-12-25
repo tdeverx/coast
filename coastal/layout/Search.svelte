@@ -1,8 +1,8 @@
 <!--
-  The search along the top. It is always a pill. At rest it is one button: a magnifying glass, where you are and what that is part of.
-  Pressed, the same pill gets wider where it stands and is the field you type in, and everything you can reach splits off below it, as
-  glass of its own. Closed, that flows back in. The magnifying glass never moves.
-  Away from where you started, a way back splits off to its left, and it makes room for that.
+  The search in the middle of the top. It is always a pill, made like the one of a `Chat`. At rest it is one button: a magnifying glass, where
+  you are and what that is part of. Pressed, the same glass opens into the line you type in, with a button of glass at its end that clears and closes it.
+  What is found splits off below it. A round button on its left holds the way to every page, and those split off below that.
+  Away from where you started, a way back splits off on the left of both. All of it stands in the middle as one.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
@@ -11,15 +11,11 @@
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
-  import { inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import Material from '../materials/liquid-glass/Material.svelte';
-  import { drawn } from '../materials/materials';
-  import { provideRoom } from '../materials/room';
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, name, line, query, hint, path = [], list, view, active, before, small = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onreturn, onkeydown, children }: {
+  let { open, label, about, name, line, query, hint, path = [], list, view, active, links, linked = $bindable(false), before, small = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onreturn, onkeydown, children }: {
     open: boolean;
     /** What it does, for a screen reader, in front of where you are. */
     label: string;
@@ -34,18 +30,22 @@
     hint: string;
     /** What was picked on the way, each a step back. */
     path?: { id: string; name: string }[];
-    /** What it opens to. Handed on to what draws it, also while it leaves. */
-    list: T;
+    /** What it found, below it. Handed on to what draws it, also while it leaves. Without it there is only the line to type in. */
+    list?: T;
     /** Which list that is. Another one swaps, the same one only changes. */
     view: string;
     /** The id of the one the keys are on, for a screen reader. The page keeps it in sight. */
     active?: string;
+    /** The way to every page, as `Cell`s: a round button on the left opens them below it. Hears how to close them. */
+    links?: Snippet<[leave: () => void]>;
+    /** Whether those are open. */
+    linked?: boolean;
     /** The page you came from. With it a button back to there stands on the left. */
     before?: string;
-    /** At rest only the magnifying glass, for where something else stands beside it and there is little room. */
+    /** At rest only the magnifying glass, without the button for the pages, for where something else stands beside it and there is little room. */
     small?: boolean;
     input?: HTMLInputElement;
-    /** The glass, to hand the keys back to. */
+    /** The button it is at rest, to hand the keys back to. */
     element?: HTMLElement;
     onopen: () => void;
     onclose: () => void;
@@ -58,98 +58,94 @@
     /** Draws the list, and hears whether it is still the one that counts. */
     children: Snippet<[list: T, now: boolean]>;
   } = $props();
-  const id = $props.id(), { focus, share, widen } = useMotion();
-  // On a phone the open field needs the whole width.
-  const apart = $derived(!!before && !(open && screen.phone));
-  const answer = useAnswer(() => !open, () => false);
-  const tint = $derived(tintOf(answer.steps, element)), said = $derived({ name, line });
-  // Closed it answers as one button. Open, only what is in it does.
-  const ink = $derived(open ? undefined : inkOf(answer.steps));
-  provideRoom({ now: 'fill' });
-  $effect(() => (element ? answer.watch(element) : undefined));
-  widen(() => element, () => open);
-  /** What it opens to is only there from when it splits off until it has flowed back in. On the way back it gets lower too, so a long list goes up into the field and not to its own middle. */
-  let out = $state(false), below = $state<HTMLElement>();
-  $effect.pre(() => { if (open) out = true; });
-  const joined = () => { if (!open) out = false; };
+  const id = $props.id(), { focus, share } = useMotion();
+  let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), button = $state<HTMLElement>(), found = $state<HTMLElement>(), pages = $state<HTMLElement>();
+  // On a phone the open field needs the whole width, and a small one has no room beside it.
+  const alone = $derived(open && screen.phone), apart = $derived(!!before && !alone), beside = $derived(!!links && !alone && !small);
+  const shows = $derived(open && list !== undefined), leads = $derived(linked && beside);
+  /** What splits off below is only there from then until it has flowed back in. On the way back what was found gets lower too, so a long list goes up into the field and not to its own middle. */
+  let out = $state(false), led = $state(false);
+  $effect.pre(() => { if (shows) out = true; });
+  $effect.pre(() => { if (leads) led = true; });
+  $effect(() => { element = root?.querySelector<HTMLElement>('.bar button.under') ?? undefined; });
+  $effect(() => { if (open) linked = false; });
   $effect(() => { if (open && active) document.getElementById(active)?.parentElement?.scrollIntoView({ block: 'nearest' }); });
   /** Whoever went back with the keyboard goes on from here once the button is gone. */
   const goes = async (event: MouseEvent) => { onreturn?.(); await tick(); if (!before && event.detail === 0) element?.focus({ preventScroll: true }); };
-  const inside = (event: Event) => event.target instanceof Node && !!(element?.contains(event.target) || below?.contains(event.target));
+  const leave = () => { if (pages?.contains(document.activeElement)) button?.focus({ preventScroll: true }); linked = false; };
+  /** Opened with the keyboard, that goes along. */
+  const lead = async (event: MouseEvent) => { if (linked) return leave(); linked = true; if (event.detail === 0) { await tick(); pages?.querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true }); } };
+  const within = (event: Event, ...parts: (HTMLElement | undefined)[]) => event.target instanceof Node && parts.some((part) => part?.contains(event.target as Node));
+  function press(event: PointerEvent) {
+    if (open && !within(event, glass, found)) onclose();
+    if (linked && !within(event, button, pages)) linked = false;
+  }
+  const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || !linked) return; event.preventDefault(); event.stopPropagation(); leave(); };
 </script>
 
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
-<svelte:window onpointerdown={(event) => { if (open && !inside(event)) onclose(); }} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && inside(event)) event.preventDefault(); }} />
+<svelte:window onpointerdown={press} onkeydowncapture={escape} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && within(event, glass, found)) event.preventDefault(); }} />
 
-<div class="search" class:small {@attach share('--apart', () => apart)}>
-<Group gap={screen.phone ? 'nest' : 'gap'} at="top">
-<span class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!apart} onclick={goes} /></span>
-<Material bind:element moves class="coastal-search" data-open={open ? '' : undefined} options={drawn('glass', undefined, undefined, tint)}
-  role={open ? undefined : 'button'} tabindex={open ? undefined : 0} aria-label={open ? undefined : `${label}. ${name}, ${line}`}
-  onclick={open ? undefined : onopen}
-  onkeydown={(event: KeyboardEvent) => { if (!open && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); onopen(); } }}>
-  <div class="field" data-ink={ink}>
-    <Icon name="search" />
-    <!-- Both start in the column the words below start in. -->
-    <div class="words">
-      <div class="where" class:away={open} {@attach focus(() => !open)}>
-        <Swap id="{name}, {line}" what={said} fit>{#snippet children({ name, line })}<div class="name"><span role="status"><Text lines={1}>{name}</Text></span><Text role="small" quiet lines={1}>{line}</Text></div>{/snippet}</Swap>
-      </div>
-      <div class="type" class:away={!open} inert={!open} {@attach focus(() => open)}>
-        <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
-        {#if !query}<span class="hint" aria-hidden="true"><Swap what={path.length ? undefined : hint} fit>{#snippet children(hint)}<Text quiet>{hint}</Text>{/snippet}</Swap></span>{/if}
-        <input bind:this={input} value={query} aria-label={label} autocomplete="off" spellcheck="false" enterkeyhint="go"
-          role="combobox" aria-expanded={open} aria-controls="{id}-list" aria-activedescendant={active}
-          oninput={(event) => ontype(event.currentTarget.value)} {onkeydown} />
-        <span class="end"><Button bare material="none" icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></span>
-      </div>
+<div class="search" class:small class:phone={screen.phone} bind:this={root} {@attach share('--apart', () => apart)} {@attach share('--beside', () => beside)}>
+<Group gap={screen.phone ? 'nest' : 'gap'}>
+  <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!apart} onclick={goes} /></div>
+  <div class="ways"><Surface material="glass" shape="circle" label="Pages" hint="Pages" expanded={linked} connected={!beside} from={glass} bind:element={button} onclick={lead}><Icon name="menu" /></Surface></div>
+  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds label={open ? label : `${label}. ${name}, ${line}`} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
+    <div class="in" {@attach share('--open', () => open)}>
+      <Swap id={open ? 'write' : 'rest'} what={{ open }} fit>{#snippet children({ open }, here)}
+        {#if !open}<div class="rest">{#if !small}<Swap id="{name}, {line}" what={{ name, line }} fit>{#snippet children({ name, line })}<div class="name"><span role="status"><Text lines={1}>{name}</Text></span><Text role="small" quiet lines={1}>{line}</Text></div>{/snippet}</Swap>{/if}</div>
+        {:else}<div class="write">
+          <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
+          <input bind:this={input} value={query} placeholder={path.length ? undefined : hint} aria-label={label} autocomplete="off" spellcheck="false" enterkeyhint="go"
+            role="combobox" aria-expanded={shows} aria-controls={here ? `${id}-list` : undefined} aria-activedescendant={active}
+            oninput={(event) => ontype(event.currentTarget.value)} {onkeydown} />
+        </div>{/if}
+      {/snippet}</Swap>
+      <span class="start"><Icon name="search" /></span>
+      <div class="end" inert={!open} {@attach focus(() => open, 'push')}><Button bare icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></div>
     </div>
-  </div>
-</Material>
-<div class="below" class:phone={screen.phone} bind:this={below}>
-  <Surface material="glass" size="panel" nest="tight" connected={!open} onjoin={joined}>
-    {#if out}<Swap id={open ? view : undefined} what={open ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>{/if}
-  </Surface>
-</div>
+  </Surface></div>
+  <div class="below found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
+    {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>{/if}
+  </Surface></div>
+  <div class="below pages" bind:this={pages}><Surface material="glass" size="panel" nest="tight" connected={!leads} from={button} onjoin={() => { if (!leads) led = false; }}>
+    {#if led}<nav aria-label="Pages">{@render links?.(leave)}</nav>{/if}
+  </Surface></div>
 </Group>
 </div>
 
 <style>
-  .search { --apart: 0; --room: calc(var(--apart) * (var(--size-control) + var(--space-gap))); --open: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge))); position: relative; width: max-content; }
-  .back { position: absolute; }
-  :global(.coastal-search) {
-    position: relative;
-    width: max-content;
-    max-width: min(var(--size-panel), calc(100vw - 2 * calc(var(--reach-blur) - var(--space-edge)) - var(--room)));
-    margin-inline-start: var(--room);
-    border-radius: var(--radius-round);
-    overflow: clip;
-    pointer-events: auto;
-    cursor: pointer;
+  .search {
+    --apart: 0; --beside: 0; --off: var(--space-gap);
+    /* What the way back takes, and that with the button beside it. */
+    --one: calc(var(--size-control) + var(--off)); --first: calc(var(--apart) * var(--one)); --room: calc(var(--first) + var(--beside) * var(--one));
+    --open-wide: min(calc(var(--size-panel) + 2 * var(--space-section)), calc(100vw - 2 * var(--space-edge)));
+    position: relative; width: max-content; pointer-events: auto;
   }
-  :global(.coastal-search[data-open]) { width: var(--open); max-width: none; cursor: auto; }
-  :global(.coastal-search[data-lg-fallback]) { background: var(--fill-shade); }
-  .field { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; height: var(--size-control); padding-inline: var(--space-gap); }
+  .phone { --off: var(--space-nest); }
+  /* The bar gets higher than they are, and they stay beside its middle. */
+  .back, .ways { position: absolute; inset-block: 0; left: 0; display: grid; align-items: center; }
+  .ways { left: var(--first); }
+  .bar { width: max-content; margin-inline-start: var(--room); }
+  .in { --open: 0; position: relative; }
+  /* One control high at rest, as the pill in the corner. Open it is as high and as round as the line of a `Chat`, and what is in it goes in as far. */
+  .rest { display: flex; align-items: center; height: calc(var(--size-control) - 2 * var(--space-nest)); padding-inline: calc(2 * var(--space-nest) + var(--size-icon)) var(--space-nest); }
+  .name { max-width: calc(100vw - 2 * var(--reach-blur) - var(--size-control)); }
+  .write { display: flex; align-items: center; width: calc(var(--open-wide) - 2 * var(--space-nest)); height: var(--size-control); padding-inline: calc(var(--space-gap) + var(--size-icon) + var(--space-nest)) calc(var(--size-control) + var(--space-nest)); }
+  .start { position: absolute; inset-block: 0; left: calc((1 + var(--open)) * var(--space-nest)); display: grid; align-items: center; }
+  .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   /* Round, with its icon in the middle. */
-  .small :global(.coastal-search:not([data-open]) .field) { padding-inline: calc((var(--size-control) - var(--size-icon)) / 2); }
-  .small :global(.coastal-search:not([data-open]) .words) { position: absolute; width: 0; overflow: hidden; }
-  .words { position: relative; display: grid; flex: 1; align-items: center; min-width: 0; height: 100%; }
-  .where, .type { opacity: 0; visibility: hidden; }
-  .name { max-width: calc(100vw - 2 * var(--reach-blur)); }
-  .type { display: flex; align-items: center; min-width: 0; height: 100%; }
-  /* The one that is not there takes no room. */
-  .away { position: absolute; left: 0; }
-  .type.away { inset: 0; }
-  input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; }
-  .hint { position: absolute; left: 0; pointer-events: none; }
+  .small .rest { width: calc(var(--size-control) - 2 * var(--space-nest)); padding: 0; }
+  .small .start { left: calc(var(--space-tight) + var(--open) * (var(--space-gap) - var(--space-tight))); }
+  input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
+  input::placeholder { color: inherit; opacity: 1; }
   .steps { display: flex; align-items: center; gap: var(--space-nest); }
   .steps:not(:empty) { padding-right: var(--space-nest); }
   .step { flex: none; --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); }
-  /* As near the glass as anything nested, with its icon as far from the edge as the magnifying glass. */
-  .end { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); flex: none; margin-inline-end: calc((var(--size-icon) - var(--outer-height)) / 2); }
-  /* As wide as the field, and as far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
-  .below { --off: var(--space-gap); position: absolute; top: calc(100% + var(--off)); left: var(--room); width: var(--open); }
-  .phone { --off: var(--space-nest); }
+  /* As far under it as what splits off from the `Pill`. Their places are kept, out or not, and take no room. */
+  .below { position: absolute; top: calc(100% + var(--off)); }
   .below > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }
-  .list { max-height: calc(100svh - 2 * var(--space-edge) - var(--size-control) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .found { left: var(--room); width: var(--open-wide); }
+  .pages { left: var(--first); width: calc(var(--width-half) + var(--size-control)); }
+  .list { max-height: calc(100svh - 2 * var(--space-edge) - var(--height-row) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 </style>

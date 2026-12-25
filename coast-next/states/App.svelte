@@ -81,7 +81,7 @@
 {#snippet missing()}<Empty sky="clear" title="Not in your library" line="Coast can ask for “{search.query}”."><Button material="clear" icon="plus" label="Request it" onclick={search.hide} /></Empty>{/snippet}
 {#snippet unreached()}<Empty sky="night" title={tried('Search is away', 'Still away')} line="Your places and settings still open.">{@render again()}</Empty>{/snippet}
 {#snippet bar()}
-  <Dock at="top" shown={!hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across><SearchBar loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{#if screen.phone && !search.open && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}</Dock>
+  <Dock at="top" shown={!hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide} aside={hub.open}>{#snippet middle()}<Stack across><SearchBar loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{#if screen.phone && !search.open && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}</Dock>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}

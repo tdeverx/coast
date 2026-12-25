@@ -64,7 +64,6 @@ There is one way to move something: `materials/linked.svelte.ts`. It takes each 
 | `useMotion()` → `swipe` | A finger pushes a side back to where it came from. What it hears is how far, so everything that goes along can follow |
 | `useMotion()` → `size` | Its own size, for glass that grows and shrinks round what is in it. Bounces like glass that splits and joins |
 | `useMotion()` → `deepen` | A strip of blur that gets stronger where it is, on refocus, for words that come into focus on it |
-| `useMotion()` → `widen` | Between the width of what is in it and one of its own once it is open, like the search. It is called, not attached |
 | `useMotion()` → `scroll` | A row goes sideways to a place, by so many px |
 | `useLink()` → `run(step)` | Any other movement, like a page change or a physics: `step(seconds)` moves it on and says whether it goes on |
 | `useLink()` → `moved([scroller])` | Scrolling, right after it: the glass is drawn there at once |

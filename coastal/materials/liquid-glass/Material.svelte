@@ -23,6 +23,8 @@
     moves?: boolean;
     /** One with the nearest glass of its group, or on its own, or held between the two, from 0 to 1. Left out, it cannot connect. */
     connected?: boolean | number;
+    /** The glass it comes out of and flows back into, when that is not the nearest. */
+    from?: HTMLElement;
     /** It has just flowed into its neighbour. */
     onjoin?: () => void;
     children?: Snippet;
@@ -32,7 +34,7 @@
   };
 
   let {
-    options, as = 'div', href, type, disabled, press, moves, connected, onjoin, children,
+    options, as = 'div', href, type, disabled, press, moves, connected, from, onjoin, children,
     appearance, material, tint, radius, smoothing, labelsInGlass, bleed, floating, adaptive, specular,
     element = $bindable(), render, ...attributes
   }: Props = $props();
@@ -68,7 +70,7 @@
       actionPress?.down(event);
     } : attributes.onpointerdown,
   });
-  const connect = connecting(() => connected ?? false, link, () => scene?.(), () => onjoin?.());
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), () => onjoin?.(), () => from);
   // Held, it counts as where it is being taken, so whatever it flows into is still found.
   let stood = false;
   const joined = $derived(typeof connected === 'number' ? !stood : (stood = !!connected));

@@ -44,9 +44,10 @@ function nearest(node: HTMLElement) {
 /**
  * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
  * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
+ * `from` is the glass it belongs to, for where another one stands nearer.
  * A number is a finger that holds it on the way: how far it is one with the other, from 0 to 1.
  */
-export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void): Attachment<HTMLElement> {
+export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void, from?: () => HTMLElement | undefined): Attachment<HTMLElement> {
   return (node) => {
     const spring = createSpring(1 - Number(untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, revision = 0;
@@ -89,7 +90,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
     const layout = () => {
       // Whoever it was one with is where it comes from, also when others leave at the same time.
       if (!home?.isConnected || (connected() && spring.value === 1)) {
-        const next = nearest(node);
+        const next = from?.() ?? nearest(node);
         if (next !== home) { leave(); home = next; leave = home ? resized(size, home) : () => {}; }
       }
       way = home ? wayInto(placeOf(node), placeOf(home)) : { x: 0, y: 0 };

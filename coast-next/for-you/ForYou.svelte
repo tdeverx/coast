@@ -171,7 +171,10 @@
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
-  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack><Stack across="wrap"><SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} /><Swap fit what={search.open ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{#if !search.open}{@render hub.below?.()}{/if}</Stack>{/snippet}</Dock>
+  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide} aside={hub.open} under={alone ? undefined : hub.below}>
+    {#snippet start()}<Swap fit id={alone || !hub.corner ? undefined : 'corner'} what={alone ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap>{/snippet}
+    {#snippet middle()}<SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} />{/snippet}
+  </Dock>
 {/snippet}
 
 {#snippet shore()}<Stack across gap="tight">{#each week as day (day.id)}<Media size="control" shape="circle" art={day.wide} name="" />{/each}</Stack>{/snippet}

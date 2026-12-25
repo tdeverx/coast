@@ -75,7 +75,7 @@ export class Bar {
   readonly step = $derived(this.path.at(-1));
   readonly list = $derived.by(() => {
     const text = this.query.trim();
-    if (!text) return this.step ? this.step.next?.() ?? [] : this.home();
+    if (!text) return this.step?.next?.() ?? [];
     if (!this.step) return this.search(text);
     return this.step.within?.(text) ?? (this.step.next?.() ?? []).filter((item) => matches(`${item.name} ${item.also ?? ''}`, text));
   });
@@ -95,7 +95,7 @@ export class Bar {
   show = async () => {
     if (this.open) return this.input?.focus();
     this.open = true; this.said = ''; this.path = []; this.query = '';
-    this.cursor = Math.max(0, this.list.findIndex((item) => item.id === `world-${this.at.world}`));
+    this.cursor = 0;
     await tick();
     // On a touch screen the keyboard would cover what just opened. There it waits for a tap on the field.
     if (matchMedia('(pointer: fine)').matches) this.input?.focus({ preventScroll: true });
@@ -274,10 +274,6 @@ export class Bar {
     { id: 'party', name: 'Party', icon: 'party', kind: 'action', fit: 'half', also: 'start watch together friends invite', next: () => this.of('watch').slice(0, 6).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })), within: (text) => this.found(text, this.of('watch')).slice(0, 8).map((item) => ({ ...this.asTitle(item), next: () => this.friends((name) => this.play(item, name)) })) },
     { id: 'settings', name: 'Settings', icon: 'settings', kind: 'action', fit: 'half', also: 'preferences account options', next: () => [...this.settings(), ...this.tabs()], within: (text) => [...this.tabs(), ...this.settings(true)].filter((item) => matches(`${item.name} ${item.also ?? ''}`, text)).slice(0, 12) },
   ];
-  /** Open, before anything is typed: only the four places. Their pages are one step in, the rest a few letters away.
-   *  Universes cut across all four places, so they are found by name and from the titles in them. */
-  home = (): Item[] => [...this.places().filter((item) => item.id !== 'world-universes')];
-
   /** Titles by name or by who made them, best first. */
   found(text: string, from: Title[]) {
     return rankSearch(from.map((item) => ({ item, title: item.name, authors: item.by ? [item.by] : [] })), text).map(({ item }) => item).filter((item) => matches(`${item.name} ${item.by ?? ''}`, text));

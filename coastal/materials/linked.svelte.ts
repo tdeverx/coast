@@ -624,34 +624,6 @@ function sideways(link: Link, view: HTMLElement, by: number, done: () => void, s
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
 }
 
-/** Between the width of what is in it and one of its own, on push. Both are asked again each time: the words may still be finding theirs. */
-function widen(link: Link, element: () => HTMLElement | undefined, open: () => boolean) {
-  let before: number | undefined, stop = () => {}, way: Way = { x: 0, y: 0 };
-  const bounce = rebound(() => [[untrack(element), way]]);
-  const width = (node: HTMLElement, value = '') => { node.style.width = value; return node.offsetWidth; };
-  // Before the page changes, so it knows where it comes from.
-  $effect.pre(() => { open(); before = untrack(element)?.offsetWidth; });
-  $effect(() => {
-    open();
-    const node = untrack(element), from = before;
-    if (!node || from === undefined || link.still) return void bounce.stop();
-    stop();
-    const more = width(node) - from, there = middle(node);
-    const clock = springClock('push');
-    clock.to(1, node);
-    node.style.width = `${from}px`;
-    way = grows(between(middle(node), there), { x: more, y: 0 });
-    bounce.go(more > 0 ? 'stops' : 'hits', 0);
-    stop = link.run((dt) => {
-      const on = clock.step(dt), to = width(node);
-      if (on) node.style.width = `${from + (to - from) * clock.value}px`;
-      bounce.step(clock.value, clock.speed);
-      return on;
-    });
-  });
-  $effect(() => () => { stop(); bounce.stop(); });
-}
-
 /**
  * Comings and goings, in step with the glass. Call it while the piece is being made, then attach what it gives:
  * `slide` comes from the place the piece has in its CSS (`translate`), `focus` comes into focus where it is, on refocus, or
@@ -660,7 +632,6 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, from the speed a hand gave it, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
- * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `swipe` lets a finger push a side back to where it came from, or pull down what has the whole screen: hand `slide` or `share` what it hears, as how far it still is here.
  * `arrive` is for one more in a list that is already there, like a result while someone types. With `grows` it also comes from nothing to its size, and `leave` undoes that, for a picture of it.
  * `shifts` brings what stands elsewhere in a list to its new place.
@@ -669,7 +640,6 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
 export function useMotion() {
   const link = useLink();
   return {
-    widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
     fade: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
