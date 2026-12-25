@@ -137,17 +137,29 @@
   // Without the pill, what is beside it stands where that was.
   $effect(() => { reach = wide + (room ?? 0) - (left ? past : 0); });
 
-  let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: ReturnType<typeof placeOf> | undefined;
+  type Place = ReturnType<typeof placeOf>;
+  let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: Place | undefined;
   /** The way to the side, on the spring the side itself comes on. What is beside it moves up, and the picture goes over, from the one place to the other as they are now. */
   const way = useSpring('push', untrack(() => Number(left)), go);
+  /** Where the picture starts and ends. Read once, and again when something there changes size: read on the way, every step would lay the page out twice. */
+  let ends: { from: Place; there: Place; base: Place } | undefined;
+  const read = (to: HTMLElement, traveller: HTMLElement) => {
+    if (home?.offsetWidth) from = placeOf(home);
+    return from && { from, there: placeOf(to), base: placeOf(traveller.offsetParent as HTMLElement) };
+  };
+  $effect(() => {
+    const nodes = [home, home?.closest<HTMLElement>('.coastal-group'), root, aside.face, aside.face?.closest<HTMLElement>('aside')].filter((node) => !!node);
+    ends = undefined;
+    return nodes.length ? resized(() => { ends = undefined; if (aside.away) go(); }, ...nodes) : undefined;
+  });
   function go() {
     const share = way.value, to = aside.face;
+    if (you && to && traveller && !ends) ends = read(to, traveller);
     root?.style.setProperty('--over', share.toFixed(4));
     if (share === Number(left) && !aside.held) return void (aside.away = false);
     if (!you || !to || !traveller) return;
-    if (home?.offsetWidth) from = placeOf(home);
-    if (!from) return;
-    const there = placeOf(to), base = placeOf(traveller.offsetParent as HTMLElement), at = (a: number, b: number) => a + (b - a) * share;
+    if (!ends) return;
+    const { from, there, base } = ends, at = (a: number, b: number) => a + (b - a) * share;
     const size = at(from.width, there.width);
     traveller.style.width = traveller.style.height = `${size.toFixed(2)}px`;
     traveller.style.translate = `${(at(from.x, there.x) - base.x).toFixed(2)}px ${(at(from.y, there.y) - base.y).toFixed(2)}px`;
