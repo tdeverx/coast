@@ -342,7 +342,7 @@
           {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
-          <div class="way" {@attach follow('--way', () => (ahead.out && shares ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach follow('--from', placed, 'carry', 'px')}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
+          <div class="way" {@attach follow('--way', () => (ahead.out && shares ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach follow('--ahead', placed, 'carry', 'px')}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
             {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
             <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
@@ -442,7 +442,7 @@
   .page { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-nest); }
   /* A row of cards runs on to the edge of the glass. */
   .page:has(> :global(section)) { margin-inline: calc(-1 * var(--space-gap)); }
-  .ahead { --from: 0px; position: absolute; left: var(--from); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
+  .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 0; width: max-content; padding-block-end: var(--space-gap); }
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
   .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
