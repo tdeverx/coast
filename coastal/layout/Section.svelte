@@ -1,4 +1,4 @@
-<!-- One titled part of a page. A row runs past both edges and starts and stops on them, a list fills the width in columns, and a whole one is as wide as the page. -->
+<!-- One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, and a whole one is as wide as the page. -->
 <script module lang="ts">
   const known = new WeakMap<object, string>();
   let many = 0;
@@ -72,9 +72,11 @@
     padding-block: var(--space-gap);
     padding-inline: var(--space-edge) var(--end);
     scroll-padding-inline: var(--space-edge) var(--end);
+    /* It comes to rest with a card at its start, never halfway through one, or at its end. */
+    scroll-snap-type: x mandatory;
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
-  .row > :global(*) { flex: none; }
+  .row > :global(*) { flex: none; scroll-snap-align: start; }
 </style>

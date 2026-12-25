@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One titled part of a page. A row runs past both edges and starts and stops on them, a list fills the width in columns, and a whole one is as wide as the page.
+One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, and a whole one is as wide as the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ One titled part of a page. A row runs past both edges and starts and stops on th
 
 ## Use
 
-One row of a page. Put any pieces in it, they line up and scroll together.
+One row of a page. Put any pieces in it, they line up and scroll together. However it is scrolled, a row settles: with a card at the page's edge, or at its end. A step of a mouse wheel or an arrow key goes one card on.
 
 ```svelte
 <Section title="Carry on">{#each titles as title}<Card shape="wide" art={title.art} name={title.name} />{/each}</Section>
