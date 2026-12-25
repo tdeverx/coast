@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. It decides nothing: what is found, and what the keys do, is up to the page.
+The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -18,6 +18,8 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
 | `small` | `boolean` | `false` | At rest only the magnifying glass, for where something else stands beside it and there is little room. |
 | `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. |
+| `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
+| `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The button it is at rest, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
@@ -50,7 +52,7 @@ Open it is as wide as a line can be, or as the `room` its `Dock` hands it. Then 
 
 Leave out `list` until there is something to show, and nothing opens below the line. Given one, a panel as wide as the line splits off and flows back in the way everything in a [Group](Group.md) does, as far under it as what splits off from the [Pill](Pill.md). On the way back a long list gets lower too, so it goes up into the line. Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
 
-The ways to the pages are not in it. They stand on the left of the same strip, in a [Fold](Fold.md).
+The ways to the pages go in its `start`, in a [Fold](Fold.md). The two are one [Group](Group.md): open, or `small`, this takes that button in and stands in its place. Hand on what `start` hears as `taken` and `into`. While that is open over this, set `over`, and it is the other way round.
 
 There is no blur and no darkening behind any of it.
 

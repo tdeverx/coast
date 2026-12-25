@@ -2,6 +2,7 @@
   The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
+  What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
@@ -14,7 +15,7 @@
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children }: {
+  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -37,6 +38,10 @@
     small?: boolean;
     /** How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. */
     room?: number;
+    /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
+    start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
+    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
+    over?: boolean;
     input?: HTMLInputElement;
     /** The button it is at rest, to hand the keys back to. */
     element?: HTMLElement;
@@ -51,7 +56,9 @@
   } = $props();
   const id = $props.id(), { focus, follow, share } = useMotion();
   let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), found = $state<HTMLElement>();
-  const shows = $derived(open && list !== undefined), tiny = $derived(small && !open);
+  const takes = $derived(open || small), shows = $derived(open && list !== undefined), tiny = $derived(small && !open);
+  /** What stands before it takes of the room. */
+  let lead = $state(0);
   /** How wide the words in it are at rest. */
   let hug = $state<number>();
   /** What was found is only there from then until it has flowed back in. On the way back it gets lower too, so a long list goes up into the field and not to its own middle. */
@@ -66,10 +73,11 @@
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={press} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && within(event, glass, found)) event.preventDefault(); }} />
 
-<div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)}>
-<Group gap={screen.phone ? 'nest' : 'gap'}>
-  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
-    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => room, 'push')} {@attach follow('--hug', () => hug, 'push')}>
+<div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
+<Group><div class="row">
+  {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
+  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
+    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (room === undefined ? undefined : room - lead), 'push')} {@attach follow('--hug', () => hug, 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
@@ -80,25 +88,29 @@
             oninput={(event) => ontype(event.currentTarget.value)} {onkeydown} />
         </div>
       </div>
-      {#if small}<span class="start" {@attach focus(() => tiny)}><Icon name="search" /></span>{/if}
+      {#if small}<span class="icon" {@attach focus(() => tiny)}><Icon name="search" /></span>{/if}
       <div class="end" inert={!open} {@attach focus(() => open, 'push')}><Button bare icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></div>
     </div>
-  </Surface></div>
+  </Surface>
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
     {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>{/if}
-  </Surface></div>
-</Group>
+  </Surface></div></div>
+</div></Group>
 </div>
 
 <style>
   .search {
-    --full: 0; --off: var(--space-gap);
-    position: relative; width: max-content; pointer-events: auto;
-    /* Open it is higher than what stands beside it, and keeps its middle at the same height. */
-    margin-block-start: calc(-1 * var(--full) * var(--space-nest));
+    --full: 0; --takes: 0; --off: var(--space-gap);
+    width: max-content;
+    /* What stands before it keeps its height, also when this is higher. */
+    height: var(--size-control);
   }
   .phone { --off: var(--space-nest); }
-  .bar { width: max-content; }
+  .row { display: flex; }
+  /* The gap goes along with what is taken in. */
+  .lead { padding-inline-end: calc((1 - var(--takes)) * var(--off)); }
+  /* Open it is higher than what stands beside it, and keeps its middle at the same height. */
+  .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
   /* At rest one control high. Open as high and as round as the line of a `Chat`, and what is in it goes in as far. Small it is one control, round, with its icon in the middle. */
   .in {
     --line: 1; --open: 0; --hug: 0px; --given: calc(100vw - 2 * var(--space-edge));
@@ -109,10 +121,11 @@
   }
   .write { display: flex; align-items: center; height: 100%; padding-inline: calc(var(--space-nest) + var(--open) * (var(--space-gap) - var(--space-nest))) calc(var(--space-nest) + var(--open) * var(--size-control)); }
   .line { flex: 1; position: relative; min-width: 0; height: 100%; }
-  .hint { position: absolute; inset: 0; display: grid; align-items: center; pointer-events: none; }
+  /* The bounce on the way back is not a reason to cut the word off. */
+  .hint { position: absolute; inset: 0; min-width: min(var(--hug), var(--most)); display: grid; align-items: center; pointer-events: none; }
   .size { position: absolute; width: max-content; visibility: hidden; }
   .over { opacity: 0; }
-  .start { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
   .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   input { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
   .steps { display: flex; align-items: center; gap: var(--space-nest); }

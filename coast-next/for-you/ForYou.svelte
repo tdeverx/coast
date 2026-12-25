@@ -18,7 +18,6 @@
   import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { featured, heroOf, made, title as known, titles as all, universes, type Title } from '../search/brain/library';
-  import Links from '../search/Links.svelte';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import Automatic from '../automations/One.svelte';
@@ -171,12 +170,10 @@
 
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
-{#snippet pages()}<Links back={!hub.corner} />{/snippet}
 {#snippet bar()}
-  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} over={search.paged} whole={alone} leave={hub.open ? hub.rest : wide} under={hub.below}>
+  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>
     <!-- An open page's own choices take the place of the pages on a phone. Where there is room they stand after the search, until that opens. -->
-    {#snippet start()}<Swap fit id={screen.phone && hub.corner ? 'corner' : 'pages'} what={(screen.phone && hub.corner) || pages}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap>{/snippet}
-    {#snippet beside(room)}<Stack across><SearchBar {room} small={!!hub.corner && screen.phone} />{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
+    {#snippet beside(room)}<Stack across><SearchBar {room} back={!hub.corner} small={!!hub.corner && screen.phone} />{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
   </Dock>
 {/snippet}
 

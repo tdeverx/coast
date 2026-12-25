@@ -1,6 +1,7 @@
 <!--
   A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out.
   Away from where you started, a way back splits off on its left.
+  Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along.
   A press anywhere else, Escape and going on somewhere else close it.
 -->
 <script lang="ts">
@@ -12,7 +13,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
-  let { icon, label, open = $bindable(false), before, onreturn, children: holds }: {
+  let { icon, label, open = $bindable(false), before, onreturn, taken = false, into, children: holds }: {
     icon: IconName;
     /** What it holds, for a screen reader and as its hint. */
     label: string;
@@ -21,11 +22,16 @@
     before?: string;
     /** Back to the page before this one. */
     onreturn?: () => void;
+    /** What stands beside it has opened and takes it in. On a phone the way back goes along, else that stays. */
+    taken?: boolean;
+    /** The glass that takes it in, in the same `Group`. */
+    into?: HTMLElement;
     /** What it holds, like a `Stack` of `Cell`s. Hears how to close it. */
     children: Snippet<[leave: () => void]>;
   } = $props();
   const { share } = useMotion();
   let glass = $state<HTMLElement>();
+  const returns = $derived(!!before && !(taken && screen.phone));
   const button = () => glass?.querySelector<HTMLElement>('button.under');
   const leave = () => { if (glass?.contains(document.activeElement)) button()?.focus({ preventScroll: true }); open = false; };
   /** Opened with the keyboard, that goes along. */
@@ -38,10 +44,10 @@
 
 <svelte:window onpointerdown={elsewhere} onfocusin={elsewhere} onkeydowncapture={escape} />
 
-<div class="fold" class:phone={screen.phone} {@attach share('--apart', () => !!before)}>
+<div class="fold" class:phone={screen.phone} {@attach share('--apart', () => returns)} {@attach share('--taken', () => taken)}>
 <Group gap={screen.phone ? 'nest' : 'gap'}>
-  <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!before} onclick={goes} /></div>
-  <div class="button"><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds {label} hint={open ? undefined : label} expanded={open} bind:element={glass} onclick={press}>
+  <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={goes} /></div>
+  <div class="button"><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds {label} hint={open ? undefined : label} expanded={open} connected={taken} from={into} bind:element={glass} onclick={press}>
     <Swap id={open ? 'open' : 'rest'} what={{ open }} fit>{#snippet children(what)}{#if what.open}<nav aria-label={label}>{@render holds(leave)}</nav>{:else}<span class="icon" data-body><Icon name={icon} /></span>{/if}{/snippet}</Swap>
   </Surface></div></div>
 </Group>
@@ -49,15 +55,15 @@
 
 <style>
   .fold {
-    --apart: 0; --off: var(--space-gap);
+    --apart: 0; --taken: 0; --off: var(--space-gap);
     /* What the way back takes. */
     --room: calc(var(--apart) * (var(--size-control) + var(--off)));
     position: relative; width: max-content; pointer-events: auto;
   }
   .phone { --off: var(--space-nest); }
   .back { position: absolute; inset: 0 auto auto 0; }
-  /* Its place stays that of the button, so nothing moves when it grows. */
-  .button { position: relative; width: var(--size-control); height: var(--size-control); margin-inline-start: var(--room); }
+  /* Its place stays that of the button, so nothing moves when it grows. Taken in there is none. */
+  .button { position: relative; width: calc((1 - var(--taken)) * var(--size-control)); height: var(--size-control); margin-inline-start: var(--room); }
   .stands { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .icon { display: grid; place-items: center; width: calc(var(--size-control) - 2 * var(--space-tight)); height: calc(var(--size-control) - 2 * var(--space-tight)); }
   nav { width: calc(var(--width-half) + var(--size-control)); }

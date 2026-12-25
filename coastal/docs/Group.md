@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Surfaces of the same glass that belong together. Close to each other they flow into one shape, like drops.
+Surfaces of the same glass that belong together. Close to each other they flow into one shape, like drops. One inside another is part of it, so what stands in either can flow together.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -42,6 +42,8 @@ Give a surface in the group `connected`. On, it is one with the nearest surface 
 - Connected, it cannot be pressed or tabbed to. Its place stays free, so nothing jumps when it comes back.
 - `onjoin` tells when it has flowed in and is out of sight. That is when to change what is in it, before it pulls away again.
 - It can be turned round halfway. With reduced motion it is simply there or not.
+
+A group inside a group is part of it, so a [Fold](Fold.md) before a [Search](Search.md) can flow into it. Only the outer one counts for the finish.
 
 Glass that stands inside a surface of the group, like a button in a pill, lies on it as glass of its own. It does not flow into the group and nothing connects with it.
 

@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out. Away from where you started, a way back splits off on its left. A press anywhere else, Escape and going on somewhere else close it.
+A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out. Away from where you started, a way back splits off on its left. Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along. A press anywhere else, Escape and going on somewhere else close it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -11,13 +11,15 @@ A round button of glass that turns into what it holds. Pressed, the same glass g
 | `open` | `boolean` | `$bindable(false)` |  |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
+| `taken` | `boolean` | `false` | What stands beside it has opened and takes it in. On a phone the way back goes along, else that stays. |
+| `into` | `HTMLElement` |  | The glass that takes it in, in the same `Group`. |
 | `children` | `Snippet<[leave: () => void]>` | required | What it holds, like a `Stack` of `Cell`s. Hears how to close it. |
 
 <!-- /options -->
 
 ## Use
 
-The ways to every page, on the left of the strip along the top.
+The ways to every page, on the left of the strip along the top. Alone it goes in the `start` of a [Dock](Dock.md), beside a search in the `start` of that.
 
 ```svelte
 <Dock at="top">
@@ -29,7 +31,7 @@ The ways to every page, on the left of the strip along the top.
 </Dock>
 ```
 
-The button itself becomes what it holds: one piece of glass that grows from its place at the top left, and shrinks back into the button. Its place on the strip stays as large as the button, so nothing beside it moves. It grows over that, so tell the `Dock` with `over`, and what stands `beside` goes out of focus until it is closed. Call `leave` once someone picked something.
+The button itself becomes what it holds: one piece of glass that grows from its place at the top left, and shrinks back into the button. Its place on the strip stays as large as the button, so nothing beside it moves. It grows over that. In the `start` of a [Search](Search.md) the two are one group, so it takes the search in while it is open, and an open search takes it in (`taken`, `into`). Call `leave` once someone picked something.
 
 It is for a few lasting places. What you can do with one thing goes in a [Menu](Menu.md).
 
