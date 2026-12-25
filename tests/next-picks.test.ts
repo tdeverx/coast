@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { targetOf } from '../src/next/card/picks.svelte';
+import { targetOf } from '../src/next/card/picked';
 import type { Shown } from '../src/next/titles';
 
 type Given = Pick<Shown, 'id' | 'item' | 'thing'>;

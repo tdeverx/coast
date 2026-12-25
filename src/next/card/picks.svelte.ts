@@ -1,21 +1,12 @@
 // Several titles picked at once, to do one thing to all of them, the way the classic shelves do it: one after the other,
 // and what could not be done stays picked.
-import { isMediaGroup } from '#lib/media/actions.js';
 import { changeMany } from '#lib/ui/client.js';
 import { relationshipCommand, type Relationship } from '#lib/ui/relationships.js';
 import { told } from '../notes/told';
-import type { Shown } from '../titles';
 import type { Facts } from './badges';
 import { changed } from './menu/changed.svelte';
+import { MOST, type Target } from './picked';
 
-/** No more than this at once, as the server has it. */
-export const MOST = 60;
-/** What of a title can be picked: its id in Coast, and how its watching is kept if it is watched at all. */
-export type Target = { id: string; card: string; tracking?: 'tracking' | 'tracking/bulk' };
-export function targetOf({ id, item, thing }: Pick<Shown, 'id' | 'item' | 'thing'>): Target | undefined {
-  if (item) return { id: item.id, card: id, tracking: isMediaGroup(item) ? 'tracking/bulk' : 'tracking' };
-  return thing?.workId && thing.kind !== 'volume' ? { id: thing.workId, card: id } : undefined;
-}
 /** What a card shows of it. */
 const shows = (what: Relationship, on: boolean): Facts => (what === 'watchlist' ? { saved: on } : {});
 
@@ -66,5 +57,6 @@ class Picks {
   forget = () => (this.tracked ? this.#each(({ id, tracking }) => ({ path: tracking!, body: { mediaId: id, action: 'progress', acknowledged: true, positionSeconds: 0 } }), { left: undefined }) : undefined);
 }
 export type { Picks };
+export { MOST, targetOf, type Target } from './picked';
 /** One for the whole interface: going somewhere else is done with picking. */
 export const picks = new Picks();
