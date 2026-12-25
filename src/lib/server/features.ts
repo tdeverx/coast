@@ -7,7 +7,7 @@ import { AppError } from './security/errors';
 import { featureDefinitions, featureGranted, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
-const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar']);
+const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
 
 type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
 export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean };

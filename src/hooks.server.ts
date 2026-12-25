@@ -9,6 +9,7 @@ import { requestDiagnostics, requestDiagnosticLevel } from '#lib/server/diagnost
 import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
+import { hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath } from '#lib/interface.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
 import {
@@ -119,6 +120,19 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
     redirect(303, '/onboarding');
   }
+  // The cookie only tells the router which shell to try. The account decides, on every request.
+  const hinted = hintsNext(event.request.headers.get('cookie')), address = event.url.pathname + event.url.search;
+  const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const;
+  if (event.route.id?.startsWith('/(next)')) {
+    if (!nextPath(event.url.pathname)) redirect(303, (event.url.pathname.slice('/next'.length) || '/') + event.url.search);
+    if (!config.features.newInterface) {
+      event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
+      redirect(303, address);
+    }
+  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && nextPath(event.url.pathname)) {
+    event.cookies.set(INTERFACE_COOKIE, 'next', { ...hint, maxAge: 60 * 60 * 24 * 400 });
+    redirect(303, address);
+  } else if (hinted && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
   const experimentalFeature = experimentalPathFeature(event.url.pathname);
 
   if (experimentalFeature && !(/\/synced\/[^/]+\/(leave|decline)$/).test(event.url.pathname) && !featureEnabled(config, experimentalFeature)) {
@@ -153,6 +167,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
 export const handle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
+  // The router asks this before every page. It reads nothing but the request.
+  if (event.url.pathname === INTERFACE_PROBE) return new Response(hintsNext(event.request.headers.get('cookie')) ? 'next' : 'classic', { headers: { 'Cache-Control': 'private, no-store' } });
   if (platformStopping()) return Response.json({status:'unavailable'}, {status:503, headers:{'Cache-Control':'no-store'}});
   const id = correlationId(event.request.headers.get('x-coast-correlation-id'));
   const requestId = crypto.randomUUID();

@@ -110,6 +110,9 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/controls/ModalToastHost.svelte': { owner: 'src/lib/ui/components/Dialog.svelte', reason: 'Native modal surfaces render the existing toast stack above their own content.' },
 };
 
+/** Has no markup: its loader always answers 404, which the classic error page draws. */
+const emptyErrorRoute = 'src/routes/(classic)/[...missing=page]/+page.svelte';
+
 /** These thin routes delegate presentation to registered detail compositions. */
 export const delegatedReferenceRoutes: Record<string, readonly string[]> = {
   'src/routes/(classic)/profile/[username]/+page.svelte':['src/lib/profile/Details.svelte'],
@@ -213,7 +216,7 @@ export function validateReferenceCoverage(options: {
     if (!represented.has(owner)) throw new Error(`Dynamic reference owner is not represented: ${owner}`);
     for (const target of targets) if (!represented.has(target)) throw new Error(`Dynamic reference target is not represented: ${target}`);
   }
-  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !represented.has(path));
+  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
   if (unaccounted.length) throw new Error(`User-facing Svelte owners missing reference coverage:\n${unaccounted.sort().join('\n')}`);
   return { recipes: options.recipes.length, owners: represented.size, internal: Object.keys(internalReferenceOwners).length, delegated: Object.keys(delegatedReferenceRoutes).length };
 }

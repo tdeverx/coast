@@ -9,7 +9,6 @@ import { stretched } from './liquid-glass/vendor/motion/physics';
 import { rebound, type Way } from './liquid-glass/press-surface';
 import { handSpeed } from './hand';
 import { placeOf } from './liquid-glass/surface-context';
-import { resized } from './resized';
 import { motions, springOf, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */

@@ -20,7 +20,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onstop, onseek, onback, onskip, host, words, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, hands, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, hands, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */

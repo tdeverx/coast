@@ -27,7 +27,7 @@ for(const file of files) {
  graph.set(resolve(file),imports);
 }
 function reachable(roots:string[]) {const seen=new Set<string>();function visit(path:string){if(seen.has(path))return;seen.add(path);for(const imported of graph.get(path)??[])visit(imported);}roots.forEach(visit);return seen;}
-const roots=files.filter(file=>file.startsWith('src/routes/')&&!file.startsWith('src/routes/(classic)/ui-preview/')||/^src\/(hooks|service-worker|app\.d)/.test(file)).map(file=>resolve(file));
+const roots=files.filter(file=>file.startsWith('src/routes/')&&!file.startsWith('src/routes/(classic)/ui-preview/')||/^src\/(hooks|params|service-worker|app\.d)/.test(file)).map(file=>resolve(file));
 const production=reachable(roots), toolingRoots:string[]=[];
 for(const file of [...await walk('scripts'),...await walk('tests')].filter(file=>file.endsWith('.ts'))) {
  const text=await Bun.file(file).text();for(const imported of ts.preProcessFile(text,true,true).importedFiles){const path=modulePath(imported.fileName,resolve(file));if(path)toolingRoots.push(path);}

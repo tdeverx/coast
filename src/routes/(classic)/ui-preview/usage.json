@@ -178,6 +178,9 @@
     "src/lib/ui/work-menu/ReadingCommands.svelte": 1,
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
+    "src/next/NotYet.svelte": 1,
+    "src/next/Shell.svelte": 1,
+    "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
     "src/routes/(classic)/+layout.svelte": 1,
     "src/routes/(classic)/discover/+page.svelte": 1,
@@ -204,7 +207,9 @@
     "src/routes/(classic)/setup/+page.svelte": 1,
     "src/routes/(classic)/share/+page.svelte": 1,
     "src/routes/(classic)/synced/[id]/+page.svelte": 1,
-    "src/routes/(classic)/ui-preview/ReferenceEditor.svelte": 1
+    "src/routes/(classic)/ui-preview/ReferenceEditor.svelte": 1,
+    "src/routes/(next)/+layout.svelte": 1,
+    "src/routes/(next)/next/[...rest]/+page.svelte": 1
   },
   "nativeExamples": 18,
   "menus": {
@@ -597,7 +602,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 21,
+    "clear": 22,
     "glassDark": 4
   },
   "charts": {

@@ -6,7 +6,7 @@
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
-  import { tick, type Snippet } from 'svelte';
+  import type { Snippet } from 'svelte';
   import Button from '../elements/Button.svelte';
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
@@ -15,7 +15,7 @@
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children }: {
+  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -93,7 +93,7 @@
     </div>
   </Surface>
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
-    {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render children(list, now)}</div>{/snippet}</Swap>{/if}
+    {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render draws(list, now)}</div>{/snippet}</Swap>{/if}
   </Surface></div></div>
 </div></Group>
 </div>

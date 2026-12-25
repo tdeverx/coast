@@ -450,6 +450,8 @@
 
     };
   });
+  // Someone who switched the new interface on gets it with a fresh page, so nothing of this one is left running.
+  $effect(() => { if (data.user && data.capabilities.newInterface) location.reload(); });
   reportFailure(()=>syncedPlayer.notice, undefined, 'current-viewer');
   reportFailure(() => expiredViewer && expiredViewer === data.user?.id ? {
     text: 'Your session has expired. Your current page is still here.',
