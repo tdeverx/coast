@@ -1,6 +1,6 @@
 <!-- The hero with whatever it can be given, one case after another. -->
 <script lang="ts">
-  import { Bar, Button, Cell, Frame, Hero, Card, Page, Section, Segmented, type Featured } from '../../coastal';
+  import { Dock, Button, Cell, Frame, Hero, Card, Page, Section, Segmented, type Featured } from '../../coastal';
   import { titles } from '../search/brain/library';
   import { cases } from './cases';
   let picked = $state(cases[0].name), shown = $state(0), kept = $state<string[]>([]), liked = $state<string[]>([]);
@@ -29,6 +29,6 @@
   </Page>
 {/snippet}
 {#snippet choose()}<Segmented label="What it shows" options={cases.map(({ name }) => ({ value: name, label: name }))} bind:value={() => picked, (name) => { shown = 0; picked = name; }} />{/snippet}
-{#snippet bar()}<Bar start={choose} />{/snippet}
+{#snippet bar()}<Dock at="top" start={choose} />{/snippet}
 
 <Frame {content} {bar} />

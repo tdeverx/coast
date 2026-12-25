@@ -1,7 +1,7 @@
 <!-- For You while it loads, while there is nothing in it and when something is wrong, one part at a time. What picks them is in the middle of the foot, and not part of the page. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Button, Card, Dock, Edge, Empty, Frame, Hero, Page, Player, Rows, Section, Segmented, Stack, Waiting, screen, type Featured, type NoteContent } from '../../coastal';
   import FrameRate from '../../coastal/tools/FrameRate.svelte';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
@@ -82,7 +82,7 @@
 {#snippet missing()}<Empty sky="clear" title="Not in your library" line="Coast can ask for “{search.query}”."><Button material="clear" icon="plus" label="Request it" onclick={search.hide} /></Empty>{/snippet}
 {#snippet unreached()}<Empty sky="night" title={tried('Search is away', 'Still away')} line="Your places and settings still open.">{@render again()}</Empty>{/snippet}
 {#snippet bar()}
-  <Bar shown={!hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across><SearchBar loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{#if screen.phone && !search.open && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}</Bar>
+  <Dock at="top" shown={!hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<Stack across><SearchBar loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{#if screen.phone && !search.open && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}</Dock>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}

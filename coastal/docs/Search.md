@@ -33,17 +33,17 @@ The search along the top. At rest it is one button: a magnifying glass, where yo
 
 ## Use
 
-The search of a whole app, at the start of a `Bar`. It is the bar and the field and nothing more: the page says what is found and what the keys do.
+The search of a whole app, at the start of a `Dock` along the top. It is the bar and the field and nothing more: the page says what is found and what the keys do.
 
 ```svelte
-<Bar>
+<Dock at="top">
   {#snippet start()}
     <Search open={search.open} label="Search" about="Results" name="For You" line="Watch" hint="Search" query={search.query} list={search.found} view="found"
       onopen={search.show} onclose={search.hide} ontype={search.type} onback={search.back} onkeydown={search.keydown}>
       {#snippet children(list, now)}<Tiles tiles={list} {now} lit={search.at} empty="Nothing called that" onpick={search.pick} />{/snippet}
     </Search>
   {/snippet}
-</Bar>
+</Dock>
 ```
 
 Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.

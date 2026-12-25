@@ -1,7 +1,7 @@
 <!-- The page of a title in its place in Coast, with everything round it, and a choice of cases at the foot. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Caption, Dock, Edge, Frame, Hands, Player, Segmented, Swap, screen, type NoteContent } from '../../coastal';
+  import { Caption, Dock, Edge, Frame, Hands, Player, Segmented, Swap, screen, type NoteContent } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -41,7 +41,7 @@
   </Swap>
 {/snippet}
 {#snippet stage()}<Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands />{/snippet}
-{#snippet bar()}<Bar shown={!hub.over && !over && !playback.whole} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Bar>{/snippet}
+{#snippet bar()}<Dock at="top" shown={!hub.over && !over && !playback.whole} leave={alone ? 0 : hub.open ? hub.rest : wide}>{#snippet start()}<SearchBar />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !controls} stands={high} /><Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} first={playback.row} />{/snippet}
 {#snippet pill()}
