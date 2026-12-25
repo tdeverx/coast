@@ -68,8 +68,8 @@
   {/snippet}</Swap>
 {/snippet}
 {#snippet bar()}
-  <Dock at="top" leave={alone ? 0 : room} shown={!(small && reference.open)}>{#snippet start()}
-    <Search open={finding.open} label="Find a piece" about="Pages of the reference" name={reference.at?.name ?? 'Coastal'} line={reference.at?.folder ?? 'Everything'} query={finding.query} hint="Search" path={finding.folder ? [{ id: finding.folder, name: finding.folder }] : []}
+  <Dock at="top" whole={alone} leave={room} shown={!(small && reference.open)}>{#snippet middle(room)}
+    <Search open={finding.open} label="Find a piece" about="Pages of the reference" {room} query={finding.query} hint="Search" path={finding.folder ? [{ id: finding.folder, name: finding.folder }] : []}
       list={finding.list} view={`${finding.query ? 'found' : 'open'} ${finding.folder ?? ''}`} active={finding.current?.id} before={reference.at && 'everything'} onreturn={() => { location.hash = 'all'; }} bind:input={finding.input} bind:element={finding.element}
       onopen={finding.show} onclose={finding.hide} ontype={finding.type} onback={finding.back} onkeydown={finding.keydown}>
       {#snippet children(list, now)}<Tiles tiles={list} {now} lit={finding.cursor} empty="Nothing called that" onpick={finding.pick} onpoint={(at) => (finding.cursor = at)} />{/snippet}

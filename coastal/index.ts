@@ -18,6 +18,7 @@ export { default as FullPlayer } from './layout/FullPlayer.svelte';
 export { default as Controls } from './layout/Controls.svelte';
 export { Hands, type Held } from './layout/hands.svelte';
 export { default as Search } from './layout/Search.svelte';
+export { default as Fold } from './layout/Fold.svelte';
 export { default as Menu } from './layout/Menu.svelte';
 export { default as Stack } from './layout/Stack.svelte';
 export { default as Scene } from './layout/Scene.svelte';

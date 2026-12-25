@@ -1,0 +1,18 @@
+<script module lang="ts">
+  import type { About } from '../examples';
+  export const about: About = { screen: true, base: { icon: 'menu', label: 'Pages', open: false } };
+</script>
+<script lang="ts">
+  import { Cell, Dock, Fold, Frame, Stack } from '../../index';
+  import Behind from '../parts/Behind.svelte';
+  import type { Shown } from '../examples';
+  let { options, change }: Shown = $props();
+</script>
+
+{#snippet content()}<Behind />{/snippet}
+{#snippet bar()}<Dock at="top">{#snippet start()}
+  <Fold icon={options.icon} label={options.label} bind:open={() => options.open, (open) => change('open', open)}>
+    {#snippet children(leave)}<Stack gap="tight"><Cell icon="film" label="Watch" pressed onclick={leave} /><Cell icon="book" label="Read" pressed={false} onclick={leave} /></Stack>{/snippet}
+  </Fold>
+{/snippet}</Dock>{/snippet}
+<Frame {content} {bar} />

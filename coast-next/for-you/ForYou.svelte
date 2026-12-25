@@ -18,6 +18,7 @@
   import Whole from '../player/Whole.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
   import { featured, heroOf, made, title as known, titles as all, universes, type Title } from '../search/brain/library';
+  import Links from '../search/Links.svelte';
   import SearchBar from '../search/SearchBar.svelte';
   import Place from '../search/Place.svelte';
   import Automatic from '../automations/One.svelte';
@@ -170,10 +171,12 @@
 
 {#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
+{#snippet pages()}<Links />{/snippet}
 {#snippet bar()}
-  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} leave={alone ? 0 : hub.open ? hub.rest : wide} aside={hub.open} under={alone ? undefined : hub.below}>
-    {#snippet start()}<Swap fit id={alone || !hub.corner ? undefined : 'corner'} what={alone ? undefined : hub.corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap>{/snippet}
-    {#snippet middle()}<SearchBar back={!hub.corner} small={!!hub.corner && screen.phone} />{/snippet}
+  <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} whole={alone} leave={hub.open ? hub.rest : wide} aside={hub.open} under={hub.below}>
+    <!-- An open page's own choices take the place of the pages on a phone, and stand beside them where there is room. -->
+    {#snippet start()}<Stack across>{#if !screen.phone}<Links />{/if}<Swap fit id={hub.corner ? 'corner' : screen.phone ? 'pages' : undefined} what={hub.corner ?? (screen.phone ? pages : undefined)}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap></Stack>{/snippet}
+    {#snippet middle(room)}<SearchBar {room} back={!hub.corner} small={!!hub.corner && screen.phone} />{/snippet}
   </Dock>
 {/snippet}
 

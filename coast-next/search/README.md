@@ -3,10 +3,10 @@
 The navigation, search and command bar on a page to try it on. Nothing here is in the live app.
 It grew out of Chain, one of four takes (the other three are in the history of this branch, at 1ba1846).
 
-- **At rest** it is a pill in the middle of the top: a magnifying glass that never changes, the page you are on, and the place it is in under it. What you just did takes the first line for a moment. `/` or Cmd/Ctrl+K opens it.
-- **Open** the pill becomes the line you type in, made like the one of the chat. Nothing stands below it yet.
-- **The pages** are behind the round button on its left: Watch, Listen, Read and Play split off below that button, their pages one step in (`Links.svelte`). Universes are found by name, and from the titles in them.
-- **Back** to the page you came from is a second round button, on the left of that one.
+- **At rest** it is a line in the middle of the top, made like the one of the chat, with only the word Search in it. What you just did takes the place of that for a moment. `/` or Cmd/Ctrl+K opens it.
+- **Open** it stays as large, with a button to close it at its end. Nothing stands below it yet.
+- **The pages** are behind a round button on the left edge of the screen: Watch, Listen, Read and Play split off below that button, their pages one step in (`Links.svelte`). Universes are found by name, and from the titles in them.
+- **Back** to the page you came from is a round button right beside the search.
 - **Typing** splits a panel off below the line. It finds pages, universes, titles, people and settings, then what is not in the library, with a link out.
 - **Picking** goes one step further in: a title to what you can do with it, a friend to what you can do together. What you picked stands in the field, and typing then searches inside it.
 - Arrows move the way the cells stand on screen. Left and right change a setting in place. Backspace and Escape go back one step.

@@ -9,6 +9,7 @@
   import { Hub } from '../hub/sidebar.svelte';
   import { film, Playback } from '../player/playback.svelte';
   import { Bar as Search, provideBar } from '../search/brain/bar.svelte';
+  import Links from '../search/Links.svelte';
   import SearchBar from '../search/SearchBar.svelte';
   import { looks, pages, places, States, type PlaceName } from './states.svelte';
 
@@ -81,7 +82,7 @@
 {#snippet missing()}<Empty sky="clear" title="Not in your library" line="Coast can ask for “{search.query}”."><Button material="clear" icon="plus" label="Request it" onclick={search.hide} /></Empty>{/snippet}
 {#snippet unreached()}<Empty sky="night" title={tried('Search is away', 'Still away')} line="Your places and settings still open.">{@render again()}</Empty>{/snippet}
 {#snippet bar()}
-  <Dock at="top" shown={!hub.over && !over} leave={alone ? 0 : hub.open ? hub.rest : wide} aside={hub.open}>{#snippet middle()}<Stack across><SearchBar loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{#if screen.phone && !search.open && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}</Dock>
+  <Dock at="top" shown={!hub.over && !over} whole={alone} leave={hub.open ? hub.rest : wide} aside={hub.open}>{#snippet start()}<Stack across><Links />{#if screen.phone && !plain}<Button bare icon="layers" label="Try the states" pressed={picks} onclick={() => (picks = !picks)} />{/if}</Stack>{/snippet}{#snippet middle(room)}<SearchBar {room} loading={found === 'loading' ? 3 : 0} nothing={{ empty: missing, failed: unreached }[found]} />{/snippet}</Dock>
 {/snippet}
 
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}

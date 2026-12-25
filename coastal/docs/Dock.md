@@ -11,9 +11,10 @@ Stands things in their layer, always the same distance from the edge. One thing,
 | `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, and it goes along when that changes. |
 | `shown` | `boolean` | `true` | Lets it step aside, like when a film hides its controls. |
 | `aside` | `boolean` | `false` | The side is open. What stands in the `middle` moves over, to the middle of what that leaves. On a small screen the side lies over it. |
+| `whole` | `boolean` | `false` | What stands in the `middle` needs the whole strip, like a search on a phone. The rest steps aside. |
 | `children` | `Snippet` |  | The one thing that stands there. |
 | `start` | `Snippet` |  | In place of one thing: what stands on the left of the strip along the top. It takes the room it needs, up to what stands on the right. |
-| `middle` | `Snippet` |  | What stands in the middle of that strip. Without room for that it moves over, away from what stands on the right. |
+| `middle` | `Snippet<[room: number \| undefined]>` |  | What stands in the middle of that strip. Without room for that it moves over, away from what stands on the right. Hears how much room there is, in px. |
 | `end` | `Snippet` |  | What stands on the right of that strip. |
 | `under` | `Snippet` |  | With a `middle`: a line of its own under all of that, for what has no room on the strip. |
 | `leave` | `number` | `0` | Room on the right of the strip, in px, for what stands there in another layer. |
@@ -31,7 +32,7 @@ For a player or a toast: one thing standing in its layer.
 
 With `start`, `middle` or `end` it is the strip along the top: one thing on the left, one in the middle, one on the right, the outer two on the edge. What stands on the left takes the room it needs, up to what stands on the right.
 
-What stands in the `middle` is in the middle of the window for as long as there is room for that. With `aside` it moves over to the middle of what an open side leaves. What has no room on the strip on a phone goes in `under`, on a line of its own.
+What stands in the `middle` is in the middle of the window for as long as there is room for that, and it is handed how much there is. With `aside` it moves over to the middle of what an open side leaves. What has no room on the strip on a phone goes in `under`, on a line of its own. With `whole` the middle has the strip to itself, like an open [Search](Search.md) on a phone, and the rest goes out of focus.
 
 Once in the bar layer with the search, and once in the pill layer with the pill. The second one says how wide the pill is, and the first leaves that much room, so the search never runs under it.
 
