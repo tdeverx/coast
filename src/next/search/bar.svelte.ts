@@ -8,6 +8,9 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { places } from '../places';
+import type { Value } from '../settings/kinds';
+import { all, server, yours, type Found } from '../settings/list';
+import type { Sets } from '../settings/sets';
 import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `search` on Coast's server answers. */
@@ -43,6 +46,8 @@ export class Bar {
   failed = $state(false);
   tries = $state(0);
   #people = $state.raw<Person[]>([]);
+  /** The settings, the same ones with the same names as in the sidebar, and what leads to where one stands. Handed over by whoever has them. */
+  sets: { yours: Sets & { now: (id: string) => Value }; leads: (path: string[]) => void; reaches: (path: string[]) => boolean; status: () => string; choose: (status: string) => void; statuses: { value: string; label: string }[] } | undefined;
   /** What someone did here, on top of what the server said. */
   #later = $state<Record<string, boolean>>({});
   #asked = $state<Record<string, Ask>>({});
@@ -212,6 +217,25 @@ export class Bar {
     } catch { /* The ones from the last time stay. */ }
   }
   stop = () => { this.#going?.abort(); clearTimeout(this.#quiet); };
+  /** A setting as something to find: set right here when that is one press, or else the way to where it stands. */
+  asSetting = (setting: Found): Item[] => {
+    const sets = this.sets, { id, label: name, icon, also, path } = setting;
+    if (!sets?.reaches(path) || (path[0] === 'you' && !sets.yours.of([setting]).length)) return [];
+    const mine = path[0] === 'you' ? sets.yours : undefined, now = mine?.value(setting), set = (value: Value) => mine!.set(setting, value);
+    const control: Control | undefined = !mine || mine.off(setting) || setting.ask ? undefined : setting.kind === 'switch' ? { type: 'switch', on: now as boolean, set }
+      : setting.kind === 'slider' && !setting.max ? { type: 'slider', value: now as number, set }
+      : setting.kind === 'choice' && setting.options.length <= 3 ? { type: 'choice', value: now as string, options: setting.options, set } : undefined;
+    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
+  };
+  /** The tabs the settings stand in, your status, and every setting whoever looks gets to. */
+  settings = (): Item[] => {
+    const sets = this.sets;
+    if (!sets) return [];
+    const tabs = [...yours.map((tab) => ({ ...tab, side: 'you' })), ...server.map((tab) => ({ ...tab, side: 'server' }))].filter(({ id, side }) => sets.reaches([side, id]))
+      .map(({ id, label, icon, side }): Item => ({ id: `tab-${side}-${id}`, name: label, note: side === 'you' ? 'Settings' : 'Backstage', icon, also: 'settings', kind: 'setting', fit: 'line', run: () => sets.leads([side, id]) }));
+    const status: Item[] = sets.statuses.length ? [{ id: 'set-status', name: 'Status', icon: 'user', also: sets.statuses.map(({ label }) => label).join(' '), kind: 'setting', fit: 'line', stay: true, control: { type: 'choice', value: sets.status(), options: sets.statuses, set: sets.choose } }] : [];
+    return [...tabs, ...status, ...all.flatMap(this.asSetting)];
+  };
 
   // What can be done with a title.
   kept = (title: Title) => this.#later[title.id] ?? title.saved ?? false;
@@ -290,7 +314,7 @@ export class Bar {
   search(text: string): Item[] {
     const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
     return arrange(text, {
-      known: [...this.pages(), ...this.#people.map(this.asPerson)],
+      known: [...this.pages(), ...this.#people.map(this.asPerson), ...this.settings()],
       here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
       onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
     });

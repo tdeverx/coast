@@ -7,13 +7,16 @@
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
-  import { startPresence, userStatus } from '#lib/social/status.svelte.js';
+  import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
+  import { built } from './settings/yours/tabs';
+  import { statuses } from './hub/statuses';
+  import type { StatusPreference } from '#lib/social/status.js';
   import HubPill from './hub/HubPill.svelte';
   import HubRail from './hub/HubRail.svelte';
   import HubSide from './hub/HubSide.svelte';
@@ -63,6 +66,12 @@
   $effect(() => hub.take(user?.settings));
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
+  // The search finds the settings too, and sets the simple ones where it stands.
+  search.sets = {
+    yours, statuses: [...statuses], status: () => userStatus.preference, choose: (to) => void chooseStatus(to as StatusPreference),
+    reaches: (path) => (path[0] === 'you' ? built(path[1]!) !== false : false),
+    leads: (path) => { search.hide(); hub.set(path.slice(1)); },
+  };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
