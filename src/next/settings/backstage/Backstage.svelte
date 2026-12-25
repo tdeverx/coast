@@ -15,10 +15,16 @@
   import Machine from './Machine.svelte';
   import { Server } from './installation.svelte';
   import Services from './Services.svelte';
-  import { tabs } from './tabs';
+  import { page } from '$app/state';
+  import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
+  import type { SessionUser } from '#lib/server/auth/index.js';
+  import { tabs as every } from './tabs';
   let { path, onpath }: { /** The tab, and what is open in it. */ path: string[]; onpath: (path: string[]) => void } = $props();
+  // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
+  const who = $derived(page.data.user as SessionUser | undefined);
+  const tabs = $derived(every.filter(({ value }) => levelOf(who, who?.areas ?? openAreas, value as AdminArea) !== 'hidden'));
   const settings = new Server(), connections = new Connections(), joining = new Joining();
-  const tab = $derived(tabs.some(({ value }) => value === path[0]) ? path[0]! : tabs[0]!.value);
+  const tab = $derived(tabs.some(({ value }) => value === path[0]) ? path[0]! : tabs[0]?.value ?? 'people');
   $effect(() => untrack(() => void settings.load()));
   // What is connected is asked for once someone looks.
   let asked = false;

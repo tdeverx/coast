@@ -10,6 +10,7 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
@@ -67,11 +68,19 @@
   $effect(() => hub.take(user?.settings));
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
+  // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
+  $effect(() => {
+    const [, first, section] = page.url.pathname.split('/'), service = page.url.searchParams.get('service');
+    if (first !== 'settings') return;
+    untrack(() => { hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section === 'account' ? ['account'] : []); void goto('/for-you', { replaceState: true }); });
+  });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
     yours, statuses: [...statuses], status: () => userStatus.preference, choose: (to) => void chooseStatus(to as StatusPreference),
-    reaches: (path) => (path[0] === 'you' ? built(path[1]!) !== false : false),
-    leads: (path) => { search.hide(); hub.set(path.slice(1)); },
+    // Backstage is found by an admin, area by area as the owner left them open.
+    reaches: (path) => (path[0] === 'you' ? built(path[1]!) !== false
+      : admin && !restricted && ['people', 'services', 'server'].includes(path[1]!) && levelOf(user, user?.areas ?? openAreas, path[1] as AdminArea) !== 'hidden'),
+    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else void goto(`/backstage/${path.slice(1).join('/')}`); },
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
