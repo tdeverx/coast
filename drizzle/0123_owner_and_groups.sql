@@ -37,4 +37,5 @@ CREATE UNIQUE INDEX "users_owner_unique" ON "users" USING btree ("owner") WHERE 
 CREATE INDEX "users_group_idx" ON "users" USING btree ("group_id") WHERE "users"."group_id" is not null;--> statement-breakpoint
 ALTER TABLE "users" ADD CONSTRAINT "users_owner_check" CHECK (not "users"."owner" or ("users"."role" = 'admin' and not "users"."disabled" and "users"."membership_expires_at" is null));--> statement-breakpoint
 -- There is always exactly one owner. On a server that existed before, it is the admin who has been there longest, who can hand the server over from People.
-UPDATE "users" SET "owner" = true WHERE "id" = (SELECT "id" FROM "users" WHERE "role" = 'admin' AND NOT "disabled" AND "password_hash" IS NOT NULL AND "membership_expires_at" IS NULL ORDER BY "created_at", "id" LIMIT 1);
+-- One who signs in with a Coast password goes first, because handing over asks for it.
+UPDATE "users" SET "owner" = true WHERE "id" = (SELECT "id" FROM "users" WHERE "role" = 'admin' AND NOT "disabled" AND "membership_expires_at" IS NULL ORDER BY ("password_hash" IS NOT NULL) DESC, "created_at", "id" LIMIT 1);

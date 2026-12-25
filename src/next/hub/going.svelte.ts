@@ -31,25 +31,31 @@ export class Going {
   constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean }, private me: () => string | undefined, private leads: { requests: () => void; backstage: () => void }) {}
 
   #reading: AbortController | undefined;
-  read = async () => {
+  /** `only` reads the parties alone, which is all an invite needs. */
+  read = async (only?: 'parties') => {
     this.#reading?.abort();
     const { signal } = (this.#reading = new AbortController()), { parties, requests, admin } = this.can();
     const [rooms, asked, streams] = await Promise.allSettled([
       parties ? api<Room[]>('synced', undefined, 'GET', { signal }) : Promise.resolve<Room[]>([]),
-      requests ? api<Asked>(`requests?preview=true${admin ? '&state=pending' : ''}`, undefined, 'GET', { signal }) : Promise.resolve<Asked>({ total: 0, items: [] }),
-      admin ? api<{ active: number | null }>('providers/streams/count', undefined, 'GET', { signal }) : Promise.resolve(undefined),
+      only ? Promise.resolve(this.asked) : requests ? api<Asked>(`requests?preview=true${admin ? '&state=pending' : ''}`, undefined, 'GET', { signal }) : Promise.resolve<Asked>({ total: 0, items: [] }),
+      admin && !only ? api<{ active: number | null }>('providers/streams/count', undefined, 'GET', { signal }) : Promise.resolve(undefined),
     ]);
     if (signal.aborted) return;
     if (rooms.status === 'fulfilled') this.rooms = rooms.value;
     if (asked.status === 'fulfilled') this.asked = asked.value;
-    if (streams.status === 'fulfilled') this.watching = streams.value?.active;
+    if (streams.status === 'fulfilled' && !only) this.watching = streams.value?.active;
     this.failed = [rooms, asked, streams].some(({ status }) => status === 'rejected');
   };
-  /** Reads it now and every half minute for as long as `seen` says someone can see it, and every ten seconds while `close` says they are looking right at it, so an invite does not wait. Gives back how to stop. */
+  /** Reads it now and every half minute for as long as `seen` says someone can see it. While `close` says they are looking right at it the parties are read every ten seconds, so an invite does not wait. Gives back how to stop. */
   watch = (seen: () => boolean, close: () => boolean = () => false) => {
     void this.read();
     let ticks = 0;
-    const clock = setInterval(() => { ticks += 1; if (!document.hidden && (close() || ticks % 3 === 0 && seen())) void this.read(); }, 10_000);
+    const clock = setInterval(() => {
+      ticks += 1;
+      if (document.hidden) return;
+      if (ticks % 3 === 0 && seen()) void this.read();
+      else if (close()) void this.read('parties');
+    }, 10_000);
     return () => { clearInterval(clock); this.#reading?.abort(); };
   };
 

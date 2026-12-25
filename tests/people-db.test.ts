@@ -42,7 +42,7 @@ run('the update makes the admin who has been there longest the owner, and only o
   await sql.unsafe(pick);
   const owners = await sql`select id from users where owner`;
   expect(owners).toHaveLength(1);
-  const [{ id }] = await sql`select id from users where role='admin' and not disabled and password_hash is not null order by created_at, id limit 1`;
+  const [{ id }] = await sql`select id from users where role='admin' and not disabled and membership_expires_at is null order by (password_hash is not null) desc, created_at, id limit 1`;
   expect(owners[0].id).toBe(id);
   await sql`update users set owner=false where owner`;
   await sql`update users set owner=true where id=${who.owner.id}`;
@@ -123,6 +123,23 @@ run('something else for one person stays theirs through a group change and ends 
   expect(await endExceptions()).toBe(1);
   expect((await fresh('ann')).access.requests).toBe(false);
   expect(await sql`select 1 from access_exceptions where user_id=${who.ann.id}`).toHaveLength(0);
+  // Nothing of it stays behind, also not where it can't be seen.
+  expect((await fresh('ann')).permissions.requests).toBeUndefined();
+  // The same for something the group says nothing about, ended by itself or taken away by hand.
+  for (const end of ['itself', 'hand']) {
+    await setException(who.owner, who.ann.id, { right: 'book', value: true, until: soon });
+    expect((await fresh('ann')).permissions.book).toBe(true);
+    if (end === 'hand') await dropException(who.owner, who.ann.id, 'book');
+    else { await sql`update access_exceptions set until = now() - interval '1 minute' where user_id=${who.ann.id}`; expect(await endExceptions()).toBe(1); }
+    expect((await fresh('ann')).permissions.book).toBeUndefined();
+  }
+  // What the group stops saying goes back to the server's choice for everyone in it.
+  const less = sheet({ requests: false, parties: false }, { newInterface: true });
+  const again = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less }) as { version: string };
+  await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less, confirm: again.version });
+  for (const name of ['ann', 'ben']) expect((await fresh(name)).permissions.music).toBeUndefined();
+  const more = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next }) as { version: string };
+  await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next, confirm: more.version });
   // Saying what the group says is no exception.
   expect(await setException(who.owner, who.ben.id, { right: 'music', value: true })).toMatchObject({ lifted: true });
 });

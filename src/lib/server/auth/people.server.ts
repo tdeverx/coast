@@ -50,9 +50,11 @@ function sheetNow(target: Target): Sheet {
   const defaults = target.managed && target.active ? { ...v.parse(inviteDefaultsSchema, target.active), access: target.access } : { ...emptyInviteDefaults, access: target.access };
   return { defaults, features: target.permissions };
 }
-/** What a group gives one person. What the group leaves to the server stays as that person has it. */
+/** What a group gives one person. A right the group says nothing about is the server's choice again, whatever they had: only then does
+ * nothing stay behind when an exception ends or the group stops saying something. Permissions that are no right of a group stay theirs. */
 function groupSheet(target: Target, group: GroupRow): Sheet {
-  const defaults = v.parse(inviteDefaultsSchema, group.defaults), features = { ...target.permissions, ...group.features };
+  const own = Object.fromEntries(Object.entries(target.permissions).filter(([key]) => rightOf(key)?.kind !== 'feature'));
+  const defaults = v.parse(inviteDefaultsSchema, group.defaults), features = { ...own, ...group.features };
   // Jellyfin's side only for an account Coast looks after on the group's own server.
   return target.managed && defaults.account !== 'coast' && (!group.serverId || group.serverId === target.serverId) ? { defaults, features } : coastOnly({ defaults, features });
 }
@@ -101,6 +103,12 @@ const audit = (db: Sql, event: string, actor: string | null, subject: string | n
 const json = (value: unknown) => JSON.stringify(value);
 const fingerprint = (what: unknown) => hashToken(JSON.stringify(what));
 
+/** A server whose first admin came after the update has no owner yet. The admin who has been there longest becomes it, as the update
+ * itself would have chosen. Asked only where an owner is needed, never on a page load of a member. */
+export async function ensureOwner(db: Sql = getSql()) {
+  await db`update users set owner = true where id = (select id from users where role = 'admin' and not disabled and membership_expires_at is null
+    order by (password_hash is not null) desc, created_at, id limit 1) and not exists (select 1 from users where owner)`;
+}
 /** Everyone, the groups, what was asked for, and what whoever asks may do. For the People page. */
 export async function people(actor: SessionUser | null) {
   const admin = await requireArea(actor, 'people', 'view');
@@ -118,8 +126,13 @@ export async function people(actor: SessionUser | null) {
     db<{ id: string; userId: string; right: string; value: RightValue; why: string; createdAt: Date }[]>`select id, user_id as "userId", "right", value, why, created_at as "createdAt"
       from access_asks where settled_at is null order by created_at, id limit 100`,
   ]);
+  if (!everyone.some(({ owner }) => owner)) {
+    await ensureOwner(db);
+    const [now] = await db<{ id: string }[]>`select id from users where owner`, chosen = everyone.find(({ id }) => id === now?.id);
+    if (chosen) chosen.owner = true;
+  }
   return {
-    you: { id: admin.id, owner: !!admin.owner },
+    you: { id: admin.id, owner: !!admin.owner || everyone.some(({ id, owner }) => owner && id === admin.id) },
     areas: config.adminAreas, makes: config.adminsMakeAdmins,
     may: { change: levelOf(admin, config.adminAreas, 'people') === 'change', makeAdmins: mayMakeAdmin(admin, config.adminAreas, config.adminsMakeAdmins) },
     everyone: everyone.map((one) => ({ ...one, mayChange: one.id !== admin.id && mayChange(admin, config.adminAreas, one) })),
@@ -261,7 +274,9 @@ export async function endExceptions() {
   const db = getSql();
   const due = await db<{ userId: string; right: string }[]>`select user_id as "userId", "right" from access_exceptions where until <= now() order by user_id limit 200`;
   if (!due.length) return 0;
-  const [row] = await db<{ id: string; username: string; email: string | null; settings: SessionUser['settings'] }[]>`select id, username, email, settings from users where owner limit 1`;
+  const owner_ = () => db<{ id: string; username: string; email: string | null; settings: SessionUser['settings'] }[]>`select id, username, email, settings from users where owner limit 1`;
+  let [row] = await owner_();
+  if (!row) { await ensureOwner(db); [row] = await owner_(); }
   if (!row) return 0;
   const owner: SessionUser = { ...row, role: 'admin', owner: true };
   let ended = 0;
