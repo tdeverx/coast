@@ -1062,6 +1062,8 @@ export const mediaRequests = pgTable(
       .$type<'pending' | 'approved' | 'processing' | 'available' | 'declined' | 'cancelled' | 'failed'>()
       .notNull()
       .default('pending'),
+    // Set by the database when the state becomes available and cleared when it leaves; null on older rows means unknown.
+    readyAt: timestamp('ready_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
