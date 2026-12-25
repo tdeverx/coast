@@ -77,8 +77,8 @@ export class Going {
     const { name, wide } = film(id), people = this.#all(party);
     return { party, name, art: wide, people, you: people.includes(this.#you) ? this.#you : undefined, host: party.how === 'asked' || party.before ? party.with[0] : this.#you, inside: on(party) };
   };
-  /** The same thing in one slim line, for that page: what is on and the one thing left to do about it. */
-  line = ({ party }: Page): NoteContent => { const said = this.#party(party); return { ...said, faces: undefined, big: undefined, actions: party.how === 'asked' ? said.actions : party.how === 'sent' ? [{ text: 'Take back', tone: 'danger', run: () => this.#drop(party) }] : [party.how === 'planned' ? this.#leaving(party) : { ...this.#leaving(party), icon: undefined }] }; };
+  /** The same thing in one slim line, for that page: what is on and the one thing left to do about it. `more` leads from there to the rest. */
+  line = ({ party }: Page, more?: () => void): NoteContent => { const said = this.#party(party); return { ...said, faces: undefined, big: undefined, open: more, actions: more ? [{ text: 'See more', run: more }, this.#leaving(party)] : party.how === 'asked' ? said.actions : party.how === 'sent' ? [{ text: 'Take back', tone: 'danger', run: () => this.#drop(party) }] : [party.how === 'planned' ? this.#leaving(party) : { ...this.#leaving(party), icon: undefined }] }; };
   /** Which note it is in the list, and who stands on that. */
   rowOf = (id: string) => { const party = this.parties.find((one) => one.film === id); return party && { from: `party-${party.id}`, faces: this.#row(party).faces }; };
   /** Everyone in it sees what you feel, and someone feels the same. */

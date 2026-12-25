@@ -20,7 +20,7 @@
 
 {#if id === 'settings'}<Mini settings={hub.settings} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings'}<Stack><Yours path={path.slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} onmake={hub.makes} along={hub.along} onautomation={hub.opens && ((id) => { hub.opens?.(id); if (screen.narrow) hub.open = false; })} /></Stack>
-{:else if party}<Party {hub} {party} />
+{:else if party}<Party {hub} {party} brief={path[2] === 'brief'} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
 {:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.going} ongone={hub.out} />
 {:else if id === 'backstage'}<Quick running={hub.running} news={hub.news.backstage} onactivity={() => (hub.at = ['activity'])} />{/if}

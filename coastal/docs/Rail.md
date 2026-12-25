@@ -13,7 +13,7 @@ A side when it is closed: a slim strip down the right of the screen that is alwa
 | `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot. |
 | `last` | `NoteContent` |  | Stands in a pill of its own under all of that, like the `Pill` on top: its icon, and how much is new. |
 | `page` | `SidePage` |  | What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. |
-| `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that. |
+| `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that, or without one next to the `Pill` on top. |
 | `back` | `() => void` |  | The way back, for a page that came out of another. Only such a page has its title over it: what the first one is about stands right beside it. |
 | `onclose` | `() => void` |  | Someone wants the page gone: a press beside it, or Escape. |
 
@@ -40,6 +40,8 @@ What is pointed at, or reached by keyboard, says its title and its line. The gla
 It is one piece of glass: it goes along from one to the next and takes the next size, and it does not exist while nobody points. What stays put at the foot has one of its own, because that stands over the blur and what scrolls stands under it. From the one to the other the first goes back and the second comes out.
 
 - `page` is a page of the side, the same one it would show open, and `from` the `id` of the one it belongs to. The glass that says what is pointed at grows into it, and while it is there it goes along to the next one that is pressed. It never goes away in between. It stands beside the one it belongs to, as near as the screen has room for. What does not fit scrolls, out to the edge of the glass on every side and there under an `Edge` of its own, but only at an end that has more to scroll to. Nothing in it is cut off, also not while it grows.
+- Without `from` the page belongs to the `Pill` on top, and its glass grows out beside that. The pill stays what it is, so pressed again it can open the whole side.
+- A page with `art` has that picture in the top right corner of the glass, behind everything and staying put while the page scrolls. See [Scene](Scene.md).
 - The first page has no title over it, because the picture or icon it is about stands right beside it. A screen reader still hears the title. A page about someone begins with their [Profile](Profile.md), whose name leads to the whole of it. Any other page with an `href` has a line in it that leads there.
 - What closes the page stands in the place on the strip that it came from: a round button that splits off the glass when it grows into the page, and flows back into it when that goes. `last` is glass already, so its page splits out of that pill and flows back into it, and the pill itself closes it meanwhile. Pointed at, the pill says nothing more.
 - Someone's picture goes over into their page when the same face stands in it, like at the front of a row, and comes back when that closes. Nothing has to be handed over for that.
