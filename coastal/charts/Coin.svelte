@@ -13,6 +13,7 @@
   } = $props();
   const { follow } = useMotion(), answer = useAnswer(() => turns, () => false);
   let over = $state(false);
+  // by hand: half a turn shows the back, and a twentieth of one says that it turns
   const turn = $derived((over ? 180 : 0) + (answer.steps ? 18 : 0));
 </script>
 

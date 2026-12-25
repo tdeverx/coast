@@ -84,6 +84,7 @@
   .round .room { inset: calc((100cqh - min(100cqw, 100cqh)) / 2) calc((100cqw - min(100cqw, 100cqh)) / 2); border-radius: var(--radius-round); }
   /* Where the widget is wide the circle has all of its height, at the end, and the sentence stays where it is. */
   @container (min-aspect-ratio: 5 / 4) {
+    /* by hand: the circle takes at most this much of a wide one, so the sentence keeps its room */
     .round { grid-template: minmax(0, 1fr) / minmax(0, 1fr) min(100cqh, 100cqw * 0.62); }
     .round > .words { grid-area: 1 / 1; }
     .round > .field { grid-area: 1 / 2; }

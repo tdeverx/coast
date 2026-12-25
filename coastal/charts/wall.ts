@@ -4,7 +4,7 @@ export type WallItem = { id: string; wide: number; tall?: boolean };
 export type Placed = { x: number; wide: number; line: number; lines: 1 | 2 };
 type Block = { wide: number; rows: WallItem[][] };
 
-/** Never set out narrower than this, or a picture in it says nothing. */
+/** Never set out narrower than this, or a picture in it says nothing. by hand: in px, a little more than a column */
 const NARROW = 480;
 
 /**
@@ -17,8 +17,9 @@ export function fits(items: WallItem[], width: number, gap: number): { places: M
   for (let i = 0; i < items.length;) {
     if (items[i].tall) { blocks.push({ wide: items[i].wide, rows: [[items[i]]] }); i += 1; continue; }
     const run: WallItem[] = [];
+    // by hand: at most four low ones in a run, and on a narrow wall as many as fill two lines
     while (i < items.length && !items[i].tall && run.length < 4 && (run.length < 2 || !slim || long([...run, items[i]]) < width * 2.1)) run.push(items[i++]);
-    // Two that fit beside each other on a narrow wall are one line, more than one are cut where the two halves are about as long.
+    // Two that fit beside each other on a narrow wall are one line, more than one are cut where the two halves are about as long. by hand: a quarter more than fits can still be squeezed into one line
     if (run.length === 1 || (run.length === 2 && slim && long(run) < width * 1.25)) { blocks.push({ wide: long(run), rows: [run] }); continue; }
     const cuts = run.slice(1).map((_, at) => [run.slice(0, at + 1), run.slice(at + 1)]);
     const rows = cuts.reduce((best, cut) => (Math.abs(long(cut[0]) - long(cut[1])) < Math.abs(long(best[0]) - long(best[1])) ? cut : best));
@@ -29,9 +30,9 @@ export function fits(items: WallItem[], width: number, gap: number): { places: M
     cost[end] = Infinity;
     for (let start = 0; start < end; start += 1) {
       const row = blocks.slice(start, end), all = row.reduce((sum, { wide }) => sum + wide, 0) + (row.length - 1) * gap, off = Math.log(width / all);
-      // On a narrow wall nothing is squeezed in beside something that fills a line by itself: a small one before a big one gets its own line.
+      // On a narrow wall nothing is squeezed in beside something that fills a line by itself: a small one before a big one gets its own line. by hand: the same quarter
       if (slim && row.length > 1 && all > width * 1.25) continue;
-      // Squeezed is worse than stretched.
+      // Squeezed is worse than stretched. by hand: by how much
       const now = cost[start] + off * off * (off < 0 ? 1.6 : 1);
       if (now < cost[end]) { cost[end] = now; from[end] = start; }
     }

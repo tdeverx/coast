@@ -15,14 +15,17 @@
     /** Their names along the foot. */
     months?: boolean;
   } = $props();
+  // by hand: the smallest square in px, until it is measured
   let wide = $state(0), high = $state(0), least = $state(10);
   const measure: Attachment<HTMLElement> = (node) => resized(() => { wide = node.clientWidth; high = node.clientHeight; least = parseFloat(getComputedStyle(node).getPropertyValue('--size-icon')) / 2 || least; }, node);
-  /** A day is a square: seven of them are as high as the room. Never smaller than half an icon. */
+  /** A day is a square: seven of them are as high as the room. Never smaller than half an icon. by hand: days in a week, and a week that is in sight but for a sliver counts */
   const cell = $derived(Math.max(least, high / 7)), fits = $derived(wide && high ? Math.max(1, Math.floor(wide / cell + 0.08)) : 0);
+  // by hand: days in a week
   const lead = $derived(column(first)), weeks = $derived(Math.ceil((lead + values.length) / 7)), shown = $derived(Math.min(weeks, fits));
-  /** The week it starts at: the last ones, or as many before today. */
+  /** The week it starts at: the last ones, or as many before today. by hand: days in a week */
   const start = $derived(Math.max(0, Math.min(weeks - shown, Math.floor((today + lead) / 7) - shown + 1)));
   const most = $derived(Math.max(1, ...values));
+  // by hand: days in a week, and where a day counts as some, more and most
   const days = $derived(values.map((value, at) => ({ at, week: Math.floor((at + lead) / 7) - start, day: (at + lead) % 7, tone: at > today ? 'ahead' : !value ? 'none' : value < most / 4 ? 'some' : value < most / 2 ? 'more' : 'most' })).filter(({ week }) => week >= 0 && week < shown));
   const names = $derived(days.flatMap(({ at, week }) => { const date = new Date(first.getFullYear(), first.getMonth(), first.getDate() + at); return date.getDate() === 1 && week < shown - 2 ? [{ week, says: date.toLocaleDateString(undefined, { month: 'short' }) }] : []; }));
 </script>
@@ -37,7 +40,7 @@
   .months { grid-template-rows: minmax(0, 1fr) auto; }
   .room { position: relative; min-height: 0; }
   .days { display: grid; grid-template: repeat(7, minmax(0, 1fr)) / repeat(var(--weeks), minmax(0, 1fr)); height: 100%; }
-  /* With the whole year in sight its days are squares, and up to half as wide again where that fills the room: so it ends where the glass does, at any width a wall gives it. */
+  /* With the whole year in sight its days are squares, and up to half as wide again where that fills the room: so it ends where the glass does, at any width a wall gives it. by hand: with room to spare the squares get wider, up to half again */
   .all :is(.days, .names) { width: min(100%, var(--weeks) * var(--cell) * 1.5); }
   /* What is between two of them belongs to both, so a pointer is always on one. */
   .day { --week: 1; --day: 1; --mark: var(--fill-quiet); grid-area: var(--day) / var(--week); display: block; min-width: 0; min-height: 0; padding: calc(var(--size-line) / 2); }

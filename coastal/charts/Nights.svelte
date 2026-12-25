@@ -16,6 +16,7 @@
     ready?: boolean;
   } = $props();
   let lying = $state(false);
+  // by hand: narrower than 1.6 controls, an evening has no room for its name
   const measure: Attachment<HTMLElement> = (node) => resized(() => { lying = node.clientWidth / days.length < 1.6 * parseFloat(getComputedStyle(node).getPropertyValue('--size-control')); }, node);
 </script>
 
@@ -31,6 +32,7 @@
 {/each}</span>
 
 <style>
+  /* by hand: a week of evenings, until the list says how many */
   .nights { --many: 7; position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--many), minmax(0, 1fr)); gap: var(--space-tight); }
   .lying { grid-template: repeat(var(--many), minmax(0, 1fr)) / minmax(0, 1fr); }
   .night { --corner: var(--outer-corner, var(--radius)); --side: var(--size-control); position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--fill-quiet); }

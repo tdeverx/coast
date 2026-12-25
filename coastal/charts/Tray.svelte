@@ -15,6 +15,7 @@
     /** It was let go over a day. */
     ondrop: (id: string, day: number) => void;
   } = $props();
+  // by hand: under 6 px a cover was pressed, not picked up
   const { arrive } = useMotion(), STEADY = 6;
   let flying = $state<{ id: string; art: string; x: number; y: number; wide: number; live: boolean }>(), grab = { x: 0, y: 0 }, from = { x: 0, y: 0 }, moved = false;
   const down = (event: PointerEvent, { id, art }: ChartThing) => {
@@ -51,7 +52,9 @@
 {#if flying?.live}<div class="flying" popover="manual" data-corner data-lg-ignore style:--x={`${flying.x}px`} style:--y={`${flying.y}px`} style:--across={`${flying.wide}px`} {@attach flies}><img src={flying.art} alt="" /></div>{/if}
 
 <style>
+  /* by hand: a cover is two controls wide, big enough to hold */
   .tray { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--size-control) * 2)); justify-content: space-between; gap: var(--space-gap); pointer-events: auto; }
+  /* by hand: the same two controls */
   .one, .flying { --corner: var(--radius); --side: calc(var(--size-control) * 2); position: relative; margin: 0; padding: 0; border: 0; background: var(--fill-quiet); aspect-ratio: var(--shape-poster); overflow: clip; }
   .one { cursor: grab; touch-action: none; }
   img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }

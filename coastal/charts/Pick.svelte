@@ -40,6 +40,7 @@
       if (!held) return;
       const by = event.clientX - held.x;
       held.far = Math.max(held.far, Math.abs(by));
+      // by hand: how far past the first and the last a hand can pull, in pictures
       now = Math.min(last + 0.3, Math.max(-0.3, held.from - by / wide));
       springSet(spring, now); hand.at(now, event.timeStamp);
     }, { signal });
@@ -47,8 +48,9 @@
       if (!held) return;
       const { far, from } = held, speed = hand.speed(event.timeStamp);
       held = undefined;
-      // A press is for the next one, a push goes as far as it was thrown, and never past the one beside it.
+      // A press is for the next one, a push goes as far as it was thrown, and never past the one beside it. by hand: under 6 px it was a press, and a flick goes on for 0.18 s at the speed it had
       const to = name === 'pointercancel' ? Math.round(from) : far < 6 ? (Math.round(from) >= last ? 0 : Math.round(from) + 1) : within(Math.min(Math.round(from) + 1, Math.max(Math.round(from) - 1, Math.round(now + speed * 0.18))));
+      // by hand: the same 6 px
       at = to; go(to, far < 6 ? undefined : speed);
     }, { signal });
     return () => abort.abort();

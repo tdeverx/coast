@@ -16,7 +16,7 @@ export type Part = { name: string; value: number; art: string };
 export type Share = { name: string; art: string; a: number; b: number };
 
 export const weekday = (date: Date, weekday: 'long' | 'short' = 'short') => date.toLocaleDateString(undefined, { weekday });
-/** Monday is 0. */
+/** Monday is 0. by hand: days in a week, counted from Monday */
 export const column = (date: Date) => (date.getDay() + 6) % 7;
-/** Where on a circle something is, clockwise from the top, with its middle at 50, 50. */
+/** Where on a circle something is, clockwise from the top, with its middle at 50, 50. by hand: a box of 100 */
 export const onCircle = (share: number, radius: number) => ({ x: 50 + Math.sin(share * 2 * Math.PI) * radius, y: 50 - Math.cos(share * 2 * Math.PI) * radius });

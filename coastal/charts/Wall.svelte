@@ -21,6 +21,7 @@
     /** Draws one: a `Widget`. */
     children: Snippet<[item: WallItem]>;
   } = $props();
+  // by hand: in ms and px: held this long it is picked up, sooner than a menu comes. A finger that went this far meant to scroll. And as long as the others take to make room
   const { follow, arrive } = useMotion(), HELD = 320, TREMBLES = 8, SETTLES = 260;
   let wide = $state(0), gap = $state(0), element: HTMLElement;
   const laid = $derived(fits(items, wide, gap));

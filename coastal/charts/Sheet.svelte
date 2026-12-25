@@ -20,11 +20,13 @@
   } = $props();
   /** Big enough to say what is on that day. */
   let roomy = $state(false);
+  // by hand: five controls high, there is room for the picture of the day
   const measure: Attachment<HTMLElement> = (node) => resized(() => { roomy = node.clientHeight >= 5 * parseFloat(getComputedStyle(node).getPropertyValue('--size-control')); }, node);
   const link = useLink(), i = $derived(Math.max(0, days.findIndex((day) => day.at === at))), last = $derived(i >= days.length - 1);
   let falling = $state.raw<{ id: number; day: ChartDay; x: number; y: number; turn: number; back: boolean }[]>([]), made = 0;
   const pulled = { x: createSpring(), y: createSpring() };
   let node: HTMLElement | undefined, stop = () => {}, held: { x: number; y: number; grip: number } | undefined, grip = 0;
+  // by hand: how much a page turns with the hand, in degrees for each px
   const turned = () => pulled.x.value * 0.06 + grip * Math.max(0, pulled.y.value) * 0.05;
   const put = (node: HTMLElement, x: number, y: number, turn: number) => { node.style.setProperty('--x', `${x.toFixed(2)}px`); node.style.setProperty('--y', `${y.toFixed(2)}px`); node.style.setProperty('--turn', `${turn.toFixed(2)}deg`); };
   const write = () => { if (node) put(node, pulled.x.value, pulled.y.value, turned()); };
@@ -36,9 +38,11 @@
   export function before() { if (!i) return; drop(days[i - 1], true); }
   /** One that fell is out of sight, or one that came back lies on top. */
   const falls = (one: (typeof falling)[number]): Attachment<HTMLElement> => (node) => {
+    // by hand: it falls further than it is high, to be out of sight
     const spring = createSpring(), side = one.turn < 0 ? -1 : 1, far = node.offsetHeight * 1.6;
     if (one.back) springSet(spring, 1);
     springTo(spring, one.back ? 0 : 1, springOf(one.back ? 'carry' : 'refocus'));
+    // by hand: a little to the side and turning as it falls
     const step = () => { const share = spring.value; put(node, one.x + side * share * far * 0.2, one.y + share * far, one.turn + side * share * 38); node.style.opacity = String(Math.min(1, Math.max(0, (1 - share) * 2))); };
     step();
     return link.run((dt) => { const on = stepSpring(spring, dt); step(); if (!on) { falling = falling.filter(({ id }) => id !== one.id); if (one.back) at = one.day.at; } return on; });
@@ -56,6 +60,7 @@
     page.addEventListener('pointermove', (event) => { if (!held) return; springSet(pulled.x, event.clientX - held.x); springSet(pulled.y, event.clientY - held.y); write(); }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) page.addEventListener(name, () => {
       if (!held) return;
+      // by hand: pulled a quarter of its width, it comes off
       const far = Math.hypot(pulled.x.value, pulled.y.value) > page.offsetWidth / 4;
       if (name === 'pointerup' && far && !last) next();
       else { for (const spring of [pulled.x, pulled.y]) springTo(spring, 0, springOf('carry')); stop = link.run((dt) => { const on = [stepSpring(pulled.x, dt), stepSpring(pulled.y, dt)].some(Boolean); write(); return on; }); }

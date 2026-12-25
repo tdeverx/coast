@@ -13,6 +13,7 @@
     most?: number;
   } = $props();
   const { follow } = useMotion();
+  // by hand: more bars than two weeks are too thin for a gap between them
   const top = $derived(most ?? Math.max(1, ...bars.map(({ value }) => value))), fine = $derived(bars.length > 14), some = $derived(bars.some(({ at }) => at === on));
 </script>
 
