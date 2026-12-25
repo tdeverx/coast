@@ -10,10 +10,18 @@ import type { BitmapStore } from "./bitmaps";
 import { assignOrders, paintSequence } from "./order";
 import type { Draft, ElementRecord, Resource } from "./types";
 
+interface Corner {
+  readonly x: number;
+  readonly y: number;
+}
+
 export class Ledger {
   /** The current draft for every key. */
   readonly live = new Map<number, Draft>();
   private readonly sent = new Map<number, Item>();
+  /** Coast: where the corner of each surface was when it was last read, and where that of its glass was when an item was sent. */
+  private readonly corners = new Map<number, Corner>();
+  private readonly sentAt = new Map<number, Corner | undefined>();
   private touched = new Map<number, Draft>();
   private retired = new Set<number>();
   private released: Resource[] = [];
@@ -22,6 +30,15 @@ export class Ledger {
   private removes = new Set<number>();
 
   constructor(private readonly store: BitmapStore) {}
+
+  /**
+   * Coast: a surface was read, and its corner is here. What stands on it is placed from that corner, so an item that
+   * stays where it is on the screen while the corner moves away from it (glass that grows from the far side) is sent again.
+   */
+  stands(owner: number, x: number, y: number): void {
+    const was = this.corners.get(owner);
+    if (!was || !near(was.x, x) || !near(was.y, y)) this.corners.set(owner, { x, y });
+  }
 
   adopt(draft: Draft): void {
     const previous = this.touched.get(draft.key) ?? this.live.get(draft.key);
@@ -70,6 +87,7 @@ export class Ledger {
       if (this.touched.has(key) || !this.live.has(key)) continue;
       this.live.delete(key);
       this.upserts.delete(key);
+      this.sentAt.delete(key);
       if (this.sent.delete(key)) this.removes.add(key);
     }
     for (const draft of this.touched.values()) {
@@ -101,8 +119,12 @@ export class Ledger {
     }
     const item = toItem(draft);
     const previous = this.sent.get(draft.key);
-    if (previous && itemEqual(previous, item)) return;
+    const corner = this.corners.get(draft.owner);
+    if (previous && itemEqual(previous, item)) {
+      if (reordered || corner === this.sentAt.get(draft.key)) return;
+    }
     this.sent.set(draft.key, item);
+    if (!reordered || !previous) this.sentAt.set(draft.key, corner);
     // One that has yet to be sent with a new place keeps that.
     const waiting = this.upserts.get(draft.key);
     const placed = reordered && previous && (!waiting || waiting.reordered);
@@ -121,6 +143,7 @@ export class Ledger {
   /** Forget everything sent (the next patch is a reset). */
   clearSent(): void {
     this.sent.clear();
+    this.sentAt.clear();
     this.upserts.clear();
     this.removes.clear();
   }
