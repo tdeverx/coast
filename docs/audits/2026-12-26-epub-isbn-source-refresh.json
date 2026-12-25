@@ -1,0 +1,35 @@
+{
+  "epoch": "epub-isbn-2026-12-26",
+  "baseline": "60d92c7ebfacadba175adcddb74bc7eebda7c6df",
+  "blanketAcceptance": false,
+  "review": [
+    "An ISBN is looked up through Open Library's search, because the address for one ISBN always answers with a redirect that provider requests refuse, and that failure stopped the whole library read. An EPUB that Jellyfin gives no accepted identifier for is opened with small range requests, its package file is read, and an ISBN found there is looked up the same way. What was found is remembered per file version in sync_checkpoints, so a file is opened once. An account that may not download asks for no file.",
+    "Measured on the owner's copy of the data, the commit before against this one, one read of the books library on the same machine. With nothing new: 920 statements, 1 Jellyfin call, no file request, no Open Library call, 0.18 to 0.22 s before; 1,008 statements, 1 Jellyfin call, no file request, no Open Library call, 0.24 to 0.27 s after, the 88 more statements belonging to the 5 books that are in the library now. For an account that may not download: 929 statements, 2 Jellyfin calls, no file request, 0.18 to 0.20 s. The first read with 8 new files: 1,234 statements, 2 Jellyfin calls, 20 range requests carrying 537 KB in all, 16 Open Library calls, 21.1 s; 5 books arrived with author, cover and description, 3 stayed out and the read finished. A second and a third read asked for no file. The files came from a stand-in that answers range requests; how the real media server answers them was not measured."
+  ],
+  "files": {
+    "src/lib/catalogue/reading-files.server.ts": {
+      "previous": "673d7269de0dc11d05e15238278702e03b2d4aeaaafe9119f4fe3645303468eb",
+      "current": "6664da417799185e8d96f05d387355f4709e70cb6fc476cc30465fd156c9d8fe"
+    },
+    "src/lib/providers/openlibrary/adapter.server.ts": {
+      "previous": "92211172b3d83dab31dcb6b425e7b7079d62ad456963c1ae666cc6ad4686e5d8",
+      "current": "56fdced9f692df2dbca5928e22278f03bc5748fefbaae4973d793d1470f577e8"
+    },
+    "src/lib/sync/jellyfin-reading.server.ts": {
+      "previous": "1dae44a58337d960d6033134e63ae8ee66b65a18e52539819f674b9df125bbb9",
+      "current": "f238f9dbd4f21d35f61a4edf580ea36064cf9d0087089b4899f38421a66518fe"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e3a93f9be6c8fbf89acc2178a647f43c8aba25ef2fc3714a7025452a949aef35",
+      "current": "2e7a8d3d73dd1444d4061d60e58a1175560725668393b37374d06782c9f83070"
+    },
+    "tests/reading-providers.test.ts": {
+      "previous": "abe31814c2c6dcb2ff65cc0cd5eb639e1e8f8b15af94cd5bd49ae60fcd6a9a20",
+      "current": "818c3624af68a2a794f9c8c846a77e677bdf0c77625f64af2d4dad4a66914206"
+    },
+    "tests/reading-sync-db.test.ts": {
+      "previous": "257e58265a9c420cb8af479ba3f919995d15a8bf5e51e1520ed25d2e90581054",
+      "current": "c3be417b8d45aa072686b231038304e80a12338ecee705b93d4fdcc2ad3f19ca"
+    }
+  }
+}
