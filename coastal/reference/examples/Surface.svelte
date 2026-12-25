@@ -3,7 +3,6 @@
   export const about: About = {
     base: { material: 'fill', shape: 'corner', size: 'control', fit: true },
     with: { edge: { material: 'blur', size: 'row', fit: false }, pressed: { press: true, material: 'glass' }, disabled: { press: true, material: 'glass' }, busy: { press: true, material: 'glass' }, danger: { press: true, material: 'glass' }, tinted: { press: true, material: 'glass' }, shape: { material: 'glass' }, size: { material: 'glass' }, nest: { material: 'glass', plate: true } },
-    same: ['fit', 'expanded', 'answers', 'pointed', 'interactive', 'connected', 'submit', 'holds'],
     more: [{ title: 'Pressed', all: { Glass: { press: true, material: 'glass' }, Clear: { press: true, material: 'clear' }, Line: { press: true, material: 'line' }, None: { press: true, material: 'none' } } }],
   };
 </script>

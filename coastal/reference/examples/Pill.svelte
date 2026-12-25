@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { label: 'Your hub' }, same: ['over', 'you'] };
+  export const about: About = { screen: true, base: { label: 'Your hub' } };
 </script>
 <script lang="ts">
   import { Badge, Bar, Button, Edge, Frame, Pill, Side, type NoteContent } from '../../index';

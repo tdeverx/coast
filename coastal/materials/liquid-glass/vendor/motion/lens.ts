@@ -68,6 +68,12 @@ export interface LensMachine {
   release(commit: boolean, now?: number): number;
   /** The selection changed from outside (keyboard, a controlled value). */
   select(index: number, animate?: boolean, now?: number): void;
+  /** Coast: the lens stands still in the middle of the bar, and what is chosen flows under it. It takes the size of whatever is there. */
+  hold(on: boolean): void;
+  /** Coast: with `hold`, what is under it moved so many px towards the start. The lens gives as if it had gone that far itself. */
+  flow(by: number): void;
+  /** Coast: with `hold`, clear for as long as something flows. */
+  up(on: boolean, now?: number): void;
   /** Advance by `dt` seconds; `now` is performance.now() in ms. */
   advance(dt: number, now: number): LensFrame;
   readonly selected: number;
@@ -149,6 +155,11 @@ export function createLensMachine(
   let contact: { index: number; origin: number; highlighted: number; dragged: boolean } | null =
     null;
   let waitingForArrival = false;
+  let held = false, flowed = 0;
+  function stand() {
+    springSet(x, layout.bar.x + layout.bar.width / 2);
+    springSet(width, faceAt(x.value).width);
+  }
   function travel(index: number, target: number, spring: SpringParams, animate = true) {
     const nextWidth = layout.segments[index]?.width ?? width.value;
     if (!animate || reduced()) {
@@ -218,7 +229,25 @@ export function createLensMachine(
         lift.reset(false);
         flex.reset();
       }
-      if (!contact) travel(selected, centre(selected), config.settle, x.active || width.active);
+      if (held) stand();
+      else if (!contact) travel(selected, centre(selected), config.settle, x.active || width.active);
+    },
+    hold(on) {
+      if (held === on) return;
+      held = on;
+      waitingForArrival = false;
+      lift.reset(false);
+      flex.reset();
+      if (on) stand();
+      else travel(selected, centre(selected), config.settle, false);
+    },
+    flow(by) {
+      if (held) flowed += by;
+    },
+    up(on, now = performance.now()) {
+      if (!held || reduced()) return;
+      if (on) lift.press(now);
+      else lift.release(now);
     },
     hover(index) {
       hover.index = index;
@@ -233,6 +262,7 @@ export function createLensMachine(
       springSet(hover.alpha, 0);
       if (!quiet && !reduced())
         platter.press({ x: point.x - layout.bar.x, y: point.y - layout.bar.y });
+      if (held) return;
       // Only a grab of the selected segment initiates free sliding.
       if (calm && selected !== index && !reduced()) return;
       travel(index, centre(index), config.settle);
@@ -257,7 +287,7 @@ export function createLensMachine(
       }
       if (next >= 0) contact.highlighted = next;
       if (!quiet && !reduced()) platter.move({ x: point.x - bar.x, y: point.y - bar.y });
-      if (calm && contact.index !== selected && !reduced()) return;
+      if (held || (calm && contact.index !== selected && !reduced())) return;
       if (delta === 0 && !contact.dragged) return;
       contact.dragged = true;
       const raw = centre(contact.index) + delta;
@@ -273,6 +303,7 @@ export function createLensMachine(
       const { highlighted } = contact;
       contact = null;
       if (!quiet) platter.release();
+      if (held) return selected;
       if (commit && !layout.disabled?.[highlighted] && layout.segments[highlighted]) {
         if (calm && selected !== highlighted && !lift.raised && !reduced()) lift.press(now);
         selected = highlighted;
@@ -284,6 +315,7 @@ export function createLensMachine(
       return selected;
     },
     select(index, animate = true, now = performance.now()) {
+      if (held) return void (selected = index);
       if (contact) return;
       const rises = !!options.calm && animate && index !== selected && !reduced();
       selected = index;
@@ -322,13 +354,13 @@ export function createLensMachine(
       if (lift.raised || lift.moving)
         flex.advance(
           dt,
-          body.x + (x.value - bar.x) * sx,
+          body.x + (x.value + flowed - bar.x) * sx,
           width.target + outset(face.height) * model,
           face.height + rise(face.height) * model,
         );
       else flex.reset();
       const selection = fromBox({
-        x: body.x + (x.value - bar.x + flex.offset) * sx,
+        x: body.x + (x.value - bar.x + (held ? 0 : flex.offset)) * sx,
         y: body.y + (face.y - bar.y) * sy,
         width: (width.value + outset(face.height) * lift.expansion) * flex.sx * sx,
         height: (face.height + rise(face.height) * lift.expansion) * flex.sy * sy,
