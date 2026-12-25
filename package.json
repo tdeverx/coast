@@ -25,7 +25,7 @@
     "test:recovery": "bun scripts/test-recovery.ts",
     "code:style": "bun scripts/source-style.ts",
     "code:inventory": "bun scripts/code-inventory.ts --check",
-    "kit:check": "cd coastal && bun run docs && git diff --exit-code -- docs && bun run check && bun run test && cd .. && bun test ./coast-next",
+    "kit:check": "cd coastal && bun run docs && git diff --exit-code -- docs && bun run check && bun check/check.ts ../src/next && bun run test && cd .. && bun test ./coast-next",
     "navigation:check": "bun scripts/check-navigation-runtime.ts",
     "reading:native": "bun scripts/build-reading-extractor.ts",
     "adapter:check": "bun scripts/check-bun-adapter.ts",

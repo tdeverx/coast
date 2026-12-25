@@ -49,7 +49,8 @@ export function defaultCardLayers(): EditableCardLayer[] {
 
 export type CardLayout = {
   settings: typeof cardLayoutDefaults;
-  badgeSlots: CardBadgeSlots;
+  /** Retired: badges are no longer placed here. Stored layouts can still hold it, and nothing reads it. */
+  badgeSlots?: CardBadgeSlots;
   metadataLayers: EditableCardLayer[];
   metadataValues: CardLayoutValues;
 };
@@ -61,7 +62,7 @@ export function layoutForCard(layouts: CardLayouts | undefined, kind: CardLayout
 }
 
 export function cardLayoutShowsFriends(layout: CardLayout | undefined) {
-  return !layout || (layout.settings.badges !== false && Object.values(layout.badgeSlots).includes('friends'));
+  return !layout || layout.settings.badges !== false;
 }
 
 export function cardLayoutNumber(text: string | undefined, max: number) {

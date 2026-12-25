@@ -108,6 +108,9 @@ run('card layouts require the feature and concurrent saves merge independent car
   await Promise.all([saveCardLayout(actor, { target: 'movie', layout }), saveCardLayout(actor, { target: 'show', layout })]);
   const [saved] = await db`select settings->'cardLayouts' as layouts from users where id=${a}`;
   expect(Object.keys(saved.layouts).sort()).toEqual(['everywhere:movie', 'everywhere:show']);
+  // Badge places sent by an open classic tab are no longer kept.
+  expect('badgeSlots' in saved.layouts['everywhere:movie']).toBe(false);
+  await saveCardLayout(actor, { target: 'show', layout: { settings: {}, metadataLayers: defaultCardLayers(), metadataValues: {} } });
   const reset = await saveCardLayout(actor, { target: 'movie', layout: null });
   expect(Object.keys(reset)).toEqual(['everywhere:show']);
  } finally {

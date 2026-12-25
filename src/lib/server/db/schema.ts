@@ -49,6 +49,8 @@ export type UserSettings = {
   featurePermissions?: import('../../features').FeaturePermissions;
   collection?: import('../../collection/preferences').CollectionPreferences;
   cardLayouts?: import('../../ui/cards/layout').CardLayouts;
+  /** The new interface's cards: badges in order per corner, shape and caption. */
+  cards?: import('../../card-places').CardPlaces;
   presenceAudience?: import('../../social/model').Audience;
   activityStatus?: import('../../social/status').StatusPreference;
   social?: import('../../social/model').SocialSettings;

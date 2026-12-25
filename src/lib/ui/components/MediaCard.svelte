@@ -172,7 +172,8 @@
   const showActivityHeader = $derived(preferences?.header ?? baseShowActivityHeader ?? baseShowActivityContext);
   const metadataValues = $derived(layout?.metadataValues ?? baseMetadataValues);
   const metadataLayers = $derived(layout?.metadataLayers ?? baseMetadataLayers);
-  const configuredBadges = $derived(layout?.badgeSlots ?? baseBadgeSlots);
+  // A saved layout no longer places badges: the card shows what the row gave it, or the defaults.
+  const configuredBadges = $derived(baseBadgeSlots);
   const badgeSlots = $derived(preferences?.badges === false ? emptyBadgeSlots : configuredBadges ?? defaultBadgeSlots);
   const progressOverride = $derived(layout && cardLayoutNumber(layout.metadataValues.progress, 100));
   const activityProgress = $derived(progressOverride === undefined ? baseActivityProgress : progressOverride / 100);

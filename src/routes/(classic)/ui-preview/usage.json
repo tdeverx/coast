@@ -80,7 +80,7 @@
     "src/lib/sharing/ShareAction.svelte": 2,
     "src/lib/ui/cards/editor/CardLayoutEditor.svelte": 2,
     "src/lib/ui/cards/editor/PreviewDisclosure.svelte": 5,
-    "src/lib/ui/cards/editor/PreviewSelect.svelte": 16,
+    "src/lib/ui/cards/editor/PreviewSelect.svelte": 15,
     "src/lib/ui/cards/editor/PreviewToggle.svelte": 8,
     "src/lib/ui/cards/editor/PreviewValueInput.svelte": 2,
     "src/lib/ui/cards/editor/SettingsPanels.svelte": 2,
@@ -178,7 +178,11 @@
     "src/lib/ui/work-menu/ReadingCommands.svelte": 1,
     "src/lib/ui/work-menu/ScreenActions.svelte": 1,
     "src/lib/ui/work-menu/WorkHistory.svelte": 3,
+    "src/next/card/Title.svelte": 2,
+    "src/next/card/Where.svelte": 1,
+    "src/next/ForYou.svelte": 1,
     "src/next/NotYet.svelte": 1,
+    "src/next/progress/Progress.svelte": 1,
     "src/next/Shell.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
@@ -209,7 +213,8 @@
     "src/routes/(classic)/synced/[id]/+page.svelte": 1,
     "src/routes/(classic)/ui-preview/ReferenceEditor.svelte": 1,
     "src/routes/(next)/+layout.svelte": 1,
-    "src/routes/(next)/next/[...rest]/+page.svelte": 1
+    "src/routes/(next)/next/[...rest]/+page.svelte": 1,
+    "src/routes/(next)/next/for-you/+page.svelte": 1
   },
   "nativeExamples": 18,
   "menus": {
@@ -602,7 +607,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 22,
+    "clear": 28,
     "glassDark": 4
   },
   "charts": {

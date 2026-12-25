@@ -10,6 +10,9 @@
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places } from './places';
+  import { places as cards } from './card/places.svelte';
+  import type { Kind } from './card/badges';
+  import Where from './card/Where.svelte';
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
   const user = $derived(data.user);
@@ -22,6 +25,11 @@
   const hide = () => { search = false; query = ''; };
   const keys = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); hide(); } };
   const here = (href: string) => page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
+
+  // How the cards look is kept with the account, and read from it whenever that is.
+  $effect(() => cards.take(user?.settings.cards));
+  /** The kind of card that is being set up in the hub. */
+  let making = $state<Kind>();
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
@@ -56,7 +64,6 @@
   $effect(() => { if (user && !data.capabilities.newInterface) location.reload(); });
 </script>
 
-<svelte:head><title>Coast</title></svelte:head>
 <svelte:window onpagehide={() => void flushObservations()} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
@@ -83,8 +90,13 @@
   <Side label="Your hub" open={hub} onclose={() => (hub = false)}>
     {#snippet header()}<Profile {name} art={user?.settings.profile?.avatar ?? undefined} href={user ? `/profile/${user.username}` : undefined} />{/snippet}
     <Stack>
-      <Empty icon="layers" title="Nothing here yet" line="Friends, parties and activity arrive here soon." />
-      <Cells><Cell icon="left" label="Classic Coast" href="/classic" /></Cells>
+      {#if making}
+        <Cells><Cell icon="left" label="Back" onclick={() => (making = undefined)} /></Cells>
+        <Where kind={making} onkind={(kind) => (making = kind)} />
+      {:else}
+        <Empty icon="layers" title="Nothing here yet" line="Friends, parties and activity arrive here soon." />
+        <Cells><Cell icon="layers" label="Cards" opens onclick={() => (making = 'film')} /><Cell icon="left" label="Classic Coast" href="/classic" /></Cells>
+      {/if}
     </Stack>
   </Side>
 {/snippet}

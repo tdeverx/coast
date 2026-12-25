@@ -99,3 +99,27 @@ run('the watched fallback uses playback dates even when the older movie was impo
   ]);
   expect((await homeData(userId)).heroes[0]?.id).toBe(recent.id);
 });
+
+run('with nothing featured the new interface gets a few random titles this person may see, and nobody else’s', async () => {
+  const db = getDb(), user = await account(), other = await account();
+  const withArt = Array.from({ length: 8 }, () => crypto.randomUUID()), bare = [crypto.randomUUID(), crypto.randomUUID()], unseen = crypto.randomUUID();
+  await db.insert(s.media).values([
+    ...withArt.map((id, index) => ({ id, kind: index % 2 ? 'show' as const : 'movie' as const, title: `Random ${index}`, backdropPath: 'https://fixture.invalid/wide.jpg' })),
+    ...bare.map(id => ({ id, kind: 'movie' as const, title: 'No picture' })),
+    { id: unseen, kind: 'movie' as const, title: 'Not in this library', backdropPath: 'https://fixture.invalid/wide.jpg' },
+  ]);
+  await library(user, [...withArt, ...bare]);
+  await db.insert(s.trackingState).values({ userId: user, mediaId: bare[0], positionSeconds: 30, durationSeconds: 600 });
+  const picked = new Set<string>();
+  for (let visit = 0; visit < 6; visit++) {
+    const { heroes, heroNext } = await homeData(user, undefined, 5);
+    expect(heroes).toHaveLength(5);
+    expect(heroNext).toBeNull();
+    expect(new Set(heroes.map(hero => hero.id)).size).toBe(5);
+    for (const hero of heroes) { expect(withArt.some(id => id === hero.id)).toBe(true); picked.add(hero.id); }
+  }
+  expect(picked.size).toBeGreaterThan(5);
+  expect(await homeData(other, undefined, 5)).toEqual({ heroes: [], heroNext: null });
+  // The classic interface keeps its one title: what this person is in the middle of.
+  expect((await homeData(user)).heroes.map(hero => hero.id)).toEqual([bare[0]]);
+});

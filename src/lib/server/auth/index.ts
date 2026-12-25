@@ -17,6 +17,7 @@ import { getDb, getSql } from '../db';
 import { users, providerConnections, providerInstances, type UserSettings } from '../db/schema';
 import { getConfig } from '../config';
 import { AppError } from '../security/errors';
+import { cardPlacesSchema } from '../../card-places';
 
 export interface SessionUser {
   id: string;
@@ -420,6 +421,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   social: socialSettingsSchema,
   socialNotifications: socialNotificationSettingsSchema,
   collection: collectionPreferencesSchema,
+  cards: cardPlacesSchema,
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),

@@ -1,0 +1,59 @@
+// A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
+import type { Face, Featured } from 'coastal';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { MediaView } from '#lib/ui/types.js';
+import type { WorkSocial } from '#lib/ui/social-enrichment.js';
+import type { Facts, Made } from './card/badges';
+
+export type Shown = {
+  id: string; name: string; tall: string; wide: string;
+  /** Which episode, or who made it. */
+  line?: string;
+  kind: Made; href: string; facts: Facts;
+  /** Not in the library, so there is nothing to play. */
+  away: boolean;
+};
+
+const made: Record<string, Made> = { movie: 'film', show: 'series', season: 'season', episode: 'episode', collection: 'collection', album: 'album', track: 'track', artist: 'artist', book: 'book', comic: 'comic', game: 'game' };
+export const madeOf = (kind: string): Made => made[kind] ?? 'film';
+const whole = (item: ShelfItem): item is MediaView => !('href' in item);
+const requests: Record<string, Facts['request']> = { Pending: 'asked', Accepted: 'coming', 'In progress': 'coming', Processing: 'coming', Available: 'ready', Declined: 'declined' };
+
+/** What is different for you, or now. Friends and the taste match come later, for all cards in sight at once. */
+export function factsOf(item: ShelfItem, now = new Date()): Facts {
+  if (!whole(item)) return { request: requests[item.captionStatus?.label ?? ''] };
+  const left = item.progress > 0 && item.duration > item.progress && !item.watched ? Math.max(1, Math.round((item.duration - item.progress) / 60)) : undefined;
+  const behind = item.kind === 'show' && item.completedEpisodes && item.totalEpisodes ? Math.max(0, item.totalEpisodes - item.completedEpisodes) : undefined;
+  const out = item.releaseDate ?? item.firstAiredAt, comes = out ? new Date(out) : undefined;
+  return {
+    rating: item.rating ?? undefined, left, behind,
+    request: requests[item.captionStatus?.label ?? ''],
+    comes: comes && comes > now ? comes : undefined,
+    watched: item.watched, saved: item.watchlist,
+  };
+}
+
+/** `episode`: it stands for one episode, so the series names it and the episode is the line under it. */
+export function shownOf(item: ShelfItem, episode = false): Shown {
+  const view = whole(item) ? item : undefined;
+  const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
+  const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
+  return {
+    id: item.id, name: series ?? item.captionTitle ?? item.title,
+    tall: item.poster ?? item.backdrop ?? '', wide: item.backdrop ?? item.poster ?? '',
+    line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
+    kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
+    facts: factsOf(item), away: view ? !view.available : false,
+  };
+}
+
+const kinds: Record<string, string> = { movie: 'Film', show: 'Series' };
+const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
+/** What the hero shows of it. Only what there is. */
+export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
+  id: item.id, name: item.title, logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,
+  facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
+  ...more,
+});
+
+export const facesOf = (social: WorkSocial | undefined): Face[] | undefined => social?.friends.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined }));
