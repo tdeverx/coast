@@ -10,6 +10,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
+  import { useAside } from './aside.svelte';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
   let { label, steps, lit, at, within = false, aside = false, onadd, children }: {
     /** For a screen reader. */
@@ -29,7 +30,7 @@
     /** Draws a step, one panel wide. */
     children: Snippet<[step: T]>;
   } = $props();
-  const { arrive, bring, share } = useMotion();
+  const { arrive, bring, share } = useMotion(), side = useAside();
   let there = false;
   $effect(() => { there = true; });
   /** The first step stands in the middle, and what is looked at stays put when the sheet gets wider. */
@@ -49,7 +50,8 @@
   const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
   let view = $state<HTMLElement>();
   const key = $derived(typeof at === 'object' ? `${at.after}/${at.way ?? ''}` : at);
-  $effect(() => { const node = view; if (!key || !node) return; return bring(node, () => node.querySelector<HTMLElement>('[data-at]') ?? undefined); });
+  let brought: ReturnType<typeof bring> | undefined;
+  $effect(() => { const node = view; if (!key || !node) return; brought = bring(node, () => node.querySelector<HTMLElement>('[data-at]') ?? undefined); return brought.stop; });
   const is = (id: string) => !!lit?.has(id);
   /** Whether the line from the middle to the way that was taken runs over this half of another. */
   const over = (step: T, half: number) => {
@@ -81,11 +83,13 @@
 {/snippet}
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-<div class="view" class:within role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach share('--beside', () => aside, 'push')}><div class="sheet" role="list">{@render column(steps)}</div></div>
+<div class="view" class:within class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {@attach middle} {@attach share('--beside', () => aside, 'push', { hear: () => brought?.again() })}><div class="sheet" role="list">{@render column(steps)}</div></div>
 
 <style>
   /* What scrolls cuts off what stands out of it, so there is room for glass that lifts. It takes no space. */
-  .view { --beside: 0; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .view { --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); scroll-padding-inline: var(--space-edge) var(--end); margin-block: calc(-1 * var(--space-gap)); margin-inline: calc(-1 * var(--space-edge)); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  /* The section it is in keeps clear of the `Rail`, and that is where the side comes. */
+  .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   .within { height: 100%; margin: 0; overflow-y: auto; overscroll-behavior: contain; }
   .within > .sheet { min-height: 100%; }
   /* Glass draws a little past itself. That is cut off here, or there would be something to scroll to. */
