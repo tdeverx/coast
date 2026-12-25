@@ -1,0 +1,62 @@
+{
+  "epoch": "automations-2026-12-26",
+  "baseline": "f0c520099bbe30cbc85120cbf79e98866ad1febc",
+  "blanketAcceptance": false,
+  "review": [
+    "Automations. Four tables come with migration 0124 (automations, automation_runs with a unique key so nothing starts twice, request_holds, account_standing) and one setting pauses them all. A request can wait in request_holds while media_requests.state stays pending, so nothing that reads requests changes and no request is ever removed. Automations run in the minute round the scheduler already has and at the events they listen to: no second scheduler, no more workers. Coast's own tasks keep how they run; an automation only says when, read from the timing each service already stores.",
+    "Measured on the offline copy of a real server and on a stand-in with made-up people, the commit before against this work. The update ran in 0.09 s; its four tables are empty, the other 134 tables have the same row counts, and every provider setting and the backup policy are byte for byte the same. The maintenance round with developer mode off: memberships and exceptions 6 statements and 0.7 ms before and after, the scheduler 30 statements and 51.6 ms before, 30 and 51.7 ms after; the automations add 6 small reads and 0.9 ms. The very first round took 55 statements and 54 ms once, working out the standing of 6 accounts. Sixty simulated minutes queued the same 461 jobs in the same minutes before and after.",
+    "Asking for a title, the middle of 24 in two passes: 29 and 32 ms and 53 and 58 statements up to the answer before, 37.5 and 37 ms and 70 statements now, 117 against 139 statements counting the 1.5 s after. The request waits for its automations before it answers, which is the 5 ms; every request got a hold, was let go about 4 ms later into one job and reached Seerr once. With no quota left it stays held and says why, for the admin and the member, and is tried again after an hour. Stopped and killed at four different moments, each request reached Seerr exactly once and no automation ran twice. The list an admin opens takes 12 statements and 2 to 3 ms. The whole database suite passes on this work, 161 files.",
+    "The tests pinned here changed with it and say so themselves: a non-owner admin no longer deletes an admin, and the request fixtures gain the automations as a dependency they stub. The demo settings list a new setting.",
+    "Not covered by these numbers, and so not accepted here: what changed in the server for the People pages afterwards (auth/index.ts, auth/home-profiles.server.ts, api/index.server.ts)."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "19155d71f75a23676b825cdf1ac8c53887b4362dc1f5c5083f2d975eb7ba549e",
+      "current": "2e1840cb3cfc062600c9c7a7edc98a1cb44725eef0c7d57028022aa56e189645"
+    },
+    "src/lib/media/requests.ts": {
+      "previous": "04dc1709095b3e1f7d2671f4c620bd194e4e60c90a8ae68214ed4caf15caf9ff",
+      "current": "33285c7be73ecf45c572d8487ffc0d96dc7e5b6353ad8dfc0e9f1db8c57635ae"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "c69568f721d538e1bd075d75cbc117996988a3c337c281f64b38927cbdb5f614",
+      "current": "6086a06703fe46b710a3d13401679f4c9969bb1da62767099471f90b1a49b042"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "518a2a76d392ec7f5d7f6fcc7094101a99e580e855b8525bbc8c41bf795a6092",
+      "current": "37b7b176490f4b9ebe97906bdcebb1c22a1a59fe132f8de714c087cb4b73cf96"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "193cb3a0504290b353d9b3e2828edd864533c2d2da5544ed9bd017726c46aa19",
+      "current": "992194e182abbae3febd23d049e0b183eb0681049de088592d761508cb7d368f"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "67fce14c017050c7c317a3037a3bc898554c391971af80ce876d077efedf76a3",
+      "current": "6903fa6ab1e40f6605479c2e84e272b931980a48927dd84c538178d7122a2bf3"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "ff668ffe683637f1beff02af0f27d52e8c6912ae3a2ad73ec3734a45570d5d89",
+      "current": "b9e8a47d86ceeb0da7c55d49b2d325ebaf89df1615a848c6306564a267c5ea0f"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "c5cbf9874fea317a57740b92eab7efabdb2251645849c5e7443410756b5e75aa",
+      "current": "42cbdd539b553ccca233aebe032d72e9fcbeac73db6512ab226410aba1441e9d"
+    },
+    "tests/audit-boundaries-db.test.ts": {
+      "previous": "ad5c202302278a67564b192454e507f641fd8c02435f10c59518083a68f4ca39",
+      "current": "8eac4dd23c68df0f77146645e937e6462155d08493503f948245346f6e18693f"
+    },
+    "tests/fixtures/request-options-cancellation.ts": {
+      "previous": "767d9c121d15d55784a26e2c589e3fb9a267352e7d56df624c113362fbd1e8da",
+      "current": "0cbf3e62a68d674c99bdf383d9dac75e71187dc3731ebfb824cf1f3d6f2c4dfa"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "98571a6f8f0b286f99eb2153ef09f5755f5524a404bf1f85c9ee26b78e67560b",
+      "current": "b8b078bb1ff896af6bdf497fb6a178a89ad86b607afafd0f9102e54d8e24e846"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "ccde798e3a9dd285445d6272e1dc82565457e248fd607f670588e0116ba5a51b",
+      "current": "7f8165109a3d50f9d6f21631d4ac5712afb7df463df238af6d4decfcf454af17"
+    }
+  }
+}

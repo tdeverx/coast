@@ -144,7 +144,13 @@ run('something else for one person stays theirs through a group change and ends 
   }
   // What the group stops saying goes back to the server's choice for everyone in it.
   const less = sheet({ requests: false, parties: false }, { newInterface: true });
-  const again = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less }) as { version: string };
+  const again = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less }) as { version: string; effects: { username: string; changes: { right: string; to: unknown }[] }[] };
+  // And the look beforehand names it for each of them, although the group only leaves it to the server.
+  expect(again.effects.filter(({ changes }) => changes.some(({ right, to }) => right === 'music' && to === null))).toHaveLength(2);
+  // A name another group has is said plainly.
+  const other = { name: `${tag} others`, sheet: less }, twice = await saveGroup(who.owner, other) as { version: string };
+  await saveGroup(who.owner, { ...other, confirm: twice.version });
+  expect(saveGroup(who.owner, { ...other, confirm: twice.version })).rejects.toMatchObject({ status: 409, code: 'coast_group_name_taken' });
   await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: less, confirm: again.version });
   for (const name of ['ann', 'ben']) expect((await fresh(name)).permissions.music).toBeUndefined();
   const more = await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next }) as { version: string };

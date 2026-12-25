@@ -89,8 +89,8 @@ export function laid(sheet: Sheet, over: { right: string; value: RightValue }[])
 export function differences(from: Sheet, to: Sheet, managed = true): { right: string; from: RightValue; to: RightValue }[] {
   return rights.filter((right) => managed || !right.managed).flatMap((right) => {
     const before = right.read(from), after = right.read(to);
-    // A group that leaves a feature to the server changes nothing about it.
-    return right.kind === 'feature' && after === null || sameValue(before, after) ? [] : [{ right: right.id, from: before, to: after }];
+    // A feature the group leaves to the server counts too: whoever had it as their own loses that.
+    return sameValue(before, after) ? [] : [{ right: right.id, from: before, to: after }];
   });
 }
 /** What only Coast keeps of a sheet, for an account whose Jellyfin side Coast does not look after. */
@@ -101,7 +101,8 @@ export const coastOnly = ({ defaults, features }: Sheet): Sheet => ({
 });
 
 const days: Record<string, string> = { Everyday: 'Every day', Weekday: 'Weekdays', Weekend: 'Weekends' };
-const clock = (hour: number) => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`;
+/** In whole minutes, so 7.999 is 8:00 and never 7:60. The end of the day is midnight, as the People pages write it. */
+const clock = (hour: number) => { const minutes = Math.round(hour * 60); return minutes === 1440 ? 'midnight' : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`; };
 /** A value in words. `names` are the libraries by id. */
 export function says(right: Right, value: RightValue, names: Record<string, string> = {}): string {
   switch (right.kind) {

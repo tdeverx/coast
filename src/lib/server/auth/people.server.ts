@@ -168,7 +168,11 @@ export async function saveGroup(actor: SessionUser | null, raw: unknown) {
   const version = await fingerprint({ input: { ...input, confirm: undefined }, effects });
   if (!input.confirm) return { version, effects };
   if (input.confirm !== version) throw new AppError(409, 'The group or the people in it changed. Look at the changes again.');
-  const { id } = await saveInvitePreset(admin, { id: input.id, name: input.name, defaults: input.sheet.defaults, serverId: input.serverId });
+  const { id } = await saveInvitePreset(admin, { id: input.id, name: input.name, defaults: input.sheet.defaults, serverId: input.serverId }).catch((cause: unknown) => {
+    // Two groups never share a name, and the database is what knows.
+    if ((cause as { errno?: string }).errno === '23505') throw new AppError(409, 'A group already has that name.', 'coast_group_name_taken');
+    throw cause;
+  });
   await db`update invite_presets set features = ${input.sheet.features}::jsonb where id = ${id}`;
   const [saved] = await groupRows(db, id);
   // With what was saved, which knows its Jellyfin server now.
