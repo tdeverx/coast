@@ -1,6 +1,6 @@
 <!--
   Rain or snow over the page. It lands on whatever has a body: snow comes to lie on it, rain splashes, runs down and drips.
-  What is far away falls behind the cards, and all of it goes behind glass and blur. The glass never sees it and never redraws for it.
+  What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees it and never redraws for it.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';

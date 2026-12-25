@@ -3,10 +3,10 @@ import { hides, type Cover } from './marks';
 import { ramp } from '../materials/materials';
 import { makeLedge, type Ledge, type Weather } from './weather';
 
-/** Where the page itself is, and what stands on a blur, where no weather gets to. */
+/** Where the page itself is, the blurs a side stands on, which the weather falls in front of, and what stands on them, which it falls behind and never lies on. */
 const names = layers.map(({ name }) => name as string);
 export const PAGE = names.indexOf('content');
-const SHELTERED = names.indexOf('hub');
+const BLURS = names.indexOf('blur'), SHELTERED = names.indexOf('hub');
 
 type Found = { node: HTMLElement; layer: number; corner: number; over: HTMLElement[]; reach?: HTMLElement; ledge?: Ledge; to?: Cover['to'] };
 const boxOf = (node: Element) => { const { x, y, width, height } = node.getBoundingClientRect(); return { x, y, width, height }; };
@@ -38,7 +38,7 @@ export function watchLedges(frame: Element, own: Element, weather: Weather) {
       const which = layer === PAGE ? '[data-body]:not([data-material=line], [data-material=none])' : '[data-coast-liquid-material]:not(.coastal-plane)';
       for (const node of frame.querySelectorAll<HTMLElement>(`[data-layer="${name}"] :is(${which}, .coastal-edge)`)) {
         const strip = node.matches('.coastal-edge');
-        if (strip && layer >= SHELTERED) continue;
+        if (strip && layer >= BLURS) continue;
         const box = boxOf(node);
         if (!strip) {
           if (boxes.some((other) => box.x >= other.x - 1 && box.y >= other.y - 1 && box.x + box.width <= other.x + other.width + 1 && box.y + box.height <= other.y + other.height + 1)) continue;
