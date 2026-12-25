@@ -1,10 +1,11 @@
 <!-- Every widget there is, on the wall, on a page or alone in the sidebar. It hands over a chart and a sentence, how the two sit together is the business of `Widget`. -->
 <script lang="ts">
-  import { Bars, Clock, Coin, Heaps, Meet, Month, Near, Nights, Parts, Pick, Record, Reveal, Rings, Sheet, Widget, Year, type Bar } from '../../coastal/charts';
+  import { Around, Bars, Both, Clock, Coming, Fits, Said, Then, Coin, Heaps, Meet, Month, Near, Nights, Parts, Pick, Record, Reveal, Rings, Sheet, Widget, Year, type Bar } from '../../coastal/charts';
   import { people } from '../hub/people';
-  import back from './art/coin-back.webp';
+  import { statuses } from '../settings/list.svelte';
+  import coinBack from './art/coin-back.webp';
   import front from './art/coin-front.webp';
-  import { album, average, between, called, dayMonth, episodes, first, game, hourName, hours, hourTitle, monthOf, months, mostly, NEXT, nice, onDay, past, picks, plays, split, rated, say, seasons, stars, taste, titleOf, TODAY, total, values, weeks, dateOf } from './days';
+  import { album, and, around, asked, average, back, carry, company, shared, times, watched, between, called, dayMonth, episodes, first, game, hourName, hours, hourTitle, monthOf, months, mostly, NEXT, nice, onDay, past, picks, plays, split, rated, say, seasons, stars, taste, titleOf, TODAY, total, values, weeks, dateOf } from './days';
   import type { Id, Stats } from './stats.svelte';
   let { stats, id, large = false, live = false, small = false, at = $bindable() }: { stats: Stats; id: Id; /** Half as wide as the sidebar: something with a shape of its own then stands alone, without its sentence. */ small?: boolean; /** On a page about them. */ large?: boolean; /** Alone in the sidebar. */ live?: boolean; /** What is pointed at, when that is not a day. */ at?: number } = $props();
   const me = $derived(people.find((person) => person.id === stats.hub.me)!), look = $derived(stats.look), day = $derived(look === undefined ? undefined : stats.days[look]);
@@ -38,10 +39,22 @@
   const episode = $derived(at === undefined ? undefined : episodes[at]);
   const lot = $derived(split.reduce((sum, { value }) => sum + value, 0)), most = $derived(split.reduce((best, one) => (one.value > best.value ? one : best))), part = $derived(at === undefined ? undefined : split[at]);
   const pick = $derived(picks[stats.picked]);
+  // Around: joining is the hub's own party, so its row and the pill say it too.
+  const going = $derived(stats.hub.going), into = $derived(around.find(({ id }) => id === going.inside?.film)), seen = $derived(into ?? around[stats.around]);
+  const you = $derived({ name: me.name, art: me.face, status: statuses.find(({ value }) => value === stats.hub.status) });
+  const leave = (id: string) => going.about(around.find((one) => one.id === id)!.faces[0].name)?.actions?.find(({ text }) => text === 'Leave')?.run();
+  const span = $derived(times.find(({ value }) => value === stats.time)!), fitting = $derived(carry.filter(({ minutes }) => minutes <= span.minutes));
+  const both = $derived(shared(stats.later, stats.along));
   const many = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`;
 </script>
 
-{#if id === 'week'}<Widget {...shell} name="Your time" {...week} at={yearly ? at : look} from={bars[0].at} to={bars.at(-1)!.at} onat={yearly ? mark : turn} onpress={yearly ? (live ? undefined : open) : press}><Bars {bars} on={bar?.at} /></Widget>
+{#if id === 'around'}<Widget bare name="Around" says={seen.name} note={into ? `You’re in, with ${and(into.faces.map(({ name }) => name))}` : `${and(seen.faces.map(({ name }) => name))}, ${seen.line.toLowerCase()}`}><Around things={around} {you} bind:at={stats.around} inside={into?.id} label="What is on right now" onjoin={(id) => going.accept(id, around.find((one) => one.id === id)!.faces.map(({ name }) => name))} onleave={leave} /></Widget>
+{:else if id === 'said'}<Widget over name="Afterwards" says={titleOf(watched.title).name} note={`${watched.when}, with ${and(watched.with)}`}><Said art={titleOf(watched.title).wide} lines={watched.lines} you={{ name: me.name, art: me.face }} bind:value={stats.stars} says={(stars) => `${stars * 2} out of 10`} label={`Your rating of ${titleOf(watched.title).name}`} /></Widget>
+{:else if id === 'fits'}<Widget bare name="Time for" says={span.long} note={fitting.length ? `${and(fitting.map(({ name }) => name))} ${fitting.length === 1 ? 'fits' : 'fit'}` : 'Nothing that short'}><Fits things={carry} spans={times} bind:value={stats.time} says={nice} label="How long you have" onpress={open} /></Widget>
+{:else if id === 'coming'}<Widget bare name="On its way" says={asked[stats.asked].name} note={asked[stats.asked].line}><Coming things={asked} on={stats.asked} onpress={(to) => { if (to === stats.asked) open(); else stats.asked = to; }} /></Widget>
+{:else if id === 'both'}<Widget bare name="Both" says={both?.name ?? (stats.along.length ? 'Nothing yet' : 'Who’s in?')} note={!stats.along.length ? 'Pick who watches along' : both ? `You and ${and(stats.along)} saved it` : `You and ${and(stats.along)} share none`}><Both {you} people={company} bind:picked={stats.along} thing={both && { name: both.name, art: both.tall }} onpress={() => { for (const name of stats.along) going.invite(both!.id, name); }} /></Widget>
+{:else if id === 'then'}<Widget bare name="Looking back" says={back[stats.back].when} note={`${back[stats.back].name}, ${back[stats.back].line}`}><Then things={back} bind:at={stats.back} onpress={open} /></Widget>
+{:else if id === 'week'}<Widget {...shell} name="Your time" {...week} at={yearly ? at : look} from={bars[0].at} to={bars.at(-1)!.at} onat={yearly ? mark : turn} onpress={yearly ? (live ? undefined : open) : press}><Bars {bars} on={bar?.at} /></Widget>
 {:else if id === 'clock'}<Widget {...shell} round name="When you watch" says={hourName(hour)} note={at !== undefined ? `about ${Math.round(clock[at])} minutes` : { all: 'busiest hour', week: 'on weekdays', end: 'at weekends' }[kind]} {at} to={23} onat={mark} onpress={live ? undefined : open}><Clock hours={clock} on={hour} art={hourTitle(hour).tall} marks={live || large} /></Widget>
 {:else if id === 'sheet'}<Widget {...shell} bare name="Page a day" onpress={() => stats.press(look ?? TODAY)}><Sheet days={stats.days} at={look ?? TODAY} label="Page a day" /></Widget>
 {:else if id === 'split'}<Widget {...shell} name="What it was" says={part ? part.name : `Mostly ${most.doing}`} note={part ? `${nice(part.value)}${part.most[0] ? `, mostly ${part.most[0].name}` : ''}` : `${nice(most.value)} of ${nice(lot)} this week`} {at} to={split.length - 1} onat={mark} onpress={live ? undefined : open}><Parts parts={split} on={at} /></Widget>
@@ -57,4 +70,4 @@
 {:else if id === 'taste'}
   {#if live}{@const friend = taste.find((one) => one.id === stats.friend)!}<Widget {...shell} name={`You and ${friend.name}`} says={`${friend.match}%`} note={`you and ${friend.name}`} {at} to={6} onat={(to) => { at = to; }}><Meet shares={between(friend.id)} a={{ name: me.name, art: me.face }} b={friend} on={at} /></Widget>
   {:else}{@const one = taste[at ?? 0]}<Widget {...shell} round name="Closest taste" says={`${one.match}%`} note={at === undefined ? `${one.name} is closest` : one.name} {at} onat={mark} onpress={(to) => { if (to !== undefined) stats.friend = taste[to].id; open(); }}><Near me={{ name: me.name, art: me.face }} people={taste} on={at} /></Widget>{/if}
-{:else}<Widget {...shell} bare name="Opening Night, an award" onpress={live ? undefined : open}><Coin {front} {back} name="Opening Night" turns={live} /></Widget>{/if}
+{:else}<Widget {...shell} bare name="Opening Night, an award" onpress={live ? undefined : open}><Coin {front} back={coinBack} name="Opening Night" turns={live} /></Widget>{/if}

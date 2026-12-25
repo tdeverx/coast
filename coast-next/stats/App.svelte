@@ -65,12 +65,16 @@
 {#snippet blur()}<Edge at="right" shade shown={hub.open && !hub.canvas} further={stats.halved && stats.reach === 'further'} />{/snippet}
 {#snippet rows()}<Stack>
   <Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />
-  {#if stats.inside}<Stack gap="nest"><Stack across spread><Link label="Your stats" href="#stats" /><Link label="Calendar" href="#calendar" /></Stack><Wall label="Widgets" still items={stats.few}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall></Stack>{/if}
+  {#if stats.inside}
+    {#if stats.fresh.length}<Wall label="New widgets" title="New" still items={stats.fresh}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall>{/if}
+    <Stack gap="nest"><Stack across spread><Link label="Your stats" href="#stats" /><Link label="Calendar" href="#calendar" /></Stack><Wall label="Widgets" still items={stats.few}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall></Stack>
+  {/if}
   {#if hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}
 </Stack>{/snippet}
 <!-- The left half: every widget someone chose, and under them the way to choose. -->
 {#snippet half()}<Stack>
-  <Wall label="Widgets" bind:items={stats.wall} editing={choosing}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall>
+  {#if stats.fresh.length}<Wall label="New widgets" title="New" bind:items={stats.fresh} editing={choosing}>{#snippet children(item)}<Chart {stats} id={item.id as Id} />{/snippet}</Wall>{/if}
+  <Wall label="Widgets" title={stats.fresh.length ? 'Earlier' : undefined} bind:items={stats.wall} editing={choosing}>{#snippet children(item)}<Chart {stats} id={item.id as Id} small={!item.tall && item.wide < 200} />{/snippet}</Wall>
   <Stack across spread><Button material="none" icon="sliders" label="Choose widgets" pressed={choosing} onclick={() => (stats.beside = choosing ? undefined : { kind: 'widgets' })} /></Stack>
 </Stack>{/snippet}
 {#snippet side()}<HubSide {hub} instead={{ rows }} {half} halved={stats.halved} />{/snippet}

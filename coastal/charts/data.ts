@@ -1,5 +1,14 @@
+import type { IconName } from '../elements/Icon.svelte';
 import type { Face } from '../elements/note';
 
+/** Something that is on right now, and whoever is on it. `can`: you could join it. `icon` says what it is, when it is not something to watch. */
+export type On = { id: string; name: string; faces: Face[]; can?: boolean; icon?: IconName };
+/** Something that takes so many minutes. */
+export type Fit = { id: string; name: string; art: string; minutes: number };
+/** Something that was asked for. `here` is how much of it has arrived, from 0 to 1. */
+export type Asked = { id: string; name: string; art: string; here: number };
+/** Something from before, and when that was, in a word or two. */
+export type Past = { id: string; name: string; art: string; when: string };
 /** One thing on a day. `wait` is for what has not happened yet. */
 export type ChartThing = { id: string; name: string; art: string; line?: string; faces?: Face[]; wait?: boolean };
 /** `at` is its number in a row of days without gaps. Every chart says that number for a day, so they can all turn to the same one. */

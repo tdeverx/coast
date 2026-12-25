@@ -4,14 +4,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { fits, type WallItem } from './wall';
-  let { items = $bindable(), label, roomy = false, still = false, editing = false, children }: {
+  let { items = $bindable(), label, title, roomy = false, still = false, editing = false, children }: {
     /** In their order. Moving one hands over a new list. */
     items: WallItem[];
     /** For a screen reader. */
     label: string;
+    /** A few words over it, like the name of a row, when there is more than one wall. */
+    title?: string;
     /** Higher ones, for a page that is about them. */
     roomy?: boolean;
     /** They stay where they are. */
@@ -55,6 +58,7 @@
 </script>
 
 <svelte:window onpointermove={move} onpointerup={up} onpointercancel={up} />
+{#if title}<div class="title" data-ends="all"><Text as="h3">{title}</Text></div>{/if}
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_click_events_have_key_events (what is in it is there for the keyboard) -->
 <div class="wall" class:roomy class:editing class:held={!!held} role="group" aria-label={label} bind:this={element} style:--lines={laid.lines} onclickcapture={click} {@attach measure} {@attach keeps}>
   {#if wide}{#each items as item (item.id)}{@const place = laid.places.get(item.id)!}
@@ -65,6 +69,8 @@
 </div>
 
 <style>
+  /* As far in as the sentence of a widget, and as far from the first one as a row is from its name. */
+  .title { --outer-ink: var(--space-gap); margin-block-end: var(--space-nest); }
   /* Two low ones and the gap between them are as high as a panel is wide. */
   .wall { --low: calc((var(--size-panel) - var(--space-gap)) / 2); --lines: 0; position: relative; column-gap: var(--space-gap); height: calc(var(--lines) * (var(--low) + var(--space-gap)) - var(--space-gap)); }
   .roomy { --low: var(--size-card); }

@@ -1,7 +1,8 @@
 // A year and a bit, one row for each day, and everything on it. Every widget, page and row reads this, so they cannot disagree. All made up.
 // A day is a number: 0 is the first of January.
-import type { ChartDay, ChartThing, Heaped, Share, Track } from '../../coastal/charts';
-import { friends } from '../friends/who';
+import type { Asked, ChartDay, ChartThing, Fit, Heaped, On, Past, Share, Track } from '../../coastal/charts';
+import type { ChatLine } from '../../coastal';
+import { friends, signs, type Friend } from '../friends/who';
 import { from } from '../for-you/media';
 
 const START = new Date(2026, 0, 1);
@@ -107,3 +108,34 @@ export const split = ([['Watch', 'watching', ['show', 'film']], ['Play', 'playin
   const days = past.slice(-7).map((day) => ({ ...day, things: day.things.filter(({ title }) => of.includes(kindOf(title))) })), most = mostly(days, 3);
   return { name, doing, value: total(days.map((day) => ({ ...day, minutes: sum(day.things.map(({ minutes }) => minutes)) }))), art: most[0] ? titleOf(most[0].title).wide : '', most };
 });
+
+// What the widgets that grew out of For You show. The same friends, titles and party as the hub.
+const hows: Record<Friend['how'], On['faces'][number]['status']> = { open: { label: 'Open', tone: 'info' }, online: { label: 'Online', tone: 'success' }, away: { label: 'Away', tone: 'warning' }, busy: { label: 'Busy', tone: 'danger' }, offline: undefined };
+export const faceOf = (name: string) => { const { art, how } = friends.find((friend) => friend.name === name)!; return { name, art, status: hows[how] }; };
+/** Everything a friend is on right now, one for each thing, and what can be joined first: Joss saved you a seat, and Mira is Open. */
+export const around: (On & { line: string })[] = [...Map.groupBy(friends.filter(({ doing }) => doing), ({ doing }) => doing!.id)].map(([id, all]) => {
+  const { name, medium, left } = all[0].doing!;
+  return { id, name, faces: all.map(({ name }) => faceOf(name)), can: medium === 'watch', icon: medium === 'watch' ? undefined : signs[medium], line: left ? `${nice(left)} left` : { watch: 'Watching', read: 'Reading', play: 'Playing' }[medium] };
+}).sort((a, b) => Number(!!b.can) - Number(!!a.can) || b.faces.length - a.faces.length);
+export const and = (names: string[]) => (names.length < 2 ? names.join() : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
+
+const who = (name: string) => ({ name, art: friends.find((friend) => friend.name === name)!.art });
+/** The last thing watched together, and what the others made of it. Yours is still missing. */
+export const watched = { title: 'low-sun', when: 'Monday', with: ['Joss', 'Devi'], lines: [
+  { id: 'devi', text: '8 out of 10. That last shot', from: who('Devi') },
+  { id: 'joss', text: 'Too long. Still cried', from: who('Joss'), signs: [{ sign: '😂', count: 1, by: [who('Devi')] }] },
+] satisfies ChatLine[] };
+/** What you are in the middle of, the shortest first, and how long someone can have. It is twenty to ten. */
+export const carry: Fit[] = ([['emberline', 8], ['saltglass', 24], ['understory', 41], ['night-ferry', 72]] as const).map(([id, minutes]) => ({ id, name: titleOf(id).name, art: titleOf(id).wide, minutes }));
+export const times = [{ value: '15', label: '15m', minutes: 15, long: 'A quarter of an hour' }, { value: '30', label: '30m', minutes: 30, long: 'Half an hour' }, { value: '60', label: '1h', minutes: 60, long: 'An hour' }, { value: '120', label: '2h', minutes: 120, long: 'Two hours' }];
+const NOW = 21 * 60 + 40;
+export const doneBy = (minutes: number) => { const at = NOW + minutes; return `${Math.floor(at / 60) % 12 || 12}:${String(at % 60).padStart(2, '0')} PM`; };
+/** What you asked for, and how far each has come. */
+export const asked: (Asked & { line: string })[] = ([['winterkeep', 1, 'Season 2 is here'], ['parallax-motel', 0.62, 'On its way, a little over half'], ['amber-route', 0, 'Waiting for an answer'], ['glasshouse-nine', 0, 'Asked for on Monday']] as const).map(([id, here, line]) => ({ id, name: titleOf(id).name, art: titleOf(id).tall, here, line }));
+/** Who could watch along, and what each has saved. */
+export const company = ['Mira', 'Joss', 'Devi', 'Ana', 'Theo'].map(faceOf);
+const lists: Record<string, string[]> = { Mira: ['understory', 'winterkeep', 'glasshouse-nine'], Joss: ['amber-route', 'parallax-motel', 'low-sun'], Devi: ['understory', 'amber-route', 'parallax-motel'], Ana: ['parallax-motel', 'understory', 'winterkeep'], Theo: ['parallax-motel', 'low-sun', 'understory'] };
+/** The first thing on your own list that all of them saved too. */
+export const shared = (mine: string[], names: string[]) => { const id = names.length ? mine.find((one) => names.every((name) => lists[name]?.includes(one))) : undefined; return id ? titleOf(id) : undefined; };
+/** What you watched, from lately to long ago. */
+export const back: (Past & { line: string })[] = ([['kestrel-station', 'Last week', 'season 3, on your own'], ['amber-route', 'A month ago', 'with Joss'], ['emberline', 'Six months ago', 'season 2, in two days'], ['paper-astronomers', 'A year ago', 'with Ana, twice']] as const).map(([id, when, line]) => ({ id, name: titleOf(id).name, art: titleOf(id).wide, when, line }));
