@@ -3,7 +3,7 @@ import type { Face, Featured } from 'coastal';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
-import type { Facts, Made } from './card/badges';
+import { long, type Facts, type Made } from './card/badges';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
@@ -48,7 +48,6 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
 }
 
 const kinds: Record<string, string> = { movie: 'Film', show: 'Series' };
-const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
 /** What the hero shows of it. Only what there is. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
   id: item.id, name: item.title, logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,

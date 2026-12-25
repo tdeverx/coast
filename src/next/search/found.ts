@@ -8,6 +8,7 @@ import { statusLabels } from '#lib/social/status.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { long } from '../card/badges';
 import { shownOf } from '../titles';
 
 type Option = ComponentProps<typeof Segmented>['options'][number];
@@ -64,7 +65,7 @@ export type Item = {
 export const iconOf: Record<SearchSurface, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
 const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Universe', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
 export const about = (title: Title) => [title.by ?? kindNames[title.kind], title.year].filter(Boolean).join(', ');
-export const noteOf = (title: Title) => (title.left ? `${title.left} min left` : about(title));
+export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left` : about(title));
 
 const whole = (item: ShelfItem): item is MediaView => !('href' in item);
 /** An answer of the server as the search knows it. */

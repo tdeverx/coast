@@ -16,7 +16,7 @@ describe('what an answer of the server becomes', () => {
   test('a film in the library, half way through', () => {
     const title = titleOf(film('a', 'Glass Harbour', { progress: 1500, watchlist: true }));
     expect(title).toMatchObject({ here: true, medium: 'watch', done: 0.25, left: 75, saved: true, asks: false, href: '/media/a', tall: '/a.jpg', wide: '/a-wide.jpg' });
-    expect(noteOf(title)).toBe('75 min left');
+    expect(noteOf(title)).toBe('1 hr 15 min left');
     expect(about(title)).toBe('Film, 2020');
   });
   test('only a film or a series that is not here and is known on TMDB can be asked for', () => {

@@ -74,7 +74,7 @@ export class Going {
     return { id: `mine-${id}`, title: name, line: states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#say(`requests/${id}`, { action: 'cancel' }) }] : undefined };
   }
   #server(news: number): NoteContent {
-    return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined ? undefined : this.watching === null ? 'Looking who’s watching' : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };
+    return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };
   }
   /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. */
   pinned = (news = 0): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news)] : [])];
