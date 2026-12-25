@@ -70,7 +70,9 @@
 
 <style>
   .around { position: absolute; inset: 0; display: grid; align-content: start; }
-  .on { display: flex; align-items: center; gap: var(--space-gap); min-width: 0; }
+  /* Not a line of them: every other one hangs half a drop lower, so they lie about like drops do. */
+  .on { display: flex; align-items: flex-start; gap: var(--space-nest); min-width: 0; }
+  .on > :global(:nth-child(even)) { margin-block-start: calc(var(--size-control) / 2); }
   .mine { --x: 0px; display: block; width: max-content; translate: var(--x); }
   .drop { display: flex; align-items: center; gap: var(--space-nest); }
 </style>
