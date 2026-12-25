@@ -56,6 +56,9 @@
   $effect(() => { if (search.open) hub.open = false; });
   // The hub sets the same settings as the search, and the panel can open it too.
   const hub = new Hub(search.shared, { get open() { return on.hub; }, set open(open) { on.hub = open; } });
+  // The strength nobody picked is Coast's to lower on a device that struggles. One that someone set stays as set.
+  const usual = untrack(() => hub.settings.now.strength as number);
+  const falls = $derived((hub.settings.now.strength as number) * (hub.settings.now.strength === usual && device.struggles > 1 ? 0.5 : 1));
   // Your own settings stand in the hub, those of the server are pages here.
   const deep = $derived(search.at.world === 'backstage' ? search.at.path ?? [] : undefined);
   const behind = (path: string[]) => { const { people } = hub.running, tab = tabsOf(people.me).find(({ value }) => value === path[0]); search.go({ world: 'backstage', page: path.length > 1 ? called(path, people, true) : tab?.label ?? 'Overview', path }); if (screen.phone) hub.open = false; };
@@ -195,7 +198,7 @@
 {#snippet player()}<PartyChat {hub} talk={chat} {party} {playback} {hands} bind:volume={search.set.volume} shown={on.stage ? controls || (on.hub && !!party) : !alone} above={lifted} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
-{#snippet weather()}<Weather kind={review.falls} strength={(hub.settings.now.strength as number) * (device.struggles > 1 ? 0.5 : 1)} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
+{#snippet weather()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
 
