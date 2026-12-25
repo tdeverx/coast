@@ -203,6 +203,12 @@
     "src/next/hub/One.svelte": 1,
     "src/next/hub/Rest.svelte": 1,
     "src/next/NotYet.svelte": 2,
+    "src/next/people/Account.svelte": 1,
+    "src/next/people/Invite.svelte": 1,
+    "src/next/people/Invites.svelte": 1,
+    "src/next/people/Inviting.svelte": 1,
+    "src/next/people/Joining.svelte": 1,
+    "src/next/people/Links.svelte": 2,
     "src/next/player/Among.svelte": 1,
     "src/next/player/Sets.svelte": 1,
     "src/next/player/Whole.svelte": 2,
@@ -652,7 +658,7 @@
     "--white": 59
   },
   "materials": {
-    "clear": 35,
+    "clear": 38,
     "glassDark": 4
   },
   "charts": {

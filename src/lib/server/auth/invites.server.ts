@@ -193,6 +193,22 @@ export async function listInvites(actor: SessionUser | null, search: URLSearchPa
   return {items:rows.slice(0,inviteLimit),next:rows.length > inviteLimit ? rows[inviteLimit-1].id : null};
 }
 
+/** One invite and what it gives, for a page of its own. The codes themselves are never kept. */
+export async function inviteDetails(actor: SessionUser | null, id: string) {
+  requireAdmin(actor, 'people', 'view');
+  const db = getSql();
+  const [row] = await db<{id:string; createdAt:Date; expiresAt:Date; maxUses:number; claimCount:number; hasSetupFailure:boolean; presetId:string|null; presetName:string|null; label:string;
+    issuerId:string|null; issuer:string|null; status:typeof statusValues[number]; account:InviteDefaults['account']; membershipDays:number|null}[]>`
+    select i.id,i.created_at as "createdAt",i.expires_at as "expiresAt",i.max_uses as "maxUses",i.claim_count as "claimCount",
+      exists(select 1 from invite_claims c where c.invite_id=i.id and c.ready_at is null and c.user_id is not null and ${claimSetupFailed(db)}) as "hasSetupFailure",
+      i.preset_id as "presetId",i.preset_name as "presetName",i.label,owner.id as "issuerId",owner.username as issuer,${statusSql(db)} as status,
+      coalesce(i.defaults->>'account',case when i.provision_generation is null then 'coast' else 'managed' end) as account,
+      (i.defaults->>'membershipDays')::int as "membershipDays"
+    from registration_invites i left join users owner on owner.id=i.created_by where i.id=${v.parse(uuid,id)}`;
+  if (!row) throw new AppError(404,'Invite not found.');
+  return row;
+}
+
 export async function revokeInvite(actor: SessionUser | null, id: string, member = false) {
   const user = member ? requireUser(actor) : requireAdmin(actor, 'people');
   await getSql().begin(async db => {

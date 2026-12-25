@@ -1,5 +1,5 @@
 import {accountDetails,changeMemberAccess,manageAccount,reviewProvisioning} from '#lib/server/auth/account-management.server.js';
-import {createInvite,inviteJellyfinAuthority,inviteClaims,inviteOverview,issueMemberInvite,listInvitePresets,listInvites,memberInviteGrant,memberInviteOverview,previewJellyfinDefaults,regenerateInvite,requestMemberInvite,revokeInvite,saveInvitePreset} from '#lib/server/auth/invites.server.js';
+import {createInvite,inviteJellyfinAuthority,inviteClaims,inviteDetails,inviteOverview,inviteServers,issueMemberInvite,listInvitePresets,listInvites,memberInviteGrant,memberInviteOverview,previewJellyfinDefaults,regenerateInvite,requestMemberInvite,revokeInvite,saveInvitePreset} from '#lib/server/auth/invites.server.js';
 import {progressExperimentData} from '#lib/server/queries/progress-experiment.js';
 import {progressExperimentParameters} from '#lib/progress-experiment.js';
 import {recentLibraryData} from '#lib/server/queries/recent-library.js';
@@ -141,12 +141,14 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===3&&path[2]==='libraries'&&method==='GET'){const context=await inviteJellyfinAuthority(user,url.searchParams.get('connectionId')??'');return Response.json(await context.adapter.virtualFolders());}
       if (method==='GET' && path[2]==='overview') return Response.json(await inviteOverview(user));
       if (method==='GET' && path[2]==='presets') return Response.json(await listInvitePresets(user));
+      if (method==='GET' && path[2]==='servers') return Response.json(await inviteServers(user));
       if (method==='POST' && path[2]==='presets') return Response.json(await saveInvitePreset(user,await readBody(request)));
       if (method==='GET' && path[2]==='preset-preview') return Response.json(await previewJellyfinDefaults(user,url.searchParams.get('connectionId')??'',url.searchParams.get('sourceId')??''));
       if (method==='POST' && path[2]==='grant' && path[3]) return Response.json(await memberInviteGrant(user,path[3],await readBody(request)));
       if (method==='GET' && path[3]==='claims') return Response.json(await inviteClaims(user,path[2],url.searchParams.get('before')));
       if (method==='POST' && path[3]==='regenerate') return Response.json(await regenerateInvite(user,path[2]));
       if (method==='GET' && path.length===2) return Response.json(await listInvites(user,url.searchParams));
+      if (method==='GET' && path.length===3) return Response.json(await inviteDetails(user,path[2]));
       if (method==='POST' && path.length===2) return Response.json(await createInvite(user,await readBody(request)));
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }

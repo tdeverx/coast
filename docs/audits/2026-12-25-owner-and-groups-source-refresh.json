@@ -22,7 +22,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "52fbb8fbae6269b3324130c391989382f51a5d6bdf84043530b15000e5099550",
-      "current": "be35c16fc83687688a966a5834c812ca51a7064737f6bea29daf76acea1fbcee"
+      "current": "52dc6f003436a303a36203e13d955f30264ebc49f9fbf86598114904116367b4"
     },
     "src/lib/server/api/providers.server.ts": {
       "previous": "5e9bfd78ecaa03a016452a6d4869a1c8be3495783808c9377944cc6082607a5d",
@@ -38,7 +38,7 @@
     },
     "src/lib/server/auth/invites.server.ts": {
       "previous": "02a2b4c32c994bef5782daa000d08e56356a914f7e113a971f9e2488875573a9",
-      "current": "05edc80dc31fe94acf83c86baede19b1df9d1b3c6e9932b051e6f97319e50582"
+      "current": "044bfbc06e8dcc147c0ab32f5439c3b07d37e8affd8cbc668bf07a27485d5744"
     },
     "src/lib/server/config.ts": {
       "previous": "243f5a6f30e9d2def76f3c64eed4a10ed6bdcc2bdee6acac3fd839fafa842ac8",
@@ -71,6 +71,10 @@
     "src/routes/(classic)/ui-preview/demo/settings.ts": {
       "previous": "d9ac9e4f940c01eeb0af556749af9f82ccb2ac23a878f572a69948e36871b036",
       "current": "c5cbf9874fea317a57740b92eab7efabdb2251645849c5e7443410756b5e75aa"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "d5de7fc7b309a18932b2105e24b4e401b191910b4d35ef2de127bcdde8e3b0ce",
+      "current": "41d9929c3681668787996c4ca7eeb6dc3c641ffe22d9c4e69ef8cd5994c60aae"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "cd91504695a1b18e8e4b436d5db63ac2cd56219713ac9b6b698c0ae7ddbc4490",

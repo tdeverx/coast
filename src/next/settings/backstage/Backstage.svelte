@@ -2,6 +2,12 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Button, Empty, Page, Section, Segmented, Stack, Swap, Waiting } from 'coastal';
+  import Account from '../../people/Account.svelte';
+  import Invite from '../../people/Invite.svelte';
+  import Invites from '../../people/Invites.svelte';
+  import Inviting from '../../people/Inviting.svelte';
+  import JoiningLines from '../../people/Joining.svelte';
+  import { Joining } from '../../people/joined.svelte';
   import Lines from '../Lines.svelte';
   import { connected } from '../services';
   import Connection from './Connection.svelte';
@@ -11,7 +17,7 @@
   import Services from './Services.svelte';
   import { tabs } from './tabs';
   let { path, onpath }: { /** The tab, and what is open in it. */ path: string[]; onpath: (path: string[]) => void } = $props();
-  const settings = new Server(), connections = new Connections();
+  const settings = new Server(), connections = new Connections(), joining = new Joining();
   const tab = $derived(tabs.some(({ value }) => value === path[0]) ? path[0]! : tabs[0]!.value);
   $effect(() => untrack(() => void settings.load()));
   // What is connected is asked for once someone looks.
@@ -26,6 +32,9 @@
     const one = connections.one(path[1]), service = one ? connections.service(one) : connected.find(({ id }) => id === path[1]);
     return service && (one || connections.may(service)) ? { id: path[1], service, one } : undefined;
   });
+  /** What is open of joining: a form, all invites, or one of them. */
+  const joins = $derived(tab === 'people' && ['invite', 'invites', 'account'].includes(path[1] ?? '') ? { page: path[1]!, id: path[1] === 'invites' ? path[2] : undefined } : undefined);
+  const people = (...to: string[]) => onpath(['people', ...to]);
   const services = () => onpath(['services']);
 </script>
 
@@ -33,13 +42,17 @@
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
 {#snippet failed()}<Empty sky="fog" title="These settings can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={again} /></Empty>{/snippet}
 
-<Swap by="push" id={at?.id ?? 'tabs'} what={{ at }}>{#snippet children({ at })}
+<Swap by="push" id={at?.id ?? (joins ? path.join('/') : 'tabs')} what={{ at, joins }}>{#snippet children({ at, joins })}
   <Page>
-    {#if at}
+    {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} />
+    {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
+    {:else if joins?.page === 'invite'}<Inviting {joining} ondone={() => people('invites')} />
+    {:else if joins}<Account {joining} ondone={() => people()} />
+    {:else if at}
       <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
     {:else}
       <Section title="Backstage" list alone {end} shown={tab} instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>{#snippet children(tab)}
-        {#if tab === 'people'}<Stack><Lines of="joining" {settings} /></Stack>
+        {#if tab === 'people'}<Stack><Lines of="joining" {settings} /></Stack><JoiningLines {joining} onopen={people} />
         {:else if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
         {:else}<Machine {settings} />{/if}
       {/snippet}</Section>
