@@ -18,6 +18,7 @@ Changes made for the kit, each marked `Coast:` in the code. With the lab's setti
 - A progressive blur can go on past the screen without that taking part of its curve (`progressiveOver`). Without it nothing changes.
 - A progressive blur can grow from a sliver into the whole without anything moving (`progressiveSliver`). A sliver comes up over half of itself, where the whole takes a tenth: a tenth of something that narrow is a line. Without it nothing changes.
 - A progressive blur can let its opacity fall off towards a side, on its own curve (`progressiveFalloff`). Without it nothing changes.
+- Where a progressive blur is almost clear, its opacity and its colour are rounded to eight bits together and with a grain (`groundAt` in `render/shaders/glass.frag.glsl`). Upstream leaves the rounding to the canvas, which rounds the two apart: the page under the first pixels came out one step darker, a line where the blur begins. At most one step of 255, as a grain.
 - `syncScroll` takes the page itself as well as a scroller in it, and the page's scroll event does not draw the same place again.
 - A scroller tells which surface it stands in (`Scroller.owner`). Upstream guessed it from the content, and a surface that held nothing but a list was taken to move along with it: glass above showed the list as it stood before scrolling.
 - Glass over other glass shows what scrolls or changes on the lower one in the same picture. Upstream lets it wait up to 0.4 seconds, unless the lower glass itself moves by more than half its blur (`HIDDEN_SHIFT`, now a twentieth).

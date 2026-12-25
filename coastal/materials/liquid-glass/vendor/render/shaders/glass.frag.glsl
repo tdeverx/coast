@@ -979,6 +979,17 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     // Coast: one strength all over comes in as its strength would have.
     if (uProgressiveCurve.z > 0.5) there = progressiveShareAt(p - uBox[0].xy, uBox[0].zw) / max(progressiveMost(), 1e-3);
     result *= there * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
+    // Coast: where it is almost clear, eight bits round its opacity and its colour apart, and the page under it
+    // comes out a step darker from one pixel to the next: a line where the blur begins. So both are rounded
+    // here, together and with a grain, and what is left of the rounding is spread out instead of standing in a row.
+    float much = result.a * 255.0;
+    if (much > 0.0 && much < 255.0) {
+      vec2 at = gl_FragCoord.xy;
+      float first = fract(52.9829189 * fract(dot(at, vec2(0.06711056, 0.00583715))));
+      vec3 second = fract(first + vec3(0.2547, 0.5069, 0.7513));
+      float kept = floor(much + first) / 255.0;
+      result = vec4(floor(result.rgb / result.a * kept * 255.0 + second) / 255.0, kept);
+    }
   }
 #endif
   return result;
