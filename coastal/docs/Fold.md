@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out. Away from where you started, a way back splits off on its left. Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along. A press anywhere else, Escape and going on somewhere else close it.
+A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out. Away from where you started, a way back splits off on its left. Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along. A press anywhere else, Escape and going on somewhere else close it. A step in, Escape goes a step back first, like in a `Menu`.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -11,6 +11,7 @@ A round button of glass that turns into what it holds. Pressed, the same glass g
 | `open` | `boolean` | `$bindable(false)` |  |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
+| `onback` | `() => void` |  | What it holds is a step in: a step back, for Escape and the left arrow. Without it Escape closes it. |
 | `taken` | `boolean` | `false` | What stands beside it has opened and takes it in. On a phone the way back goes along, else that stays. |
 | `into` | `HTMLElement` |  | The glass that takes it in, in the same `Group`. |
 | `children` | `Snippet<[leave: () => void]>` | required | What it holds, like a `Stack` of `Cell`s. Hears how to close it. |
@@ -32,6 +33,8 @@ The ways to every page, on the left of the strip along the top. Alone it goes in
 ```
 
 The button itself becomes what it holds: one piece of glass that grows from its place at the top left, and shrinks back into the button. Its place on the strip stays as large as the button, so nothing beside it moves. It grows over that. In the `start` of a [Search](Search.md) the two are one group, so it takes the search in while it is open, and an open search takes it in (`taken`, `into`). Call `leave` once someone picked something.
+
+The arrows, Home and End walk over it like over a [Menu](Menu.md). When what it holds has gone a step in, give it `onback`: then Escape and the left arrow go a step back, and the next Escape closes it. It should open on the first step again.
 
 It is for a few lasting places. What you can do with one thing goes in a [Menu](Menu.md).
 

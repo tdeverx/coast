@@ -2,7 +2,7 @@
   A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out.
   Away from where you started, a way back splits off on its left.
   Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along.
-  A press anywhere else, Escape and going on somewhere else close it.
+  A press anywhere else, Escape and going on somewhere else close it. A step in, Escape goes a step back first, like in a `Menu`.
 -->
 <script lang="ts">
   import { tick, type Snippet } from 'svelte';
@@ -13,7 +13,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
-  let { icon, label, open = $bindable(false), before, onreturn, taken = false, into, children: holds }: {
+  let { icon, label, open = $bindable(false), before, onreturn, onback, taken = false, into, children: holds }: {
     icon: IconName;
     /** What it holds, for a screen reader and as its hint. */
     label: string;
@@ -22,6 +22,8 @@
     before?: string;
     /** Back to the page before this one. */
     onreturn?: () => void;
+    /** What it holds is a step in: a step back, for Escape and the left arrow. Without it Escape closes it. */
+    onback?: () => void;
     /** What stands beside it has opened and takes it in. On a phone the way back goes along, else that stays. */
     taken?: boolean;
     /** The glass that takes it in, in the same `Group`. */
@@ -39,7 +41,16 @@
   /** Whoever went back with the keyboard goes on from here once that button is gone. */
   const goes = async (event: MouseEvent) => { onreturn?.(); await tick(); if (!before && event.detail === 0) button()?.focus({ preventScroll: true }); };
   const elsewhere = (event: Event) => { if (open && event.target instanceof Node && !glass?.contains(event.target)) open = false; };
-  const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || !open) return; event.preventDefault(); event.stopPropagation(); leave(); };
+  const escape = (event: KeyboardEvent) => { if (event.key !== 'Escape' || !open) return; event.preventDefault(); event.stopPropagation(); if (onback) onback(); else leave(); };
+  /** The arrows walk over it like over a `Menu`. */
+  const walk = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowLeft' && onback) { event.preventDefault(); return onback(); }
+    const all = [...(glass?.querySelectorAll<HTMLElement>('nav :is(button, a):not(:disabled, [inert] *)') ?? [])], at = all.findIndex((one) => one === event.target);
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[event.key];
+    if (to === undefined || !all.length) return;
+    event.preventDefault();
+    all[(to + all.length) % all.length]!.focus({ preventScroll: true });
+  };
 </script>
 
 <svelte:window onpointerdown={elsewhere} onfocusin={elsewhere} onkeydowncapture={escape} />
@@ -48,7 +59,7 @@
 <Group gap={screen.phone ? 'nest' : 'gap'}>
   <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={goes} /></div>
   <div class="button"><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds {label} hint={open ? undefined : label} expanded={open} connected={taken} from={into} bind:element={glass} onclick={press}>
-    <Swap id={open ? 'open' : 'rest'} what={{ open }} fit>{#snippet children(what)}{#if what.open}<nav aria-label={label}>{@render holds(leave)}</nav>{:else}<span class="icon" data-body><Icon name={icon} /></span>{/if}{/snippet}</Swap>
+    <Swap id={open ? 'open' : 'rest'} what={{ open }} fit>{#snippet children(what)}{#if what.open}<!-- svelte-ignore a11y_no_noninteractive_element_interactions (only the arrows, what is in it is what gets pressed) --><nav aria-label={label} onkeydown={walk}>{@render holds(leave)}</nav>{:else}<span class="icon" data-body><Icon name={icon} /></span>{/if}{/snippet}</Swap>
   </Surface></div></div>
 </Group>
 </div>
