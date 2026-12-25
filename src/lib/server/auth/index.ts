@@ -124,7 +124,7 @@ export async function requireArea(actor: SessionUser | null | undefined, area: A
   return admin;
 }
 /** Someone who may change that account. Only the owner changes an admin, and nobody changes the owner here. */
-async function requireChangeOf(actor: SessionUser | null | undefined, whom: { role: string; owner?: boolean }): Promise<SessionUser> {
+export async function requireChangeOf(actor: SessionUser | null | undefined, whom: { role: string; owner?: boolean }): Promise<SessionUser> {
   const admin = await requireArea(actor, 'people');
   if (whom.owner) throw new AppError(409, 'This is the server’s owner. Hand the server over first.', 'coast_owner_required');
   if (!mayChange(admin, (await getConfig()).adminAreas, whom)) throw new AppError(403, 'Only the owner changes an admin.', 'coast_owner_required');
@@ -430,6 +430,11 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
         featurePermissions:{...target.settings.featurePermissions,sharing:patch.allowPlaybackSharing}}),...(patch.personalBitrateMbps===undefined?{}:{personalBitrateMbps:patch.personalBitrateMbps}),...(patch.sharedBitrateMbps===undefined?{}:{sharedBitrateMbps:patch.sharedBitrateMbps})}}::jsonb, password_hash = ${hash ?? target.password_hash} WHERE id = ${userId} RETURNING *`;
     if (role === 'admin' && target.membership_expires_at)
       throw new AppError(409,'Clear membership expiry before granting administrator access.');
+    // An admin gets everything, so a group and what was theirs alone no longer say anything about them.
+    if (role === 'admin' && target.role !== 'admin') {
+      await transaction`UPDATE users SET group_id = NULL WHERE id = ${userId}`;
+      await transaction`DELETE FROM access_exceptions WHERE user_id = ${userId}`;
+    }
     if(disabled && !target.disabled){
       await transaction`UPDATE registration_invites SET revoked_at=NOW()
         WHERE created_by=${userId} AND member_issued AND revoked_at IS NULL AND claim_count<max_uses`;

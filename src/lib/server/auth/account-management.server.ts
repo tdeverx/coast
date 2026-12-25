@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { sql } from 'drizzle-orm';
 import { getDb, getSql, type Database } from '../db';
 import { AppError } from '../security/errors';
-import { hashToken, requireAdmin, type SessionUser } from './index';
+import { hashToken, requireAdmin, requireChangeOf, type SessionUser } from './index';
 import { inviteDefaultsSchema, inviteLimit, jellyfinUserId, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { applyJellyfinPreset, managedAccountAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -143,10 +143,12 @@ export async function manageAccount(actor:SessionUser|null,userId:string,raw:unk
   if(admin.id===userId)throw new AppError(400,'Choose another account.');
   if(action==='membership' && expiresAt && Date.parse(expiresAt)<=Date.now())throw new AppError(400,'Choose a future membership expiry.');
   await getDb().transaction(async tx=>{
-    const [user]=await tx.execute<{role:string;expired:boolean;applied:boolean}>(sql`select role,
+    const [user]=await tx.execute<{role:'admin'|'user';owner:boolean;expired:boolean;applied:boolean}>(sql`select role,owner,
       coalesce(membership_expires_at<=now(),false) as expired,membership_expired_at is not null as applied
       from users where id=${userId} for no key update`);
     if(!user)throw new AppError(404,'Account not found.');
+    // Signing someone out is a change to their account: only the owner does that to an admin, and nobody to the owner.
+    await requireChangeOf(admin,user);
     if(action==='revoke-sessions')await stopLocalSessions(tx,userId);
     else {
       if(user.role!=='user')throw new AppError(409,'This operation is available for member accounts.');

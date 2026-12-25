@@ -8,6 +8,10 @@
   import Inviting from '../../people/Inviting.svelte';
   import JoiningLines from '../../people/Joining.svelte';
   import { Joining } from '../../people/joined.svelte';
+  import Hours from '../../people/Hours.svelte';
+  import type { Schedule } from '../../people/hours';
+  import People from '../../people/People.svelte';
+  import type { Hours as Played, Window } from '#lib/auth/rights.js';
   import Lines from '../Lines.svelte';
   import { connected } from '../services';
   import Connection from './Connection.svelte';
@@ -48,20 +52,26 @@
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
 {#snippet failed()}<Empty sky="fog" title="These settings can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={again} /></Empty>{/snippet}
 
+{#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
+{#snippet joined()}<Stack><Lines of="joining" {settings} /></Stack><JoiningLines {joining} onopen={people} />{/snippet}
+
+<!-- People draws its own pages: who is there, one of them, a group, the admins. Joining stands on its first page. -->
+{#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
+{:else}
 <Swap by="push" id={at?.id ?? (joins ? path.join('/') : 'tabs')} what={{ at, joins }}>{#snippet children({ at, joins })}
   <Page>
-    {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} />
+    {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} onperson={(id: string) => people('person', id)} ongroup={(id: string) => people('group', id)} />
     {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
     {:else if joins?.page === 'invite'}<Inviting {joining} ondone={() => people('invites')} />
-    {:else if joins}<Account {joining} ondone={() => people()} />
+    {:else if joins}<Account {joining} ondone={(id?: string) => (id ? people('person', id) : people())} />
     {:else if at}
       <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
     {:else}
       <Section title="Backstage" list alone {end} shown={tab} instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>{#snippet children(tab)}
-        {#if tab === 'people'}<Stack><Lines of="joining" {settings} /></Stack><JoiningLines {joining} onopen={people} />
-        {:else if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
+        {#if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
         {:else}<Machine {settings} />{/if}
       {/snippet}</Section>
     {/if}
   </Page>
 {/snippet}</Swap>
+{/if}

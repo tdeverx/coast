@@ -253,7 +253,15 @@ export async function setException(actor: SessionUser | null, userId: string, ra
     await audit(tx as unknown as Sql, lifts ? 'account.exception-lifted' : 'account.exception', admin.id, target.id, { right: right.id, value: input.value, until: input.until ?? null });
   });
   void others;
-  const missed = await applyAll(admin, [{ target, next }]);
+  // What can't be written is not kept either: an exception that stayed without being in force would stand in the way of every later one.
+  const back = async () => {
+    if (mine) await db`insert into access_exceptions(user_id, "right", value, back, until, created_by) values(${target.id}, ${right.id}, ${json(mine.value)}::jsonb, ${mine.back ? json(mine.back) : null}::jsonb, ${mine.until}, ${admin.id})
+      on conflict (user_id, "right") do update set value = excluded.value, until = excluded.until`;
+    else await db`delete from access_exceptions where user_id = ${target.id} and "right" = ${right.id}`;
+  };
+  let missed: Awaited<ReturnType<typeof applyAll>>;
+  try { missed = await applyAll(admin, [{ target, next }]); } catch (cause) { await back(); throw cause; }
+  if (missed.length) { await back(); throw new AppError(409, missed[0].message); }
   return { ok: true, lifted: lifts, missed };
 }
 /** Back to what the group says, or to what they had before. */

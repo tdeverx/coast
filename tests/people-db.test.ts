@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { getSql } from '../src/lib/server/db';
 import { createUser, deleteUser, updateUser, type SessionUser } from '../src/lib/server/auth';
 import { askAccess, endExceptions, handOver, moveToGroup, people, person, saveAdminAreas, saveGroup, setException, settleAsk, dropException } from '../src/lib/server/auth/people.server';
+import { manageAccount } from '../src/lib/server/auth/account-management.server';
 import { replaceRequestConfig, getConfig } from '../src/lib/server/config';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -52,6 +53,8 @@ run('the update makes the admin who has been there longest the owner, and only o
 run('only the owner changes an admin or makes one, and nobody takes the owner away', async () => {
   expect((await refused(updateUser(who.admin, who.owner.id, { role: 'user' })))?.status).toBe(409);
   expect((await refused(deleteUser(who.admin, who.owner.id)))?.status).toBe(409);
+  // Signing someone out everywhere is a change to them too.
+  expect((await refused(manageAccount(who.admin, who.owner.id, { action: 'revoke-sessions' })))?.status).toBe(409);
   expect((await refused(updateUser(who.owner, who.owner.id, { role: 'user' })))?.status).toBe(400);
   expect((await refused(updateUser(who.admin, who.ann.id, { role: 'admin' })))?.code).toBe('coast_owner_required');
   expect((await refused(createUser(who.admin, { username: `${tag}-x`, password: 'Right-pass1', role: 'admin' })))?.code).toBe('coast_owner_required');
@@ -142,6 +145,17 @@ run('something else for one person stays theirs through a group change and ends 
   await saveGroup(who.owner, { id: group, name: `${tag} friends`, sheet: next, confirm: more.version });
   // Saying what the group says is no exception.
   expect(await setException(who.owner, who.ben.id, { right: 'music', value: true })).toMatchObject({ lifted: true });
+});
+
+run('what can’t be written is not kept, and an admin leaves their group', async () => {
+  // Hours need a Jellyfin account Coast made, which nobody here has. A feature that can't be left to the server is refused the same way.
+  expect((await refused(setException(who.owner, who.ben.id, { right: 'hours', value: { windows: [{ DayOfWeek: 'Everyday', StartHour: 8, EndHour: 20 }], zone: 'Europe/London' } })))?.status).toBe(409);
+  expect(await sql`select 1 from access_exceptions where user_id=${who.ben.id}`).toHaveLength(0);
+  await setException(who.owner, who.ben.id, { right: 'book', value: true });
+  await updateUser(who.owner, who.ben.id, { role: 'admin' });
+  expect((await fresh('ben')).groupId).toBeNull();
+  expect(await sql`select 1 from access_exceptions where user_id=${who.ben.id}`).toHaveLength(0);
+  await updateUser(who.owner, who.ben.id, { role: 'user' });
 });
 
 run('without a group an exception goes back to what they had', async () => {
