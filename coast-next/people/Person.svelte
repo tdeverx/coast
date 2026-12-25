@@ -4,7 +4,7 @@
   import { areas, levels, mayChange, rightOf, rights, says, sections, type Level, type Right, type Role } from './access';
   import { lengths, type People, type Someone } from './people.svelte';
   import RightLine from './RightLine.svelte';
-  let { who, people, onback, onas, ongroup, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** To what Jellyfin itself holds them to. */ onjellyfin?: () => void } = $props();
+  let { who, people, onback, onas, ongroup, hours, onjellyfin }: { who: Someone; people: People; onback: () => void; onas: () => void; ongroup: (id: string) => void; /** The hours they can play in, in a few words, and the way to what Jellyfin itself holds them to. */ hours?: string; onjellyfin?: () => void } = $props();
   let removing = $state(false), handing = $state(false);
   const own = $derived(people.me.role === 'owner'), off = $derived(!mayChange(people.me, who)), group = $derived(people.group(who.group)!);
   /** For someone else than yourself: the owner stays the owner until it is handed over. */
@@ -56,6 +56,7 @@
             {#each rights.filter((right) => right.section === section) as right (right.id)}{@const now = people.can(who, right.id)}
               <RightLine {right} value={now.value} line={people.why(who, now)} most={most(right)} disabled={off} onreset={!off && (who.except[right.id] || who.automated[right.id]) ? () => people.back(who, right.id) : undefined} onchange={(value) => people.except(who, right.id, value)} />
             {/each}
+            {#if onjellyfin && section === 'In Coast'}<Cell icon="clock" label="Hours" value={hours} opens onclick={onjellyfin} />{/if}
             {#if onjellyfin && section === 'Quality'}<Cell icon="server" label="More in Jellyfin" opens onclick={onjellyfin} />{/if}
           </Cells>
         {/each}
