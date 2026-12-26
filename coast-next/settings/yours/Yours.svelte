@@ -4,6 +4,7 @@
   import { kinds, signs, type Kind } from '../../card/badges';
   import Where from '../../card/Where.svelte';
   import type { Themes } from '../../materials/themes.svelte';
+  import Calm from '../../theme-ideas/Calm.svelte';
   import Ideas from '../../theme-ideas/Ideas.svelte';
   import Jellyfin from '../Jellyfin.svelte';
   import { asker } from '../ask.svelte';
@@ -42,7 +43,7 @@
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
-{:else if in1 === 'material'}<Ideas kind="theme" {themes} {settings} />
+{:else if in1 === 'material'}<Calm {themes} path={path.slice(2)} onopen={into} />
 {:else if in1 === 'said'}<Ideas kind="said" {themes} {settings} />
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />

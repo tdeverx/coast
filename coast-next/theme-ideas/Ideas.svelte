@@ -7,14 +7,13 @@
   let { kind = 'theme', themes, settings }: { kind?: 'theme' | 'said'; themes: Themes; settings: Values } = $props();
   // The address says which one, as `#theme-3` or `#subtitles-2`, so a link leads to it.
   const [, word, number] = /^#(theme|subtitles)-(\d+)$/.exec(typeof location === 'undefined' ? '' : location.hash) ?? [];
-  let of = $state<'theme' | 'said'>(word ? (word === 'theme' ? 'theme' : 'said') : kind), at = $state({ theme: word === 'theme' ? Number(number) : 1, said: word === 'subtitles' ? Number(number) : 1 });
+  let of = $state<'theme' | 'said'>(kind), at = $state({ theme: word === 'theme' ? Number(number) : 1, said: word === 'subtitles' ? Number(number) : 1 });
   const all = $derived(of === 'theme' ? themeIdeas : saidIdeas), idea = $derived(all[Math.max(1, Math.min(all.length, at[of])) - 1]);
   $effect(() => { try { history.replaceState(null, '', `#${of === 'theme' ? 'theme' : 'subtitles'}-${at[of]}`); } catch { /* a page that may not change its address */ } });
 </script>
 
 <Stack>
   <div class="top">
-    <Segmented label="What to design" options={[{ value: 'theme', label: 'Theme' }, { value: 'said', label: 'Subtitles' }]} bind:value={() => of, (to) => (of = to as 'theme' | 'said')} />
     {#if all.length > 1}<Segmented label="Idea" options={all.map((_, i) => ({ value: String(i + 1), label: String(i + 1) }))} bind:value={() => String(at[of]), (to) => (at[of] = Number(to))} />{/if}
     {#if idea}<div class="name"><Text role="title" as="h2">{at[of]}. {idea.name}</Text><Text role="small" quiet>{idea.line}</Text></div>{/if}
   </div>
