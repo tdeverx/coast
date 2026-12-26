@@ -41,14 +41,14 @@
   // Each row is asked for once, with one order for the whole visit.
   const seed = Math.random().toString(36).slice(2);
   type Answer = { items: ShelfItem[] };
-  const fresh = new Row<Answer>(), friends = new Row<Answer>(), universes = new Row<Answer>();
+  const fresh = new Row<Answer>(), friends = new Row<Answer>(), collections = new Row<Answer>();
   $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed })}`); });
   $effect(() => { revision; if (data.screen && may.social) void friends.load('social/popular?category=screen', true); });
-  $effect(() => { if (data.screen) void universes.load(`library?${new URLSearchParams({ surface: 'watch', selection: 'all', kind: 'collection', scope: 'all', page: '1' })}`); });
-  $effect(() => () => { fresh.stop(); friends.stop(); universes.stop(); });
+  $effect(() => { if (data.screen) void collections.load(`library?${new URLSearchParams({ surface: 'watch', selection: 'all', kind: 'collection', scope: 'all', page: '1' })}`); });
+  $effect(() => () => { fresh.stop(); friends.stop(); collections.stop(); });
   const news = $derived(fresh.answer?.items ?? []), shared = $derived(friends.answer?.items ?? []);
-  /** A universe is worth a row from two titles on. */
-  const worlds = $derived((universes.answer?.items ?? []).filter((item) => item.kind === 'collection'));
+  /** A collection is worth a row from two titles on. */
+  const sets = $derived((collections.answer?.items ?? []).filter((item) => item.kind === 'collection'));
   $effect(() => known.show([...news, ...shared].map(({ id }) => id)));
 
   /** Between the rows: what is worth finding out about and does not already stand on top. */
@@ -59,7 +59,7 @@
   /** Whether the progress row has anything in it. Not known at first. */
   let going: boolean | undefined = $state();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
-  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && !universes.busy && !news.length && !shared.length && !worlds.length);
+  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && !collections.busy && !news.length && !shared.length && !sets.length);
 </script>
 
 {#snippet actions(it: Featured)}
@@ -91,11 +91,11 @@
       {#if worth[0]}{@render between(worth[0], 'across')}{/if}
       {#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
       {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}{@render between(item, 'card')}{/each}</Section>{/if}
-      {#if worlds.length}
-        <Section title="Universes">
-          {#each worlds as item (item.id)}
+      {#if sets.length}
+        <Section title="Collections">
+          {#each sets as item (item.id)}
             {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: item.title, art: item.backdrop ?? item.poster ?? undefined, facts: ['Universe', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
+            <Hero place="card" titles={[{ id: item.id, name: item.title, art: item.backdrop ?? item.poster ?? undefined, facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
               {#snippet actions()}<Button material="clear" icon="orbit" label="See all" {href} />{/snippet}
             </Hero>
           {/each}

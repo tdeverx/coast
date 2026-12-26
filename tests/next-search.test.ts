@@ -6,7 +6,7 @@ import { about, arrange, linesOf, lookOf, matches, noteOf, personOf, titleOf, tr
 const film = (id: string, title: string, more: Partial<MediaView> = {}): MediaView => ({
   id, kind: 'movie', title, year: 2020, available: true, progress: 0, duration: 6000, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, poster: `/${id}.jpg`, backdrop: `/${id}-wide.jpg`, tmdbId: '7', ...more,
 });
-const row = (view: MediaView): Item => { const title = titleOf(view); return { id: title.id, name: title.name, icon: 'film', kind: view.kind === 'collection' ? 'universe' : title.here ? 'title' : 'outside', fit: 'row', title }; };
+const row = (view: MediaView): Item => { const title = titleOf(view); return { id: title.id, name: title.name, icon: 'film', kind: view.kind === 'collection' ? 'collection' : title.here ? 'title' : 'outside', fit: 'row', title }; };
 const page = (name: string): Item => ({ id: `page-${name}`, name, icon: 'home', kind: 'page', fit: 'half', to: `/${name}` });
 const person = (name: string): Item => ({ id: `person-${name}`, name, icon: 'user', kind: 'person', fit: 'row' });
 const onward: Item = { id: 'elsewhere', name: 'Search', icon: 'external', kind: 'outside', fit: 'line' };

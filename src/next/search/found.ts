@@ -38,7 +38,7 @@ export type Person = { id: string; name: string; art?: string; on: string; statu
 
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
-  kind: 'title' | 'page' | 'universe' | 'person' | 'action' | 'setting' | 'outside';
+  kind: 'title' | 'page' | 'collection' | 'person' | 'action' | 'setting' | 'outside';
   /** How much room it takes: a quarter of the line, half of it, one line, a row with a picture, or the big one. */
   fit?: 'tile' | 'half' | 'line' | 'row' | 'banner';
   title?: Title; person?: Person;
@@ -63,7 +63,7 @@ export type Item = {
 };
 
 export const iconOf: Record<SearchSurface, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
-const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Universe', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
+const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Collection', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
 export const about = (title: Title) => [title.by ?? kindNames[title.kind], title.year].filter(Boolean).join(', ');
 export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left` : about(title));
 
@@ -100,7 +100,7 @@ export const sourceOf = (medium: SearchSurface) => sources[medium];
 export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watch' && tmdb && at[kind] ? `https://www.themoviedb.org/${at[kind]}/${ask(tmdb)}` : sources[medium].find(name));
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
-const types: Record<string, string> = { movie: 'Films', show: 'Series', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Universes' };
+const types: Record<string, string> = { movie: 'Films', show: 'Series', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
 const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
 /** How many of one part before the next has its turn. */
 const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);

@@ -134,7 +134,7 @@
           {/snippet}
         </Section>
       {:else if detail?.members.length}
-        <Section title="In this universe">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
+        <Section title="In this collection">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
       {/if}
       <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
       {#if screen.narrow && lead?.story}<Section title="Story" list><Text as="p" role="read">{lead.story}</Text></Section>{/if}
