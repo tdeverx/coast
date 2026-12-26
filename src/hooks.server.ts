@@ -132,7 +132,9 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
       event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
       redirect(303, address);
     }
-  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && nextPath(event.url.pathname)) {
+  // A page that is open in the classic interface reads its data as that page. It learns of the switch from that data and loads afresh,
+  // and that fresh page is the one sent on.
+  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && !event.isDataRequest && nextPath(event.url.pathname)) {
     event.cookies.set(INTERFACE_COOKIE, 'next', { ...hint, maxAge: 60 * 60 * 24 * 400 });
     redirect(303, address);
   } else if (hinted && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });

@@ -188,7 +188,8 @@ export function featureSubject(userId: string) {
     const db = getSql();
     const [user] = await db<FeatureSubject[]>`
       select u.role, u.settings->'features' as feature_choices,
-        u.settings->'featurePermissions' as feature_permissions,
+        -- The owner may always switch to the new interface, which is where everyone else is let in.
+        case when u.owner then coalesce(u.settings->'featurePermissions', '{}'::jsonb) || '{"newInterface":true}'::jsonb else u.settings->'featurePermissions' end as feature_permissions,
         (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
         u.access_defaults, u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled,
         ${db.unsafe(homeFeatureSubject)}
