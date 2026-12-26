@@ -3,6 +3,7 @@
   import { Cell, Cells, Stack } from 'coastal';
   import { yours } from './list';
   import Setting from './Setting.svelte';
+  import { told } from '../notes/told';
   import type { Yours } from './yours.svelte';
   import { built } from './yours/tabs';
   let { settings, onopen }: { settings: Yours; onopen: (tab: string) => void } = $props();
@@ -11,6 +12,11 @@
   const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (built(id) ?? groups.some((group) => settings.of(group.settings).length))));
   // The server answers this address, not the app, so the browser has to ask for it.
   const classic = () => location.assign('/classic');
+  // The browser keeps posters and backdrops so that a page comes back fast. Only the server can tell it to let go of them.
+  const forget = async () => {
+    const done = await fetch('/api/v1/settings/pictures', { method: 'DELETE' }).then(({ ok }) => ok, () => false);
+    if (done) told.say({ icon: 'check', title: 'Saved pictures cleared', line: 'They load afresh from here on' }); else told.failed('Couldn’t clear the saved pictures');
+  };
 </script>
 
 <Stack>
@@ -21,5 +27,5 @@
       <Cell icon="more" label={`More in ${group.name}`} opens onclick={() => onopen(yours.find(({ label }) => label === group.name)!.id)} />
     </Cells>
   {/each}
-  <Cells label="More"><Cell icon="left" label="Classic Coast" onclick={classic} /></Cells>
+  <Cells label="More"><Cell icon="trash" label="Clear saved pictures" onclick={forget} /><Cell icon="left" label="Classic Coast" onclick={classic} /></Cells>
 </Stack>

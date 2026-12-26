@@ -9,6 +9,7 @@ import { requestDiagnostics, requestDiagnosticLevel } from '#lib/server/diagnost
 import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
+import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
 import { hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath } from '#lib/interface.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
@@ -181,7 +182,12 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     'X-Frame-Options',
     event.locals.user?.role === 'admin' && event.url.pathname === '/ui-preview/demo' ? 'SAMEORIGIN' : 'DENY'
   );
-  response.headers.set('Cache-Control', 'private, no-store');
+  // Artwork that names its version in its address may stay in the browser. Everything else is fetched every time.
+  const keeps = keepsArtwork({ method: event.request.method, secure: event.url.protocol === 'https:', signedIn: !!event.locals.user, path: event.url.pathname, search: event.url.searchParams },
+    { status: response.status, type: response.headers.get('content-type') });
+  response.headers.set('Cache-Control', keeps ? keptArtwork : 'private, no-store');
+  // Whoever signs out takes the pictures along, so the next person at this browser finds none.
+  if (event.url.pathname === '/logout' && event.request.method === 'POST') response.headers.set('Clear-Site-Data', forgetKept);
   return response;
 };
 
