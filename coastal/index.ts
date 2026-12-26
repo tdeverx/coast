@@ -99,3 +99,7 @@ export { default as Glide } from './materials/Glide.svelte';
 export { default as Sign } from './elements/Sign.svelte';
 export { signNames, type SignName, type SignOf } from './elements/sign-of';
 export { fitNames, lookNames, shows, type FitName, type LookName } from './elements/card';
+export { default as Cutout } from './elements/Cutout.svelte';
+export { default as Rank } from './elements/Rank.svelte';
+export { default as Strip } from './elements/Strip.svelte';
+export { default as Deck } from './elements/Deck.svelte';

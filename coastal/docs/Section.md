@@ -15,6 +15,11 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `glides` | `boolean` | `false` | One sheet of glass goes from card to card in a row, to whichever is pointed at. For cards with that look, a concept. |
+| `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. A concept. |
+| `steps` | `boolean` | `false` | Two arrows beside the title that go on by as much as is in view. Not on a phone, where a finger does it. A concept. |
+| `size` | `'half' \| 'normal' \| 'large'` | `'normal'` | How high its cards are. `half` is for two lines of them as high as one card. A concept. |
+| `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. A concept. |
+| `high` | `1 \| 2 \| 3 \| 4` | `1` | How many lines a row has under each other. A `Rank` that `spans` takes all of them. A concept. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
@@ -58,3 +63,18 @@ With `alone` what is in `end` stands there without the title, for a page whose t
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.
+
+### Rows of other kinds, a concept
+
+- `says` draws the title with the reason in it: a cover, faces, a [Sign](Sign.md) or a [Cutout](Cutout.md). `title` is still what is heard, so keep it the same in words.
+- `steps` puts two arrows at the end of the title. They go on by what is in view, and are gone where all of it is.
+- `foot` stands everything on one line, and `high` puts several lines under each other, for a [Rank](Rank.md) or a [Strip](Strip.md).
+- `size="large"` is for the one row of a page that counts most.
+- `show(at)`, on the piece itself, brings the card at that place into view.
+
+```svelte
+<Section title="More like Night Ferry" steps>
+  {#snippet says()}<Text role="title">More like</Text><Media size="control" name="" art={ferry.tall} /><Text role="title">Night Ferry</Text>{/snippet}
+  …
+</Section>
+```

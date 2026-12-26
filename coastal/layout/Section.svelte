@@ -8,16 +8,21 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import Button from '../elements/Button.svelte';
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
   import Glide from '../materials/Glide.svelte';
   import { provideGlide } from '../materials/gliding.svelte';
+  import Stack from './Stack.svelte';
   import { useAside } from './aside.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
+  import { resized } from '../materials/resized';
+  import { onward, restsOf } from '../materials/rests';
   import { together } from '../materials/together';
-  const side = useAside(), { share } = useMotion();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, glides = false, instead, children: content }: {
+  import { screen } from '../tokens/screen';
+  const side = useAside(), { share, scroll } = useMotion();
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, glides = false, says, steps = false, size = 'normal', foot = false, high = 1, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -35,6 +40,16 @@
     aside?: boolean;
     /** One sheet of glass goes from card to card in a row, to whichever is pointed at. For cards with that look, a concept. */
     glides?: boolean;
+    /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. A concept. */
+    says?: Snippet;
+    /** Two arrows beside the title that go on by as much as is in view. Not on a phone, where a finger does it. A concept. */
+    steps?: boolean;
+    /** How high its cards are. `half` is for two lines of them as high as one card. A concept. */
+    size?: 'half' | 'normal' | 'large';
+    /** What is in it stands on one line at its foot, for things that are not as high as each other. A concept. */
+    foot?: boolean;
+    /** How many lines a row has under each other. A `Rank` that `spans` takes all of them. A concept. */
+    high?: 1 | 2 | 3 | 4;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
     children: Snippet<[shown: string]>;
@@ -49,15 +64,34 @@
       if (one) node.scrollLeft += one.getBoundingClientRect().left - node.getBoundingClientRect().left - parseFloat(getComputedStyle(node).paddingInlineStart);
     });
   };
+
+  /** Whether there is more to see on either side. */
+  let row = $state<HTMLElement>(), before = $state(false), after = $state(false), stop = () => {};
+  const ends: Attachment<HTMLElement> = (node) => {
+    row = node;
+    if (!steps) return;
+    const read = () => { before = node.scrollLeft > 1; after = node.scrollLeft < node.scrollWidth - node.clientWidth - 1; }; // by hand: less than one px is a rounding
+    const off = resized(read, node);
+    node.addEventListener('scroll', read, { passive: true });
+    return () => { off(); stop(); node.removeEventListener('scroll', read); };
+  };
+  const move = (to: number) => { stop(); if (row && Math.abs(to - row.scrollLeft) >= 1) stop = scroll(row, to - row.scrollLeft, () => {}); }; // by hand: the same
+  const turn = (way: number) => { if (row) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + way * (row.clientWidth - parseFloat(getComputedStyle(row).scrollPaddingLeft) * 2))); }; // by hand: without both its sides
+  /** Brings the one at this place into view, counted from 0. */
+  export const show = (at: number) => {
+    const one = row?.children[at]?.getBoundingClientRect(), box = row?.getBoundingClientRect();
+    if (!row || !one || !box || (one.left >= box.left && one.right <= box.right)) return;
+    move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left));
+  };
 </script>
 
 <section class:railed={side.rail} aria-label={title} {@attach share('--beside', () => aside, 'push')}>
-  <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
+  <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !screen.phone && (before || after)}<div class="steps"><Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}{#if glides}<Glide />{/if}</div>
+  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" {@attach start} {@attach ends}>{@render content(now.shown)}{#if glides}<Glide />{/if}</div>
   {/if}{/snippet}</Swap>
 </section>
 
@@ -70,6 +104,9 @@
   /* What is as wide as the page may go on under it, so it stands over that and lets every press past. */
   .over { position: relative; pointer-events: none; }
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
+  /* A cover in it is small, so its corner is too. */
+  .says { --outer-corner: var(--space-nest); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
+  .steps { margin-inline-start: auto; pointer-events: auto; }
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .whole { grid-template-columns: minmax(0, 1fr); }
@@ -89,5 +126,12 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
+  .foot { align-items: end; }
+  /* by hand: half as high again, for the one row of a page that counts most. Two halves and the gap between them are one card */
+  [data-tall='large'] { --outer-card: calc(1.5 * var(--size-card)); }
+  [data-tall='half'] { --outer-card: calc((var(--size-card) - var(--space-gap)) / 2); }
+  [data-high='2'], [data-high='3'], [data-high='4'] { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; grid-template-rows: repeat(2, auto); }
+  [data-high='3'] { grid-template-rows: repeat(3, auto); row-gap: var(--space-tight); }
+  [data-high='4'] { grid-template-rows: repeat(4, auto); row-gap: var(--space-tight); }
   .row > :global(*) { flex: none; scroll-snap-align: start; }
 </style>
