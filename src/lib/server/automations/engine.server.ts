@@ -170,7 +170,7 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
   approve: async (c) => {
     c.run.about.passed = true;
     const sent = !c.first && await settle(c.db, c.run.about.request!, c.auto.id, c.run.id);
-    c.said.push(sent || c.first ? `Sent to Seerr for ${await who(c)}` : `Let through for ${await who(c)}. Another automation still looks at it`);
+    c.said.push(sent ? `Sent to Seerr for ${await who(c)}` : c.first ? `Let through for ${await who(c)}` : `Let through for ${await who(c)}. Another automation still looks at it`);
   },
   decline: async (c, step) => {
     const { request, person } = c.run.about, name = await what(c);
