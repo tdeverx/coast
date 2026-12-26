@@ -42,6 +42,8 @@
   /** What a large one has room for. */
   const told = $derived(large && title.item ? heroOf(title.item) : undefined);
   const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : told?.facts?.join(', ') || title.line);
+  /** Said on a large one, where a press goes. */
+  const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
   const can = $derived(canOf(page.data));
   // While several are picked a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
@@ -60,7 +62,7 @@
       : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void (reads ? plays.read(title.thing!) : plays.music(title.thing!)) } : undefined)
       : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} onclick={go} />
   {/snippet}

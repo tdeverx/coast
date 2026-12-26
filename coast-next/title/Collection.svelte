@@ -5,4 +5,4 @@
   let { name, inside, art, onopen }: { name: string; inside: Title[]; art?: Title; onopen: () => void } = $props();
 </script>
 
-<Card size="large" shape="wide" icon="orbit" {name} art={wideOf(art) || undefined} line={`Universe, ${inside.length} in your library`} onclick={onopen} />
+<Card size="large" shape="wide" icon="orbit" {name} art={wideOf(art) || undefined} line={`Universe, ${inside.length} in your library`} leads={{ icon: 'orbit', label: 'See all' }} onclick={onopen} />
