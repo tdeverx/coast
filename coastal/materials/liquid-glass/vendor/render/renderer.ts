@@ -1,4 +1,4 @@
-import { isAppleEngine } from "../scene/ios/detect";
+import { isAppleEngine, isGecko } from "../scene/ios/detect";
 import { lensReach } from "../core/backdrop";
 import { reflectionFrostOf } from "../core/material";
 import { DEFAULT_REFLECTION_EDGE, REFLECTION_EDGES } from "../protocol";
@@ -2193,7 +2193,7 @@ export class Renderer {
 
   /**
    * Coast: how high the canvas may be at this width for what the last frames needed, so it never counts as oversized.
-   * Safari's engine copies all of it with every picture, so there it gets no more than it has to have.
+   * Where all of it is copied with every picture it gets no more than it has to have.
    */
   private roomy(width: number, height: number): number {
     if (this.copiesAll) return height;
@@ -2202,8 +2202,8 @@ export class Renderer {
     return Math.max(height, Math.min(this.highest(width), Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
   }
 
-  /** Coast: whether every picture copies all of the canvas, so it has to stay small. */
-  private readonly copiesAll = isAppleEngine();
+  /** Coast: whether every picture copies all of the canvas, so it has to stay small: Safari's engine does, and Firefox into its sheet. */
+  private readonly copiesAll = isAppleEngine() || isGecko();
 
   /** Coast: puts what is drawn so far where it goes, when a frame takes more than one turn, so no turn waits in memory for the next. */
   shows: (() => void) | undefined;
@@ -2284,16 +2284,25 @@ export class Renderer {
       }
       return true;
     };
-    // Coast: Safari's engine copies all of the canvas with every picture, so there it never holds more than this.
+    // Coast: where all of the canvas is copied with every picture it never holds more than this.
     const cap = !this.copiesAll ? Infinity : Math.max(MOST_SCREENS * this.sceneWidth * this.sceneHeight, widest * (sorted[0]?.h ?? 0));
-    const width = Math.min(
-      this.maxCanvas,
-      Math.max(roundUp(widest, CANVAS_STEP), Math.floor(this.mostArea / Math.max(1, sorted[0]?.h ?? 1) / CANVAS_STEP) * CANVAS_STEP),
-      roundUp(Math.max(widest, Math.sqrt(Math.min(area, cap / 1.5625)) * 1.25, CANVAS_STEP), CANVAS_STEP),
-    );
-    const dry = new Packer(width, this.maxCanvas);
-    for (const { w, h } of sorted) dry.place(w, h);
-    const height = Math.min(this.highest(width), roundUp(Math.max(Math.min(dry.used, Math.max(cap / width, sorted[0]?.h ?? 0)), CANVAS_STEP), CANVAS_STEP));
+    // Coast: of a few widths, the one that leaves the least empty. Upstream takes the third.
+    const side = Math.sqrt(Math.min(area, cap / 1.5625));
+    let width = 0, height = 0, used = 0;
+    for (const share of [1.6, 1, 1.25]) {
+      const wide = Math.min(
+        this.maxCanvas,
+        Math.max(roundUp(widest, CANVAS_STEP), Math.floor(this.mostArea / Math.max(1, sorted[0]?.h ?? 1) / CANVAS_STEP) * CANVAS_STEP),
+        roundUp(Math.max(widest, side * share, CANVAS_STEP), CANVAS_STEP),
+      );
+      const dry = new Packer(wide, this.maxCanvas);
+      for (const { w, h } of sorted) dry.place(w, h);
+      const high = Math.min(this.highest(wide), roundUp(Math.max(Math.min(dry.used, Math.max(cap / wide, sorted[0]?.h ?? 0)), CANVAS_STEP), CANVAS_STEP));
+      if (width && wide * high >= width * height) continue;
+      width = wide;
+      height = high;
+      used = dry.used;
+    }
     // The size the last frames needed: shrinking to less would only grow again.
     this.recentWidths[this.recentNext] = width;
     this.recentHeights[this.recentNext] = height;
@@ -2303,20 +2312,23 @@ export class Renderer {
     let keepHeight = 0;
     const areaNow = this.canvas.width * this.canvas.height;
     let oversized = false;
+    // Coast: upstream lets it be twice as large everywhere.
+    const spare = this.copiesAll ? 1.3 : 2;
     for (let age = 1; age <= this.recentCount; age += 1) {
       const index = (this.recentNext + SHRINK_AFTER_FRAMES - age) % SHRINK_AFTER_FRAMES;
-      keepWidth = Math.max(keepWidth, this.recentWidths[index] ?? 0);
-      keepHeight = Math.max(keepHeight, this.recentHeights[index] ?? 0);
-      if (this.onPage && age === IOS_SHRINK_AFTER_FRAMES && areaNow > 2 * keepWidth * keepHeight) {
+      const wide = this.recentWidths[index] ?? 0, high = this.recentHeights[index] ?? 0;
+      // Coast: the largest of them as it was. The widest and the highest of different frames made one that none had needed.
+      if (wide * high > keepWidth * keepHeight) [keepWidth, keepHeight] = [wide, high];
+      if (this.onPage && age === IOS_SHRINK_AFTER_FRAMES && areaNow > spare * keepWidth * keepHeight) {
         this.recentCount = age;
         oversized = true;
         break;
       }
     }
-    oversized ||= this.recentCount >= SHRINK_AFTER_FRAMES && areaNow > 2 * keepWidth * keepHeight;
+    oversized ||= this.recentCount >= SHRINK_AFTER_FRAMES && areaNow > spare * keepWidth * keepHeight;
     if (!oversized && pack(this.canvas.width, this.canvas.height)) return spots;
     // Coast: in turns, and it is large enough for each of them.
-    if (!oversized && dry.used > height && this.canvas.width >= width && this.canvas.height >= height) { spots.clear(); return spots; }
+    if (!oversized && used > height && this.canvas.width >= width && this.canvas.height >= height) { spots.clear(); return spots; }
     const wide = Math.max(width, keepWidth), high = Math.min(this.highest(wide), Math.max(height, Math.min(keepHeight, roundUp(cap / wide, CANVAS_STEP))));
     this.resize(wide, oversized ? high : this.roomy(wide, high));
     if (!pack(this.canvas.width, this.canvas.height)) spots.clear();
@@ -3132,11 +3144,13 @@ function roundUp(value: number, step: number): number {
   return Math.ceil(value / step) * step;
 }
 
-/** Shelf packing of placeholder regions into the GL canvas, top row first. */
-class Packer {
-  private x = 0;
-  private y = 0;
-  private row = 0;
+/**
+ * Coast: packs placeholder regions into the GL canvas, each as high up as it fits and then as far left. Upstream fills
+ * rows, which left all the room under the lower ones of a row empty: a tall edge next to a hero took half the canvas.
+ */
+export class Packer {
+  /** The lower edge of what is placed, from left to right: where each step starts, and how far down it is taken. */
+  private steps: [x: number, y: number][] = [[0, 0]];
   used = 0;
 
   constructor(
@@ -3145,23 +3159,27 @@ class Packer {
   ) {}
 
   place(width: number, height: number): [number, number] | null {
-    if (width > this.width || height > this.height) return null;
-    if (this.x + width > this.width) {
-      this.y += this.row;
-      this.x = 0;
-      this.row = 0;
+    const { steps } = this;
+    let from = -1, left = 0, top = Infinity;
+    for (let index = 0; index < steps.length; index += 1) {
+      const x = steps[index]![0];
+      if (x + width > this.width) break;
+      let y = 0;
+      for (let over = index; over < steps.length && steps[over]![0] < x + width; over += 1) y = Math.max(y, steps[over]![1]);
+      if (y < top) [from, left, top] = [index, x, y];
     }
-    if (this.y + height > this.height) return null;
-    const spot: [number, number] = [this.x, this.y];
-    this.x += width;
-    this.row = Math.max(this.row, height);
-    this.used = Math.max(this.used, this.y + this.row);
-    return spot;
+    if (from < 0 || top + height > this.height) return null;
+    const right = left + width;
+    let to = from, under = 0;
+    while (to < steps.length && steps[to]![0] < right) under = steps[to++]![1];
+    const rest: [number, number][] = right < this.width && steps[to]?.[0] !== right ? [[right, under]] : [];
+    steps.splice(from, to - from, [left, top + height], ...rest);
+    this.used = Math.max(this.used, top + height);
+    return [left, top];
   }
 
   reset(): void {
-    this.x = 0;
-    this.y = 0;
-    this.row = 0;
+    this.steps = [[0, 0]];
+    this.used = 0;
   }
 }

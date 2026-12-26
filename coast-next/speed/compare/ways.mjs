@@ -22,6 +22,10 @@ const parts = [
       if (metrics.surfaces) (globalThis as any).speedPicture?.();`);
     return swap(code, '      showPictures(renderer.takePictures(), canvases);', "      if (WAY === 'nocopy') for (const { bitmap } of renderer.takePictures()) bitmap.close(); else showPictures(renderer.takePictures(), canvases);");
   }],
+  ['render/renderer.ts', (code) => {
+    code = swap(code, '      plan.level = level;\n', "      if (WAY === 'flat') level = Math.min(level, 1);\n      plan.level = level;\n");
+    return swap(code, '      if (sigma <= 0 || !plan.set.shapes.length) return null;\n', "      if (WAY === 'nofrost' || sigma <= 0 || !plan.set.shapes.length) return null;\n");
+  }],
   ['render/measure.ts', (code) => swap(code, '    this.sent();\n    this.gathering = false;\n', "    this.sent();\n    this.gathering = false;\n    if (WAY === 'noread') { this.ids = []; this.queued.length = 0; return; }\n")],
 ];
 const measure = {
