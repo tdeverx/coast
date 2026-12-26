@@ -1,0 +1,21 @@
+{
+  "epoch": "player-controls-2026-12-26",
+  "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+  "blanketAcceptance": false,
+  "review": [
+    "The new interface's player gets the choices the classic one has (bitrate, converting, codecs, channels, finding subtitles, a song's queue), the size and timing of subtitles, and something to do when a film is over. They call the same engine functions and API routes as the classic menus. No server code, API route, query or schema changes.",
+    "The shared engine keeps the volume and the timing of subtitles in the browser's own storage. The volume therefore stays in the classic player too. Moving subtitles sets the times of the cues the browser already has and asks for nothing.",
+    "In the new interface the next episode starts as many seconds after the credits began as the person's setting says, when the credits are known, as the classic player does. The rules for how much has to be watched first are the same function.",
+    "Tried in Chromium in the running app against a made-up media server, with software drawing. No frame rate, Safari or real phone was measured."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f379597d61015b146379eef813817ae17b5714dfcea729acc889f51982e8a2a6",
+      "current": "12892670c99d15afd61d473117c8d1186208e467feb7c277a1cf8bbb5408f153"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
+      "current": "cc36654e0c8d81da3ebbb62cc5f92e72945cf1e7bbc56b3f7a89dfe0e385d4c7"
+    }
+  }
+}

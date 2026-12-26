@@ -1,14 +1,14 @@
 <!--
   Where something is, on one line from its start to its end. Press or drag along it to go somewhere else.
-  With chapters the line is cut where each begins.
+  The line is cut where a chapter begins, and where an intro, a recap or the credits begin and end.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { resized } from '../materials/resized';
-  import { hops, place, type Chapter, type Playing } from './playing';
+  import { hops, partsOf, place, type Chapter, type Playing, type Segment } from './playing';
 
-  let { label, kind = 'film', at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
+  let { label, kind = 'film', at, length, onseek, chapters = [], segments = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
     /** What it is a line of. For a book it counts in pages, and the keys go one at a time. */
@@ -21,6 +21,8 @@
     onseek: (seconds: number) => void;
     /** The line is cut where each of them begins. */
     chapters?: Chapter[];
+    /** An intro and the like, in seconds. The line is cut at both ends of each. */
+    segments?: Segment[];
     /** It still says where it is, and cannot be moved, like when someone else has the controls. */
     disabled?: boolean;
     /** All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. */
@@ -35,14 +37,14 @@
   // The line answers as an icon does, by how much of its ink there is. Held, it stays as clear as pointed at: someone is looking at where it goes.
   const answer = useAnswer(() => !disabled, () => false);
 
-  /** From where to where each part goes. Without chapters it is one. */
-  const parts = $derived.by(() => {
-    // Each start once and in order: some files carry two chapters at the same moment, and a part is told apart by where it starts.
-    // Where the parts would be thinner than the cuts between them, it stays one line. by hand: about as many as an album or a long film has
-    if (chapters.length > 40) return [{ from: 0, to: length }];
-    const cuts = [0, ...[...new Set(chapters.map(({ at }) => at).filter((at) => at > 0 && at < length))].sort((one, other) => one - other), length];
-    return cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to }));
-  });
+  // How wide the line is, and how short a part of it may be, in px.
+  let wide = $state(0), short = 0;
+  const sized: Attachment<HTMLElement> = (node) => {
+    short = parseFloat(getComputedStyle(node).getPropertyValue('--space-nest'));
+    // It gets a little shorter while there are buttons beside it, which moves no cuts. by hand: less than a quarter of its width
+    return resized(() => { if (Math.abs(node.offsetWidth - wide) > wide / 4) wide = node.offsetWidth; }, node);
+  };
+  const parts = $derived(partsOf({ length, chapters, segments }, wide ? (short / wide) * length : 0));
   const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
     node.style.setProperty('--long', String(length ? (to - from) / length : 1));
     node.style.setProperty('--done', String(to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 0));
@@ -71,7 +73,7 @@
   }
 </script>
 
-<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */

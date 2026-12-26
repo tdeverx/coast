@@ -1,6 +1,8 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, base: { label: 'Night Ferry', at: 1710, length: 6840 }, range: { at: [0, 6840, 30] } };
+  import { film } from '../made-up';
+  export const about: About = { wide: true, base: { label: 'Night Ferry', at: 1710, length: 6840 }, range: { at: [0, 6840, 30] },
+    more: [{ title: 'With parts', all: { Chapters: { chapters: film.chapters }, 'Recap, intro and credits': { segments: film.segments }, Both: { chapters: film.chapters, segments: film.segments } } }] };
 </script>
 <script lang="ts">
   import { clock, Scrubber, Stack, Text } from '../../index';

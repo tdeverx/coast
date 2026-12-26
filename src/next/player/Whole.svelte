@@ -11,7 +11,10 @@
   import Look from '../reading/Look.svelte';
   import type { Reading } from '../reading/reading.svelte';
   import Among from './Among.svelte';
+  import AskSubtitles from '../card/asks/AskSubtitles.svelte';
+  import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
+  import { choicesFor } from './sets';
   import type { Talk } from './talk.svelte';
   let { playback, reading, talk, you, part, covered = false, under = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
@@ -34,7 +37,7 @@
   const engine = $derived(playback.engine), now = $derived(playback.last);
   const volume = $derived(Math.round(engine.volume * 100));
   const loud = (to: number) => { engine.volume = Math.max(0, Math.min(1, to / 100)); if (engine.player.muted) setPlaybackMuted(false); };
-  const quality = $derived(engine.videoQuality), tracks = $derived((quality?.audioTracks.length ?? 0) > 1), sharp = $derived(!!quality || engine.editions.length > 1);
+  const quality = $derived(engine.videoQuality), tracks = $derived((quality?.audioTracks.length ?? 0) > 1 || (!!quality && (['audioChannels', 'audioCodec'] as const).some((kind) => choicesFor(quality, kind).length > 1))), sharp = $derived(!!quality || engine.editions.length > 1);
   // Each has its own button and its own menu. A phone has no room for three, so there one menu leads to them.
   const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: 'Subtitles, sound and quality', menu: sets }]
     : [{ id: 'subtitles', icon: 'subtitles' as const, label: 'Subtitles', menu: subtitles }, ...(tracks ? [{ id: 'sound', icon: 'headphones' as const, label: 'Sound', menu: sound }] : []), ...(sharp ? [{ id: 'quality', icon: 'hd' as const, label: 'Quality', menu: sharpness }] : [])]);
@@ -50,7 +53,7 @@
     const song = now.kind === 'song';
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, onskip: song || playback.next ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? [] : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
+      pages: song ? (engine.sharedMode ? [] : [{ id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
   const held = $derived(read ?? film);
 </script>
@@ -67,13 +70,15 @@
 {#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
 {#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}
 {#snippet list()}<Among {playback} />{/snippet}
+{#snippet queue()}<Queue {playback} />{/snippet}
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} size={playback.size} {hands}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />
+    {#if playback.finding}<AskSubtitles subtitles={playback.subs} name={now.title} tongue={playback.finding.tongue} onclose={() => (playback.finding = undefined)} />{/if}
   {/if}
 {:else}
   <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->

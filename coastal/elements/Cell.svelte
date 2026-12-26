@@ -124,7 +124,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
   <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
     <span class="name" class:lone={!does && !href} class:heard={only} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
-    {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
+    {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={(event) => { event.preventDefault(); reset(); }} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet lines={1}>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
     {#if children}<span class="end" class:one class:spread={only} data-body={only || undefined} onkeydown={along}>{@render children()}</span>{/if}

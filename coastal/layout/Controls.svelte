@@ -8,7 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import Button from '../elements/Button.svelte';
-  import { hops, left as leftOf, place } from '../elements/playing';
+  import { hops, left as leftOf, partAt, place } from '../elements/playing';
   import Scrubber from '../elements/Scrubber.svelte';
   import Slider from '../elements/Slider.svelte';
   import Surface from '../elements/Surface.svelte';
@@ -34,7 +34,7 @@
   } = $props();
   const { share, focus } = useMotion();
   const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), plays = $derived(!host && !book);
-  const line = $derived(host ? `${host} has the controls` : playing.line ?? playing.chapters?.findLast((one) => one.at <= playing.at)?.title);
+  const line = $derived(host ? `${host} has the controls` : playing.line ?? partAt(playing, playing.at));
   const rest = $derived(leftOf(playing));
   const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1));
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
@@ -84,7 +84,7 @@
     <Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text>
   </div>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
-  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
+  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </div>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
