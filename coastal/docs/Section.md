@@ -14,7 +14,6 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
-| `glides` | `boolean` | `false` | One sheet of glass goes from card to card in a row, to whichever is pointed at. For cards with that look, a concept. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 

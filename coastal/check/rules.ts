@@ -22,7 +22,7 @@ const tokenOnly: Record<string, RegExp> = {
 const never = /^(z-index|font-(size|weight|family|style)|line-height|filter|backdrop-filter|box-shadow|text-shadow|animation.*|text-transform)$/;
 
 /** The space at the start and end of a line comes from `Surface` and tokens/ends.css. These few have no line in them, or stand on the edge of the screen. */
-const ownSides = /^elements\/(Surface|Segmented|Faces|Switcher|Card)\.svelte$/;
+const ownSides = /^elements\/(Surface|Segmented|Faces|Switcher)\.svelte$/;
 /** The sides of a padding or margin, out of its one to four parts. */
 const sides = (value: string) => { const parts = postcss.list.space(value); return [parts[1] ?? parts[0], parts[3] ?? parts[1] ?? parts[0]]; };
 
@@ -65,8 +65,6 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
-    // The colours a small picture stands on in a list are the picture itself, out of focus. A concept.
-    if (prop === 'filter' && file.endsWith('elements/Media.svelte') && /^blur\(calc\(\d+ \* var\(--blur-press\)\)\)$/.test(value)) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);

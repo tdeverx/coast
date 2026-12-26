@@ -6,7 +6,7 @@
   import { smallOf, sourceOf, wideOf } from './brain/library';
   import type { Snippet } from 'svelte';
   import Links from './Links.svelte';
-  let { small = false, back = true, room, loading = 0, nothing }: {
+  let { small = false, back = true, room, loading = 0, nothing, card }: {
     /** Only the magnifying glass, until it opens. */
     small?: boolean;
     /** The way back stands before the pages, once there is one. */
@@ -17,6 +17,8 @@
     loading?: number;
     /** Said in place of what it found. */
     nothing?: Snippet;
+    /** Draws titles and people it found as cards in a line. Hears whether the keys are on it, and what picking it does. */
+    card?: Snippet<[item: Item, lit: boolean, pick: () => void]>;
   } = $props();
   const bar = useBar();
   type Found = TileContent & { item: Item };
@@ -49,10 +51,12 @@
   {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
 {/snippet}
 
+{#snippet carded({ item }: Found, lit: boolean)}{@render card?.(item, lit, () => bar.pick(item))}{/snippet}
+
 <Search open={bar.open} label="Search and go" about="Places, people, settings and results" said={bar.said} {small} {room} over={bar.paged}
   query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.path.length ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
   active={bar.current && `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
   {#snippet start(taken, into)}<Links {back} {taken} {into} />{/snippet}
-  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
+  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} card={card && carded} carded={({ item }) => item.fit === 'row' && (item.kind === 'title' || item.kind === 'person')} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

@@ -3,24 +3,6 @@ import type { Face } from './note';
 import type { IconName } from './Icon.svelte';
 import type { SignOf } from './sign-of';
 
-/**
- * How a card answers, and how it says that it is picked or how far along it is. The card and its options are the same in all of them.
- * `lift` is today's. `edge`: the inner border of the old card. `track`: that border fills as you go. `frame`: the picture lets go of its edge.
- * `glass`: a sheet of glass comes over it. `spot`: the others step back. `stage`: both at once. `glide`: both, with one sheet for the whole row that goes from card to card, see `Section`.
- * `lens`: a round glass follows the pointer over it, and all else goes darker. `frost`: the others go under frosted glass. `plate`: it stands on a plate with its name. `cut`: what it says stands in a bite out of its corner.
- */
-export const lookNames = ['lift', 'edge', 'track', 'frame', 'glass', 'spot', 'stage', 'glide', 'lens', 'frost', 'plate', 'cut'] as const;
-export type LookName = (typeof lookNames)[number];
-/** Those that show how far along it is themselves, so no badge has to. */
-export const shows = (look: LookName) => look === 'track' || look === 'frame' || look === 'plate' || look === 'cut';
-
-/**
- * How the pictures in a list get along. `frame`: all have the same wide frame. A title with a wide picture fills it, any other stands whole in it, on its own colours. `fill`: the same, but a cover without a wide picture is cut to fill it.
- * `even`: each keeps its shape, and is as large as the next. `own`: each is as high as the row and its name starts where it ends, for a list with one shape in it.
- */
-export const fitNames = ['frame', 'fill', 'even', 'own'] as const;
-export type FitName = (typeof fitNames)[number];
-
 export const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof corners)[number];
 

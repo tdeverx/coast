@@ -6,7 +6,7 @@
   import Tile from './Tile.svelte';
   import Waiting from './Waiting.svelte';
   import type { TileContent } from './tile';
-  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower }: {
+  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower, card, carded }: {
     tiles: T[];
     /** Which one the keys are on. */
     lit?: number;
@@ -25,6 +25,10 @@
     under?: Snippet<[tile: T]>;
     /** Which tiles have an `under`. */
     lower?: (tile: T) => boolean;
+    /** Draws a title as the `Card` it is everywhere else, in a line. Hears whether the keys are on it. `carded` says which ones. */
+    card?: Snippet<[tile: T, lit: boolean]>;
+    /** Which tiles are a `card`. */
+    carded?: (tile: T) => boolean;
   } = $props();
   const { arrive } = useMotion();
   let there = false;
@@ -37,7 +41,8 @@
   {#each tiles as tile, i (tile.id)}
     {#if tile.above}{@render above(tile.above, true)}{/if}
     <div class="slot" data-fit={tile.fit ?? 'line'} {@attach arrive(() => there)}>
-      <Tile {tile} {now} lit={now && i === lit} onpick={() => onpick(tile)} onpoint={() => onpoint?.(i)} under={under && lower?.(tile) ? low : undefined}>{#snippet end()}{@render last?.(tile)}{/snippet}</Tile>
+      {#if card && carded?.(tile)}<div id={now ? tile.id : undefined} role="option" tabindex="-1" aria-selected={now && i === lit} aria-label={tile.says ?? tile.label} onpointermove={() => onpoint?.(i)}>{@render card(tile, now && i === lit)}</div>{:else}
+      <Tile {tile} {now} lit={now && i === lit} onpick={() => onpick(tile)} onpoint={() => onpoint?.(i)} under={under && lower?.(tile) ? low : undefined}>{#snippet end()}{@render last?.(tile)}{/snippet}</Tile>{/if}
       {#snippet low()}{@render under?.(tile)}{/snippet}
     </div>
   {:else}{#if !loading}{#if typeof empty === 'string'}{@render above(empty, false)}{:else}<div class="slot" {@attach arrive(() => there)}>{@render empty()}</div>{/if}{/if}{/each}

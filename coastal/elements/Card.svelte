@@ -14,7 +14,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import Button from './Button.svelte';
-  import { corners as all, placed, type CardBadge, type Corner, type Corners, type FitName, type LookName } from './card';
+  import { corners as all, placed, type CardBadge, type Corner, type Corners } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
   import Look from './Look.svelte';
@@ -25,7 +25,7 @@
   import Stack from '../layout/Stack.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, look = 'lift', place = 'page', fit = 'frame', wide, kind, picked, aside = false, done, as, href, onclick, onpoint }: {
+  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside = false, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     art?: string;
@@ -43,22 +43,14 @@
     action?: { icon: IconName; label: string; onclick: () => void };
     /** `Cell`s, behind a button in the corner, a right click or a long press. */
     menu?: Snippet;
-    /** How it answers and how it says it is picked. See `elements/card.ts`. */
-    look?: LookName;
-    /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape, its look and what it knows. */
+    /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. */
     place?: 'page' | 'side' | 'search';
-    /** In a line: how pictures of every shape get along there. See `elements/card.ts`. */
-    fit?: FitName;
-    /** The same title as a wide picture, where there is one. For a line where all have a wide frame. */
-    wide?: string;
     /** What it is, like Film. A search finds all sorts, so there it says so. */
     kind?: string;
     /** Whether it is one of those picked. Leave it out while nothing is being picked. */
     picked?: boolean;
     /** Another one beside it is pointed at, or picked. */
     aside?: boolean;
-    /** How far along it is, from 0 to 1, for a look that shows it. */
-    done?: number;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
     href?: string;
@@ -66,7 +58,7 @@
     /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
     onpoint?: (is: boolean) => void;
   } = $props();
-  const { focus, share, follow } = useMotion();
+  const { focus, share } = useMotion();
   const live = $derived(!!href || !!onclick || !!action || !!menu);
   const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
   let more = $state<HTMLElement>();
@@ -86,9 +78,6 @@
   const used = $derived(as !== undefined || live && (over || at || kept));
   const down = $derived(as === 'held' || answer.steps > 2);
   $effect(() => { onpoint?.(over || at || kept); });
-  /** The plate is what answers there, and not the picture on it. */
-  const plate = $derived(look === 'plate'), tints = $derived(look === 'lift' || look === 'frame' || look === 'cut');
-  const steps = $derived(!tints ? 0 : as === 'held' ? 3 : Math.max(answer.steps, Number(used))); // by hand: held down is three steps
   const round = $derived(shape === 'circle');
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -148,11 +137,11 @@
 {#snippet corner(where: Corner, close: boolean)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, close, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
-  <div class="picture" data-shape={shape} data-look={look} {@attach !plate && whole} {@attach !plate && attend} {@attach watch}>
-    <Look {look} {shape} near={used} held={down} {picked} {aside} {done} inside={caption === 'inside' && !plate} {name} {line}><Media {art} {name} {shape} /></Look>
+  <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
+    <Look {shape} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {line}><Media {art} {name} {shape} /></Look>
     {#if !art && shape !== 'circle' && caption !== 'inside'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
-    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={steps} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
-    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={steps} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
+    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
+    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
       <div class="top" {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" bind:this={spots['top-left']}>{@render corner('top-left', tight.top)}</div>
@@ -173,53 +162,32 @@
 {/snippet}
 
 {#if place !== 'page'}
-  <!-- The same card as a line: its picture as high as a control, its name, and what it knows without glass, since it stands on glass. -->
+  <!-- The same card as a line: its picture as high as the row leaves it, its name, and what it knows without glass, since it stands on glass. -->
   {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
-  {@const cut = fit === 'frame' || fit === 'fill' ? 'wide' : shape}
   {@const known = Object.values(shown)}
-  <div class="entry" data-look={look} class:picked={picked && plate} data-lg-whole {@attach attend}>
-    <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked && !plate ? picked : undefined} {onclick}>
-      <span class="lead" data-fit={fit} data-shape={shape}><Look {look} shape={cut} small near={used} held={down} {picked} {aside} {done}><Media art={cut === 'wide' ? wide ?? art : art} {name} shape={fit === 'frame' && !wide ? shape : cut} size="control" framed={fit === 'frame' && !wide} /></Look></span>
+  <div class="entry" data-lg-whole {@attach attend}>
+    <Surface material="line" size="row" nest="tight" label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
+      <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} size="control" /></Look>
       <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
       {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
-      {#if picked && look !== 'cut'}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
-    </Surface>
+      {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
+    </span></Surface>
   </div>
 {:else}
-<div class="card" class:plate class:picked={picked && plate} data-corner={plate ? '' : undefined} data-far={plate ? (as === 'held' || answer.steps > 2 ? 'held' : used ? 'near' : undefined) : undefined} {@attach plate && whole} {@attach plate && attend}>
+<div class="card">
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
-  {#if plate}
-    <!-- Its room is always there, so every plate is as high as the next. -->
-    <span class="bar" class:none={!done || done >= 1}><span {@attach follow('--full', () => done ?? 0, 'push', '')}></span></span>
-    <div class="words" class:round><Stack across gap="nest"><span class="about"><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</span>{#if picked || done === 1}<Icon name={picked ? 'checkCircle' : 'check'} />{/if}</Stack></div>
-  {:else if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
+  {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
 {/if}
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
-  /* The plate is as far round the picture as anything nested, so the two corners run side by side. */
-  .plate { --corner: calc(var(--radius) + var(--space-nest)); --side: var(--size-card); --far: 0; padding: var(--space-nest); background: color-mix(in srgb, var(--ink) calc(var(--opacity-quiet) + var(--far) * var(--opacity-hover)), transparent); transition: background var(--motion), color var(--motion); }
-  [data-far='near'] { --far: 1; }
-  [data-far='held'] { --far: 3; } /* by hand: the steps of an answer, as in tokens/ink.css */
-  .plate .words { margin-block: var(--space-tight) var(--space-tight); }
-  .plate .words, .entry .about { --share-quiet: var(--opacity-shade); }
-  .plate.picked { background: var(--highlight); }
-  /* What stands on a white plate turns dark. What stands on the picture does not. */
-  .plate.picked > :is(.bar, .words), .entry.picked { --ink: var(--canvas); color: var(--ink); }
-  .bar { position: relative; display: block; height: var(--space-tight); border-radius: var(--radius-round); background: var(--fill-quiet); overflow: clip; }
-  .none { visibility: hidden; }
-  .bar > span { --full: 0; width: calc(var(--full) * 100%); position: absolute; inset: 0 auto 0 0; background: var(--ink); border-radius: inherit; }
+  /* The picture is as close to its row as the row is to the list, so all three corners run side by side. Words keep the distance they have to the side. */
+  .row { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-gap); }
   .about { flex: 1; min-width: 0; }
-  .lead { flex: none; display: grid; justify-items: center; }
-  /* As much picture in every shape: a poster is as high as the row, and the others are as large as it is. */
-  [data-fit='even'] { --room: var(--outer-height, var(--size-control)); min-width: calc(var(--room) * 1.0887); } /* by hand: as wide as the wide one gets */
-  [data-fit='even']:is([data-shape='square'], [data-shape='circle']) > :global(*) { --outer-height: calc(var(--room) * 0.8165); } /* by hand: √⅔ */
-  [data-fit='even'][data-shape='wide'] > :global(*) { --outer-height: calc(var(--room) * 0.6124); } /* by hand: √(⅔ × 9/16) */
   .know { display: flex; flex: none; align-items: center; gap: var(--space-tight); }
   .entry { --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }
-  .entry.picked { background: var(--highlight); }
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
   /* Where the round edge is as far away as a side is elsewhere. by hand: (1 - √½) / 2 of the width */
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }

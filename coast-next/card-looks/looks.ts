@@ -1,22 +1,7 @@
-// The looks to pick from, and made-up titles of every kind to see them on.
-import { shows, type CardBadge, type Corners, type Face, type FitName, type LookName, type SignOf } from '../../coastal';
+// Made-up titles of every kind to see them on.
+import type { CardBadge, Corners, Face, SignOf } from '../../coastal';
 import { from } from '../for-you/media';
 import { people } from '../hub/people';
-
-export const looks: { id: LookName; name: string; line: string; pick: string }[] = [
-  { id: 'stage', name: 'Glass spotlight', line: 'Your two favourites at once. The glass eases in over the one you point at while the rest of the row steps back.', pick: 'The glass over what you pick frosts over and gets a tick. The rest stays dark.' },
-  { id: 'glide', name: 'One sheet', line: 'The same, but there is only one sheet of glass in the row. Go to the next card and the glass glides over and takes its shape.', pick: 'What you pick stays bright, with a tick. The rest goes dark.' },
-  { id: 'lens', name: 'Lens', line: 'The spotlight is made of glass. A round lens follows your pointer, and everything outside it goes dark.', pick: 'The lens settles in the middle, frosts over and holds the tick.' },
-  { id: 'frost', name: 'Rest under glass', line: 'The other way round. The one you point at stays clear, and frosted glass eases in over the rest.', pick: 'What you pick stays clear. The rest is under the frost.' },
-  { id: 'glass', name: 'Under glass', line: 'As before, but the glass now eases in: it starts to bend, then the light on its edge comes.', pick: 'The glass frosts over and gets a tick.' },
-  { id: 'spot', name: 'Spotlight', line: 'As before. The one you point at stays as it is and the rest of the row steps back.', pick: 'What you pick stays bright, the rest goes dark.' },
-  { id: 'track', name: 'Border that fills', line: 'Main’s inner border, always white when you point at it. The same line shows how far you got. Halfway is half the way round, finished is all of it.', pick: 'The whole line goes heavy, the picture dims and gets a tick.' },
-  { id: 'edge', name: 'Main’s border', line: 'As it is on main: a thin line in the light of the picture that gets twice as thick and brighter while the middle dims. On a dark picture it stays faint.', pick: 'A solid white line, like main’s own.' },
-  { id: 'frame', name: 'Loose frame', line: 'The picture lets go of its edge and leaves a gap, like a ring round a story. The ring fills as you go.', pick: 'The ring stays, with a tick.' },
-  { id: 'plate', name: 'Plate', line: 'Picture and name stand on one plate, so every shape has the same edge round it.', pick: 'The whole plate turns white.' },
-  { id: 'cut', name: 'Bite', line: 'What it has to say stands in a bite out of the corner, the way a status does on a face.', pick: 'The bite holds a circle you tick.' },
-  { id: 'lift', name: 'v0.1', line: 'What is built now, to compare with. It lifts and gets a little lighter.', pick: 'A tick as a badge.' },
-];
 
 const [salt, ferry, amber, under, motel, kestrel, tide, ember, paper, glass, sun, winter] = from(0);
 const who = (...ids: string[]): Face[] => ids.map((id) => people.find((one) => one.id === id)!).map(({ name, face }) => ({ name, art: face }));
@@ -40,15 +25,6 @@ export const mixed: Made[] = [
   { id: 'winter', name: winter!.name, art: winter!.tall, shape: 'poster', kind: 'Comic', line: 'Issue 4 of 6', done: 1, badges: [finished('Read')] },
   { id: 'kestrel', name: kestrel!.name, art: kestrel!.wide, shape: 'wide', kind: 'Game', line: '14 hours', done: 0.4, badges: [{ id: 'won', sign: { as: 'fill', icon: 'trophy', value: 0.4 }, label: '12 of 30' }] },
 ];
-/** How pictures of every shape can get along in a list. */
-export const fits: { id: FitName; name: string; line: string }[] = [
-  { id: 'frame', name: 'One wide frame', line: 'Everything gets the frame an episode has. A film shows its wide picture. A cover or a face stands whole in it, on its own colours, so nothing is cut and every name starts in the same place.' },
-  { id: 'fill', name: 'All wide', line: 'The same frame, but every picture fills it. Books, comics and albums have no wide picture, so their covers are cut.' },
-  { id: 'even', name: 'Same size, own shape', line: 'Every shape shows the same amount of picture. A poster is as high as the row, the rest is lower.' },
-  { id: 'own', name: 'Sorted by shape', line: 'Pictures stay as they are, and those with the same shape stand together. Names line up inside each group.' },
-];
-export const shelves: { title: string; shapes: Shape[] }[] = [{ title: 'Episodes and games', shapes: ['wide'] }, { title: 'Films and books', shapes: ['poster'] }, { title: 'Music and people', shapes: ['square', 'circle'] }];
-
 /** The four shapes, to see every state on. */
 export const four: Made[] = [mixed[0]!, { ...mixed[2]!, name: 'Morgan', id: 'morgan', art: face('morgan'), line: 'Owner' }, mixed[3]!, mixed[1]!].map((one) => ({ ...one, done: undefined, badges: undefined }));
 
@@ -57,8 +33,6 @@ export const states: { id: string; title: string; as?: 'near' | 'held'; picked?:
   { id: 'picked', title: 'Selected', picked: true }, { id: 'open', title: 'Not selected, while others are', picked: false },
   { id: 'half', title: 'Halfway', done: 0.55 }, { id: 'done', title: 'Finished', done: 1 },
 ];
-/** A look that shows how far you are needs no pie for it, only how much is left. */
-export const said = (look: LookName, badges: CardBadge[] = [], line = false) => (shows(look) && !(line && look === 'plate') ? badges.filter(({ id }) => id !== 'done').map((one) => (one.id === 'left' ? { ...one, sign: undefined } : one)) : badges);
 export const standing: Corners = { 'top-left': ['getting', 'soon', 'left', 'done', 'new', 'live'], 'top-right': ['saved'], 'bottom-left': ['rating', 'match', 'won', 'tonight', 'again'], 'bottom-right': ['friends', 'from'] };
 /** With the name in the picture the foot is taken, so they all stand on top. */
 export const above: Corners = { 'top-left': standing['top-left']!, 'top-right': [...standing['top-right']!, ...standing['bottom-left']!, ...standing['bottom-right']!] };
