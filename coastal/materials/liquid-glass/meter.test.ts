@@ -17,7 +17,7 @@ beforeEach(() => {
 	fences = []; read = 0;
 	meter = Object.assign(Object.create(BackdropMeter.prototype), {
 		gl: card, waiting: new Map(), lost: new Set(), idle: [], bytes: new Uint8Array(256), scout: null, ids: [],
-		pending: [{ buffer: {}, sync: { reached: true }, ids: [7], at: performance.now() }]
+		pending: [{ buffer: {}, sync: { reached: true }, ids: [7], at: performance.now(), aside: null }]
 	});
 });
 
@@ -44,4 +44,19 @@ test('after another picture went to the card it is asked again', () => {
 	meter.sent();
 	expect(meter.collect()).toEqual([]);
 	expect(read).toBe(0);
+});
+
+test('in Firefox a worker reads it: nothing asks the card, and the fourth number comes from its own row', () => {
+	const rows = new Uint8ClampedArray(512);
+	rows.set([204, 204, 204, 255]);
+	rows.set([51, 102, 153, 255], 256);
+	let landed: Uint8ClampedArray | undefined;
+	Object.assign(meter, {
+		aside: { take: () => landed },
+		pending: [{ buffer: {}, sync: null, ids: [7], at: performance.now(), aside: 1 }]
+	});
+	expect(meter.collect()).toEqual([]);
+	landed = rows;
+	expect(meter.collect()).toEqual([{ id: 7, luma: 0.2, contrast: 0.4, bright: 0.6, detail: 0.8 }]);
+	expect([read, fences.length]).toEqual([0, 0]);
 });

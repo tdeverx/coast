@@ -12,6 +12,7 @@
 import type { Rect } from "../protocol";
 import { lengthOf, splitTop } from "./css";
 import { snapshot } from "./snapshot";
+import { wipe } from "../render/sheet";
 
 const readable = new Map<string, boolean>();
 let probeContext: OffscreenCanvasRenderingContext2D | null | undefined;
@@ -279,7 +280,7 @@ export function frameOnCard(source: HTMLVideoElement | HTMLCanvasElement, width:
   if (canvas.height !== height) canvas.height = height;
   const context = canvas.getContext("2d");
   if (!context) return null;
-  context.globalCompositeOperation = "copy";
+  wipe(context, 0, 0, width, height);
   context.drawImage(source, 0, 0, width, height);
   return canvas;
 }

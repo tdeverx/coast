@@ -2,11 +2,15 @@ import { afterEach, beforeEach, expect, test } from 'bun:test';
 
 /** Firefox: what the glass takes from a canvas has to stay a canvas, or the page waits for the graphics card with every picture. */
 class Canvas {
-  sizes = 0; drawn: unknown[][] = [];
+  sizes = 0; drawn: unknown[][] = []; cleared = 0; dots = 0; mode = 'source-over';
   #width = 300; #height = 150;
   get width() { return this.#width; } set width(px) { this.#width = px; this.sizes += 1; }
   get height() { return this.#height; } set height(px) { this.#height = px; this.sizes += 1; }
-  getContext() { return { drawImage: (...how: unknown[]) => this.drawn.push(how) }; }
+  getContext() { return this.#context; }
+  #context = ((canvas: Canvas) => ({
+    drawImage: (...how: unknown[]) => canvas.drawn.push(how), clearRect: () => { canvas.cleared += 1; }, fillRect: () => { canvas.dots += 1; },
+    set globalCompositeOperation(mode: string) { canvas.mode = mode; },
+  }))(this);
 }
 const names = ['document', 'HTMLCanvasElement', 'HTMLVideoElement', 'HTMLImageElement'] as const;
 const before = Object.fromEntries(names.map((name) => [name, (globalThis as Record<string, unknown>)[name]]));
@@ -35,6 +39,31 @@ test('a frame keeps its canvas until it is let go of', async () => {
   one.close(); one.close();
   expect(frameOnCard(sky, 10, 10)).toBe(one);
   expect(frameOnCard(sky, 10, 10)).not.toBe(one);
+});
+
+/** After ten pictures Firefox takes a canvas off the card if nearly all it does is take in new ones. */
+test('every canvas a picture goes through does more than take in pictures, and is never replaced with copy', async () => {
+  const { createSheet } = await import('./vendor/render/sheet');
+  const { frameOnCard, vouchFor } = await import('./vendor/capture/media');
+  const glass = new Canvas() as unknown as HTMLCanvasElement;
+  const take = createSheet(glass);
+  take();
+  vouchFor(glass);
+  for (const canvas of [take(), frameOnCard(glass, 10, 10)] as unknown as Canvas[])
+    expect([canvas.cleared, canvas.dots, canvas.mode]).toEqual([canvas.drawn.length, 4 * canvas.drawn.length, 'source-over']);
+});
+
+test('a canvas too small for the card gets room to the left and over the top, and no more than it needs', async () => {
+  const { cardRoom } = await import('./vendor/scene/scene');
+  for (const dpr of [1, 1.5, 2]) for (const [width, height] of [[52, 52], [44, 24], [20, 20], [300, 20]] as const) {
+    const [top, right, bottom, left] = cardRoom([1, 1, 1, 1], { width, height }, dpr);
+    const px = (more: number) => (width + right + left - more) * dpr * (height + top + bottom - more) * dpr;
+    expect(px(0)).toBeGreaterThanOrEqual(128 * 128);
+    if (left > 1) expect(px(1)).toBeLessThan(128 * 128);
+    expect([right, bottom]).toEqual([1, 1]);
+  }
+  const room = [4, 4, 4, 4] as const;
+  expect(cardRoom(room, { width: 300, height: 200 }, 1)).toBe(room);
 });
 
 test('only Firefox is Gecko', async () => {

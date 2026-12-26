@@ -531,6 +531,23 @@ const capBleed = (bleed: Bleed, x: number, y: number): Bleed => [
   Math.min(bleed[3], x),
 ];
 
+/** Coast: a 2D canvas of fewer device px than this is not on the graphics card in Firefox. */
+const CARD_PX = 128 * 128;
+
+/**
+ * Coast: `bleed` with so much more room that Firefox keeps the canvas on the card. Drawing on a small one waits for the
+ * card and takes the picture it is drawn from off it too, so one badge slowed all glass down. The room goes to the left
+ * and over the top, where a canvas never makes a page or a row scroll further.
+ */
+export const cardRoom = (bleed: Bleed, size: { readonly width: number; readonly height: number }, dpr: number): Bleed => {
+  const width = size.width + bleed[1] + bleed[3];
+  const height = size.height + bleed[0] + bleed[2];
+  const least = CARD_PX / (dpr * dpr);
+  if (width * height >= least || width <= 0 || height <= 0) return bleed;
+  const more = Math.ceil((Math.sqrt((width - height) ** 2 + 4 * least) - width - height) / 2);
+  return [bleed[0] + more, bleed[1], bleed[2], bleed[3] + more];
+};
+
 /** The room a canvas keeps, if it is enough. Offsets are whole px, so it can be a pixel off. */
 const enough = (room: Bleed | null, bleed: Bleed): Bleed | null =>
   room?.every((side, i) => side >= bleed[i]! - 1) ? room : null;
@@ -2214,7 +2231,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           rest,
           now,
         );
-      const own = roomy ? full : snug;
+      const own = onCard ? cardRoom(roomy ? full : snug, record.size, viewport.dpr) : roomy ? full : snug;
       record.room = enough(record.room, own);
       const bleed = record.room ?? own;
       const was = record.bleed;

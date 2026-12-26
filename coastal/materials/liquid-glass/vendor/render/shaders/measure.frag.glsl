@@ -13,6 +13,8 @@ uniform vec2 uViewport;
 uniform vec4 uBoxes[64];
 // the texel of uBoxes[0]
 uniform int uOffset;
+// Coast: 0 for all four numbers. A 2D canvas keeps them only in opaque pixels: 1 for the first three, 2 for the last
+uniform int uPart;
 
 out vec4 outColor;
 
@@ -49,4 +51,6 @@ void main() {
   float mean = sum / n;
   float deviation = sqrt(max(squares / n - mean * mean, 0.0));
   outColor = vec4(mean, min(deviation * 2.0, 1.0), bright / n, min(detail / n * 2.0, 1.0));
+  if (uPart == 1) outColor.a = 1.0;
+  if (uPart == 2) outColor = vec4(outColor.aaa, 1.0);
 }
