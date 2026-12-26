@@ -15,8 +15,10 @@
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
+  import Words from './Words.svelte';
+  import type { WordsBy } from './words';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled: mine, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
+  let { label, icon, sign, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled: mine, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, changes, connected, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -59,6 +61,8 @@
     ends?: Ends;
     /** The colour of its light, like one taken from a picture. */
     colour?: string;
+    /** How its words give way to others, for a badge that counts. Without it they go out of focus, like everything in glass. See `Words`. */
+    changes?: WordsBy;
     /** One with its neighbour in a `Group`, or pulled away from it, or held between the two. */
     connected?: boolean | number;
     /** It has flowed back into what it is `connected` with. */
@@ -95,13 +99,13 @@
   } : undefined);
 </script>
 
-<Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
+<Surface {material} shape={bare ? 'circle' : 'round'} size={size === 'large' ? 'row' : size === 'small' ? 'small' : 'control'} fit={!wide && !bare} leads={!!picture && !bare} label={bare ? says : undefined} hint={hint ?? (bare ? says : undefined)}
   {pressed} {passed} {disabled} {busy} {danger} tinted={tinted && (danger ? 'danger' : tone ?? true)} {connected} {onjoin} {href} {submit} {form} tells={{ opens: menu ? 'menu' : opens, open: isOpen, controls, named: !!whenOn?.label }} onclick={press} bind:element>
   {#if ends}<Ring {ends} />{/if}
   <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign" class:own={!disabled && !passed}><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
     {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
-    {#if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
+    {#if !bare && changes}<Words text={says} by={changes} role={size === 'small' ? 'small' : 'body'} />{:else if !bare}<Swap what={says}>{#snippet children(word)}<Text role={size === 'small' ? 'small' : 'body'}>{word}</Text>{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
 

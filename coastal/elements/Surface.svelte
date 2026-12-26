@@ -12,7 +12,7 @@
   import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, from, onjoin, much = 1, frosts = 0, gives = 0, lit = false, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, leads = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, from, onjoin, much = 1, frosts = 0, gives = 0, lit = false, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, a line in a list that is only tinted while it answers, or nothing. A button is glass or nothing: without glass only what it says answers. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'line' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -25,6 +25,8 @@
     nest?: boolean | 'tight';
     /** As wide as what is inside. Without it, as wide as there is room. */
     fit?: boolean;
+    /** An icon stands first in it, with words after it. In a small round one it goes in the middle of the round end. */
+    leads?: boolean;
     /** For a screen reader, when there is no text inside. */
     label?: string;
     /** A few words more, shown when a pointer rests on it. */
@@ -113,10 +115,10 @@
 {#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none'}
-  <Material {as} bind:element class="coastal-surface" data-body data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+  <Material {as} bind:element class="coastal-surface" data-body data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit })}>{@render inside()}</Material>
 {:else}
-  <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+  <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
 {/if}
 
@@ -132,6 +134,7 @@
     /* How far in from its side text and icons stand. See tokens/ends.css. */
     --gone: 0px;
     --ink-in: calc(var(--space-gap) - var(--gone));
+    --ink-first: var(--ink-in);
     position: relative;
     display: block;
     pointer-events: auto;
@@ -157,6 +160,8 @@
   :global(.coastal-surface[data-shape='round']) { --ink-in: calc(var(--space-gap) - var(--gone) + max(0px, (var(--height) - var(--size-control)) / 2)); }
   /* Lower than a control, so its ends are nearer too. */
   :global(.coastal-surface[data-size='small']) { --ink-in: var(--space-nest); }
+  /* An icon stands in the middle of the round end, as far from the curve as from above and below. */
+  :global(.coastal-surface[data-size='small'][data-leads]) { --ink-first: calc((var(--height) - var(--size-icon-small)) / 2); }
   /* As long as what it says, so it can be as short as it is high. Then it is a circle too, unless it is nested and follows what it stands in. */
   :global(.coastal-surface[data-fit]) { --corner: var(--outer-corner, max(var(--radius), calc(var(--height) / 2))); }
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
@@ -185,7 +190,7 @@
     /* Never narrower than it is high, however little it says. There a round end is a half circle, so it is a circle. */
     min-width: var(--height);
     min-height: var(--height);
-    padding-inline: var(--ink-in);
+    padding-inline: var(--ink-first) var(--ink-in);
     --outer-gap: 0px;
     --outer-ink: 0px;
     border-radius: inherit;

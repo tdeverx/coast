@@ -102,9 +102,9 @@ export function linkTo(scene: () => GlassScene | undefined) {
 export const useLink = () => linkTo(useMaterialScene() ?? (() => undefined));
 
 /** How something gets from 0 to 1. Turned round halfway, it carries on from where it is. `speed` is that of a finger that let go of it. */
-type Clock = { readonly value: number; readonly speed: number; to(target: number, node: Element, speed?: number): void; set(value: number): void; step(dt: number): boolean };
+export type Clock = { readonly value: number; readonly speed: number; to(target: number, node: Element, speed?: number): void; set(value: number): void; step(dt: number): boolean };
 
-function springClock(name: MotionName): Clock {
+export function springClock(name: MotionName): Clock {
   const feel = springOf(name), spring = createSpring();
   return {
     get value() { return spring.value; },

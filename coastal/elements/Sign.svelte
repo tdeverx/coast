@@ -18,14 +18,14 @@
     size?: 'small' | 'normal' | 'large';
   } = $props();
   // by hand: parts of the square of 24 every icon is drawn on, with the weight of `Icon`. The slice is a line so thick that it reaches the middle
-  const edge = { r: 10.2, thick: 2.7 }, slice = { r: 3.1, thick: 6.2 }, lines = [19, 12, 5], bar = { first: 5, next: 7, foot: 21, high: 18 };
+  const edge = { r: 10.2, thick: 2.7 }, slice = { r: 3.1, thick: 6.2 }, lines = [19, 12, 5], bar = { first: 5, next: 7, middle: 12, high: 9 };
   // by hand: from the top round, in degrees
   const top = -90, round = 360;
   const { follow } = useMotion(), link = useLink(), id = $props.id();
   const few = $derived(as === 'parts' && of <= 8), ring = $derived(pieces(of)); // by hand: more pieces than that cannot be told apart
   const share = $derived(as === 'parts' ? (few ? 0 : part(value / of)) : part(value)), at = $derived(hands(value));
   const filled = new Set<IconName>(['heart', 'star', 'bookmark', 'bell', 'chat', 'pin']);
-  /** Each line of what plays goes up and down at its own pace. by hand: how high each stands when nothing moves */
+  /** Each line of what plays grows and shrinks from the middle at its own pace. by hand: how high each stands when nothing moves */
   const rest = [0.45, 1, 0.65];
   let up = $state.raw(rest), node = $state<Element>();
   $effect(() => {
@@ -60,7 +60,7 @@
     {:else if as === 'count'}
       {#each lines as y, i (y)}<line class:quiet={i >= value} x1="3" y1={y} x2="21" y2={y} />{/each}
     {:else}
-      {#each up as high, i (i)}<line x1={bar.first + bar.next * i} x2={bar.first + bar.next * i} y1={bar.foot} y2={bar.foot - bar.high * high} />{/each}
+      {#each up as high, i (i)}<line x1={bar.first + bar.next * i} x2={bar.first + bar.next * i} y1={bar.middle - bar.high * high} y2={bar.middle + bar.high * high} />{/each}
     {/if}
   </svg>
 {/if}

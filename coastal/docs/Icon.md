@@ -28,7 +28,7 @@ It has as much ink as the text beside it, in every state. See the levels in [Tex
 
 Every icon comes from [Hugeicons](https://hugeicons.com) (MIT, the free set), the same library and the same names as Coast's own `Icon`. Never draw one. If a picture is missing, add its import and one name here, named after what it shows and not after where it is used. Play, pause and stop are solid, the rest are lines.
 
-Alone in a circle it stands where it looks centred, not where its edges are: a play triangle a little to the right, a head on shoulders a little higher. Each icon has its own distance, in `elements/centre.ts`, never more than one px in a normal icon. `Icon` takes it by itself in every `Surface` that is a circle, so in every `Button bare` too. Never move an icon by hand. Beside text it stays where it is, so its edges line up with the others.
+Alone in a circle it stands where it looks centred, not where its edges are: a play triangle a little to the right, a head on shoulders a little higher. Each icon has its own distance, in `elements/centre.ts`, never more than one px in a normal icon. `Icon` takes it by itself in every `Surface` that is a circle, so in every `Button bare` too. A badge, or a small button with words, has a round end, and its icon stands in the middle of that the same way (`leads` on [Surface](Surface.md)). Never move an icon by hand. Beside text anywhere else it stays where it is, so its edges line up with the others.
 
 The check works out every distance from the picture itself. A new icon that needs one, or a picture that changed, fails until its line in `elements/centre.ts` is right, and the check says what to write.
 

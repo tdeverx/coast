@@ -20,6 +20,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at, or picked. |
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
+| `changes` | `WordsBy` |  | How the words of a badge give way to others. Without it they go out of focus. See `Words`. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
 | `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
@@ -65,4 +66,6 @@ A badge says something that is different for this person, or now: their rating, 
 - `bare: 'tight'` lets a badge drop its words when two beside each other do not fit, like on a small poster. Only for an icon that says enough without them.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
+- A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together.
+- `changes` picks how the words of a badge give way to others, like 38 min to 37 min. See [Words](Words.md).
 - Badges only exist on and near the screen, because glass costs for as long as it is there.

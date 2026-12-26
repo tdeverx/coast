@@ -85,6 +85,9 @@ test('what stands in glass changes in one way', () => {
   for (const text of bad.filter((text) => !/^<Surface|by="fade"/.test(text))) expect(inside(text, '')).toBe(0);
   expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
   expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
+  expect(inside('{#if by}<Words text={note} {by} />{:else}<Swap what={note}>{#snippet children(note)}<Text>{note}</Text>{/snippet}</Swap>{/if}')).toBe(0);
+  expect(inside('{#if by}<Words text={note} {by} />{:else}<Text>{note}</Text>{/if}')).toBe(1);
+  expect(inside('{#if by}<Words text={note} {by} />{:else}Off{/if}')).toBe(1);
 });
 test('text and icons let their ink through in one way', () => {
   for (const css of ['a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);

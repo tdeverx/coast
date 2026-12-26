@@ -49,6 +49,9 @@ export function placed(badges: readonly CardBadge[], where: Corners): Partial<Re
   return shown;
 }
 
+/** A circle has no corners, so it has two places: what stands left and right becomes one list, in the middle on top and in the middle of its foot. */
+export const poles = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['top-right'] ?? [])], 'bottom-left': [...(where['bottom-left'] ?? []), ...(where['bottom-right'] ?? [])] });
+
 /** Gives a corner these badges. A badge stands in one corner, so it leaves the one it was in. */
 export function moved(where: Corners, corner: Corner, ids: readonly string[]): Corners {
   return Object.fromEntries(corners.map((one) => [one, one === corner ? [...ids] : (where[one] ?? []).filter((id) => !ids.includes(id))]));

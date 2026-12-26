@@ -95,5 +95,7 @@ export { default as Bubble } from './elements/Bubble.svelte';
 export { default as Rise } from './effects/Rise.svelte';
 export type { ChatLine, Felt, Reaction, Who } from './elements/chat';
 export { default as Look } from './elements/Look.svelte';
+export { default as Words } from './elements/Words.svelte';
+export { wordsBy, type WordsBy } from './elements/words';
 export { default as Sign } from './elements/Sign.svelte';
 export { signNames, type SignName, type SignOf } from './elements/sign-of';

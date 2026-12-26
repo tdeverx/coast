@@ -1,8 +1,8 @@
 <!-- The one card with its look: in the real search and sidebar, on a page, in every state, and with a pass on its badges. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { Button, Card, Cell, Cells, Dock, Edge, Frame, Page, Section, Segmented, Sign, Slider, Stack, Text, screen } from '../../coastal';
-  import { above, four, ideas, mixed, needs, sets, signs, standing, states, type Made } from './looks';
+  import { Button, Card, Cell, Cells, Dock, Edge, Frame, Page, Section, Segmented, Sign, Slider, Stack, Text, Words, screen } from '../../coastal';
+  import { above, changes, four, ideas, mixed, needs, sets, signs, standing, states, type Made } from './looks';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { Hub } from '../hub/sidebar.svelte';
@@ -35,6 +35,10 @@
   const picked = (id: string) => (picking ? picks.includes(id) : undefined);
   /** Only its own row steps back: what is before the colon says which. */
   const aside = (id: string) => !picking && over !== id && over.split(':')[0] === id.split(':')[0];
+  /** The badges that change do so by themselves, slowly enough to look at one. */
+  let turned = $state(0), runs = $state(true);
+  $effect(() => { if (view !== 'badges' || !runs) return; const tick = setInterval(() => { turned++; }, 2600); return () => clearInterval(tick); });
+  const step = (all: readonly string[], by = 0) => all[(turned + by) % all.length]!;
   const tell = (one: Made) => (badged ? one.badges ?? [] : []);
 </script>
 
@@ -88,6 +92,13 @@
         </Section>
       {/each}
     {:else}
+      <Section title="When the words change">
+        {#snippet end()}<Stack across><Button size="small" icon={runs ? 'pause' : 'play'} label={runs ? 'Pause' : 'By itself'} onclick={() => (runs = !runs)} /><Button size="small" icon="refresh" label="Next" onclick={() => { runs = false; turned++; }} /></Stack>{/snippet}
+        {#each changes.ways as { by, name, line, art } (by)}<Card caption {name} {line} {art} changes={by} badges={changes.on(turned)} corners={standing} onclick={() => {}} />{/each}
+      </Section>
+      <Section title="The same, anywhere else" list>
+        {#each [changes.ways.slice(0, 4), changes.ways.slice(4)] as half, i (i)}<Cells label="The same, anywhere else">{#each half as { by, name } (by)}<Cell label={name}><Words role="title" text={step(changes.bigger)} {by} /></Cell>{/each}</Cells>{/each}
+      </Section>
       <Section title="Icons that show it" list>
         {#each [signs.slice(0, 6), signs.slice(6)] as half, i (i)}<Cells label="Icons that show it">{#if !i}<Cell label="Drag this"><Slider bind:value={far} /></Cell>{/if}{#each half as { name, line, sign, says } (name)}<Cell label={name} {line} long value={says(far / 100)}><Sign {...sign(far / 100)} /></Cell>{/each}</Cells>{/each}
       </Section>

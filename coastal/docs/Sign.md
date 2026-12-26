@@ -28,4 +28,5 @@ A concept, not approved. An icon that shows how much, how far or when, in a badg
 ```
 
 - `fill` is for what gets full, like a score. `along` is for what runs from left to right, like the pages of a book.
-- `sound` moves for as long as it is there, so only show it while something plays. It stands still for someone who asked for no movement.
+- In a badge it stands in the middle of the round end, like every icon there.
+- `sound` grows from its middle, so it stays centred. It moves for as long as it is there, so only show it while something plays. It stands still for someone who asked for no movement.

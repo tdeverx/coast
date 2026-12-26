@@ -1,5 +1,5 @@
 // Made-up titles of every kind to see them on.
-import type { CardBadge, Corners, Face, SignOf } from '../../coastal';
+import type { CardBadge, Corners, Face, SignOf, WordsBy } from '../../coastal';
 import { from } from '../for-you/media';
 import { people } from '../hub/people';
 
@@ -59,6 +59,21 @@ export const signs: { name: string; line: string; sign: (at: number) => SignOf; 
   { name: 'Sound', line: 'Moves while it plays', sign: () => ({ as: 'sound' }), says: () => 'Playing' },
 ];
 
+/** The ways the words of a badge can change, each on the same two badges. */
+const minutes = [[38, 98], [37, 98], [9, 98], [0, 98]] as const, loads = [['Waiting', 0], ['Loading 64%', 0.64], ['Loading 71%', 0.71], ['Loaded', 1]] as const;
+const way = (by: WordsBy, name: string, line: string, title: { tall: string } | undefined) => ({ by, name, line, art: title!.tall });
+export const changes = {
+  ways: [
+    way('mix', 'Mix', 'Numbers roll, the rest focuses', ferry), way('focus', 'Focus', 'All at once, as it is today', salt), way('roll', 'Roll', 'What changed rolls by', under), way('letters', 'Letters', 'One after the other', amber),
+    way('keep', 'Keep', 'Shared letters find their place', sun), way('slide', 'Slide', 'The whole line moves on', tide), way('count', 'Count', 'Past every number between', kestrel), way('wipe', 'Wipe', 'Left to right, soft edge', winter),
+  ],
+  on: (at: number): CardBadge[] => {
+    const [left, of] = minutes[at % 4]!, [says, share] = loads[at % 4]!;
+    return [{ id: 'left', sign: { value: 1 - left / of }, label: left ? `${left} min` : 'Watched' }, { id: 'rating', sign: { as: 'fill', icon: 'download', value: share }, label: says }];
+  },
+  bigger: ['38 min', '37 min', 'Season 2', 'Season 3', '64%', '100%', 'Watching', 'Watched'],
+};
+
 /** Those there were in the first pass, now with the moving icons. */
 export const sets: { title: string; cards: Made[] }[] = [
   { title: 'Films', cards: [
@@ -74,6 +89,10 @@ export const sets: { title: string; cards: Made[] }[] = [
   { title: 'Books, comics and audiobooks', cards: [
     one('book', 'poster', glass, 'Which page', sign('left', 'Page 214', { as: 'along', icon: 'book', value: 0.66 })), one('comic', 'poster', winter, 'Place in the run', sign('left', 'Issue 4', { as: 'parts', value: 3, of: 6 })),
     one('audio', 'square', paper, 'Time left', sign('left', '6 hr', { as: 'along', icon: 'wave', value: 0.35 })), one('book', 'poster', tide, 'A friend sent it', badge('from', 'From June', { icon: 'send' })),
+  ] },
+  { title: 'People, with two places', cards: [
+    ...([['june', 'How far they are', sign('left', 'Halfway', { value: 0.5 })], ['sol', 'What they do now', sign('live', 'Listening', { as: 'sound' }, { lit: true })], ['rowan', 'Alike in taste', sign('match', '84%', { as: 'fill', icon: 'heart', value: 0.84 })]] as const).map(([id, about, badge]): Made => ({ id: `person ${id}`, name: about, shape: 'circle', kind: 'Person', art: face(id), badges: [badge] })),
+    { id: 'person both', name: 'Both places', shape: 'circle', kind: 'Person', art: face('morgan'), badges: [badge('live', 'In a party', { icon: 'party', tone: 'info' }), badge('again', '12 together', { icon: 'friends' })] },
   ] },
   { title: 'Music and games', cards: [
     one('album', 'square', tide, 'Playing now', sign('live', 'Playing', { as: 'sound' }, { lit: true })), one('album', 'square', ember, 'You keep coming back', badge('again', '18 plays', { icon: 'replay' })),

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { moved, placed } from './card';
+import { moved, placed, poles } from './card';
 
 const badge = (id: string) => ({ id, label: id });
 
@@ -16,4 +16,9 @@ test('a badge that is picked for one corner leaves the other', () => {
   const before = { 'top-left': ['left', 'behind'], 'bottom-left': ['rating'] };
   expect(moved(before, 'bottom-left', ['rating', 'left'])).toEqual({ 'top-left': ['behind'], 'top-right': [], 'bottom-left': ['rating', 'left'], 'bottom-right': [] });
   expect(before['top-left']).toEqual(['left', 'behind']);
+});
+test('a circle has one place on top and one in its foot, and the left one goes first', () => {
+  const where = poles({ 'top-left': ['left'], 'top-right': ['saved'], 'bottom-right': ['friends'] });
+  expect(placed([badge('saved'), badge('friends')], where)).toEqual({ 'top-left': badge('saved'), 'bottom-left': badge('friends') });
+  expect(placed([badge('saved'), badge('left')], where)).toEqual({ 'top-left': badge('left') });
 });

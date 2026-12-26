@@ -68,10 +68,9 @@
 
   [data-fit='row'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
   [data-fit='row'] > .line { margin-block: var(--space-nest); }
-  /* Its picture is as close to it as it is to the list, like that of a `Card` in a line. */
-  [data-art] > .line { --outer-corner: max(0px, calc(var(--corner) - var(--space-tight))); gap: var(--space-gap); margin-inline-start: var(--space-tight); }
-  [data-fit='row'][data-art] > .line { margin-block: var(--space-tight); }
-  .cover { flex: none; --outer-height: calc(var(--height-row) - 2 * var(--space-tight)); }
+  /* Its picture stands like that of a `Card` in a line. */
+  [data-art] > .line > .words { margin-inline-start: var(--space-tight); }
+  .cover { flex: none; --outer-height: calc(var(--height-row) - var(--space-nest)); }
   .person { flex: none; --outer-height: calc(var(--size-control) - var(--space-nest)); }
 
   [data-fit='banner'] { --side: var(--height-rows); min-height: var(--height-rows); }

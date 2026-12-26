@@ -28,6 +28,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
 | `ends` | `Ends` |  | When it goes by itself: a tint in it runs out until then. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
+| `changes` | `WordsBy` |  | How its words give way to others, for a badge that counts. Without it they go out of focus, like everything in glass. See `Words`. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
 | `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
