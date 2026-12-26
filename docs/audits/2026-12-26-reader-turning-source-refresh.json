@@ -12,7 +12,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "a924d99f8776b06392010fc839646716735cad3f092388fa00e137ae541d4f86",
-      "current": "303af5e90d58d816ce8eeca3cb04321947c17a708f9628532df2357c0fb3c8bd"
+      "current": "5374c8c1d443de72b391689600cba65d690d56f9987b3e5810b8e60faeea437d"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "f02426223c421cdb783f91762b6d6657bf8c8bcd9d95d700266f2f4af30fb5a8",
