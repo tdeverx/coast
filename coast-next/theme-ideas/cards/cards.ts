@@ -8,7 +8,7 @@ export type Piece =
   | { is: 'icon'; x: number; y: number; icon: IconName }
   | { is: 'picture'; x: number; y: number; w: number; h: number }
   | { is: 'shade' };
-export type CardIdea = { name: string; line: string; art?: boolean; under?: boolean; pieces: (on: boolean, name: string) => Piece[] };
+export type CardIdea = { name: string; line: string; art?: boolean; under?: boolean; /** The picture shows only inside the outline of its pieces, and the card is as large as they are. */ clip?: boolean; pieces: (on: boolean, name: string) => Piece[] };
 
 const P = 'primary', S = 'secondary', C = 'controls';
 export const cardIdeas: CardIdea[] = [
@@ -24,7 +24,7 @@ export const cardIdeas: CardIdea[] = [
     { is: S, x: 0, y: 0, w: 100, h: 100, shape: 'corner' , holds: [{ is: 'text', x: 10, y: 10, w: 80, name: true },
     { is: 'line', x: 10, y: 68, w: 38, h: 20 }, { is: C, x: 26, y: 70, w: 20, h: 16 }, { is: P, x: 68, y: 66, w: 24, h: 24, shape: 'circle', icon: 'play' }] },
   ] },
-  { name: 'Rounds', line: 'Three rounds over each other, one of each material.', art: true, under: true, pieces: () => [
+  { name: 'Rounds', line: 'Three rounds over each other, one of each material.', art: true, clip: true, under: true, pieces: () => [
     { is: S, x: 8, y: 8, w: 50, h: 50, shape: 'circle' }, { is: P, x: 42, y: 8, w: 50, h: 50, shape: 'circle' }, { is: C, x: 25, y: 40, w: 50, h: 50, shape: 'circle' },
   ] },
   { name: 'Bands', line: 'Three bands across the picture, the name on the middle one.', art: true, pieces: () => [
@@ -53,13 +53,13 @@ export const cardIdeas: CardIdea[] = [
   { name: 'Fader', line: 'A tall slider down the side, a badge in the corner.', art: true, under: true, pieces: (on) => [
     { is: S, x: 72, y: 6, w: 22, h: 88 }, { is: 'line', x: 82, y: 14, w: 2, h: 72 }, { is: C, x: 74, y: on ? 12 : 52, w: 18, h: 26 }, { is: P, x: 6, y: 6, w: 34, h: 17, says: '4K', role: 'small' },
   ] },
-  { name: 'Sheets', line: 'Three sheets fanned from corner to corner.', art: true, under: true, pieces: () => [
+  { name: 'Sheets', line: 'Three sheets fanned from corner to corner.', art: true, clip: true, under: true, pieces: () => [
     { is: S, x: 6, y: 6, w: 54, h: 54, shape: 'corner' }, { is: P, x: 23, y: 23, w: 54, h: 54, shape: 'corner' }, { is: C, x: 40, y: 40, w: 54, h: 54, shape: 'corner' },
   ] },
   { name: 'Quarters', line: 'Four quarters: the picture bare, and once under each material.', art: true, pieces: () => [
     { is: P, x: 52, y: 0, w: 48, h: 48, shape: 'corner' }, { is: S, x: 0, y: 52, w: 48, h: 48, shape: 'corner', name: true, role: 'small' }, { is: C, x: 52, y: 52, w: 48, h: 48, shape: 'corner' },
   ] },
-  { name: 'Pill', line: 'One pill across the middle that holds a button, the name and a knob.', art: true, pieces: () => [
+  { name: 'Pill', line: 'One pill across the middle that holds a button, the name and a knob.', art: true, clip: true, pieces: () => [
     { is: S, x: 5, y: 35, w: 90, h: 30, holds: [{ is: P, x: 9, y: 39, w: 22, h: 22, shape: 'circle', icon: 'play' }, { is: 'text', x: 34, y: 43, w: 36, name: true, role: 'small' }, { is: C, x: 72, y: 41, w: 18, h: 18, shape: 'circle' }] },
   ] },
   { name: 'Words', line: 'The name large on a plate of the theme, two rounds under it.', pieces: () => [
