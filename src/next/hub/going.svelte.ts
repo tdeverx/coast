@@ -79,7 +79,9 @@ export class Going {
     if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }],
       actions: [{ text: 'Join', tone: 'success', run: () => void this.#join(room) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
     const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
-    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: here.map(face), big: 'tall', actions: [leave] };
+    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: here.map(face), big: 'tall',
+      // In it, but its film is not playing in this browser: after a reload, in another browser, or once it was stopped here. The same way in as an invite.
+      ...(syncedPlayer.room?.id === room.id ? { actions: [leave], open: () => plays.with?.full?.() } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.#join(room) }, leave] }) };
   }
   /** Into a party: its film starts here, at the place the others are. */
   #join = async (room: Room) => {
