@@ -158,7 +158,10 @@ export class Playback {
   }
 
   // Starting something, from a card, a menu or a page.
-  media = async (id: string, how: How = {}) => { try { await playMedia(id, how); } catch (cause) { told.failed('Playing', cause); } };
+  media = async (id: string, how: How = {}) => { try { await this.#film(id, how); } catch (cause) { told.failed('Playing', cause); } };
+  /** Someone asked for it. What has a picture gets the whole screen, what is only heard starts small. */
+  #film = async (id: string, how: Parameters<typeof playMedia>[1]) => { await playMedia(id, how); this.#seen(); };
+  #seen = () => { if (this.engine.active && !this.engine.audioMode) this.whole = true; };
   /** A collection or a list, from where you are in it. */
   sequence = async (source: SequenceSource, from?: string) => {
     try {
@@ -171,13 +174,13 @@ export class Playback {
         void refreshAfterChange('tracking');
       }
       const result = await api<{ next: MediaView | null }>(sequencePath(source, { from }), undefined, 'GET');
-      if (result.next?.available) await playMedia(result.next.id, { sequence: result.next.sequence, continuationId: source.kind === 'collection' ? source.id : undefined });
+      if (result.next?.available) await this.#film(result.next.id, { sequence: result.next.sequence, continuationId: source.kind === 'collection' ? source.id : undefined });
       else told.say(result.next ? { icon: 'play', title: `${result.next.title} is next`, line: 'It isn’t here to play' } : { icon: 'check', title: 'All of it is watched', line: 'Mark it to watch again to start over' });
     } catch (cause) { told.failed('Playing', cause); }
   };
   /** An album, a track or all of an artist. */
   music = async (workId: string, how: { artist?: boolean; shuffle?: boolean } = {}) => {
-    try { await (how.artist ? playMusicArtist(workId, how.shuffle) : playMusic(workId, false, how.shuffle)); } catch (cause) { told.failed('Playing', cause); }
+    try { await (how.artist ? playMusicArtist(workId, how.shuffle) : playMusic(workId, false, how.shuffle)); this.#seen(); } catch (cause) { told.failed('Playing', cause); }
   };
 }
 
