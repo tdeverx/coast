@@ -210,11 +210,11 @@
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
   /* A bar that is no glass draws its own boxes under the words. */
   .track:has(> :global([data-plain-shape])) :is(button:not(:disabled), a:not([aria-disabled])) { color: color-mix(in srgb, currentColor max(var(--opacity-rest), var(--least)), transparent); }
-  .track:has(> :global([data-plain-shape])) [data-selected] { color: var(--highlight); }
-  .track:has(> :global([data-plain-shape])) [data-selected][data-tone='success'] { color: var(--success); }
-  .track:has(> :global([data-plain-shape])) [data-selected][data-tone='warning'] { color: var(--warning); }
-  .track:has(> :global([data-plain-shape])) [data-selected][data-tone='info'] { color: var(--info); }
-  .track:has(> :global([data-plain-shape])) [data-selected][data-tone='danger'] { color: var(--danger); }
+  .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected] { color: var(--highlight); }
+  .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected][data-tone='success'] { color: var(--success); }
+  .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected][data-tone='warning'] { color: var(--warning); }
+  .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected][data-tone='info'] { color: var(--info); }
+  .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected][data-tone='danger'] { color: var(--danger); }
   .track:global([data-lg-fallback]) { background: var(--fill-shade); }
   .track:global([data-lg-fallback]) [data-selected] { --own: var(--highlight); --_lg-selection: var(--own); background: color-mix(in srgb, var(--own) var(--opacity-hover), transparent); color: var(--own); }
   .track:global([data-lg-fallback]) [data-tone='success'] { --own: var(--success); }

@@ -1,11 +1,38 @@
-import type { Plain } from '../materials';
+import { drawnLight } from '../../tokens/materials';
+import type { Light, Plain } from '../materials';
 import { layered } from '../theme';
+import { resolveColor } from './vendor/core/color';
 import type { Shape, SurfaceOptions } from './vendor';
 
 /** Glass, blur, a clear sheet, or a body that is none of those. */
 export const ANY_MATERIAL = '[data-coast-liquid-material], [data-lg-group]';
 /** Draws nothing. It only says that what is in it stands above what is under it, like `Plane`. */
 export const CLEAR_SHEET: SurfaceOptions = { body: false, radius: 0, bleed: 0 };
+
+/** Light along the top and the bottom that runs out round the corners, what runs in from there, the thin dark line outside it, and the shadow. As the glass has them, and none of them in the way of what the glass reads. */
+function lit({ shine, sheen, outline, shadow }: Light) {
+  const of = (colour: string, much: number) => `color-mix(in srgb, var(${colour}) ${(much * 100).toFixed(2)}%, transparent)`, both = (rest: (down: number) => string) => [1, -1].map(rest);
+  const { wide } = drawnLight.sheen, all = [
+    ...(shine ? both((way) => `inset 0 ${way * drawnLight.shine.wide}px ${of('--ink', shine)}`) : []),
+    ...(sheen ? both((way) => `inset 0 ${way * wide / 2}px ${wide}px ${-wide / 2}px ${of('--ink', sheen * 2)}`) : []),
+    ...(outline ? [`0 0 0 ${drawnLight.outline.wide}px ${of('--canvas', outline)}`] : []),
+    ...(shadow ? [`0 ${drawnLight.shadow.down}px ${drawnLight.shadow.wide}px ${of('--canvas', shadow)}`] : []),
+  ];
+  return all.length ? all.join(', ') : undefined;
+}
+
+/** Its colour with what lies on it, as one: that is all the glass can see of it. */
+export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint, opacity / 100);
+/** Words and icons on a body with a colour of its own take the ink that can be read there, and so does what stands on it. */
+export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
+  if (node.dataset.inked === ink) return;
+  if (!ink) { delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
+  const style = getComputedStyle(node.ownerDocument.documentElement), of = (name: string) => style.getPropertyValue(name).trim(), own = of(ink === 'dark' ? '--canvas' : '--ink');
+  node.dataset.inked = ink;
+  node.style.setProperty('--inked', own);
+  // Someone's own colour for what is chosen stays.
+  node.style.setProperty('--inked-high', of('--highlight') === of('--ink') ? own : of('--highlight'));
+}
 
 /** What the page needs to draw a body that is no glass. The rules for it are in `Material.svelte`. */
 export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
@@ -14,9 +41,10 @@ export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
     else if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
   };
   // One colour, since that is what the glass can see of it: what lies over this, like a strip of blur, draws it again from there.
-  put('--plain-body', plain && layered('var(--canvas)', plain.tint, plain.opacity / 100));
+  put('--plain-body', plain && bodyOf(plain));
   put('--plain-blur', plain?.blur ? `${plain.blur.toFixed(2)}px` : undefined);
   put('--plain-here', plain && plain.here < 1 ? plain.here.toFixed(4) : undefined);
+  put('--plain-light', plain && lit(plain.light));
   put('--least', plain && `${plain.least}%`);
 }
 
@@ -54,6 +82,12 @@ export function partly(node: HTMLElement) {
 /** Whether anything in here is a body that blurs what is behind it. */
 export const blursBehind = (node: Element) => node.matches('[data-plain=blur]') || !!node.querySelector('[data-plain=blur]');
 
+/** The glass over a thumb, tinted. */
+export function liftedShapes(shapes: readonly Shape[], lens: string | undefined): readonly Shape[] {
+  const tint = lens ? resolveColor(lens, document.documentElement) : null;
+  return tint ? shapes.map((shape) => ({ ...shape, tint })) : shapes;
+}
+
 type Drawn = 'body' | 'hover' | 'pill' | 'lens';
 /** Draws the shapes of a bar as boxes under its words, for a bar that is no glass. They are made once: what watches the bar for new choices must not take them for one. */
 export function plainShapes(node: HTMLElement) {
@@ -65,11 +99,19 @@ export function plainShapes(node: HTMLElement) {
     boxes.set(name, box);
   }
   node.prepend(...boxes.values());
+  // Glass that comes up over a bar that is none is a pane of its own, above the words, or it would not see them.
+  const pane = node.ownerDocument.createElement('span');
+  pane.dataset.plainPane = '';
+  pane.setAttribute('aria-hidden', 'true');
+  node.append(pane);
   // By a rule, not on the node itself: the glass that goes takes what it set there back a moment later.
   node.dataset.plainBar = '';
   return {
+    pane,
+    /** What the lens is made of, when that is no glass either. */
+    lens(plain: Plain | undefined) { const box = boxes.get('lens')!; if (plain) box.dataset.plain = plain.blur ? 'blur' : 'opacity'; else delete box.dataset.plain; plainStyle(box, plain); },
     body(plain: Plain) { const box = boxes.get('body')!; box.dataset.plain = plain.blur ? 'blur' : 'opacity'; plainStyle(box, plain); },
-    draw(shapes: readonly { as: Drawn; shape: Shape }[]) {
+    draw(shapes: readonly { as: Drawn | undefined; shape: Shape }[]) {
       for (const [name, box] of boxes) {
         const shape = shapes.find(({ as }) => as === name)?.shape;
         box.style.visibility = shape ? '' : 'hidden';
@@ -77,10 +119,11 @@ export function plainShapes(node: HTMLElement) {
         const { x, y, width, height } = shape.rect;
         Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
         if (name === 'body') continue;
+        if (name === 'lens' && box.dataset.plain) { box.style.background = 'none'; box.style.setProperty('--plain-part', shape.alpha.toFixed(4)); continue; }
         const [r, g, b, a] = shape.tint ?? [0, 0, 0, 0];
         box.style.background = `rgb(${r * 255} ${g * 255} ${b * 255} / ${(a * shape.alpha).toFixed(4)})`;
       }
     },
-    remove() { for (const box of boxes.values()) box.remove(); delete node.dataset.plainBar; node.style.removeProperty('--least'); },
+    remove() { for (const box of boxes.values()) box.remove(); pane.remove(); delete node.dataset.plainBar; node.style.removeProperty('--least'); },
   };
 }

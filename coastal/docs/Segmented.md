@@ -37,4 +37,4 @@ The switch has the timing of the reference's segmented control, the slower of it
 
 That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. The words seen in the clear glass stretch with it. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
 
-The bar is the secondary material. When that is no glass (`theme`, see the README) the bar and what travels in it are plain shapes: they move and give in the same way, without the lens, and the chosen words take their colour as a whole.
+The bar is the secondary material and what travels in it is the one for controls (`theme`, see the README). Either can be plain: it moves and gives in the same way. On a plain bar the chosen words take their colour as a whole, and a plain one that travels lies under the words.

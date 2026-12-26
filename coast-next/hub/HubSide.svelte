@@ -27,7 +27,7 @@
     blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
   });
   // What everything is made of. Untouched it is the glass the kit comes with.
-  $effect(() => { const { now } = hub.settings; theme.primary = finishOf(now, 'primary'); theme.secondary = finishOf(now, 'secondary'); });
+  $effect(() => { const { now } = hub.settings; theme.primary = finishOf(now, 'primary'); theme.secondary = finishOf(now, 'secondary'); theme.controls = finishOf(now, 'controls'); });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};

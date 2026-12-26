@@ -10,7 +10,7 @@
   import { useMaterialScene, useRunning } from './scene-context';
   import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
-  import { ANY_MATERIAL, CLEAR_SHEET, plainStyle } from './plain';
+  import { ANY_MATERIAL, CLEAR_SHEET, inkStyle, plainStyle } from './plain';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
   type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
@@ -129,8 +129,8 @@
   });
 
   $effect.pre(() => {
-    const node = element, now = plain;
-    if (node) plainStyle(node, now);
+    const node = element, now = plain, ink = options?.ink;
+    if (node) { plainStyle(node, now); inkStyle(node, ink); }
   });
 
   $effect(() => {
@@ -163,6 +163,10 @@
 {/if}
 
 <style>
+  /* Something with an ink of its own, like what deletes, keeps that. */
+  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent); }
+  :global([data-inked][data-inked][data-inked]) { color: var(--ink); }
+
   /* A body that is no glass. It lies under what is inside, not round it: what blurs behind itself hides that from everything in it. */
   :global([data-plain]), :global([data-plain-bar]) { isolation: isolate; }
   :global([data-plain])::before {
@@ -173,6 +177,7 @@
     border-radius: inherit;
     corner-shape: inherit;
     background-color: var(--plain-body);
+    box-shadow: var(--plain-light, none);
     opacity: calc(var(--plain-here, 1) * var(--plain-part, 1));
     pointer-events: none;
   }
@@ -180,6 +185,10 @@
 
   /* A bar that is no glass and what travels in it, see `plainShapes`. */
   :global([data-plain-shape]) { position: absolute; z-index: -1; border-radius: var(--radius-round); pointer-events: none; }
+
+  :global([data-plain-pane]) { position: absolute; inset: 0; pointer-events: none; }
+  /* What comes up over the thumb of a switch or a slider. */
+  :global([data-plain-lift]) { --plain-part: 0; position: absolute; inset: 0; border-radius: var(--radius-round); pointer-events: none; }
 
   [data-lg-piece] { position: relative; display: flex; flex: none; }
 </style>

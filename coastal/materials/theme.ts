@@ -1,47 +1,52 @@
 import { createSubscriber } from 'svelte/reactivity';
-import { plain } from '../tokens/materials';
+import { extras, plain, tinting } from '../tokens/materials';
 import { tints } from '../tokens/tints';
 import { over, parseColour, type Colour } from './readable';
 import { cssRgba } from './liquid-glass/vendor/core/color';
-import { TINTED, tintOf } from './answer.svelte';
 
-/** What one of the two finishes is made of. `plain` is no glass: the page colour let through, with what is behind it blurred. */
+/** What one of the finishes is made of. `plain` is no glass: a colour let through, with what is behind it blurred. */
 export type Finish = {
   kind: 'glass' | 'plain';
-  /** Everything made of it holds a tint, whatever it is made of. */
-  tinted: boolean;
-  /** With what. */
+  /** Its colour, whatever it is made of. */
   tint: Tint;
+  /** For glass: how much of that colour there is in it, in percent. */
+  amount: number;
   /** For `plain`: how far what is behind it is blurred, in px. With none the browser has nothing to blur. */
   blur: number;
-  /** For `plain`: how much of the page colour there is, in percent. */
+  /** For `plain`: how much of that colour there is, in percent. With none only what is behind it is blurred. */
   opacity: number;
+  /** The line of light round its edge, the light that runs in from there, and its shadow, in percent of what the glass has by itself. */
+  border: number;
+  gradient: number;
+  shadow: number;
 };
-export type Slot = 'primary' | 'secondary';
+export type Slot = 'primary' | 'secondary' | 'controls';
 /** One of the colours in tokens/tints.ts. */
 export type Tint = keyof typeof tints;
 
-export const untouched: Finish = { kind: 'glass', tinted: false, tint: 'light', blur: plain.blur.start, opacity: plain.opacity.start };
+export const untouched: Finish = { kind: 'glass', tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
 
-const kept: Record<Slot, Finish> = { primary: untouched, secondary: untouched };
+const kept: Record<Slot, Finish> = { primary: untouched, secondary: untouched, controls: untouched };
 let tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
-const same = (a: Finish, b: Finish) => a.kind === b.kind && a.tinted === b.tinted && a.tint === b.tint && a.blur === b.blur && a.opacity === b.opacity;
+const same = (a: Finish, b: Finish) => (Object.keys(untouched) as (keyof Finish)[]).every((part) => a[part] === b[part]);
 const put = (slot: Slot, next: Finish) => { if (!same(kept[slot], next)) { kept[slot] = { ...next }; tell(); } };
 
 /**
- * What the two finishes are made of, for everything in the kit at once: `primary` is what a piece calls `clear`, `secondary` what it calls `glass`.
- * The app keeps what someone chose, as with `blurs`. Untouched, both are the glass set in tokens/materials.ts.
+ * What everything in the kit is made of, at once: `primary` is what a piece calls `clear`, `secondary` what it calls `glass`, and `controls` what comes up under a hand in a segment, a switch or a slider.
+ * The app keeps what someone chose, as with `blurs`. Untouched, all are the glass set in tokens/materials.ts.
  */
 export const theme = {
   get primary() { watched(); return kept.primary; },
   set primary(next: Finish) { put('primary', next); },
   get secondary() { watched(); return kept.secondary; },
   set secondary(next: Finish) { put('secondary', next); },
+  get controls() { watched(); return kept.controls; },
+  set controls(next: Finish) { put('controls', next); },
 };
 
 /** The colour of a tint, as one the glass and a picture can read. */
-const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? getComputedStyle(document.documentElement).getPropertyValue(colour).trim() : colour; };
+export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? getComputedStyle(document.documentElement).getPropertyValue(colour).trim() : colour; };
 /** A small picture of a tint, for a list to pick one from. */
 export function swatchOf(tint: Tint) {
   if (typeof document === 'undefined') return undefined;
@@ -53,8 +58,8 @@ export function swatchOf(tint: Tint) {
   return picture.toDataURL();
 }
 
-/** The tint a finish holds by itself, in colours of its own, so the glass and the page read the same. */
-export const heldBy = ({ tinted, tint }: Finish) => (tinted && typeof document !== 'undefined' ? tintOf(TINTED, document.documentElement, colourOf(tint)) : undefined);
+/** The tint glass holds by itself, in colours of its own, so the glass and the page read the same. */
+export const heldBy = ({ tint, amount }: Finish) => (amount && typeof document !== 'undefined' ? `color-mix(in srgb, ${colourOf(tint)} ${amount}%, transparent)` : undefined);
 
 /** One tint over another, as one. The glass takes no more than that. `share` is how much of the lower one there is. */
 export function layered(under: string | undefined, upper: string | undefined, share = 1) {

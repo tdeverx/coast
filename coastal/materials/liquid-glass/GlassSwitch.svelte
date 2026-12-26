@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import type { Made } from '../materials';
+  import type { Lifted, Made } from '../materials';
+  import { liftedShapes, plainStyle } from './plain';
   import { createSwitchMachine } from './vendor/motion/switch';
   import { thumbShapes } from './vendor/motion/thumb';
   import { forecast, lookAhead } from './vendor/scene/ios/forecast';
@@ -9,12 +10,12 @@
   import { resized } from '../resized';
 
   type Props = Omit<HTMLButtonAttributes, 'children' | 'value' | 'name' | 'onchange'> &
-    Pick<Made, 'material'|'optics'|'appearance'|'specular'|'plain'> & {
+    Pick<Made, 'material'|'optics'|'appearance'|'specular'> & Pick<Lifted, 'plain'|'lens'> & {
       checked?: boolean; defaultChecked?: boolean; onCheckedChange?: (checked: boolean) => void;
       tint?: string | null; name?: string; value?: string;
     };
 
-  let { checked: controlled, defaultChecked = false, onCheckedChange, material = 'clear', optics, plain, tint, appearance, specular,
+  let { checked: controlled, defaultChecked = false, onCheckedChange, material = 'clear', optics, plain, lens, tint, appearance, specular,
     name, value = 'on', disabled, onclick, onkeydown, onkeyup, onblur, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, style, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultChecked; }
   let local = $state(initial());
@@ -24,6 +25,14 @@
   let fixedNode = $state<HTMLSpanElement>();
   const stage = thumbStage(() => thumb, { width: 37, height: 24 });
   let face: HTMLSpanElement;
+  /** What comes up instead of glass. */
+  let body = $state<HTMLSpanElement>();
+  $effect.pre(() => { if (body) plainStyle(body, plain); });
+  const lift = (size: { width: number; height: number }, shapes: Parameters<typeof fitThumbFace>[2], progress: number) => {
+    if (!body) return;
+    body.style.setProperty('--plain-part', progress.toFixed(4));
+    if (!stage.fixed) fitThumbFace(body, size, shapes);
+  };
   let well: HTMLSpanElement;
   const machine = createSwitchMachine(initial(), { reducedMotion });
   let pointer: number | undefined;
@@ -73,7 +82,8 @@
         root.toggleAttribute('data-lg-on', frame.on);
       }
       const size = stage.fixed ? stage.size : handle.size;
-      const shapes = thumbShapes(size, frame);
+      const shapes = liftedShapes(thumbShapes(size, frame), lens);
+      lift(size, shapes, frame.progress);
       if (stage.fixed && scene) {
         const base = measured.rtl ? handle.size.width - size.width : 0;
         renderer.setShapes(placeThumb(scene, thumb, size, shapes, base, frame.offset,
@@ -165,6 +175,6 @@
   <span data-lg-switch-track="off" aria-hidden="true"></span>
   <span bind:this={well} data-lg-switch-track="on" aria-hidden="true"></span>
   {#if stage.fixed}<span bind:this={fixedNode} data-lg-thumb-stage="" aria-hidden="true"></span>{/if}
-  <span bind:this={thumb} data-lg-switch-thumb="" data-lg-ignore={stage.fixed ? '' : undefined} aria-hidden="true"><span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span></span>
+  <span bind:this={thumb} data-lg-switch-thumb="" data-lg-lifts={plain ? '' : undefined} data-lg-ignore={stage.fixed ? '' : undefined} aria-hidden="true"><span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={plain.blur ? 'blur' : 'opacity'} data-plain-lift></span>{/if}</span>
 </button>
 {#if name}<input type="hidden" {name} {value} disabled={disabled || !checked} />{/if}

@@ -130,17 +130,19 @@ The start and the end of a line are worked out by `Surface` and `tokens/ends.css
 
 One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
 
-### Two materials, and what someone makes them of
+### Three materials, and what someone makes them of
 
-A piece only ever says `clear` or `glass`. Those are the primary and the secondary material, and `theme` says what each is made of, for everything at once: `theme.primary` and `theme.secondary` take a `Finish`; `tint` in it is one of the colours in `tokens/tints.ts`, and `swatchOf` draws a small picture of one for a list. Give it a whole new object, as in `theme.secondary = { ...theme.secondary, kind: 'plain' }`. The app keeps what someone chose, as with `blurs`. Untouched, both are the glass above and nothing differs.
+A piece only ever says `clear` or `glass`. Those are the primary and the secondary material. The third, `controls`, is what comes up under a hand in a `Segmented`, a `Switch` or a `Slider` (`lifted` in `materials/materials.ts`). `theme` says what each is made of, for everything at once: `theme.primary`, `theme.secondary` and `theme.controls` take a `Finish`. Give it a whole new object, as in `theme.secondary = { ...theme.secondary, kind: 'plain' }`. The app keeps what someone chose, as with `blurs`. Untouched, all are the glass above and nothing differs.
 
 | `kind` | What it is | What it costs |
 | --- | --- | --- |
-| `glass` | The liquid glass | A canvas for each piece, drawn again with everything that moves behind it |
-| `plain` | The page colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur | No canvas |
+| `glass` | The liquid glass, with `amount` percent of its colour in it | A canvas for each piece, drawn again with everything that moves behind it |
+| `plain` | Its colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur, at 0% no body | No canvas |
 
-- Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is no glass doesn't bend or catch light, so two of them touch without flowing into one, there is no thread between them, and what travels in a `Segmented` is a tint without a lens.
-- Both sliders start and end at the numbers of `plainFinish` (`plain` in `tokens/materials.ts`). A body that lets a lot through asks for more of the ink (`--least`, worked out by `leastInk` in `materials/readable.ts`), so what is quiet gets less quiet on it. That keeps words readable on anything down to about 65%, or 75% with a light tint. Under that they have all of the ink, and what is behind decides.
+- The colour is `tint`, one of those in `tokens/tints.ts`. `swatchOf` draws a small picture of one for a list.
+- `border`, `gradient` and `shadow` are the line of light round the edge with the thin dark one outside it, the light that runs in from there, and the shadow. Each is in percent of what the glass has by itself, and a plain body has the same ones, drawn by the page (`drawnLight` in `tokens/materials.ts`).
+- Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is plain doesn't bend anything, so two of them touch without flowing into one and there is no thread between them. What is plain and travels in a `Segmented` lies under the words, where glass lies over them.
+- The sliders start and end at the numbers of `plainFinish`, `tinting` and `extras`. Words on a colour take the ink that can be read there, light or dark (`inkFor` in `materials/readable.ts`), and so does what stands on it. A plain body that lets a lot through asks for more of the ink (`--least`), so what is quiet gets less quiet on it. Where neither ink is sure to be read, what is behind decides.
 - The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
 - Inside a list that fades at its ends the browser cannot blur what is behind a piece, so a plain one is only see-through there.
 

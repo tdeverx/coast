@@ -93,10 +93,26 @@ export const blur: OpticalTuning = {
 };
 
 /**
- * What someone can make the two finishes of instead of glass: the page colour let through, with or without the browser's own blur behind it. It needs no renderer.
+ * What someone can make the two finishes of instead of glass: a colour let through, with or without the browser's own blur behind it. It needs no renderer.
  * How far each slider goes and where it starts. `opacity` is in percent, and all of it is someone's own to choose. Under about 65 words over something white can no longer be read, however much of the ink there is, and with a light tint in it that is sooner.
  */
 export const plain = {
   blur: { least: 0, most: 40, start: 16 },
   opacity: { least: 0, most: 100, start: 75 },
+} as const;
+
+/** How much of its colour glass has in it, in percent. It starts without. */
+export const tinting = { least: 0, most: 100, start: 0 } as const;
+
+/**
+ * What a finish has besides what it does to what is behind it, whether it is glass or not: the line of light round its edge, the light that runs in from there, and its shadow.
+ * Each in percent of what the glass above has.
+ */
+export const extras = { least: 0, most: 200, start: 100 } as const;
+/** The same light for a body the page draws. The measures are the renderer's own, from `LIGHTING` and `finish` in its shader: how much of each a finish that says 1 has, and how many px it is. */
+export const drawnLight = {
+  shine: { much: 0.22, wide: 1 },
+  sheen: { much: 0.0825, wide: 6 },
+  outline: { much: 0.34, wide: 0.85 },
+  shadow: { much: 0.06, wide: 24, down: 8 },
 } as const;

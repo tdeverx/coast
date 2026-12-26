@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
-  import type { Made } from '../materials';
+  import type { Lifted, Made } from '../materials';
+  import { liftedShapes, plainStyle } from './plain';
   import { createSliderMachine } from './vendor/motion/slider';
   import { snapValue, valueAt, valueFraction } from './vendor/motion/range';
   import { thumbShapes } from './vendor/motion/thumb';
@@ -11,13 +12,13 @@
   import { resized } from '../resized';
 
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onchange' | 'defaultValue' | 'role'> &
-    Pick<Made, 'material'|'optics'|'appearance'|'specular'|'plain'> & {
+    Pick<Made, 'material'|'optics'|'appearance'|'specular'> & Pick<Lifted, 'plain'|'lens'> & {
       value?: number; defaultValue?: number; onValueChange?: (value: number) => void; onValueCommit?: (value: number) => void;
       min?: number; max?: number; step?: number; weight?: number; ticks?: boolean; disabled?: boolean; name?: string;
       getValueText?: (value: number) => string; tint?: string | null;
     };
   let { value: controlled, defaultValue, onValueChange, onValueCommit, min = 0, max = 100, step = 1,
-    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, plain, tint, appearance, specular,
+    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, plain, lens, tint, appearance, specular,
     'aria-label': label = 'Value', 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, style, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultValue ?? min; }
   let local = $state(initial());
@@ -33,6 +34,14 @@
   let fixedNode = $state<HTMLDivElement>();
   let thumb = $state<HTMLDivElement>();
   let face: HTMLSpanElement;
+  /** What comes up instead of glass. */
+  let body = $state<HTMLSpanElement>();
+  $effect.pre(() => { if (body) plainStyle(body, plain); });
+  const lift = (size: { width: number; height: number }, shapes: Parameters<typeof fitThumbFace>[2], progress: number) => {
+    if (!body) return;
+    body.style.setProperty('--plain-part', progress.toFixed(4));
+    if (!stage.fixed) fitThumbFace(body, size, shapes);
+  };
   const stage = thumbStage(() => thumb, { width: 37, height: 24 });
   let railWidth = 0;
   let direction = 1;
@@ -80,7 +89,8 @@
         if (ahead || opacity !== applied.face) scene.glide(face, { opacity: String(opacity) },
           ahead?.plan(f => ({ opacity: String(1 - f.progress) })));
         applied = { position, face: opacity, pull: frame.pull, fill: targetFill };
-        const shapes = thumbShapes(size, frame, false, 'slider');
+        const shapes = liftedShapes(thumbShapes(size, frame, false, 'slider'), lens);
+        lift(size, shapes, frame.progress);
         renderer.setShapes(placeThumb(scene, thumb, size, shapes, dir === 1 ? 0 : width, travelAt(progress, frame.pull),
           ahead?.plan(f => ({ transform: thumbTransform(size, thumbShapes(size, f, false, 'slider'),
             travelAt(clamp(f.position / width, 0, 1), f.pull)) }))), 'thumb');
@@ -102,7 +112,8 @@
           applied.face = opacity;
           face.style.opacity = String(opacity);
         }
-        const shapes = thumbShapes(handle.size, frame, false, 'slider');
+        const shapes = liftedShapes(thumbShapes(handle.size, frame, false, 'slider'), lens);
+        lift(handle.size, shapes, frame.progress);
         if (opacity > 0 || !handle.element.hasAttribute('data-lg-entered')) fitThumbFace(face, handle.size, shapes);
         renderer.setShapes(shapes, 'thumb');
       }
@@ -226,8 +237,8 @@
       style:--lg-slider-fraction={stage.fixed ? undefined : fraction}
       tabindex={disabled ? -1 : 0} aria-valuemin={min} aria-valuemax={range.max}
       aria-valuenow={shown} aria-valuetext={getValueText?.(shown)} aria-orientation="horizontal" aria-disabled={disabled || undefined}
-      aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} data-lg-slider-thumb="" onkeydown={key}>
-      <span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>
+      aria-label={label} aria-labelledby={labelledBy} aria-describedby={describedBy} data-lg-slider-thumb="" data-lg-lifts={plain ? '' : undefined} onkeydown={key}>
+      <span bind:this={face} data-lg-thumb-face="" data-lg-ignore=""></span>{#if plain}<span bind:this={body} data-plain={plain.blur ? 'blur' : 'opacity'} data-plain-lift></span>{/if}
     </div>
   </div>
   {#if name}<input type="hidden" {name} value={shown} {disabled} />{/if}

@@ -1,9 +1,9 @@
 import { untrack } from 'svelte';
-import { drawn } from './materials';
+import { drawn, lifted } from './materials';
 import { tintOf } from './answer.svelte';
 import { useHighlight } from './highlight';
-import { theme } from './theme';
-import { plainShapes } from './liquid-glass/plain';
+import { colourOf, theme } from './theme';
+import { bodyOf, inkStyle, plainShapes } from './liquid-glass/plain';
 import { moves } from '../tokens/hands';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
@@ -49,7 +49,13 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
 
   /** The bar is glass or it is not, and then what travels in it is not either. */
   const bar = $derived(drawn('glass')), flat = $derived(!!bar.plain);
-  let boxes: ReturnType<typeof plainShapes> | undefined;
+  /** What comes up under a hand, and the colour what is chosen has when it has none of its own. */
+  const up = $derived(lifted()), own = $derived.by(() => { const { kind, tint, amount, opacity } = theme.controls; return tint === 'light' || tint === 'dark' || !(kind === 'glass' ? amount : opacity) ? undefined : colourOf(tint); });
+  let boxes = $state.raw<ReturnType<typeof plainShapes>>();
+  const pane = controlSurface(() => (up.plain ? undefined : boxes?.pane), () => ({ ...up, body: false, radius: 'capsule', steady: true, ...room }), undefined, false, false);
+  $effect.pre(() => { boxes?.lens(up.plain); });
+  $effect.pre(() => { const node = track(), { ink } = bar; if (node) inkStyle(node, ink); });
+  $effect(() => { void [up, own]; untrack(() => glass.wake()); });
   $effect.pre(() => {
     const node = track();
     if (!node || !flat) return;
@@ -75,22 +81,23 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
       const pills = shapes.filter(({ role }) => role === 'pill');
       const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
-      // by hand: held down is three steps
-      const held = blend(own.map(({ tint }) => tint(3)), lead);
       const all = shapes.map((shape) => shape.role === 'pill' ? isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }
-        // Without clear glass what is held is the tint of the chosen one, as deep as anything held down.
-        : shape.role === 'lens' && (flat || theme.primary.kind !== 'glass') ? { ...shape, role: 'pill' as const, tint: held, lift: 0, magnify: 1 } : shape);
-      if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? 'lens' : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));
+        // On a bar of glass what is no glass is a tint in it, under the words.
+        : shape.role === 'lens' && up.plain && !flat ? { ...shape, role: 'pill' as const, tint: solid(up.plain), lift: 0, magnify: 1 } : shape);
+      if (flat && !up.plain) pane.setShapes(all.filter(({ role }) => role === 'lens').map((shape) => ({ ...shape, selectionLens: undefined, selectionInks: undefined })), 'jelly');
+      if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? (up.plain ? 'lens' : undefined) : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));
       else glass.setShapes(all, 'jelly');
       return frame.moving;
     });
 
+  /** A body that is no glass, as the one tint a glass bar takes for it. */
+  const solid = (plain: NonNullable<typeof up.plain>) => resolveColor(bodyOf(plain)!, document.documentElement);
   const middle = (box: Rect) => box.x + box.width / 2;
   /** The ink of each choice while it is chosen, its tint for so many steps, and what it gives the clear glass: nothing without a colour of its own. */
   const tones = (node: HTMLElement) => items.map((_, index) => {
-    const own = colours?.()[index], tint = (steps: number) => resolveColor(tintOf(steps, node, own)!, node);
+    const mine = colours?.()[index], tint = (steps: number) => resolveColor(tintOf(steps, node, mine ?? own)!, node);
     // by hand: the same
-    return { colour: resolveColor(own ?? 'var(--highlight)', node), tint, glass: own ? tint(3) : CLEAR };
+    return { colour: resolveColor(mine ?? 'var(--highlight)', node), tint, glass: mine ? tint(3) : up.lens ? resolveColor(up.lens, node) : CLEAR };
   });
   let inks: { to: number; color: Rgba }[] | undefined, known = '';
   /** Where the ink of one choice ends and that of the next begins: halfway between them. The same list as long as nothing changes. */

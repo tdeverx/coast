@@ -84,7 +84,7 @@ export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
 export { swatchOf, theme, untouched, type Finish, type Slot, type Tint } from './materials/theme';
-export { plain as plainFinish } from './tokens/materials';
+export { extras, plain as plainFinish, tinting } from './tokens/materials';
 export { lasts } from './tokens/hands';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
