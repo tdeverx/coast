@@ -90,7 +90,7 @@
       </div>
     </div>
     <div class="some">
-      {#each pages as { id, icon, label } (id)}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/each}
+      {#each pages as { id, icon, label, menu } (id)}{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}{/each}
       {#if player.volume !== undefined}<div class="volume" {@attach around} {@attach share('--loud', () => loud, 'push')}>
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}

@@ -37,7 +37,7 @@ export type Held = {
   /** Who has the controls, when that is someone else. */
   host?: string;
   /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
-  pages?: { id: string; icon: IconName; label: string; content: Snippet }[];
+  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet }[];
   /** From 0 to 100. Without it there is no volume. */
   volume?: number;
   muted?: boolean;

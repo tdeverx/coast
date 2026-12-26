@@ -3,7 +3,7 @@
   `pill` in the player layer. The chat of the party you are in lives in the same pill, also while nothing has the whole screen.
 -->
 <script lang="ts">
-  import { Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
+  import { Cell, Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
   import type { Playback } from './playback.svelte';
   import Among from './Among.svelte';
@@ -28,16 +28,27 @@
   const engine = $derived(playback.engine), now = $derived(playback.last);
   const volume = $derived(Math.round(engine.volume * 100));
   const loud = (to: number) => { engine.volume = Math.max(0, Math.min(1, to / 100)); if (engine.player.muted) setPlaybackMuted(false); };
+  const quality = $derived(engine.videoQuality), tracks = $derived((quality?.audioTracks.length ?? 0) > 1), sharp = $derived(!!quality || engine.editions.length > 1);
+  // Each has its own button and its own menu. A phone has no room for three, so there one menu leads to them.
+  const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: 'Subtitles, sound and quality', menu: sets }]
+    : [{ id: 'subtitles', icon: 'subtitles' as const, label: 'Subtitles', menu: subtitles }, ...(tracks ? [{ id: 'sound', icon: 'headphones' as const, label: 'Sound', menu: sound }] : []), ...(sharp ? [{ id: 'quality', icon: 'hd' as const, label: 'Quality', menu: sharpness }] : [])]);
   const held = $derived.by((): Held | undefined => {
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, onskip: song || playback.next ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? [] : [{ id: 'set', icon: 'subtitles' as const, label: 'Subtitles, sound and quality', content: sets }, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
+      pages: song ? [] : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
 </script>
 
-{#snippet sets()}<Sets {playback} />{/snippet}
+{#snippet subtitles()}<Sets {playback} of="subtitles" />{/snippet}
+{#snippet sound()}<Sets {playback} of="sound" />{/snippet}
+{#snippet sharpness()}<Sets {playback} of="quality" />{/snippet}
+{#snippet sets()}
+  <Cell icon="subtitles" label="Subtitles" menu={subtitles} />
+  {#if tracks}<Cell icon="headphones" label="Sound" menu={sound} />{/if}
+  {#if sharp}<Cell icon="hd" label="Quality" menu={sharpness} />{/if}
+{/snippet}
 {#snippet list()}<Among {playback} />{/snippet}
 
 {#if part === 'stage'}

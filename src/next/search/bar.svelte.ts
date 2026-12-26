@@ -300,7 +300,7 @@ export class Bar {
     ];
   };
   asTitle = (title: Title): Item => (title.kind === 'collection'
-    ? { id: title.id, name: title.name, note: about(title), icon: 'orbit', kind: 'collection', fit: 'row', title, to: title.href }
+    ? { id: title.id, name: title.name, note: about(title), icon: 'collection', kind: 'collection', fit: 'row', title, to: title.href }
     : { id: title.id, name: title.name, note: noteOf(title), icon: iconOf[title.medium], kind: 'title', fit: 'row', title, next: () => this.actions(title) });
   asOutside = (title: Title): Item => {
     const base = { id: title.id, name: title.name, note: about(title), icon: 'external', kind: 'outside', fit: 'row', title } as const;
