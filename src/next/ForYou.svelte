@@ -1,5 +1,6 @@
 <!-- For You: what stands on top, what you are in the middle of, and what is worth finding out about. Every piece is from the kit, and every title from Coast. -->
 <script lang="ts">
+  import { picturesOf } from './pictures';
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -95,7 +96,7 @@
         <Section title="Collections">
           {#each sets as item (item.id)}
             {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: item.backdrop ?? item.poster ?? undefined, facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
+            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: picturesOf(item, true), facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
               {#snippet actions()}<Button material="clear" icon="collection" label="See all" {href} />{/snippet}
             </Hero>
           {/each}

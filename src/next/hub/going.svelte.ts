@@ -3,6 +3,7 @@ import type { Face, NoteAction, NoteContent } from 'coastal';
 import type { MediaView } from '#lib/ui/types.js';
 import { api } from '#lib/ui/client.js';
 import { beginPlaybackGesture } from '#lib/playback/client.svelte.js';
+import { plays } from '../plays.svelte';
 import { joinSynced, leaveSynced, startSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
 import type { RoomState } from '#lib/playback/synced/model.js';
 import { told } from '../notes/told';
@@ -84,6 +85,7 @@ export class Going {
   #join = async (room: Room) => {
     // Pressed by hand, so the film may start with its sound.
     beginPlaybackGesture('video');
+    plays.with?.soon?.();
     try { await joinSynced(await api<RoomState>(`synced/${room.id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
     void this.read();
   };
@@ -98,6 +100,7 @@ export class Going {
   /** Straight into what an Open friend watches. Coast makes a party of it, and their film goes on. */
   along = async (friendId: string) => {
     beginPlaybackGesture('video');
+    plays.with?.soon?.();
     try {
       const { id } = await api<{ id: string }>('synced/open', { friendId });
       await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET'));

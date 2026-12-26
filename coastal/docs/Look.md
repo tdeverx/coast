@@ -15,6 +15,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `inside` | `boolean` | `false` | Its name stands in the foot of the picture, over any glass. The line under it comes up when it is pointed at. |
 | `name` | `string` |  |  |
 | `line` | `string` |  |  |
+| `under` | `Snippet` |  | What lies on the picture under the glass, like the blur and the dark that words stand on. It comes over the shade of stepping back, so a blur in it reads that shade and does not get it a second time. |
 | `children` | `Snippet` | required | The picture: a `Media`. |
 
 <!-- /options -->

@@ -9,6 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Look from '../elements/Look.svelte';
+  import { firstOf, missed } from '../elements/missing';
   import Options from '../elements/Options.svelte';
   import Text from '../elements/Text.svelte';
   import Title from '../elements/Title.svelte';
@@ -85,9 +86,13 @@
   let turn = $state.raw<ReturnType<typeof takeTurn>>();
   const here = $derived(insight && front && !covered && !side.near && (!still || asked));
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
-  const art = $derived(!title?.sky && title?.art && !broken.includes(title.art) ? title.art : undefined);
+  const artsOf = (one?: Featured) => (typeof one?.art === 'string' ? [one.art] : one?.art ?? []);
+  /** The first of its pictures that is not known to be missing. `broken` is read so that one that fails here moves it on. */
+  const art = $derived.by(() => { void broken.length; const all = title?.sky ? [] : artsOf(title); return all[firstOf(all)]; });
+  /** The title with the one picture that is shown of it. */
+  const pictured = $derived(title && { ...title, art });
   const trailer = $derived(top && title && !failed.includes(title.id) ? title.trailer : undefined);
-  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => one.art || one.sky));
+  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
   const aside = $derived(titles.length > 1 || any || (!card && titles.some((one) => one.note)));
 
@@ -122,7 +127,7 @@
     if ((menu() || !!dialogs?.top)) { later = by; return; }
     const mine = ++leaving, to = (shown + by + titles.length) % titles.length, next = titles[to];
     // The next one only comes when its pictures can be drawn at once.
-    await Promise.all([next.art, next.logo].filter((src) => src !== undefined).map((src) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); }));
+    await Promise.all([artsOf(next)[firstOf(artsOf(next))], next.logo].filter((src) => src !== undefined).map((src) => { const image = new Image(); image.src = src; return image.decode().catch(() => {}); }));
     if (mine !== leaving) return;
     if ((menu() || !!dialogs?.top)) later = by; else shown = to;
   }
@@ -176,19 +181,7 @@
   const focus = (at?: string): Attachment<HTMLImageElement> => (node) => { if (at) node.style.objectPosition = at; };
 </script>
 
-{#snippet scene()}
-  <div class="scene" data-corner={card ? '' : undefined} data-body={card ? '' : undefined} data-lg-rides={card ? '' : undefined}>
-  <!-- Under the blur and the dark, all of it only to look at. -->
-  <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? title : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img src={one.art} alt="" draggable="false" onerror={() => (broken = [...broken, one.art!])} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
-    {#each loaded as one (one.id)}
-      {@const mine = one.id === title.id}
-      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
-        onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
-        onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
-    {/each}
-  </div>
+{#snippet veil()}
   {#if made}
   <!-- The blur and the dark the words stand on, as in Everyday Coast's hero. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. -->
   <div class="veil">
@@ -206,12 +199,28 @@
     </Plane>
   </div>
   {/if}
+{/snippet}
+
+{#snippet scene()}
+  <div class="scene" data-corner={card ? '' : undefined} data-body={card ? '' : undefined} data-lg-rides={card ? '' : undefined}>
+  <!-- Under the blur and the dark, all of it only to look at. -->
+  <div class="world" aria-hidden="true">
+    <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img src={one.art} alt="" draggable="false" loading={top ? undefined : 'lazy'} decoding="async" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
+    {#each loaded as one (one.id)}
+      {@const mine = one.id === title.id}
+      <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
+        onplay={() => { visible.add(one.id); if (mine) turn?.playing(); }} onend={() => { if (mine) turn?.ended(); }} onfail={() => { failed = [...failed, one.id]; drop(one.id); }}
+        onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
+    {/each}
+  </div>
+  {#if !card}{@render veil()}{/if}
   </div>
 {/snippet}
 
 {#snippet body()}
 <header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
-  {#if card}<Look shape="wide" near={used} held={answer.steps > 2} aside={back}>{@render scene()}</Look>{:else}{@render scene()}{/if}
+  {#if card}<Look shape="wide" near={used} held={answer.steps > 2} aside={back} under={veil}>{@render scene()}</Look>{:else}{@render scene()}{/if}
   <Plane>
   {#if pressed}<button class="open" type="button" data-corner={card ? '' : undefined} data-lg-whole data-tint={card ? '' : undefined} data-answer={card ? undefined : Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">

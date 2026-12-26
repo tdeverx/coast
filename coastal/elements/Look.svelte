@@ -10,7 +10,7 @@
   import Icon from './Icon.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { shape = 'poster', small = false, near = false, held = false, picked, aside = false, inside = false, name, line, children }: {
+  let { shape = 'poster', small = false, near = false, held = false, picked, aside = false, inside = false, name, line, under, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
@@ -25,6 +25,8 @@
     inside?: boolean;
     name?: string;
     line?: string;
+    /** What lies on the picture under the glass, like the blur and the dark that words stand on. It comes over the shade of stepping back, so a blur in it reads that shade and does not get it a second time. */
+    under?: Snippet;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
@@ -44,6 +46,7 @@
     {@render children()}
     <span class="over dim" data-corner={corner}></span>
     {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
+    {#if under}<span class="over" data-corner={corner}>{@render under()}</span>{/if}
   </span>
   {#if made}
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>

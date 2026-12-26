@@ -69,7 +69,7 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
 const kinds: Record<string, string> = { movie: 'Film', show: 'Series', collection: 'Collection' };
 /** What the hero shows of it. Only what there is. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
-  id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,
+  id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true), story: item.overview ?? undefined,
   facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
   ...more,
 });

@@ -75,6 +75,8 @@ export class Playback {
     $effect.pre(() => { if (this.whole) this.there = true; });
     // Nothing plays any more: the whole screen is given back.
     $effect(() => { if (!this.engine.active) this.whole = false; });
+    // What was asked for elsewhere and starts by itself, like a seat in a party, is seen like anything someone started.
+    $effect(() => { if (this.engine.active && this.#due) { this.#due = false; untrack(this.#seen); } });
   }
 
   /** Who has the controls, when that is someone else. */
@@ -163,6 +165,9 @@ export class Playback {
   media = async (id: string, how: How = {}) => { try { await this.#film(id, how); } catch (cause) { told.failed('Playing', cause); } };
   /** Someone asked for it. What has a picture gets the whole screen, what is only heard starts small. */
   #film = async (id: string, how: Parameters<typeof playMedia>[1]) => { await playMedia(id, how); this.#seen(); };
+  #due = false;
+  /** Something is about to start that was asked for elsewhere. With a picture it gets the whole screen once it is there. */
+  soon = () => { this.#due = true; };
   #seen = () => { if (this.engine.active && !this.engine.audioMode && !this.whole) { this.fresh = true; this.whole = true; } };
   /** A collection or a list, from where you are in it. */
   sequence = async (source: SequenceSource, from?: string) => {
