@@ -2,6 +2,7 @@
 import { untrack } from 'svelte';
 import { useMaterialScene } from './scene-context';
 import { provideSurface, rectWithin, useFallbackAppearance, useMaterialGroup } from './surface-context';
+import type { Made } from '../materials';
 import type { DragPadHandlers, GlassScene, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 import { sameSurfaceOptions } from './surface-options';
 import { sameShapes } from './vendor/motion/shape';
@@ -67,9 +68,23 @@ export function glideStyle(scene: GlassScene | undefined, node: HTMLElement, sty
   else if (style) writeInline(node, style);
 }
 
+/** What `draw` is given when there is no glass: the size of the thing, and nobody to draw its shapes. */
+function standIn(element: HTMLElement): GlassSurfaceHandle {
+  let size = { width: 0, height: 0 };
+  return {
+    id: 0, element, smoothing: 1, tone: 'dark',
+    get size() {
+      const width = element.offsetWidth, height = element.offsetHeight;
+      return width === size.width && height === size.height ? size : (size = { width, height });
+    },
+    radii: [0, 0, 0, 0], onTone: () => () => {}, setShapes() {}, update() {}, remove() {},
+  };
+}
+
 export function controlSurface(
   node: () => HTMLElement | undefined,
-  options: () => SurfaceOptions,
+  /** With `plain` the renderer never hears of it: it moves the same, and `draw` gets something with its size in place of glass. */
+  options: () => Made,
   draw?: (now: number, dt: number, handle?: GlassSurfaceHandle) => boolean,
   movesLayout: boolean | (() => boolean) = false,
   joinGroup = true,
@@ -106,8 +121,8 @@ export function controlSurface(
   $effect.pre(() => {
     const element = node();
     const appearance = fallback?.();
-    const { body, appearance: own } = options();
-    if (!appearance || !element || body === false) return;
+    const { body, appearance: own, plain } = options();
+    if (plain || !appearance || !element || body === false) return;
     element.setAttribute('data-lg-fallback', '');
     element.setAttribute('data-lg-appearance', own ?? appearance);
     return () => {
@@ -115,13 +130,14 @@ export function controlSurface(
       if (!element.hasAttribute('data-lg-surface')) element.removeAttribute('data-lg-appearance');
     };
   });
+  const flat = $derived(!!options().plain);
   $effect(() => {
     const element = node();
     const scene = read?.();
     if (!element) return;
     injectStyles(element.ownerDocument);
     const initial = untrack(options);
-    const own = scene ? (joinGroup && group ? group : scene).addSurface(element, initial) : undefined;
+    const own = scene ? flat ? standIn(element) : (joinGroup && group && !group.plain ? group : scene).addSurface(element, initial) : undefined;
     active = own;
     lastShapes = new Map();
     prepared = own ? { handle: own, options: initial } : undefined;

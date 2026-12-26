@@ -828,6 +828,11 @@ export class Renderer {
       gpu.meter.cancelWaiting(id);
     }
     plans.sort((a, b) => a.surface.rank - b.surface.rank || a.surface.id - b.surface.id);
+    // Coast: what the page draws itself is only needed where glass above it, or what that glass sees, reads it.
+    for (let index = plans.length - 1; index >= 0; index -= 1) {
+      const { surface, ink } = plans[index]!;
+      if (surface.unshown && !plans.some((above, at) => at > index && above.surface.rank > surface.rank && intersects(ink, above.paint))) plans.splice(index, 1);
+    }
     for (const plan of plans) {
       const { material, shapes } = plan.facts;
       hash.begin();
@@ -1053,6 +1058,8 @@ export class Renderer {
     const dirty = plans.filter((plan) => {
       const slot = this.slots.get(plan.surface.id);
       if (!slot) return false;
+      // Coast: the page draws this one itself, see `unshown` in protocol.ts.
+      if (plan.surface.unshown) return false;
       // Off screen but reading what is on it: it still shapes the plan, but has nothing to show.
       if (isEmpty(plan.footprint)) {
         forget(slot);
@@ -1117,7 +1124,7 @@ export class Renderer {
     // Surfaces that keep what they show, but whose backdrop is still to be measured: it is about
     // to be painted over, so it is painted where they are now and measured with the rest.
     const unmeasured = plans.filter((plan) => {
-      if (plan.surface.meterBackdrop === false) {
+      if (plan.surface.meterBackdrop === false || plan.surface.unshown) {
         gpu.meter.cancelWaiting(plan.surface.id);
         return false;
       }
@@ -2381,7 +2388,7 @@ function planSurface(
 ): Plan {
   const scale = surfaceScale(surface);
   // Coast: a blur that bends and mirrors nothing reads where it is, not 60 px around it.
-  const flat = isFlat(facts.material.material) && facts.shapes.set.lensEnd === 1 && facts.shapes.set.shapes.length === 1;
+  const flat = (isFlat(facts.material.material) || !!surface.unshown) && facts.shapes.set.lensEnd === 1 && facts.shapes.set.shapes.length === 1;
   const reads = toScreen(surface, scale, flat ? facts.shapes.inside : facts.shapes.read);
   const read = intersect(reads, view);
   const { sigma, gamma, frostReach } = facts.material;
@@ -3035,6 +3042,7 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.hairline);
   h.json(material.hairlineCap);
   h.numbers(material.tint);
+  h.flag(!!material.tintFlat);
   h.json(material.dim);
   hashShadow(h, material.shadow);
   h.optional(material.lightAngle);
