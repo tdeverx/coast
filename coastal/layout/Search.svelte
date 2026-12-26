@@ -7,12 +7,14 @@
 -->
 <script lang="ts" generics="T extends object">
   import type { Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Icon from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Group from '../materials/Group.svelte';
+  import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
   let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
@@ -26,7 +28,7 @@
     query: string;
     /** Stands in the empty line, also at rest. */
     hint: string;
-    /** What was picked on the way, each a step back. */
+    /** What was picked on the way, each a step back. A phone only has room for the last one. */
     path?: { id: string; name: string }[];
     /** What it found, below it. Handed on to what draws it, also while it leaves. Without it there is only the line to type in. */
     list?: T;
@@ -61,6 +63,11 @@
   let lead = $state(0);
   /** How wide the words in it are at rest. */
   let hug = $state<number>();
+  /** by hand: as many of them as there is room for */
+  const most = $derived(screen.phone ? 1 : 3);
+  /** How wide what was picked on the way is. The line gets that much wider, so there is as much room to type as before. */
+  let taken = $state(0);
+  const measure: Attachment<HTMLElement> = (node) => resized(() => { taken = node.offsetWidth; }, node);
   /** What was found is only there from then until it has flowed back in. On the way back it gets lower too, so a long list goes up into the field and not to its own middle. */
   let out = $state(false);
   $effect.pre(() => { if (shows) out = true; });
@@ -77,9 +84,9 @@
 <Group><div class="row">
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
-    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (room === undefined ? undefined : room - lead), 'push')} {@attach follow('--hug', () => hug, 'push')}>
+    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (room === undefined ? undefined : room - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
-        <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
+        <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
           <span class="size" aria-hidden="true" bind:offsetWidth={hug}><Text lines={1}>{said || hint}</Text></span>
           <div class="hint" class:over={query || path.length || tiny} role="status"><Swap id={said || hint} what={said || hint}>{#snippet children(text)}<Text lines={1}>{text}</Text>{/snippet}</Swap></div>
@@ -113,8 +120,8 @@
   .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
   /* At rest one control high. Open as high and as round as the line of a `Chat`, and what is in it goes in as far. Small it is one control, round, with its icon in the middle. */
   .in {
-    --line: 1; --open: 0; --hug: 0px; --given: calc(100vw - 2 * var(--space-edge));
-    --wide: min(calc(var(--size-panel) + 2 * var(--space-section)), var(--given));
+    --line: 1; --open: 0; --hug: 0px; --more: 0px; --given: calc(100vw - 2 * var(--space-edge));
+    --wide: min(calc(var(--size-panel) + 2 * var(--space-section) + max(0px, var(--more) - var(--space-gap))), var(--given));
     --round: calc(var(--size-control) - 2 * var(--space-nest)); --most: calc(var(--wide) - 2 * var(--space-nest));
     --rest: calc(var(--round) + var(--line) * (min(var(--most), var(--hug) + 2 * var(--space-nest)) - var(--round)));
     position: relative; width: calc(var(--rest) + var(--open) * (var(--most) - var(--rest))); height: calc(var(--size-control) - (1 - var(--open)) * 2 * var(--space-nest));
@@ -129,9 +136,10 @@
   .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
   .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   input { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
-  .steps { display: flex; align-items: center; gap: var(--space-nest); }
+  /* However long a name is, there is room left to type. */
+  .steps { max-width: calc(var(--given) - 2 * var(--space-nest) - var(--size-control) - var(--width-least)); display: flex; align-items: center; gap: var(--space-nest); }
   .steps:not(:empty) { padding-right: var(--space-gap); }
-  .step { flex: none; --outer-height: var(--size-control); }
+  .step { flex: 0 1 auto; min-width: 0; --outer-height: var(--size-control); }
   /* As far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
   .found { position: absolute; top: calc(100% + var(--off)); inset-inline: 0; }
   .found > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }
