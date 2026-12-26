@@ -27,7 +27,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
 
-## In use, not approved
+## Not approved yet
 
 What an app already uses, but Taylor has not approved for the system. It may still change or go, so nothing new is built on it, and an entry leaves this list only with Taylor's yes.
 
