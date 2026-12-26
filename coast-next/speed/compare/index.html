@@ -19,7 +19,9 @@ button{margin:0 0 24px;min-height:44px;padding:0 20px;border:0;border-radius:22p
 {
   const versions = /*versions*/['As it was', 'Now'];
   const get = (id) => document.getElementById(id);
-  let turns = null; try { turns = JSON.parse(localStorage.getItem('coast-glass-turns')); } catch { /* none yet */ }
+  // By folder, so two tests on one address keep their results apart.
+  const kept = `coast-glass-turns ${new URL('.', location.href).pathname}`;
+  let turns = null; try { turns = JSON.parse(localStorage.getItem(kept)); } catch { /* none yet */ }
   const lines = [['Frames a second, still', 'still', 'fps', ''], ['Page time for each picture, still', 'still', 'each', ' ms'], ['Page busy, still', 'still', 'busy', '%'],
     ['Frames a second, scrolling', 'scroll', 'fps', ''], ['Page time for each picture, scrolling', 'scroll', 'each', ' ms'], ['Page busy, scrolling', 'scroll', 'busy', '%'], ['A frame until it is painted, scrolling', 'scroll', 'whole', ' ms'],
     ['One frame in twenty takes longer than, scrolling', 'scroll', 'slow', ' ms'], ['Longest pause, scrolling', 'scroll', 'longest', ' ms'], ['Longest pause as a scroll starts', 'first', 'longest', ' ms'], ['Trailer playing, still', 'still', 'film', '%'], ['Trailer playing, scrolling', 'scroll', 'film', '%']];
@@ -38,7 +40,7 @@ button{margin:0 0 24px;min-height:44px;padding:0 20px;border:0;border-radius:22p
   get('how').append(` That takes about ${Math.ceil(versions.length * 3 * 20 / 60)} minutes.`);
   get('start').onclick = () => {
     const there = versions.map((_, version) => version), left = [...there, ...there.toReversed(), ...there];
-    localStorage.setItem('coast-glass-turns', JSON.stringify({ left, places: versions.map((_, version) => `v${version}/index.html`), all: left.length, runs: [] }));
+    localStorage.setItem(kept, JSON.stringify({ left, places: versions.map((_, version) => `v${version}/index.html`), all: left.length, runs: [] }));
     location.href = `v${left[0]}/index.html`;
   };
   get('copy').onclick = async ({ currentTarget }) => {

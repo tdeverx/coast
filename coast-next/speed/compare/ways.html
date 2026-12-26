@@ -19,7 +19,9 @@ button{margin:0 0 16px;min-height:44px;padding:0 20px;border:0;border-radius:22p
   const firefox = /\bGecko\/\d/.test(navigator.userAgent), get = (id) => document.getElementById(id);
   const ways = [['now', 'As it is now'], ...(firefox ? [] : [['bitmap', 'Handed over the old way']]), ['simple', 'A plain CSS blur'], ['noblur', 'No blur, only the dark'], ['flat', 'Glass never on glass'], ['nofrost', 'No frost but the blur'], ['noread', 'No reading of the backdrop'], ['nocopy', 'Drawn, not put on the page'],
     ['nodraw', 'Not drawn'], ['half', 'Half as sharp'], ['off', 'No glass at all']];
-  let turns = null; try { turns = JSON.parse(localStorage.getItem('coast-glass-turns')); } catch { /* none yet */ }
+  // By folder, so two tests on one address keep their results apart.
+  const kept = `coast-glass-turns ${new URL('.', location.href).pathname}`;
+  let turns = null; try { turns = JSON.parse(localStorage.getItem(kept)); } catch { /* none yet */ }
   if (turns && !turns.idle) turns = null;
   const columns = [['Frames, still', 'still', 'fps', ''], ['Busy, still', 'still', 'busy', '%'], ['Until painted, still', 'still', 'whole', ' ms'], ['Frames, scrolling', 'scroll', 'fps', ''], ['Busy, scrolling', 'scroll', 'busy', '%'], ['Until painted, scrolling', 'scroll', 'whole', ' ms'], ['1 in 20 over', 'scroll', 'slow', ' ms'], ['Longest', 'scroll', 'longest', ' ms']];
   if (turns?.runs.length) {
@@ -36,7 +38,7 @@ button{margin:0 0 16px;min-height:44px;padding:0 20px;border:0;border-radius:22p
     const start = await new Promise(requestAnimationFrame); let last = start, count = 0;
     while (last - start < 1000) { last = await new Promise(requestAnimationFrame); count += 1; }
     const there = ways.map((_, way) => way), left = [...there, ...there.toReversed()], places = ways.map(([way]) => `page/index.html?way=${way}`);
-    localStorage.setItem('coast-glass-turns', JSON.stringify({ left, places, all: left.length, runs: [], short: 0.6, idle: Math.round(count / (last - start) * 1000) }));
+    localStorage.setItem(kept, JSON.stringify({ left, places, all: left.length, runs: [], short: 0.6, idle: Math.round(count / (last - start) * 1000) }));
     location.href = places[left[0]];
   };
 }

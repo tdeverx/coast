@@ -31,10 +31,12 @@ const box = document.createElement('div');
 box.setAttribute('data-lg-ignore', '');
 box.style.cssText = 'position:fixed;left:50%;bottom:20px;translate:-50% 0;z-index:2147483647;background:#000;color:#fff;font:600 15px/1.4 system-ui;padding:12px 18px;border-radius:14px;border:1px solid #444;text-align:center';
 const say = (text: string) => { box.textContent = text; };
+/** The page with the results is one folder up, and keeps them under that folder's name. */
+const kept = `coast-glass-turns ${new URL('..', location.href).pathname}`;
 /** `places`: the address of each version. `short`: how much of the usual time each part gets, for many versions. */
 interface Turns { left: number[]; places: string[]; all: number; runs: unknown[]; short?: number }
 addEventListener('load', async () => {
-  const turns = JSON.parse(localStorage.getItem('coast-glass-turns') ?? 'null') as Turns | null;
+  const turns = JSON.parse(localStorage.getItem(kept) ?? 'null') as Turns | null;
   const turn = turns ? `${turns.all - turns.left.length + 1} of ${turns.all}. ` : '';
   const part = turns?.short ?? 1;
   document.body.append(box);
@@ -50,6 +52,6 @@ addEventListener('load', async () => {
   (globalThis as any).done = run;
   if (!turns) return say(`${still.fps} frames a second standing still, ${scroll.fps} scrolling.`);
   turns.runs.push(run); turns.left.shift();
-  localStorage.setItem('coast-glass-turns', JSON.stringify(turns));
+  localStorage.setItem(kept, JSON.stringify(turns));
   location.replace(turns.left.length ? `../${turns.places[turns.left[0]!]}` : '../index.html');
 });
