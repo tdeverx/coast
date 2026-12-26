@@ -3,7 +3,7 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
@@ -16,6 +16,7 @@
   import { places as cards } from './card/places.svelte';
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
+  import { onDevice } from './settings/themes.svelte';
   import { built } from './settings/yours/tabs';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
@@ -63,9 +64,13 @@
 
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), restricted = $derived(user?.access?.libraryOnly === true);
+  // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
+  const themes = onDevice();
+  Object.assign(theme, themes.theme);
+  $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined, themes);
   $effect(() => hub.take(user?.settings));
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });

@@ -11,7 +11,7 @@
   "files": {
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f379597d61015b146379eef813817ae17b5714dfcea729acc889f51982e8a2a6",
-      "current": "12892670c99d15afd61d473117c8d1186208e467feb7c277a1cf8bbb5408f153"
+      "current": "46fdbd5317d34061e77b1784a7719d66f2f5d5fb4b44f87db5e5d58a1f10669a"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",

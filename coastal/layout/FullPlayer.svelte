@@ -9,7 +9,8 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { hops, type Playing } from '../elements/playing';
-  import Text from '../elements/Text.svelte';
+  import Words from '../elements/Words.svelte';
+  import type { Wording } from '../elements/words';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
@@ -22,7 +23,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, size = 'normal', volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -44,8 +45,8 @@
     host?: string;
     /** What is being said right now, for subtitles that are not in the picture. */
     words?: string;
-    /** How large that is. */
-    size?: 'small' | 'normal' | 'large';
+    /** What those look like, as someone set it. See `Words`. */
+    look?: Partial<Wording>;
     /** From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. */
     volume?: number;
     muted?: boolean;
@@ -68,7 +69,6 @@
   } = $props();
   const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
-  const sizes = { small: 'title', normal: 'long', large: 'hero' } as const;
 
   // It is made where the small one is, and only then grows.
   let up = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
@@ -173,7 +173,7 @@
   <Edge at="bottom" by="focus" shade shown={there && song} stands={high} />
   <Plane>
     {#each [false, true] as top (top)}
-      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Text as="p" role={sizes[size]}>{words}</Text>{/if}</div>
+      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>

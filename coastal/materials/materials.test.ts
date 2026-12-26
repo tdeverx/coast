@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { blur, curve } from '../tokens/materials';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { blurs, drawn, fade, runsOutBlurred } from './materials';
+import { blurs, drawn, fade, runsOutBlurred, seen } from './materials';
+import { theme, untouched } from './theme';
 import { adaptMaterial } from './liquid-glass/vendor/core/adapt';
 import { resolveMaterial, tuneMaterial } from './liquid-glass/vendor/core/material';
 
@@ -41,4 +42,13 @@ test('what scrolls away runs out in a blur only while there is one', () => {
     blurs.none = false; blurs.progressive = false;
     expect(runsOutBlurred()).toBe(false);
   } finally { blurs.away = false; blurs.none = false; blurs.progressive = true; }
+});
+
+test('the glass above a plain body is told all of what the page draws', () => {
+  theme.secondary = { ...untouched, kind: 'plain', blur: 40, border: 100, gradient: 200, shadow: 50 };
+  const { plain: made } = drawn('glass'), { optics, unshown } = seen(made!, [0, 0, 0, 0.5], () => 0.4), whole = tuneMaterial(resolveMaterial({ kind: 'clear', appearance: 'dark', width: 400, height: 400, tint: null }), optics);
+  expect(unshown!()).toBe(0.4);
+  expect(whole).toMatchObject({ frost: 40, pull: 0, tint: [0, 0, 0, 0.5], tintFlat: true });
+  for (const [there, here] of [[whole.shine, made!.light.shine], [whole.sheen, made!.light.sheen], [whole.hairline, made!.light.outline], [whole.shadow!.color[3], made!.light.shadow]]) expect(there).toBeCloseTo(here!, 5);
+  theme.secondary = untouched;
 });

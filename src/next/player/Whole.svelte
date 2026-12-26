@@ -5,6 +5,7 @@
 <script lang="ts">
   import { Cell, Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
+  import { subtitleSizes } from '#lib/playback/subtitle-fit.js';
   import type { Playback } from './playback.svelte';
   import Contents from '../reading/Contents.svelte';
   import Find from '../reading/Find.svelte';
@@ -74,7 +75,7 @@
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} size={playback.size} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} look={{ size: subtitleSizes[playback.size] }} {hands}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
       onback={now.kind === 'song' ? playback.back : undefined} onskip={now.kind === 'song' || playback.next ? playback.skip : undefined} bind:controls={playback.controls} bind:stands={playback.stands} />

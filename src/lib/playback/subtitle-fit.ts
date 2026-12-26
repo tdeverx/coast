@@ -1,7 +1,8 @@
 // How large subtitles are and how much earlier or later they come. The size is kept on the device, as what reads well on a phone is
 // not what reads well across a room. The timing belongs to one file of subtitles for one film, so it is kept for that.
-export const subtitleSizes = ['small', 'normal', 'large'] as const;
-export type SubtitleSize = typeof subtitleSizes[number];
+/** In percent of what they are by themselves. */
+export const subtitleSizes = { small: 75, normal: 100, large: 150 } as const;
+export type SubtitleSize = keyof typeof subtitleSizes;
 /** One press, and as far as it goes either way, in seconds. */
 export const timing = { step: 0.25, most: 30 };
 const SIZE = 'coast:subtitle-size', TIMES = 'coast:subtitle-times';
@@ -9,7 +10,7 @@ const SIZE = 'coast:subtitle-size', TIMES = 'coast:subtitle-times';
 const MANY = 50;
 
 export function keptSubtitleSize(): SubtitleSize {
-  try { const kept = localStorage.getItem(SIZE) as SubtitleSize; return subtitleSizes.includes(kept) ? kept : 'normal'; } catch { return 'normal'; }
+  try { const kept = localStorage.getItem(SIZE) ?? ''; return Object.hasOwn(subtitleSizes, kept) ? kept as SubtitleSize : 'normal'; } catch { return 'normal'; }
 }
 export function keepSubtitleSize(size: SubtitleSize) { try { localStorage.setItem(SIZE, size); } catch { /* It holds until the page is left. */ } }
 

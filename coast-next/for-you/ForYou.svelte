@@ -31,6 +31,7 @@
   import Poster from '../title/Poster.svelte';
   import type { Kind as Carded } from '../card/badges';
   import Making from '../card/Making.svelte';
+  import { wordingOf } from '../materials/said';
   import Titled from '../card/Title.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
@@ -38,7 +39,9 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  let { panel, at }: {
+  let { panel, at, playing = false }: {
+    /** Opens with a song that plays. */
+    playing?: boolean;
     /** Opens the settings there, `you` or `server` first. */
     at?: string[];
     /** Takes the place of the review panel. */
@@ -82,6 +85,7 @@
   // Something to look at or listen to plays in the player, whether the search or the panel started it.
   const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; }, get whole() { return on.stage; }, set whole(whole) { on.stage = whole; } });
   $effect(() => { const item = search.playing; if (item) untrack(() => begin(playback, item)); });
+  $effect(() => { if (playing) untrack(() => { const song = all.find(({ medium }) => medium === 'listen'); if (song) begin(playback, song); }); });
   // On top, what is worth finding out about. What you are in the middle of is further down.
   const seen = new Map<string, number>();
   const place = (id: string, seconds: number) => void seen.set(id, seconds);
@@ -168,7 +172,7 @@
   </Page>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
+{#snippet stage()}<Whole {playback} look={wordingOf(hub.settings.now)} covered={on.hub} quiet={writes} under={said ? stands : 0} {hands} bind:volume={search.set.volume} bind:controls bind:stands={rises} />{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={on.bar && !hub.over && !over && !on.stage} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>

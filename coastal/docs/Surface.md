@@ -81,3 +81,5 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 `blurs.none` goes all the way: no blur is drawn at all, and the glass has nothing to do for it. Where a blur would have been there is only the dark, from nothing to `--fill-shade` on the same curve. An `Edge` with `shade` already has that dark, so it keeps just that; a `Hero` gets it over the dark of its own. What scrolls away fades. It is off by itself, and also beats `blurs.progressive`.
 
 A large piece over a picture, like the sheet on a card, takes four more: `much` lets it come and go, `frosts` takes clear glass to `glass`, `gives` makes it stronger while it is held down, and `lit` keeps a bright picture bright. Hand the first three what `share` hears, so the glass moves with the rest.
+
+`clear` and `glass` are the primary and the secondary material. Someone may have made either plain, given it a colour, or changed its edge, light and shadow (`theme`, see the README). A piece never asks which: what is only for glass here, like following the hand, works the same.

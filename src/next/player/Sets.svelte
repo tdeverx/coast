@@ -1,7 +1,7 @@
 <!-- What a film can be set to, as the lines of a menu: its subtitles, its sound, or how sharp it is and which version. Each has its own button in the pill. What few people need stands under Advanced. -->
 <script lang="ts">
   import { Button, Cell, Divider, type IconName } from 'coastal';
-  import { subtitleSizes, timing } from '#lib/playback/subtitle-fit.js';
+  import { timing, type SubtitleSize } from '#lib/playback/subtitle-fit.js';
   import type { PlaybackQuality } from '#lib/playback/quality.js';
   import Tongues from '../card/asks/Tongues.svelte';
   import type { Playback } from './playback.svelte';
@@ -9,7 +9,7 @@
   let { playback, of }: { playback: Playback; of: 'subtitles' | 'sound' | 'quality' } = $props();
   const engine = $derived(playback.engine), quality = $derived(engine.videoQuality), busy = $derived(engine.qualityDisabled);
   const versions = $derived(engine.editions.length > 1 ? engine.editions : []);
-  const sizes = { small: 'Small', normal: 'Normal', large: 'Large' };
+  const sizes: Record<SubtitleSize, string> = { small: 'Small', normal: 'Normal', large: 'Large' };
   type Kind = keyof PlaybackQuality;
   const more: Record<'sound' | 'quality', { kind: Kind; icon: IconName; label: string }[]> = {
     quality: [{ kind: 'maxBitrate', icon: 'sliders', label: 'Bitrate' }, { kind: 'mode', icon: 'refresh', label: 'Convert' }, { kind: 'videoCodec', icon: 'film', label: 'Video codec' }],
@@ -29,7 +29,7 @@
     <Cell {icon} {label} value={all.find(({ value }) => value === quality?.selection[kind])?.label} menu={choices} />
   {/each}
 {/snippet}
-{#snippet large()}{#each subtitleSizes as size (size)}<Cell label={sizes[size]} pressed={playback.size === size} keeps onclick={() => (playback.size = size)} />{/each}{/snippet}
+{#snippet large()}{#each Object.entries(sizes) as [size, label] (size)}<Cell {label} pressed={playback.size === size} keeps onclick={() => (playback.size = size as SubtitleSize)} />{/each}{/snippet}
 {#snippet tongues()}<Tongues subs={playback.subs} onsearch={playback.find} />{/snippet}
 
 {#if of === 'subtitles'}

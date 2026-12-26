@@ -17,7 +17,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onskip` | `() => void` |  | On to the next song. |
 | `host` | `string` |  | Who has the controls, when that is someone else, like in a party. Then it can be looked at and not be touched. |
 | `words` | `string` |  | What is being said right now, for subtitles that are not in the picture. |
-| `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | How large that is. |
+| `look` | `Partial<Wording>` |  | What those look like, as someone set it. See `Words`. |
 | `volume` | `number` | `$bindable()` | From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. |
 | `muted` | `boolean` | `$bindable(false)` |  |
 | `hands` | `Hands` | required | Its controls stand in the pill of a `Chat`. Hand the same ones to that, in its `player`. |

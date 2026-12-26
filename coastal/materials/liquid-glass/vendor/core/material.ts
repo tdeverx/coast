@@ -208,6 +208,8 @@ export function materialReach(material: Material, lensHeight = 0, shadowSigmas =
 
 /** Optional Coast material-lab controls. Undefined values leave the upstream preset intact. */
 export interface OpticalTuning {
+  /** Coast: a colour over what is behind, laid on as the page does it, in place of a tint. It has no say in the tone of the words. */
+  readonly cover?: Rgba;
   /** Absolute frost blur in CSS pixels, applied after backdrop adaptation. */
   readonly frost?: number;
   /** Floor for frost in CSS pixels, without reducing the preset or adaptive blur. */
@@ -333,6 +335,7 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
     curve: bounded(tuning.highlightRolloff, material.curve, 0, 1),
     saturation: bounded(tuning.saturation, material.saturation, 0, 2),
     ...(tuning.blurBlend === undefined ? {} : { blurGamma: 1 + bounded(tuning.blurBlend, 0, -0.5, 0.8) }),
+    ...(tuning.cover ? { tint: tuning.cover, tintFlat: true } : {}),
     hairline: bounded(tuning.outline, material.hairline, 0, 1),
     hairlineCap: bounded(tuning.outlineCaps, material.hairlineCap, 0, 1),
     shine: material.shine * shine,

@@ -14,5 +14,6 @@ export function titleOf(path: string[]): string {
   if (id === 'credits') return 'Credits';
   if (tab === 'account') return path[2] === 'jellyfin' ? 'Jellyfin' : names.get(id) ?? 'Your home';
   if (id === 'mix') return 'Your own mix';
+  if (id === 'theme') return path[2] === 'materials' ? 'Materials' : 'Theme';
   return logins.find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? 'Settings';
 }

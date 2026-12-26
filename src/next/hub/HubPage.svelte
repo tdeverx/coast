@@ -17,6 +17,6 @@
 </script>
 
 {#if id === 'settings'}<Mini settings={hub.settings} onopen={(tab) => (hub.at = [tab])} />
-{:else if path[0] === 'settings' && hub.user()}<Stack><Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} /></Stack>
+{:else if path[0] === 'settings' && hub.user()}<Stack><Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} /></Stack>
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
 {:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties ? hub.going : undefined} ongone={hub.out} />{/if}
