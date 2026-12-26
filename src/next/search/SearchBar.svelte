@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
-  import { Button, Empty, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from 'coastal';
+  import { Button, Card, Empty, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type CardBadge, type TileContent } from 'coastal';
   import { useBar } from './bar.svelte';
   import { sourceOf, type Item } from './found';
   import Links from './Links.svelte';
@@ -36,6 +36,10 @@
     bare: item.kind === 'outside', here: bar.isHere(item), opens: !!item.next && !item.to && !item.control,
     says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
+  /** A title or a person is the card it is everywhere, as a line. What stands in Coast, a universe and what is not here are not. */
+  const carded = ({ item }: Found) => item.fit === 'row' && (item.kind === 'title' || item.kind === 'person');
+  /** How far in, for what does not say how much is left. */
+  const knows = ({ title }: Item): CardBadge[] => (title?.done && !title.left ? [{ id: 'done', label: `${Math.round(title.done * 100)}%` }] : []);
   const instead = $derived(nothing ?? (bar.failed && !bar.step ? away : undefined));
   const tiles = $derived((instead ? [] : bar.list).map(tile));
 </script>
@@ -47,6 +51,9 @@
   {:else if item.aside}<Button bare material="none" icon={item.aside.icon} label="{item.aside.name}, {item.name}" onclick={item.aside.run} />
   {:else if item.href && item.title && item.fit === 'row'}<Text role="small" quiet>{sourceOf(item.title.medium).name}</Text><Icon name="external" />{/if}
 {/snippet}
+{#snippet card({ item, art, shape }: Found, lit: boolean)}
+  <Card place="search" name={item.name} line={item.note} {art} shape={item.person ? 'circle' : shape === 'behind' ? 'wide' : shape} badges={knows(item)} corners={{ 'bottom-right': ['done'] }} as={lit ? 'near' : undefined} onclick={() => bar.pick(item)} />
+{/snippet}
 {#snippet under({ item: { name, control } }: Found)}
   {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
 {/snippet}
@@ -56,5 +63,5 @@
   active={instead || !bar.current ? undefined : `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
   {#snippet start(taken, into)}<Links {back} {taken} {into} />{/snippet}
-  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
+  {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} {card} {carded} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

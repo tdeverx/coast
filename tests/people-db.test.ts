@@ -170,6 +170,16 @@ run('what can’t be written is not kept, and an admin leaves their group', asyn
   await updateUser(who.owner, who.ben.id, { role: 'user' });
 });
 
+run('what was theirs for a while does not stay for good through being an admin', async () => {
+  const start = await fresh('cy');
+  await setException(who.owner, who.cy.id, { right: 'book', value: !(start.permissions?.book ?? false), until: new Date(Date.now() + 3_600_000).toISOString() });
+  await updateUser(who.owner, who.cy.id, { role: 'admin' });
+  await updateUser(who.owner, who.cy.id, { role: 'user' });
+  const end = await fresh('cy');
+  expect(end.permissions ?? {}).toEqual(start.permissions ?? {});
+  expect(await sql`select 1 from access_exceptions where user_id=${who.cy.id}`).toHaveLength(0);
+});
+
 run('without a group an exception goes back to what they had', async () => {
   const start = await fresh('cy');
   await setException(who.owner, who.cy.id, { right: 'parties', value: false });

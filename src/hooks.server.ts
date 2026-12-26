@@ -9,6 +9,7 @@ import { requestDiagnostics, requestDiagnosticLevel } from '#lib/server/diagnost
 import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
+import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
 import { hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath } from '#lib/interface.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
@@ -22,6 +23,7 @@ import {
 import { building, dev } from '$app/env';
 import { authenticateSession, setupState } from '#lib/server/auth/index.js';
 import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
+import { forgetGates, gateRound, keepGate, keptGate } from '#lib/server/auth/gate.server.js';
 import { assertSameOrigin } from '#lib/server/security/csrf.js';
 import { initializePlatform, platformStopping } from '#lib/server/startup.js';
 import { registerProviderActions } from '#lib/providers/actions.server.js';
@@ -29,6 +31,9 @@ import { registerProviderActions } from '#lib/providers/actions.server.js';
 export const init: import('@sveltejs/kit/hooks').ServerInit = async () => {
   if (!building) await initializePlatform(registerProviderActions);
 };
+
+/** Presence, a party's beat and what the page observed: they write nothing the root asks about. */
+const beats = /^\/api\/v1\/(?:session\/heartbeat|synced\/[^/]+\/heartbeat|analytics\/events)$/;
 
 const applicationHandle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
@@ -54,7 +59,10 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   // The development preview renders the signed-out screen even during setup.
   const loginPreview = event.route.id === '/(classic)/ui-preview/login';
   if (loginPreview && !dev) error(404, 'Not found');
-  const session = loginPreview ? null : await authenticateSession(event.cookies.get(SESSION_COOKIE));
+  // A request that changes nothing may share the answer another one just got. One that changes something reads afresh.
+  const token = event.cookies.get(SESSION_COOKIE), reads = ['GET', 'HEAD'].includes(event.request.method), round = gateRound(), asked = Date.now();
+  const gate = reads && !loginPreview ? keptGate(token) : undefined;
+  const session = loginPreview ? null : gate ? gate.session : await authenticateSession(token);
   if (session) {
     // What the owner lets admins get to goes with the admin for the request, so every check of it is the same one.
     if (session.user.role === 'admin' && !session.user.owner) session.user.areas = (await getConfig()).adminAreas;
@@ -88,10 +96,10 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     response.headers.delete('link');
     return response;
   }
-  const setup = loginPreview ? { needsAccount: false, needsTmdb: false } : await setupState();
+  const setup = loginPreview ? { needsAccount: false, needsTmdb: false } : gate?.setup ?? await setupState();
   event.locals.setup = setup.needsAccount;
   event.locals.needsTmdb = setup.needsTmdb;
-  const config = await getFeatureConfig(event.locals.user?.id ?? null);
+  const config = gate?.config ?? await getFeatureConfig(event.locals.user?.id ?? null);
   const publicObservation = event.url.pathname === '/api/v1/analytics/events' && event.request.method === 'POST' && config.siteAccess === 'public-read-only';
   const isPublic = publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
   if (!event.locals.user && !isPublic) {
@@ -112,7 +120,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
   const onboardingImageRead = event.request.method === 'GET' && !!event.locals.user && ((/^\/api\/v1\/profile\/avatars(?:\/[0-9a-f-]{36})?$/).test(event.url.pathname) || event.url.pathname.startsWith(`/api/v1/profile/avatar/${event.locals.user.id}/`));
 
-  if (event.locals.user && !['/onboarding', '/logout', '/setup','/connections/trakt/callback'].includes(event.url.pathname) && !onboardingImageRead && await onboardingPending(event.locals.user.id)) {
+  const asksOnboarding = !!event.locals.user && !gate && !['/onboarding', '/logout', '/setup','/connections/trakt/callback'].includes(event.url.pathname) && !onboardingImageRead;
+  if (asksOnboarding && await onboardingPending(event.locals.user!.id)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json(
       {
         error: 'Finish account setup and your initial imports before continuing.',
@@ -123,6 +132,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
     redirect(303, '/onboarding');
   }
+  // Only an answer that passed every question above is kept, and only one that a request which changes nothing asked for.
+  if (reads && session && asksOnboarding) keepGate(token, round, { session, setup, config }, asked);
   // The cookie only tells the router which shell to try. The account decides, on every request.
   const hinted = hintsNext(event.request.headers.get('cookie')), address = event.url.pathname + event.url.search;
   const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const;
@@ -132,7 +143,9 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
       event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
       redirect(303, address);
     }
-  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && nextPath(event.url.pathname)) {
+  // A page that is open in the classic interface reads its data as that page. It learns of the switch from that data and loads afresh,
+  // and that fresh page is the one sent on.
+  } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && !event.isDataRequest && nextPath(event.url.pathname)) {
     event.cookies.set(INTERFACE_COOKIE, 'next', { ...hint, maxAge: 60 * 60 * 24 * 400 });
     redirect(303, address);
   } else if (hinted && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
@@ -152,7 +165,12 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     event.setHeaders({ 'cache-control': 'private, no-store' });
     error(404, 'Experimental features are disabled.');
   }
-  const response = await resolve(event);
+  // What this request changes counts for the next one, whoever asks it. Forgetting before as well keeps a read that is
+  // under way from keeping what it read before the change.
+  // The beats a page sends every few seconds change nothing an answer holds, and would otherwise empty them for everyone.
+  const changes = !reads && !beats.test(event.url.pathname);
+  if (changes) forgetGates();
+  const response = await resolve(event).finally(() => { if (changes) forgetGates(); });
   // Page preload hints also live in the HTML. Duplicating every shared UI chunk
   // in Link can overflow ordinary reverse-proxy response-header buffers.
   if (response.headers.get('content-type')?.startsWith('text/html'))
@@ -164,7 +182,12 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     'X-Frame-Options',
     event.locals.user?.role === 'admin' && event.url.pathname === '/ui-preview/demo' ? 'SAMEORIGIN' : 'DENY'
   );
-  response.headers.set('Cache-Control', 'private, no-store');
+  // Artwork that names its version in its address may stay in the browser. Everything else is fetched every time.
+  const keeps = keepsArtwork({ method: event.request.method, secure: event.url.protocol === 'https:', signedIn: !!event.locals.user, path: event.url.pathname, search: event.url.searchParams },
+    { status: response.status, type: response.headers.get('content-type') });
+  response.headers.set('Cache-Control', keeps ? keptArtwork : 'private, no-store');
+  // Whoever signs out takes the pictures along, so the next person at this browser finds none.
+  if (event.url.pathname === '/logout' && event.request.method === 'POST') response.headers.set('Clear-Site-Data', forgetKept);
   return response;
 };
 

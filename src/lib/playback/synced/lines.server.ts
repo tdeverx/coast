@@ -9,6 +9,8 @@ type Line = {
   roomId: string;
   userId: string;
   openedAt: number;
+  /** When this person last read the room themselves, which is where their right to be in it is checked. */
+  seenAt: number;
   /** Messages sent while the line still reads what came before them; null once it is open. */
   held: PartyMessage[] | null;
   closed: PartyLineClosed | 'restart' | null;
@@ -28,6 +30,8 @@ type Room = {
 const pingMs = 25_000;
 /** A line is asked for again after this, so a session that ended elsewhere cannot keep one. */
 const maxAgeMs = 10 * 60_000;
+/** A line whose person stopped reading the room is asked for again, so that it never outlasts their right to be there by much. */
+const maxQuietMs = 90_000;
 const maxLinesPerPerson = 10;
 /** A reader this far behind is gone, or will do better by asking again. */
 const maxWaitingBytes = 1_048_576;
@@ -95,7 +99,7 @@ function ping() {
   for (const room of [...state.rooms.values()]) {
     for (const line of [...room.lines]) {
       if (line.held) continue;
-      if (now - line.openedAt >= maxAgeMs) close(line, 'restart');
+      if (now - line.openedAt >= maxAgeMs || now - line.seenAt >= maxQuietMs) close(line, 'restart');
       else write(line, 'ping', { number: room.newest, serverTime: new Date(now).toISOString() });
     }
   }
@@ -107,7 +111,7 @@ export function reserveLine(userId: string, roomId: string): Line {
   if (room && [...room.lines].filter(line => line.userId === userId).length >= maxLinesPerPerson)
     throw new AppError(429, 'This party is open in too many tabs.', 'too_many_lines');
   if (!room) state.rooms.set(roomId, room = { lines: new Set(), timeline: null, item: null, seek: 0, newest: 0, unstored: new Set() });
-  const line: Line = { roomId, userId, openedAt: Date.now(), held: [], closed: null, controller: null };
+  const line: Line = { roomId, userId, openedAt: Date.now(), seenAt: Date.now(), held: [], closed: null, controller: null };
   room.lines.add(line);
   // The timer outlives the request that started it and must not keep that request's settings.
   state.ping ??= withoutRequestConfig(() => {
@@ -196,6 +200,11 @@ export function isUnstored(roomId: string, id: string) {
 
 export function closeRoom(roomId: string, reason: PartyLineClosed) {
   for (const line of [...state.rooms.get(roomId)?.lines ?? []]) close(line, reason);
+}
+/** This person read the room just now, and was let. */
+export function seenPerson(userId: string, roomId: string) {
+  const now = Date.now();
+  for (const line of state.rooms.get(roomId)?.lines ?? []) if (line.userId === userId) line.seenAt = now;
 }
 export function closePerson(userId: string, roomId: string, reason: PartyLineClosed) {
   for (const line of [...state.rooms.get(roomId)?.lines ?? []]) if (line.userId === userId) close(line, reason);

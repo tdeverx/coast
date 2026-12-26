@@ -1,0 +1,59 @@
+{
+  "epoch": "review-fixes-2026-12-26",
+  "baseline": "1b45ab2f78b093ff719e3365edc043a2cc746818",
+  "blanketAcceptance": false,
+  "review": [
+    "Failed jobs leave one note per cause, a pause near the end is not sent to Trakt, a stop Trakt already has counts as done, and a note about a cause stays while another job of that cause is still failed. Automations: a request let through by one automation waits for any other that still looks at it, a run under way at a restart is picked up, one run is walked by one caller, each timed automation fires by its own time, questions go to the owner and the admins who may change Automations. Access: rights given for a while are written back before a member becomes an admin, the list of everyone's requests follows the admin areas, a party line closes for someone who no longer reads the room. The owner always has the switch for the new interface, and a data request is not redirected by the interface cookie.",
+    "Measured on the owner's copy of the data on the same machine, the commit before the first of these against the last, statements and time. Member's page in the old interface 27, 9 ms before and 27, 8 to 10 ms after. Admin's page 27, 7 to 11 ms and 27, 8 ms. The new interface's own page 5, 1 ms both. Party heartbeat with 4 people 17, 5 to 6 ms and 17, 5 ms. Request with the queue on 70, 12 to 13 ms and 69, 11 ms. Automation round with nothing due 6, 0.6 ms and 6, 0.6 to 0.7 ms. Saving feature choices 20, 4 ms and 20, 4 to 5 ms. Notification list for the largest account 27, 19 to 20 ms and 27, 24 ms; unread count 1, 15 to 16 ms and 1, 19 ms: the same statements, a few milliseconds more for the check whether a cause is still open. Queue, measured at the commit with the notes per cause: a claim round 5 statements in 3.5 ms, a job that succeeds 12, a failure with its note 17, a pause at 85 percent 11 before and 4 after. All 163 database test files pass on that copy."
+  ],
+  "files": {
+    "src/hooks.server.ts": {
+      "previous": "e31264b775866293b603b97ee310408c217bd8022270f4fa0758852c552f7325",
+      "current": "d779994412e081051ebeabfa53f5b7bb396cd8709bf7bc3d6bc2df6f817b4789"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "38e94b2b9b598166aa2a508bb014844916d9ded88f4308d138c3b6604b29b037",
+      "current": "7c8e15c2fbb491cc50add97733d745b10a7f757385ba035147895cedbfb3f990"
+    },
+    "src/lib/providers/trakt/access.ts": {
+      "previous": "571f3209a9be3e3faba963415d70a2a55b836d34917cb670a35c580e6433a5f8",
+      "current": "2ec82650f66e74d0ea65445c3ace57663477ea839122f42dc889862d3f478c15"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "81f6f26cb05b92dd2d96b3daeb3c413cc1aafa5e962364a0b3a93e0e0ce01be1",
+      "current": "f942f54ea3963a1d197e5d81bfaa1956f3fd56b0d2ded5fe006ddf8e6da87329"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "6903fa6ab1e40f6605479c2e84e272b931980a48927dd84c538178d7122a2bf3",
+      "current": "154f0c349eaf9bdb3d68956e3182f3d70725a4f3ca44d1a81b8e2bd61a890dd4"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "10c063578f376c78a4dcf2c2d7ace4336390647dd2c32acc4e8206ef52c6b313",
+      "current": "f9cc47a8985536e592cc658abfbdf62088bbc2b12394a27156e2b22fb508a564"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "94a54ef59e1b0a95c7a9e5f051ac5a5816cb5c830e9ba0d692e5d636614ce6b7",
+      "current": "baa9af122111a048c273b4eb15230c5d757df955cbcfd2d8f87b37c05486ab6a"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "9804fa0dbe7de4d084cb6ccbcf51df8d381a75367ce6c4b1bbe63d9b0818df5f",
+      "current": "a5c3114a295410331f07a483a77a2a1f70b19d1d6cb5925de0d02345343063e6"
+    },
+    "src/lib/sync/changes.server.ts": {
+      "previous": "9d30143f49bc4d606717104b48286f6e94b0f0067ad0cb8a6bfd3c79e8a30d3b",
+      "current": "ed13fc8d80f639412a953d82107ccbcac8a6156b7de439d2a0d093afb267af18"
+    },
+    "src/lib/sync/trakt-export.server.ts": {
+      "previous": "427da3928bdb9813b5ba52a734ff4d939475652396f396afbc35ab1480132589",
+      "current": "aae9c56b3382308f5fdf73d6cda70f40057994ff1bc2df3e6c2c53e677480370"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2e7a8d3d73dd1444d4061d60e58a1175560725668393b37374d06782c9f83070",
+      "current": "f02426223c421cdb783f91762b6d6657bf8c8bcd9d95d700266f2f4af30fb5a8"
+    },
+    "tests/social-trakt-db.test.ts": {
+      "previous": "6c069b1ab0d7a6c5f3a394e3ef6f7267567b5ddb045f2e3f2de3da2d09d3cd05",
+      "current": "7e3d0d80a7c5fc36ced52f56ef8371a6c6c96b61e074c8b84d1853770b1190ae"
+    }
+  }
+}

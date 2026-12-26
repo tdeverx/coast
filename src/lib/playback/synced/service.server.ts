@@ -7,7 +7,7 @@ import {requireEnabledCategory} from '#lib/server/experimental.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {requireFriend} from '#lib/social/service.server.js';
 import {notify} from '#lib/server/notifications/index.js';
-import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts} from './lines.server';
+import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts,seenPerson} from './lines.server';
 import {compatibleSource} from './model';
 import type {RoomState,PartySettings} from './model';
 const uuid=v.pipe(v.string(),v.uuid());
@@ -131,6 +131,7 @@ export async function joinRoom(userId:string,id:string,input:unknown){
 export async function roomState(userId:string,id:string,input?:unknown):Promise<RoomState>{
   try{
     const room=await readRoom(userId,id,input);
+    seenPerson(userId,id);
     publishState(room);
     return room;
   }catch(error){

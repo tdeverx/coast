@@ -6,6 +6,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useOpener } from '../layout/menus.svelte';
+  import { useRow } from '../layout/row.svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
@@ -27,7 +28,7 @@
   import Text from './Text.svelte';
   import Words from './Words.svelte';
   import type { WordsBy } from './words';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside = false, as, changes, href, onclick, onpoint }: {
+  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, changes, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     art?: string;
@@ -51,7 +52,7 @@
     kind?: string;
     /** Whether it is one of those picked. Leave it out while nothing is being picked. */
     picked?: boolean;
-    /** Another one beside it is pointed at, or picked. */
+    /** Another one beside it is pointed at. Cards in a `Section` know that by themselves. */
     aside?: boolean;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
@@ -81,7 +82,9 @@
   const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
   const used = $derived(as !== undefined || live && (over || at || kept));
   const down = $derived(as === 'held' || answer.steps > 2);
-  $effect(() => { onpoint?.(over || at || kept); });
+  const id = $props.id(), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
+  $effect(() => { const is = over || at || kept; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
+  $effect(() => () => row?.point(id, false));
   const round = $derived(shape === 'circle');
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -102,7 +105,7 @@
   let near = $state(false);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
   const shown = $derived(placed(badges, round ? poles(corners) : corners));
-  const says = $derived([name, caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
+  const says = $derived([name, picked && 'Selected', caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
 
   /** On a circle the menu button comes up beside the badge on top, and the two stand in the middle together. So it has to know how wide that is. */
   let wide = $state(0);
