@@ -42,11 +42,12 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     ready = false;
     options.onError(error instanceof Error ? error.message : String(error));
   };
-  const meter = () => {
-    meterTimer = undefined;
+  const gecko = isGecko();
+  const meter = (starting = false) => {
+    if (!starting) meterTimer = undefined;
     if (!renderer || !ready || disposed) return;
     try {
-      const fresh = renderer.readings().filter((sample) => {
+      const fresh = renderer.readings(starting).filter((sample) => {
         const prev = last.get(sample.id);
         if (prev && Math.abs(prev.luma - sample.luma) < .02 &&
           Math.abs(prev.contrast - sample.contrast) < .02 &&
@@ -56,13 +57,13 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
         return true;
       });
       if (fresh.length) for (const listener of readings) listener(fresh);
-      watchMeter();
+      if (!starting) watchMeter();
     } catch (error) { fail(error); }
   };
   const watchMeter = () => {
     if (!renderer || meterTimer !== undefined || !ready) return;
     const delay = renderer.nextReadingPollMs(4);
-    if (delay >= 0) meterTimer = setTimeout(meter, delay);
+    if (delay >= 0) meterTimer = setTimeout(() => meter(), delay);
   };
   const poll = () => {
     if (!renderer || disposed) return;
@@ -114,8 +115,11 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     if (!renderer || !ready || disposed || renderer.lost) return;
     try {
       clearTimeout(redrawTimer);
+      // Coast: in Firefox reading a buffer waits for all the card was given, so it is done while that is nothing.
+      if (gecko) meter(true);
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
+      if (gecko) renderer.left();
       const at = performance.now();
       if (lastDraw === -Infinity) { renderer.mark(); lastDraw = at; scheduleWarm(WARM_POLL_MS); }
       lastDraw = at;
@@ -136,7 +140,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     if (disposed) return;
     try {
       // Coast: in Firefox only an element is shown without a detour through memory (see `createSheet`).
-      scratch = isGecko() ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
+      scratch = gecko ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
       const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");
       const made = renderer = new Renderer(scratch, gl, true, scratch instanceof HTMLCanvasElement ? createSheet(scratch) : undefined);

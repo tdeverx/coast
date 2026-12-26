@@ -666,12 +666,17 @@ export class Renderer {
     return this.gpu?.meter.nextPollMs(pollMs) ?? -1;
   }
 
-  /** Backdrop readings whose readback has completed since the last call. Never waits. */
-  readings(): BackdropReading[] {
+  /** Coast: the whole picture has gone out, see `BackdropMeter.leave`. */
+  left(): void {
+    this.gpu?.meter.leave();
+  }
+
+  /** Backdrop readings whose readback has completed since the last call. Never waits. `starting`: see `BackdropMeter.collect`. */
+  readings(starting = false): BackdropReading[] {
     const gpu = this.gpu;
     // Coast: an answer would wait for the first draw that is being made, and hold the page with it.
     if (!gpu || this.gl.isContextLost() || (gpu.meter.held = gpu.glass.busy)) return [];
-    return gpu.meter.collect();
+    return gpu.meter.collect(starting);
   }
 
   /** Whether the GPU is far enough along with the last frame to draw another (see `Backlog`). */

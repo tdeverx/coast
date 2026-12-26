@@ -1,5 +1,4 @@
 import type { BackdropReading } from "../protocol";
-import { Aside } from "./aside";
 import {
   abortProgram,
   beginProgram,
@@ -57,11 +56,9 @@ interface Readback {
   ids: number[];
   /** When it was asked for. */
   at: number;
-  /** Coast: what a worker reads it as, instead of the buffer (see `Aside`). */
-  aside: number | null;
 }
 
-const UNIFORMS = ["uBackdrop", "uViewport", "uBoxes", "uOffset", "uPart"] as const;
+const UNIFORMS = ["uBackdrop", "uViewport", "uBoxes", "uOffset"] as const;
 
 export class BackdropMeter {
   /**
@@ -93,9 +90,6 @@ export class BackdropMeter {
   /** Coast: sent ahead to see whether anything stands in the way (see `clear`). */
   private scout: { readonly sync: WebGLSync; readonly at: number } | null = null;
 
-  /** Coast: the way that never waits, in Firefox, where the glass is drawn on an element (see `createSheet`). */
-  private aside: Aside | null = null;
-
   static begin(gl: GL): PendingProgram {
     return beginProgram(gl, "measure", fullscreenVertex, measureFragment);
   }
@@ -107,10 +101,9 @@ export class BackdropMeter {
     this.linking = pending ?? BackdropMeter.begin(gl);
     this.completion = completionQuery(gl);
     this.target = createTarget(gl, WIDTH, 1);
-    if (typeof HTMLCanvasElement !== "undefined" && gl.canvas instanceof HTMLCanvasElement) this.aside = Aside.open();
     for (let i = 0; i < BUFFERS; i += 1) {
       const buffer = gl.createBuffer();
-      this.idle.push({ buffer, sync: null, ids: [], at: 0, aside: null });
+      this.idle.push({ buffer, sync: null, ids: [], at: 0 });
     }
   }
 
@@ -247,20 +240,7 @@ export class BackdropMeter {
       return;
     }
     const gl = this.gl;
-    readback.ids = this.ids;
-    readback.at = this.readAt;
-    if (this.aside?.ready && gl.canvas instanceof HTMLCanvasElement) {
-      // The glass drawn there has been taken by now, and the next frame draws over it.
-      this.draw(null, 0, 1);
-      this.draw(null, 1, 2);
-      this.queued.length = 0;
-      readback.aside = this.aside.read(gl.canvas, WIDTH);
-      this.ids = [];
-      this.pending.push(readback);
-      return;
-    }
-    this.draw(this.target.framebuffer, 0, 0);
-    this.queued.length = 0;
+    this.draw();
     drawState(gl).readFrom(this.target.framebuffer);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, readback.buffer);
     // Orphan storage before packing so Chromium keeps its async readback shadow copy without
@@ -270,25 +250,29 @@ export class BackdropMeter {
     gl.readPixels(0, 0, WIDTH, 1, gl.RGBA, gl.UNSIGNED_BYTE, 0);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
     readback.sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    readback.ids = this.ids;
+    readback.at = this.readAt;
     this.ids = [];
     this.pending.push(readback);
     gl.flush();
   }
 
-  /** One draw per run of measurements reading the same backdrop: texel x of `row` measures box x, or `part` of it. */
-  private draw(framebuffer: WebGLFramebuffer | null, row: number, part: number): void {
+  /** One draw per run of measurements reading the same backdrop: texel x measures box x. */
+  private draw(): void {
     const gl = this.gl;
     const queued = this.queued;
     const program = this.program;
     const u = this.u;
     // Measurements are gathered only once the program has linked (see `measure`).
-    if (!program || !u) return;
+    if (!program || !u) {
+      queued.length = 0;
+      return;
+    }
     const state = drawState(gl);
-    state.framebuffer(framebuffer);
-    state.viewport(0, row, WIDTH, 1);
+    state.framebuffer(this.target.framebuffer);
+    state.viewport(0, 0, WIDTH, 1);
     state.blend(false);
     state.use(program);
-    state.uniform1i(u.uPart, part);
     for (let start = 0; start < queued.length;) {
       const first = queued[start]!;
       let end = start + 1;
@@ -311,7 +295,7 @@ export class BackdropMeter {
         this.boxes[o + 2] = box[2];
         this.boxes[o + 3] = box[3];
       }
-      state.scissor(start, row, count, 1);
+      state.scissor(start, 0, count, 1);
       state.texture(0, first.backdrop);
       state.uniform2f(u.uViewport, first.viewport.width, first.viewport.height);
       state.uniform1i(u.uOffset, start);
@@ -319,6 +303,7 @@ export class BackdropMeter {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       start = end;
     }
+    queued.length = 0;
   }
 
   /** Coast: more was handed to the card, so what the scout found no longer holds. */
@@ -332,28 +317,47 @@ export class BackdropMeter {
    * everything in turn, the pictures and layers of the page too, and picking up waits for all of that even when the result
    * itself has long been there. So something that can be watched goes first. Back by the next look, the way is free.
    */
-  private clear(now: number): boolean {
+  private clear(now: number, starting: boolean): boolean {
     const gl = this.gl;
     const scout = this.scout;
     if (scout) {
       if (gl.getSyncParameter(scout.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
       this.sent();
-      if (now - scout.at <= CLEAR_MS) return true;
+      if (starting || now - scout.at <= CLEAR_MS) return true;
     }
+    return !starting && !this.look(now);
+  }
+
+  private look(now: number): boolean {
+    const gl = this.gl;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (sync) {
       this.scout = { sync, at: now };
       gl.flush();
     }
-    return !sync;
+    return !!sync;
   }
 
-  /** Readings whose readback has completed, oldest first. Never waits, unless the way stayed blocked for `LATE_MS`. */
-  collect(): BackdropReading[] {
+  /**
+   * Coast: a picture has gone out whole. While a page scrolls the card is never free for long, but it can be just as the
+   * next frame starts, before that gives it more. So a scout goes after the picture, for `collect(true)` to find.
+   */
+  leave(): void {
+    if (!this.pending.length || this.gl.isContextLost()) return;
+    this.sent();
+    this.look(performance.now());
+  }
+
+  /**
+   * Readings whose readback has completed, oldest first. Never waits, unless the way stayed blocked for `LATE_MS`.
+   * Coast: `starting` is for the start of a frame, when nothing was sent since the last one (see `leave`).
+   */
+  collect(starting = false): BackdropReading[] {
     const gl = this.gl;
     if (gl.isContextLost()) return [];
     // Measurements that came too soon are made now, on the backdrops of the last frame drawn.
     if (
+      !starting &&
       this.waiting.size > this.lost.size &&
       this.idle.length > 0 &&
       performance.now() - this.readAt >= READBACK_GAP_MS
@@ -365,6 +369,7 @@ export class BackdropMeter {
       this.flush();
     }
     const readings: BackdropReading[] = [];
+    const bytes = this.bytes;
     let free = false;
     while (this.pending.length) {
       if (gl.isContextLost()) break;
@@ -372,52 +377,26 @@ export class BackdropMeter {
       const sync = readback.sync;
       if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) break;
       const now = performance.now();
-      if (readback.aside !== null) {
-        const rows = this.aside?.take(readback.aside);
-        if (!rows && now - readback.at < LATE_MS) break;
-        this.pending.shift();
-        readback.aside = null;
-        if (rows) {
-          // The upper row holds what is fourth, three times over.
-          for (let index = 0; index < WIDTH; index += 1) {
-            this.bytes.set(rows.subarray((WIDTH + index) * 4, (WIDTH + index) * 4 + 3), index * 4);
-            this.bytes[index * 4 + 3] = rows[index * 4]!;
-          }
-          this.report(readback, readings);
-        } else {
-          this.aside?.close();
-          this.aside = null;
-          readback.ids = [];
-        }
-        this.idle.push(readback);
-        continue;
-      }
-      if (!free && !(free = this.clear(now)) && now - readback.at < LATE_MS) break;
+      if (!free && !(free = this.clear(now, starting)) && now - readback.at < LATE_MS) break;
       this.pending.shift();
       if (sync) gl.deleteSync(sync);
       readback.sync = null;
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, readback.buffer);
-      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.bytes);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, bytes);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      this.report(readback, readings);
+      readback.ids.forEach((id, index) => {
+        readings.push({
+          id,
+          luma: (bytes[index * 4] ?? 0) / 255,
+          contrast: (bytes[index * 4 + 1] ?? 0) / 255,
+          bright: (bytes[index * 4 + 2] ?? 0) / 255,
+          detail: (bytes[index * 4 + 3] ?? 0) / 255,
+        });
+      });
+      readback.ids = [];
       this.idle.push(readback);
     }
     return readings;
-  }
-
-  /** What `bytes` holds, for the surfaces of `readback`. */
-  private report(readback: Readback, readings: BackdropReading[]): void {
-    const { bytes } = this;
-    readback.ids.forEach((id, index) => {
-      readings.push({
-        id,
-        luma: (bytes[index * 4] ?? 0) / 255,
-        contrast: (bytes[index * 4 + 1] ?? 0) / 255,
-        bright: (bytes[index * 4 + 2] ?? 0) / 255,
-        detail: (bytes[index * 4 + 3] ?? 0) / 255,
-      });
-    });
-    readback.ids = [];
   }
 
   /** Clear queued and in-flight measurements when reusing the GL context for a new scene. */
@@ -429,8 +408,6 @@ export class BackdropMeter {
     for (const readback of this.pending) {
       if (readback.sync) gl.deleteSync(readback.sync);
       readback.sync = null;
-      if (readback.aside !== null) this.aside?.take(readback.aside);
-      readback.aside = null;
       readback.ids = [];
       this.idle.push(readback);
     }
@@ -440,8 +417,6 @@ export class BackdropMeter {
   dispose(): void {
     const gl = this.gl;
     this.sent();
-    this.aside?.close();
-    this.aside = null;
     for (const readback of [...this.idle, ...this.pending]) {
       if (readback.sync) gl.deleteSync(readback.sync);
       gl.deleteBuffer(readback.buffer);
