@@ -27,6 +27,12 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
 
+## Not approved yet
+
+What an app already uses, but Taylor has not approved for the system. It may still change or go, so nothing new is built on it, and an entry leaves this list only with Taylor's yes.
+
+- **Reading, since 26 December 2026.** A `book` as what a `Player`, a `Scrubber` and the pill of a `Chat` show, with its lines of pages and its upright picture. `Stage` with `draw`, `light`, `aside` and `over`, and the shade all glass keeps over something light. The paper colours and typefaces of a book belong to the app and are not approved either.
+
 ## Reference
 
 `reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. Every piece is there once, as it looks by itself, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar. How else it can look is one of those options. A segment on top of them swaps it for its docs. The button beside the pill changes what it stands on, how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.

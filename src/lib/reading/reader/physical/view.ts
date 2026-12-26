@@ -1,6 +1,6 @@
 import type { CameraPose, FocusAnchor, FocusSession, Point, Rotation } from './model.ts';
-export function pageFrame(width: number, height: number, aspect: number, planeZ = 0, inset = 0) {
-  const visibleWidth = width * 1.08, visibleHeight = visibleWidth / Math.max(.1, aspect);
+export function pageFrame(width: number, height: number, aspect: number, planeZ = 0, inset = 0, around = 1.08) {
+  const visibleWidth = width * around, visibleHeight = visibleWidth / Math.max(.1, aspect);
   return { planeZ, inset, distance: planeZ + visibleHeight / (2 * Math.tan(35 * Math.PI / 360)), visibleHeight, limit: Math.max(0, (height - visibleHeight * (1 - 2 * inset)) / 2) };
 }
 export const clampScroll = (position: number, limit: number) => Math.max(-limit, Math.min(limit, position));

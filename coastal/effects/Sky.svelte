@@ -53,7 +53,9 @@
       at = toward(from, flat(skies[to]), spring.value);
       pace = was + (skies[to].pace - was) * spring.value;
       turn += Math.min(0.1, dt) * pace;
-      draw();
+      // While something else has the whole screen it stands, and no glass looks at it.
+      seen = !node.closest('[data-hidden]');
+      if (seen) draw();
       return true;
     };
     const size = resized(() => {

@@ -29,10 +29,11 @@
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
   import { Playback } from './player/playback.svelte';
   import { Talk } from './player/talk.svelte';
-  import { reader } from '#lib/reading/client.svelte.js';
-  import type { Component } from 'svelte';
+  import { closeReading, reader } from '#lib/reading/client.svelte.js';
   import { MediaQuery } from 'svelte/reactivity';
   import Whole from './player/Whole.svelte';
+  import Book from './reading/Book.svelte';
+  import { Reading } from './reading/reading.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import SearchBar from './search/SearchBar.svelte';
@@ -90,9 +91,10 @@
 
   // What plays, for every page. Cards, menus and pages start it through `plays`.
   const playback = new Playback();
-  /** Coast's own reader, which lies over everything. Fetched when something is first opened in it. */
-  let Reading: Component | undefined = $state.raw();
-  $effect(() => { if (reader.visible && !Reading) void import('../routes/(next)/next/ReaderOver.svelte').then((piece) => { Reading = piece.default; }).catch((cause) => told.failed('Opening', cause)); });
+  /** What someone reads: a book, a comic or a document. */
+  const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
+  /** Something has the whole screen. */
+  const full = $derived(playback.whole || reading.open);
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest.
   const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : []);
   const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note); };
@@ -115,6 +117,7 @@
   $effect(() => {
     const can = data.capabilities, kind = (audio: boolean) => (audio ? can.music : can.screen);
     if ((player.session || player.loading) && (!can.playback || (player.session && !kind(player.session.mediaType === 'audio')) || (player.loading && !kind(player.preparationMediaType === 'audio')))) void stopPlayback();
+    if ((reader.session || reader.loading) && (!can.reader || (reader.session && !can[reader.session.kind]))) void closeReading(true, false);
     if (syncedPlayer.room && !can.parties) void leaveSynced(true);
   });
   // A party someone is in goes on after a reload, and is looked at every two seconds, as in the classic interface.
@@ -177,27 +180,29 @@
 {#snippet content()}{@render children()}{/snippet}
 
 {#snippet bar()}
-  <Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>
+  <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
     {#snippet beside(room)}<SearchBar {room} />{/snippet}
   </Dock>
 {/snippet}
 
-{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!playback.whole || hub.open)} />{/snippet}
+{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!full || hub.open)} />{/snippet}
 
-{#snippet side()}<HubRail {hub} there={rail && !alone && (!playback.whole || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
+{#snippet beside()}<HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
 {#snippet pill()}
-  <Player playing={playback.playing} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={playback.host} onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!playback.whole || playback.controls || hub.open)} upright={rail} />
+  <!-- In a party a book can be put away and stay open. -->
+  {@const away = reading.there ? undefined : reading.playing}
+  <Player playing={playback.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || playback.controls || reading.open || hub.open)} upright={rail} />
   </Player>
 {/snippet}
 
 {#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said ? stands : 0} />{/snippet}
-{#snippet held()}<Whole {playback} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={yours.now('pill-side') as 'middle'} shown={!alone} />{/snippet}
+{#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
+{#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={side()} shown={!alone} />{/snippet}
 
-{#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !playback.whole} />{/if}{/snippet}
-{#snippet toast()}<Caption notes={loud} above={playback.stands} aside={hub.open} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
+{#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full} />{/if}{/snippet}
+{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.stands} aside={hub.open} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
-{#if Reading}<Reading />{/if}
-<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} player={held} {sfx} {toast} />
+<Frame {content} stage={playback.there ? stage : reading.there ? book : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />

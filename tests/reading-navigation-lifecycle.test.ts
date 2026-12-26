@@ -1,12 +1,12 @@
 import {expect,test} from 'bun:test';
 // @ts-expect-error Svelte's internal rune test runtime has no public declarations.
 import * as runtime from 'svelte/internal/client';
-import {compileRunes,componentScript,moduleUrl} from './fixtures/ui-script';
+import {compileRunes,componentScript,holdScript,moduleUrl} from './fixtures/ui-script';
 
 const script=(await componentScript('src/lib/reading/Reader.svelte'))
  .replace('let host=$state<HTMLElement>();', 'let host=$state<HTMLElement>(fixtureHost);')
- .replace("import('./reader/engine')",'Promise.resolve({createReader})')
  .replace('$props()', '({example:previewExample})');
+const hold=await holdScript();
 const code=compileRunes(`
  import {untrack} from ${JSON.stringify(import.meta.resolve('svelte/internal/client'))};
  import {sameReadingLocation} from ${JSON.stringify(import.meta.resolve('../src/lib/reading/model'))};
@@ -20,8 +20,10 @@ const code=compileRunes(`
   const isFeatureDisabled=()=>false,document={hidden:false};let pulse=()=>{};
   const setInterval=callback=>{pulse=callback;return 1;},clearInterval=()=>{};
   let exit=null,navigator=null;const touchReadingSession=async()=>{calls.push('heartbeat');await heartbeatWait();if(heartbeatStatus)throw new ApiError(heartbeatStatus);},recordReading=async()=>{calls.push('record');return true;},publishReading=()=>{calls.push('publish');},setReadingNavigator=value=>{navigator=value;calls.push('navigator');},setReadingExit=value=>{exit=value},closeReading=async()=>{calls.push('close');},retryReadingSave=async()=>{calls.push('retry');};
+  const holdReading=(()=>{const reader=applicationReader;${hold}
+   return holdReading;})();
   ${script}
-  return {turn,calls,notices,pulse:()=>pulse(),exit:()=>exit?.(),navigate:location=>navigator?.(location),openPreview(){sample.visible=true;},closePreview:close,get previewVisible(){return sample.visible;},get location(){return reader.location;},get live(){return applicationReader;},replace(){applicationReader.session={...applicationReader.session,id:'replacement'};},hide(){applicationReader.visible=false;},show(){applicationReader.visible=true;},get busy(){return busy;},get external(){return external;},get error(){return reader.error;},get loadProgress(){return loadProgress;},get loading(){return loading;}};
+  return {turn,calls,notices,pulse:()=>pulse(),exit:()=>exit?.(),navigate:location=>navigator?.(location),openPreview(){sample.visible=true;},closePreview:close,get previewVisible(){return sample.visible;},get location(){return reader.location;},get live(){return applicationReader;},replace(){applicationReader.session={...applicationReader.session,id:'replacement'};},hide(){applicationReader.visible=false;},show(){applicationReader.visible=true;},get busy(){return held.busy;},get external(){return held.external;},get error(){return reader.error;},get loadProgress(){return held.progress;},get loading(){return held.loading;}};
  }`);
 const {create}=await import(moduleUrl(code));
 const deferred=()=>{let resolve!:()=>void,reject!:(cause:unknown)=>void;const promise=new Promise<void>((yes,no)=>{resolve=yes;reject=no;});return {promise,resolve,reject};};

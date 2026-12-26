@@ -59,15 +59,39 @@ export type PhysicalState = {
   focusedPage: number | null;
   readingCover: boolean;
 };
+/** What stands round the book, in px of its host, so it takes the room that is left in the middle of it. */
+export type Room = {
+  top: number;
+  right: number;
+  bottom: number;
+  left: number;
+};
+/** What the paper looks like where nothing is printed: the sheets themselves, and the edges of all of them. */
+export type PaperTone = {
+  paper: string;
+  edge: string;
+  /** The faces of the block between the sheets. */
+  block: string;
+  lines: [string, string];
+};
 export type PhysicalOptions = {
   count: number;
   getPage(index: number): Promise<HTMLCanvasElement>;
   modelKind?: BindingKind;
-  thickness?: number;
+  /** Of a hardback, in percent of its height, or by how many pages it has, as a comic always is. */
+  thickness?: number | 'pages';
   entrance?: boolean;
   title?: string;
   controlled?: () => boolean;
   onDismiss?: () => void;
+  room?: Room;
+  tone?: PaperTone;
+  /** One page fills the room and turns like a whole leaf: only right pages are printed. For a screen that is higher than wide. */
+  single?: boolean;
+  /** Opens close up to one of the two pages, where both are too small to read. */
+  close?: boolean;
+  /** A tap on an open book, in shares of the host. Answers whether it was for something else than turning. */
+  onTap?: (tap: { x: number; y: number; page: number; u: number; v: number }) => boolean;
   onState?: (state: PhysicalState) => void;
   onError?: (error: unknown) => void;
 };

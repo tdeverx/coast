@@ -15,8 +15,7 @@
   import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
-  import { clock } from '../elements/note';
-  import { skippable } from '../elements/playing';
+  import { place as said, skippable } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -100,6 +99,7 @@
     if (had) { await tick(); home?.querySelector<HTMLElement>('.play button')?.focus(); }
   }
   // What comes out over it: the place someone goes to on the line, and what a button opens.
+  const paper = $derived(player?.playing.kind === 'book');
   const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: now.chapters?.findLast((one) => one.at <= seconds)?.title })); });
@@ -281,8 +281,8 @@
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content?.()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
           <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
-            {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
-            <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
+            {#if ahead.what.still}<div class="shot" class:page={paper}><Media size="fill" shape={paper ? 'poster' : 'wide'} art={ahead.what.still} name="" /></div>{/if}
+            <div class="when" class:short={!ahead.what.still}><Text counts>{said(player?.playing.kind ?? 'film', ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
@@ -294,8 +294,8 @@
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
+            {#if player && player.playing.kind !== 'book'}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
+            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -400,6 +400,8 @@
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
   /* by hand: a picture that small still shows who is in it */
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
+  /* by hand: a page of a book is higher than wide, so it takes three controls where a film takes four */
+  .shot.page { display: block; width: calc(3 * var(--size-control)); margin: 0; aspect-ratio: var(--shape-poster); }
   .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }
