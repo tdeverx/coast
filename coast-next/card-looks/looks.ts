@@ -64,8 +64,8 @@ const minutes = [[38, 98], [37, 98], [9, 98], [0, 98]] as const, loads = [['Wait
 const way = (by: WordsBy, name: string, line: string, title: { tall: string } | undefined) => ({ by, name, line, art: title!.tall });
 export const changes = {
   ways: [
-    way('mix', 'Mix', 'Numbers roll, the rest focuses', ferry), way('focus', 'Focus', 'All at once, as it is today', salt), way('roll', 'Roll', 'What changed rolls by', under), way('letters', 'Letters', 'One after the other', amber),
-    way('keep', 'Keep', 'Shared letters find their place', sun), way('slide', 'Slide', 'The whole line moves on', tide), way('count', 'Count', 'Past every number between', kestrel), way('wipe', 'Wipe', 'Left to right, soft edge', winter),
+    way('focus', 'Focus', 'All at once, as it is today', salt), way('roll', 'Roll', 'What changed rolls by', under), way('count', 'Count', 'Past every number between', kestrel),
+    way('letters', 'Letters', 'One after the other, with focus', amber), way('crisp', 'Letters, no focus', 'One after the other, sharp', winter),
   ],
   on: (at: number): CardBadge[] => {
     const [left, of] = minutes[at % 4]!, [says, share] = loads[at % 4]!;

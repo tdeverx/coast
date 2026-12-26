@@ -1,10 +1,10 @@
 /**
  * The ways a few words can give way to others. `mix`: a number rolls, what stays the same stays, and the rest comes into focus.
  * `focus`: all of it at once, like everything else in glass. `roll`: only what changed rolls by, up for more and down for less.
- * `letters`: one letter after the other. `keep`: letters both have go to their new place. `slide`: the whole line moves on. `count`: past every number on the way.
+ * `letters`: one letter after the other. `crisp`: the same, sharp all the way: each letter is gone before the next one stands there. `keep`: letters both have go to their new place. `slide`: the whole line moves on. `count`: past every number on the way.
  * `wipe`: from left to right, along a soft edge.
  */
-export const wordsBy = ['mix', 'focus', 'roll', 'letters', 'keep', 'slide', 'count', 'wipe'] as const;
+export const wordsBy = ['mix', 'focus', 'roll', 'letters', 'crisp', 'keep', 'slide', 'count', 'wipe'] as const;
 export type WordsBy = (typeof wordsBy)[number];
 
 /** Which letters stay: pairs of where one stands now and where it goes. */

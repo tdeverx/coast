@@ -78,7 +78,7 @@
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
     <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (room === undefined ? undefined : room - lead), 'push')} {@attach follow('--hug', () => hug, 'push')}>
-      <div class="write" inert={!open} {@attach focus(() => !tiny)}>
+      <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path)}<div class="steps">{#each path.slice(-3) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
           <span class="size" aria-hidden="true" bind:offsetWidth={hug}><Text lines={1}>{said || hint}</Text></span>
@@ -119,7 +119,8 @@
     --rest: calc(var(--round) + var(--line) * (min(var(--most), var(--hug) + 2 * var(--space-nest)) - var(--round)));
     position: relative; width: calc(var(--rest) + var(--open) * (var(--most) - var(--rest))); height: calc(var(--size-control) - (1 - var(--open)) * 2 * var(--space-nest));
   }
-  .write { display: flex; align-items: center; height: 100%; padding-inline: calc(var(--space-nest) + var(--open) * (var(--space-gap) - var(--space-nest))) calc(var(--space-nest) + var(--open) * var(--size-control)); }
+  /* Words go in as far as any. What was picked is a button like the one at the end, so it stands right in its own end of the line, as far from the side as from above and below. */
+  .write { --picked: 0; display: flex; align-items: center; height: 100%; padding-inline: calc((1 - var(--picked)) * (var(--space-nest) + var(--open) * (var(--space-gap) - var(--space-nest)))) calc(var(--space-nest) + var(--open) * var(--size-control)); }
   .line { flex: 1; position: relative; min-width: 0; height: 100%; }
   /* The bounce on the way back is not a reason to cut the word off. */
   .hint { position: absolute; inset: 0; min-width: min(var(--hug), var(--most)); display: grid; align-items: center; pointer-events: none; }
@@ -129,8 +130,8 @@
   .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   input { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
   .steps { display: flex; align-items: center; gap: var(--space-nest); }
-  .steps:not(:empty) { padding-right: var(--space-nest); }
-  .step { flex: none; --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); }
+  .steps:not(:empty) { padding-right: var(--space-gap); }
+  .step { flex: none; --outer-height: var(--size-control); }
   /* As far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
   .found { position: absolute; top: calc(100% + var(--off)); inset-inline: 0; }
   .found > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }

@@ -67,6 +67,8 @@
     const moves = (node: HTMLElement, comes: boolean) => (share: number) => { node.style.translate = `0 ${((comes ? 1 - share : -share) * way * line).toFixed(2)}px`; node.style.opacity = within(comes ? share : 1 - share).toFixed(3); };
     const whole = (write: typeof blur, on: MotionName): Part[] => [{ on, wait: 0, write: write(left.querySelector<HTMLElement>('.text')!, false) }, { on, wait: 0, write: write(came.querySelector<HTMLElement>('.text')!, true) }];
 
+    // However many there are, the last one sets off soon after the first. by hand: six steps later
+    const step = (all: number) => Math.min(1, 6 / all) * motions.carry.step / 1000;
     /** What rolls by fades out above and below its line. */
     const rolling = () => { for (const node of [left, came]) node.dataset.rolls = ''; };
     const says = by === 'count' ? counting(from, to) : undefined;
@@ -83,13 +85,16 @@
     if (by === 'focus' || by === 'count') return whole(blur, 'push');
 
     // The rest goes letter by letter.
+    if (by === 'crisp') {
+      // Sharp letters over each other cannot be read, so one is gone before the other is there.
+      const each = step(Math.max(olds.length, news.length)), shown = (node: HTMLElement, of: (share: number) => number) => (share: number) => { node.style.opacity = within(of(share)).toFixed(3); };
+      return [...olds.map((node, i): Part => ({ on: 'push', wait: each * i, write: shown(node, (share) => 1 - 2 * share) })), ...news.map((node, i): Part => ({ on: 'push', wait: each * i, write: shown(node, (share) => 2 * share - 1) }))];
+    }
     const alike = ends(from, to), rolls = by === 'roll' || (by === 'mix' && digits(from, to, alike));
     const stays: Stays = by === 'letters' ? [] : by === 'keep' ? shared(from, to) : by === 'mix' && !rolls && alike.length < 2 ? [] : alike;
     if (rolls) rolling();
     const at = (node: HTMLElement) => node.getBoundingClientRect().left - node.parentElement!.getBoundingClientRect().left;
     const parts: Part[] = [];
-    // However many there are, the last one sets off soon after the first. by hand: six steps later
-    const step = (all: number) => Math.min(1, 6 / all) * motions.carry.step / 1000;
     const kept = new Map(stays.map(([a, b]) => [b, a])), gone = new Set(stays.map(([a]) => a));
     for (const [b, a] of kept) {
       const far = at(olds[a]!) - at(news[b]!), node = news[b]!;
