@@ -8,7 +8,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | --- | --- | --- | --- |
 | `titles` | `Featured[]` | required | What it shows. With more than one they take turns, in this order. |
 | `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
-| `place` | `'top' \| 'across' \| 'card'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and lifts like every card. Between the rows only pictures are shown, no trailers. |
+| `place` | `'top' \| 'across' \| 'card'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and answers like every `Card`: glass eases in over it, it lifts, and the ones beside it step back. Between the rows only pictures are shown, no trailers. |
 | `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
 | `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
 | `hold` | `number` | `lasts.glance` | How long a picture stays, before its trailer and after it, in seconds. |

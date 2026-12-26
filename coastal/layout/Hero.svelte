@@ -8,6 +8,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
+  import Look from '../elements/Look.svelte';
   import Options from '../elements/Options.svelte';
   import Text from '../elements/Text.svelte';
   import Title from '../elements/Title.svelte';
@@ -30,6 +31,7 @@
   import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
+  import { useRow } from './row.svelte';
   import { takeTurn, type Phase } from './turn';
 
   let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
@@ -37,7 +39,7 @@
     titles: Featured[];
     /** Which of them, counted from 0. */
     shown?: number;
-    /** On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and lifts like every card. Between the rows only pictures are shown, no trailers. */
+    /** On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and answers like every `Card`: glass eases in over it, it lifts, and the ones beside it step back. Between the rows only pictures are shown, no trailers. */
     place?: 'top' | 'across' | 'card';
     /** Something lies over it, like a film or an open search. Everything in it waits. */
     covered?: boolean;
@@ -62,7 +64,7 @@
   // Between the rows it answers like a card. One that runs off both sides of the page has no edge to lift by, so it stays as it is, and only what is on it answers.
   const top = $derived(place === 'top'), card = $derived(place === 'card'), pressed = $derived(!top && !!onopen);
   const whole = useWhole(() => card && pressed), answer = useAnswer(() => pressed, () => false);
-  let over = $state(false), near = $state(false);
+  let over = $state(false), near = $state(false), offered = $state(false);
   /** Glass costs for as long as it is there, so further down it only is when it is about to be seen. */
   const made = $derived(top || near);
   /** Hears how far the blur under the words goes on past the picture, see `drawn`. */
@@ -72,6 +74,11 @@
   const attend: Attachment<HTMLElement> = (node) => { const past = pointed(node, (is) => { over = is; }), gone = nearScreen(node, (is) => { near = is; }); return () => { past(); gone(); }; };
 
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
+  // A card has the look of every card. Its menu has the pointer while it is open, so the card stays as it was until that is gone.
+  const id = $props.id(), beside = useRow();
+  const used = $derived(card && pressed && (over || keyed || offered)), back = $derived(card && beside?.at !== undefined && beside.at !== id);
+  $effect(() => { const is = used; untrack(() => beside?.point(id, is)); });
+  $effect(() => () => beside?.point(id, false));
   /** Stopped by hand, or let go by hand although the person asked for less movement. */
   let stopped = $state(false), asked = $state(false), sound = $state(false);
   let phase = $state<Phase>('picture'), broken = $state<string[]>([]), failed = $state<string[]>([]);
@@ -169,8 +176,7 @@
   const focus = (at?: string): Attachment<HTMLImageElement> => (node) => { if (at) node.style.objectPosition = at; };
 </script>
 
-{#snippet body()}
-<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
+{#snippet scene()}
   <div class="scene" data-corner={card ? '' : undefined} data-body={card ? '' : undefined} data-lg-rides={card ? '' : undefined}>
   <!-- Under the blur and the dark, all of it only to look at. -->
   <div class="world" aria-hidden="true">
@@ -201,8 +207,13 @@
   </div>
   {/if}
   </div>
+{/snippet}
+
+{#snippet body()}
+<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
+  {#if card}<Look shape="wide" near={used} held={answer.steps > 2} aside={back}>{@render scene()}</Look>{:else}{@render scene()}{/if}
   <Plane>
-  {#if pressed}<button class="open" type="button" data-corner={card ? '' : undefined} data-lg-whole data-tint={card ? '' : undefined} data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
+  {#if pressed}<button class="open" type="button" data-corner={card ? '' : undefined} data-lg-whole data-tint={card ? '' : undefined} data-answer={card ? undefined : Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
@@ -234,13 +245,15 @@
 </header>
 {/snippet}
 
-{#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
+{#if title}{#if offers}<Options label={title.name} menu={offers} onopen={(is) => (offered = is)}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
   header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   /* As wide as a wide card would be at that height, and never wider than the page has room for. */
-  [data-place='card'] { width: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); height: var(--size-panel); pointer-events: auto; }
+  [data-place='card'] { --outer-card: var(--size-panel); --wide: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); width: var(--wide); height: var(--size-panel); pointer-events: auto; }
+  /* In a `Look`, which is as wide as what stands in it. */
+  [data-place='card'] .scene { position: relative; inset: auto; width: var(--wide); height: var(--size-panel); }
   .scene { position: absolute; inset: 0; }
   .scene[data-corner], .open { --corner: var(--radius); --side: var(--size-panel); }
   .scene[data-corner] { overflow: hidden; }
