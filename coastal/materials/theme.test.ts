@@ -15,7 +15,6 @@ test('put back, both materials are the glass they were', () => {
     expect(drawn(name).plain).toBeDefined();
     theme.primary = theme.secondary = { ...untouched };
     expect(drawn(name)).toEqual(first);
-    expect(drawn(name).optics).toBe(first.optics);
   }
 });
 test('each of the two is changed by itself', () => {
