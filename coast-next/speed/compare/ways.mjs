@@ -17,8 +17,8 @@ const parts = [
   ['materials/materials.ts', (code) => swap(swap(code, 'get progressive() { watched(); return !plain; }', "get progressive() { watched(); return !plain && WAY !== 'simple'; }"), 'get none() { watched(); return none; }', "get none() { watched(); return none || WAY === 'noblur'; }")],
   ['ios/detect.ts', (code) => swap(code, '(): boolean => !isAppleTouchDevice()', '(): boolean => WAY !== "bitmap" && !isAppleTouchDevice()')],
   ['render/direct.ts', (code) => {
-    code = swap(code, 'const metrics = renderer.render(frame);', `
-      const metrics = WAY === 'nodraw' || WAY === 'off' ? { redrawn: 0, held: 0, surfaces: 0 } : renderer.render(frame);
+    code = swap(code, 'const metrics = renderer.render(options.telemetry.tracing ? { ...frame, trace: true } : frame);', `
+      const metrics = WAY === 'nodraw' || WAY === 'off' ? { redrawn: 0, held: 0, surfaces: 0 } : renderer.render(options.telemetry.tracing ? { ...frame, trace: true } : frame);
       if (metrics.surfaces) (globalThis as any).speedPicture?.();`);
     return swap(code, '      showPictures(renderer.takePictures(), canvases);', "      if (WAY === 'nocopy') for (const { bitmap } of renderer.takePictures()) bitmap.close(); else showPictures(renderer.takePictures(), canvases);");
   }],
