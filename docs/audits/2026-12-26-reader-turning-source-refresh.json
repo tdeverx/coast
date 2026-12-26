@@ -3,12 +3,12 @@
   "baseline": "77bdc18afcda7f8e01b76a8df3935fdf73fd12a7",
   "blanketAcceptance": false,
   "review": [
-    "The e-book reader loses its Previous and Next buttons, as the owner asked, since the books and comics that open as an object have none. The arrow keys turn an e-book's pages too: the reader's key handling no longer leaves out the window an e-book opens in, and a page, being a document of its own, passes its arrow keys, a swipe and a press on its left or right third on to the reader. A press on a link, in the middle or while words are marked turns nothing. The place in the book and the progress bar stay. No server code and no request changes."
+    "The e-book reader loses its Previous and Next buttons, as the owner asked, since the books and comics that open as an object have none. The arrow keys turn an e-book's pages too: the reader's key handling no longer leaves out the window an e-book opens in, and a page, being a document of its own, passes its arrow keys, a swipe and a press on its left or right third on to the reader. A finger's sideways move is kept from the browser's scrolling, the keys work while the window's own button has the focus, and Escape inside a page closes the reader. A press on a link, in the middle or while words are marked turns nothing. The place in the book and the progress bar stay. No server code and no request changes."
   ],
   "files": {
     "src/lib/reading/Reader.svelte": {
       "previous": "4ff888c508037a97369fa60937b486e7d01287fa462221f274b9f807834da275",
-      "current": "80608774735f08de0eb2ffe3847264ee144616c8e17f6f208572f74bd1f69589"
+      "current": "7c030115d9060d096ba465292876018ae7699836f559e7a77608d1b88d00ada5"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "a924d99f8776b06392010fc839646716735cad3f092388fa00e137ae541d4f86",

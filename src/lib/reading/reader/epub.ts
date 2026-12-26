@@ -5,7 +5,7 @@ import type { ReaderEngine,ReaderOptions } from './engine';
 import { readerLoad } from './load';
 import { ownEpubResources } from './epub-resources';
 import { turnOfKey, turnOfPress } from './turning';
-export async function epubReader({host,source,location,signal,changed,progress,turn}:ReaderOptions):Promise<ReaderEngine>{
+export async function epubReader({host,source,location,signal,changed,progress,turn,dismiss}:ReaderOptions):Promise<ReaderEngine>{
  signal.throwIfAborted();
  let blob:Blob;
  if(typeof source==='string'){
@@ -56,7 +56,9 @@ export async function epubReader({host,source,location,signal,changed,progress,t
  // A page is a document of its own, so the keys and presses on it never reach the reader around it.
  view.hooks.content.register((contents:{document:Document})=>{
   const page=contents.document;let from:{x:number;y:number}|undefined;
-  page.addEventListener('keydown',event=>{const direction=!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.altKey?turnOfKey(event.key):undefined;if(direction){event.preventDefault();turn?.(direction);}});
+  // A finger moving sideways is a page turn here, not the browser's own scrolling, which would end the press.
+  page.documentElement.style.touchAction='pan-y';
+  page.addEventListener('keydown',event=>{const direction=!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.altKey?turnOfKey(event.key):undefined;if(direction){event.preventDefault();turn?.(direction);}else if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();dismiss?.();}});
   page.addEventListener('pointerdown',event=>{from=event.isPrimary&&event.button===0?{x:event.screenX,y:event.screenY}:undefined;});
   page.addEventListener('pointerup',event=>{
    const began=from;from=undefined;

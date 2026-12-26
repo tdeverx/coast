@@ -115,7 +115,9 @@
 <svelte:window onkeydown={event=>{
  if(!reader.visible||event.defaultPrevented)return;
  const target=event.target;
- if(target instanceof HTMLElement&&target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
+ // The arrow keys mean nothing to a button, and the reader's window opens with the focus on one.
+ const turns=event.key==='ArrowLeft'||event.key==='ArrowRight';
+ if(target instanceof HTMLElement&&target.closest(turns?'input,textarea,select,[contenteditable="true"]':'input,textarea,select,button,a,[contenteditable="true"]'))return;
  // An e-book opens in a window that closes on Escape by itself. The arrow keys turn its pages like any other book's.
  const windowed=!preview&&target instanceof HTMLElement&&!!target.closest('dialog');
  if(event.key==='Escape'&&!preview&&!windowed){event.preventDefault();close();return;}
