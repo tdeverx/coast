@@ -93,10 +93,11 @@ export async function fallbackArtwork(id: string, type: string) {
       )
     ),
   ];
-  let source: string | undefined;
+  let source: string | undefined, failed = false;
   const fallbacks: ArtworkImages[] = [];
   for (const mediaId of lineage) {
-    const artwork = await pending(mediaId,()=>lookup(mediaId));
+    // A title the catalogue no longer has, or a catalogue that does not answer, has no picture to give: the next level is asked, and the card shows its stand-in.
+    const artwork = await pending(mediaId,()=>lookup(mediaId)).catch((): ArtworkImages => { failed = true; return {}; });
     fallbacks.push(artwork);
     source = artwork[type as keyof ArtworkImages];
     if (source) break;
@@ -106,7 +107,7 @@ export async function fallbackArtwork(id: string, type: string) {
   if (!source)
     return new Response('Image unavailable.', {
       status: 404,
-      headers: { 'Cache-Control': 'private, max-age=3600' },
+      headers: { 'Cache-Control': failed ? 'private, max-age=60' : 'private, max-age=3600' },
     });
   const url = tmdbArtworkUrl(source, (await getConfig()).cacheTmdbArtwork, type === 'logo')!;
   return new Response(null, {
