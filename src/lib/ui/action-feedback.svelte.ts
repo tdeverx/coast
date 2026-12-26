@@ -1,3 +1,4 @@
+import { randomId } from '#lib/random-id.js';
 import { onDestroy, untrack, type Snippet } from 'svelte';
 import { api, coastConnectionMessage, message, refreshAfterChange } from './client';
 import { page } from '$app/state';
@@ -21,7 +22,7 @@ export function createFeedback(record?:(notice:FeedbackRecord,viewerId?:string)=
   function publish(input: Omit<ActionNotice,'id'>,persist=true) {
     const viewerId = viewer?.();
     const previous = input.owner ? state.notices.find(value => value.viewerId === viewerId && value.owner === input.owner) : undefined;
-    const notice = {...input, id: previous?.id ?? crypto.randomUUID(), viewerId};
+    const notice = {...input, id: previous?.id ?? randomId(), viewerId};
     state.notices = [...state.notices.filter(value => value.viewerId !== viewerId || value.owner !== notice.owner ||
       !notice.owner && (value.kind !== notice.kind || !!value.undo !== !!notice.undo)), notice];
     if(persist && notice.kind==='error')record?.({id:notice.id,text:notice.text,kind:notice.kind,pending:notice.busy},notice.viewerId);
