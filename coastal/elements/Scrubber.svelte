@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
+  import { resized } from '../materials/resized';
   import { clock } from './note';
   import { hops, type Chapter } from './playing';
 
@@ -45,14 +46,17 @@
   };
   const drag: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
-    const read = (event: PointerEvent) => { const box = node.getBoundingClientRect(); return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * length; };
+    let across = 0;
+    const under = () => { const box = node.getBoundingClientRect(); return Math.min(1, Math.max(0, (across - box.left) / box.width)) * length; }, read = (event: PointerEvent) => { across = event.clientX; return under(); };
+    // It can get longer or shorter under a mouse that lies still, which then points at something else.
+    const off = resized(() => { if (pointing !== undefined && moving === undefined) pointing = under(); }, node);
     // What holds it may stretch along with a hand. This one goes along the line instead.
     node.addEventListener('pointerdown', (event) => { if (event.button || disabled) return; event.stopPropagation(); node.setPointerCapture(event.pointerId); moving = read(event); }, { signal });
     node.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') pointing = read(event); if (moving !== undefined && node.hasPointerCapture(event.pointerId)) moving = read(event); }, { signal });
     node.addEventListener('pointerup', () => { if (moving !== undefined) onseek(moving); moving = undefined; }, { signal });
     node.addEventListener('pointerleave', () => { pointing = undefined; }, { signal });
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
-    return () => { stop.abort(); pointing = undefined; };
+    return () => { stop.abort(); off(); pointing = undefined; };
   };
   const steps: Record<string, number> = { ArrowLeft: -hops.back, ArrowDown: -hops.back, ArrowRight: hops.back, ArrowUp: hops.back, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity };
   function key(event: KeyboardEvent) {
