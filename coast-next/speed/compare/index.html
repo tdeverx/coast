@@ -22,7 +22,7 @@ button{margin:0 0 24px;min-height:44px;padding:0 20px;border:0;border-radius:22p
   let turns = null; try { turns = JSON.parse(localStorage.getItem('coast-glass-turns')); } catch { /* none yet */ }
   const lines = [['Frames a second, still', 'still', 'fps', ''], ['Page time for each picture, still', 'still', 'each', ' ms'], ['Page busy, still', 'still', 'busy', '%'],
     ['Frames a second, scrolling', 'scroll', 'fps', ''], ['Page time for each picture, scrolling', 'scroll', 'each', ' ms'], ['Page busy, scrolling', 'scroll', 'busy', '%'],
-    ['One frame in twenty takes longer than, scrolling', 'scroll', 'slow', ' ms'], ['Longest pause, scrolling', 'scroll', 'longest', ' ms'], ['Longest pause as a scroll starts', 'first', 'longest', ' ms']];
+    ['One frame in twenty takes longer than, scrolling', 'scroll', 'slow', ' ms'], ['Longest pause, scrolling', 'scroll', 'longest', ' ms'], ['Longest pause as a scroll starts', 'first', 'longest', ' ms'], ['Trailer playing, still', 'still', 'film', '%'], ['Trailer playing, scrolling', 'scroll', 'film', '%']];
   // The middle one of the rounds, and the lowest and highest.
   const value = (version, [, part, name, unit]) => {
     const all = turns.runs.filter((run) => run.version === version).map((run) => run[part][name]).sort((a, b) => a - b);
@@ -35,14 +35,14 @@ button{margin:0 0 24px;min-height:44px;padding:0 20px;border:0;border-radius:22p
     for (const name of versions) { const head = document.createElement('th'); head.textContent = name; get('names').append(head); }
     for (const line of lines) { const row = get('rows').insertRow(); const head = document.createElement('th'); head.textContent = line[0]; row.append(head); versions.forEach((_, version) => { row.insertCell().textContent = value(version, line); }); }
   }
-  get('how').append(` That takes about ${Math.ceil(versions.length * 3 * 19 / 60)} minutes.`);
+  get('how').append(` That takes about ${Math.ceil(versions.length * 3 * 20 / 60)} minutes.`);
   get('start').onclick = () => {
     const there = versions.map((_, version) => version), left = [...there, ...there.toReversed(), ...there];
     localStorage.setItem('coast-glass-turns', JSON.stringify({ left, all: left.length, runs: [] }));
     location.href = `v${left[0]}/index.html`;
   };
   get('copy').onclick = async ({ currentTarget }) => {
-    const text = lines.map((line) => `${line[0]}: ${versions.map((name, version) => `${name} ${value(version, line)}`).join(', ')}`).join('\n') + `\n${last.size.join(' x ')}, trailer ${turns.runs.every((run) => run.film) ? 'playing' : 'not always playing'}, ${last.browser}`;
+    const text = lines.map((line) => `${line[0]}: ${versions.map((name, version) => `${name} ${value(version, line)}`).join(', ')}`).join('\n') + `\n${last.size.join(' x ')}, ${last.browser}`;
     try { await navigator.clipboard.writeText(text); currentTarget.textContent = 'Copied'; } catch { currentTarget.textContent = 'Could not copy, a screenshot is fine'; }
   };
 }
