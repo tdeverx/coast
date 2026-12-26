@@ -36,6 +36,13 @@ test('temporary restore failure retains room identity, authoritative rejection r
  client.delivery(()=>Promise.reject(new client.ApiError(403)));await sync.restoreSynced();expect(stored.has('coast:synced')).toBe(false);
 });
 
+test('a refresh of the page does not load the film again for someone who is in the party',async()=>{
+ stored.set('coast:synced','room');sync.syncedPlayer.room=room;
+ const asked:string[]=[];client.delivery((path:string)=>{asked.push(path);return Promise.resolve(room);});
+ await sync.restoreSynced();expect(asked).toEqual([]);expect(sync.syncedPlayer.room).not.toBeNull();
+ await sync.leaveSynced();
+});
+
 test('creating a party sends the current playback state',async()=>{
  const playback=await import(playbackUrl);
  for(const paused of [false,true]){
