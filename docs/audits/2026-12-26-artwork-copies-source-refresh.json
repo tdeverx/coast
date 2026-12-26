@@ -57,8 +57,8 @@
       "current": "db5690563e0cb714f56e350c85006e2cf9d87c36769cd7f1f872079eb4bee887"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "a37ca933c329096693ad7dc2d8e1a4c209d40ed735f4441bb030714e4267ee6f",
-      "current": "f76c729970e9367a2f021a6335f7fe993544de3dac4400f982c7b10ee8dcea1b"
+      "previous": "69b8bfa0c3e0711510b218fe282be99e01b6e0c637af05ef49b63df0fa4a1e70",
+      "current": "5f0f3ae624ab89ce022e23db05c9a91f2991e66cc8563632fb36432dd97644e3"
     },
     "vite.config.ts": {
       "previous": "0f0e9ade751ad1a46c6a7c347e04c5507cefc434e23fddfa6216595f5ad66074",
