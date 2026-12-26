@@ -83,6 +83,8 @@
     /* It comes to rest with a card at its start, never halfway through one, or at its end. */
     scroll-snap-type: x mandatory;
     overflow-x: auto;
+    /* A row moves sideways only. Left to itself the other way becomes `auto` too, and what reaches below a card, like its glass under a pointer, then lets the wheel move the row instead of the page. */
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
