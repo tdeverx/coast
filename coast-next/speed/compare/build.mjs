@@ -26,7 +26,7 @@ const show = async (root, version) => {
       if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', 'const metrics = renderer.render(frame); if (metrics.surfaces) (globalThis as any).speedPicture?.();');
     },
   };
-  await build({ ...base, configFile: false, logLevel: 'error', define: { ...base.define, VERSION: JSON.stringify(version) }, plugins: [measure, ...base.plugins],
+  await build({ ...base, configFile: false, logLevel: 'error', plugins: [measure, ...base.plugins],
     build: { ...base.build, assetsInlineLimit: 10_000_000, emptyOutDir: true, outDir: join(out, `v${version}`) } });
   const index = join(out, `v${version}`, 'index.html');
   await writeFile(index, (await readFile(index, 'utf8')).replace(/<title>.*<\/title>/, '<title>Glass speed test</title>'));
