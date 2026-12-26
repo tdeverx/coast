@@ -141,8 +141,8 @@
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
 {#snippet content()}<Swap id={making ? 'card' : home ? hub.me : deep ? 'backstage' : own ? `own ${own}` : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ making, home, titles, others, leads, at: search.at, own: own ? hub.running.automations.one(own) : undefined }}>{#snippet children(now, here)}{#if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.own}<Automatic {hub} one={now.own} automations={hub.running.automations} who={hub.me} onback={search.return} onopen={hub.opens!} />{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onfeature={feature} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
-{#snippet cards(titles: Title[])}
-  {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
+{#snippet cards(titles: Title[], large = false)}
+  {#each titles as title (title.id)}<Poster {title} {large} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
 {/snippet}
 
 <!-- What is in it, where it has episodes, and else more like it. -->
@@ -151,9 +151,9 @@
   {#if season}<Section title={season.name}>{#each season.episodes as one, at (one.id)}<Titled guide kind="episode" caption owner={hub.me === 'morgan'} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => open(item.id)} onplay={(start) => begin(playback, item, { season, at }, start)} />{/each}</Section>
   {:else}<Section title="More like this">{@render cards(alike(item))}</Section>{/if}
 {/snippet}
-{#snippet between(item: Title, place: 'across' | 'card')}
+{#snippet between(item: Title)}
   {#snippet row()}{@render within(item)}{/snippet}
-  <Feature title={item} {place} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} {row} />
+  <Feature title={item} owner={hub.me === 'morgan'} saved={search.later.includes(item.id)} featured={heroes.some(({ id }) => id === item.id)} onopen={() => open(item.id)} onplay={(start) => play(item.id, start)} onsave={() => keep(item.id)} onfeature={() => feature(item.id)} {row} />
 {/snippet}
 
 {#snippet page(titles: Titles, others: Title[], leads: Featured[], here: boolean)}
@@ -161,9 +161,9 @@
   <Page {hero}>
     <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
     <Section title="New to you">{@render cards(others.filter((title) => goingOf(title).type === 'film'))}</Section>
-    {#if worth[0]}{@render between(worth[0], 'across')}{/if}
+    {#if worth[0]}{@render between(worth[0])}{/if}
     <Section title="With friends">{@render cards(others.filter((title) => goingOf(title).type === 'series'))}</Section>
-    {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}{@render between(item, 'card')}{/each}</Section>{/if}
+    {#if worth.length > 1}<Section title="Worth a look">{@render cards(worth.slice(1), true)}</Section>{/if}
     <Section title="Universes">{#each universes as { name, inside, art } (name)}<Collection {name} {inside} {art} onopen={() => search.go({ world: 'universes', page: name })} />{/each}</Section>
   </Page>
 {/snippet}

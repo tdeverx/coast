@@ -15,7 +15,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import Button from './Button.svelte';
-  import { corners as all, placed, type CardBadge, type Corner, type Corners } from './card';
+  import { corners as all, placed, raised, type CardBadge, type Corner, type Corners } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
   import Look from './Look.svelte';
@@ -23,7 +23,7 @@
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, icon, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
+  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -32,6 +32,10 @@
     icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
+    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. */
+    size?: 'card' | 'large';
+    /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
+    logo?: string;
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
     caption?: boolean | 'inside';
     /** One line under the name, like which episode. Only with `caption`. */
@@ -60,6 +64,7 @@
     onpoint?: (is: boolean) => void;
   } = $props();
   const { focus, share } = useMotion();
+  const large = $derived(size === 'large' && place === 'page'), caption = $derived(large ? 'inside' : named);
   const live = $derived(!!href || !!onclick || !!action || !!menu);
   const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
   let more = $state<HTMLElement>();
@@ -99,7 +104,7 @@
 
   let near = $state(false);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
-  const shown = $derived(placed(badges, corners));
+  const shown = $derived(placed(badges, caption === 'inside' ? raised(corners) : corners));
   const says = $derived([name, picked && 'Selected', caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
 
   /** Two badges beside each other that do not fit: those with an icon that says enough drop their words. */
@@ -136,7 +141,7 @@
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
-    <Look {shape} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {line}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
+    <Look {shape} {large} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {logo} {line}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -172,7 +177,7 @@
     </span></Surface>
   </div>
 {:else}
-<div class="card">
+<div class="card" class:large>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
@@ -180,6 +185,7 @@
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
+  .large { --outer-card: var(--size-panel); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }

@@ -115,7 +115,8 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       clearTimeout(redrawTimer);
       // Coast: reading a buffer can wait for all the card was given, so it is done while that is nothing.
       meter(true);
-      const metrics = renderer.render(frame);
+      // Coast: which glass was drawn is told here too, while somebody listens (see `subscribeFrames`).
+      const metrics = renderer.render(options.telemetry.tracing ? { ...frame, trace: true } : frame);
       showPictures(renderer.takePictures(), canvases);
       renderer.left();
       const at = performance.now();

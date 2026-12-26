@@ -10,10 +10,13 @@
   import Icon from './Icon.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { shape = 'poster', small = false, near = false, held = false, picked, aside = false, inside = false, name, line, under, children }: {
+  import Title from './Title.svelte';
+  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
+    /** As large as a panel. The name in its foot is a title there, and the line under it always stays. */
+    large?: boolean;
     /** Pointed at, or reached by keyboard. */
     near?: boolean;
     held?: boolean;
@@ -24,9 +27,9 @@
     /** Its name stands in the foot of the picture, over any glass. The line under it comes up when it is pointed at. */
     inside?: boolean;
     name?: string;
+    /** Its name as a picture, for a large one. */
+    logo?: string;
     line?: string;
-    /** What lies on the picture under the glass, like the blur and the dark that words stand on. It comes over the shade of stepping back, so a blur in it reads that shade and does not get it a second time. */
-    under?: Snippet;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
@@ -46,13 +49,12 @@
     {@render children()}
     <span class="over dim" data-corner={corner}></span>
     {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
-    {#if under}<span class="over" data-corner={corner}>{@render under()}</span>{/if}
   </span>
   {#if made}
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot"><Text lines={1}>{name}</Text>{#if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>
@@ -72,6 +74,7 @@
   .sheet :global(.coastal-surface) { pointer-events: none; }
 
   .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); pointer-events: none; }
+  .foot.large { display: grid; gap: var(--space-gap); }
   .round .foot { inset-inline: calc(100% / 5); text-align: center; } /* by hand: where a circle is still wide enough for words */
   /* It comes up out of nothing: what is not there yet runs out softly, and is not cut off. by hand: the soft stretch is as long as the line is high */
   .more { display: block; height: calc(var(--near) * var(--space-gap)); }

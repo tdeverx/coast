@@ -46,6 +46,9 @@ export function placed(badges: readonly CardBadge[], where: Corners): Partial<Re
   return shown;
 }
 
+/** The same without the corners at the foot, where the name stands. What was there comes after what is above it. */
+export const raised = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['bottom-left'] ?? [])], 'top-right': [...(where['top-right'] ?? []), ...(where['bottom-right'] ?? [])] });
+
 /** Gives a corner these badges. A badge stands in one corner, so it leaves the one it was in. */
 export function moved(where: Corners, corner: Corner, ids: readonly string[]): Corners {
   return Object.fromEntries(corners.map((one) => [one, one === corner ? [...ids] : (where[one] ?? []).filter((id) => !ids.includes(id))]));
