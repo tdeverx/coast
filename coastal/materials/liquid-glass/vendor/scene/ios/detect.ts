@@ -14,20 +14,9 @@ export function isAppleTouchDevice(): boolean {
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
-/** Coast: Firefox's engine. The others name it too, but only as what they are like. */
-export function isGecko(): boolean {
-  return typeof navigator !== "undefined" && /\bGecko\/\d/.test(navigator.userAgent ?? "");
-}
-
-/** Coast: Safari's engine, which is every browser on an iPhone. A worker can't tell, and says no. */
-export function isAppleEngine(): boolean {
-  return typeof navigator !== "undefined" && (navigator.vendor ?? "").startsWith("Apple");
-}
-
 /**
- * Coast: where a WebGL canvas that is an element is cheaper to show than an `ImageBitmap` of one that isn't. Not on an
- * iPhone or iPad: it hasn't been timed there, and they have little memory for one more canvas.
+ * Coast: whether glass is shown from a WebGL canvas that is an element (see `createSheet`), not from an `ImageBitmap`.
+ * Everywhere but on an iPhone or iPad: it hasn't been tried there, and they have little memory for one more canvas.
+ * This is all that is told apart by where it runs. Every other browser gets the same.
  */
-export function showsFromElement(): boolean {
-  return isGecko() || (isAppleEngine() && !isAppleTouchDevice());
-}
+export const showsFromElement = (): boolean => !isAppleTouchDevice();

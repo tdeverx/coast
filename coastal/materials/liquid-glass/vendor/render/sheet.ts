@@ -10,7 +10,7 @@ export function wipe(context: CanvasRenderingContext2D, x: number, y: number, wi
 }
 
 /**
- * Coast: what Firefox, and Safari on a Mac, show their pictures from instead of an `ImageBitmap`. In Firefox
+ * Coast: what pictures are shown from instead of an `ImageBitmap`. In Firefox
  * `transferToImageBitmap` waits until the card is done and then copies the whole canvas into memory and back,
  * which was half of all the page did. A WebGL canvas that is an element is drawn into a 2D canvas on the card,
  * without either. That copies all of it each time too, so it is drawn once, here, and every surface takes its

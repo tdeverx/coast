@@ -8,7 +8,7 @@ import type {
   WorkerMessage,
 } from "../protocol";
 import type { Telemetry } from "../scene/telemetry";
-import { isAppleTouchDevice, isGecko } from "../scene/ios/detect";
+import { isAppleTouchDevice } from "../scene/ios/detect";
 import { wipe } from "./sheet";
 import RenderWorker from "./worker.ts?worker&inline";
 
@@ -142,8 +142,6 @@ export type Canvases = Map<
 
 /** Put what the worker drew on the canvases it is for, all of it in one task. */
 export function showPictures(pictures: readonly Picture[], canvases: Canvases): void {
-  // Coast: Firefox keeps the canvas on the graphics card only this way (see `wipe`).
-  const wipes = isGecko();
   for (const { bitmap, parts } of pictures) {
     for (const part of parts) {
       const canvas = canvases.get(part.surface)?.[part.cast ? "cast" : "glass"];
@@ -154,11 +152,8 @@ export function showPictures(pictures: readonly Picture[], canvases: Canvases): 
       if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
       const context = canvas.getContext("2d");
       if (!context) continue;
-      const whole = !wipes && width === canvasWidth && height === canvasHeight;
-      // "copy" would clear the rest of the canvas.
-      context.globalCompositeOperation = whole ? "copy" : "source-over";
-      if (wipes) wipe(context, dx, dy, width, height);
-      else if (!whole) context.clearRect(dx, dy, width, height);
+      // Coast: never replaced with "copy", see `wipe`.
+      wipe(context, dx, dy, width, height);
       context.drawImage(bitmap, part.x, part.y, width, height, dx, dy, width, height);
     }
     bitmap.close();

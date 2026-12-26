@@ -2,7 +2,7 @@ import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
 import { createSheet } from "./sheet";
-import { isGecko, showsFromElement } from "../scene/ios/detect";
+import { showsFromElement } from "../scene/ios/detect";
 
 /** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
 const WARM_POLL_MS = 50;
@@ -42,7 +42,6 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     ready = false;
     options.onError(error instanceof Error ? error.message : String(error));
   };
-  const gecko = isGecko();
   const meter = (starting = false) => {
     if (!starting) meterTimer = undefined;
     if (!renderer || !ready || disposed) return;
@@ -91,7 +90,6 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     if (!linksInBackground && idle < WARM_IDLE_MS) return scheduleWarm(WARM_IDLE_MS - idle);
     try {
       if (renderer.warm()) scheduleWarm(linksInBackground ? WARM_POLL_MS : WARM_IDLE_MS);
-      else renderer.roomAhead();
     } catch (error) { fail(error); }
   };
   const lost = (event: Event) => {
@@ -115,11 +113,11 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     if (!renderer || !ready || disposed || renderer.lost) return;
     try {
       clearTimeout(redrawTimer);
-      // Coast: in Firefox reading a buffer waits for all the card was given, so it is done while that is nothing.
-      if (gecko) meter(true);
+      // Coast: reading a buffer can wait for all the card was given, so it is done while that is nothing.
+      meter(true);
       const metrics = renderer.render(frame);
       showPictures(renderer.takePictures(), canvases);
-      if (gecko) renderer.left();
+      renderer.left();
       const at = performance.now();
       if (lastDraw === -Infinity) { renderer.mark(); lastDraw = at; scheduleWarm(WARM_POLL_MS); }
       lastDraw = at;
@@ -139,7 +137,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   queueMicrotask(() => {
     if (disposed) return;
     try {
-      // Coast: in Firefox only an element is shown without a detour through memory, and in Safari it is quicker (see `createSheet`).
+      // Coast: an element is shown without a detour through memory (see `createSheet`).
       scratch = showsFromElement() ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
       const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");

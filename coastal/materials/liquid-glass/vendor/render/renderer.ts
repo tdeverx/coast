@@ -1,4 +1,3 @@
-import { isAppleEngine, isGecko } from "../scene/ios/detect";
 import { lensReach } from "../core/backdrop";
 import { reflectionFrostOf } from "../core/material";
 import { DEFAULT_REFLECTION_EDGE, REFLECTION_EDGES } from "../protocol";
@@ -96,7 +95,7 @@ const SHRINK_AFTER_FRAMES = 60;
  * scrolling needs is a fraction of what the first frame did.
  */
 const IOS_SHRINK_AFTER_FRAMES = 12;
-/** Coast: how many times the screen the canvas may hold where all of it is copied with every picture. More is drawn in turns. */
+/** Coast: how many times the screen the canvas may hold, because all of it is copied with every picture. More is drawn in turns. */
 const MOST_SCREENS = 1.5;
 /** Coast: how long the backdrop of a level nothing stands on any more is kept, in ms. Each is as large as the screen. */
 const DEEP_FOR = 1000;
@@ -2191,20 +2190,6 @@ export class Renderer {
     context.drawImage(from, x, y, width, height, dx, dy, width, height);
   }
 
-  /**
-   * Coast: how high the canvas may be at this width for what the last frames needed, so it never counts as oversized.
-   * Where all of it is copied with every picture it gets no more than it has to have.
-   */
-  private roomy(width: number, height: number): number {
-    if (this.copiesAll) return height;
-    let most = width * height;
-    for (let index = 0; index < this.recentCount; index += 1) most = Math.max(most, (this.recentWidths[index] ?? 0) * (this.recentHeights[index] ?? 0));
-    return Math.max(height, Math.min(this.highest(width), Math.floor((2 * most) / width / CANVAS_STEP) * CANVAS_STEP));
-  }
-
-  /** Coast: whether every picture copies all of the canvas, so it has to stay small: Safari's engine does, and Firefox into its sheet. */
-  private readonly copiesAll = isAppleEngine() || isGecko();
-
   /** Coast: puts what is drawn so far where it goes, when a frame takes more than one turn, so no turn waits in memory for the next. */
   shows: (() => void) | undefined;
 
@@ -2221,11 +2206,6 @@ export class Renderer {
       layer.signature = "";
       layer.valid = [];
     }
-  }
-
-  /** Coast: grows the canvas at a quiet moment. A side that opens needs more, and growing step by step held the page each time. */
-  roomAhead(): void {
-    if (this.recentCount) this.resize(this.canvas.width, this.roomy(this.canvas.width, this.canvas.height));
   }
 
   /**
@@ -2284,8 +2264,8 @@ export class Renderer {
       }
       return true;
     };
-    // Coast: where all of the canvas is copied with every picture it never holds more than this.
-    const cap = !this.copiesAll ? Infinity : Math.max(MOST_SCREENS * this.sceneWidth * this.sceneHeight, widest * (sorted[0]?.h ?? 0));
+    // Coast: all of the canvas is copied with every picture, so it never holds more than this.
+    const cap = Math.max(MOST_SCREENS * this.sceneWidth * this.sceneHeight, widest * (sorted[0]?.h ?? 0));
     // Coast: of a few widths, the one that leaves the least empty. Upstream takes the third.
     const side = Math.sqrt(Math.min(area, cap / 1.5625));
     let width = 0, height = 0, used = 0;
@@ -2312,8 +2292,8 @@ export class Renderer {
     let keepHeight = 0;
     const areaNow = this.canvas.width * this.canvas.height;
     let oversized = false;
-    // Coast: upstream lets it be twice as large everywhere.
-    const spare = this.copiesAll ? 1.3 : 2;
+    // Coast: upstream lets it be twice as large.
+    const spare = 1.3;
     for (let age = 1; age <= this.recentCount; age += 1) {
       const index = (this.recentNext + SHRINK_AFTER_FRAMES - age) % SHRINK_AFTER_FRAMES;
       const wide = this.recentWidths[index] ?? 0, high = this.recentHeights[index] ?? 0;
@@ -2330,7 +2310,7 @@ export class Renderer {
     // Coast: in turns, and it is large enough for each of them.
     if (!oversized && used > height && this.canvas.width >= width && this.canvas.height >= height) { spots.clear(); return spots; }
     const wide = Math.max(width, keepWidth), high = Math.min(this.highest(wide), Math.max(height, Math.min(keepHeight, roundUp(cap / wide, CANVAS_STEP))));
-    this.resize(wide, oversized ? high : this.roomy(wide, high));
+    this.resize(wide, high);
     if (!pack(this.canvas.width, this.canvas.height)) spots.clear();
     return spots;
   }

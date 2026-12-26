@@ -66,7 +66,7 @@ test('a canvas too small for the card gets room to the left and over the top, an
   expect(cardRoom(room, { width: 300, height: 200 }, 1)).toBe(room);
 });
 
-test('Firefox and Safari on a Mac show from an element, and a phone does not', async () => {
+test('every browser shows from an element, and only a phone or a tablet from Apple does not', async () => {
   const { showsFromElement } = await import('./vendor/scene/ios/detect');
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
   const as = (navigator: object) => { Object.defineProperty(globalThis, 'navigator', { value: navigator, configurable: true }); return showsFromElement(); };
@@ -77,17 +77,6 @@ test('Firefox and Safari on a Mac show from an element, and a phone does not', a
     // An iPad says that it is a Mac.
     expect(as({ userAgent: mac, vendor: 'Apple Computer, Inc.', platform: 'MacIntel', maxTouchPoints: 5 })).toBe(false);
     expect(as({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Mobile/15E148 Safari/604.1', vendor: 'Apple Computer, Inc.', platform: 'iPhone', maxTouchPoints: 5 })).toBe(false);
-    expect(as({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', vendor: 'Google Inc.', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(false);
-  } finally { Object.defineProperty(globalThis, 'navigator', was); }
-});
-
-test('only Firefox is Gecko', async () => {
-  const { isGecko } = await import('./vendor/scene/ios/detect');
-  const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
-  const as = (userAgent: string) => { Object.defineProperty(globalThis, 'navigator', { value: { userAgent }, configurable: true }); return isGecko(); };
-  try {
-    expect(as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0')).toBe(true);
-    expect(as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0 Safari/605.1.15')).toBe(false);
-    expect(as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36')).toBe(false);
+    expect(as({ userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36', vendor: 'Google Inc.', platform: 'MacIntel', maxTouchPoints: 0 })).toBe(true);
   } finally { Object.defineProperty(globalThis, 'navigator', was); }
 });

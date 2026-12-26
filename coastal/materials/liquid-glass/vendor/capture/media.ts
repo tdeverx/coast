@@ -267,7 +267,7 @@ function frameOf(video: HTMLVideoElement, width: number, height: number): ImageB
 const spare: (HTMLCanvasElement & { close(): void })[] = [];
 
 /**
- * Coast: a frame of a film or a canvas in a 2D canvas of its own, which goes to the glass as it is. For Firefox, which
+ * Coast: a frame of a film or a canvas in a 2D canvas of its own, which goes to the glass as it is. Firefox
  * copies every `ImageBitmap` into memory and waits for the card to do it, but hands a canvas from one to the other on
  * the card. Null until `bitmapOf` has found that this source can be read. Closing it makes room for another frame.
  */
