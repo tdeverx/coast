@@ -96,7 +96,7 @@ test('text and icons let their ink through in one way', () => {
 });
 test('every level of ink is a token', () => {
   const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
+  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => !/^(0|100)%$/.test(found))).toEqual([]);
 });
 test('no piece picks the space at its own ends', () => {
   const piece = (css: string, name = 'elements/x.svelte') => checkFile(name, `<style>a { ${css} }</style>`, 'kit', new Set(['space-gap', 'space-tight'])).length;

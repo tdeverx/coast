@@ -109,6 +109,12 @@ export class Playback {
   readonly words = $derived(this.engine.captions.map((cue) => cue.text.replace(/<[^>]+>/g, '')).join('\n') || undefined);
   readonly next = $derived(this.engine.audioMode ? undefined : this.engine.next ?? undefined);
 
+  /** What comes after what plays: the rest of its season, or the one thing that is next. */
+  readonly after = $derived.by((): MediaView[] => {
+    const { among, next } = this, at = among?.list.findIndex(({ id }) => id === this.#now?.id) ?? -1;
+    return among && at >= 0 && at < among.list.length - 1 ? among.list.slice(at + 1) : next ? [next] : [];
+  });
+
   /** Near the end of an episode, the next one. Only on the whole screen, where someone is looking. */
   readonly offer = $derived.by((): NoteContent[] => {
     const now = this.#now, next = this.next, session = this.engine.player.session;

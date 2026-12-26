@@ -12,6 +12,7 @@
   import Material from '../materials/liquid-glass/Material.svelte';
   import { blurs, drawn } from '../materials/materials';
   import { light } from '../materials/light.svelte';
+  import { useTheme } from '../materials/theme';
   import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
@@ -89,6 +90,7 @@
     children?: Snippet;
   } = $props();
   let under = $state<HTMLElement>();
+  const here = useTheme();
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
   // Without glass a button never has a background, whatever it was given.
   const made = $derived(does && material === 'fill' ? 'none' : material);
@@ -115,6 +117,8 @@
   const nested = $derived(nest === true ? '' : nest || undefined);
   const type = $derived(as === 'button' ? (submit ? 'submit' as const : 'button' as const) : undefined);
   const off = $derived(busy || (href && disabled) || undefined);
+  // Under a whole picture there is nothing left of what the glass is made of, so the words have the ink every picture has.
+  const looks = $derived.by(() => { const it = drawn(made as Parameters<typeof drawn>[0], edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit, of: here() }); return art && whole && it.ink ? { ...it, ink: 'light' as const } : it; });
   // Spelled out twice on purpose: spreading an object into Material resets the element it holds, and the glass goes with it.
 </script>
 
@@ -123,7 +127,7 @@
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none' && !plain}
   <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit })}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={looks}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{#if plain}{#if blurs.none}<Shade edge={edge ?? 'bottom'} />{:else}<Soft edge={edge ?? 'bottom'} />{/if}{/if}{@render inside()}</svelte:element>
@@ -240,7 +244,7 @@
   :global(.coastal-surface[data-nest][data-shape='circle']) > .inside { --outer-ink: 0px; }
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
   /* Glass is tinted in the glass itself. A fill and a line are tinted here, by the same steps. */
-  :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass']:is([data-lg-fallback], [data-plain]), [data-plain][data-tinted]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
   /* by hand: as many steps as being held down, see tokens/ink.css */
   :global(.coastal-surface[data-tinted]) { --deep: 3; }
   /* by hand: one step less, as its colour adds to it */

@@ -263,7 +263,7 @@ run('private Steam content invalidates its owner while observation bookkeeping l
  const content=await contentRevision(actor.id);expect(content.tracking).not.toBe(owner.tracking);expect(await contentRevision(observer.id)).toEqual(other);
  await db`update game_account_state set observed_at=now(),achievements_attempted_at=now() where account_id=${account.id}`;
  await db`update game_achievement_progress set updated_at=now() where account_id=${account.id}`;
- await db`update sync_accounts set verified_at=now(),baselines='{"cursor":"fixture"}'::jsonb where id=${account.id}`;
+ await db`update sync_accounts set verified_at=now() where id=${account.id}`;
  expect(await contentRevision(actor.id)).toEqual(content);expect(await contentRevision(observer.id)).toEqual(other);
  await db`update game_account_state set minutes_played=60 where account_id=${account.id}`;
  await db`update game_achievement_progress set unlocked=true,unlocked_at=now() where account_id=${account.id}`;

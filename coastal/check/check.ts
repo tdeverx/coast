@@ -13,8 +13,8 @@ import { checkFile, greys, idle, iconWeight, sameNames, tokenNames, type Problem
 const args = process.argv.slice(2), problems: Problem[] = [];
 const read = (path: string) => readFileSync(path, 'utf8');
 const tokens = tokenNames(read(join(kit, 'tokens/tokens.css')));
-/** What needs Taylor's yes besides the CSS values: every layer, every wait and distance, and every colour that is only for the sky. */
-const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...hands.map(({ name }) => name), ...[...read(join(kit, 'tokens/sky.ts')).matchAll(/(\w+): '#/g)].map(([, name]) => `the ${name} of Sky`)];
+/** What needs Taylor's yes besides the CSS values: every layer, every wait and distance, and every colour that is only for the sky or a tint, and every font someone can pick. */
+const named = [...tokens.map((name) => `--${name}`), ...layers.map(({ name }) => `the layer ${name}`), ...hands.map(({ name }) => name), ...[...read(join(kit, 'tokens/sky.ts')).matchAll(/(\w+): '#/g)].map(([, name]) => `the ${name} of Sky`), ...[...read(join(kit, 'tokens/tints.ts')).matchAll(/(\w+): '#/g)].map(([, name]) => `the tint ${name}`), ...[...read(join(kit, 'tokens/words.ts')).matchAll(/^  (\w+): '(?!var)/gm)].map(([, name]) => `the face ${name}`)];
 const approved: string[] = JSON.parse(read(join(kit, 'tokens/approved.json')));
 
 /** In use, but still waiting for Taylor: the name and its reason. Said out loud on every run, never passed off as approved. */

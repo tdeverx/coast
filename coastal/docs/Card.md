@@ -10,8 +10,11 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `caption` | `boolean \| 'inside'` | `false` | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
+| `size` | `'card' \| 'large'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. |
+| `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
+| `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
+| `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
@@ -43,13 +46,25 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
+### Large
+
+```svelte
+<Section title="Worth a look">
+  {#each few as { id, name, logo, still, facts } (id)}<Card size="large" shape="wide" {name} {logo} art={still} line={facts.join(', ')} {menu} onclick={() => open(id)} />{/each}
+</Section>
+```
+
+- `size="large"` is for a few worth stopping at between the rows, or for many titles as one, like a collection. It is the same card as high as a panel, so it lifts, is picked and has its badges and its menu like every other. On a phone it is as wide as the page has room for.
+- Its name always stands in its foot, as its `logo` where it has one, and the `line` under it stays: that is what is always true, like its year and how long it is.
+- One title across the whole page is a [Hero](Hero.md).
+
 ### In a row, in a list and picked
 
 - How it answers and says it is picked is the same on every shape, see [Look](Look.md). While one is pointed at, the others of its [Section](Section.md) step back by themselves. Where cards stand in something else, the page sets `aside` on those, and `onpoint` says which one it is.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
 - A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
 - `picked` is only there while someone picks several.
-- `caption="inside"` stands the name in the foot of the picture, on every shape. Leave the corners there free: the badges go on top.
+- `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
 ### Badges
 

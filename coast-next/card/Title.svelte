@@ -10,10 +10,12 @@
   import TitleMenu from './TitleMenu.svelte';
   import type { Shown } from './titles';
   import { mine } from './yours.svelte';
-  let { title, kind = 'film', wide: lies = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, can, entry, picks, featured, onopen, onplay = () => {}, onsave, onfeature }: {
+  let { title, kind = 'film', wide: lies = false, large = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, can, entry, picks, featured, onopen, onplay = () => {}, onsave, onfeature }: {
     title: Shown; kind?: Made;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
+    /** One of a few worth stopping at. */
+    large?: boolean;
     caption?: boolean;
     /** Among all the parts of one thing, where what you have seen is worth knowing whichever badges you picked. */
     guide?: boolean;
@@ -41,7 +43,7 @@
   /** The kind whose look and badges it has. */
   const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' ? kind : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
-  const shape = $derived(lies ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
+  const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
   const now = $derived({ ...title.facts, ...mine.of(title.id), ...(saved !== undefined && { saved }) });
   // Asking for it does not bring it, so this goes by what the library says.
   const here = $derived(!away && hereOf(title.facts));
@@ -57,7 +59,7 @@
   {#snippet children(menu, behind, request)}
     <!-- The one thing to do right here: play it, read it, or ask for it when it is not there. A game has none, and neither has someone who only looks. -->
     {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
-    <Card name={title.name} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line} leads={large ? { icon: 'info', label: 'Learn more' } : undefined}
       badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
       onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} />
   {/snippet}

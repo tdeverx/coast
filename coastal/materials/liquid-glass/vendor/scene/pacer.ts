@@ -154,7 +154,9 @@ export function createPacer(options: PacerOptions): Pacer {
       lastDrawAt = now;
       const late = now - previous - iosFrameMs + behind;
       behind = late > iosFrameMs ? 0 : Math.min(Math.max(late, 0), iosFrameMs / 2);
+      const from = telemetry.timing ? performance.now() : undefined;
       if (options.draw(now, dt)) {
+        if (from !== undefined) telemetry.worked(performance.now() - from);
         telemetry.tick(TelemetryCounter.frame);
         // A gap only counts while motion was continuous across it.
         if (wanted && now - previous >= frameGapMs && Number.isFinite(previous))

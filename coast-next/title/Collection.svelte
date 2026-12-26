@@ -1,10 +1,8 @@
-<!-- Many titles as one, like a universe: the hero as a card, with the way in to all of them. It has nothing of its own to keep or like, so there is no more to do with it. -->
+<!-- Many titles as one, like a universe: a large card that leads to all of them. It has nothing of its own to keep or like, so there is no menu. -->
 <script lang="ts">
-  import { Button, Hero } from '../../coastal';
+  import { Card } from '../../coastal';
   import { wideOf, type Title } from '../search/brain/library';
-  let { name, inside, art, place = 'card', onopen }: { name: string; inside: Title[]; art?: Title; place?: 'across' | 'card'; onopen: () => void } = $props();
+  let { name, inside, art, onopen }: { name: string; inside: Title[]; art?: Title; onopen: () => void } = $props();
 </script>
 
-<Hero {place} titles={[{ id: name, name, art: wideOf(art) || undefined, tint: art?.tint ?? undefined, facts: ['Universe', `${inside.length} in your library`] }]} {onopen}>
-  {#snippet actions()}<Button material="clear" icon="orbit" label="See all" onclick={onopen} />{/snippet}
-</Hero>
+<Card size="large" shape="wide" icon="orbit" {name} art={wideOf(art) || undefined} line={`Universe, ${inside.length} in your library`} leads={{ icon: 'orbit', label: 'See all' }} onclick={onopen} />

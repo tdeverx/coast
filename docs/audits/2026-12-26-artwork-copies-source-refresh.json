@@ -9,8 +9,8 @@
   ],
   "files": {
     "docs/deployment.md": {
-      "previous": "6ddf1402498783209fffabf6d59f14bdd5050ba1e0c8bbb9493abeae3ade653a",
-      "current": "c6a007ddf568ea9611c7887ff4bba63fe70ce59d8e566bf40d203a7cdeed4447"
+      "previous": "34db48de3773e054d0a0d3515bc77c7f8895b87f0dccbef1abb826a2f2ce67e3",
+      "current": "acd7a013d0aa9af69c294fe1aa20e589200f49edad01e334aa777b17a6975361"
     },
     "docs/performance.md": {
       "previous": "4dade67acaaff1f15dc26dc896758cce7c15e9a7c3f207b5ac655482f9f19732",
@@ -57,8 +57,8 @@
       "current": "db5690563e0cb714f56e350c85006e2cf9d87c36769cd7f1f872079eb4bee887"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
-      "current": "dd735de3311218efb67be74e6a64d75c124d84d779d3f070bb601ec39f257d87"
+      "previous": "a37ca933c329096693ad7dc2d8e1a4c209d40ed735f4441bb030714e4267ee6f",
+      "current": "f76c729970e9367a2f021a6335f7fe993544de3dac4400f982c7b10ee8dcea1b"
     },
     "vite.config.ts": {
       "previous": "0f0e9ade751ad1a46c6a7c347e04c5507cefc434e23fddfa6216595f5ad66074",
