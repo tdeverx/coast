@@ -60,8 +60,7 @@ uniform sampler2D uBackdrop;
 // xy: direction, z: peak Gaussian sigma (CSS px), w: inverse averaging gamma.
 uniform vec4 uProgressiveParams;
 // Coast: y is how far before its strong end the curve is complete, in CSS px.
-// Coast: z is 1 for one strength all over, see `progressivePlain`.
-uniform vec3 uProgressiveCurve;
+uniform vec2 uProgressiveCurve;
 // Coast: x is how deep a sliver at the strong end is, in CSS px, y how much of that there is, z how far it is on its way from there to the whole.
 uniform vec3 uProgressiveSliver;
 uniform vec4 uProgressiveFalloff;
@@ -321,23 +320,11 @@ float progressiveRampAt(float t) {
   return smoothstep(0.0, 1.0, ramp);
 }
 
-// How much of the blur's strength there is at a place, 0 to 1.
-float progressiveShareAt(vec2 local, vec2 halfSize) {
+float progressiveSigmaAt(vec2 local, vec2 halfSize) {
   float ramp = progressiveRampAt(progressivePosition(local, halfSize, 0.0));
   if (uProgressiveSliver.x > 0.0)
     ramp = mix(uProgressiveSliver.y * progressiveRampAt(progressivePosition(local, halfSize, uProgressiveSliver.x)), ramp, uProgressiveSliver.z);
-  return ramp;
-}
-
-// Coast: the most of it there is anywhere. All of it, or as much as a sliver has by now.
-float progressiveMost() {
-  return uProgressiveSliver.x > 0.0 ? mix(uProgressiveSliver.y, 1.0, uProgressiveSliver.z) : 1.0;
-}
-
-float progressiveSigmaAt(vec2 local, vec2 halfSize) {
-  // Coast: one strength all over, and `groundAt` lets its opacity follow the curve.
-  if (uProgressiveCurve.z > 0.5) return uProgressiveParams.z * progressiveMost();
-  return uProgressiveParams.z * progressiveShareAt(local, halfSize);
+  return uProgressiveParams.z * ramp;
 }
 
 vec3 progressiveAt(vec2 local, float sigma) {
@@ -976,8 +963,6 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     // Coast: a sliver is so narrow that a tenth of it is a line. It comes up over half of itself, about as many px as the whole takes.
     if (uProgressiveSliver.x > 0.0)
       there = mix(smoothstep(0.0, 0.5, progressivePosition(p - uBox[0].xy, uBox[0].zw, uProgressiveSliver.x)), there, uProgressiveSliver.z);
-    // Coast: one strength all over comes in as its strength would have.
-    if (uProgressiveCurve.z > 0.5) there = progressiveShareAt(p - uBox[0].xy, uBox[0].zw) / max(progressiveMost(), 1e-3);
     result *= there * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
   }
 #endif

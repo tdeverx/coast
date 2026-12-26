@@ -3010,7 +3010,6 @@ function hashMaterial(h: Hash, material: Material): void {
   h.json(material.progressiveOver ?? 0);
   h.text(material.progressiveSliver?.join() ?? "");
   h.text(material.progressiveFalloff?.join() ?? "");
-  h.flag(!!material.progressivePlain);
   h.optional(material.blurGamma);
   h.json(material.frostSpread ?? -1);
   h.json(material.frostLow ?? 0);
@@ -3071,14 +3070,6 @@ function progressiveNeeds(plan: Plan): (readonly [number, Box])[] {
   const { material } = surface;
   const maximum = material.progressiveBlur ?? 0;
   if (maximum <= 0) return [];
-  // Coast: one strength all over is mixed from the two steps it lies between, and needs no other.
-  if (material.progressivePlain) {
-    const [, much, share] = material.progressiveSliver ?? [0, 0, 1];
-    const sigma = maximum * (much * (1 - share) + share);
-    const sigmas = progressiveSigmas(maximum);
-    const upper = Math.max(0, sigmas.findIndex((step) => step >= sigma));
-    return sigmas.map((step, index) => [step, index === upper || index === upper - 1 ? read : EMPTY] as const);
-  }
   const body = set.shapes[0];
   const angle = (((material.progressiveAngle ?? 90) % 360) + 360) % 360;
   // Only a flat, upright sheet is cut up: elsewhere what is read is not what is above it.

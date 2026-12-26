@@ -861,7 +861,7 @@ export class GlassPass {
       const maximum = d.progressive?.length ? surface.material.progressiveBlur ?? 0 : 0;
       const angle = (surface.material.progressiveAngle ?? 90) * Math.PI / 180;
       state.uniform4f(u.uProgressiveParams, Math.cos(angle), Math.sin(angle), maximum, 1 / (d.progressive?.[0]?.gamma ?? 1));
-      if (u.uProgressiveCurve) state.uniform3f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0, surface.material.progressiveOver ?? 0, surface.material.progressivePlain ? 1 : 0);
+      if (u.uProgressiveCurve) state.uniform2f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0, surface.material.progressiveOver ?? 0);
       if (u.uProgressiveSliver) state.uniform3f(u.uProgressiveSliver, ...(surface.material.progressiveSliver ?? noSliver));
       if (u.uProgressiveFalloff) state.uniform4f(u.uProgressiveFalloff, ...(surface.material.progressiveFalloff ?? noFalloff));
       if (maximum > 0) {

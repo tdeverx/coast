@@ -205,8 +205,6 @@ export interface Material {
   readonly progressiveSliver?: readonly [number, number, number];
   /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
   readonly progressiveFalloff?: readonly [number, number, number, number];
-  /** Coast: one strength all over, the blur's full one, and its opacity follows the curve instead. For a device that the mixed strengths are too much for. */
-  readonly progressivePlain?: boolean;
   /** Experimental optical microtexture strength, 0..1. */
   readonly frostTexture?: number;
   /** Apply surface texture in proportion to the local frost coverage. */
