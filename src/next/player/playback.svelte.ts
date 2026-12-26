@@ -13,6 +13,7 @@ import { api, change, refreshAfterChange } from '#lib/ui/client.js';
 import type { MediaView, PlaybackView } from '#lib/ui/types.js';
 import { Subtitles } from '../card/asks/subtitles.svelte';
 import { told } from '../notes/told';
+import { largeOf } from '../pictures';
 import type { How } from '../plays.svelte';
 import { placeOf, seasonName, type Detail } from '../title/pages';
 
@@ -168,7 +169,7 @@ export class Playback {
     if (!ready || stays) return [];
     const left = this.#until - now.at;
     if (!this.#over && now.length - now.at > NEXT && !this.engine.outro) return [];
-    return [{ id: `next-${next.id}`, title: next.kind === 'episode' ? 'Next episode' : 'Up next', line: [placeOf(next, true), next.title].filter(Boolean).join('  '), art: next.backdrop ?? next.poster ?? undefined, left: this.#goes && !this.#over ? Math.max(0, left) : undefined,
+    return [{ id: `next-${next.id}`, title: next.kind === 'episode' ? 'Next episode' : 'Up next', line: [placeOf(next, true), next.title].filter(Boolean).join('  '), art: largeOf(next.backdrop ?? next.poster), left: this.#goes && !this.#over ? Math.max(0, left) : undefined,
       actions: [{ text: 'Play now', icon: 'play', tone: 'success', run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
   });
 

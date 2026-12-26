@@ -50,6 +50,7 @@ import { progressData, tabbedProgressData } from '#lib/server/queries/progress.j
 import { progressParameters } from '#lib/progress.js';
 import { listsData } from '#lib/server/queries/lists.js';
 import { profileSectionData, profileInsightsData } from '#lib/server/queries/profile.js';
+import { artworkSize } from '#lib/media/artwork-sizes.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
@@ -327,7 +328,7 @@ export const handler: RequestHandler = async (event) => {
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');
-      return fallbackArtwork(uuid(path[2]), text(path[3]));
+      return fallbackArtwork(uuid(path[2]), text(path[3]), artworkSize(url.searchParams.get('size')));
     }
     if (path[0] === 'artwork' && method === 'GET')
       return streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);

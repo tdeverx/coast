@@ -3,7 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Card } from 'coastal';
-  import { iconOf } from '../pictures';
+  import { iconOf, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
   import { facesOf, heroOf } from '../titles';
@@ -62,7 +62,7 @@
       : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void (reads ? plays.read(title.thing!) : plays.music(title.thing!)) } : undefined)
       : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} onclick={go} />
   {/snippet}

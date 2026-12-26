@@ -3,13 +3,15 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { keepPictures } from './kept';
+  import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
@@ -38,6 +40,9 @@
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import SearchBar from './search/SearchBar.svelte';
+
+  // The kit shows a smaller copy of a picture until the picture itself is in, and only Coast knows where those are.
+  softer.of = softerOf;
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
   const user = $derived(data.user);
@@ -143,6 +148,9 @@
     blurs.progressive = chosen !== 'off';
     blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
   });
+  // How many pictures this browser keeps is set for the browser and not for the account.
+  const keeps = $derived(yours.now('kept-pictures') as number);
+  $effect(() => { if (user) void keepPictures(user.id, keeps); });
   // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it is the season's theme, unless they turned it off. A device that struggles gets half, unless they set how much themselves.
   const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
   const falling = $derived(falls(season));

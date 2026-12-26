@@ -45,6 +45,7 @@ export { default as Picker } from './elements/Picker.svelte';
 export { default as Card } from './elements/Card.svelte';
 export { corners, moved, placed, type CardBadge, type Corner, type Corners } from './elements/card';
 export { default as Media } from './elements/Media.svelte';
+export { softer } from './materials/softer';
 export { default as Note } from './elements/Note.svelte';
 export { default as Empty } from './elements/Empty.svelte';
 export { default as Waiting } from './elements/Waiting.svelte';
