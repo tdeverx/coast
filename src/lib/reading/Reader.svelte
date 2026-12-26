@@ -56,7 +56,7 @@
     .finally(()=>{heartbeatPending=false;});
   },60000);
   const ownsNavigation=(revision:number)=>!exiting&&!controller.signal.aborted&&revision===navigation&&reader.session?.id===session.id;
-  void import('./reader/engine').then(module=>module.createReader({host:surface,source:file??session.url!,manifest:file?undefined:session.manifest,format:session.format,kind:session.kind,location:initialLocation,signal:controller.signal,sanitizeOddPages,progress:value=>{if(!controller.signal.aborted&&reader.session?.id===session.id)loadProgress=value;},dismiss:()=>{if(!controller.signal.aborted)close();},controlled:()=>controlled,failed:cause=>{if(!controller.signal.aborted&&reader.session?.id===session.id)reader.error=message(cause);},changed:location=>{
+  void import('./reader/engine').then(module=>module.createReader({host:surface,source:file??session.url!,manifest:file?undefined:session.manifest,format:session.format,kind:session.kind,location:initialLocation,signal:controller.signal,sanitizeOddPages,progress:value=>{if(!controller.signal.aborted&&reader.session?.id===session.id)loadProgress=value;},turn:direction=>{if(!controller.signal.aborted&&reader.session?.id===session.id)void turn(direction);},dismiss:()=>{if(!controller.signal.aborted)close();},controlled:()=>controlled,failed:cause=>{if(!controller.signal.aborted&&reader.session?.id===session.id)reader.error=message(cause);},changed:location=>{
     if(controller.signal.aborted)return;
     const room=syncedPlayer.room;
     // EPUB links are navigation too: viewers follow the room's location.
@@ -115,8 +115,10 @@
 <svelte:window onkeydown={event=>{
  if(!reader.visible||event.defaultPrevented)return;
  const target=event.target;
- if(target instanceof HTMLElement&&(target.closest('input,textarea,select,button,a,[contenteditable="true"]')||!preview&&target.closest('dialog')))return;
- if(event.key==='Escape'&&!preview){event.preventDefault();close();return;}
+ if(target instanceof HTMLElement&&target.closest('input,textarea,select,button,a,[contenteditable="true"]'))return;
+ // An e-book opens in a window that closes on Escape by itself. The arrow keys turn its pages like any other book's.
+ const windowed=!preview&&target instanceof HTMLElement&&!!target.closest('dialog');
+ if(event.key==='Escape'&&!preview&&!windowed){event.preventDefault();close();return;}
  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();void turn(event.key==='ArrowLeft'?'previous':'next');}
 }} />
 {#if preview||reader.session?.format==='epub'}
@@ -124,7 +126,7 @@
  {#snippet heading()}<div class="reader-heading spread"><strong>{reader.session?.title}</strong><div class="row"><Button emphasis="subtle" onclick={()=>{minimizing=true;reader.visible=false;}}>Show UI</Button><Button size="icon" icon="close" label="Close reader" onclick={close} /></div></div>{/snippet}
 
  <div class="reader-surface"><div class="reading-view" bind:this={host} aria-busy={loading || preview && example?.state==='opening'}>{#if preview}<p>{example?.state==='opening'?'Opening preview…':'Preview document surface · no file or reader engine is loaded.'}</p>{/if}</div>{@render loadingNotice()}</div>
- <div class="reader-controls"><Button icon="left" label="Previous page" disabled={loading||busy||!controlled||preview&&(example?.state==='opening'||example?.state==='error')} onclick={()=>void turn('previous')} /><span aria-live="polite">{loading||preview&&example?.state==='opening'?'Opening…':readingLocationLabel(reader.location)}</span><Button icon="right" label="Next page" disabled={loading||busy||!controlled||preview&&(example?.state==='opening'||example?.state==='error')} onclick={()=>void turn('next')} /></div>
+ <div class="reader-controls"><span aria-live="polite">{loading||preview&&example?.state==='opening'?'Opening…':readingLocationLabel(reader.location)}</span></div>
  <div class="reader-progress"><ProgressBar progress={readingFraction(reader.location)} label="Reading progress" /></div>
 </Dialog>
 {:else if reader.visible}
@@ -149,6 +151,6 @@
  .reader-heading{padding:16px;gap:16px;}.reader-heading strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
  .reading-view{height:max(0px,calc(85dvh - 150px));min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto;background:var(--white);color:var(--black);}
  .reading-view :global(canvas),.reading-view :global(img){max-width:100%;max-height:100%;object-fit:contain;}
- .reader-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px;}.reader-controls span{font-size:var(--text-sm);}
+ .reader-controls{display:flex;align-items:center;justify-content:center;gap:16px;padding:16px;}.reader-controls span{font-size:var(--text-sm);}
  .reader-progress{height:6px;}
 </style>
