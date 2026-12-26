@@ -2,6 +2,9 @@ import type { SQL } from 'bun';
 import { drizzle } from 'drizzle-orm/bun-sql';
 import * as schema from './schema';
 import { cancellableReads } from './read-cancellation';
+import { inTurns } from './turns';
+
+const poolSize = 10;
 
 // SSR module reloads do not reliably expose import.meta.hot. Keep the pool in
 // process state, while each module generation rebuilds its schema-aware ORM.
@@ -39,13 +42,13 @@ export function getSql(): SQL {
     // raising ERR_POSTGRES_IDLE_TIMEOUT. Keep this bounded pool open until closeDb.
     // Variable-size imports produce thousands of distinct statement shapes.
     // Bind parameters as usual without retaining every plan on each session.
-    pools[poolKey] = new Bun.SQL(url, { max: 10, prepare: false, idleTimeout: 0, connectionTimeout: 10, connection: { jit: 'off' },
+    pools[poolKey] = inTurns(new Bun.SQL(url, { max: poolSize, prepare: false, idleTimeout: 0, connectionTimeout: 10, connection: { jit: 'off' },
       onconnect: error => evidence[evidenceKey]?.connection(error),
       onclose: error => {
         // Native close can report pending requests during an intentional shutdown.
         evidence[evidenceKey]?.connection(lifecycle[shutdownKey]?.started?undefined:error,true);
       },
-    });
+    }), poolSize);
   }
   return pools[poolKey];
 }

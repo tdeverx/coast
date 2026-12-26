@@ -2,13 +2,13 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it or a side is open, and while someone is at it. It also stands further down between the rows: across the whole page, or as a card, a few of them in a row.
+A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns: its picture, its trailer without a sound, its picture once more, and on to the next. It waits while it is out of sight, while something covers it or a side is open, and while someone is at it. It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `titles` | `Featured[]` | required | What it shows. With more than one they take turns, in this order. |
 | `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
-| `place` | `'top' \| 'across' \| 'card'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and answers like every `Card`: glass eases in over it, it lifts, and the ones beside it step back. Between the rows only pictures are shown, no trailers. |
+| `place` | `'top' \| 'across'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. Between the rows only pictures are shown, no trailers. |
 | `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
 | `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
 | `hold` | `number` | `lasts.glance` | How long a picture stays, before its trailer and after it, in seconds. |
@@ -40,7 +40,7 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
 - **Cropped**: a picture and a trailer always fill it, whatever their shape. There are never bars, also not those that are in the video itself.
 - **Height**: always `--size-hero`, unless it is `full`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The note takes two lines at most, so the buttons stay where they are.
-- **Blur and dark**: its own, measured from Everyday Coast's hero as the page draws it. How much and where is `onPicture` in `tokens/materials.ts`, the one place that does not follow the kit's curve. The blur goes on past the left of the picture by `--space-section`, and so does the picture. For a `card` the dark is the shade there is everywhere else, so the card keeps its edge. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
+- **Blur and dark**: its own, measured from Everyday Coast's hero as the page draws it. How much and where is `onPicture` in `tokens/materials.ts`, the one place that does not follow the kit's curve. The blur goes on past the left of the picture by `--space-section`, and so does the picture. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.
 - **Nothing to show**: a page that is empty, did not load or does not exist is one `full` hero, on a `Page` without sections, with a `sky`, a name, a story and the button that helps. Its story is there on a phone too. See [Sky](Sky.md).
 - **Loading**: a title with `loading` and `sky: 'dawn'` shows where the words and the buttons will be. When the real one comes, the sky gives way to its picture.
@@ -54,17 +54,15 @@ The same piece further down a page, for something worth stopping at. It shows pi
   <Section title="New to you">…</Section>
   <Hero place="across" titles={[film]} {menu} onopen={open} {actions} />
   <Section title="Universes">
-    {#each universes as universe (universe.id)}<Hero place="card" titles={[universe]} onopen={open} {actions} />{/each}
+    {#each universes as { id, name, art, many } (id)}<Card size="large" shape="wide" {name} {art} line={`${many} titles`} onclick={() => open(id)} />{/each}
   </Section>
 </Page>
 ```
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
-- **`card`** stands in a `Section`, as many as there are. It has the corners of a [Card](Card.md) and its wide shape, larger. On a phone it is as wide as the page has room for.
-- **Pressing it** anywhere but on a button does `onopen`, like on a card. A `card` takes the tint, lifts and gives under the hand too. One that runs off both sides has no edge to lift by, so it stays as it is, and only its buttons answer.
+- **A few of them**, or many titles as one, like a universe, are large [Card](Card.md)s in a `Section`.
+- **Pressing it** anywhere but on a button does `onopen`, like on a card. It runs off both sides and has no edge to lift by, so it stays as it is, and only its buttons answer.
 - **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. It grows by as much as the row is high. A card in it has its own menu.
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
-- **Many titles as one**, like a universe: a name, a picture and how many there are in `facts`, with one button to see them all.
-- The note is for `across`. On a card the title of the `Section` says why they are there.
 
 While there is a [Rail](Rail.md), its words and buttons keep clear of it, and its picture goes on under it.

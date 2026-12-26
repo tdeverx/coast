@@ -1,6 +1,6 @@
 {
   "epoch": "player-controls-2026-12-26",
-  "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+  "baseline": "897db68502f7921276e2d1f1c040d99b3262228f",
   "blanketAcceptance": false,
   "review": [
     "The new interface's player gets the choices the classic one has (bitrate, converting, codecs, channels, finding subtitles, a song's queue), the size and timing of subtitles, and something to do when a film is over. They call the same engine functions and API routes as the classic menus. No server code, API route, query or schema changes.",
@@ -10,12 +10,12 @@
   ],
   "files": {
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "f379597d61015b146379eef813817ae17b5714dfcea729acc889f51982e8a2a6",
-      "current": "46fdbd5317d34061e77b1784a7719d66f2f5d5fb4b44f87db5e5d58a1f10669a"
+      "previous": "b1d80d939eb85a10379961a99ad29b824cad4d189d22639770558c7fb73f1bfc",
+      "current": "0330c14b38f60b358eb13e602befac7b905322b10197d367f60712e06a89f086"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
-      "current": "cc36654e0c8d81da3ebbb62cc5f92e72945cf1e7bbc56b3f7a89dfe0e385d4c7"
+      "previous": "a37ca933c329096693ad7dc2d8e1a4c209d40ed735f4441bb030714e4267ee6f",
+      "current": "4bb337ad14f8c234a5ed2dfe7e913ef24892d8bb1f35e1db3de681b6966ccc67"
     }
   }
 }

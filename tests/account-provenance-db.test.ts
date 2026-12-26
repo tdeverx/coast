@@ -49,3 +49,19 @@ run('a fresh authenticated slug-to-UUID upgrade preserves settings, baselines, l
   const actions=await db.select().from(s.outboxActions).where(eq(s.outboxActions.connectionId,legacy.id));expect(actions.map(a=>a.state).sort()).toEqual(['pending','running']);expect(actions.every(a=>a.accountGeneration===legacy.accountGeneration)).toBe(true);
  }finally{await db.delete(s.users).where(eq(s.users.id,actor.id));}
 });
+run('switching away parks every synced value as a row and returning moves them back, without titles that have gone',async()=>{
+ const db=getDb();const [actor]=await db.insert(s.users).values({username:`parked-${crypto.randomUUID()}`}).returning();
+ const titles=await db.insert(s.media).values(['Stays','Goes'].map(title=>({kind:'movie' as const,title}))).returning();
+ try{
+  const [linked]=await db.insert(s.providerConnections).values({userId:actor.id,instanceId:instance,externalUserId:'parked-a'}).returning();
+  const values=await db.insert(s.syncValues).values(titles.map(({id},at)=>({connectionId:linked.id,mediaId:id,category:'history',remote:{value:at},agreed:at?null:{value:at},conflict:at===1,updatedAt:new Date('2026-01-02T03:04:05Z')}))).returning();
+  const stands=()=>db.select().from(s.syncValues).where(eq(s.syncValues.connectionId,linked.id));
+  const parked=()=>db.select().from(s.parkedSyncValues).where(eq(s.parkedSyncValues.accountId,linked.syncAccountId!));
+  const to=(externalUserId:string)=>db.update(s.providerConnections).set({externalUserId}).where(eq(s.providerConnections.id,linked.id));
+  const plain=(rows:{mediaId:string;category:string;remote:unknown;agreed:unknown;conflict:boolean;updatedAt:Date}[])=>rows.map(({mediaId,category,remote,agreed,conflict,updatedAt})=>({mediaId,category,remote,agreed,conflict,updatedAt})).sort((a,b)=>a.mediaId<b.mediaId?-1:1);
+  await to('parked-b');expect(await stands()).toHaveLength(0);expect(plain(await parked())).toEqual(plain(values));
+  await to('parked-a');expect(plain(await stands())).toEqual(plain(values));expect(await parked()).toHaveLength(0);
+  await to('parked-b');await db.delete(s.works).where(eq(s.works.id,titles[1].id));
+  await to('parked-a');expect(plain(await stands())).toEqual(plain(values.filter(({mediaId})=>mediaId===titles[0].id)));expect(await parked()).toHaveLength(0);
+ }finally{await db.delete(s.users).where(eq(s.users.id,actor.id));for(const {id} of titles)await db.delete(s.media).where(eq(s.media.id,id));}
+});

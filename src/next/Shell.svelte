@@ -212,3 +212,5 @@
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 <Frame {content} stage={playback.there ? stage : reading.there ? book : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
+{#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

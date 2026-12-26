@@ -73,9 +73,40 @@ openssl req -x509 -newkey rsa:3072 -days 3650 -subj '/CN=Coast Backup' \
   -keyout recovery-key.pem -out recipient.pem
 ```
 
-Coast writes a PostgreSQL logical dump, an archive of `secrets/` and uploaded avatars, and a checksum manifest under `/data/backups` (the `backups` folder in the Coast data mount). Both archives are encrypted with CMS AES-256-GCM for the configured certificate. Coast publishes the folder after capture and checksum generation, then applies retention to its own completed snapshots. Keep older private keys as long as any backup still uses them. The data mount must allow Coast to write to a private `backups` directory. Copy the encrypted snapshots to independent storage if you need protection against losing that mount.
+Coast writes a PostgreSQL logical dump, an archive of `secrets/` and uploaded avatars, and a checksum manifest under `/data/backups` (the `backups` folder in the Coast data mount). Both archives are encrypted with CMS AES-256-GCM for the configured certificate. Coast publishes the folder after capture and checksum generation, then applies retention to its own completed snapshots. Keep older private keys as long as any backup still uses them. The data mount must allow Coast to write to a private `backups` directory.
 
-To rehearse a restore, verify the two ciphertext hashes in `manifest.json` and decrypt into private scratch storage for an isolated installation. Use the matching recovery key. Use `app-files.cms` and `app-files.tar.gz` in the same command for the app archive.
+### A copy on another drive
+
+Snapshots live on the same drive as Coast's data. To survive losing that drive, mount a folder on another drive into the container and name it in `COAST_BACKUP_COPY_DIR`, for example `-v /Volumes/Other/Coast-backups:/backup-copies -e COAST_BACKUP_COPY_DIR=/backup-copies`. The folder must be writable by the Coast account. After each backup Coast copies the snapshot there, reads it back against the recorded checksums, and only then gives it its final name. It keeps the same number of snapshots in both places and leaves other files alone. If the copy fails, the backup itself still counts and the Backups page says that the second copy is missing. The copies stay encrypted, so keep the recovery key somewhere else again.
+
+### Rehearse a restore
+
+The image includes `coast-restore`. It works on an empty data folder only, so it cannot replace a running installation. With `--rehearse` it restores the backup, checks it, and deletes the restored copy. Coast itself never starts, because a restored copy holds working service sign-ins and queued work. Use the image that made the backup, or a newer one.
+
+```sh
+docker volume create coast-rehearsal
+docker run --rm -it --network none --memory 4g --entrypoint coast-restore \
+  -v coast-rehearsal:/data \
+  -v /path/to/backups/coast-app-…:/restore/snapshot:ro \
+  -v /path/to/recovery-key.pem:/restore/recovery-key.pem:ro \
+  ghcr.io/tdeverx/coast:preview --rehearse
+docker volume rm coast-rehearsal
+```
+
+It asks for the key's passphrase. It then checks both files against the manifest, restores secrets, avatars and the database, counts accounts, titles and history, and opens every saved service sign-in with the restored key. Allow free space for the whole restored database, and memory of about three times the size of `database.cms`: OpenSSL opens the archive as a whole, and a 950 MB file took 2.6 GB. With Apple's `container` tool the same options apply; use `container` in place of `docker`.
+
+### Restore for real
+
+1. Stop the old Coast. Two copies would both sign in to your services and both send queued work.
+2. Run the command above without `--rehearse`, with a new, empty data folder or volume as `/data`. A failed restore removes what it wrote.
+3. Start Coast normally with that folder as `/data`. It applies any newer database updates by itself.
+4. Sign in, and look at the Backups page and at one connected service.
+
+Keep the old data folder until the restored Coast has run for a few days. Anything done only in Coast after the backup was made is lost; connected services can fill in what they recorded themselves.
+
+### By hand
+
+The archives can also be opened without the image. Verify the two ciphertext hashes in `manifest.json` and decrypt into private scratch storage. Use `app-files.cms` and `app-files.tar.gz` in the same command for the app archive.
 
 ```sh
 openssl cms -decrypt -inform DER -binary -in database.cms \

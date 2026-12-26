@@ -12,7 +12,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `docs/` | How to use each piece |
 | `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
 | `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it. The reference is made with it, so an app that brings it in has the very same |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
+| `tools/` | For building. An app gets `FrameRate` only as a setting someone turns on for themselves, the rest never. `FrameRate` shows the frame rate and the longest recent pause, or every number coloured by how bad it is, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
 ## The rules

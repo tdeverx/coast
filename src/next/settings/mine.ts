@@ -50,6 +50,7 @@ export function read(setting: Setting, account: Account): Value {
     case 'mix': return seasons(account).mode === 'custom';
     case 'mix-preset': return matchingPreset(seasons(account).mix) ?? '';
     case 'progressive': return account.device.progressive ?? 'auto';
+    case 'numbers': return account.device.numbers === 'on';
     case 'rail': return settings.miniSidebar !== false;
   }
   if (setting.id.startsWith('sees-')) return settings.social?.sections?.[key.split('.')[2] as 'details'] ?? 'same';
@@ -80,6 +81,7 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'mix': return season({ mode: value ? 'custom' : 'automatic' });
     case 'mix-preset': return season({ mix: mixForPreset(value as PresetId, seasons(account).mix) });
     case 'progressive': return { device: { progressive: value as string } };
+    case 'numbers': return { device: { numbers: value ? 'on' : 'off' } };
   }
   if (setting.id.startsWith('sees-')) return sees({ sections: { ...social(account).sections, [key.split('.')[2]]: value === 'same' ? undefined : value } });
   if (setting.id.startsWith('themes-') && setting.kind === 'several') { const on = new Set(value as string[]), mine = new Set(themes(setting)), gone = new Set<string>(seasons(account).disabledThemes); return season({ disabledThemes: themeIds.filter((one) => (mine.has(one) ? !on.has(one) : gone.has(one))) }); }
