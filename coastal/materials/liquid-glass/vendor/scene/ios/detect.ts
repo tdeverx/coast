@@ -14,7 +14,9 @@ export function isAppleTouchDevice(): boolean {
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
-/** Coast: Safari's engine, which is every browser on an iPhone. A worker can't tell, and says no. */
-export function isAppleEngine(): boolean {
-  return typeof navigator !== "undefined" && (navigator.vendor ?? "").startsWith("Apple");
-}
+/**
+ * Coast: whether glass is shown from a WebGL canvas that is an element (see `createSheet`), not from an `ImageBitmap`.
+ * Everywhere but on an iPhone or iPad: it hasn't been tried there, and they have little memory for one more canvas.
+ * This is all that is told apart by where it runs. Every other browser gets the same.
+ */
+export const showsFromElement = (): boolean => !isAppleTouchDevice();

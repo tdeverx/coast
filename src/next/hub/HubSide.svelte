@@ -17,14 +17,14 @@
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
-  /** What the bell and the settings button bring, in the place of the rows. */
+  /** What the bell and the settings button bring, in the place of the rows. The page of a party comes there too. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', content: yours },
   };
-  const inPlace = $derived(hub.open && hub.place ? pages[hub.place] : undefined);
+  const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open || !hub.place) return; if (hub.place !== 'party') return pages[hub.place]; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
-  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && !(page.id in pages) ? { ...page, content: drawn } : undefined; });
+  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: drawn } : undefined; });
   const out = async () => { await fetch('/logout', { method: 'POST' }).catch(() => {}); location.assign('/login'); };
 </script>
 
@@ -36,7 +36,7 @@
   {:else}<Empty icon="bell" title="Nothing yet" line="What happens with you and your friends shows up here." />{/if}
 {/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper ? hub.out : undefined} footed={hub.place === 'activity' && ahead !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={hub.place === 'activity' && ahead !== undefined}>
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

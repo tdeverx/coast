@@ -9,6 +9,7 @@ import type {
 } from "../protocol";
 import type { Telemetry } from "../scene/telemetry";
 import { isAppleTouchDevice } from "../scene/ios/detect";
+import { wipe } from "./sheet";
 import RenderWorker from "./worker.ts?worker&inline";
 
 const supported = (): boolean =>
@@ -151,10 +152,8 @@ export function showPictures(pictures: readonly Picture[], canvases: Canvases): 
       if (canvas.height !== canvasHeight) canvas.height = canvasHeight;
       const context = canvas.getContext("2d");
       if (!context) continue;
-      const whole = width === canvasWidth && height === canvasHeight;
-      // "copy" would clear the rest of the canvas.
-      context.globalCompositeOperation = whole ? "copy" : "source-over";
-      if (!whole) context.clearRect(dx, dy, width, height);
+      // Coast: never replaced with "copy", see `wipe`.
+      wipe(context, dx, dy, width, height);
       context.drawImage(bitmap, part.x, part.y, width, height, dx, dy, width, height);
     }
     bitmap.close();

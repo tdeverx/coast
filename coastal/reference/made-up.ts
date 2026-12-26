@@ -30,7 +30,9 @@ export const notes = {
   saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: lasts.read },
 } satisfies Record<string, NoteContent>;
 
-export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840 };
+export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840,
+  chapters: [{ at: 0, title: 'The last boat' }, { at: 820, title: 'Fog' }, { at: 1850, title: 'Lights on the water' }, { at: 3150, title: 'The second bell' }, { at: 4650, title: 'Open sea' }],
+  segments: [{ type: 'Recap', start: 0, end: 150 }, { type: 'Intro', start: 150, end: 290 }, { type: 'Outro', start: 6360, end: 6840 }] };
 export const song: Playing = { id: 'slow-harbour', kind: 'song', title: 'Slow Harbour', line: 'June Alder', art: sun.wide, at: 84, length: 214 };
 export const statuses = [{ value: 'open', label: 'Open', tone: 'info' as const }, { value: 'online', label: 'Online', tone: 'success' as const }, { value: 'away', label: 'Away', tone: 'warning' as const }, { value: 'busy', label: 'Busy', tone: 'danger' as const }];
 /** Any four digits will do, except four zeros, to see a wrong one. */

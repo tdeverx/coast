@@ -17,6 +17,8 @@ import { overridePlaybackTabTitle, playbackMediaMetadata, playbackTabTitle, regi
 import type { PlaybackQuality } from '#lib/playback/quality.js';
 import { bufferedAhead, streamHasStopped, playbackFailureMessage } from '#lib/playback/failures.js';
 import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from '#lib/playback/credits.js';
+import { keepVolume, keptVolume } from '#lib/playback/volume.js';
+import { keepSubtitleTimes, keptSubtitleTimes, shiftCues, withSubtitleTime } from '#lib/playback/subtitle-fit.js';
 import { actualPlayedDelta } from '#lib/playback/listening.js';
 import { noCrop, resolveFrameCrop, videoFitStyle } from '#lib/playback/crop.js';
 import { message, capturePlaybackApi } from '#lib/ui/client.js';
@@ -25,6 +27,7 @@ import { createPlaybackStop, PlaybackSavePending, type PlaybackSave } from '#lib
 import { useClient, reportFailure, reportImportFailure } from '#lib/ui/client-context.js';
 import { feedbackForViewer, type Feedback } from '#lib/ui/action-feedback.svelte.js';
 import type { MediaView } from '#lib/ui/types.js';
+import type { AddedSubtitle } from '#lib/playback/subtitles.js';
 
 export type PlaybackEngine = ReturnType<typeof createPlaybackEngine>;
 export function createPlaybackEngine(options: {
@@ -47,7 +50,7 @@ export function createPlaybackEngine(options: {
     duration = $state(0),
     crop = $state(false),
     animateCrop = $state(false),
-    volume = $state(1),
+    volume = $state(preview ? 1 : keptVolume()),
     subtitle = $state(-1),
     error = $state(''),
     trackingNotice = $state('');
@@ -194,15 +197,33 @@ export function createPlaybackEngine(options: {
   const subtitles = createSubtitleControls({
     endpoint: () => `playback/${player.session?.id}/subtitles`,
     owner: () => page.data.user?.id ?? '',
-    added: async ({ tracks, index }) => {
-      const session = player.session;
-      if (!session) return;
-      session.subtitles = tracks;
-      subtitle = index;
-      await tick();
-      if (player.session?.id === session.id) applySubtitles();
-    },
+    added: subtitleAdded,
   });
+  async function subtitleAdded({ tracks, index }: Pick<AddedSubtitle, 'tracks' | 'index'>) {
+    const session = player.session;
+    if (!session) return;
+    session.subtitles = tracks;
+    subtitle = index;
+    await tick();
+    if (player.session?.id === session.id) applySubtitles();
+  }
+  // Subtitles that come too early or too late are moved, and the same ones stay moved for this film.
+  let subtitleTimes = $state.raw(preview ? [] : keptSubtitleTimes());
+  const subtitleKey = $derived.by(() => {
+    const track = tracks.find(track => track.index === subtitle);
+    return track && player.session ? `${player.session.mediaId}:${track.fingerprint ?? track.label}` : '';
+  });
+  const subtitleDelay = $derived(subtitleTimes.find(([key]) => key === subtitleKey)?.[1] ?? 0);
+  function delaySubtitles(seconds: number) {
+    if (!subtitleKey) return;
+    subtitleTimes = withSubtitleTime(subtitleTimes, subtitleKey, seconds);
+    keepSubtitleTimes(subtitleTimes);
+    timeSubtitles();
+  }
+  function timeSubtitles() {
+    if (captionTrack?.cues) shiftCues(captionTrack.cues as unknown as Iterable<VTTCue>, subtitleDelay);
+    updateCaptions();
+  }
   const editions = $derived(menuCondition('versions', true, preview, menuFixture) ? [
     ...new Set(player.session?.sources.map((source) => source.edition ?? '') ?? []),
   ] : []);
@@ -519,11 +540,12 @@ export function createPlaybackEngine(options: {
       const mode = track === captionTrack ? 'hidden' : 'disabled';
       if (track.mode !== mode) track.mode = mode;
     }
-    updateCaptions();
+    timeSubtitles();
     if(element?.readyState===2)subtitleOutcome(subtitle,'loaded');
   }
   let lastSubtitleOutcome='';
   function subtitleOutcome(index:number,outcome:'loaded'|'failed'){
+    if(outcome==='loaded'&&index===subtitle)timeSubtitles();
     const session=player.session;
     const fingerprint=tracks.find(track=>track.index===index)?.fingerprint;
     if(!subtitleSearch||preview||!session||index!==subtitle||!fingerprint)return;
@@ -895,7 +917,7 @@ export function createPlaybackEngine(options: {
   reportImportFailure(()=>startupImportError, 'current-viewer');
   reportFailure(()=>trackingNotice, undefined, 'current-viewer');
   return {
-    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
+    player, preview, subtitles, update, metadata, tracePlayback, publishSystemPosition, playing, paused, waiting, seekingStarted, seekingEnded, ended, nativeFailure, videoReady, subtitleOutcome, subtitleAdded, delaySubtitles, updateCaptions, renderCaption, expandCurrent, playContinuation, refreshContinuation, loadSequenceNext, close, seek, toggle, mutePlayback, changeVideo, switchEdition, applySubtitles, fullscreen,
     get audioMode() { return audioMode; },
     get sharedMode() { return sharedMode; },
     get active() { return active; },
@@ -930,7 +952,8 @@ export function createPlaybackEngine(options: {
     get audio() { return audio; }, set audio(value) { audio = value; },
     get host() { return host; }, set host(value) { host = value; },
     get scrubbing() { return scrubbing; }, set scrubbing(value) { scrubbing = value; },
-    get volume() { return volume; }, set volume(value) { volume = value; },
+    get volume() { return volume; }, set volume(value) { volume = value; if (!preview) keepVolume(value); },
+    get subtitleDelay() { return subtitleDelay; },
     get subtitle() { return subtitle; }, set subtitle(value) { subtitle = value; },
     get error() { return error; }, set error(value) { error = value; },
     /** What the two elements are to hear of, for a look that does not write them out itself. */

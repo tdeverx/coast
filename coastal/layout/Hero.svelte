@@ -2,13 +2,12 @@
   A picture to every edge with words standing on the foot of it, and what you can do. One title, or a few that take turns:
   its picture, its trailer without a sound, its picture once more, and on to the next.
   It waits while it is out of sight, while something covers it or a side is open, and while someone is at it.
-  It also stands further down between the rows: across the whole page, or as a card, a few of them in a row.
+  It also stands further down between the rows, across the whole page. A few of them in a row are large `Card`s.
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
-  import Look from '../elements/Look.svelte';
   import { firstOf, missed } from '../elements/missing';
   import Options from '../elements/Options.svelte';
   import Text from '../elements/Text.svelte';
@@ -20,19 +19,19 @@
   import { nearScreen } from '../materials/near';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
+  import { softened } from '../materials/softer';
   import Material from '../materials/liquid-glass/Material.svelte';
-  import { drawn, fade, letting, onPicture } from '../materials/materials';
+  import { blurs, drawn, letting, onPicture } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
-  import { useWhole } from '../materials/whole.svelte';
   import { moves, lasts, waits } from '../tokens/hands';
   import { useAside } from './aside.svelte';
   import { useDialogs } from './dialogs.svelte';
   import type { Featured } from './featured';
   import { useAnyMenu } from './menus.svelte';
-  import { useRow } from './row.svelte';
   import { takeTurn, type Phase } from './turn';
 
   let { titles, shown = $bindable(0), place = 'top', covered = false, full = false, hold = lasts.glance, menu: offers, onopen, onplace, actions, row }: {
@@ -40,8 +39,8 @@
     titles: Featured[];
     /** Which of them, counted from 0. */
     shown?: number;
-    /** On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. A `card` stands in a `Section`, alone or with others, and answers like every `Card`: glass eases in over it, it lifts, and the ones beside it step back. Between the rows only pictures are shown, no trailers. */
-    place?: 'top' | 'across' | 'card';
+    /** On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. Between the rows only pictures are shown, no trailers. */
+    place?: 'top' | 'across';
     /** Something lies over it, like a film or an open search. Everything in it waits. */
     covered?: boolean;
     /** As high as the screen, for a page that has nothing under it, like one that did not load. */
@@ -62,10 +61,10 @@
   const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
   const title = $derived(titles[Math.min(shown, titles.length - 1)]);
 
-  // Between the rows it answers like a card. One that runs off both sides of the page has no edge to lift by, so it stays as it is, and only what is on it answers.
-  const top = $derived(place === 'top'), card = $derived(place === 'card'), pressed = $derived(!top && !!onopen);
-  const whole = useWhole(() => card && pressed), answer = useAnswer(() => pressed, () => false);
-  let over = $state(false), near = $state(false), offered = $state(false);
+  // One between the rows runs off both sides of the page and has no edge to lift by, so it stays as it is, and only what is on it answers.
+  const top = $derived(place === 'top'), pressed = $derived(!top && !!onopen);
+  const answer = useAnswer(() => pressed, () => false);
+  let over = $state(false), near = $state(false);
   /** Glass costs for as long as it is there, so further down it only is when it is about to be seen. */
   const made = $derived(top || near);
   /** Hears how far the blur under the words goes on past the picture, see `drawn`. */
@@ -75,11 +74,6 @@
   const attend: Attachment<HTMLElement> = (node) => { const past = pointed(node, (is) => { over = is; }), gone = nearScreen(node, (is) => { near = is; }); return () => { past(); gone(); }; };
 
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
-  // A card has the look of every card. Its menu has the pointer while it is open, so the card stays as it was until that is gone.
-  const id = $props.id(), beside = useRow();
-  const used = $derived(card && pressed && (over || keyed || offered)), back = $derived(card && beside?.at !== undefined && beside.at !== id);
-  $effect(() => { const is = used; untrack(() => beside?.point(id, is)); });
-  $effect(() => () => beside?.point(id, false));
   /** Stopped by hand, or let go by hand although the person asked for less movement. */
   let stopped = $state(false), asked = $state(false), sound = $state(false);
   let phase = $state<Phase>('picture'), broken = $state<string[]>([]), failed = $state<string[]>([]);
@@ -94,7 +88,7 @@
   const trailer = $derived(top && title && !failed.includes(title.id) ? title.trailer : undefined);
   const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
-  const aside = $derived(titles.length > 1 || any || (!card && titles.some((one) => one.note)));
+  const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
 
   // The one that counts, and one that is still on its way out.
   let loaded = $state.raw<Featured[]>([]);
@@ -185,11 +179,10 @@
   {#if made}
   <!-- The blur and the dark the words stand on, as in Everyday Coast's hero. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. -->
   <div class="veil">
-    {#if scenic}<div class="haze" {@attach past}><Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, { words: true, over: spill })} /></div>{/if}
+    {#if scenic}<div class="haze" {@attach past}>{#if blurs.none || !blurs.progressive}<div class="veiled">{#if blurs.none}<Shade edge={narrow ? 'bottom' : 'left'} />{:else}<Soft edge={narrow ? 'bottom' : 'left'} words />{/if}</div>{:else}<Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, { words: true, over: spill })} />{/if}</div>{/if}
     <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
     <Plane>
-      {#if card}<div class="dark" style:background={fade('bottom', 'var(--fill-shade)')}></div>
-      {:else if !scenic}<div class="dark" style:background={letting('to top', dark.none)}></div>
+      {#if !scenic}<div class="dark" style:background={letting('to top', dark.none)}></div>
       {:else if narrow}<div class="dark" style:background={letting('to top', dark.foot)}></div>
       {:else}
         <div class="dark" style:background={letting('to top', dark.wide.start)}></div>
@@ -202,11 +195,11 @@
 {/snippet}
 
 {#snippet scene()}
-  <div class="scene" data-corner={card ? '' : undefined} data-body={card ? '' : undefined} data-lg-rides={card ? '' : undefined}>
+  <div class="scene">
   <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
     <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
@@ -214,21 +207,21 @@
         onplace={(seconds) => onplace?.(one.id, seconds)} ongone={() => { visible.delete(one.id); if (one.id !== title.id || phase === 'after' || phase === 'done') drop(one.id); }} />
     {/each}
   </div>
-  {#if !card}{@render veil()}{/if}
+  {@render veil()}
   </div>
 {/snippet}
 
 {#snippet body()}
-<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach card && whole} {@attach motion.share('--full', () => full, 'refocus')}>
-  {#if card}<Look shape="wide" near={used} held={answer.steps > 2} aside={back} under={veil}>{@render scene()}</Look>{:else}{@render scene()}{/if}
+<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
+  {@render scene()}
   <Plane>
-  {#if pressed}<button class="open" type="button" data-corner={card ? '' : undefined} data-lg-whole data-tint={card ? '' : undefined} data-answer={card ? undefined : Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
+  {#if pressed}<button class="open" type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
-        <Title name={one.name} logo={one.logo} as={top ? 'h1' : card ? 'h3' : 'h2'} />
+        <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
         <!-- by hand: lines of the story -->
         {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
@@ -254,20 +247,13 @@
 </header>
 {/snippet}
 
-{#if title}{#if offers}<Options label={title.name} menu={offers} onopen={(is) => (offered = is)}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
+{#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
   header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
-  /* As wide as a wide card would be at that height, and never wider than the page has room for. */
-  [data-place='card'] { --outer-card: var(--size-panel); --wide: min(100vw - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide)); width: var(--wide); height: var(--size-panel); pointer-events: auto; }
-  /* In a `Look`, which is as wide as what stands in it. */
-  [data-place='card'] .scene { position: relative; inset: auto; width: var(--wide); height: var(--size-panel); }
   .scene { position: absolute; inset: 0; }
-  .scene[data-corner], .open { --corner: var(--radius); --side: var(--size-panel); }
-  .scene[data-corner] { overflow: hidden; }
-  .open { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
-  .open:not([data-tint]) { background: none; }
+  .open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
@@ -277,7 +263,6 @@
   .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
   .railed .on { padding-inline-end: calc(2 * var(--space-edge) + var(--size-control)); }
-  [data-place='card'] .on { gap: var(--space-gap); padding: var(--space-gap); }
   .says { min-height: 0; }
   .words { display: grid; align-content: end; gap: var(--space-gap); height: 100%; max-width: var(--copy); pointer-events: auto; }
   /* What is under the words and between the buttons is pressed. */
@@ -301,8 +286,9 @@
   .haze { --over: var(--space-section); position: absolute; inset: 0 auto 0 0; width: calc((100% - var(--space-section)) * 0.6 + var(--space-section)); }
   /* by hand: the same, on a phone */
   .narrow .haze { --over: 0px; inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
-  /* The card cuts it off, so it goes on past every side, or a lifted card shows a sharp line where the blur ends first. */
-  [data-place='card'].narrow .haze { --over: var(--space-nest); right: calc(-1 * var(--space-nest)); bottom: calc(-1 * var(--space-nest)); width: auto; }
+  /* The dark or the plain blur in its place: all of its curve is in sight, so it leaves out what is past the screen. */
+  .veiled { position: absolute; inset: 0 0 0 var(--over); }
+  .narrow .veiled { inset: 0; }
   .haze > :global(.coastal-veil) { width: 100%; height: 100%; }
   /* It goes on a little under the picture, or a blur over both picks up a line of light where they end together. */
   .dark { position: absolute; inset: 0 0 calc(-1 * var(--space-nest)) var(--space-section); }

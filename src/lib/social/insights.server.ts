@@ -234,15 +234,24 @@ async function readFriendInsights(viewerId:string,friendId:string,options:v.Infe
 
 export async function friendDiscovery(viewerId:string,category:'all'|'screen'|'game'|'music'|'reading'='all'):Promise<{workId:string;friends:number;discoveredAt:Date}[]> {
  await requireFeature(viewerId,'social');
- return getSql()`with visible as (
+ // Sharing depends on the friend, section and category alone, so ask it once per combination, not once per event.
+ return getSql()`with friend as materialized (
+ select id from (select case when user_a=${viewerId}::uuid then user_b else user_a end as id from friendships
+  where state='accepted' and ${viewerId}::uuid in (user_a,user_b)) friends where coast_feature_enabled(id,'social')
+ ), recent as materialized (
+ select a.user_id,a.section,w.category,a.work_id,max(a.occurred_at) as occurred_at
+ from friend join social_activity a on a.user_id=friend.id join works w on w.id=a.work_id
+ where a.event_kind<>'reading-dropped' and a.occurred_at>=now()-interval '30 days' and a.date_known
+ and (${category}='all' or w.category=${category} or ${category}='reading' and w.category in ('book','comic'))
+ group by a.user_id,a.section,w.category,a.work_id
+ ), kinds as materialized (select distinct user_id,section,category from recent),
+ shared as materialized (select * from kinds where social_visible(user_id,${viewerId}::uuid,section,category)),
+ visible as (
  select a.user_id,a.occurred_at,coalesce(e.show_id,se.show_id,r.parent_id,a.work_id) as root_id
- from social_activity a join works w on w.id=a.work_id
+ from recent a join shared using(user_id,section,category)
  left join episodes e on e.media_id=a.work_id
  left join seasons se on se.media_id=a.work_id
- left join lateral(select parent_id from media_relationships where child_id=a.work_id and kind='contains' order by position limit 1) r on w.category='music'
- where coast_feature_enabled(a.user_id,'social') and a.event_kind<>'reading-dropped' and a.occurred_at>=now()-interval '30 days' and a.date_known and social_visible(a.user_id,${viewerId}::uuid,a.section,w.category)
- and (${category}='all' or w.category=${category} or ${category}='reading' and w.category in ('book','comic'))
- and exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(a.user_id,${viewerId}::uuid) and f.user_b=greatest(a.user_id,${viewerId}::uuid))
+ left join lateral(select parent_id from media_relationships where child_id=a.work_id and kind='contains' order by position limit 1) r on a.category='music'
  ) select root_id as "workId",count(distinct user_id)::int as friends,max(occurred_at) as "discoveredAt"
  from visible group by root_id order by count(distinct user_id) desc,max(occurred_at) desc,root_id limit 60`;
 }

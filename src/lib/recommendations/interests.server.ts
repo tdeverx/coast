@@ -150,14 +150,18 @@ function interestQuery(userId:string|null,category:DynamicMedium|undefined,taste
   join media_relationships rel on rel.child_id=recorded.id and rel.kind='contains'
   join works album on album.id=rel.parent_id and album.kind='album'
   order by rel.child_id,rel.position,rel.parent_id
- )`:sql``}, roots as (
+ )`:sql``}${tasteCategories?sql``:sql`, enabled_categories as materialized (
+  -- One answer per person and category; asking per signal repeats it for every episode watched.
+  select u.id as user_id,category from users u cross join unnest(array['screen','music','game','book','comic']) category
+  where (${userId}::uuid is null or u.id=${userId}) and coast_category_enabled(u.id,category)
+ )`}, roots as (
   select ${root.id} as id,p.updated,p.id as source_id,p.implicit,p.explicit,p.rating,p.consumed,p.experienced,p.repeated,p.minutes,p.completed,p.deliberate_return,p.chosen,p.known_at,admitted.kind as source_kind,
    case when p.implicit<0 then -6 when p.rating is null then greatest(p.explicit,p.implicit)
     when p.rating<2.5 then -5 when p.rating>=3.5 then 5 else 0 end::float as weight,
    p.explicit>0 or coalesce(p.rating>=3.5,false) as positive
   from signals p join works admitted on admitted.id=p.id and ${tasteCategories?sql`admitted.category in (select category from unnest(${sql.array(tasteCategories,'TEXT')}::text[]) as permitted(category) where coast_category_enabled(${userId},category))`:sql`
     (${category??'all'}='all' or admitted.category=${category??'all'} or ${category??'all'}='reading' and admitted.kind in ('book','comic'))
-    and coast_category_enabled(p.user_id,admitted.category)`}
+    and (p.user_id,admitted.category) in (select user_id,category from enabled_categories)`}
   left join episodes e on e.media_id=p.id left join seasons s on s.media_id=p.id
   ${root.albumJoin}
  ${tasteCategories?sql`

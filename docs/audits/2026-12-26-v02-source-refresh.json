@@ -1,0 +1,14 @@
+{
+  "epoch": "v02-2026-12-26",
+  "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+  "blanketAcceptance": false,
+  "review": [
+    "The parts of v0.2 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is only for files that several of them changed, where no single record knows the merged file."
+  ],
+  "files": {
+    "tests/performance-audit-register.test.ts": {
+      "previous": "e4468aeacc9c77ba44758f29fab4cf8781bda000f67129550dfeda1678874e78",
+      "current": "9d8183476e346d1274090243d1b58c79cdee224eafac1549404c6964e5a778bb"
+    }
+  }
+}

@@ -39,9 +39,9 @@ const same = (one: Value, other: Value) => (Array.isArray(one) && Array.isArray(
 /** What a list of settings is set to. */
 export class Values {
   now = $state<Record<string, Value>>({});
-  constructor(private list: Setting[]) { this.now = Object.fromEntries(list.map(({ id, start }) => [id, start])); }
+  constructor(readonly known: Setting[]) { this.now = Object.fromEntries(known.map(({ id, start }) => [id, start])); }
   of = (settings: Setting[], managed: boolean) => settings.filter((setting) => !(managed && setting.own));
-  off = ({ needs }: Setting): boolean => { const other = needs && this.list.find(({ id }) => id === needs); return !!other && (!this.now[other.id] || this.off(other)); };
+  off = ({ needs }: Setting): boolean => { const other = needs && this.known.find(({ id }) => id === needs); return !!other && (!this.now[other.id] || this.off(other)); };
   changed = ({ id, start }: Setting) => !same(this.now[id], start);
 }
 export const jellyfinOf = () => new Values(jellyfin.flatMap(({ settings }) => settings));

@@ -17,6 +17,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onskip` | `() => void` |  | On to the next song. |
 | `host` | `string` |  | Who has the controls, when that is someone else, like in a party. Then it can be looked at and not be touched. |
 | `words` | `string` |  | What is being said right now, for subtitles that are not in the picture. |
+| `look` | `Partial<Wording>` |  | What those look like, as someone set it. See `Words`. |
 | `volume` | `number` | `$bindable()` | From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. |
 | `muted` | `boolean` | `$bindable(false)` |  |
 | `hands` | `Hands` | required | Its controls stand in the pill of a `Chat`. Hand the same ones to that, in its `player`. |
@@ -54,6 +55,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or one of the pill's pages is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
 - It draws none of them itself: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. `Hands` goes between the two. What a film can be set to and what comes next are `pages` of that pill.
 - While that `Chat` stands where the subtitles do, in the middle or on a phone, those come up at the top.
+- `size` is how large those are: the sizes of a `title`, a `long` text and a `hero`, so no size of their own.
 - Under a song stand the blur and the dark of an `Edge`. A film has neither.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.
 - With `host`, whatever changes it for everyone is off, and its line says who has the controls. Volume, subtitles and going back still work.

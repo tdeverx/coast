@@ -15,13 +15,13 @@
   } = $props();
   const told = $derived(hub.told()), fresh = $derived(hub.news), status = $derived(hub.may().social ? statuses.find(({ value }) => value === userStatus.preference) : undefined);
   /** An invite runs out, so it goes before the party you are in. */
-  const ongoing = $derived(told?.invite ? told.here(told.invite) : hub.pinned.find(({ big }) => big));
+  const ongoing = $derived(told?.invite ? told.here(told.invite) : hub.going.party);
   /** What is for right now stands over the page, once that is built. Until then the pill says it too. */
   const notes = $derived(told?.notes ?? []);
   const label = $derived(['Your hub', status?.label, ongoing?.line, fresh && `${fresh} new`].filter(Boolean).join(', '));
 </script>
 
-<Pill {notes} activity={ongoing} onleave={(note) => told?.leave(note)} you={{ ...you, status }} {label} pressed={hub.open} onclick={hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill {notes} activity={ongoing} onleave={(note) => told?.leave(note)} you={{ ...you, status }} {label} pressed={hub.open} onclick={upright ? hub.press : hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
     <Button bare icon="bell" label={fresh ? `Activity, ${fresh} new` : 'Activity'} news={fresh > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />
     <Button bare icon="close" label="Close" {connected} onclick={hub.close} />

@@ -10,6 +10,7 @@ import {requireWorkFeature} from '#lib/server/features.js';
 import {streamArtwork} from '#lib/providers/artwork.server.js';
 import {streamMusicArtwork} from '#lib/music/artwork.server.js';
 import {storeAvatar,pruneAvatars} from '#lib/core/profile/avatar-storage.server.js';
+import {keepPicked} from './artwork-copies.server';
 import {selectedGalleryAsset} from './gallery.server';
 const input=v.variant('action',[
  v.object({action:v.literal('avatar'),assetId:v.pipe(v.string(),v.maxLength(6000))}),
@@ -48,6 +49,8 @@ export async function saveGalleryArtwork(userId:string,id:string,raw:unknown,req
    await tx.insert(s.metadataOverrides).values({mediaId:data.targetId,...fields}).onConflictDoUpdate({target:s.metadataOverrides.mediaId,set:{...fields,artwork:sql`${s.metadataOverrides.artwork}||${fields.artwork}::jsonb`}});
    await tx.insert(s.diagnostics).values({userId,kind:'metadata_override',message:'Administrator updated shared artwork.',detail:{mediaId:data.targetId,sourceId:id,fields:[data.slot]}});
   });
+  // The next look, a minute from now at most, does it if this does not.
+  void keepPicked().catch(()=>{});
   return {ok:true};
  }
  const response=await imageResponse(userId,image,request);

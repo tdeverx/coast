@@ -2,6 +2,7 @@
 import type { Face, IconName, NoteAction, NoteContent } from 'coastal';
 import type { NotificationEntry } from '#lib/notifications/model.js';
 import type { FriendEntry } from '#lib/social/model.js';
+import { largeOf } from '../pictures';
 
 /** Yours and your friends', or for whoever runs the server. */
 export type Side = 'activity' | 'backstage';
@@ -44,7 +45,7 @@ type Known = { title: string; art?: string; faces?: Face[]; who: string };
 function knownOf({ media, actor, body }: NotificationEntry): Known {
   // Without its title in the library, the server's own words start with it.
   const title = media?.title ?? body?.split(' · ')[0] ?? '';
-  return { title, art: media?.artwork ?? undefined, who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
+  return { title, art: largeOf(media?.artwork), who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
 }
 /** The server's words as they are, for what has no note of its own. */
 const plain = ({ title, body }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, title: title || 'Something happened', line: body || undefined });
@@ -85,7 +86,7 @@ function request(entry: NotificationEntry, can: Can): Told {
   }
 }
 const play = ({ media }: NotificationEntry, title: string, { plays }: Can): Answer[] | undefined =>
-  (plays && media ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: media.id }, then: { art: media.artwork ?? undefined, title: `Playing ${title}` } }] : undefined);
+  (plays && media ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: media.id }, then: { art: largeOf(media.artwork), title: `Playing ${title}` } }] : undefined);
 
 /** `25 Dec 2026, 20:00 UTC`, on the clock of whoever reads it. */
 function planned(body: string | null, title: string) {

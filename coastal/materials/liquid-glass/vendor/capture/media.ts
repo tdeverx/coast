@@ -12,6 +12,7 @@
 import type { Rect } from "../protocol";
 import { lengthOf, splitTop } from "./css";
 import { snapshot } from "./snapshot";
+import { wipe } from "../render/sheet";
 
 const readable = new Map<string, boolean>();
 let probeContext: OffscreenCanvasRenderingContext2D | null | undefined;
@@ -260,6 +261,28 @@ function frameOf(video: HTMLVideoElement, width: number, height: number): ImageB
   frameCanvas = undefined;
   refusedVideos.set(video, video.currentSrc);
   return null;
+}
+
+/** Coast: canvases no frame is in any more. */
+const spare: (HTMLCanvasElement & { close(): void })[] = [];
+
+/**
+ * Coast: a frame of a film or a canvas in a 2D canvas of its own, which goes to the glass as it is. Firefox
+ * copies every `ImageBitmap` into memory and waits for the card to do it, but hands a canvas from one to the other on
+ * the card. Null until `bitmapOf` has found that this source can be read. Closing it makes room for another frame.
+ */
+export function frameOnCard(source: HTMLVideoElement | HTMLCanvasElement, width: number, height: number): ImageBitmap | null {
+  if (!proven(source)) return null;
+  const canvas = spare.pop() ?? Object.assign(document.createElement("canvas"), {
+    close() { if (spare.length < 4 && !spare.includes(canvas)) spare.push(canvas); },
+  });
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  wipe(context, 0, 0, width, height);
+  context.drawImage(source, 0, 0, width, height);
+  return canvas;
 }
 
 /** Decode an element into a premultiplied bitmap of the given size. */

@@ -16,7 +16,7 @@ const config: CoastConfig = {
   diagnosticLevel:'info', diagnosticMaxSizeMiB:256, diagnosticMaxAgeDays:7, sessionLifetimeDays:30,
   allowArbitraryServers:false, serverAllowlist:[], allowedProviderPorts:[80,443,8096,5055],
   playbackDelivery:'direct-and-relay', allowTranscoding:true, maxBitrateMbps:120,
-  cacheTmdbArtwork:true, cacheServerArtwork:true, metadataSource:'local-preferred',
+  cacheTmdbArtwork:true, cacheServerArtwork:true, artworkCopiesGiB:10, metadataSource:'local-preferred',
   notificationLevel:'normal', allowNotificationSilencing:true,
   subtitleDefault:'preferred', subtitleLanguages:['en'], enableTrakt:true, enableRequests:true,
   adminAreas:{people:'change',requests:'change',automations:'change',services:'change',server:'change'}, adminsMakeAdmins:false, automationsPaused:'',

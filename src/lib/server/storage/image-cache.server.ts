@@ -1,95 +1,182 @@
-import { mkdir, readdir, readFile, rename, stat, statfs, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rmdir, stat, utimes, statfs, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-/** One app process owns the cache. Admission includes temporary-file allocation. */
-type ImageCacheLimits = {bytes: number; files: number; freeBytes: number; pendingBytes?: number; pendingWrites?: number};
-export function createImageCache(directory: string, limits: ImageCacheLimits = { bytes: 1024 ** 3, files: 10_000, freeBytes: 128 * 1024 ** 2 }) {
+/** `bytes` is read afresh each time, so a limit someone changes counts from the next picture on, or at once with `fit`. */
+export type ImageCacheLimits = { bytes: number; files: number; freeBytes: number; pendingBytes?: number; pendingWrites?: number };
+export type ImageCache = ReturnType<typeof createImageCache>;
+const defaults: ImageCacheLimits = { bytes: 1024 ** 3, files: 10_000, freeBytes: 128 * 1024 ** 2 };
+const name = /^[a-f0-9]{64}\.image$/, temporaryName = /^[a-f0-9]{64}\.image\.[a-f0-9-]+$/;
+/** How many files are looked at together while the folder is read. */
+const together = 64;
+/** A file read again after this long is dated anew, so what is used most is still known after a restart. */
+const dated = 24 * 60 * 60_000;
+
+/**
+ * One app process owns the cache. Admission includes temporary-file allocation. Whatever was used longest ago goes
+ * first. `adopts` are folders of an earlier version, whose files move in the first time.
+ */
+export function createImageCache(directory: string, limits: ImageCacheLimits = defaults, adopts: string[] = []) {
+  // Oldest use first: a file that is used goes to the end.
   const entries = new Map<string, { bytes: number; used: number }>();
   let totalBytes = 0;
-  let initialized = false;
-  let pendingBytes = 0, pendingWrites = 0;
-  const maxPendingBytes = limits.pendingBytes ?? 64 * 1024 ** 2, maxPendingWrites = limits.pendingWrites ?? 16;
+  let pendingBytes = 0;
+  let pendingWrites = 0;
+  let ready: Promise<void> | undefined;
+  const maxPendingBytes = limits.pendingBytes ?? 64 * 1024 ** 2;
+  const maxPendingWrites = limits.pendingWrites ?? 16;
   let tail: Promise<unknown> = Promise.resolve();
   const serial = <T>(operation: () => Promise<T>): Promise<T> => {
     const next = tail.then(operation);
     tail = next.catch(() => {});
     return next;
   };
-  function setEntry(key: string, bytes: number, used: number) {
-    totalBytes += bytes - (entries.get(key)?.bytes ?? 0);
-    entries.set(key, { bytes, used });
-  }
+  /** One picture is read and written in turn, so nothing removes what just replaced it. Different ones do not wait for each other. */
+  const turns = new Map<string, Promise<unknown>>();
+  const inTurn = <T>(key: string, operation: (before: Promise<unknown> | undefined) => Promise<T>): Promise<T> => {
+    const mine = operation(turns.get(key));
+    const settled = mine.catch(() => {}).then(() => { if (turns.get(key) === settled) turns.delete(key); });
+    turns.set(key, settled);
+    return mine;
+  };
+  const missing = (error: unknown) => (error as NodeJS.ErrnoException).code === 'ENOENT';
+  const remove = (file: string) => unlink(file).catch(error => { if (!missing(error)) throw error; });
+
   function deleteEntry(key: string) {
     totalBytes -= entries.get(key)?.bytes ?? 0;
     entries.delete(key);
   }
-  async function initialize() {
-    if (initialized) return;
-    await mkdir(directory, { recursive: true, mode: 0o700 });
-    for (const file of await readdir(directory)) {
-      if (/^[a-f0-9]{64}\.image\.[a-f0-9-]+$/.test(file)) {
-        await unlink(join(directory, file));
-      } else if (/^[a-f0-9]{64}\.image$/.test(file)) {
-        const info = await stat(join(directory, file));
-        setEntry(file, info.size, info.mtimeMs);
+  function setEntry(key: string, bytes: number, used: number) {
+    deleteEntry(key);
+    totalBytes += bytes;
+    entries.set(key, { bytes, used });
+  }
+  async function adopt() {
+    for (const old of adopts) {
+      const files = await readdir(old).catch(error => { if (missing(error)) return []; throw error; });
+      for (const file of files) {
+        if (name.test(file)) await rename(join(old, file), join(directory, file));
+        else if (temporaryName.test(file)) await remove(join(old, file));
       }
+      // Something else in there is not ours to remove.
+      await rmdir(old).catch(() => {});
     }
-    initialized = true;
+  }
+  async function initialize() {
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    await adopt();
+    const found: { key: string; bytes: number; used: number }[] = [];
+    const files = await readdir(directory);
+    for (let at = 0; at < files.length; at += together) {
+      await Promise.all(files.slice(at, at + together).map(async file => {
+        if (temporaryName.test(file)) await remove(join(directory, file));
+        else if (name.test(file)) {
+          const info = await stat(join(directory, file));
+          found.push({ key: file, bytes: info.size, used: info.mtimeMs });
+        }
+      }));
+    }
+    entries.clear();
+    totalBytes = 0;
+    for (const { key, bytes, used } of found.sort((a, b) => a.used - b.used)) setEntry(key, bytes, used);
     await trim(0, 0);
   }
+  /** Reads the folder once. A folder that could not be read is tried again the next time. */
+  function start() {
+    ready ??= serial(initialize).catch(error => {
+      ready = undefined;
+      throw error;
+    });
+    return ready;
+  }
   async function trim(bytes: number, files: number) {
-    if (totalBytes + bytes <= limits.bytes && entries.size + files <= limits.files) return;
-    for (const [key] of [...entries].sort((a, b) => a[1].used - b[1].used)) {
-      if (totalBytes + bytes <= limits.bytes && entries.size + files <= limits.files) break;
-      await unlink(join(directory, key)).catch(error => { if (error.code !== 'ENOENT') throw error; });
+    for (const key of entries.keys()) {
+      if (totalBytes + bytes <= limits.bytes && entries.size + files <= limits.files) return;
+      await remove(join(directory, key));
       deleteEntry(key);
     }
   }
+  async function read(key: string) {
+    try {
+      return await readFile(join(directory, key));
+    } catch (error) {
+      if (!missing(error)) throw error;
+      deleteEntry(key);
+      return null;
+    }
+  }
+  function use(key: string, bytes: Uint8Array) {
+    const now = Date.now(), before = entries.get(key)?.used ?? now;
+    setEntry(key, bytes.byteLength, now);
+    if (now - before > dated) void utimes(join(directory, key), now / 1000, now / 1000).catch(() => {});
+    return bytes;
+  }
   return {
-    get(key: string, valid?: (bytes: Uint8Array) => boolean) {
-      return serial(async () => {
-        await initialize();
-        let bytes: Uint8Array;
-        try {
-          bytes = await readFile(join(directory, key));
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-          deleteEntry(key);
-          return null;
-        }
-        // Validation and removal share the read's serial slot, ahead of any replacement.
+    /** Reads of different pictures do not wait for each other, nor for what is being written. */
+    get(key: string, valid?: (bytes: Uint8Array) => boolean): Promise<Uint8Array | null> {
+      return inTurn(key, async before => {
+        await before;
+        await start();
+        const bytes = await read(key);
+        if (!bytes) return null;
         // A validator failure must propagate without being mistaken for a missing file.
-        if (valid && !valid(bytes)) {
-          await unlink(join(directory, key)).catch(error => { if (error.code !== 'ENOENT') throw error; });
-          deleteEntry(key);
-          return null;
-        }
-        setEntry(key, bytes.byteLength, Date.now());
-        return bytes;
+        if (!valid || valid(bytes)) return use(key, bytes);
+        await remove(join(directory, key));
+        deleteEntry(key);
+        return null;
       });
     },
-    put(key: string, bytes: Uint8Array) {
+    async has(key: string) {
+      await start();
+      return entries.has(key);
+    },
+    async put(key: string, bytes: Uint8Array): Promise<boolean> {
       // Decline optional persistence before retaining another body in the disk queue.
       const reservedBytes = bytes.byteLength;
-      if (pendingWrites >= maxPendingWrites || reservedBytes > maxPendingBytes - pendingBytes) return Promise.resolve(false);
-      pendingWrites++; pendingBytes += reservedBytes;
-      return serial(async () => {
-        await initialize();
-        if (entries.has(key)) return true;
-        if (bytes.byteLength > limits.bytes || limits.files < 1) return false;
-        await trim(bytes.byteLength, 1);
-        const space = await statfs(directory);
-        if (space.bavail * space.bsize - bytes.byteLength < limits.freeBytes) return false;
-        const temporary = join(directory, `${key}.${crypto.randomUUID()}`);
-        try {
-          await writeFile(temporary, bytes, { mode: 0o600 });
-          await rename(temporary, join(directory, key));
-          setEntry(key, bytes.byteLength, Date.now());
-          return true;
-        } finally {
-          await unlink(temporary).catch(error => { if (error.code !== 'ENOENT') throw error; });
-        }
-      }).finally(() => { pendingWrites--; pendingBytes -= reservedBytes; });
+      if (pendingWrites >= maxPendingWrites || reservedBytes > maxPendingBytes - pendingBytes) return false;
+      pendingWrites++;
+      pendingBytes += reservedBytes;
+      try {
+        const up = start();
+        return await inTurn(key, before => serial(async () => {
+          await up;
+          await before;
+          if (entries.has(key)) return true;
+          if (reservedBytes > limits.bytes || limits.files < 1) return false;
+          await trim(reservedBytes, 1);
+          const space = await statfs(directory);
+          if (space.bavail * space.bsize - reservedBytes < limits.freeBytes) return false;
+          const temporary = join(directory, `${key}.${crypto.randomUUID()}`);
+          try {
+            await writeFile(temporary, bytes, { mode: 0o600 });
+            await rename(temporary, join(directory, key));
+            setEntry(key, reservedBytes, Date.now());
+            return true;
+          } finally {
+            await remove(temporary);
+          }
+        }));
+      } finally {
+        pendingWrites--;
+        pendingBytes -= reservedBytes;
+      }
     },
+    /** Makes what is kept fit the limit now, after someone lowered it. */
+    async fit() {
+      await start();
+      await serial(() => trim(0, 0));
+    },
+    /** Lets go of everything `keeps` says no to. */
+    async only(keeps: (key: string) => boolean) {
+      await start();
+      await serial(async () => {
+        for (const key of [...entries.keys()]) {
+          if (keeps(key)) continue;
+          await remove(join(directory, key));
+          deleteEntry(key);
+        }
+      });
+    },
+    get bytes() { return totalBytes; },
+    get room() { return limits.bytes - totalBytes; },
   };
 }

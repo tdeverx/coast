@@ -1,6 +1,6 @@
 import { createHash, X509Certificate } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, mkdir, mkdtemp, open, readdir, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, open, readdir, readFile, rename, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { BackupSnapshot } from './model';
 
@@ -130,8 +130,42 @@ export async function captureBackup(input: {
   }
 }
 
-export async function pruneBackups(data: string, keep: number, latest: string) {
-  const root = join(data, 'backups');
+/**
+ * Keep a second copy on another drive. The files are already encrypted, so any mounted folder
+ * will do. A copy only gets its final name after it reads back with the recorded checksums.
+ */
+export async function copyBackup(input: { data: string; name: string; target: string; signal: AbortSignal }) {
+  const source = join(input.data, 'backups', input.name);
+  const final = join(input.target, input.name);
+  const manifest = JSON.parse(await readFile(join(source, 'manifest.json'), 'utf8'));
+  // The mount must exist already. Creating it would quietly fill the drive underneath a missing one.
+  if (!(await lstat(input.target)).isDirectory()) throw new Error('The backup copy folder is unavailable.');
+  const stage = await mkdtemp(join(input.target, '.coast-copy-'));
+  try {
+    for (const name of contents) {
+      input.signal.throwIfAborted();
+      const path = join(stage, name);
+      await copyFile(join(source, name), path);
+      const file = await open(path, 'r+');
+      try { await file.sync(); } finally { await file.close(); }
+    }
+    for (const name of archiveNames) {
+      input.signal.throwIfAborted();
+      if (await checksum(join(stage, name)) !== manifest.files[name].sha256)
+        throw new Error('The backup copy does not match the original.');
+    }
+    await rename(stage, final);
+  } finally {
+    for (const name of contents) await unlink(join(stage, name)).catch(() => {});
+    await rmdir(stage).catch(() => {});
+  }
+}
+
+export function pruneBackups(data: string, keep: number, latest: string) {
+  return pruneSnapshots(join(data, 'backups'), keep, latest);
+}
+
+export async function pruneSnapshots(root: string, keep: number, latest: string) {
   const candidates: string[] = [];
   for (const entry of await readdir(root, { withFileTypes: true })) {
     if (!entry.isDirectory() || !snapshotName.test(entry.name)) continue;
@@ -155,5 +189,6 @@ export async function pruneBackups(data: string, keep: number, latest: string) {
     for (const file of contents) await unlink(join(folder, file));
     await rmdir(folder);
   }
-  await syncDirectory(root);
+  // Some network and removable drives cannot sync a folder.
+  await syncDirectory(root).catch(() => {});
 }

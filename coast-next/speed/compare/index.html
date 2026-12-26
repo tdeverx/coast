@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Glass speed test</title>
+<meta name="claude:search" content="A speed test for the glass on Coast's For You page. It opens the page as it was and as it is now, measures them in turns, and puts the results side by side. Dark, plain, with one button to start.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#fff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:48px 20px}
+h1{font-size:36px;line-height:1.05;margin:0 0 12px}p{margin:0 0 20px;opacity:.8}
+table{width:100%;margin:0 0 24px;border-collapse:collapse}th,td{text-align:right;padding:10px 0;border-top:1px solid #333}th:first-child{text-align:left;font-weight:400}thead th{border:0;font-weight:600}
+button{margin:0 0 24px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:#000;font:600 16px system-ui}
+</style></head><body><main>
+<h1>Glass speed test</h1>
+<p id="how">Press start and leave the mouse alone, with this page in front and nothing else busy. It opens every version three times, taking turns, and comes back here by itself.</p>
+<button id="start" type="button">Start</button>
+<table hidden><thead><tr id="names"><th></th></tr></thead><tbody id="rows"></tbody></table>
+<button id="copy" type="button" hidden>Copy the results</button>
+<script>
+{
+  const versions = /*versions*/['As it was', 'Now'];
+  const get = (id) => document.getElementById(id);
+  // By folder, so two tests on one address keep their results apart.
+  const kept = `coast-glass-turns ${new URL('.', location.href).pathname}`;
+  let turns = null; try { turns = JSON.parse(localStorage.getItem(kept)); } catch { /* none yet */ }
+  const lines = [['Frames a second, still', 'still', 'fps', ''], ['Page time for each picture, still', 'still', 'each', ' ms'], ['Page busy, still', 'still', 'busy', '%'],
+    ['Frames a second, scrolling', 'scroll', 'fps', ''], ['Page time for each picture, scrolling', 'scroll', 'each', ' ms'], ['Page busy, scrolling', 'scroll', 'busy', '%'], ['A frame until it is painted, scrolling', 'scroll', 'whole', ' ms'],
+    ['One frame in twenty takes longer than, scrolling', 'scroll', 'slow', ' ms'], ['Longest pause, scrolling', 'scroll', 'longest', ' ms'], ['Longest pause as a scroll starts', 'first', 'longest', ' ms'], ['Trailer playing, still', 'still', 'film', '%'], ['Trailer playing, scrolling', 'scroll', 'film', '%']];
+  // The middle one of the rounds, and the lowest and highest.
+  const value = (version, [, part, name, unit]) => {
+    const all = turns.runs.filter((run) => run.version === version).map((run) => run[part][name]).sort((a, b) => a - b);
+    return all.length ? `${all[all.length >> 1]}${unit}` + (all.length > 1 ? ` (${all[0]} to ${all.at(-1)})` : '') : 'not yet';
+  };
+  const last = turns?.runs[0];
+  if (last) {
+    document.querySelector('table').hidden = get('copy').hidden = false;
+    get('start').textContent = 'Start again';
+    for (const name of versions) { const head = document.createElement('th'); head.textContent = name; get('names').append(head); }
+    for (const line of lines) { const row = get('rows').insertRow(); const head = document.createElement('th'); head.textContent = line[0]; row.append(head); versions.forEach((_, version) => { row.insertCell().textContent = value(version, line); }); }
+  }
+  get('how').append(` That takes about ${Math.ceil(versions.length * 3 * 20 / 60)} minutes.`);
+  get('start').onclick = () => {
+    const there = versions.map((_, version) => version), left = [...there, ...there.toReversed(), ...there];
+    localStorage.setItem(kept, JSON.stringify({ left, places: versions.map((_, version) => `v${version}/index.html`), all: left.length, runs: [] }));
+    location.href = `v${left[0]}/index.html`;
+  };
+  get('copy').onclick = async ({ currentTarget }) => {
+    const text = lines.map((line) => `${line[0]}: ${versions.map((name, version) => `${name} ${value(version, line)}`).join(', ')}`).join('\n') + `\n${last.size.join(' x ')}, ${last.browser}`;
+    try { await navigator.clipboard.writeText(text); currentTarget.textContent = 'Copied'; } catch { currentTarget.textContent = 'Could not copy, a screenshot is fine'; }
+  };
+}
+</script></main></body></html>

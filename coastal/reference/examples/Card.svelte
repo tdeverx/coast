@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { About } from '../examples';
   export const about: About = {
-    base: { shape: 'poster', name: 'Saltglass' }, with: { line: { caption: true } },
+    base: { shape: 'poster', name: 'Saltglass' }, with: { line: { caption: true }, leads: { shape: 'wide', size: 'large', line: 'Film, 2026, 1 h 52 min, 12A' }, size: { shape: 'wide', line: 'Film, 2026, 1 h 52 min, 12A' } },
     more: [{ title: 'badges', all: { 'In every corner': { shape: 'wide', says: ['left', 'saved', 'rating', 'friends'] }, 'Too little room': { says: ['match', 'friends'] }, 'How it went': { says: ['ready'] }, None: { says: [] } } }, { title: 'badges open', all: { 'What is behind them': {}, Nothing: { still: true } } }, { title: 'art', all: { 'Without one': { bare: true } } }],
   };
 </script>
