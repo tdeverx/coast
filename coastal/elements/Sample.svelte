@@ -1,60 +1,62 @@
-<!-- One theme in `Themes`: a picture with a few small pieces on it that are really made of it. Far from the screen there is only the picture. -->
+<!-- One theme in `Themes`: three rounds, each really made of one of its materials, over one picture that shows only through them. Far from the screen there is only the picture. -->
 <script lang="ts">
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { nearScreen } from '../materials/near';
-  import type { Theme } from '../materials/theme';
+  import type { Finish, Slot, Theme } from '../materials/theme';
   import Themed from '../materials/Themed.svelte';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, theme, art, shape = 'wide', on = false, large = false, onpick }: {
+  let { name, theme, art, on = false, onpick }: {
     name: string;
     theme: Theme;
-    /** What the pieces stand on. */
+    /** What shows through the rounds. */
     art: string;
-    /** As wide as a still, or square, with more of the picture between its pieces. */
-    shape?: 'wide' | 'square';
     /** It is the one in use. */
     on?: boolean;
-    /** Its pieces as large as on a page. */
-    large?: boolean;
     onpick: () => void;
   } = $props();
   const answer = useAnswer(() => true, () => false);
   let near = $state(false);
-  const size = $derived(large ? 'control' : 'small'), icon = $derived(large ? 'normal' : 'small');
-  /** What comes up under a finger is clear glass of its own, so here it is the clear glass. */
-  const held = $derived({ ...theme, primary: theme.controls });
+  /** A round is one material alone, whichever glass it is drawn with. */
+  const only = (finish: Finish): Theme => ({ primary: finish, secondary: finish, controls: finish });
 </script>
 
-<div class="sample" class:square={shape === 'square'} {@attach (node) => nearScreen(node, (is) => { near = is; })}>
-  <Media size="fill" {shape} {art} name="" />
-  <button class="hit" data-tint data-corner data-answer={answer.steps || undefined} type="button" role="radio" aria-checked={on} aria-label={name} onclick={onpick} {@attach answer.watch}></button>
-  {#if near}<div class="pieces" class:large aria-hidden="true">
-    <Themed {theme}>
-      <div class="top">
-        <Surface material="clear" shape="circle" {size}><Icon name="play" size={icon} /></Surface>
-        <Themed theme={held}><span class="slider"><span class="line"></span><span class="thumb"><Surface material="clear" shape="round" {size}><span class="wide"></span></Surface></span></span></Themed>
-      </div>
-      <Surface material="glass" shape="round" {size}><span class="name" data-ink={inkOf(Math.max(answer.steps, Number(on)))}><Text role={large ? 'body' : 'small'} lines={1}>{name}</Text></span>{#if on}<Icon name="check" size={icon} />{/if}</Surface>
-    </Themed>
-  </div>{/if}
+<!-- They are three and stay three: the secondary on top, the primary and what comes up under a finger below. -->
+{#snippet round(slot: Slot)}
+  <span class="round" data-slot={slot}>
+    <span class="hole"><span class="whole"><Media size="fill" shape="square" {art} name="" /></span><span class="tint" data-tint></span></span>
+    {#if near}<Themed theme={only(theme[slot])}><Surface material={slot === 'secondary' ? 'glass' : 'clear'} shape="circle" /></Themed>{/if}
+  </span>
+{/snippet}
+
+<div class="sample" {@attach (node) => nearScreen(node, (is) => { near = is; })}>
+  <div class="rounds" data-answer={answer.steps || undefined}>
+    <div class="pieces" aria-hidden="true">{@render round('secondary')}{@render round('primary')}{@render round('controls')}</div>
+    <button class="hit" type="button" role="radio" aria-checked={on} aria-label={name} onclick={onpick} {@attach answer.watch}></button>
+  </div>
+  <span class="name" data-ink={inkOf(Math.max(answer.steps, Number(on)))}><Text lines={1}>{name}</Text>{#if on}<Icon name="check" size="small" />{/if}</span>
 </div>
 
 <style>
-  .sample { --outer-corner: var(--radius); --corner: var(--radius); --side: var(--width-half); position: relative; aspect-ratio: var(--shape-wide); }
-  .square { aspect-ratio: var(--shape-square); }
-  .hit { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
-  .pieces { position: absolute; inset: var(--space-nest); display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; pointer-events: none; }
+  .sample { display: grid; gap: var(--space-nest); min-width: 0; }
+  .rounds { position: relative; aspect-ratio: var(--shape-square); container-type: inline-size; }
+  .pieces { position: absolute; inset: 0; pointer-events: none; }
   .pieces :global(*) { pointer-events: none; }
-  .large { inset: var(--space-gap); }
-  .large .slider { width: var(--size-dial); }
-  .top { display: flex; align-items: center; justify-content: space-between; }
-  .slider { position: relative; display: grid; align-items: center; justify-items: center; width: var(--width-least); }
-  /* The line of a `Slider`, under what comes up over it. */
-  .line { grid-area: 1 / 1; width: 100%; height: var(--space-tight); border-radius: var(--radius-round); background: color-mix(in srgb, var(--ink) var(--opacity-shade), transparent); }
-  .thumb { grid-area: 1 / 1; width: var(--size-control); }
-  .wide { width: 100%; }
-  .name { flex: 1; min-width: 0; }
+  .hit { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+  /* by hand: each round is a little over half the width, so the three overlap in the middle and none touches the edge, where glass that lifts would be cut */
+  .round { --wide: 0.52; --outer-height: calc(var(--wide) * 100cqw); position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: var(--outer-height); height: var(--outer-height); display: grid; }
+  .round > :global(*) { grid-area: 1 / 1; }
+  /* by hand: one in the middle on top, two beside each other below, the whole of it in the middle of the square */
+  [data-slot='secondary'] { --x: 0.24; --y: 0.05; }
+  /* by hand: the same */
+  [data-slot='primary'] { --x: 0.04; --y: 0.43; }
+  /* by hand: the same */
+  [data-slot='controls'] { --x: 0.44; --y: 0.43; }
+  .hole { position: relative; overflow: hidden; border-radius: var(--radius-round); }
+  /* The whole picture, as large as the square, seen through the round. */
+  .whole { position: absolute; left: calc(-100% * var(--x) / var(--wide)); top: calc(-100% * var(--y) / var(--wide)); width: calc(100% / var(--wide)); height: calc(100% / var(--wide)); }
+  .tint { position: absolute; inset: 0; }
+  .name { display: flex; align-items: center; gap: var(--space-tight); min-width: 0; }
 </style>
