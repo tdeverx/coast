@@ -3,7 +3,7 @@ import { collectionCategories, collectionRules } from '../../src/lib/collection/
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '../../src/lib/seasonal/catalog';
 import { extras, plain as plainFinish, tinting, tints, wording } from '../../coastal/plain';
 import { behinds, fonts } from '../materials/said';
-import { slots } from '../materials/slots';
+import { slots } from '../../src/next/settings/slots';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab } from './kinds';
 
 const own = true, near = true;

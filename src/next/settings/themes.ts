@@ -1,6 +1,6 @@
 // Themes that come with Coast, and how one is written down to send to a friend. Apart from the rest, so a test can read it without Svelte.
-import type { Finish, Slot, Theme, Tint } from '../../coastal';
-import { extras, plain, tinting, tints } from '../../coastal/plain';
+import type { Finish, Slot, Theme, Tint } from 'coastal';
+import { extras, plain, tinting, tints } from 'coastal/plain';
 import { slots } from './slots';
 
 export type Named = { id: string; name: string; theme: Theme };
@@ -58,3 +58,13 @@ export function read(line: string): Omit<Named, 'id'> | undefined {
   return { name, theme: Object.fromEntries(slots.map(({ id }, i) => [id, found[i]!])) as Theme };
 }
 const within = (value: number, { least, most }: { least: number; most: number }) => Math.min(most, Math.max(least, value));
+
+/** What a device keeps: the theme in use and someone's own, each as the line it is sent to a friend with. */
+export const kept = ({ at, theme, own }: { at?: string; theme: Theme; own: Pick<Named, 'name' | 'theme'>[] }) => JSON.stringify({ at, theme: written({ name: at ?? 'Mine', theme }), own: own.map(written) });
+/** That again. Whatever in it is not a theme is nothing, and without one in use Coast is as it comes. */
+export function keptIn(words: string | null): { at?: string; theme: Theme; own: Omit<Named, 'id'>[] } {
+  let saved: { at?: unknown; theme?: unknown; own?: unknown } = {};
+  try { const found: unknown = JSON.parse(words ?? '{}'); if (found && typeof found === 'object') saved = found; } catch { /* nothing kept */ }
+  const lines = (from: unknown) => (Array.isArray(from) ? from : []).flatMap((line) => (typeof line === 'string' ? read(line) ?? [] : []));
+  return { at: typeof saved.at === 'string' ? saved.at : undefined, theme: lines([saved.theme])[0]?.theme ?? presets[0]!.theme, own: lines(saved.own) };
+}

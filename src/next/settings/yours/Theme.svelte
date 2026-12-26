@@ -1,17 +1,17 @@
 <!-- The theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What the one in use is made of is one step further in, all three materials laid open. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Picker, Slider, Stack, swatchOf, Themes as Grid, type Finish } from '../../../coastal';
-  import { from } from '../../for-you/media';
-  import { extras, plain, tints } from '../../../coastal/plain';
-  import { slots } from '../../materials/slots';
-  import { longest } from '../../materials/themes';
-  import type { Themes } from '../../materials/themes.svelte';
-  let { themes, path, onopen }: {
+  import { Cell, Cells, Field, Picker, Slider, Stack, swatchOf, Themes as Grid, type Finish } from 'coastal';
+  import { extras, plain, tints } from 'coastal/plain';
+  import { slots } from '../slots';
+  import { longest } from '../themes';
+  import type { Themes } from '../themes.svelte';
+  let { themes, art, path, onopen }: {
     themes: Themes;
+    /** The picture that shows through the rounds. */
+    art: string;
     /** Where in it you are: nothing, or `materials`. */
     path: string[]; onopen: (id: string) => void;
   } = $props();
-  const art = from(0)[0]!.wide;
   const said = (word: string) => word[0]!.toUpperCase() + word.slice(1);
   const colours = Object.keys(tints).map((value) => ({ value, label: said(value), art: swatchOf(value as Finish['tint']) }));
   const muchOf = (finish: Finish) => (finish.kind === 'glass' ? finish.amount : finish.opacity);

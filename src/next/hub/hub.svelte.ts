@@ -5,6 +5,7 @@ import { Going } from './going.svelte';
 import type { History } from '../notes/history.svelte';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import type { Yours } from '../settings/yours.svelte';
+import type { Themes } from '../settings/themes.svelte';
 
 export type HubPlace = 'settings' | 'activity' | 'friends';
 /** What whoever looks may see and do. */
@@ -39,7 +40,9 @@ export class Hub {
   /** `me` is the id of whoever looks, `may` what they may see. `told` is what Coast told them, once that is known. `leads` opens a page outside the hub. */
   constructor(me: () => string | undefined, may: () => May, told: () => History | undefined, leads: { requests: () => void; backstage: () => void },
     /** Their own settings, and who they are, for the settings pages. */
-    readonly settings: Yours, readonly user: () => SessionUser | undefined) {
+    readonly settings: Yours, readonly user: () => SessionUser | undefined,
+    /** What everything is made of, and the themes there are. */
+    readonly themes: Themes) {
     this.may = may; this.told = told;
     this.going = new Going(may, me, leads);
     this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id),
