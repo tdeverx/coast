@@ -20,7 +20,7 @@ export function picturesOf(item: Pictured, wide: boolean): string[] {
 }
 
 const icons: Record<string, IconName> = {
-  film: 'film', series: 'film', season: 'film', episode: 'film', collection: 'collection',
+  film: 'film', series: 'tv', season: 'tv', episode: 'tv', collection: 'collection',
   album: 'headphones', track: 'headphones', artist: 'headphones', book: 'book', comic: 'book', volume: 'book', game: 'gamepad',
 };
 /** What stands where a title has no picture: the sign of what it is. */

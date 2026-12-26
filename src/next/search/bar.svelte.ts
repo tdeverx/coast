@@ -23,7 +23,6 @@ const asks = { none: ['Request', 'plus'], busy: ['Asking', 'clock'], asked: ['Re
 const at = ({ value, options }: Control & { type: 'choice' }) => options.findIndex((option) => option.value === value);
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason); }, { once: true }); });
 const fine = () => matchMedia('(pointer: fine)').matches;
-const home = places[0]!.href;
 
 export class Bar {
   open = $state(false);
@@ -102,7 +101,7 @@ export class Bar {
     const from = this.#from, to = page.url.pathname;
     this.#from = undefined;
     if (!from || from.href.split('?')[0] === to) return;
-    this.trail = trailed(this.trail, from, to, home);
+    this.trail = trailed(this.trail, from, to, places.map(({ href }) => href));
     if (this.open) this.hide();
   };
   go(href: string) { return goto(href); }

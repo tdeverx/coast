@@ -104,17 +104,19 @@ describe('where to ask', () => {
 });
 
 describe('the way back', () => {
-  const at = (href: string): Step => ({ href, name: href, top: 0 }), on = (trail: Step[], from: string, to: string) => trailed(trail, at(from), to, '/for-you');
+  const at = (href: string): Step => ({ href, name: href, top: 0 }), on = (trail: Step[], from: string, to: string) => trailed(trail, at(from), to, ['/for-you', '/library', '/discover']);
   test('going on adds a step, and going to where you came from takes it away', () => {
-    const one = on([], '/for-you', '/library');
-    expect(one.map(({ href }) => href)).toEqual(['/for-you']);
-    const two = on(one, '/library?kind=movie', '/media/a');
-    expect(two.map(({ href }) => href)).toEqual(['/for-you', '/library?kind=movie']);
-    expect(on(two, '/media/a', '/library')).toEqual(one);
+    const one = on([], '/library?kind=movie', '/media/a');
+    expect(one.map(({ href }) => href)).toEqual(['/library?kind=movie']);
+    const two = on(one, '/media/a', '/media/b');
+    expect(two.map(({ href }) => href)).toEqual(['/library?kind=movie', '/media/a']);
+    expect(on(two, '/media/b', '/media/a')).toEqual(one);
   });
-  test('the first page is where every way starts, and the same page is no step', () => {
+  test('a page the menu leads to is where every way starts, wherever you came from, and the same page is no step', () => {
     expect(on([at('/library'), at('/discover')], '/media/a', '/for-you')).toEqual([]);
-    expect(on([at('/for-you')], '/library', '/library?page=2').map(({ href }) => href)).toEqual(['/for-you']);
+    expect(on([], '/for-you', '/library')).toEqual([]);
+    expect(on([at('/library')], '/media/a', '/discover')).toEqual([]);
+    expect(on([at('/library')], '/media/a', '/media/a?tab=cast').map(({ href }) => href)).toEqual(['/library']);
   });
 });
 

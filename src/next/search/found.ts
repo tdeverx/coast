@@ -168,10 +168,10 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
 /** A page someone was on, and how far down. */
 export type Step = { href: string; name: string; top: number };
 const pathOf = (href: string) => href.split(/[?#]/)[0];
-/** The way here after going on. Going to where you came from is going back, and the page Coast opens with is where every way starts. */
-export function trailed(trail: readonly Step[], from: Step, to: string, home: string): Step[] {
+/** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */
+export function trailed(trail: readonly Step[], from: Step, to: string, core: readonly string[]): Step[] {
   if (pathOf(from.href) === pathOf(to)) return [...trail];
-  if (pathOf(to) === home) return [];
+  if (core.includes(pathOf(to))) return [];
   const last = trail.at(-1);
   return last && pathOf(last.href) === pathOf(to) ? trail.slice(0, -1) : [...trail, from];
 }
