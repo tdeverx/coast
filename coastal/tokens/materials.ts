@@ -94,9 +94,9 @@ export const blur: OpticalTuning = {
 
 /**
  * What someone can make the two finishes of instead of glass: the page colour let through, with or without the browser's own blur behind it. It needs no renderer.
- * How far each slider goes and where it starts. `opacity` is in percent: below its least, words over something white can no longer be read, however much of the ink there is, and with a light tint in it that is sooner.
+ * How far each slider goes and where it starts. `opacity` is in percent, and all of it is someone's own to choose. Under about 65 words over something white can no longer be read, however much of the ink there is, and with a light tint in it that is sooner.
  */
 export const plain = {
-  blur: { least: 4, most: 40, start: 16 },
-  opacity: { least: 65, tinted: 75, most: 100, start: 75 },
+  blur: { least: 0, most: 40, start: 16 },
+  opacity: { least: 0, most: 100, start: 75 },
 } as const;

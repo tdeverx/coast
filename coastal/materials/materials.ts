@@ -76,7 +76,7 @@ function inkOn(opacity: number, tint: string | undefined) {
 /** `own` is what it is made of, `next` what it is on its way to while it frosts over. Over a whole picture (`lit`) nothing has to be read until it has, so until then it only answers. */
 function flat(own: Finish, next: Finish, share: number, on: number, hand: number, lit: boolean): Plain {
   const body = own.opacity + (next.opacity - own.opacity) * on, much = lit ? on : 1, held = heldBy(own);
-  return { blur: own.kind === 'blur' ? own.blur * much : 0, opacity: body * much, tint: lit && typeof document !== 'undefined' ? tintOf(1 + ANSWERS * hand, document.documentElement) : held, least: inkOn(body, held), here: share };
+  return { blur: own.blur * much, opacity: body * much, tint: lit && typeof document !== 'undefined' ? tintOf(1 + ANSWERS * hand, document.documentElement) : held, least: inkOn(body, held), here: share };
 }
 
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. */

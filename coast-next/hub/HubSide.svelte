@@ -4,7 +4,7 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, theme, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
-  import { finishOf, tintOf } from '../materials/finishes';
+  import { finishOf } from '../materials/finishes';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
   import type { Hub, HubPlace } from './sidebar.svelte';
@@ -27,7 +27,7 @@
     blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
   });
   // What everything is made of. Untouched it is the glass the kit comes with.
-  $effect(() => { const { now } = hub.settings; theme.primary = finishOf(now, 'primary'); theme.secondary = finishOf(now, 'secondary'); theme.tint = tintOf(now); });
+  $effect(() => { const { now } = hub.settings; theme.primary = finishOf(now, 'primary'); theme.secondary = finishOf(now, 'secondary'); });
   type Feed = NonNullable<Hub['feed']>;
   const feeds = $state<Partial<Record<Feed, Timeline>>>({}), ahead = $state<Partial<Record<Feed, number>>>({});
   const none = () => {};

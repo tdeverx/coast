@@ -1,7 +1,7 @@
 // Everything someone sets for themselves, by the tab and the group it stands in. What is not a value, like a password, is on the page itself.
 import { collectionCategories, collectionRules } from '../../src/lib/collection/preferences';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '../../src/lib/seasonal/catalog';
-import { plain as plainFinish } from '../../coastal/plain';
+import { plain as plainFinish, tints } from '../../coastal/plain';
 import { slots } from '../materials/slots';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab } from './kinds';
 
@@ -17,8 +17,9 @@ const part = (field: string, label: string, icon: Setting['icon'], from: keyof t
 
 /** One of the two materials. */
 const finish = ({ id, label, glass }: (typeof slots)[number]) => [
-  one(id, `${label} material`, 'layers', choices({ glass: `${glass} glass`, blur: 'Blur', opacity: 'Opacity' }), { keeps: `materials.${id}.kind`, also: 'liquid glass theme look performance slow transparency' }),
+  one(id, `${label} material`, 'layers', choices({ glass: `${glass} glass`, plain: 'Plain' }), { keeps: `materials.${id}.kind`, also: 'liquid glass theme look performance slow transparency' }),
   onOff(`${id}-tinted`, `${label} material tinted`, 'image', false, { keeps: `materials.${id}.tinted`, also: 'glass tint' }),
+  one(`${id}-tint`, `${label} tint`, 'sparkle', choices(Object.fromEntries(Object.keys(tints).map((name) => [name, name[0]!.toUpperCase() + name.slice(1)]))), { keeps: `materials.${id}.tint`, also: 'glass material colour' }),
   slider(`${id}-blur`, `${label} material blur`, 'eye', plainFinish.blur.start, { keeps: `materials.${id}.blur`, max: plainFinish.blur.most, also: 'glass blur amount' }),
   slider(`${id}-opacity`, `${label} material opacity`, 'sliders', plainFinish.opacity.start, { keeps: `materials.${id}.opacity`, tells: true, also: 'glass transparency see through' }),
 ];
@@ -96,7 +97,7 @@ export const yours: Tab[] = [
     // New: Coast has no such preference yet. Off is for a slow device: one strength under a fade.
     { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Off' }), { keeps: 'progressiveBlur', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
     // New: Coast has no such preferences yet. They are set on the page itself, with everything made of them in sight: `materials/`.
-    { id: 'material', name: 'Material', settings: [...slots.flatMap(finish), one('material-tint', 'Tinted with', 'sparkle', choices({ light: 'Light', dark: 'Dark', colour: 'Colour' }), { keeps: 'materials.tint', also: 'glass material colour' })] },
+    { id: 'material', name: 'Material', settings: slots.flatMap(finish) },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
       onOff('weather', 'Seasonal effects', 'snow', false, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),

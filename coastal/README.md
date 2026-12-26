@@ -132,18 +132,17 @@ One `curve`, in the same file, decides how anything goes from nothing to full: t
 
 ### Two materials, and what someone makes them of
 
-A piece only ever says `clear` or `glass`. Those are the primary and the secondary material, and `theme` says what each is made of, for everything at once: `theme.primary` and `theme.secondary` take a `Finish`, and `theme.tint` says what a tinted one is tinted with. Give it a whole new object, as in `theme.secondary = { ...theme.secondary, kind: 'blur' }`. The app keeps what someone chose, as with `blurs`. Untouched, both are the glass above and nothing differs.
+A piece only ever says `clear` or `glass`. Those are the primary and the secondary material, and `theme` says what each is made of, for everything at once: `theme.primary` and `theme.secondary` take a `Finish`; `tint` in it is one of the colours in `tokens/tints.ts`, and `swatchOf` draws a small picture of one for a list. Give it a whole new object, as in `theme.secondary = { ...theme.secondary, kind: 'plain' }`. The app keeps what someone chose, as with `blurs`. Untouched, both are the glass above and nothing differs.
 
 | `kind` | What it is | What it costs |
 | --- | --- | --- |
 | `glass` | The liquid glass | A canvas for each piece, drawn again with everything that moves behind it |
-| `blur` | The page colour let through, with what is behind it blurred by the browser: `blur` in px, `opacity` in percent | No canvas |
-| `opacity` | The page colour let through: `opacity` in percent | The least there is |
+| `plain` | The page colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur | No canvas |
 
-- Shapes, corners, spaces, tints, presses, splits and joins are the same in all three. What is no glass doesn't bend or catch light, so two of them touch without flowing into one, there is no thread between them, and what travels in a `Segmented` is a tint without a lens.
-- Both sliders start and end at the numbers of `plainFinish` (`plain` in `tokens/materials.ts`), and `leastOpacity(finish)` is where the one for the opacity begins. Words can be read at either end, on anything: a body that lets too much through asks for more of the ink (`--least`, worked out by `leastInk` in `materials/readable.ts`), so what is quiet gets less quiet on it.
+- Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is no glass doesn't bend or catch light, so two of them touch without flowing into one, there is no thread between them, and what travels in a `Segmented` is a tint without a lens.
+- Both sliders start and end at the numbers of `plainFinish` (`plain` in `tokens/materials.ts`). A body that lets a lot through asks for more of the ink (`--least`, worked out by `leastInk` in `materials/readable.ts`), so what is quiet gets less quiet on it. That keeps words readable on anything down to about 65%, or 75% with a light tint. Under that they have all of the ink, and what is behind decides.
 - The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
-- Inside a list that fades at its ends the browser cannot blur what is behind a piece, so a `blur` one is only see-through there.
+- Inside a list that fades at its ends the browser cannot blur what is behind a piece, so a plain one is only see-through there.
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 

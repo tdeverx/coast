@@ -2,4 +2,5 @@
 export { corners, moved, placed, type CardBadge, type Corner, type Corners } from './elements/card';
 export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './layout/flow';
 export { plain } from './tokens/materials';
+export { tints } from './tokens/tints';
 export { lasts } from './tokens/hands';
