@@ -22,7 +22,7 @@
 <div class={['much', as]}>
   <div class="hand" data-corner role="slider" tabindex="0" aria-label={label} aria-valuemin={least} aria-valuemax={most} aria-valuenow={value} aria-valuetext={`${value}${unit}`} style:--share={share}
     onpointerdown={down} onpointermove={move} onpointerup={() => (held = undefined)} onpointercancel={() => (held = undefined)} onkeydown={key}>
-    {#if as === 'dial'}<svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40" pathLength="1" stroke-dasharray={`${ARC} 1`} /><circle class="done" cx="44" cy="44" r="40" pathLength="1" stroke-dasharray={`${share * ARC} 1`} /></svg><Text role="title" counts>{value}</Text>
+    {#if as === 'dial'}<svg viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40" pathLength="1" stroke-dasharray={`${ARC} 1`} /><circle class="done" cx="44" cy="44" r="40" pathLength="1" stroke-dasharray={`${share * ARC} 1`} /></svg><Text counts>{value}</Text>
     {:else if as === 'number'}<span class="huge">{value}</span><span class="line"></span>
     {:else}<span class="full"></span>{#if as === 'bar'}<span class="says"><Icon name={icon} /><span class="grow"><Text>{label}</Text></span><Text counts>{value}{unit}</Text></span>{:else}<span class="top" class:over={share > 0.85}><Text role="small" counts>{value}</Text></span><span class="foot" class:over={share > 0.2}><Icon name={icon} /></span>{/if}{/if}
   </div>
@@ -45,11 +45,11 @@
   .top { top: var(--space-gap); }
   .foot { bottom: var(--space-gap); }
   .over { color: var(--canvas); }
-  .number { justify-items: start; }
-  .number .hand { min-width: var(--size-dial); overflow: visible; display: grid; gap: var(--space-nest); }
-  .huge { font: var(--text-hero); letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
+  .number { justify-items: stretch; }
+  .number .hand { width: 100%; overflow: visible; display: grid; gap: var(--space-nest); }
+  .huge { font: var(--text-title); font-size: 30px; line-height: 1; letter-spacing: var(--tracking-tight); font-variant-numeric: tabular-nums; }
   .line { height: var(--space-tight); border-radius: var(--radius-round); background: linear-gradient(to right, var(--ink) calc(100% * var(--share)), var(--fill-quiet) 0); }
-  .dial .hand { display: grid; place-items: center; width: 88px; height: 88px; border-radius: 50%; overflow: visible; }
+  .dial .hand { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; overflow: visible; }
   svg { position: absolute; inset: 0; fill: none; stroke: var(--fill-quiet); stroke-width: 6; stroke-linecap: round; rotate: 135deg; }
   .done { stroke: var(--ink); }
 </style>

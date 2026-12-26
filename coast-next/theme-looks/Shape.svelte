@@ -1,15 +1,13 @@
 <!-- What one theme is made of, one material at a time, in the look it is asked for. -->
 <script lang="ts">
   import { Button, Field, Segmented, Text, extras, plainFinish, tinting, type Finish, type Slot, type Tint, type IconName } from '../../coastal';
-  import { tints } from '../../coastal/plain';
   import { slots } from '../materials/slots';
   import { longest } from '../materials/themes';
   import type { Themes } from '../materials/themes.svelte';
   import Bead from './Bead.svelte';
   import Much from './Much.svelte';
-  import Steps from './Steps.svelte';
   import Tints from './Tints.svelte';
-  let { themes, look, at = $bindable('primary') }: { themes: Themes; look: 'slabs' | 'posters' | 'views' | 'strips' | 'beads'; at?: Slot } = $props();
+  let { themes, look, at = $bindable('primary') }: { themes: Themes; look: 'slabs' | 'posters' | 'strips' | 'beads'; at?: Slot } = $props();
   const slot = $derived(slots.find(({ id }) => id === at)!), own = $derived(themes.theme[at]);
   const put = (change: Partial<Finish>) => themes.set(at, change);
   type Part = 'amount' | 'opacity' | 'blur' | 'border' | 'gradient' | 'shadow';
@@ -18,10 +16,8 @@
     ...(own.kind === 'plain' ? [{ part: 'blur', label: 'Blur', icon: 'eye', least: plainFinish.blur.least, most: plainFinish.blur.most, unit: ' px' }] : []),
     { part: 'border', label: 'Border', icon: 'layers', least: extras.least, most: extras.most }, { part: 'gradient', label: 'Gradient', icon: 'sparkle', least: extras.least, most: extras.most }, { part: 'shadow', label: 'Shadow', icon: 'moon', least: extras.least, most: extras.most },
   ] as { part: Part; label: string; icon: IconName; least: number; most: number; unit?: string }[]);
-  const as = $derived(({ slabs: 'fader', posters: 'bar', strips: 'number', beads: 'dial', views: 'bar' } as const)[look]);
-  const colours = $derived(({ slabs: 'beads', posters: 'band', strips: 'band', beads: 'wheel', views: 'beads' } as const)[look]);
-  const stepped = ({ least, most, part, unit = '' }: (typeof numbers)[number]) => [0, 0.5, 1].map((share) => { const value = Math.round(least + share * (most - least)); return { name: `${value}${unit}`, change: { [part]: value } }; });
-  const names = Object.keys(tints) as Tint[];
+  const as = $derived(({ slabs: 'fader', posters: 'bar', strips: 'number', beads: 'dial' } as const)[look]);
+  const colours = $derived(({ slabs: 'beads', posters: 'band', strips: 'band', beads: 'wheel' } as const)[look]);
 </script>
 
 <div class={['shape', look]}>
@@ -29,26 +25,18 @@
     <Segmented label="Material" options={slots.map(({ id, label }) => ({ value: id, label }))} bind:value={() => at as string, (to) => { at = to as Slot; }} />
     <Segmented label="Made of" options={[{ value: 'glass', label: 'Glass' }, { value: 'plain', label: 'Plain' }]} bind:value={() => own.kind as string, (kind) => put({ kind: kind as Finish['kind'] })} />
   </div>
-  {#if look === 'views'}
-    <Steps plain label="Colour" theme={themes.theme} of={at} options={names.map((tint) => ({ name: tint[0]!.toUpperCase() + tint.slice(1), change: { tint, ...(own.kind === 'glass' && own.amount < 25 ? { amount: 45 } : {}) } }))} on={names.indexOf(own.tint)} onpick={put} />
-    <div class="sets">{#each numbers as one (one.part)}<Steps label={one.label} theme={themes.theme} of={at} options={stepped(one)} now={`${Math.round(own[one.part])}${one.unit ?? ''}`} on={stepped(one).findIndex(({ name }) => name === `${Math.round(own[one.part])}${one.unit ?? ''}`)} onpick={put} />{/each}</div>
-  {:else}
-    <div class="colours"><Tints as={colours} value={own.tint} onchange={(tint) => put({ tint, ...(own.kind === 'glass' && !own.amount ? { amount: 40 } : {}) })}>{#snippet middle(name)}<Bead theme={themes.theme} of={at} words={name} />{/snippet}</Tints></div>
-    <div class="numbers">{#each numbers as { part, ...one } (one.label)}<Much {as} {...one} value={Math.round(own[part])} onchange={(to) => put({ [part]: to })} />{/each}</div>
-  {/if}
+  <div class="colours"><Tints as={colours} value={own.tint} onchange={(tint) => put({ tint, ...(own.kind === 'glass' && !own.amount ? { amount: 40 } : {}) })}>{#snippet middle(name)}<Bead theme={themes.theme} of={at} words={name} />{/snippet}</Tints></div>
+  <div class="numbers">{#each numbers as { part, ...one } (one.label)}<Much {as} {...one} value={Math.round(own[part])} onchange={(to) => put({ [part]: to })} />{/each}</div>
   {#if themes.mine && themes.now}{@const one = themes.now}<div class="name"><Text role="small" quiet>Name</Text><Field length={longest} value={one.name} onchange={themes.rename} /><Button icon="trash" label="Remove" danger onclick={() => themes.remove(one)} /></div>{/if}
 </div>
 
 <style>
-  .shape { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-edge); width: 100%; pointer-events: auto; }
-  .which, .name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); }
-  .numbers { display: flex; flex-wrap: wrap; gap: var(--space-gap); }
-  .slabs { grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(1.25 * var(--size-panel))), 1fr)); align-items: start; padding-block: var(--space-gap); }
-  .slabs .numbers { grid-area: 1 / 2 / span 3 / auto; justify-content: space-between; }
-  @container (max-width: 1000px) { .slabs .numbers { grid-area: auto; } }
-  .posters .numbers { display: grid; gap: var(--space-nest); }
-  .strips .numbers { gap: var(--space-edge) var(--space-section); }
-  .views .sets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-edge); }
+  .shape { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); width: 100%; pointer-events: auto; }
+  .which, .name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
+  .numbers { display: flex; justify-content: space-between; gap: var(--space-nest); }
+  .slabs { padding-block: var(--space-gap); }
+  .posters .numbers { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; }
+  .strips .numbers { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; }
   .beads { justify-items: center; }
   .beads .which, .beads .numbers, .beads .name { justify-content: center; }
 </style>

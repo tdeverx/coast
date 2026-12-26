@@ -15,12 +15,10 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `pattern` | `Pattern` |  | In place of a picture: marks on a colour, so it shows how glass bends and blurs. |
 | `full` | `boolean` | `false` | As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. |
 | `fill` | `boolean` | `false` | The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. |
-| `low` | `boolean` | `false` | It stands along the foot instead of in the middle, like subtitles. |
 | `wide` | `boolean` | `false` | The thing is a line, and gets the width of one. |
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
 | `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |
 | `words` | `Snippet` |  | What there is to say about it, along the foot. |
-| `foot` | `Snippet` |  | A `Section` with a row to choose from, along the foot. It is as wide as the screen and goes on under the side. |
 | `docs` | `Snippet` |  | What is written about it, as long as it needs to be: one `Stack`. It gets a segment on top of the options, to swap between it and the thing. |
 | `reading` | `boolean` | `$bindable(false)` | The docs are in the place of the thing. |
 | `children` | `Snippet<[small: boolean]>` | required | The thing itself, and only one. Hears whether it stands above its options. |

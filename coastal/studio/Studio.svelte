@@ -17,7 +17,7 @@
   import { screen } from '../tokens/screen';
   import type { Beside } from './beside';
   import { paint, type Pattern } from './pattern';
-  let { id, title, open, onbeside, onclose, art, pattern, full = false, fill = false, low = false, wide = false, width, options, words, foot, docs, reading = $bindable(false), children }: {
+  let { id, title, open, onbeside, onclose, art, pattern, full = false, fill = false, wide = false, width, options, words, docs, reading = $bindable(false), children }: {
     /** Which thing it is. */
     id: string;
     /** Names its options in the side. */
@@ -36,8 +36,6 @@
     full?: boolean;
     /** The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. */
     fill?: boolean;
-    /** It stands along the foot instead of in the middle, like subtitles. */
-    low?: boolean;
     /** The thing is a line, and gets the width of one. */
     wide?: boolean;
     /** This many px wide instead, or as wide as there is room. */
@@ -46,8 +44,6 @@
     options?: Snippet<[id: string]>;
     /** What there is to say about it, along the foot. */
     words?: Snippet;
-    /** A `Section` with a row to choose from, along the foot. It is as wide as the screen and goes on under the side. */
-    foot?: Snippet;
     /** What is written about it, as long as it needs to be: one `Stack`. It gets a segment on top of the options, to swap between it and the thing. */
     docs?: Snippet;
     /** The docs are in the place of the thing. */
@@ -80,13 +76,13 @@
   <Swap id={art} what={art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small)}</div>{/snippet}
-{#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle" class:low>{@render thing(true)}</div>{/if}</div>{/snippet}
+{#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle">{@render thing(true)}</div>{/if}</div>{/snippet}
 
 {#snippet stage()}
 <section class:full aria-label={title} {@attach share('--beside', () => open && !narrow)}>
   <div class="behind">{@render behind()}{#if !full}<Shade edge="bottom" solid />{/if}</div>
   {#if fill}<div class="fill">{#if !away}{@render children(false)}{/if}</div>
-  {:else}<div class="on"><div class="middle" class:low>{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}{#if foot}<div class="foot">{@render foot()}</div>{/if}</div>{/if}
+  {:else}<div class="on"><div class="middle">{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}</div>{/if}
 </section>
 {/snippet}
 {#snippet written()}<article aria-label={title} {@attach share('--beside', () => open && !narrow)}>{#if docs && !away}<Title name={title} />{@render docs()}{/if}</article>{/snippet}
@@ -101,15 +97,13 @@
   .fill { position: relative; min-height: var(--high); box-sizing: border-box; padding-block: var(--reach-blur); }
   img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* Clear of the bar along the top, and of the side for as much of that as is there. */
-  .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }
+  .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }
   /* In the middle of the screen from top to foot too, when nothing stands along the foot. */
-  .full .on:not(:has(.words, .foot)) { padding-bottom: var(--reach-blur); }
+  .full .on:not(:has(.words)) { padding-bottom: var(--reach-blur); }
   .middle { display: grid; grid-template-columns: minmax(0, 1fr); align-items: safe center; justify-items: center; }
-  .low { align-items: end; }
   .thing { --asked: 0px; position: relative; max-width: 100%; }
   .wide { width: min(100%, var(--size-panel)); }
   .asked { width: min(100%, var(--asked)); }
-  .foot { margin-inline: calc(-1 * var(--space-edge)) calc(-1 * (var(--space-edge) + var(--beside) * var(--width-side))); min-width: 0; }
   .words { display: grid; gap: var(--space-nest); max-width: var(--width-copy); }
   /* Half of what a screen has between its two blurs, so as much is left for the options. */
   .preview { --corner: var(--radius); --side: var(--size-panel); display: grid; position: relative; height: calc((100svh - 2 * var(--reach-blur) - 2 * var(--space-section)) / 2); background: var(--fill-quiet); overflow: hidden; pointer-events: auto; }

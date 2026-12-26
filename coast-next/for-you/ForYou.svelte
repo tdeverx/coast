@@ -32,7 +32,6 @@
   import type { Kind as Carded } from '../card/badges';
   import Making from '../card/Making.svelte';
   import { wordingOf } from '../materials/said';
-  import Trying from '../materials/Trying.svelte';
   import Titled from '../card/Title.svelte';
   import { begin } from '../title/play';
   import { from } from './media';
@@ -40,9 +39,9 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  let { panel, at, trying: tries = false }: {
-    /** Opens with the material picker on it, and a song that plays. */
-    trying?: boolean;
+  let { panel, at, playing = false }: {
+    /** Opens with a song that plays. */
+    playing?: boolean;
     /** Opens the settings there, `you` or `server` first. */
     at?: string[];
     /** Takes the place of the review panel. */
@@ -71,11 +70,7 @@
   search.meets = hub.meet;
   /** The kind of card that is being set up, in place of the page. Its options stand in the hub. */
   let making = $state<Carded>();
-  hub.makes = (kind) => { trying = false; making = kind; };
-  /** What everything is made of is being picked, on the page itself. */
-  let trying = $state(untrack(() => tries)), about: 'words' | undefined = $state();
-  hub.tries = (what) => { making = undefined; trying = true; about = what; };
-  untrack(() => { if (tries) hub.open = true; });
+  hub.makes = (kind) => { making = kind; };
   // One of your own automations is a page too, opened from the hub.
   const own = $derived(search.at.world === 'yours' ? search.at.path?.[0] : undefined);
   const canvas = $derived(!!own || (deep?.[0] === 'automations' && deep.length > 1));
@@ -90,7 +85,7 @@
   // Something to look at or listen to plays in the player, whether the search or the panel started it.
   const playback = new Playback({ get on() { return on.player; }, set on(playing) { on.player = playing; }, get whole() { return on.stage; }, set whole(whole) { on.stage = whole; } });
   $effect(() => { const item = search.playing; if (item) untrack(() => begin(playback, item)); });
-  $effect(() => { if (tries) untrack(() => { const song = all.find(({ medium }) => medium === 'listen'); if (song) begin(playback, song); }); });
+  $effect(() => { if (playing) untrack(() => { const song = all.find(({ medium }) => medium === 'listen'); if (song) begin(playback, song); }); });
   // On top, what is worth finding out about. What you are in the middle of is further down.
   const seen = new Map<string, number>();
   const place = (id: string, seconds: number) => void seen.set(id, seconds);
@@ -148,7 +143,7 @@
 {/snippet}
 
 <!-- Somewhere else, or someone else: everything on it changes, so it comes into focus where it is. -->
-{#snippet content()}<Swap id={trying ? 'material' : making ? 'card' : home ? hub.me : deep ? 'backstage' : own ? `own ${own}` : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ trying, making, home, titles, others, leads, at: search.at, own: own ? hub.running.automations.one(own) : undefined }}>{#snippet children(now, here)}{#if now.trying}<Trying {hub} bind:about onbeside={(beside) => { if (here || (!beside && !trying)) hub.beside = beside; }} onclose={() => (trying = false)} />{:else if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.own}<Automatic {hub} one={now.own} automations={hub.running.automations} who={hub.me} onback={search.return} onopen={hub.opens!} />{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onfeature={feature} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
+{#snippet content()}<Swap id={making ? 'card' : home ? hub.me : deep ? 'backstage' : own ? `own ${own}` : [search.at.world, search.at.page, search.at.title].join(' ')} what={{ making, home, titles, others, leads, at: search.at, own: own ? hub.running.automations.one(own) : undefined }}>{#snippet children(now, here)}{#if now.making}<Making bind:kind={() => now.making!, (kind) => (making = kind)} open={hub.open} onbeside={(beside) => { if (here || (!beside && !making)) hub.beside = beside; }} onclose={() => (making = undefined)} />{:else if now.home}{@render page(now.titles, now.others, now.leads, here)}{:else if now.own}<Automatic {hub} one={now.own} automations={hub.running.automations} who={hub.me} onback={search.return} onopen={hub.opens!} />{:else if now.at.path}<Backstage {hub} path={now.at.path} onpath={behind} />{:else}<Place at={now.at} later={search.later} covered={covered || !here} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onfeature={feature} from={(id) => seen.get(id)} onlater={keep} onplace={place} onplay={(...what) => begin(playback, ...what)} onopen={open} />{/if}{/snippet}</Swap>{/snippet}
 
 {#snippet cards(titles: Title[])}
   {#each titles as title (title.id)}<Poster {title} owner={hub.me === 'morgan'} saved={search.later.includes(title.id)} featured={heroes.some(({ id }) => id === title.id)} onopen={open} onplay={({ id }, start) => play(id, start)} onsave={keep} onfeature={known(title.id) ? () => feature(title.id) : undefined} />{/each}
