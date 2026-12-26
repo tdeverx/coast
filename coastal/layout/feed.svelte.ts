@@ -4,6 +4,7 @@ import type { Attachment } from 'svelte/attachments';
 import type { ChatLine } from '../elements/chat';
 import type { Link } from '../materials/linked.svelte';
 import { resized } from '../materials/resized';
+import { held, stack, type Stack } from './hold';
 
 /** How many are in sight at once, open and at rest. by hand: as many as the glass can draw, and a handful at rest. */
 export const MOST = 10, FEW = 5;
@@ -45,14 +46,18 @@ export class Feed {
 
   /** How high a line and the space under it are, also of one that is not there now. */
   highs = $state.raw<Record<string, number>>({});
-  measure = (id: string): Attachment<HTMLElement> => (node) => resized(() => {
-    const high = node.offsetHeight, had = this.highOf(id);
-    if (this.highs[id] === high) return;
-    this.highs = { ...this.highs, [id]: high };
-    // One that comes up from below was only a guess until now. What stands over it stays where it is.
-    if (this.back && !this.#stood.known.has(id) && this.rows.at(-1)?.line.id === id) this.back += high - had;
-    this.#stood.known.add(id);
-  }, node);
+  /** How high one was when it was answered. What there is to pick from is lower than most words, and nothing moves for that. */
+  #kept = $state.raw<Record<string, number>>({});
+  measure = (id: string): Attachment<HTMLElement> => (node) => {
+    $effect(() => { const kept = this.#kept[id]; node.style.minHeight = kept === undefined ? '' : `${kept}px`; });
+    return resized(() => {
+      const kept = this.#kept[id], glass = node.firstElementChild as HTMLElement;
+      // Its words are back and stand as high as before. by hand: a px, for what is rounded
+      if (kept !== undefined && this.#of.about() !== id && glass.offsetHeight + parseFloat(getComputedStyle(node).paddingBottom) >= kept - 1) { const { [id]: _, ...others } = this.#kept; this.#kept = others; }
+      const high = node.offsetHeight;
+      if (this.highs[id] !== high) this.highs = { ...this.highs, [id]: high };
+    }, node, node.firstElementChild!);
+  };
   /** Until it has been there, it counts as one line of words. */
   #single = $derived(Math.min(...Object.values(this.highs)));
   highOf = (id: string) => this.highs[id] ?? (Number.isFinite(this.#single) ? this.#single : 0);
@@ -64,30 +69,39 @@ export class Feed {
   /** How far someone has scrolled back, in px from the newest. */
   back = $state(0);
   scroller = $state<HTMLElement>();
-  /** Where every line stands over the newest one, and which have been measured. */
-  #stood = { under: new Map<string, number>(), known: new Set<string>() };
-  #unders = $derived.by(() => { const lines = this.#of.lines(), all = new Map<string, number>(); let sum = 0; for (let i = lines.length - 1; i >= 0; i--) { const { id } = lines[i]!; all.set(id, sum); sum += this.highOf(id); } return { all, sum }; });
+  /** Where every line stood over the newest one, before the last change. */
+  #stood = stack([], () => 0);
+  #unders = $derived.by((): Stack => stack(this.#of.lines().map(({ id }) => id), this.highOf));
+  /** While one is answered what comes in waits below, also where all of it would still fit. */
+  #waits = $state(0);
   // The oldest one still comes down clear of the way out.
-  most = $derived.by(() => (this.#of.open() ? Math.max(0, this.#unders.sum - (this.room.high - this.room.last)) : 0));
+  most = $derived.by(() => (this.#of.open() ? Math.max(0, this.#waits, this.#unders.sum - (this.room.high - this.room.last)) : 0));
   // The scroller only says how far. Everything stands where `back` puts it, so words and glass are never apart.
   #put = 0;
+  /** The one that was answered last keeps its place, until a hand scrolls on from there. */
+  #answered: string | undefined;
+  /** Whoever answers one at the newest goes back there, and the way back while it is under way. */
+  #returns = false;
+  #glides: (() => void) | undefined;
+  /** What was there when someone began to answer. At rest the others come once they are done. */
+  #there = $state.raw<Set<string>>();
   scrolls = () => {
-    const scroller = this.scroller!;
-    // Where it was put, or as near to that as it got since: that is no hand.
-    if (Math.abs(scroller.scrollTop - Math.min(this.#put, scroller.scrollHeight - scroller.clientHeight)) <= 1) return;
-    const to = Math.min(this.most, Math.max(0, this.most - scroller.scrollTop));
+    const scroller = this.scroller!, left = this.most - scroller.scrollTop, to = left < 1 ? 0 : Math.min(this.most, left);
+    // Where it was put, or as near to that as it got since: that is no hand. But all the way down is the newest, however short the last step.
+    if ((to || !this.back) && Math.abs(scroller.scrollTop - Math.min(this.#put, scroller.scrollHeight - scroller.clientHeight)) <= 1) return;
     if (!this.#of.open() || Math.abs(to - this.back) < 1 && to) return;
+    if (!this.#glides) { this.#returns = !to; if (!this.#of.about()) this.#answered = undefined; }
     flushSync(() => { this.back = to; });
     this.#of.link.run(() => false);
   };
   /** What there is to see, and how far the lowest of it has gone down into the pill. It is in it by halfway, so no words lie over the line. */
   sight = $derived.by(() => {
     const lines = this.#of.lines(), many = this.#of.many();
-    if (!this.#of.open()) return { lines: this.fresh.filter(({ id }, i) => i >= this.fresh.length - FEW || this.lingers.has(id)).slice(-many), sunk: 0, lowest: 0 };
+    if (!this.#of.open()) { const there = this.#there, fresh = there ? this.fresh.filter(({ id }) => there.has(id)) : this.fresh; return { lines: fresh.filter(({ id }, i) => i >= fresh.length - FEW || this.lingers.has(id)).slice(-many), sunk: 0, lowest: 0 }; }
     const seen: ChatLine[] = [];
     let sunk = 0, lowest = 0;
     for (let i = lines.length - 1; i >= 0 && seen.length < many + Number(this.back > 0); i--) {
-      const line = lines[i]!, under = this.#unders.all.get(line.id)! - this.back, high = this.highOf(line.id);
+      const line = lines[i]!, under = this.#unders.under.get(line.id)! - this.back, high = this.highOf(line.id);
       if (under >= this.room.high) break;
       if (under + high <= 0 && this.back) continue;
       if (!seen.length) { sunk = Math.max(0, -under); lowest = high ? Math.min(1, 2 * sunk / high) : 0; }
@@ -132,19 +146,44 @@ export class Feed {
       // Let go by the pointer, they are there for their whole time again.
       return () => { waits.forEach(clearTimeout); if (of.over() || of.about()) this.stay(this.fresh.map(({ id }) => id)); };
     });
-    // What comes in or changes below does not move what someone is reading.
+    // Whoever answers one has it stay where it is. Once they are done it goes on as before: back to the newest, or not at all.
     $effect.pre(() => {
-      const now = this.#unders.all;
+      const id = of.about();
       untrack(() => {
-        const held = this.back ? this.rows.findLast(({ line, out }) => out && now.has(line.id) && (this.#stood.under.get(line.id) ?? 0) >= this.back)?.line.id : undefined;
-        if (held && of.open()) this.back = Math.max(0, this.back + now.get(held)! - this.#stood.under.get(held)!);
-        this.#stood.under = now;
+        if (id) {
+          if (!this.#there) { this.#returns = !this.back || !!this.#glides; this.#there = new Set(of.lines().map((line) => line.id)); }
+          this.#glides?.(); this.#glides = undefined;
+          this.#answered = id;
+          if (this.highs[id]) this.#kept = { ...this.#kept, [id]: this.highs[id] };
+        } else if (this.#there) {
+          this.#there = undefined;
+          // What waited has not been seen yet, so all of it is there for its whole time.
+          this.stay(this.fresh.map((line) => line.id));
+          if (of.open() && this.#returns && this.back && this.scroller) {
+            let done = false;
+            const stop = of.link.glideTo(this.scroller, () => this.most, () => { done = true; this.#glides = undefined; });
+            if (!done) this.#glides = stop;
+          }
+        }
       });
     });
-    $effect.pre(() => { if (!of.open()) this.back = 0; else if (this.back > this.most) this.back = this.most; });
-    // One that is answered comes down clear of the way out.
-    $effect.pre(() => { const id = of.about(), top = id && of.open() ? (this.#unders.all.get(id) ?? 0) + this.highOf(id) - (this.room.high - this.room.last) : 0; untrack(() => { if (top > this.back) this.back = Math.min(top, this.most); }); });
-    $effect(() => { const top = this.most - this.back, scroller = this.scroller; this.#put = top; if (scroller && Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTo({ top, behavior: 'instant' }); });
+    // What comes in or changes below does not move what someone is reading, or the one they answer.
+    $effect.pre(() => {
+      const now = this.#unders;
+      untrack(() => {
+        const was = this.#stood, answered = this.#answered;
+        if (of.open() && (this.back || of.about())) {
+          const reads = this.rows.findLast(({ line, out }) => out && now.under.has(line.id) && (was.under.get(line.id) ?? 0) >= this.back)?.line.id;
+          this.back = answered && was.over.has(answered) && now.over.has(answered) ? held(this.back, was.over, now.over, answered) : held(this.back, was.under, now.under, reads);
+          if (of.about()) this.#waits = Math.max(this.#waits, this.back);
+        }
+        this.#stood = now;
+      });
+    });
+    $effect.pre(() => { if (!this.back && !of.about()) this.#waits = 0; });
+    $effect.pre(() => { if (!of.open()) { this.#glides?.(); this.#glides = undefined; this.back = 0; } else if (this.back > this.most) this.back = this.most; });
+    // On its way back the scroller goes first, and this hears of it after.
+    $effect(() => { const top = this.most - this.back, scroller = this.scroller; this.#put = top; if (scroller && !this.#glides && Math.abs(scroller.scrollTop - top) > 1) scroller.scrollTo({ top, behavior: 'instant' }); });
     // Before anything else hears of it, so whoever flows into the pill knows how far that is.
     $effect.pre(() => { this.said?.style.setProperty('--down', `${this.sight.sunk.toFixed(2)}px`); this.scroller?.style.setProperty('--length', `${this.most}px`); });
     $effect.pre(() => {

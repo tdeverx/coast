@@ -49,6 +49,7 @@ People who watch something together. It goes in the `player` layer, and follows 
 - Over a film, hand `open` to the `FullPlayer` as `quiet`, so its controls stay away while someone writes.
 - On a phone it stands on the keyboard.
 - Pressing something said swaps its words for the reactions to it, as the line does, in the same glass and beside the same head. Pick one, press it again, or press anywhere else, and the words are back.
+- Meanwhile nothing moves. The one you answer keeps its place and its height, and what is said waits below. After that the chat glides back to the newest if that is where you were, and otherwise stays where it is.
 - Open, it scrolls back to what was said before, with the same scroll as everything else. What goes down flows into the pill, and what goes up runs out as always. Whoever has scrolled back stays where they are when something new is said.
 - A press outside or Escape closes it.
 - `aside` moves it over for the side, on the same movement, and it leaves the strip of a `Rail` free by itself. With `at="left"` it has no need to.
