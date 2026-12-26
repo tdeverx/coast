@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { hintsNext, nextPath } from '../src/lib/interface';
+import { hintsNext, landing, nextPath } from '../src/lib/interface';
 import { featureGranted, featurePreferenceEnabled, hasWithdrawnFeatures, featureValues } from '../src/lib/features';
 
 test('pages keep their address and move under the new shell', () => {
@@ -40,4 +40,18 @@ test('the new interface is off until it is granted and then chosen', () => {
   // Switching back stops nothing that is running on the server.
   const on = featureValues(config, { newInterface: true }, { newInterface: true });
   expect(hasWithdrawnFeatures(on, { ...on, newInterface: false })).toBe(false);
+});
+
+test('the way back lands on the page someone came from, and nowhere outside Coast', () => {
+  expect(landing('/games/42?tab=history')).toBe('/games/42?tab=history');
+  expect(landing('/media/album/7')).toBe('/media/album/7');
+  expect(landing(null)).toBe('/');
+  expect(landing('')).toBe('/');
+  // Another site, however it is written, is never a landing.
+  for (const to of ['//elsewhere.example', '/\\elsewhere.example', 'https://elsewhere.example', 'javascript:alert(1)', '/a b', '/a\\b'])
+    expect(landing(to)).toBe('/');
+  // The way back itself and the pages everyone shares would only turn in a circle.
+  expect(landing('/classic')).toBe('/');
+  expect(landing('/next/for-you')).toBe('/');
+  expect(landing('/api/v1/interface')).toBe('/');
 });
