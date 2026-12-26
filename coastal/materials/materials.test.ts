@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { blur, curve } from '../tokens/materials';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { drawn, fade } from './materials';
+import { blurs, drawn, fade, runsOutBlurred } from './materials';
 import { adaptMaterial } from './liquid-glass/vendor/core/adapt';
 import { resolveMaterial, tuneMaterial } from './liquid-glass/vendor/core/material';
 
@@ -30,4 +30,15 @@ test('no blur ever tints, darkens or blurs by itself for what is behind it', () 
     const still = tuneMaterial(adaptMaterial(plain, null, 'dark'), optics);
     expect(still).toMatchObject({ dim: 0, frost: 0, tint: null, shadow: null });
   }
+});
+
+test('what scrolls away runs out in a blur only while there is one', () => {
+  blurs.away = true;
+  try {
+    expect(runsOutBlurred()).toBe(true);
+    blurs.none = true;
+    expect(runsOutBlurred()).toBe(false);
+    blurs.none = false; blurs.progressive = false;
+    expect(runsOutBlurred()).toBe(false);
+  } finally { blurs.away = false; blurs.none = false; blurs.progressive = true; }
 });

@@ -21,7 +21,7 @@ export const across = (to: Edge | Corner) => to.split(' ').map((edge) => opposit
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-let plain = false, away = false, tell = () => {};
+let plain = false, none = false, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
  * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, and what scrolls away only fades. The app keeps what someone chose.
@@ -29,6 +29,9 @@ const watched = createSubscriber((update) => { tell = update; return () => { tel
 export const blurs = {
   get progressive() { watched(); return !plain; },
   set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
+  /** No blur at all, for a device that even that is too much for: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
+  get none() { watched(); return none; },
+  set none(on: boolean) { if (none !== on) { none = on; tell(); } },
   /** Whether what scrolls away in a side, its `Rail` and a chat runs out in a blur. Off for now, to save work: it fades on the curve of the blur. */
   get away() { watched(); return away; },
   set away(on: boolean) { if (away !== on) { away = on; tell(); } },
@@ -74,7 +77,7 @@ export const late = (edge: Edge, much = 1) =>
   `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
 
 /** Whether what scrolls away runs out in a blur. Otherwise it fades, on the curve of the blur. */
-export const runsOutBlurred = () => blurs.away && blurs.progressive;
+export const runsOutBlurred = () => blurs.away && blurs.progressive && !blurs.none;
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */
 export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);

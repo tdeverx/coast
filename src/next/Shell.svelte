@@ -131,6 +131,7 @@
   const handheld = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = yours.now('progressive');
+    blurs.none = chosen === 'none';
     blurs.progressive = chosen !== 'off';
     blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
   });

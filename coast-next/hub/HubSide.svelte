@@ -22,6 +22,7 @@
   const held = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = hub.settings.now.progressive;
+    blurs.none = chosen === 'none';
     blurs.progressive = chosen !== 'off';
     blurs.away = chosen === 'on' || (chosen !== 'off' && !held.current && !device.struggles);
   });
