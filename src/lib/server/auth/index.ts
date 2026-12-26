@@ -18,6 +18,7 @@ import { users, providerConnections, providerInstances, type UserSettings } from
 import { getConfig } from '../config';
 import { levelOf, mayChange, mayMakeAdmin, reaches, type AdminArea, type AdminAreas, type AdminLevel } from '#lib/auth/admin-areas.js';
 import { AppError } from '../security/errors';
+import { forgetGates } from './gate.server.js';
 import { cardPlacesSchema } from '../../card-places';
 
 export interface SessionUser {
@@ -286,6 +287,7 @@ export async function logout(token: string | undefined) {
   if (!token) return;
   const hashed = await hashToken(token);
   await getSql()`DELETE FROM sessions WHERE token_hash = ${hashed} OR previous_token_hash = ${hashed}`;
+  forgetGates();
 }
 
 export async function createUser(actor: SessionUser | null, input: unknown): Promise<SessionUser> {
