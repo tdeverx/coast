@@ -62,7 +62,7 @@
     {#if view === 'lists'}
       <Section title="Lists, split by type" list="whole">
         <Stack>
-          <Text as="p" role="read" long>Both are the real thing: Coast’s search on the left and the sidebar on the right. In the sidebar every type has its own glass. In the search all types share one, with a small name over each, and the type that fits best goes first.</Text>
+          <Text as="p" role="read" long>Both are the real thing: Coast’s search on the left and the sidebar on the right. In the sidebar every type has its own glass. In the search all types share one, with its name over each, and the type that fits best goes first.</Text>
           <Stack across>{#each ['pa', 'harbour', 'jun'] as text (text)}<Button icon="search" label={text} onclick={() => find(text)} />{/each}<Button icon="bookmark" label="Sidebar" onclick={keep} /></Stack>
         </Stack>
       </Section>

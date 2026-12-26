@@ -47,7 +47,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - How it answers and says it is picked is the same on every shape, see [Look](Look.md). While one is pointed at, the page sets `aside` on the others of its row, so they step back. `onpoint` says which one it is.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
-- A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with a small name over each.
+- A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
 - `picked` is only there while someone picks several. A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills.
 - `caption="inside"` stands the name in the foot of the picture, on every shape. Leave the corners there free: the badges go on top.
 

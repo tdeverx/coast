@@ -35,7 +35,8 @@
   $effect(() => { there = true; });
 </script>
 
-{#snippet above(text: string, quiet: boolean)}<div class="above" data-ends {@attach arrive(() => there)}><Text role={quiet ? 'small' : 'body'} quiet>{text}</Text></div>{/snippet}
+<!-- A name over some of them looks like the title of `Cells`, wherever the two stand. -->
+{#snippet above(text: string, names: boolean)}<div class="above" class:names data-ends {@attach arrive(() => there)}><Text quiet={!names}>{text}</Text></div>{/snippet}
 
 <div class="tiles">
   {#each tiles as tile, i (tile.id)}
@@ -55,4 +56,7 @@
   [data-fit='tile'] { grid-column: span 1; }
   [data-fit='half'] { grid-column: span 2; }
   .above { grid-column: span 4; padding: var(--space-nest) 0 0; }
+  /* As far from what is over it as one glass from the next, and with the gap of the grid as far from its own as a title from its glass. */
+  .names { padding: var(--space-gap) 0 var(--space-tight); }
+  .names:first-child { padding-top: var(--space-nest); }
 </style>
