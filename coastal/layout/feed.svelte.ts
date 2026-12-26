@@ -34,7 +34,7 @@ type Of = {
  */
 export class Feed {
   #of: Of;
-  // What has been said for long enough at rest, or was there from the start. Open, all of it counts as seen.
+  // What has been there for its whole time, open or not, or was there from the start.
   old = $state.raw(new Set<string>());
   lingers = $state.raw(new Set<string>());
   unseen = $state(0);
@@ -42,6 +42,8 @@ export class Feed {
   #known: Set<string>;
   /** From now on they are there for their whole time, and the oldest leaves first. */
   stay = (ids: string[], from = performance.now()) => ids.forEach((id, i) => this.#since.set(id, from + i * waits.follows));
+  /** How much of its time is left, in ms. */
+  #left = (id: string) => Math.max(0, lasts.read * 1000 - (performance.now() - (this.#since.get(id) ?? 0)));
   fresh = $derived.by(() => this.#of.lines().filter(({ id }) => !this.old.has(id)));
 
   /** How high a line and the space under it are, also of one that is not there now. */
@@ -83,8 +85,9 @@ export class Feed {
   /** Whoever answers one at the newest goes back there, and the way back while it is under way. */
   #returns = false;
   #glides: (() => void) | undefined;
-  /** What was there when someone began to answer. At rest the others come once they are done. */
+  /** What was there when someone began to answer, and whether that was at rest. There the others come once they are done. */
   #there = $state.raw<Set<string>>();
+  #rested = false;
   scrolls = () => {
     const scroller = this.scroller!, left = this.most - scroller.scrollTop, to = left < 1 ? 0 : Math.min(this.most, left);
     // Where it was put, or as near to that as it got since: that is no hand. But all the way down is the newest, however short the last step.
@@ -133,32 +136,39 @@ export class Feed {
     this.#of = of;
     this.old = saidOf(untrack(of.lines));
     this.#known = saidOf(untrack(of.lines));
+    let was = untrack(of.open);
     $effect.pre(() => {
       const lines = of.lines(), news = lines.filter(({ id, writing }) => !writing && !this.#known.has(id)), here = of.open();
       untrack(() => {
         for (const { id, from } of news) { this.#known.add(id); this.stay([id], Math.max(performance.now(), Math.max(0, ...this.#since.values()) + waits.follows)); if (from && !here) this.unseen += 1; }
-        if (here) { this.unseen = 0; if (this.fresh.length) this.old = saidOf(lines); }
+        if (here) this.unseen = 0;
+        // Closed, only what has had its time goes. The rest of what is in sight stays until its own is up, also where that is more than a handful.
+        else if (was) {
+          this.old = new Set([...this.old, ...this.fresh.filter(({ id, writing }) => !writing && !this.#left(id)).map(({ id }) => id)]);
+          this.lingers = new Set([...this.lingers, ...this.rows.filter(({ line, out, rises }) => out && !rises && !this.old.has(line.id)).map(({ line }) => line.id)]);
+        }
+        was = here;
       });
     });
     $effect(() => {
-      if (of.open() || of.over() || of.about()) return;
-      const waits = this.fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { this.old = new Set([...this.old, id]); }, Math.max(0, lasts.read * 1000 - (performance.now() - (this.#since.get(id) ?? 0)))));
+      if (of.over() || of.about()) return;
+      const waits = this.fresh.filter(({ writing }) => !writing).map(({ id }) => setTimeout(() => { this.old = new Set([...this.old, id]); }, this.#left(id)));
       // Let go by the pointer, they are there for their whole time again.
-      return () => { waits.forEach(clearTimeout); if (of.over() || of.about()) this.stay(this.fresh.map(({ id }) => id)); };
+      return () => { waits.forEach(clearTimeout); if (!of.open() && (of.over() || of.about())) this.stay(this.fresh.map(({ id }) => id)); };
     });
     // Whoever answers one has it stay where it is. Once they are done it goes on as before: back to the newest, or not at all.
     $effect.pre(() => {
       const id = of.about();
       untrack(() => {
         if (id) {
-          if (!this.#there) { this.#returns = !this.back || !!this.#glides; this.#there = new Set(of.lines().map((line) => line.id)); }
+          if (!this.#there) { this.#returns = !this.back || !!this.#glides; this.#rested = !of.open(); this.#there = new Set(of.lines().map((line) => line.id)); }
           this.#glides?.(); this.#glides = undefined;
           this.#answered = id;
           if (this.highs[id]) this.#kept = { ...this.#kept, [id]: this.highs[id] };
         } else if (this.#there) {
           this.#there = undefined;
           // What waited has not been seen yet, so all of it is there for its whole time.
-          this.stay(this.fresh.map((line) => line.id));
+          if (this.#rested && !of.open()) this.stay(this.fresh.map((line) => line.id));
           if (of.open() && this.#returns && this.back && this.scroller) {
             let done = false;
             const stop = of.link.glideTo(this.scroller, () => this.most, () => { done = true; this.#glides = undefined; });
