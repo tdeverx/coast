@@ -39,13 +39,22 @@ export function factsOf(item: ShelfItem, now = new Date()): Facts {
   };
 }
 
+/**
+ * A collection by the name people call it: the word at the end that only says what it is goes, here and nowhere in what is
+ * kept, so the search still finds it by all of it. Only that one word, at the end, and never when nothing would be left.
+ */
+export const nameOf = (item: { kind: string; title: string }): string => {
+  if (item.kind !== 'collection') return item.title;
+  return item.title.replace(/\s*(?:[-–—:]\s*)?(?:\(collection\)|\[collection\]|collection)\s*$/i, '').trim() || item.title;
+};
+
 /** `episode`: it stands for one episode, so the series names it and the episode is the line under it. */
 export function shownOf(item: ShelfItem, episode = false): Shown {
   const view = whole(item) ? item : undefined;
   const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
   const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
   return {
-    id: item.id, name: series ?? item.captionTitle ?? item.title,
+    id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
     tall: item.poster ?? item.backdrop ?? '', wide: item.backdrop ?? item.poster ?? '',
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
@@ -53,10 +62,10 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
   };
 }
 
-const kinds: Record<string, string> = { movie: 'Film', show: 'Series' };
+const kinds: Record<string, string> = { movie: 'Film', show: 'Series', collection: 'Collection' };
 /** What the hero shows of it. Only what there is. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
-  id: item.id, name: item.title, logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,
+  id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,
   facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
   ...more,
 });

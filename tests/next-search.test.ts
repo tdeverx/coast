@@ -117,3 +117,16 @@ describe('the way back', () => {
     expect(on([at('/for-you')], '/library', '/library?page=2').map(({ href }) => href)).toEqual(['/for-you']);
   });
 });
+
+describe('a collection by the name people call it', () => {
+  test('the word that only says what it is goes from the end', async () => {
+    const { nameOf } = await import('../src/next/titles');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry Collection' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry (Collection)' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry - Collection' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Collection' })).toBe('Collection');
+    expect(nameOf({ kind: 'collection', title: 'The Collection Agency Saga' })).toBe('The Collection Agency Saga');
+    expect(nameOf({ kind: 'movie', title: 'The Collection' })).toBe('The Collection');
+    expect(nameOf({ kind: 'movie', title: 'Night Ferry Collection' })).toBe('Night Ferry Collection');
+  });
+});

@@ -14,7 +14,7 @@
   import Marks from './title/Marks.svelte';
   import Progress from './progress/Progress.svelte';
   import { Row } from './rows.svelte';
-  import { heroOf, shownOf } from './titles';
+  import { heroOf, nameOf, shownOf } from './titles';
 
   let { data }: { data: PageData } = $props();
   const may = $derived(page.data.capabilities), me = $derived(page.data.user?.id ?? '');
@@ -95,7 +95,7 @@
         <Section title="Collections">
           {#each sets as item (item.id)}
             {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: item.title, art: item.backdrop ?? item.poster ?? undefined, facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
+            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: item.backdrop ?? item.poster ?? undefined, facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
               {#snippet actions()}<Button material="clear" icon="collection" label="See all" {href} />{/snippet}
             </Hero>
           {/each}

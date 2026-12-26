@@ -15,7 +15,7 @@
   import { subtitleLine } from '../asks/words';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
-  import type { Shown } from '../../titles';
+  import { nameOf, type Shown } from '../../titles';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
   import Opens from './Opens.svelte';
@@ -72,7 +72,7 @@
 
 {#if it}
   {@const active = it.active}
-  {@const name = active.title}
+  {@const name = nameOf(active)}
   {@const whole = active.kind === 'movie' || active.kind === 'show'}
   {@const parts = active.kind === 'collection' ? 'Every title in it' : active.kind === 'season' ? 'Every episode of this season' : 'Every regular episode'}
   {@const left = it.playable && it.resumes ? Math.max(1, Math.round((it.playable.duration - it.playable.progress) / 60)) : undefined}
