@@ -22,6 +22,8 @@ export type Title = {
   id: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
   /** In the library, or only known. */
   here: boolean;
+  /** Opens in Coast's reader. */
+  reads?: string;
   /** How far in you are, 0 to 1, and the minutes that are left. */
   done?: number; left?: number;
   tall: string; wide: string;
@@ -70,12 +72,12 @@ export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left`
 const whole = (item: ShelfItem): item is MediaView => !('href' in item);
 /** An answer of the server as the search knows it. */
 export function titleOf(item: ShelfItem): Title {
-  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts } = shownOf(item);
+  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts, thing } = shownOf(item);
   const part = view && !view.watched && view.progress > 0 && view.duration > view.progress ? view.progress / view.duration : undefined;
   return {
     id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
     by: view ? undefined : item.captionCredits?.map((one) => one.name).join(', ') || item.captionSubtitle, year: item.year ?? undefined,
-    here: item.available === true, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
+    here: item.available === true, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
     saved: view && view.kind !== 'collection' ? view.watchlist : undefined, tmdb: view?.tmdbId,
     asks: !!view?.tmdbId && !view.available && (view.kind === 'movie' || view.kind === 'show'),
   };

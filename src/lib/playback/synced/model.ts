@@ -21,6 +21,15 @@ export type RoomState = {
 export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|'bufferingPaused'|'updatedAt'|'durationSeconds'>,now:number) {
   return Math.min(room.durationSeconds,Math.max(0,room.positionSeconds+(!room.paused&&!room.bufferingPaused?Math.max(0,now-Date.parse(room.updatedAt))/1000:0)));
 }
+/**
+ * What a player does to follow the party. A jump set while another is still under way can be lost by the browser's own
+ * player, which then reads on from where it was and never arrives, so the party waits for it for ever. The player waits
+ * for the jump it is in, and is asked again once it has landed.
+ */
+export function alignStep(player:{currentSeconds:number;seeking:boolean},party:{positionSeconds:number;force?:boolean}):'seek'|'wait'|'stay' {
+  if(!party.force&&Math.abs(player.currentSeconds-party.positionSeconds)<=1.5)return 'stay';
+  return player.seeking?'wait':'seek';
+}
 export function compatibleSource(room:{mediaId:string;mediaType:string;edition:string;durationSeconds:number},playback:{mediaId:string;mediaType:string;edition:string|null;durationSeconds:number|null}) {
   return room.mediaId===playback.mediaId && room.mediaType===playback.mediaType && room.edition===(playback.edition||'') && room.durationSeconds>0 && !!playback.durationSeconds && Math.abs(room.durationSeconds-playback.durationSeconds)<=2;
 }

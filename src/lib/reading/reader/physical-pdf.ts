@@ -1,7 +1,7 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { ReaderOptions } from './engine';
-import type { PhysicalPages } from './physical-pages';
+import { fixedPages, type PhysicalPages } from './physical-pages';
 import { readerLoad } from './load';
 GlobalWorkerOptions.workerSrc = workerUrl;
 export async function physicalPdfPages({ source, signal, progress }: ReaderOptions): Promise<PhysicalPages> {
@@ -32,8 +32,13 @@ export async function physicalPdfPages({ source, signal, progress }: ReaderOptio
     const total = document.numPages;
     // A spare face completes an odd binding; it never discards a PDF page.
     const count = Math.max(4, total + total % 2);
+    const faces: Pick<PhysicalPages, 'location' | 'pageFor'> = {
+      location: index => index < total ? { format: 'pdf', page: index + 1, total } : undefined,
+      pageFor: location => location?.format === 'pdf' ? Math.max(1, Math.min(total, location.page)) : 1,
+    };
     return {
       count,
+      ...faces, ...fixedPages(faces, 'pdf', total),
       async page(index, pageSignal) {
         const owner = AbortSignal.any([signal, pageSignal]);
         owner.throwIfAborted();
@@ -67,8 +72,6 @@ export async function physicalPdfPages({ source, signal, progress }: ReaderOptio
           page.cleanup();
         }
       },
-      location: index => index < total ? { format: 'pdf', page: index + 1, total } : undefined,
-      pageFor: location => location?.format === 'pdf' ? Math.max(1, Math.min(total, location.page)) : 1,
       close,
     };
   }

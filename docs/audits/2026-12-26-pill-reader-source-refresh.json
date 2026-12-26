@@ -1,0 +1,83 @@
+{
+  "epoch": "pill-reader-2026-12-26",
+  "baseline": "990dbedb57a831fc68e8778d091c64748f9591f9",
+  "blanketAcceptance": false,
+  "review": [
+    "E-books open in the same 3D book as comics and PDFs. Coast sets their pages itself in src/lib/reading/pages, which needs no browser up to the drawing, so epubjs and what guarded its iframe are gone. No markup of a book reaches the page: only its words, styles and pictures are read, and nothing is requested outside the file. The archive bounds of 256 MiB, 10,000 entries and 32 MiB per entry stay and are still counted on real output.",
+    "What holds an open book (its engine, heartbeat, place, party and exit) moved word for word from Reader.svelte into hold.svelte.ts, which the classic and the new interface both use. The lifecycle tests run against it there. Saved places stay EPUB CFIs.",
+    "No server code, API route or query changes. The renderer may be opened close up on one page, and its light covers pages wider than those of a comic.",
+    "Reading and turning were looked at in the running app with software drawing only. No frame rate, memory plateau, Safari or real phone was measured."
+  ],
+  "files": {
+    "bun.lock": {
+      "previous": "ae50ff575324cd4bb3e4671f32dfc1e6500991fc1a8412bd81b4f942f999a78e",
+      "current": "f96dcfddc0e74c23b2373739599cefae65f5e73eb8f7bf916a6f5b2e0ca9ec7d"
+    },
+    "docs/performance.md": {
+      "previous": "a1e4158375c4e419337ce0152fa016e11fcc4f2276ba1bf1c384d406b5bc0845",
+      "current": "4dade67acaaff1f15dc26dc896758cce7c15e9a7c3f207b5ac655482f9f19732"
+    },
+    "docs/reading.md": {
+      "previous": "326ea26f99704dbc94afec7a5ca568c9048a842f9094df2186e891fde29a55a0",
+      "current": "3e684bb128087bf6791974ccf7f16f12f96d5f3f352495353d5ee4f390262a39"
+    },
+    "package.json": {
+      "previous": "824519f9c46e8947719e2022e5758a44166ae108946049c6e9140642f9aa470b",
+      "current": "10a8c57dc0ff150ebfc9264c17f2dcc9b686bbb64e1808bfb6673244f06d7788"
+    },
+    "src/lib/reading/Reader.svelte": {
+      "previous": "7c030115d9060d096ba465292876018ae7699836f559e7a77608d1b88d00ada5",
+      "current": "bb906c186f03d204de1b76dd3c5ff5431d7900da22a9585ea6fae994764aa016"
+    },
+    "src/lib/reading/reader/epub-archive.ts": {
+      "previous": "6b9ac551eae9b0577283c8360957e7773d7699aeb2f34075ae205b9d79cc5f85",
+      "current": "abd5cb552c5b770d88c34726297b2c3a7a13731a3a766fdc85708f09c6fe27a3"
+    },
+    "src/lib/reading/reader/physical-pages.ts": {
+      "previous": "b6968d49992b015209ae493664b14c71485e89dbd4c1080df42cdd1a65641104",
+      "current": "97d01e99ccb78ee0e36e52028d7597742c1ea59c570e43b603cae05f7a6daf9a"
+    },
+    "src/lib/reading/reader/physical-pdf.ts": {
+      "previous": "710cff43a477d950c2b155d9fcce7baaf6b75b9f1ddbab4459c07dea163aa67a",
+      "current": "c62fc79248a36a0d12d2ee38deb69b0ad1a1f24f3be61a0bf9e933c64e0ca59e"
+    },
+    "src/lib/reading/reader/physical-reader.ts": {
+      "previous": "8f805a4d442e6a578d7fe4961ca56d8822f8d14f12b574bd8d0a89f0742114be",
+      "current": "2ac51a15af822f375a89536b29b8677f38105022c9e035dc5a8c1fb22187e3f8"
+    },
+    "src/lib/reading/reader/physical/renderer.ts": {
+      "previous": "ef59927fd06e4599cb0d6c9f6152b6663bd2b67c7ebafbf0bf4d2ce6395607bc",
+      "current": "29afaa396af8a7998b7efb329057a5a680cc2a91aeb3121879d939539ad110b3"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "5374c8c1d443de72b391689600cba65d690d56f9987b3e5810b8e60faeea437d",
+      "current": "f379597d61015b146379eef813817ae17b5714dfcea729acc889f51982e8a2a6"
+    },
+    "tests/media-lifecycle-client.test.ts": {
+      "previous": "f13cd89058f97f0962191031017d6a3597b79518caf730a2baac7c9026ce7c85",
+      "current": "979753baa81c1056b7cf6ed572f234137919e22f9a00e5cf0926ab0b365009ea"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4bc767e711888899d1a2ed6df1893e20198335e1151986ed15e47d72814d6085",
+      "current": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c"
+    },
+    "tests/reading-archive.test.ts": {
+      "previous": "d8c70ec0845f6980486a97dc84810e6048b39ccb13343c4b7a6695337363e593",
+      "current": "b9b88cf9492d91589f2fe1551fe59dea07222f7e2c02a925a65a1a8915520de9"
+    },
+    "tests/reading-navigation-lifecycle.test.ts": {
+      "previous": "9a2103b95676e30d63e78615a01f350c3194d900eab059b294e7eda7bd448a3d",
+      "current": "8fbdbaa5e3c1719b66d85722453c5a5a970679ed747a9ec19b308c6d70f1813c"
+    },
+    "tests/reading-physical.test.ts": {
+      "previous": "cef245b7df595753df1edaf1f6381b08b1bf37b52714d334677b55a0c35d2005",
+      "current": "607f305127f07b643aff5cb66dfb0f90055b30d26b5595843eb6eaad94931553"
+    }
+  },
+  "retiredFiles": {
+    "src/lib/reading/reader/epub-document.ts": "b0436287d06aab315733d2f4239f17ba4059ee9760e5a9c3628f21b8167c17a6",
+    "src/lib/reading/reader/epub-resources.ts": "5f23581c6258d8d6c40c6b47cc48e6a062b8a7c2218edc19c078659e6e421163",
+    "tests/fixtures/epub-resources.ts": "3cbdec7237ce3c88e4201dfa8cb6e04c38eba28eb200972bc960c97f99f858d9",
+    "tests/reading-epub-resources.test.ts": "69402629cdbdaa2619952faf329ea120fd18df42362d09ef36eccf43676cf75e"
+  }
+}

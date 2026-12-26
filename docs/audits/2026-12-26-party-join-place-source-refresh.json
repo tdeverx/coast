@@ -1,0 +1,26 @@
+{
+  "epoch": "party-join-place-2026-12-26",
+  "baseline": "e2b67dc1acfb29b195f9d0aa05d7d2edcca1a403",
+  "blanketAcceptance": false,
+  "review": [
+    "A party of four or more whose video is converted froze for everyone while people joined and stayed frozen: one joining player reported that it was loading for ever, and the party waits for anyone who does. Recorded on a private copy with test accounts in Chromium, which plays these streams with its own player: the joining player loaded the start of the film, was sent to the party's place, and about two seconds later, while that jump was still under way, was sent to a second place because its own loading had paused the room. After the second jump it read the film from the beginning, piece by piece, with seeking true and no further jump set, and never arrived. It happened in five of five runs on the merged build, in the classic interface too, and in one of two runs on the build before it, so it is older than the new interface. Two changes at the root: a player that joins a party, or follows it to another item, now loads at the party's place and does not load the start and then jump; and a player that is in the middle of a jump is not given another one, it is asked where the party is once the jump has landed. The decision is one function with a test, and joining has a test for the place it loads at. No server code, no request and no stored data change; outside a party nothing differs. Party runs before and after on the same copy are in the pull request that carries this record."
+  ],
+  "files": {
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "ada9b8b34a7928dfd2ad6c1a2a47b595ed030a6b91701452550e13c4d2bf3a2c",
+      "current": "b6d372995850255fcc4cd08a50edfe445ba3adff6a919b0119900e9ab7224999"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "804d75a62f73b5052af0de15359993edf7ce384fda4e120541633f75e6f5fc1a",
+      "current": "1ebeb5f8ad3d3b0812629e7f3e49fab9a8ce42838bef6178e4638c66a2cf84b5"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5d1370668dc6587883661a9431d7dda44f820277ab3d62ad208882a0dc25202c",
+      "current": "4bc767e711888899d1a2ed6df1893e20198335e1151986ed15e47d72814d6085"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "5515a4bbdea852cf364581237605a16fff52445ab9a80c5265a58e6c6d372327",
+      "current": "65ebc1ed5f3f5c68bcfa772c88205f11e364e033e6bcfffff3a5ff320dceeb4a"
+    }
+  }
+}

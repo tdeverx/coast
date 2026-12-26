@@ -1,7 +1,8 @@
 import {expect,test} from 'bun:test';
 import {compileModule} from 'svelte/compiler';
 import * as v from 'valibot';
-import {readingPrepareSchema} from '../src/lib/reading/model';
+import {readingPrepareSchema,sameReadingLocation} from '../src/lib/reading/model';
+import {holdScript} from './fixtures/ui-script';
 const moduleUrl=(code:string)=>`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
 const deferred=<T=any>()=>{let resolve!:(value:T)=>void,reject!:(cause:unknown)=>void;const promise=new Promise<T>((done,fail)=>{resolve=done;reject=fail;});return {promise,resolve,reject};};
 const settle=async()=>{for(let i=0;i<30;i++)await Promise.resolve();};
@@ -78,13 +79,11 @@ test('a failed delivery invalidates acknowledgement before returning to an older
 });
 
 async function readerEffect(c:any,t:any,go:(location:any)=>Promise<void>){
- const source=await Bun.file(new URL('../src/lib/reading/Reader.svelte',import.meta.url)).text();
- const script=source.match(/<script lang="ts">([^]*?)<\/script>/)![1].replace(/^ import .*;\n/gm,'')
-  .replace("import('./reader/engine')",'Promise.resolve({createReader:fixture.createReader})').replace('$props()', '({})');
+ const hold=await holdScript();
  const intervals:{callback:()=>void;delay:number}[]=[],cleared:unknown[]=[];
- const fixture={...c,ApiError:t.ApiError,isFeatureDisabled:t.isFeatureDisabled,message:(cause:Error)=>cause.message,syncedPlayer:{room:null},canControlPlayback:()=>true,document:{hidden:false},host:{},createReader:async()=>({go,destroy(){}})};
- const declarations='const setReadingExit=()=>{};const page={data:{user:{settings:{}}}};const reportFailure=()=>{};const useClient=()=>({preview:false,feedback:{notify(){}}}),untrack=fn=>fn();const {reader:applicationReader,closeReading,recordReading,publishReading,setReadingNavigator,retryReadingSave,touchReadingSession,ApiError,isFeatureDisabled,message,syncedPlayer,canControlPlayback,document}=fixture;const $state=value=>value,$derived=value=>value;let effect;const $effect=fn=>effect=fn;';
- const compiled=new Bun.Transpiler({loader:'ts'}).transformSync(declarations+script+'\nreturn {start(){host=fixture.host;return effect();},external:()=>external};');
+ const fixture={...c,sameReadingLocation,ApiError:t.ApiError,isFeatureDisabled:t.isFeatureDisabled,message:(cause:Error)=>cause.message,syncedPlayer:{room:null},canControlPlayback:()=>true,document:{hidden:false},host:{},createReader:async()=>({go,destroy(){}})};
+ const declarations='const setReadingExit=()=>{};const page={data:{user:{settings:{}}}};const untrack=fn=>fn();const {sameReadingLocation,reader,createReader,closeReading,recordReading,publishReading,setReadingNavigator,touchReadingSession,ApiError,isFeatureDisabled,message,syncedPlayer,canControlPlayback,document}=fixture;const $state=Object.assign(value=>value,{raw:value=>value}),$derived=value=>value;let effect;const $effect=fn=>effect=fn;';
+ const compiled=new Bun.Transpiler({loader:'ts'}).transformSync(declarations+hold+'\nconst held=holdReading({host:()=>fixture.host,dismiss(){},told(){}});return {start:()=>effect(),external:()=>held.external};');
  const mounted=Function('fixture','setInterval','clearInterval',compiled)(fixture,(callback:()=>void,delay:number)=>{intervals.push({callback,delay});return intervals.length;},(id:unknown)=>cleared.push(id));
  const cleanup=mounted.start();await settle();return {cleanup,fixture,intervals,cleared,mounted};
 }

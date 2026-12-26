@@ -34,7 +34,8 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 </Player>
 ```
 
-- `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
+- `playing` is one `Playing` (`elements/playing.ts`): a `film`, a `song` or a `book`. The app plays, this only shows it.
+- A book that was put away stands here too, as in a party. It has no play button, its line counts pages, and a press on its picture goes back into it.
 - Pinned is how it starts: it stays opened out, also when the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
 - When something else plays, its name, picture and buttons come into focus in place, and from a film to a song the frame goes to its new height.
 - Let go, it closes to a frame of the picture round the pill. It opens again under a pointer, also one on the pill, and for the keyboard, and closes when the pointer has been away for a moment, on a press outside, and on Escape.

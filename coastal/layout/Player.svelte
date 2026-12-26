@@ -8,7 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { clock } from '../elements/note';
-  import type { Playing } from '../elements/playing';
+  import { left, place as said, type Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Scrubber from '../elements/Scrubber.svelte';
@@ -71,7 +71,7 @@
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book');
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here && !beside; },
@@ -183,11 +183,11 @@
       <Plane>
       <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
-        {#if !host}<div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
+        {#if !host}<div class="line"><Scrubber kind={what.kind} label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
         <div class="row">
-          {#if !host || what.wrong}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
+          {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
-          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
+          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? (book ? `${said('book', what.at)} ${left(what)}` : `${clock(what.length - what.at)} left`)) : said(what.kind, moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="exit" label="Stop" onclick={onstop} />
         </div>
       </div>

@@ -34,6 +34,8 @@
   const cover = $derived(layers.findLastIndex((layer) => 'covers' in layer && (!!filled[layer.name] || (layer.name === 'dialog' && dialogs.any))));
   /** Something lies over the page, so the page stays where it is. */
   const held = $derived(aside.over || cover > 0);
+  /** What has the whole screen hides these, so nothing on them has to move. */
+  const under = $derived(filled.stage ? layers.findIndex(({ name }) => name === 'stage') : 0);
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
   $effect(() => {
@@ -47,7 +49,7 @@
 <MaterialScene bind:element bind:scene class="coastal-frame" appearance="dark" options={{ presentation: 'direct', hoverStyles: false }}>
   {#each reading as { layer, z } (layer.name)}
     {@const content = filled[layer.name]}
-    <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} inert={z < cover}>
+    <div class="layer" class:flows={'flows' in layer} data-layer={layer.name} data-lg-still={'still' in layer ? '' : undefined} style:z-index={z} data-hidden={z < under ? '' : undefined} inert={z < cover}>
       {@render content?.()}
       <!-- Wherever they are written down, dialogs stand here, the newest in front. -->
       {#if layer.name === 'dialog'}{#each dialogs.list as one (one)}{@render one.draw()}{/each}{/if}
