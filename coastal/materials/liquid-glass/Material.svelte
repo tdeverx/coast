@@ -10,7 +10,8 @@
   import { useMaterialScene, useRunning } from './scene-context';
   import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
-  import { ANY_MATERIAL, CLEAR_SHEET, inkStyle, plainStyle } from './plain';
+  import { inkStyle, plainStyle, sizedShadow } from './plain';
+  import { seenAs } from './seen';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
   type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
@@ -90,9 +91,9 @@
     const owner = scene?.();
     if ((!owner && !group) || !element) return;
     if (flat) {
-      // What lies under it, like a strip of blur, has to know that something stands on it.
-      if (!owner || group || !running() || element.parentElement?.closest(ANY_MATERIAL)) return;
-      const handle = owner.addSurface(element, CLEAR_SHEET);
+      // The page draws it. The renderer has to know of it only for the glass that stands over it.
+      if (!owner || !running()) return;
+      const node = element, handle = owner.addSurface(node, untrack(() => seenAs(plain!, node)));
       surface = handle;
       return () => { handle.remove(); surface = undefined; };
     }
@@ -105,6 +106,9 @@
       surface = undefined;
     };
   });
+
+  $effect(() => { if (flat && element) return sizedShadow(element); });
+  $effect(() => { if (flat && surface && element) surface.update(seenAs(plain!, element)); });
 
   $effect(() => {
     const handle = surface;

@@ -80,7 +80,7 @@ export interface CaptureHost {
    */
   surfaceOf(
     element: Element,
-  ): { id: number; labelsInGlass: boolean; body: boolean; rank?: number; clear?: boolean } | null;
+  ): { id: number; labelsInGlass: boolean; body: boolean; unshown?: boolean; rank?: number; clear?: boolean } | null;
   /**
    * Every glass surface's element, walked or not: one inside a subtree that was hidden when it
    * was captured (a header fading in from opacity 0) still has content moving under it.

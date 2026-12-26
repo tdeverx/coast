@@ -148,6 +148,8 @@ uniform vec2 uSharp;
 // The light: its axis on screen (y down) and the strength of specular glass's highlight (0: none)
 uniform vec2 uLight;
 uniform vec4 uTint;
+// Coast: 1 lays the tint on as a page does, with none of the light behind it.
+uniform float uTintFlat;
 // x, y, sigma, spread
 uniform vec4 uShadow;
 // 1: the shadow has a canvas of its own under this one (see `SurfaceFrame.cast`). The glass is drawn
@@ -400,7 +402,7 @@ vec3 face(vec3 seen) {
 // Colored glass keeps some of the light and dark of what is behind it.
 vec3 tinted(vec3 seen, vec4 tint) {
   float l = dot(seen, LUMA);
-  return mix(seen, clamp(tint.rgb * (0.75 + 0.5 * l), 0.0, 1.0), tint.a);
+  return mix(seen, clamp(tint.rgb * mix(0.75 + 0.5 * l, 1.0, uTintFlat), 0.0, 1.0), tint.a);
 }
 #endif
 

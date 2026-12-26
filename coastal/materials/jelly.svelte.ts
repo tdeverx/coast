@@ -3,13 +3,15 @@ import { drawn, lifted } from './materials';
 import { tintOf } from './answer.svelte';
 import { useHighlight } from './highlight';
 import { colourOf, theme } from './theme';
-import { bodyOf, inkStyle, plainShapes } from './liquid-glass/plain';
+import { bodyOf, inkStyle, plainShapes, sizedShadow } from './liquid-glass/plain';
+import { seenAs } from './liquid-glass/seen';
+import { useMaterialScene, useRunning } from './liquid-glass/scene-context';
 import { moves } from '../tokens/hands';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
 import { resolveColor } from './liquid-glass/vendor/core/color';
 import type { Rgba } from './liquid-glass/vendor/protocol';
-import type { Rect } from './liquid-glass/vendor';
+import type { GlassSurfaceHandle, Rect } from './liquid-glass/vendor';
 import { handSpeed } from './hand';
 import { pointed } from './pointed';
 import { reaches } from './reaches';
@@ -62,6 +64,17 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     const made = (boxes = plainShapes(node));
     return () => { boxes = undefined; made.remove(); };
   });
+  /** The bar as the glass that stands over it sees it. */
+  const scene = useMaterialScene(), running = useRunning();
+  let sight = $state.raw<GlassSurfaceHandle>();
+  $effect(() => {
+    const node = track(), owner = scene?.(), whole = boxes?.whole;
+    if (!node || !flat || !owner || !whole || !running()) return;
+    const still = sizedShadow(whole), handle = (sight = owner.addSurface(node, { ...untrack(() => seenAs(bar.plain!, whole)), radius: 'capsule' }));
+    untrack(() => glass.wake());
+    return () => { still(); handle.remove(); sight = undefined; };
+  });
+  $effect(() => { if (sight && bar.plain && boxes) sight.update(seenAs(bar.plain, boxes.whole)); });
   $effect.pre(() => { const node = track(); if (!node || !bar.plain) return; boxes?.body(bar.plain); node.style.setProperty('--least', `${bar.plain.least}%`); });
 
   const glass: ReturnType<typeof controlSurface> = controlSurface(track,
@@ -85,6 +98,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
         // On a bar of glass what is no glass is a tint in it, under the words.
         : shape.role === 'lens' && up.plain && !flat ? { ...shape, role: 'pill' as const, tint: solid(up.plain), lift: 0, magnify: 1 } : shape);
       if (flat && !up.plain) pane.setShapes(all.filter(({ role }) => role === 'lens').map((shape) => ({ ...shape, selectionLens: undefined, selectionInks: undefined })), 'jelly');
+      if (flat) sight?.setShapes(all.filter(({ role }) => role === 'body'), 'jelly');
       if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? (up.plain ? 'lens' : undefined) : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));
       else glass.setShapes(all, 'jelly');
       return frame.moving;

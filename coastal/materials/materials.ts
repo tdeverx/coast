@@ -72,8 +72,17 @@ function dressed(still: OpticalTuning, { border, gradient, shadow }: Finish): Op
 /** That same light, for the page to draw. */
 function lightOf(still: OpticalTuning, own: Finish): Light {
   const { shine = 1, sheen = 1, outline = drawnLight.outline.much, shadow = 1 } = dressed(still, own);
-  return { shine: shine * drawnLight.shine.much, sheen: sheen * drawnLight.sheen.much, outline: Math.min(1, outline), shadow: shadow * drawnLight.shadow.much };
+  // The glass takes no more than twice of either.
+  return { shine: Math.min(2, shine) * drawnLight.shine.much, sheen: Math.min(2, sheen) * drawnLight.sheen.much, outline: Math.min(1, outline), shadow: shadow * drawnLight.shadow.much };
 }
+/** A body the page draws, as the glass above it has to see it: nothing in it bends, and it has the same blur, colour, light and shadow. `share` is how much of it there is now. */
+export const seen = ({ blur: soft, light }: Plain, cover: OpticalTuning['cover'], share: () => number): SurfaceOptions => ({
+  material: 'clear', body: true, adaptive: false, specular: false, unshown: share,
+  optics: {
+    ...bare, cover, frost: soft, blurBlend: 0, lightAngle: 0, shadowBlur: drawnLight.shadow.wide, shadowY: drawnLight.shadow.down,
+    shine: light.shine / drawnLight.shine.much, sheen: light.sheen / drawnLight.sheen.much, outline: light.outline, shadow: light.shadow / drawnLight.shadow.much,
+  },
+});
 
 /** Two steps of an answer on top, as for something that is on and pointed at. by hand: steps, see tokens/ink.css */
 const ANSWERS = 2;

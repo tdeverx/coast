@@ -92,6 +92,7 @@ const UNIFORMS = [
   "uSharp",
   "uLight",
   "uTint",
+  "uTintFlat",
   "uShadow",
   "uCast",
   "uCastBox",
@@ -1080,6 +1081,7 @@ export class GlassPass {
     const glassTint = material.tint;
     if (glassTint) state.uniform4f(u.uTint, glassTint[0], glassTint[1], glassTint[2], glassTint[3]);
     else state.uniform4f(u.uTint, 0, 0, 0, 0);
+    if (u.uTintFlat) state.uniform1f(u.uTintFlat, material.tintFlat ? 1 : 0);
     this.setShadow(u, shadow);
     state.uniform1f(u.uCast, d.cast ? 1 : 0);
     if (face) {

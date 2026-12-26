@@ -160,6 +160,6 @@ A device that cannot keep up is noticed once, for everything: `watchDevice()` in
 
 `ahead.on` is an experiment and off: a finger moves the page before any script hears of it, so glass that stands still over the page shows it a picture late. On, the page is drawn for that glass where its speed says it will be one picture on. Not for an app until it has been judged on a phone.
 
-Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
+Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. A plain body is the exception: the renderer is told what it is made of (`seenAs` in `materials/liquid-glass/seen.ts`) and draws its blur, colour, border, gradient and shadow into what the glass over it sees, and nowhere else. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

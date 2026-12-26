@@ -175,6 +175,11 @@ export interface SurfaceOptions {
    * Keep the canvas in place when a folding surface switches to its smaller resting box.
    */
   readonly steady?: boolean;
+  /**
+   * Coast: the page draws this one, and the glass above it has to see it the same. It is never shown, only drawn into what
+   * that glass sees. Gives how much of its body there is, 0 to 1; what stands on it stays whole.
+   */
+  readonly unshown?: () => number;
 }
 
 /**
@@ -310,6 +315,7 @@ interface SurfaceRecord {
     shadowLift: number;
     specular: boolean | null;
     steady: boolean;
+    unshown?: () => number;
     optics?: OpticalTuning;
   };
   /** The specular highlights' axis now, easing towards the light. */
@@ -608,6 +614,8 @@ const OWN_PREVIEW = "[data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popu
 const ENTER_EVERY = 3;
 /** Coast: how long the engine stays once nothing needs it, so that a sheet of glass that comes and goes does not start it anew each time. */
 const REST_AFTER_MS = 1000;
+/** Coast: as good as nothing of a body, less than a step of the 8 bits a pixel holds. */
+const LEAST_BODY = 0.001;
 
 /** Whether a surface shows the CSS fallback body while waiting for its first glass frame. */
 export const previewsFallback = (element: Element, body: boolean): boolean =>
@@ -946,7 +954,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ? {
             id: record.id,
             labelsInGlass: record.options.labelsInGlass,
-            body: record.options.body,
+            body: record.options.body && !record.options.unshown,
+            unshown: !!record.options.unshown,
             // 0 until ranked (a surface added since the last frame): not known.
             rank: record.rank || undefined,
             clear: !record.options.body && shapesOf(record).length === 0,
@@ -1010,7 +1019,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.element.removeAttribute("data-lg-labels");
           record.element.toggleAttribute(
             "data-lg-fallback",
-            previewsFallback(record.element, record.options.body),
+            previewsFallback(record.element, record.options.body && !record.options.unshown),
           );
         }
       },
@@ -1095,7 +1104,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   /** Coast: whether any surface has something to draw. A clear sheet, like `Plane`, has not. */
   const anyDrawn = () => {
-    for (const { options, layers } of surfaces.values()) if (options.body || options.lensHeight > 0 || layers.size) return true;
+    for (const { options, layers } of surfaces.values()) if (!options.unshown && (options.body || options.lensHeight > 0 || layers.size)) return true;
     return false;
   };
   /** Coast: lets go of the capture and the renderer, and leaves every surface as it was before they came. */
@@ -1766,7 +1775,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           JSON.stringify(optics.reflectionEdges), optics.reflectionFrost,
           optics.blackLift, optics.contrast, optics.highlightRolloff, optics.saturation,
           optics.blurBlend, optics.outline, optics.outlineCaps, optics.dimming,
-          optics.adaptiveTintWeight, optics.adaptiveBlurWeight,
+          optics.adaptiveTintWeight, optics.adaptiveBlurWeight, optics.cover?.join(),
         ].join(",")
       : "";
     const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}${opticsKey}`;
@@ -2227,7 +2236,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const scaleY = record.size.height > 0 ? record.screen.height / record.size.height : 1;
       let right = reach;
       let bottom = reachY;
-      if (record.style?.position !== "fixed") {
+      if (record.style?.position !== "fixed" && !record.options.unshown) {
         const room = (page.clientWidth - (record.screen.x + record.screen.width)) / (scaleX || 1);
         if (trimRight) right = Math.min(reach, Math.max(0, Math.floor(room)));
         reached = Math.max(reached, (reach - Math.max(0, room)) * scaleX);
@@ -2239,7 +2248,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const { host, options } = record;
       const all: Bleed = [reachY, right, bottom, reach];
       // Popups come and go whole, and what a given bleed is for only its owner knows.
-      const split = gesture && host === "child" && !options.floating && options.bleed === null;
+      const split = gesture && !options.unshown && host === "child" && !options.floating && options.bleed === null;
       if (!split && record.cast) {
         const { canvas } = record.cast;
         record.cast = null;
@@ -2302,6 +2311,31 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.placed = null;
         }
         offscreen.push({ id: record.id, screen: record.screen, size: record.size });
+        continue;
+      }
+      // Coast: nothing of it is shown, so there is no canvas to place and nothing to wait for.
+      const { unshown } = options;
+      if (unshown) {
+        if (Number.isNaN(record.opacity)) record.opacity = opacityProduct(record.element, opacities);
+        const shapes = shapesOf(record);
+        frames.push({
+          id: record.id,
+          rank: record.rank,
+          ...(record.surfaceParent && { within: record.surfaceParent.id }),
+          screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
+          size: record.size,
+          // At nothing the renderer would leave out what stands on it too.
+          opacity: record.opacity * Math.max(LEAST_BODY, unshown()),
+          bleed: record.bleed,
+          meterBackdrop: false,
+          unshown: true,
+          labelsInGlass: false,
+          ...(shapes !== record.sentShapes && { shapes }),
+          ...(surfaceMaterial !== record.sentMaterial && { material: surfaceMaterial }),
+        });
+        record.sentShapes = shapes;
+        record.sentMaterial = surfaceMaterial;
+        record.sentOpacity = record.opacity;
         continue;
       }
       if (record.enterFrom === 0) record.enterFrom = sequence + 1;
@@ -2428,7 +2462,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.element.removeAttribute("data-lg-entered");
     record.element.removeAttribute("data-lg-labels");
     // Surfaces that only show extra shapes (a thumb's lens) have nothing to fall back to.
-    if (record.options.body) record.element.setAttribute("data-lg-fallback", "");
+    if (record.options.body && !record.options.unshown) record.element.setAttribute("data-lg-fallback", "");
   };
 
   function fail(message: string) {
@@ -2540,7 +2574,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           tend();
           element.toggleAttribute(
             "data-lg-fallback",
-            o.body && (!!error || (record.enterFrom !== -1 && previewsFallback(element, true))),
+            o.body && !o.unshown && (!!error || (record.enterFrom !== -1 && previewsFallback(element, true))),
           );
           capture?.invalidate(element);
         }
@@ -2626,6 +2660,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         body: surfaceOptions.body ?? true,
         adaptive: surfaceOptions.adaptive ?? null,
         shadowLift: surfaceOptions.shadowLift ?? 0,
+        unshown: surfaceOptions.unshown,
         optics: surfaceOptions.optics,
         steady: surfaceOptions.steady ?? false,
         specular: surfaceOptions.specular ?? null,
@@ -2716,7 +2751,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     else {
       // The worker can take seconds to start. Keep a legible CSS body until a frame
       // containing this surface is actually presented, including on warm navigation.
-      if (previewsFallback(element, record.options.body))
+      if (previewsFallback(element, record.options.body && !record.options.unshown))
         element.setAttribute("data-lg-fallback", "");
       // Before the engine has loaded, `startEngine` attaches every surface there is.
       client?.attach(id, canvas);

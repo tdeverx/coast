@@ -2,6 +2,8 @@ import { drawnLight } from '../../tokens/materials';
 import type { Light, Plain } from '../materials';
 import { layered } from '../theme';
 import { resolveColor } from './vendor/core/color';
+import { panelAmount } from './vendor/core/material';
+import { resized } from '../resized';
 import type { Shape, SurfaceOptions } from './vendor';
 
 /** Glass, blur, a clear sheet, or a body that is none of those. */
@@ -9,19 +11,21 @@ export const ANY_MATERIAL = '[data-coast-liquid-material], [data-lg-group]';
 /** Draws nothing. It only says that what is in it stands above what is under it, like `Plane`. */
 export const CLEAR_SHEET: SurfaceOptions = { body: false, radius: 0, bleed: 0 };
 
-/** Light along the top and the bottom that runs out round the corners, what runs in from there, the thin dark line outside it, and the shadow. As the glass has them, and none of them in the way of what the glass reads. */
+/** Light along the top and the bottom that runs out round the corners, what runs in from there, the thin dark line outside its sides, and the shadow. As the glass has them, and none of them in the way of what the glass reads. */
 function lit({ shine, sheen, outline, shadow }: Light) {
   const of = (colour: string, much: number) => `color-mix(in srgb, var(${colour}) ${(much * 100).toFixed(2)}%, transparent)`, both = (rest: (down: number) => string) => [1, -1].map(rest);
-  const { wide } = drawnLight.sheen, all = [
-    ...(shine ? both((way) => `inset 0 ${way * drawnLight.shine.wide}px ${of('--ink', shine)}`) : []),
-    ...(sheen ? both((way) => `inset 0 ${way * wide / 2}px ${wide}px ${-wide / 2}px ${of('--ink', sheen * 2)}`) : []),
-    ...(outline ? [`0 0 0 ${drawnLight.outline.wide}px ${of('--canvas', outline)}`] : []),
-    ...(shadow ? [`0 ${drawnLight.shadow.down}px ${drawnLight.shadow.wide}px ${of('--canvas', shadow)}`] : []),
+  // Further in by `wide` where it faces up or down, and held back by `back`, so that it runs out round the corners as the light in the glass does and there is none on the other sides.
+  const inwards = (way: number, wide: number, back: number, soft: number) => `${(way * (wide + back)).toFixed(2)}px ${soft}px ${-back}px`;
+  const { shine: line, sheen: glow, outline: dark, shadow: cast } = drawnLight, all = [
+    ...(shine ? line.steps.flatMap(({ wide, share }) => both((way) => `inset 0 ${inwards(way, wide, wide, 0)} ${of('--ink', shine * share)}`)) : []),
+    ...(sheen ? both((way) => `inset 0 ${inwards(way, glow.wide / 2, glow.back, glow.soft)} ${of('--ink', sheen)}`) : []),
+    ...(outline ? both((way) => `${way * 2 * dark.wide}px 0 0 ${-dark.wide}px ${of('--canvas', outline)}`) : []),
+    ...(shadow ? [`0 ${cast.down}px ${cast.wide}px color-mix(in srgb, var(--canvas) calc(${(shadow * 100).toFixed(2)}% * var(--plain-large, 1)), transparent)`] : []),
   ];
   return all.length ? all.join(', ') : undefined;
 }
 
-/** Its colour with what lies on it, as one: that is all the glass can see of it. */
+/** Its colour with what lies on it, as one, for the page and for the glass that sees it. */
 export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint, opacity / 100);
 /** Words and icons on a body with a colour of its own take the ink that can be read there, and so does what stands on it. */
 export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
@@ -34,13 +38,19 @@ export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
   node.style.setProperty('--inked-high', of('--highlight') === of('--ink') ? own : of('--highlight'));
 }
 
+/** Something small throws less of a shadow, as with the glass. Gives back a way to stop. */
+export const sizedShadow = (node: HTMLElement) => resized(() => {
+  const { small } = drawnLight.shadow, much = (small + (1 - small) * panelAmount(Math.min(node.offsetWidth, node.offsetHeight))).toFixed(3);
+  if (node.style.getPropertyValue('--plain-large') !== much) node.style.setProperty('--plain-large', much);
+}, node);
+
 /** What the page needs to draw a body that is no glass. The rules for it are in `Material.svelte`. */
 export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
   const put = (name: string, value: string | undefined) => {
     if (value === undefined) node.style.removeProperty(name);
     else if (node.style.getPropertyValue(name) !== value) node.style.setProperty(name, value);
   };
-  // One colour, since that is what the glass can see of it: what lies over this, like a strip of blur, draws it again from there.
+  // One colour: what comes up over a switch or a slider the glass still reads from here, and it can read no more than that.
   put('--plain-body', plain && bodyOf(plain));
   put('--plain-blur', plain?.blur ? `${plain.blur.toFixed(2)}px` : undefined);
   put('--plain-here', plain && plain.here < 1 ? plain.here.toFixed(4) : undefined);
@@ -56,7 +66,7 @@ export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
 export function partly(node: HTMLElement) {
   const bodies: HTMLElement[] = [], glass: HTMLElement[] = [], rest: HTMLElement[] = [];
   const sort = (part: HTMLElement) => {
-    if (part.matches('canvas, [data-lg-ignore]')) return;
+    if (part.matches('canvas, [data-lg-ignore]:not([data-plain])')) return;
     if (part.dataset.plain === 'blur') { bodies.push(part); if (!part.querySelector('[data-coast-liquid-material]')) { for (const child of part.children) if (child instanceof HTMLElement) rest.push(child); return; } }
     else if (!blursBehind(part)) return void (part.matches('[data-coast-liquid-material]') || part.querySelector('[data-coast-liquid-material]') ? glass : rest).push(part);
     for (const child of part.children) if (child instanceof HTMLElement) sort(child);
@@ -97,6 +107,8 @@ export function plainShapes(node: HTMLElement) {
     box.dataset.plainShape = name;
     box.setAttribute('aria-hidden', 'true');
     boxes.set(name, box);
+    // The renderer has the whole bar for this one, see `seenAs`.
+    if (name === 'body') box.dataset.lgIgnore = '';
   }
   node.prepend(...boxes.values());
   // Glass that comes up over a bar that is none is a pane of its own, above the words, or it would not see them.
@@ -107,7 +119,7 @@ export function plainShapes(node: HTMLElement) {
   // By a rule, not on the node itself: the glass that goes takes what it set there back a moment later.
   node.dataset.plainBar = '';
   return {
-    pane,
+    pane, whole: boxes.get('body')!,
     /** What the lens is made of, when that is no glass either. */
     lens(plain: Plain | undefined) { const box = boxes.get('lens')!; if (plain) box.dataset.plain = plain.blur ? 'blur' : 'opacity'; else delete box.dataset.plain; plainStyle(box, plain); },
     body(plain: Plain) { const box = boxes.get('body')!; box.dataset.plain = plain.blur ? 'blur' : 'opacity'; plainStyle(box, plain); },

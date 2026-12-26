@@ -109,10 +109,15 @@ export const tinting = { least: 0, most: 100, start: 0 } as const;
  * Each in percent of what the glass above has.
  */
 export const extras = { least: 0, most: 200, start: 100 } as const;
-/** The same light for a body the page draws. The measures are the renderer's own, from `LIGHTING` and `finish` in its shader: how much of each a finish that says 1 has, and how many px it is. */
+/**
+ * The same light for a body the page draws. The measures are the renderer's own, from `LIGHTING` and `finish` in its shader: how much of each a finish that says 1 has, and how many px it is.
+ * A page has no such light, so it is laid together from soft and sharp shadows, and what else is here was fitted to a picture of the glass at 2x.
+ */
 export const drawnLight = {
-  shine: { much: 0.22, wide: 1 },
-  sheen: { much: 0.0825, wide: 6 },
+  /** Two lines on each other, since the light on the glass is stronger right at its edge. `share` of `much`. */
+  shine: { much: 0.22, steps: [{ wide: 0.5, share: 0.65 }, { wide: 1, share: 0.28 }] },
+  sheen: { much: 0.0825, wide: 6, soft: 4, back: 5 },
   outline: { much: 0.34, wide: 0.85 },
-  shadow: { much: 0.06, wide: 24, down: 8 },
+  /** All of it on something large. Something small throws hardly any, see `panelAmount`. */
+  shadow: { much: 0.06, wide: 24, down: 8, small: 0.2 },
 } as const;

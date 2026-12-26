@@ -79,7 +79,7 @@ import type {
 } from "./types";
 
 export interface WalkHost {
-  surfaceOf(element: Element): { id: number; labelsInGlass: boolean; body: boolean } | null;
+  surfaceOf(element: Element): { id: number; labelsInGlass: boolean; body: boolean; unshown?: boolean } | null;
   /** The live frames of an element added with addSource (grabbed at `size` px), or null. */
   sourceOf(element: Element, size: { width: number; height: number }): Resource | null;
   /** Something an element draws finished loading: capture it again. */
@@ -878,10 +878,10 @@ export class Walker {
     };
     if (el.shadowRoot) this.host.shadow(el.shadowRoot);
     this.children(record, style, childInput, deep);
-    // Coast: a material that is no glass draws its body in a ::before too, see `plain.ts`.
+    // Coast: a material that is no glass draws its body in a ::before too, see `plain.ts`. Where the engine draws it itself it is left out.
     if (positioned && (el.classList.contains("media-surface-edge") || el.hasAttribute("data-plain"))) {
       const pseudo = getComputedStyle(el, "::before");
-      const fill = readPseudoFill(pseudo);
+      const fill = surface?.unshown ? null : readPseudoFill(pseudo);
       if (fill) {
         const box = insetRect(rect, borders[0], borders[1], borders[2], borders[3]);
         if (box.width > 0 && box.height > 0) {
