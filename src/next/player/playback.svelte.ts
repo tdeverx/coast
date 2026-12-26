@@ -18,7 +18,7 @@ import { placeOf, seasonName, type Detail } from '../title/pages';
 
 /** Seconds before the end when the next one is offered. */
 const NEXT = 45;
-/** Milliseconds between two songs in which nothing plays and nothing loads yet. */
+/** Milliseconds between one thing and the next in which nothing plays and nothing loads yet. */
 const BETWEEN = 500;
 
 export class Playback {
@@ -100,11 +100,10 @@ export class Playback {
     });
     // Whoever asks for the whole screen, there is something on it.
     $effect.pre(() => { if (this.whole) this.there = true; });
-    // Nothing plays any more: the whole screen is given back. From one song to the next there is nothing for a moment, and that is not the end of it.
+    // Nothing plays any more: the whole screen is given back. From one song or episode to the next there is nothing for a moment, and that is not the end of it.
     $effect(() => {
       const { active, player } = this.engine;
       if (active) return;
-      if (untrack(() => this.#last?.kind) !== 'song') { this.whole = false; return; }
       if (player.loading) return;
       const none = setTimeout(() => (this.whole = false), BETWEEN);
       return () => clearTimeout(none);
