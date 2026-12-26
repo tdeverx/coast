@@ -47,6 +47,7 @@ import {
 import { BackdropMeter } from "./measure";
 import { ItemPainter } from "./painter";
 import {
+  coming,
   contains,
   covers,
   EMPTY,
@@ -119,6 +120,11 @@ const HIDDEN_MS = 400;
 const HIDDEN_ALONE_MS = 50;
 /** Coast: the most the page is painted past the screen, CSS px. More than the strongest blur needs, and a bound on what it costs. */
 const PAST_MOST = 96;
+/**
+ * Coast: how far past the screen a blur that comes in is drawn along with the part that shows, CSS px. The browser
+ * may have scrolled that far on when the picture is seen.
+ */
+const AHEAD = 256;
 /** The blur hides glass under it that moved less than this many sigma. Coast: upstream has 0.5, which shows on a slide. */
 const HIDDEN_SHIFT = 0.05;
 
@@ -154,6 +160,9 @@ interface Cast extends Placeholder {
   hi: number;
 }
 
+/** Coast: each piece of glass under a blur, as a hash, and where on the blur it is (device px of its placeholder). */
+type Below = ReadonlyMap<number, { readonly lo: number; readonly hi: number; readonly box: Box }>;
+
 interface Slot extends Placeholder {
   /** The canvas for its shadow, for a surface with one (see `SurfaceFrame.cast`). */
   cast: Cast | null;
@@ -173,6 +182,16 @@ interface Slot extends Placeholder {
   labelSignature: string;
   /** What the placeholder shows, in parts, so a frame redraws only the part that changed. */
   shown: Shown | null;
+  /**
+   * Coast: of a plain blur, the signature without where it lies against the edges of the painted page, and
+   * the device px of it that show what is really behind them. Only what is in sight counts.
+   */
+  calmLo: number;
+  calmHi: number;
+  right: Box;
+  /** Coast: the version of the page and the glass under it that a plain blur shows. */
+  stamp: number;
+  below: Below;
 }
 
 /**
@@ -323,6 +342,20 @@ interface Plan {
   selfHi: number;
   lo: number;
   hi: number;
+  /**
+   * Coast: `lo` and `hi` of a plain blur without the edges of the painted page (see `Slot.right`), and without what
+   * is known to have changed only in some places: the page itself and the glass under it.
+   */
+  calmLo: number;
+  calmHi: number;
+  stamp: number;
+  below: Below;
+  /** Coast: how the page lies behind a plain blur without those edges, and where on the screen that is all there is to it. */
+  awayLo: number;
+  awayHi: number;
+  away: Box;
+  /** Coast: what a frame needs behind it, where that is less than `read` and `paint`: only a part is drawn. */
+  part: { readonly read: Box; readonly paint: Box } | null;
   /** Coast: how the page lies behind it, without what changed there. */
   pageLo: number;
   pageHi: number;
@@ -532,6 +565,11 @@ export class Renderer {
       labels: null,
       labelSignature: "",
       shown: null,
+      calmLo: NaN,
+      calmHi: NaN,
+      right: EMPTY,
+      stamp: 0,
+      below: NOTHING_BELOW,
     });
   }
 
@@ -886,6 +924,10 @@ export class Renderer {
     // A lower surface enters as its own final hash, so this is one step per surface however deep
     // the glass is stacked. Everything enters by where it is from the surface, not on screen: glass
     // scrolling along with the page behind it keeps showing the same pixels, and is left alone.
+    // Coast: a tall blur over a page that scrolls hangs over the edge of what is painted most of the way, and the
+    // row that is repeated there is another with every step. That only shows near that edge, past the screen: what
+    // is in sight stays right, and only what comes into sight is drawn. Upstream drew all of it every time.
+    const cut = [pageLeft + beside < 0, pageTop + past < 0, pageRight + beside > vw, pageBottom + past > vh] as const;
     for (const plan of plans) {
       const screen = plan.surface.screen;
       const still = plan.surface.still ?? false;
@@ -902,6 +944,7 @@ export class Renderer {
       // Where it falls between device px, which moves what the page's texture holds of it.
       hash.exact(steps(screen.x * scale) & (STEPS - 1));
       hash.exact(steps(screen.y * scale) & (STEPS - 1));
+      const { lo: restLo, hi: restHi } = hash;
       // Past the viewport's edges the backdrop repeats its last px, so glass that reads across an
       // edge changes as it moves against it.
       const { reach } = plan;
@@ -916,6 +959,23 @@ export class Renderer {
       hash.finish();
       const pageLo = hash.lo;
       const pageHi = hash.hi;
+      if (isPlainBlur(plan)) {
+        hash.begin();
+        hash.pair(restLo, restHi);
+        if (!cut[0]) hash.exact(reach[0] < page[0] ? steps((page[0] - screen.x) * scale) : NaN);
+        if (!cut[1]) hash.exact(reach[1] < page[1] ? steps((page[1] - screen.y) * scale) : NaN);
+        if (!cut[2]) hash.exact(reach[2] > page[2] ? steps((page[2] - screen.x) * scale) : NaN);
+        if (!cut[3]) hash.exact(reach[3] > page[3] ? steps((page[3] - screen.y) * scale) : NaN);
+        hash.exact(pw / vw);
+        hash.exact(ph / vh);
+        hash.exact(screen.width);
+        hash.exact(screen.height);
+        hash.finish();
+        plan.awayLo = hash.lo;
+        plan.awayHi = hash.hi;
+        const spread = plan.spread ?? 0;
+        plan.away = [cut[0] ? spread : -Infinity, cut[1] ? spread : -Infinity, vw - (cut[2] ? spread : -Infinity), vh - (cut[3] ? spread : -Infinity)];
+      }
       if (this.onPage && plan.sigma > 0) {
         hash.begin();
         hash.exact(stamp);
@@ -948,7 +1008,7 @@ export class Renderer {
       hash.begin();
       hash.pair(pageLo, pageHi);
       hash.exact(stamp);
-      this.hashThrough(plan, plan, plan.paint, still, scale, offsets);
+      this.hashThrough(plan, plan.unders, plan.paint, still, scale, offsets);
       hash.finish();
       plan.backdropLo = hash.lo;
       plan.backdropHi = hash.hi;
@@ -958,6 +1018,32 @@ export class Renderer {
       hash.finish();
       plan.lo = hash.lo;
       plan.hi = hash.hi;
+    }
+    for (const plan of plans) {
+      if (!isPlainBlur(plan)) continue;
+      hash.begin();
+      hash.pair(plan.awayLo, plan.awayHi);
+      const still = plan.surface.still ?? false;
+      hash.flag(still);
+      const { material, shapes } = plan.facts;
+      hashLook(hash, plan.surface, shapes.lo, shapes.hi, material.lo, material.hi);
+      hash.exact(dpr);
+      hash.finish();
+      plan.calmLo = hash.lo;
+      plan.calmHi = hash.hi;
+      plan.stamp = this.list.pageStamp(plan.paint, offsets, still);
+      const below = new Map<number, { lo: number; hi: number; box: Box }>();
+      for (const lower of plan.unders) {
+        if (!intersects(plan.paint, lower.ink)) continue;
+        hash.begin();
+        hash.exact(lower.surface.rank);
+        this.hashThrough(plan, [lower], plan.paint, still, scale, offsets);
+        hash.finish();
+        below.set(lower.surface.id, { lo: hash.lo, hi: hash.hi, box: onPlaceholder(plan, expand(lower.ink, (plan.spread ?? 0) + 1)) });
+      }
+      plan.below = below;
+      const slot = this.slots.get(plan.surface.id);
+      if (slot) slot.right = intersect(slot.right, rightPixels(plan, cut, view));
     }
     const waiting: { readonly plan: Plan; readonly slot: Slot }[] = [];
     const dirty = plans.filter((plan) => {
@@ -1000,7 +1086,7 @@ export class Renderer {
     for (const plan of dirty) {
       const slot = this.slots.get(plan.surface.id);
       if (!slot) continue;
-      const region = this.changedRegion(plan, slot);
+      const region = isPlainBlur(plan) ? this.blurRegion(plan, slot, seen, cut, view, offsets) : this.changedRegion(plan, slot);
       if (isEmpty(region)) {
         slot.signatureLo = plan.lo;
         slot.signatureHi = plan.hi;
@@ -1012,20 +1098,28 @@ export class Renderer {
     const casts = this.castsDue(plans);
     timings.surfaces = drawn.length;
     if (frame.trace) timings.redrawn = drawn.map((plan) => plan.surface.id);
-    // Nothing on screen changed: no GL work, no snapshot of the GL canvas, no placeholder commits.
-    if (!drawn.length && !casts.length) {
-      this.sweep(gpu);
-      return timings;
-    }
     // Surfaces that keep what they show, but whose backdrop is still to be measured: it is about
     // to be painted over, so it is painted where they are now and measured with the rest.
-    const unmeasured = plans.filter((plan) => {
+    let unmeasured = plans.filter((plan) => {
       if (plan.surface.meterBackdrop === false) {
         gpu.meter.cancelWaiting(plan.surface.id);
         return false;
       }
       return !regions.has(plan) && gpu.meter.awaits(plan.surface.id);
     });
+    const again = gpu.meter.lostFor();
+    // Coast: only once it is their turn. Upstream painted for them with every frame until then.
+    if (unmeasured.length && (drawn.length || casts.length || again) && !gpu.meter.ready()) {
+      if (drawn.length || casts.length) for (const plan of unmeasured) gpu.meter.lose(plan.surface.id);
+      unmeasured = [];
+      const wait = gpu.meter.lostFor();
+      if (wait) timings.held = timings.held ? Math.min(timings.held, wait) : wait;
+    }
+    // Nothing on screen changed: no GL work, no snapshot of the GL canvas, no placeholder commits.
+    if (!drawn.length && !casts.length && !(again && unmeasured.length)) {
+      this.sweep(gpu);
+      return timings;
+    }
     // What each level's backdrop must hold this frame, for the surfaces drawn and the lower ones
     // drawn into the backdrops above them. The rest of a backdrop is painted when it is needed.
     const wanted: Region[] = groups.map(() => []);
@@ -1037,8 +1131,9 @@ export class Renderer {
       if (sigma <= 0 || !plan.set.shapes.length) return;
       const id = frostId(level, sigma, plan.gamma);
       const boxes = frostNeed.get(id);
-      if (boxes) boxes.push(plan.read);
-      else frostNeed.set(id, [plan.read]);
+      const read = plan.part?.read ?? plan.read;
+      if (boxes) boxes.push(read);
+      else frostNeed.set(id, [read]);
     };
     const active = this.active;
     active.clear();
@@ -1050,7 +1145,9 @@ export class Renderer {
       for (const plan of groups[index] ?? []) {
         const composed = !isHidden(plan) && reaches(plan.ink, [], above);
         if (!composed && !active.has(plan)) continue;
-        region = withBox(region, plan.paint);
+        // Coast: a plain blur needs only what is behind the part that is drawn, and behind what the glass on it reads.
+        if (isPlainBlur(plan) && !gpu.meter.awaits(plan.surface.id)) plan.part = partOf(plan, regions.get(plan), composed ? above : [], view);
+        region = withBox(region, plan.part?.paint ?? plan.paint);
         const level = levels[index];
         if (!level) continue;
         noteFrost(plan, level, plan.sigma);
@@ -1067,7 +1164,7 @@ export class Renderer {
     gpu.painter.setFrame(offsets, this.scrollVersion, () =>
       this.ownerTable(surfaces, offsets),
     );
-    const spots = this.place(drawn, regions, casts);
+    const spots = drawn.length || casts.length ? this.place(drawn, regions, casts) : new Map<Plan | DueCast, [number, number]>();
     // Used only when the dirty surfaces don't all fit the GL canvas at once (then spots is empty).
     const overflow = new Packer(this.canvas.width, this.canvas.height);
 
@@ -1380,13 +1477,13 @@ export class Renderer {
   }
 
   /**
-   * Coast: what `top` sees inside `box` of the glass under `plan`, and through it. A wide blur shows only what is
+   * Coast: what `top` sees inside `box` of the glass in `unders`, and through it. A wide blur shows only what is
    * near, so glass over its other end is left alone when something changes here. Upstream takes any change under
    * the lower one for a change of all of it.
    */
-  private hashThrough(top: Plan, plan: Plan, box: Box, still: boolean, scale: number, offsets: Float32Array): void {
+  private hashThrough(top: Plan, unders: readonly Plan[], box: Box, still: boolean, scale: number, offsets: Float32Array): void {
     const { screen } = top.surface;
-    for (const lower of plan.unders) {
+    for (const lower of unders) {
       if (!intersects(box, lower.ink)) continue;
       hash.pair(lower.ownLo, lower.ownHi);
       hash.exact(steps((lower.surface.screen.x - screen.x) * scale));
@@ -1399,8 +1496,10 @@ export class Renderer {
       const calm = still || (lower.surface.still ?? false);
       hash.exact(this.list.pageStamp(behind, offsets, calm));
       if (still) continue;
-      hash.pair(lower.pageLo, lower.pageHi);
-      this.hashThrough(top, lower, behind, calm, scale, offsets);
+      // Where a plain blur is clear of the edges, what is repeated past them does not show.
+      if (contains(lower.away, seen)) hash.pair(lower.awayLo, lower.awayHi);
+      else hash.pair(lower.pageLo, lower.pageHi);
+      this.hashThrough(top, lower.unders, behind, calm, scale, offsets);
     }
   }
 
@@ -1493,6 +1592,45 @@ export class Renderer {
     );
     // Splitting a placeholder that changed nearly everywhere saves nothing.
     return boxArea(region) > 0.7 * boxArea(full) ? full : region;
+  }
+
+  /**
+   * Coast: the device px of a plain blur to draw now: what changed of it where it shows or soon may, and what came
+   * into sight. Drawn whole the first time, so there is something wherever the browser scrolls ahead of a frame.
+   */
+  private blurRegion(plan: Plan, slot: Slot, seen: Box, cut: Cut, view: Box, offsets: Float32Array): Box {
+    const right = rightPixels(plan, cut, view);
+    const sight = union(sightPixels(plan, seen, 0), right);
+    const near = sightPixels(plan, seen, AHEAD);
+    const missing = coming(slot.right, sight, near);
+    const { stamp, below, shown: before } = slot;
+    slot.right = right;
+    slot.stamp = plan.stamp;
+    slot.below = plan.below;
+    if (before && slot.calmLo === plan.calmLo && slot.calmHi === plan.calmHi) {
+      let changed: Box | null = EMPTY;
+      if (stamp !== plan.stamp) {
+        changed = this.list.pageDamage(plan.paint, offsets, plan.surface.still ?? false, stamp);
+        if (changed) changed = onPlaceholder(plan, expand(changed, plan.spread ?? 0));
+      }
+      if (changed) {
+        for (const [id, now] of plan.below) {
+          const was = below.get(id);
+          if (was?.lo === now.lo && was.hi === now.hi) continue;
+          changed = union(union(changed, now.box), was?.box ?? EMPTY);
+        }
+        for (const [id, was] of below) if (!plan.below.has(id)) changed = union(changed, was.box);
+        // It no longer shows any one backdrop, so the next change of the blur itself is to all of it.
+        slot.shown = { ...before, insideLo: NaN, insideHi: NaN };
+        return union(toPixels(intersect(changed, near), 1, plan.width, plan.height), missing);
+      }
+    }
+    slot.calmLo = plan.calmLo;
+    slot.calmHi = plan.calmHi;
+    const changed = this.changedRegion(plan, slot);
+    const now = slot.shown;
+    if (!before || !now || before.wholeLo !== now.wholeLo || before.wholeHi !== now.wholeHi) return changed;
+    return union(intersect(changed, near), missing);
   }
 
   /** How far past what glass reads to paint `layer`: not at all while it changes every frame. */
@@ -2291,6 +2429,14 @@ function planSurface(
     pageLo: 0,
     pageHi: 0,
     unders: [],
+    calmLo: NaN,
+    calmHi: NaN,
+    stamp: 0,
+    below: NOTHING_BELOW,
+    awayLo: NaN,
+    awayHi: NaN,
+    away: EMPTY,
+    part: null,
     backdropLo: 0,
     backdropHi: 0,
     stillLo: 0,
@@ -2501,6 +2647,60 @@ function placeholderPixels(plan: Plan, box: Box): Box {
   return toPixels([box[0] / x, box[1] / y, box[2] / x, box[3] / y], 1, plan.width, plan.height);
 }
 
+const NOTHING_BELOW: Below = new Map();
+
+type Cut = readonly [boolean, boolean, boolean, boolean];
+
+/** Coast: whether a placeholder is one blur and nothing else, so that a part of it can be drawn by itself. */
+const isPlainBlur = (plan: Plan): boolean => plan.spread !== undefined && plan.sigma <= 0 && !plan.surface.labelsInGlass;
+
+/** Coast: a box on the screen in the device px of the placeholder, not rounded. */
+function onPlaceholder(plan: Plan, box: Box): Box {
+  const { screen, bleed } = plan.surface;
+  const [kx, ky] = plan.scale;
+  const [x, y] = plan.sampleStep;
+  return [
+    ((box[0] - screen.x) / kx + bleed[3]) / x,
+    ((box[1] - screen.y) / ky + bleed[0]) / y,
+    ((box[2] - screen.x) / kx + bleed[3]) / x,
+    ((box[3] - screen.y) / ky + bleed[0]) / y,
+  ];
+}
+
+/** Coast: the device px of the placeholder in sight, or up to `past` CSS px out of it. */
+function sightPixels(plan: Plan, seen: Box, past: number): Box {
+  return toPixels(onPlaceholder(plan, expand(seen, past)), 1, plan.width, plan.height);
+}
+
+/** Coast: those that read nothing past an edge where the page goes on but its picture does not. */
+function rightPixels(plan: Plan, cut: Cut, view: Box): Box {
+  const spread = plan.spread ?? 0;
+  const inside: Box = [
+    view[0] + (cut[0] ? spread : 0),
+    view[1] + (cut[1] ? spread : 0),
+    view[2] - (cut[2] ? spread : 0),
+    view[3] - (cut[3] ? spread : 0),
+  ];
+  if (isEmpty(inside)) return EMPTY;
+  const [x0, y0, x1, y1] = onPlaceholder(plan, inside);
+  return intersect([Math.ceil(x0), Math.ceil(y0), Math.floor(x1), Math.floor(y1)], [0, 0, plan.width, plan.height]);
+}
+
+/** Coast: what a plain blur needs behind it to draw `region` (device px of its placeholder), and to show in `above`. */
+function partOf(plan: Plan, region: Box | undefined, above: Region, view: Box): { read: Box; paint: Box } {
+  const { surface: { screen, bleed }, scale: [kx, ky], sampleStep: [x, y] } = plan;
+  let shows: Box = region ? [
+    screen.x + (region[0] * x - bleed[3]) * kx,
+    screen.y + (region[1] * y - bleed[0]) * ky,
+    screen.x + (region[2] * x - bleed[3]) * kx,
+    screen.y + (region[3] * y - bleed[0]) * ky,
+  ] : EMPTY;
+  // A backdrop is made with some room around it.
+  for (const box of above) shows = union(shows, intersect(expand(box, MARGIN), plan.ink));
+  const read = intersect(expand(shows, 3), plan.read);
+  return { read, paint: intersect(expand(read, plan.facts.material.frostReach), view) };
+}
+
 /** The placeholder shows nothing known: its next draw is whole. */
 function forget(slot: Slot): void {
   slot.signatureLo = NaN;
@@ -2508,6 +2708,10 @@ function forget(slot: Slot): void {
   slot.stillLo = NaN;
   slot.stillHi = NaN;
   slot.shown = null;
+  slot.calmLo = NaN;
+  slot.calmHi = NaN;
+  slot.right = EMPTY;
+  slot.below = NOTHING_BELOW;
   if (slot.cast) slot.cast.lo = slot.cast.hi = NaN;
 }
 
@@ -2860,7 +3064,8 @@ function steps(pixels: number): number {
 const bandsOf = new WeakMap<Material, ReturnType<typeof progressiveBands>>();
 
 function progressiveNeeds(plan: Plan): (readonly [number, Box])[] {
-  const { surface, set, read } = plan;
+  const { surface, set } = plan;
+  const read = plan.part?.read ?? plan.read;
   const { material } = surface;
   const maximum = material.progressiveBlur ?? 0;
   if (maximum <= 0) return [];

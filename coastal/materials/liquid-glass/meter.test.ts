@@ -16,7 +16,7 @@ const card = {
 beforeEach(() => {
 	fences = []; read = 0;
 	meter = Object.assign(Object.create(BackdropMeter.prototype), {
-		gl: card, waiting: new Map(), idle: [], bytes: new Uint8Array(256), scout: null, ids: [],
+		gl: card, waiting: new Map(), lost: new Set(), idle: [], bytes: new Uint8Array(256), scout: null, ids: [],
 		pending: [{ buffer: {}, sync: { reached: true }, ids: [7], at: performance.now() }]
 	});
 });

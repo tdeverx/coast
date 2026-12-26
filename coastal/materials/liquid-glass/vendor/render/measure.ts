@@ -82,6 +82,8 @@ export class BackdropMeter {
   private readonly bytes = new Uint8Array(WIDTH * 4);
   /** Measurements asked for too soon after the last readback, by surface. */
   private readonly waiting = new Map<number, Waiting>();
+  /** Coast: of those, whose backdrop was painted over before it was their turn. A frame paints it again (see `ready`). */
+  private readonly lost = new Set<number>();
   /** Whether this frame's measurements are being gathered for a readback. */
   private gathering = false;
   private readAt = -Infinity;
@@ -142,11 +144,29 @@ export class BackdropMeter {
   nextPollMs(pollMs: number): number {
     if (this.pending.length > 0) return pollMs;
     if (this.waiting.size > 0 && !this.program) return pollMs;
-    if (this.waiting.size > 0 && this.idle.length > 0) {
+    if (this.waiting.size > this.lost.size && this.idle.length > 0) {
       const remaining = READBACK_GAP_MS - (performance.now() - this.readAt);
       return Math.max(pollMs, Math.ceil(remaining));
     }
     return -1;
+  }
+
+  /**
+   * Coast: whether what waits would be measured now. Until then a backdrop that is painted over need not be painted for
+   * it: upstream did that with every frame, and so painted most of the page anew while badges came into sight.
+   */
+  ready(): boolean {
+    return performance.now() - this.readAt >= READBACK_GAP_MS && this.idle.length > 0 && this.linked();
+  }
+
+  /** Coast: the backdrop surface `id` waits to be measured on is painted over. */
+  lose(id: number): void {
+    this.lost.add(id);
+  }
+
+  /** Coast: whether there is one that only a frame can bring its backdrop back for, and in how many ms that is worth it. */
+  lostFor(): number {
+    return this.lost.size ? Math.max(8, READBACK_GAP_MS - (performance.now() - this.readAt)) : 0;
   }
 
   /**
@@ -160,6 +180,7 @@ export class BackdropMeter {
     viewport: { width: number; height: number },
   ): void {
     if (box[2] - box[0] < 1 || box[3] - box[1] < 1) return;
+    this.lost.delete(id);
     if (!this.gathering) {
       if (
         performance.now() - this.readAt < READBACK_GAP_MS ||
@@ -183,6 +204,7 @@ export class BackdropMeter {
 
   /** Drop a queued measurement when the surface no longer uses the meter. */
   cancelWaiting(id: number): void {
+    this.lost.delete(id);
     this.waiting.delete(id);
   }
 
@@ -198,6 +220,7 @@ export class BackdropMeter {
   forget(): number[] {
     const dropped = [...this.waiting.keys()];
     this.waiting.clear();
+    this.lost.clear();
     this.queued.length = 0;
     this.ids = [];
     this.gathering = false;
@@ -316,12 +339,12 @@ export class BackdropMeter {
     if (gl.isContextLost()) return [];
     // Measurements that came too soon are made now, on the backdrops of the last frame drawn.
     if (
-      this.waiting.size > 0 &&
+      this.waiting.size > this.lost.size &&
       this.idle.length > 0 &&
       performance.now() - this.readAt >= READBACK_GAP_MS
     ) {
-      const waiting = [...this.waiting];
-      this.waiting.clear();
+      const waiting = [...this.waiting].filter(([id]) => !this.lost.has(id));
+      for (const [id] of waiting) this.waiting.delete(id);
       for (const [id, { backdrop, box, viewport }] of waiting)
         this.measure(id, backdrop, box, viewport);
       this.flush();
