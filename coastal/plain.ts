@@ -3,4 +3,5 @@ export { corners, moved, placed, type CardBadge, type Corner, type Corners } fro
 export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './layout/flow';
 export { extras, plain, tinting } from './tokens/materials';
 export { tints } from './tokens/tints';
+export { faces, wording } from './tokens/words';
 export { lasts } from './tokens/hands';

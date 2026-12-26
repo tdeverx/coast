@@ -17,7 +17,7 @@
   import { screen } from '../tokens/screen';
   import type { Beside } from './beside';
   import { paint, type Pattern } from './pattern';
-  let { id, title, open, onbeside, onclose, art, pattern, full = false, fill = false, wide = false, width, options, words, foot, docs, reading = $bindable(false), children }: {
+  let { id, title, open, onbeside, onclose, art, pattern, full = false, fill = false, low = false, wide = false, width, options, words, foot, docs, reading = $bindable(false), children }: {
     /** Which thing it is. */
     id: string;
     /** Names its options in the side. */
@@ -36,6 +36,8 @@
     full?: boolean;
     /** The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. */
     fill?: boolean;
+    /** It stands along the foot instead of in the middle, like subtitles. */
+    low?: boolean;
     /** The thing is a line, and gets the width of one. */
     wide?: boolean;
     /** This many px wide instead, or as wide as there is room. */
@@ -78,13 +80,13 @@
   <Swap id={art} what={art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small)}</div>{/snippet}
-{#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle">{@render thing(true)}</div>{/if}</div>{/snippet}
+{#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle" class:low>{@render thing(true)}</div>{/if}</div>{/snippet}
 
 {#snippet stage()}
 <section class:full aria-label={title} {@attach share('--beside', () => open && !narrow)}>
   <div class="behind">{@render behind()}{#if !full}<Shade edge="bottom" solid />{/if}</div>
   {#if fill}<div class="fill">{#if !away}{@render children(false)}{/if}</div>
-  {:else}<div class="on"><div class="middle">{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}{#if foot}<div class="foot">{@render foot()}</div>{/if}</div>{/if}
+  {:else}<div class="on"><div class="middle" class:low>{#if !away}{@render thing(false)}{/if}</div>{#if words}<div class="words">{@render words()}</div>{/if}{#if foot}<div class="foot">{@render foot()}</div>{/if}</div>{/if}
 </section>
 {/snippet}
 {#snippet written()}<article aria-label={title} {@attach share('--beside', () => open && !narrow)}>{#if docs && !away}<Title name={title} />{@render docs()}{/if}</article>{/snippet}
@@ -103,6 +105,7 @@
   /* In the middle of the screen from top to foot too, when nothing stands along the foot. */
   .full .on:not(:has(.words, .foot)) { padding-bottom: var(--reach-blur); }
   .middle { display: grid; grid-template-columns: minmax(0, 1fr); align-items: safe center; justify-items: center; }
+  .low { align-items: end; }
   .thing { --asked: 0px; position: relative; max-width: 100%; }
   .wide { width: min(100%, var(--size-panel)); }
   .asked { width: min(100%, var(--asked)); }
