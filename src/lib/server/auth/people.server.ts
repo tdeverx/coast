@@ -275,12 +275,25 @@ export async function dropException(actor: SessionUser | null, userId: string, r
   const admin = await requireArea(actor, 'people');
   const db = getSql(), { target, group, exceptions } = await member(db, userId);
   if (!exceptions.some(({ right }) => right === rightId)) return { ok: true, missed: [] };
-  const next = wanted(target, group, exceptions, [rightId]);
+  // Written back first. An exception whose access could not be taken back stays, so that its end still comes.
+  const missed = await applyAll(admin, [{ target, next: wanted(target, group, exceptions, [rightId]) }]);
+  if (missed.length) throw new AppError(409, missed[0].message);
   await db.begin(async (tx) => {
     await tx`delete from access_exceptions where user_id = ${target.id} and "right" = ${rightId}`;
     await audit(tx as unknown as Sql, 'account.exception-lifted', admin.id, target.id, { right: rightId });
   });
-  return { ok: true, missed: await applyAll(admin, [{ target, next }]) };
+  return { ok: true, missed };
+}
+/** Before a member becomes an admin: what was theirs alone is written back, so that nothing meant to end stays for good once they are a
+ * member again. Their group's own say stays as it is. */
+export async function liftExceptions(actor: SessionUser | null, userId: string) {
+  const db = getSql(), [target] = await targets(db, { ids: [v.parse(uuid, userId)] });
+  if (!target || target.role !== 'user') return;
+  const exceptions = await exceptionsOf(db, [target.id]);
+  if (!exceptions.length) return;
+  const admin = await requireArea(actor, 'people'), [group] = target.groupId ? await groupRows(db, target.groupId) : [];
+  const missed = await applyAll(admin, [{ target, next: wanted(target, group, exceptions, exceptions.map(({ right }) => right)) }]);
+  if (missed.length) throw new AppError(409, missed[0].message);
 }
 
 /** Ends what has run out, on the owner's behalf. One that cannot be written back yet stays, and is tried again. */

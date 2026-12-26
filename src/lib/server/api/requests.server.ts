@@ -6,6 +6,8 @@ import { uuid, type ApiContext } from './context.server';
 import {requestFeedSchema,requestFeedCard} from '#lib/library-feed.js';
 import {requestList} from '#lib/server/queries/requests.js';
 import {requireFeature} from '#lib/server/features.js';
+import {levelOf} from '#lib/auth/admin-areas.js';
+import {getConfig} from '#lib/server/config.js';
 import {PAGE_SIZE} from '#lib/server/queries/pagination.js';
 import {ROW_BATCH_SIZE} from '#lib/page-window.js';
 
@@ -16,7 +18,8 @@ export async function handleRequests(context: ApiContext): Promise<Response | un
       if(path.length===1&&method==='GET'){
         await requireFeature(uid,'requests');await requireFeature(uid,'screen');
         const options=v.parse(requestFeedSchema,{state:url.searchParams.get('state')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'});
-        const admin=context.user.role==='admin';
+        // Everyone's requests are for admins who get into Requests. Another admin sees their own, as a member does.
+        const admin=levelOf(context.user,(await getConfig()).adminAreas,'requests')!=='hidden';
         const data=await requestList(uid,options.page,undefined,{...options,pageSize:options.preview?ROW_BATCH_SIZE:PAGE_SIZE,allUsers:admin,summarizeStates:true},context.request.signal);
         context.request.signal.throwIfAborted();
         result={page:data.page,pages:data.pages,total:data.total,availableStates:data.availableStates,items:data.requests.flatMap(request=>request.item?[requestFeedCard(request.item,request,admin?request.requester:undefined)]:[])};
