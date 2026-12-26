@@ -23,7 +23,7 @@
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
+  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -58,6 +58,8 @@
     picked?: boolean;
     /** Another one beside it is pointed at. Cards in a `Section` know that by themselves. */
     aside?: boolean;
+    /** Two in a row with the same word here are the same title: pointed at one, the other does not step back either. */
+    same?: string;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
     href?: string;
@@ -85,9 +87,9 @@
   const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
   const used = $derived(as !== undefined || live && (over || at || kept));
   const down = $derived(as === 'held' || answer.steps > 2);
-  const id = $props.id(), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
+  const own = $props.id(), id = $derived(same ?? own), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
   $effect(() => { const is = over || at || kept; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
-  $effect(() => () => row?.point(id, false));
+  $effect(() => () => row?.point(untrack(() => id), false));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const past = pointed(node, (is) => { over = is; });
