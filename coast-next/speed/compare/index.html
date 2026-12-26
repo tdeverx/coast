@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Glass speed test</title>
+<meta name="claude:search" content="A speed test for the glass on Coast's For You page. It opens the page as it was and as it is now, measures each by itself for about 25 seconds, and puts the two results side by side. Dark, plain, with one button per version.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#fff;font:16px/1.5 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:48px 20px}
+h1{font-size:36px;line-height:1.05;margin:0 0 12px}p{margin:0 0 20px;opacity:.8}
+nav{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 32px}
+a{flex:1 1 220px;padding:16px 20px;border-radius:24px;background:#1d1d1f;color:#fff;text-decoration:none;font-weight:600}
+a:hover,a:focus-visible{background:#2c2c2f}
+table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:10px 0;border-top:1px solid #333}th:first-child{text-align:left;font-weight:400}thead th{border:0;font-weight:600}
+button{margin-top:24px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:#000;font:600 16px system-ui}
+</style></head><body><main>
+<h1>Glass speed test</h1>
+<p>Open each one in Zen and leave the mouse alone for about 25 seconds. The trailer has to be playing. Come back here when it says it is done.</p>
+<nav><a href="before/index.html">1. As it was</a><a href="after/index.html">2. As it is now</a></nav>
+<table><thead><tr><th></th><th>As it was</th><th>Now</th></tr></thead><tbody id="rows"></tbody></table>
+<button id="copy" type="button">Copy the results</button>
+<script>
+{
+  const read = (which) => { try { return JSON.parse(localStorage.getItem('coast-glass-' + which)); } catch { return null; } };
+  const old = read('old'), now = read('new');
+  const lines = [['Pictures of the glass a second, still', 'still', 'glass', ''], ['Page busy, still', 'still', 'busy', '%'], ['Page time for each picture, still', 'still', 'each', ' ms'], ['Longest pause, still', 'still', 'longest', ' ms'],
+    ['Pictures of the glass a second, scrolling', 'scroll', 'glass', ''], ['Page busy, scrolling', 'scroll', 'busy', '%'], ['Page time for each picture, scrolling', 'scroll', 'each', ' ms'], ['Longest pause, scrolling', 'scroll', 'longest', ' ms'], ['Frames a second, scrolling', 'scroll', 'fps', '']];
+  const value = (result, [, part, name, unit]) => result ? result[part][name] + unit : 'not yet';
+  for (const line of lines) { const row = document.getElementById('rows').insertRow(); const head = document.createElement('th'); head.textContent = line[0]; row.append(head); for (const result of [old, now]) row.insertCell().textContent = value(result, line); }
+  document.getElementById('copy').onclick = async ({ currentTarget }) => {
+    const text = lines.map((line) => `${line[0]}: ${value(old, line)} before, ${value(now, line)} now`).join('\n') + `\n${(now ?? old)?.size?.join(' x ') ?? ''} ${(now ?? old)?.browser ?? ''}`;
+    try { await navigator.clipboard.writeText(text); currentTarget.textContent = 'Copied'; } catch { currentTarget.textContent = 'Could not copy, a screenshot is fine'; }
+  };
+}
+</script></main></body></html>
