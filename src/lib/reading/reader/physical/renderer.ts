@@ -322,8 +322,10 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   light.position.set(-3.5, 5, 7);
   light.castShadow = true;
   light.shadow.mapSize.set(1024, 1024);
-  light.shadow.camera.left = light.shadow.camera.bottom = -5;
-  light.shadow.camera.right = light.shadow.camera.top = 5;
+  // Pages as wide as a phone on its side reach further than those of a comic.
+  const reach = Math.max(5, width + 1);
+  light.shadow.camera.left = light.shadow.camera.bottom = -reach;
+  light.shadow.camera.right = light.shadow.camera.top = reach;
   light.shadow.camera.near = .5;
   light.shadow.camera.far = 22;
   light.shadow.bias = -.00008;
@@ -706,7 +708,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     index = back ? finalSpreadIndex(count) : 1;
     warmNeighbors();
   }
-  async function open(page?: number, { reading = isReading(), grab }: {
+  async function open(page?: number, { reading = options.close || isReading(), grab }: {
     reading?: boolean;
     grab?: PageGrab;
   } = {}): Promise<void> {
@@ -846,7 +848,9 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       edges.needsUpdate = true;
       ivory.color.set(next.edge);
     }
-    textures.clear(); textureSizes.clear(); textureLoads.clear();
+    textures.clear();
+    textureSizes.clear();
+    textureLoads.clear();
     for (const [face, map, canvas] of [[0, cover, coverCanvas], [count - 1, last, lastCanvas]] as const) {
       textures.set(face, map);
       textureSizes.set(face, pageTextureBytes(canvas.width, canvas.height));

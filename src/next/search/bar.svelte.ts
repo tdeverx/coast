@@ -8,6 +8,7 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { places } from '../places';
+import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
 import { all, server, yours, type Found } from '../settings/list';
 import type { Sets } from '../settings/sets';
@@ -295,7 +296,8 @@ export class Bar {
     return [
       { id: `open-${title.id}`, name: 'Open page', note: noteOf(title), icon: iconOf[title.medium], kind: 'action', fit: 'banner', title, to: title.href },
       ...(keeps ? [{ id: `later-${title.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => void this.keep(title) } satisfies Item] : []),
-      this.look(title, keeps ? 'half' : 'line'),
+      ...(title.reads ? [{ id: `read-${title.id}`, name: 'Read', icon: 'book', kind: 'action', fit: 'half', run: () => plays.read({ workId: title.reads }) } satisfies Item] : []),
+      this.look(title, keeps || title.reads ? 'half' : 'line'),
     ];
   };
   asTitle = (title: Title): Item => (title.kind === 'collection'

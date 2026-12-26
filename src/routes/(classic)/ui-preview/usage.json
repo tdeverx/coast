@@ -53,7 +53,7 @@
     "src/lib/providers/trakt/AccessFields.svelte": 4,
     "src/lib/reading/Details.svelte": 1,
     "src/lib/reading/GroupDetails.svelte": 1,
-    "src/lib/reading/Reader.svelte": 2,
+    "src/lib/reading/Reader.svelte": 1,
     "src/lib/reading/ReadingLaunch.svelte": 3,
     "src/lib/recommendations/DynamicFeed.svelte": 2,
     "src/lib/settings/AdminDemand.svelte": 1,
@@ -90,7 +90,7 @@
     "src/lib/ui/components/Avatar.svelte": 8,
     "src/lib/ui/components/AvatarPicker.svelte": 2,
     "src/lib/ui/components/Brand.svelte": 5,
-    "src/lib/ui/components/Button.svelte": 663,
+    "src/lib/ui/components/Button.svelte": 661,
     "src/lib/ui/components/CardBackground.svelte": 2,
     "src/lib/ui/components/CardExpansion.svelte": 2,
     "src/lib/ui/components/CheckInActions.svelte": 2,
@@ -230,6 +230,10 @@
     "src/next/player/Sets.svelte": 3,
     "src/next/player/Whole.svelte": 2,
     "src/next/progress/Progress.svelte": 1,
+    "src/next/reading/Book.svelte": 1,
+    "src/next/reading/Contents.svelte": 1,
+    "src/next/reading/Find.svelte": 1,
+    "src/next/reading/Look.svelte": 1,
     "src/next/search/Links.svelte": 1,
     "src/next/search/SearchBar.svelte": 1,
     "src/next/settings/backstage/Backstage.svelte": 1,
@@ -285,8 +289,7 @@
     "src/routes/(next)/next/[...rest]/+page.svelte": 1,
     "src/routes/(next)/next/backstage/[...path]/+page.svelte": 1,
     "src/routes/(next)/next/for-you/+page.svelte": 1,
-    "src/routes/(next)/next/media/[id]/+page.svelte": 1,
-    "src/routes/(next)/next/ReaderOver.svelte": 1
+    "src/routes/(next)/next/media/[id]/+page.svelte": 1
   },
   "nativeExamples": 15,
   "menus": {
@@ -322,7 +325,6 @@
     "--avatar-overflow": 3,
     "--avatar-size": 5,
     "--below": 2,
-    "--black": 1,
     "--bright": 2,
     "--canvas": 47,
     "--cap": 6,
@@ -649,7 +651,7 @@
     "--text-hero-mobile": 4,
     "--text-md": 44,
     "--text-playback-countdown": 1,
-    "--text-sm": 89,
+    "--text-sm": 88,
     "--text-xl": 22,
     "--tile-gap": 6,
     "--tile-pad": 5,
@@ -676,7 +678,7 @@
     "--weight-regular": 13,
     "--weight-semibold": 67,
     "--weight-strong": 4,
-    "--white": 59
+    "--white": 58
   },
   "materials": {
     "clear": 42,

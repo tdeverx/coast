@@ -21,3 +21,12 @@ export async function componentScript(path: string) {
     .replace(/^\s*import[\s\S]*?from ['"][^'"]+['"];?/gm, '');
 }
 export const resourceUrl = moduleUrl(compileRunes(await Bun.file(new URL('../../src/lib/ui/resource.svelte.ts', import.meta.url)).text()));
+/** What holds the open book, as a function in the script it is put into. It takes what is imported there from the names around it. */
+export async function holdScript() {
+  return (await Bun.file(new URL('../../src/lib/reading/hold.svelte.ts', import.meta.url)).text())
+    .replace(/^\s*import[\s\S]*?from ['"][^'"]+['"];?/gm, '')
+    .replace('export type Holding', 'type Holding')
+    .replace('export function holdReading', 'function holdReading')
+    .replace("import('./reader/engine')", 'Promise.resolve({createReader})')
+    .replace(' return {\n  turn,', ' return {\n  get external(){return external;},\n  turn,');
+}

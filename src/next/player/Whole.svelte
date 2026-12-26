@@ -1,16 +1,22 @@
 <!--
-  What is playing on the whole screen, and the pill that holds its controls. `stage` goes in the stage layer while `playback.there`,
+  What is playing on the whole screen, and the pill that holds its controls, which are those of a book while someone reads. `stage` goes in the stage layer while `playback.there`,
   `pill` in the player layer. The chat of the party you are in lives in the same pill, also while nothing has the whole screen.
 -->
 <script lang="ts">
   import { Cell, Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
   import type { Playback } from './playback.svelte';
+  import Contents from '../reading/Contents.svelte';
+  import Find from '../reading/Find.svelte';
+  import Look from '../reading/Look.svelte';
+  import type { Reading } from '../reading/reading.svelte';
   import Among from './Among.svelte';
   import Sets from './Sets.svelte';
   import type { Talk } from './talk.svelte';
-  let { playback, talk, you, part, covered = false, under = 0, aside = false, at = 'middle', shown = true }: {
+  let { playback, reading, talk, you, part, covered = false, under = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
+    /** What someone reads. It has the pill while it is there. */
+    reading?: Reading;
     /** What is said in the party, and you beside what you say. */
     talk: Talk; you?: Who;
     part: 'stage' | 'pill';
@@ -32,13 +38,21 @@
   // Each has its own button and its own menu. A phone has no room for three, so there one menu leads to them.
   const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: 'Subtitles, sound and quality', menu: sets }]
     : [{ id: 'subtitles', icon: 'subtitles' as const, label: 'Subtitles', menu: subtitles }, ...(tracks ? [{ id: 'sound', icon: 'headphones' as const, label: 'Sound', menu: sound }] : []), ...(sharp ? [{ id: 'quality', icon: 'hd' as const, label: 'Quality', menu: sharpness }] : [])]);
-  const held = $derived.by((): Held | undefined => {
+  const read = $derived.by((): Held | undefined => {
+    if (!reading?.there || !reading.playing) return;
+    const parts = reading.chapters.length > 0, { host } = reading;
+    return { hands: reading.hands, playing: reading.playing, host, onplay: () => {}, onstop: reading.stop, onseek: reading.toPage, onback: parts ? () => reading.skip(-1) : undefined, onskip: parts ? () => reading.skip(1) : undefined,
+      // Whoever reads along does not go anywhere, but how their own page is set is theirs.
+      pages: reading.playing.loading ? [] : [...(host ? [] : [{ id: 'contents', icon: 'list' as const, label: parts ? 'Contents' : 'Pages', content: contents }]), ...(reading.text ? [...(host ? [] : [{ id: 'find', icon: 'search' as const, label: 'Search', content: finds }]), { id: 'look', icon: 'uppercase' as const, label: 'Text', content: looks }] : [])] };
+  });
+  const film = $derived.by((): Held | undefined => {
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, onskip: song || playback.next ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
       pages: song ? [] : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
+  const held = $derived(read ?? film);
 </script>
 
 {#snippet subtitles()}<Sets {playback} of="subtitles" />{/snippet}
@@ -49,6 +63,9 @@
   {#if tracks}<Cell icon="headphones" label="Sound" menu={sound} />{/if}
   {#if sharp}<Cell icon="hd" label="Quality" menu={sharpness} />{/if}
 {/snippet}
+{#snippet contents()}{#if reading}<Contents {reading} />{/if}{/snippet}
+{#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
+{#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}
 {#snippet list()}<Among {playback} />{/snippet}
 
 {#if part === 'stage'}
@@ -60,6 +77,6 @@
   {/if}
 {:else}
   <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->
-  <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} keys={playback.whole && !covered}
-    shown={shown && (playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party)} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
+  <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} keys={(playback.whole || !!reading?.open) && !covered}
+    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party)} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
 {/if}

@@ -40,7 +40,7 @@
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
   let beside = $state(false), near = $state(false);
-  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), jumps = $derived(!host && (song || finger.current || near));
+  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!book || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || near));
   // From one to the next the keyboard is nowhere for a moment, and they have to outlast that, or it would go to something that is just leaving.
   $effect(() => { if (hands.keys) return void (near = true); const to = wanted, timer = setTimeout(() => { near = to; }, to ? waits.opens : waits.leaves); return () => clearTimeout(timer); });
   // The button for the sound is pressed: glass with its line has grown out of the middle of it, over it and the buttons beside it. It goes back in when the pointer leaves, and by a press anywhere else or Escape.

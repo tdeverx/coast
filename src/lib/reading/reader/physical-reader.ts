@@ -1,6 +1,6 @@
 import type { ReadingLocation } from '../model';
 import { sameReadingLocation } from '../model';
-import type { ReaderEngine, ReaderOptions } from './engine';
+import type { ReaderEngine, ReaderOptions, ReaderPages } from './engine';
 import { readerLoad } from './load';
 import { physicalPages } from './physical-pages';
 import { createRenderer } from './physical/renderer';
@@ -10,6 +10,9 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
   const owner = new AbortController();
   const signal = AbortSignal.any([options.signal, owner.signal]);
   const pages = await physicalPages({ ...options, signal });
+  const { text } = pages, { room } = options;
+  /** One page at a time of a book that has them side by side. */
+  const single = Boolean(options.single && !text);
   options.progress?.({ phase: 'prepare' });
   let renderer: Awaited<ReturnType<typeof createRenderer>> | undefined;
   let state: PhysicalState | undefined;
@@ -20,6 +23,10 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
   let external = 0;
   let navigation = Promise.resolve();
   let lastLocation = options.location;
+  /** Which page is on, and where the book lay when someone was brought there. Until they turn a page, that is where they are. */
+  let page = 1;
+  let kept = '';
+  let marked: number[] = [];
   let closed = false;
   let leaving: Promise<void> | undefined;
   const cache = new Map<number, Promise<HTMLCanvasElement>>();
@@ -46,19 +53,29 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
       return Promise.resolve();
     return new Promise((resolve, reject) => waiters.add({ resolve, reject }));
   }
+  const spot = () => state ? `${state.opened}:${state.index}:${state.focusedPage}:${state.backCover}` : '';
+  const face = (at: PhysicalState) => at.opened ? at.index + (at.focusedPage === 1 ? 1 : 0) : at.backCover ? pages.count - 1 : 0;
+  function say() {
+    if (state) options.now?.({ page, opened: state.opened, busy: state.busy || !ready });
+  }
   function changed(next: PhysicalState) {
     const previous = state;
     state = next;
     settle();
+    if (ready && !muted && spot() !== kept && (next.opened || !text)) {
+      // The one that is on is the first of the two that lie open.
+      page = pages.number(face(next));
+    }
+    say();
+    if ((text || room) && spot() === kept)
+      return;
     if (!ready || next.busy || muted || external || options.controlled?.() === false)
       return;
     // The entrance shows a closed cover without replacing a saved interior bookmark.
     if (!next.opened && !next.readingCover && !previous?.opened && previous?.backCover === next.backCover)
       return;
-    const face = next.opened
-      ? next.index + (next.focusedPage === 1 ? 1 : 0)
-      : next.backCover ? pages.count - 1 : 0;
-    const location = pages.location(face);
+    kept = '';
+    const location = pages.location(face(next));
     if (!location || sameReadingLocation(lastLocation, location))
       return;
     lastLocation = location;
@@ -93,12 +110,33 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
       modelKind: options.kind === 'book' ? 'book' : 'comic',
       title: options.host.getAttribute('aria-label') ?? undefined,
       entrance: true,
+      room,
+      single: Boolean(options.single && text),
+      close: single,
+      ...(text && { tone: text.tone, thickness: 3.4 }), // by hand: as thick as a novel
+      onTap: tap => {
+        if (options.controlled?.() !== false && text) {
+          const to = text.link(tap.page, tap.u, tap.v);
+          if (to) {
+            void follow(to);
+            return true;
+          }
+        }
+        if (!single || !state?.focused)
+          return false;
+        // by hand: the first third of the page goes back, as in every other reader on a phone
+        void turn(tap.x < .33 ? -1 : 1);
+        return true;
+      },
       controlled: options.controlled,
       onDismiss: () => {
         if (!signal.aborted)
           options.dismiss?.();
       },
       getPage(index) {
+        // These are drawn in no time, and another way another time.
+        if (text)
+          return pages.page(index, signal);
         let page = cache.get(index);
         if (page)
           cache.delete(index);
@@ -126,19 +164,41 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
     await readerLoad(pending, signal);
     signal.throwIfAborted();
     options.progress?.({ phase: 'render' });
-    renderer!.setLight(.5);
-    await renderer!.enter(pages.pageFor(options.location));
+    if (room) {
+      renderer!.setRoom(room);
+      // by hand: it lies a little less steep than without anything over it
+      renderer!.setTilt(3);
+      renderer!.setClosedTilt(8);
+    }
+    if (text)
+      renderer!.setCurl(1.1);
+    else
+      renderer!.setLight(.5);
+    await Promise.all([renderer!.enter(text ? 2 : pages.pageFor(options.location), options.from), text?.ready]);
     await idle();
+    const start = pages.pageFor(options.location);
+    if (text)
+      await renderer!.relay(pages.count, start, text.tone);
+    signal.throwIfAborted();
+    page = pages.number(start - 1);
+    // A book with something round it opens by itself where someone was. One that starts with its cover shows that first.
+    if (room && (text || start > 1))
+      await renderer!.open(start, { reading: Boolean(options.single) });
+    await idle();
+    kept = spot();
     ready = true;
+    say();
     // A following viewer must display the room's location, rather than wait for
     // a cover gesture they cannot make. Local entry remains closed and focused.
-    if (options.controlled?.() === false && options.location)
+    if (!room && options.controlled?.() === false && options.location)
       await go(options.location);
     return {
       previous: () => turn(-1),
       next: () => turn(1),
       canTurn: direction => !leaving && !external && !fault && options.controlled?.() !== false && (!state?.busy || !!state.canCascade && state.cascadeDirection === (direction === 'next' ? 1 : -1)),
-      leave() {
+      setRoom: next => renderer!.setRoom(next),
+      pages: count(),
+      leave(to) {
         if (!leaving) {
           muted++;
           revision++;
@@ -149,7 +209,7 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
             await navigation.catch(() => { });
             await idle();
             signal.throwIfAborted();
-            await renderer!.leave();
+            await renderer!.leave(to);
           })().finally(() => { muted--; });
         }
         return leaving;
@@ -185,8 +245,7 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
         return;
       muted++;
       try {
-        await renderer!.showPage(pages.pageFor(location));
-        await idle();
+        await show(pages.pageFor(location));
         if (at === revision)
           lastLocation = location;
       }
@@ -199,4 +258,126 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
       external--;
     });
   }
+  /** With something round it, the leaves between are seen going by. */
+  async function show(to: number) {
+    if (room && to > 1 && to < pages.count)
+      await renderer!.flipTo(to);
+    else
+      await renderer!.showPage(to);
+    await idle();
+    page = pages.number(to - 1);
+    kept = spot();
+    say();
+  }
+  /** What someone chose here counts as a page they turned to. */
+  async function follow(location: ReadingLocation) {
+    if (options.controlled?.() === false)
+      return;
+    const number = pages.number(pages.pageFor(location) - 1);
+    page = number;
+    say();
+    await go(location);
+    if (sameReadingLocation(lastLocation, location) && !signal.aborted)
+      options.changed(location);
+  }
+  /** Redraws faces where they are in sight, and forgets the others. */
+  async function redraw(faces: number[]) {
+    for (const one of faces)
+      renderer!.forget(one);
+    if (state && faces.some(one => one >= state!.index && one <= state!.index + 1))
+      await relay();
+  }
+  async function relay() {
+    muted++;
+    try {
+      const at = pages.pageFor(lastLocation);
+      await renderer!.relay(pages.count, at, text!.tone);
+      await idle();
+      page = pages.number(at - 1);
+      kept = spot();
+    }
+    finally {
+      muted--;
+    }
+    say();
+  }
+  /** One after the other, with whatever else moves the book. */
+  function queue(work: () => Promise<void>): Promise<void> {
+    const pending = navigation.catch(() => {
+    }).then(async () => {
+      if (signal.aborted || leaving)
+        return;
+      await idle();
+      await work();
+    });
+    navigation = pending;
+    return pending;
+  }
+  function count(): ReaderPages {
+    let wanted: Parameters<NonNullable<typeof text>['set']>[0] | undefined;
+    let small = Promise.resolve();
+    return {
+      get total() {
+        return pages.total;
+      },
+      get chapters() {
+        return pages.chapters;
+      },
+      go(number) {
+        const location = pages.location(pages.face(number));
+        if (location)
+          void follow(location).catch(failed);
+      },
+      async still(number, wide, stop) {
+        if (pages.still)
+          return pages.still(number, wide);
+        // Pages out of a file are taken one at a time, and only the ones still wanted.
+        const mine = small.then(async () => {
+          stop.throwIfAborted();
+          return less(await pages.page(pages.face(number), AbortSignal.any([signal, stop])), wide);
+        });
+        small = mine.then(() => {
+        }, () => {
+        });
+        return mine;
+      },
+      cover: async wide => less(await pages.page(0, signal), wide),
+      text: text && {
+        find: text.find,
+        show(found) {
+          const old = marked;
+          marked = found ? text.mark(found).slice(-1) : (text.mark(), []);
+          if (!found) {
+            void queue(() => redraw(old)).catch(failed);
+            return;
+          }
+          const now = marked, location = text.at(found);
+          void queue(async () => {
+            for (const one of [...old, ...now])
+              renderer!.forget(one);
+            const inSight = state?.opened && now.some(one => one >= state!.index && one <= state!.index + 1);
+            lastLocation = inSight ? location : lastLocation;
+            if (inSight)
+              await relay();
+          }).then(() => follow(location)).catch(failed);
+        },
+        async set(look) {
+          wanted = look;
+          await queue(async () => {
+            if (wanted !== look)
+              return;
+            await text.set(look);
+            await relay();
+          });
+        },
+      },
+    };
+  }
+}
+function less(from: HTMLCanvasElement, wide: number) {
+  const canvas = document.createElement('canvas');
+  canvas.width = wide;
+  canvas.height = Math.round(wide * from.height / from.width);
+  canvas.getContext('2d')!.drawImage(from, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }
