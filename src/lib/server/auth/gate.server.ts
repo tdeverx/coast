@@ -6,9 +6,9 @@ import type { FeatureConfig } from '#lib/server/features.js';
  * the account may use. A page asks it for every picture and every read at once, so reads share one answer for a moment.
  *
  * It is only ever read for a request that changes nothing. Anything that changes something reads afresh, and forgets
- * every answer before and after it runs, so a sign-out, a suspension or a change of access counts for the next request.
- * What changes without a request (hours that end, a membership that runs out, another server process) counts after
- * `gateMs` at the latest. A handler's own checks of what an account may do are not kept here and read as before.
+ * every answer before and after it runs, so a sign-out, a suspension or a change of access counts for the next request
+ * once the request that made it has ended. What changes without a request (hours that end, a membership that runs out,
+ * another server process) counts `gateMs` after it was read at the latest. A handler's own checks of what an account may do are not kept here and read as before.
  */
 export type Gate = { session: AuthenticatedSession; setup: { needsAccount: boolean; needsTmdb: boolean }; config: FeatureConfig };
 

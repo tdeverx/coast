@@ -31,6 +31,9 @@ export const init: import('@sveltejs/kit/hooks').ServerInit = async () => {
   if (!building) await initializePlatform(registerProviderActions);
 };
 
+/** Presence, a party's beat and what the page observed: they write nothing the root asks about. */
+const beats = /^\/api\/v1\/(?:session\/heartbeat|synced\/[^/]+\/heartbeat|analytics\/events)$/;
+
 const applicationHandle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
   if (platformStopping()) return Response.json({status:'unavailable'}, {status:503, headers:{'Cache-Control':'no-store'}});
@@ -56,12 +59,12 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   const loginPreview = event.route.id === '/(classic)/ui-preview/login';
   if (loginPreview && !dev) error(404, 'Not found');
   // A request that changes nothing may share the answer another one just got. One that changes something reads afresh.
-  const token = event.cookies.get(SESSION_COOKIE), reads = ['GET', 'HEAD'].includes(event.request.method), round = gateRound();
+  const token = event.cookies.get(SESSION_COOKIE), reads = ['GET', 'HEAD'].includes(event.request.method), round = gateRound(), asked = Date.now();
   const gate = reads && !loginPreview ? keptGate(token) : undefined;
   const session = loginPreview ? null : gate ? gate.session : await authenticateSession(token);
   if (session) {
     // What the owner lets admins get to goes with the admin for the request, so every check of it is the same one.
-    if (!gate && session.user.role === 'admin' && !session.user.owner) session.user.areas = (await getConfig()).adminAreas;
+    if (session.user.role === 'admin' && !session.user.owner) session.user.areas = (await getConfig()).adminAreas;
     event.locals.user = session.user;
     event.locals.expiresAt = session.expiresAt;
     event.locals.linkedHomes = session.linkedHomes;
@@ -129,7 +132,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     redirect(303, '/onboarding');
   }
   // Only an answer that passed every question above is kept, and only one that a request which changes nothing asked for.
-  if (reads && session && asksOnboarding) keepGate(token, round, { session, setup, config });
+  if (reads && session && asksOnboarding) keepGate(token, round, { session, setup, config }, asked);
   // The cookie only tells the router which shell to try. The account decides, on every request.
   const hinted = hintsNext(event.request.headers.get('cookie')), address = event.url.pathname + event.url.search;
   const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const;
@@ -163,8 +166,10 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   }
   // What this request changes counts for the next one, whoever asks it. Forgetting before as well keeps a read that is
   // under way from keeping what it read before the change.
-  if (!reads) forgetGates();
-  const response = await resolve(event).finally(() => { if (!reads) forgetGates(); });
+  // The beats a page sends every few seconds change nothing an answer holds, and would otherwise empty them for everyone.
+  const changes = !reads && !beats.test(event.url.pathname);
+  if (changes) forgetGates();
+  const response = await resolve(event).finally(() => { if (changes) forgetGates(); });
   // Page preload hints also live in the HTML. Duplicating every shared UI chunk
   // in Link can overflow ordinary reverse-proxy response-header buffers.
   if (response.headers.get('content-type')?.startsWith('text/html'))
