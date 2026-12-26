@@ -178,6 +178,10 @@ export async function resurfaceNotification(database: NotificationDatabase, user
 export const notificationJobSql = (notice: string) => `case
   when ${notice}.source_key~'^(outbox|job-attention):[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then split_part(${notice}.source_key,':',2)::uuid
   when ${notice}.source_key~'^(outbox|job-attention):cause:' and ${notice}.data->>'subjectId'~'^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then (${notice}.data->>'subjectId')::uuid end`;
+/** Whether a note about one cause still has another job of that cause that failed, beside the one it names. */
+export const causeOpenSql = (notice: string, job: string) => `(${notice}.source_key~'^(outbox|job-attention):cause:' and exists(select 1 from outbox_actions other
+  where other.id<>${job}.id and other.state='failed' and other.user_id=${job}.user_id and other.connection_id is not distinct from ${job}.connection_id
+    and (split_part(${notice}.source_key,':',4)='account' or other.kind=${job}.kind) and other.payload->'_jobFailure'->>'code'=split_part(${notice}.source_key,':',5)))`;
 export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind?:string;unread?:boolean;toasts?:boolean;omitContext?:boolean}={}) {
   const user = requireUser(actor);
   // Each lifetime gets a place in the fetch window so a backlog of either cannot block the other.
@@ -201,7 +205,7 @@ export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind
       sql`not exists(select 1 from outbox_actions job where ${notifications.kind}='external-action'
         and job.id=${sql.raw(notificationJobSql('notifications'))}
         and (job.user_id=${notifications.userId} or ${user.role==='admin'} and ${notifications.sourceKey} like 'job-attention:%')
-        and job.state in ('cancelled','succeeded'))`,
+        and job.state in ('cancelled','succeeded') and not ${sql.raw(causeOpenSql('notifications','job'))})`,
       filters.kind&&filters.kind!=='all'?eq(notifications.kind,filters.kind):undefined,filters.unread||filters.toasts?isNull(notifications.readAt):undefined,filters.toasts?isNull(notifications.toastHiddenAt):undefined))
     .orderBy(...(filters.toasts
       ? [sql`row_number() over (

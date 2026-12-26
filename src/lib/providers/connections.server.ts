@@ -17,7 +17,6 @@ import { maintenanceKinds } from '#lib/providers/tasks.js';
 import { revokeHistory } from '#lib/sync/history-preview.server.js';
 import { traktPreferences, type TraktSync } from './trakt/access';
 import { cancelDisabledTraktJobs, enqueueExistingTraktShowTracking } from './trakt/access.server';
-import { settleSignInNotes } from './sign-in.server';
 
 type Tx = Parameters<Parameters<Database['transaction']>[0]>[0];
 type Connection = typeof providerConnections.$inferSelect;
@@ -178,7 +177,6 @@ export async function saveConnection(
     const superseded=await tx.update(outboxActions).set({state:'cancelled',lastError:'Superseded by a verified account reconnect.',updatedAt:new Date()})
       .where(and(eq(outboxActions.connectionId,connection.id),eq(outboxActions.accountGeneration,connection.accountGeneration),eq(outboxActions.state,'failed'),sql`${outboxActions.kind} in (${sql.join(maintenanceKinds.map(kind=>sql`${kind}`),sql`,`)})`)).returning({id:outboxActions.id});
     for(const action of superseded)await tx.execute(sql`delete from notifications where user_id=${userId} and source_key=${`outbox:${action.id}`}`);
-    if(jellyfinIdentity)await settleSignInNotes(tx,userId,connection.id);
     if(!jellyfinIdentity) await tx
       .delete(userIdentities)
       .where(

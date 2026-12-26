@@ -40,7 +40,6 @@ export type JobOutcome = { checked?: number; added?: number; refreshed?: number;
 export type ActionHandler = (action: OutboxAction) => Promise<void | JobOutcome>;
 
 const independentQueueKinds=['feature.reconcile','webhook.deliver','planning.reminder','benchmark.run','taste.refresh','jellyfin.streams','jellyfin.updates'];
-const sharedMaintenanceKinds=maintenanceKinds.filter(kind=>jobIdentityScope(kind)==='instance');
 const automaticQueueKinds=[...maintenanceKinds,'jellyfin.delta','taste.refresh','social.checkin-complete','planning.reminder','webhook.deliver'];
 const handlers = new Map<string, ActionHandler>();
 function defaultJobPurpose(kind: string): JobPurpose {
@@ -108,10 +107,7 @@ function featureTransitionBlockedSql(action:string) {
 
 /** Read models and workers share eligibility; priority never bypasses a gate. */
 function pendingEligibleSql(action:string,connection:string,instance:string,cached=true) {
-  // An account waiting for a new sign-in keeps its own work for afterwards. A
-  // shared read must end instead, so another account can take it over.
   return `(${action}.next_attempt_at<=NOW()
-    AND (${connection}.status IS DISTINCT FROM 'error' OR ${action}.kind IN ${sqlKinds(sharedMaintenanceKinds)})
     AND NOT ${featureTransitionBlockedSql(action)}
     AND (coalesce((SELECT value->>'developerMode' FROM system_settings WHERE key='coast'),'false')<>'true'
       OR ${action}.kind NOT IN ${sqlKinds(automaticQueueKinds)} OR ${action}.payload->>'_manual'='true')
@@ -310,10 +306,7 @@ async function notifyJobAttention(db:ReturnType<typeof getSql>,action:OutboxActi
   const ownerAction=permanent&&!!action.connectionId&&!sharedAttentionKinds.has(action.kind)
     && ['provider.authentication','provider.permission'].includes(failure.code);
   const requestAction=permanent&&action.kind==='seerr.request';
-  const [instance]=action.instanceId?await db<{name:string;provider:string;connectionStatus:string|null}[]>`select name,provider,
-    (select status from provider_connections where id=${action.connectionId??null}::uuid) as "connectionStatus" from provider_instances where id=${action.instanceId}`:[];
-  // The note about the refused sign-in already says what to do.
-  if(instance?.connectionStatus==='error')return;
+  const [instance]=action.instanceId?await db<{name:string;provider:string}[]>`select name,provider from provider_instances where id=${action.instanceId}`:[];
   const provider=instance?.provider??action.kind.split('.')[0];
   const label=instance?.name??displayLabel(provider);
   const task=serviceTasks(provider).find(task=>task.kinds.includes(action.kind));

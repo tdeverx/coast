@@ -3,7 +3,6 @@ import { getDb, getSql } from '../src/lib/server/db';
 import { enqueueAction, registerActionHandler, runQueueOnce } from '../src/lib/server/queue';
 import { cancelAction, retryAction } from '../src/lib/server/queue/task-controls.server';
 import { registerProviderActions } from '../src/lib/providers/actions.server';
-import { saveConnection } from '../src/lib/providers/connections.server';
 import { TraktAdapter } from '../src/lib/providers/trakt/adapter.server';
 import { encryptCredential } from '../src/lib/server/security/credentials';
 import * as transport from '../src/lib/server/security/provider-fetch';
@@ -19,7 +18,7 @@ const admin = crypto.randomUUID(), member = crypto.randomUUID();
 const jellyfin = crypto.randomUUID(), trakt = crypto.randomUUID();
 const jellyfinAdmin = crypto.randomUUID(), jellyfinMember = crypto.randomUUID(), traktMember = crypto.randomUUID();
 const movie = crypto.randomUUID(), other = crypto.randomUUID();
-const jellyfinUser = 'a'.repeat(32), refused = 'refused-token', accepted = 'accepted-token';
+const jellyfinUser = 'a'.repeat(32), refused = 'refused-token';
 const adminUser: SessionUser = { id: admin, username: 'failure-admin', email: null, role: 'admin', settings: {} };
 const memberUser: SessionUser = { id: member, username: 'failure-member', email: null, role: 'user', settings: {} };
 type Note = { id: string; user_id: string; source_key: string; title: string; body: string; dismissed_at: Date | null; read_at: Date | null };
@@ -261,69 +260,16 @@ run('a stop Trakt already knows from Coast counts as done, and any other conflic
   }
 });
 
-const delta = (userId: string, connectionId: string) => enqueueAction({ userId, connectionId, kind: 'jellyfin.delta', purpose: 'live',
-  payload: { scope: 'user', video: ['c'.repeat(32)], music: [], reading: [] } });
-const connection = async (id: string) => (await getSql()`select * from provider_connections where id=${id}`)[0];
-
-run('a refused Jellyfin sign-in is told once, holds the account and resumes after signing in', async () => {
-  const before = await connection(jellyfinMember);
-  const failed = await delta(member, jellyfinMember);
-  const waiting = await delta(member, jellyfinMember);
+run('a note about one cause stays while an earlier job of that cause is still failed', async () => {
+  registerActionHandler('jellyfin.user-state', async () => { throw new ProviderHttpError(422); });
+  const first = await reject('jellyfin.user-state');
+  const second = await reject('jellyfin.user-state');
   await drain();
-  expect(await connection(jellyfinMember)).toMatchObject({ status: 'error', credentials: before.credentials, settings: before.settings,
-    account_generation: before.account_generation, external_user_id: jellyfinUser });
-  expect(await job(failed)).toMatchObject({ state: 'failed' });
-  expect(await job(waiting)).toMatchObject({ state: 'pending', attempts: 0 });
-  expect(await notes(member)).toHaveLength(1);
-  expect(await notes(admin)).toHaveLength(1);
-  expect((await notes(admin))[0].title).toContain('failure-member');
-  expect(await shown(memberUser)).toHaveLength(1);
-  expect((await connection(jellyfinAdmin)).status).toBe('connected');
-
-  // A shared read cannot hold the whole server up. It ends without another note.
-  const shared = await enqueueAction({ userId: member, connectionId: jellyfinMember, kind: 'jellyfin.library', payload: {} });
-  await drain();
-  expect((await job(shared)).state).toBe('failed');
-  expect(await notes()).toHaveLength(2);
-
-  await getSql()`update outbox_actions set state='cancelled' where id=${failed}`;
-  await saveConnection(member, jellyfin, jellyfinUser, 'failure-member', { accessToken: accepted }, {}, true);
-  expect(await connection(jellyfinMember)).toMatchObject({ status: 'connected', settings: before.settings, account_generation: before.account_generation });
-  expect(await shown(memberUser)).toHaveLength(0);
-  expect(await shown(adminUser)).toHaveLength(0);
-  expect(await notes()).toHaveLength(2);
-  await drain();
-  expect((await job(waiting)).attempts).toBeGreaterThan(0);
-
-  // Refused again later: the same two notes come back, as unread.
-  await getSql()`update provider_connections set credentials=${before.credentials} where id=${jellyfinMember}`;
-  await delta(member, jellyfinMember);
-  await getSql()`update outbox_actions set next_attempt_at=now() where state='pending'`;
-  await drain();
-  expect((await connection(jellyfinMember)).status).toBe('error');
-  expect(await notes()).toHaveLength(2);
-  expect(await shown(memberUser)).toHaveLength(1);
   expect(await shown(adminUser)).toHaveLength(1);
-});
-
-run('an admin whose own sign-in is refused gets one note, not two', async () => {
-  await delta(admin, jellyfinAdmin);
-  await drain();
-  expect((await connection(jellyfinAdmin)).status).toBe('error');
-  expect(await notes()).toHaveLength(1);
-});
-
-run('one refused page does not cost a working sign-in', async () => {
-  const { credentials } = await connection(jellyfinMember);
-  try {
-    await getSql()`update provider_connections set credentials=${await encryptCredential(JSON.stringify({ accessToken: accepted }))} where id=${jellyfinMember}`;
-    pagesRefused = true;
-    const id = await delta(member, jellyfinMember);
-    await drain();
-    expect(await job(id)).toMatchObject({ state: 'failed' });
-    expect(paths).toContain('/Users/Me');
-    expect((await connection(jellyfinMember)).status).toBe('connected');
-  } finally {
-    await getSql()`update provider_connections set credentials=${credentials} where id=${jellyfinMember}`;
-  }
+  await cancelAction(adminUser, second);
+  expect(await shown(adminUser)).toHaveLength(1);
+  expect((await notificationInbox(adminUser)).items).toHaveLength(1);
+  await cancelAction(adminUser, first);
+  expect(await shown(adminUser)).toHaveLength(0);
+  expect((await notificationInbox(adminUser)).items).toHaveLength(0);
 });
