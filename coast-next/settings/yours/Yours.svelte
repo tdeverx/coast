@@ -1,10 +1,12 @@
 <!-- Everything of your own, by where you are in it. It stands in the sidebar, but it knows nothing of that: it is only lines, one group under the other. -->
 <script lang="ts">
-  import { Cell, Cells, Stack } from '../../../coastal';
+  import { Cell, Cells, Stack, Themes as Grid } from '../../../coastal';
   import { kinds, signs, type Kind } from '../../card/badges';
   import Where from '../../card/Where.svelte';
-  import Finishes from '../../materials/Finishes.svelte';
-  import { slots } from '../../materials/slots';
+  import { grounds } from '../../materials/grounds';
+  import Sharing from '../../materials/Sharing.svelte';
+  import type { Themes } from '../../materials/themes.svelte';
+  import Tuning from '../../materials/Tuning.svelte';
   import Jellyfin from '../Jellyfin.svelte';
   import { asker } from '../ask.svelte';
   import { yours, type Settings } from '../list.svelte';
@@ -19,11 +21,11 @@
   import Profile from './Profile.svelte';
   import Requested from './Requested.svelte';
   import Services from './Services.svelte';
-  let { path, me, mine, running, settings, managed, onopen, onback, onmake, ontry, along, onautomation }: {
+  let { path, me, mine, running, settings, themes, managed, onopen, onback, onmake, ontry, along, onautomation }: {
     path: string[];
     /** Whose they are, by the `id` in the hub. */
     me: string;
-    mine: Mine; running: Running; settings: Settings; managed: boolean;
+    mine: Mine; running: Running; settings: Settings; themes: Themes; managed: boolean;
     onopen: (path: string[]) => void; onback: () => void;
     /** Sets up a kind of card on the page itself. */
     onmake?: (kind: Kind) => void;
@@ -44,7 +46,7 @@
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
-{:else if in1 === 'material'}<Finishes {settings} />
+{:else if in1 === 'material'}<Stack><Grid label="Themes" themes={themes.all} value={themes.now?.id} art={grounds.find(({ value }) => value === 'warm')!.art} onpick={themes.pick} add="New" onadd={themes.add} /><Tuning {themes} /><Sharing {themes} /></Stack>
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
@@ -53,7 +55,7 @@
 {:else}
   <Stack>
     {#each tab.groups.filter(({ id }) => !id.startsWith('mix')) as { id } (id)}
-      {#if id === 'material'}<Cells title="Material"><Cell icon="layers" label="Primary and secondary" value={slots.every((slot) => settings.now[slot.id] === 'glass') ? 'Glass' : 'Your own'} opens onclick={() => (ontry ? ontry() : into('material'))} /></Cells>
+      {#if id === 'material'}<Cells title="Material"><Cell icon="layers" label="Theme" value={themes.now?.name ?? 'Your own'} opens onclick={() => (ontry ? ontry() : into('material'))} /></Cells>
       {:else}<Lines of={id} {settings} {managed}>
         {#if id === 'links'}
           {#each mine.links as one (one.id)}

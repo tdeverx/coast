@@ -6,8 +6,9 @@
   import type { Snippet } from 'svelte';
   import GlassGroup from './liquid-glass/GlassGroup.svelte';
   import { drawn } from './materials';
+  import { useTheme } from './theme';
   import { useMaterialGroup } from './liquid-glass/surface-context';
-  const within = !!useMaterialGroup();
+  const within = !!useMaterialGroup(), here = useTheme();
   let { material = 'glass', gap = 'nest', at = 'middle', down = false, children }: {
     /** The finish they share. */
     material?: 'glass' | 'clear';
@@ -22,7 +23,7 @@
 </script>
 
 {#if within}<div class="coastal-group" data-gap={gap} data-at={at} data-down={down ? '' : undefined}>{@render children()}</div>
-{:else}<GlassGroup class="coastal-group" data-gap={gap} data-at={at} data-down={down ? '' : undefined} options={drawn(material)}>{@render children()}</GlassGroup>{/if}
+{:else}<GlassGroup class="coastal-group" data-gap={gap} data-at={at} data-down={down ? '' : undefined} options={drawn(material, undefined, undefined, undefined, 1, { of: here() })}>{@render children()}</GlassGroup>{/if}
 
 <style>
   :global(.coastal-group) { display: flex; align-items: center; width: max-content; }

@@ -1,41 +1,55 @@
-<!-- The two materials while someone picks them: a bit of everything made of them, over a picture. The choices go to the side of the page, and the pill, the search and the side itself change along. -->
+<!-- Picking a theme, in three ways to compare. The whole app changes along, and so does the picture behind. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Picker, Segmented, Slider, Stack, Surface, Switch, Text } from '../../coastal';
+  import { tick, untrack } from 'svelte';
+  import { Button, Cell, Cells, Picker, Section, Stack, Swap, Themes as Grid, screen } from '../../coastal';
   import { Studio, type Beside } from '../../coastal/studio';
-  import Titled from '../card/Title.svelte';
-  import { sample } from '../card/titles';
-  import { from } from '../for-you/media';
   import type { Hub } from '../hub/sidebar.svelte';
-  import Finishes from './Finishes.svelte';
   import { grounds } from './grounds';
+  import Pieces from './Pieces.svelte';
+  import Sharing from './Sharing.svelte';
+  import type { Named } from './themes';
+  import Tuning from './Tuning.svelte';
   let { hub, onbeside, onclose }: {
     hub: Hub;
     onbeside: (beside: Beside | undefined) => void;
     onclose?: () => void;
   } = $props();
-  let ground = $state(grounds[0]!.value), view = $state('all'), on = $state(true), much = $state(60), liked = $state(false);
-  // They are here to be pressed and pulled at, not for what they do.
-  const press = () => {};
+  const themes = $derived(hub.themes);
+  const ideas = [{ value: 'side', label: 'In the sidebar', line: 'The grid beside the page' }, { value: 'wall', label: 'A page of its own', line: 'Every theme, large' }, { value: 'stage', label: 'Try it on', line: 'Real pieces, themes along the foot' }] as const;
+  let idea = $state<(typeof ideas)[number]['value']>('side'), tunes = $state(false), ground = $state('warm');
   const art = $derived(grounds.find(({ value }) => value === ground)!.art);
-  const [one, two, three] = from(8), cards = [{ ...sample('film', 'soon'), ...one, id: 'try-one' }, { ...sample('film'), ...two, id: 'try-two' }, { ...sample('film', 'coming'), ...three, id: 'try-three' }];
+  const pick = (one: Named) => themes.pick(one), add = () => { themes.add(); tunes = true; };
+  /** The side goes over the page, so what is being changed has to be seen in there. */
+  const over = $derived(tunes && screen.narrow);
+  /** The other two begin with all of the page to themselves. */
+  const swap = async (to: typeof idea) => { tunes = false; idea = to; if (to === 'side') return; await tick(); hub.open = false; };
+  // Which idea it is stands beside the search, for as long as this is the page.
+  $effect(() => { const mine = choose; untrack(() => { hub.corner = mine; }); return () => { if (hub.corner === mine) hub.corner = undefined; }; });
 </script>
 
-{#snippet options()}<Stack>
-  <Cells title="Shown on"><Picker icon="image" label="Picture" options={grounds.map(({ value, label }) => ({ value, label }))} bind:value={() => ground, (to) => { ground = to as string; }} /></Cells>
-  <Finishes settings={hub.settings} />
-</Stack>{/snippet}
-{#snippet more()}<Cell icon="play" label="Play from the start" onclick={press} /><Cell icon="plus" label="Save for later" onclick={press} /><Cell icon="share" label="Send to a friend" onclick={press} /><Cell icon="trash" label="Remove" danger onclick={press} />{/snippet}
+{#snippet choose()}<Button icon="layers" label={ideas.find(({ value }) => value === idea)!.label} menu={all} />{/snippet}
+{#snippet all()}{#each ideas as { value, label, line } (value)}<Cell {label} {line} pressed={idea === value} onclick={() => swap(value)} />{/each}{/snippet}
+{#snippet theirs(one: Named)}
+  <Cell icon="sliders" label="Adjust" onclick={() => { pick(one); tunes = true; }} />
+  <Cell icon="copy" label="Copy" onclick={() => themes.copy(one)} />
+  {#if themes.own.includes(one)}<Cell icon="trash" label="Remove" danger onclick={() => themes.remove(one)} />{/if}
+{/snippet}
+{#snippet grid(as: 'side' | 'page' | 'row')}<Grid label="Themes" {as} themes={themes.all} value={themes.now?.id} {art} onpick={pick} menu={theirs} add="New" onadd={add} />{/snippet}
+{#snippet shown()}<Cells label="Shown on"><Picker icon="image" label="Shown on" options={grounds.map(({ value, label }) => ({ value, label }))} bind:value={() => ground, (to) => { ground = to as string; }} /></Cells>{/snippet}
 
-<Studio id="material" title="Material" full {art} open={hub.open} {onbeside} {onclose} {options}>
-  {#snippet children(small)}
-    <Stack gap="gap">
-      <Stack across gap="gap">{#each small ? cards.slice(0, 1) : cards as title (title.id)}<Titled {title} kind="film" />{/each}</Stack>
-      <Stack across>
-        <Button material="clear" icon="play" label="Play" onclick={press} /><Button material="clear" icon="info" label="Learn more" onclick={press} /><Button bare material="clear" icon="heart" label="Favourite" pressed={liked} onclick={() => { liked = !liked; }} /><Button tinted label="Join" onclick={press} /><Button bare icon="more" label="More" menu={more} />
-      </Stack>
-      <Segmented label="What to see" options={[{ value: 'all', label: 'Everything' }, { value: 'film', label: 'Films' }, { value: 'show', label: 'Shows' }]} bind:value={view} />
-      <Surface material="glass" size="panel"><Stack><Text>Night Ferry</Text><Text role="small" quiet lines={2}>The night train makes a stop that is not on any map.</Text></Stack></Surface>
-      <Cells label="Settings"><Cell icon="volume" label="Volume"><Slider bind:value={much} /></Cell><Cell icon="play" label="Autoplay" line="The next one starts by itself"><Switch bind:on /></Cell></Cells>
-    </Stack>
-  {/snippet}
-</Studio>
+{#snippet beside()}<Swap by="push" id={tunes ? 'tune' : 'grid'} what={{ tunes }}>{#snippet children(now)}{#if now.tunes}<Stack><Button icon="left" label="All themes" onclick={() => (tunes = false)} /><Tuning {themes} ongone={() => (tunes = false)} /></Stack>{:else}<Stack>
+  {@render grid('side')}
+  <Cells label="This theme"><Cell icon="sliders" label="Adjust" value={themes.now?.name} opens onclick={() => (tunes = true)} /></Cells>
+  <Sharing {themes} />
+  {@render shown()}
+</Stack>{/if}{/snippet}</Swap>{/snippet}
+{#snippet tuning()}<Stack><Tuning {themes} ongone={() => (tunes = false)} /><Sharing {themes} />{@render shown()}</Stack>{/snippet}
+{#snippet adjust()}<Button icon="sliders" label="Adjust" pressed={tunes} onclick={() => (tunes = !tunes)} />{/snippet}
+{#snippet foot()}<Section title="Themes" alone aside={hub.open} end={adjust}>{@render grid('row')}</Section>{/snippet}
+
+<!-- Without a key the way out of one idea would be that of the next. -->
+{#key idea}
+  {#if idea === 'side'}<Studio id="themes" title="Themes" full {art} open={hub.open} {onbeside} {onclose} options={beside}>{#snippet children(small)}<Pieces {small} />{/snippet}</Studio>
+  {:else if idea === 'stage'}<Studio id="tune" title={themes.now?.name ?? 'Theme'} full {art} open={hub.open} {onbeside} onclose={() => (tunes = false)} options={tunes ? tuning : undefined} {foot}>{#snippet children(small)}<Pieces low small={small || screen.phone} />{/snippet}</Studio>
+  {:else}<Studio id="tune" title={themes.now?.name ?? 'Theme'} full fill={!over} art={over ? art : undefined} open={hub.open} {onbeside} onclose={() => (tunes = false)} options={tunes ? tuning : undefined}>{#snippet children(small)}{#if small}<Pieces {small} />{:else}<Section title="Themes" list="whole" aside={hub.open} end={adjust}>{@render grid('page')}</Section>{/if}{/snippet}</Studio>{/if}
+{/key}

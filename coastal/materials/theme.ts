@@ -1,3 +1,4 @@
+import { getContext, setContext } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
 import { extras, plain, tinting } from '../tokens/materials';
 import { tints } from '../tokens/tints';
@@ -21,12 +22,14 @@ export type Finish = {
   shadow: number;
 };
 export type Slot = 'primary' | 'secondary' | 'controls';
+/** All three together. */
+export type Theme = Record<Slot, Finish>;
 /** One of the colours in tokens/tints.ts. */
 export type Tint = keyof typeof tints;
 
 export const untouched: Finish = { kind: 'glass', tint: 'dark', amount: tinting.start, blur: plain.blur.start, opacity: plain.opacity.start, border: extras.start, gradient: extras.start, shadow: extras.start };
 
-const kept: Record<Slot, Finish> = { primary: untouched, secondary: untouched, controls: untouched };
+const kept: Theme = { primary: untouched, secondary: untouched, controls: untouched };
 let tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 const same = (a: Finish, b: Finish) => (Object.keys(untouched) as (keyof Finish)[]).every((part) => a[part] === b[part]);
@@ -44,6 +47,11 @@ export const theme = {
   get controls() { watched(); return kept.controls; },
   set controls(next: Finish) { put('controls', next); },
 };
+
+const HERE = Symbol('theme');
+/** What the materials are made of where a piece stands: `theme`, or what a `Themed` round it says. Call it while the piece is being made. */
+export const useTheme = (): (() => Theme) => getContext<(() => Theme) | undefined>(HERE) ?? (() => theme);
+export const provideTheme = (here: () => Theme) => setContext(HERE, here);
 
 /** The colour of a tint, as one the glass and a picture can read. */
 export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? getComputedStyle(document.documentElement).getPropertyValue(colour).trim() : colour; };

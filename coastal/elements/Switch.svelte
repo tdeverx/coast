@@ -2,6 +2,7 @@
 <script lang="ts">
   import GlassSwitch from '../materials/liquid-glass/GlassSwitch.svelte';
   import { lifted } from '../materials/materials';
+  import { useTheme } from '../materials/theme';
   import { useLine } from './line';
   let { on = $bindable(false), label, disabled = false, name, value = 'on', onchange }: {
     on?: boolean;
@@ -13,13 +14,13 @@
     value?: string;
     onchange?: (on: boolean) => void;
   } = $props();
-  const line = useLine();
+  const here = useTheme(), line = useLine();
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
   const put = (next: boolean) => { on = next; onchange?.(next); };
   $effect(() => line?.holds(() => put(!on)));
 </script>
 
-<span class="switch"><GlassSwitch {...lifted()} checked={on} onCheckedChange={put} disabled={off} {name} {value} aria-label={label} aria-labelledby={label ? undefined : line?.id} /></span>
+<span class="switch"><GlassSwitch {...lifted(here())} checked={on} onCheckedChange={put} disabled={off} {name} {value} aria-label={label} aria-labelledby={label ? undefined : line?.id} /></span>
 
 <style>
   .switch {

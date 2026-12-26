@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 import { drawn, lifted } from './materials';
 import { tintOf } from './answer.svelte';
 import { useHighlight } from './highlight';
-import { colourOf, theme } from './theme';
+import { colourOf, useTheme } from './theme';
 import { bodyOf, inkStyle, plainShapes, sizedShadow } from './liquid-glass/plain';
 import { seenAs } from './liquid-glass/seen';
 import { useMaterialScene, useRunning } from './liquid-glass/scene-context';
@@ -46,13 +46,13 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLElement[] = [];
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
   let pointer: number | undefined, over: number | null = null, down = false;
-  const guard = clickGuard(), highlight = useHighlight();
+  const guard = clickGuard(), highlight = useHighlight(), here = useTheme();
   $effect(() => { highlight(); untrack(() => glass.wake()); });
 
   /** The bar is glass or it is not, and then what travels in it is not either. */
-  const bar = $derived(drawn('glass')), flat = $derived(!!bar.plain);
+  const bar = $derived(drawn('glass', undefined, undefined, undefined, 1, { of: here() })), flat = $derived(!!bar.plain);
   /** What comes up under a hand, and the colour what is chosen has when it has none of its own. */
-  const up = $derived(lifted()), own = $derived.by(() => { const { kind, tint, amount, opacity } = theme.controls; return tint === 'light' || tint === 'dark' || !(kind === 'glass' ? amount : opacity) ? undefined : colourOf(tint); });
+  const up = $derived(lifted(here())), own = $derived.by(() => { const { kind, tint, amount, opacity } = here().controls; return tint === 'light' || tint === 'dark' || !(kind === 'glass' ? amount : opacity) ? undefined : colourOf(tint); });
   let boxes = $state.raw<ReturnType<typeof plainShapes>>();
   const pane = controlSurface(() => (up.plain ? undefined : boxes?.pane), () => ({ ...up, body: false, radius: 'capsule', steady: true, ...room }), undefined, false, false);
   $effect.pre(() => { boxes?.lens(up.plain); });

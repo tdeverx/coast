@@ -6,6 +6,7 @@ import type { Kind } from '../card/badges';
 import { History } from '../activity/history.svelte';
 import { Friends } from '../friends/friends.svelte';
 import { Going } from '../hub-rows/going.svelte';
+import { Themes } from '../materials/themes.svelte';
 import { Settings } from '../settings/list.svelte';
 import { Mine } from '../settings/mine.svelte';
 import { Running } from '../settings/running.svelte';
@@ -21,6 +22,8 @@ export class Hub {
   /** What is yours beside your settings, and what an admin looks after. */
   mine = new Mine();
   running = new Running();
+  /** What everything can be made of. */
+  themes: Themes;
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
   /** How far into that place: in the settings a tab and what is open in it, in Backstage its activity, with the friends whose page it is, with a party its film. */
@@ -79,7 +82,7 @@ export class Hub {
   feels?: (sign: string) => void;
 
   /** `door` is whatever already knows whether it is open. `settings` are shared with the search. */
-  constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.#door = door; this.going.see = this.party; this.going.ongone = (film) => { if (this.place === 'party' && this.at[0] === film) this.home(); }; }
+  constructor(public settings = new Settings(), door: { open: boolean } = new Door()) { this.themes = new Themes(settings); this.#door = door; this.going.see = this.party; this.going.ongone = (film) => { if (this.place === 'party' && this.at[0] === film) this.home(); }; }
   get me() { return this.#me; }
   set me(me) {
     if (me === this.#me) return;

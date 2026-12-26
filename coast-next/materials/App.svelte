@@ -3,4 +3,6 @@
   import ForYou from '../for-you/ForYou.svelte';
 </script>
 
-<ForYou trying />
+<!-- Nothing to try things with along the foot: the themes stand there. -->
+{#snippet panel()}{/snippet}
+<ForYou trying {panel} />

@@ -10,6 +10,7 @@
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
+  import { useTheme } from '../materials/theme';
   import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
@@ -87,6 +88,7 @@
     children?: Snippet;
   } = $props();
   let under = $state<HTMLElement>();
+  const here = useTheme();
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
   // Without glass a button never has a background, whatever it was given.
   const made = $derived(does && material === 'fill' ? 'none' : material);
@@ -117,7 +119,7 @@
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none'}
   <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit })}>{@render inside()}</Material>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit, of: here() })}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>

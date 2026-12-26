@@ -6,7 +6,7 @@ import { mixOptics } from './liquid-glass/optics-motion';
 import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
 import { tintOf } from './answer.svelte';
-import { colourOf, heldBy, layered, theme, type Finish } from './theme';
+import { colourOf, heldBy, layered, theme, type Finish, type Theme } from './theme';
 import { black, inkFor, leastInk, parseColour } from './readable';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
@@ -108,27 +108,27 @@ function flat(still: OpticalTuning, own: Finish, next: Finish, share: number, on
 /** The ink on glass that holds a tint. Without one the glass sees to that itself. */
 const inkIn = (own: Finish) => { const { ink } = own.amount && typeof document !== 'undefined' ? inkOn(own.amount, colourOf(own.tint)) : { ink: undefined }; return ink && { ink, adaptive: false }; };
 
-/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. */
-export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1, frosts = 0, gives = 0, lit = false }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number; frosts?: number; gives?: number; lit?: boolean } = {}): Made {
+/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. `of`: what the materials are made of there, see `useTheme`. */
+export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1, frosts = 0, gives = 0, lit = false, of = theme }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number; frosts?: number; gives?: number; lit?: boolean; of?: Theme } = {}): Made {
   const most = words ? onPicture.blur : blur.progressiveBlur!;
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material !== 'blur') {
     // Someone may have made it of something else, see `theme`. Untouched, none of this does anything.
-    const own = material === 'clear' ? theme.primary : theme.secondary, held = own.kind === 'glass' ? heldBy(own) : undefined;
-    if (own.kind !== 'glass') return { material: 'clear', optics: material === 'clear' ? clear : glass, tint: material === 'glass' ? tint : undefined, ...flat(material === 'clear' ? clear : glass, own, theme.secondary, Math.min(1, Math.max(0, share)), Math.min(1, Math.max(0, frosts)), Math.min(1, Math.max(0, gives)), lit) };
+    const own = material === 'clear' ? of.primary : of.secondary, held = own.kind === 'glass' ? heldBy(own) : undefined;
+    if (own.kind !== 'glass') return { material: 'clear', optics: material === 'clear' ? clear : glass, tint: material === 'glass' ? tint : undefined, ...flat(material === 'clear' ? clear : glass, own, of.secondary, Math.min(1, Math.max(0, share)), Math.min(1, Math.max(0, frosts)), Math.min(1, Math.max(0, gives)), lit) };
     if (held) tint = layered(held, material === 'glass' ? tint : undefined, Math.min(1, Math.max(0, share)));
-    const on = Math.min(1, Math.max(0, frosts)), hand = Math.min(1, Math.max(0, gives)), through = dressed(lit ? sheet : clear, own), full = dressed(glass, theme.secondary), still = material === 'glass' || on === 1 ? full : on ? mixOptics(through, full, on) : through;
+    const on = Math.min(1, Math.max(0, frosts)), hand = Math.min(1, Math.max(0, gives)), through = dressed(lit ? sheet : clear, own), full = dressed(glass, of.secondary), still = material === 'glass' || on === 1 ? full : on ? mixOptics(through, full, on) : through;
     const whole = hand ? mixOptics(still, { ...still, ...pressed }, hand) : still;
-    if (share < 1 || hand || (on && on < 1)) return onItsWay({ material: 'clear', ...inkIn(on === 1 ? theme.secondary : own), optics: share < 1 ? coming(whole, share) : whole, tint: material === 'glass' || held ? tint : undefined }, full);
+    if (share < 1 || hand || (on && on < 1)) return onItsWay({ material: 'clear', ...inkIn(on === 1 ? of.secondary : own), optics: share < 1 ? coming(whole, share) : whole, tint: material === 'glass' || held ? tint : undefined }, full);
     if (material === 'clear') return { material: 'clear', optics: whole, ...(held && { tint, ...inkIn(own) }) };
   }
-  if (material === 'glass') return { material: 'clear', optics: dressed(glass, theme.secondary), tint, ...inkIn(theme.secondary) };
+  if (material === 'glass') return { material: 'clear', optics: dressed(glass, of.secondary), tint, ...inkIn(of.secondary) };
   return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(!blurs.progressive && { progressivePlain: true }), ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
 }
 
 /** What comes up under a hand in a segment, a switch or a slider, see `theme.controls`. */
-export function lifted(): Lifted {
-  const own = theme.controls, held = heldBy(own);
+export function lifted(of: Theme = theme): Lifted {
+  const own = of.controls, held = heldBy(own);
   if (own.kind === 'glass') return { material: 'clear', optics: dressed(clear, own), lens: held };
   return { material: 'clear', optics: clear, plain: flat(clear, own, own, 1, 0, 0, false).plain };
 }

@@ -139,6 +139,7 @@ A piece only ever says `clear` or `glass`. Those are the primary and the seconda
 | `glass` | The liquid glass, with `amount` percent of its colour in it | A canvas for each piece, drawn again with everything that moves behind it |
 | `plain` | Its colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur, at 0% no body | No canvas |
 
+- `Themed` gives what is in it another `Theme` than the rest of the page, for a small picture of one. `Themes` is the grid to pick from, made of such pictures.
 - The colour is `tint`, one of those in `tokens/tints.ts`. `swatchOf` draws a small picture of one for a list.
 - `border`, `gradient` and `shadow` are the line of light round the edge with the thin dark one outside it, the light that runs in from there, and the shadow. Each is in percent of what the glass has by itself, and a plain body has the same ones, drawn by the page (`drawnLight` in `tokens/materials.ts`).
 - Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is plain doesn't bend anything, so two of them touch without flowing into one and there is no thread between them. What is plain and travels in a `Segmented` lies under the words, where glass lies over them.

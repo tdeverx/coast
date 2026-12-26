@@ -19,6 +19,7 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `width` | `number` |  | This many px wide instead, or as wide as there is room. |
 | `options` | `Snippet<[id: string]>` |  | What it can be set to: `Cells`, in groups. Hears for which `id`, since those of the one before are in sight until they have gone. |
 | `words` | `Snippet` |  | What there is to say about it, along the foot. |
+| `foot` | `Snippet` |  | A `Section` with a row to choose from, along the foot. It is as wide as the screen and goes on under the side. |
 | `docs` | `Snippet` |  | What is written about it, as long as it needs to be: one `Stack`. It gets a segment on top of the options, to swap between it and the thing. |
 | `reading` | `boolean` | `$bindable(false)` | The docs are in the place of the thing. |
 | `children` | `Snippet<[small: boolean]>` | required | The thing itself, and only one. Hears whether it stands above its options. |
