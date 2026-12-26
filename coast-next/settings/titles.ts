@@ -1,5 +1,4 @@
 import { kinds } from '../card/badges';
-import { slots } from '../materials/slots';
 import type { People } from '../people/people.svelte';
 import { connected, logins } from './services';
 import { yours } from './yours';
@@ -11,7 +10,7 @@ export function titleOf(path: string[], people: People, server = false): string 
   if (id === 'invites') return 'Invites';
   if (further === 'jellyfin') return 'Jellyfin';
   if (id === 'credits') return 'Credits';
-  if (id === 'material') return slots.find((one) => one.id === path[3])?.label ?? (further ? 'Customise' : 'Theme');
+  if (id === 'material') return 'Theme';
   if (id === 'said') return 'Subtitles';
   return people.one(id)?.name ?? people.group(id)?.name ?? (server ? connected : logins).find((one) => one.id === id)?.name ?? kinds.find((one) => one.id === id)?.label ?? (id === 'mix' ? 'Your own mix' : 'Automation');
 }

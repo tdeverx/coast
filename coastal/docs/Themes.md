@@ -10,6 +10,7 @@ Themes to pick from, each as a few small pieces really made of it, on one pictur
 | `themes` | `T[]` | required | Each with an `id`, a `name` and its `theme`. |
 | `value` | `string` |  | The `id` of the one in use. |
 | `art` | `string` | required | What the pieces stand on, the same for all, so only the materials differ. |
+| `shape` | `'wide' \| 'square'` | `'wide'` | Each one as wide as a still, or square. |
 | `as` | `'side' \| 'page' \| 'row'` | `'side'` | Two beside each other in a side, larger and as many as fit on a page, or in the row of a `Section`. |
 | `menu` | `Snippet<[theme: T]>` |  | `Cell`s behind a right click or a long press on one. |
 | `onpick` | `(theme: T) => void` | required |  |

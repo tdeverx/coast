@@ -9,6 +9,7 @@ One theme in `Themes`: a picture with a few small pieces on it that are really m
 | `name` | `string` | required |  |
 | `theme` | `Theme` | required |  |
 | `art` | `string` | required | What the pieces stand on. |
+| `shape` | `'wide' \| 'square'` | `'wide'` | As wide as a still, or square, with more of the picture between its pieces. |
 | `on` | `boolean` | `false` | It is the one in use. |
 | `large` | `boolean` | `false` | Its pieces as large as on a page. |
 | `onpick` | `() => void` | required |  |

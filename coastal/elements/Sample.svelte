@@ -8,11 +8,13 @@
   import Media from './Media.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, theme, art, on = false, large = false, onpick }: {
+  let { name, theme, art, shape = 'wide', on = false, large = false, onpick }: {
     name: string;
     theme: Theme;
     /** What the pieces stand on. */
     art: string;
+    /** As wide as a still, or square, with more of the picture between its pieces. */
+    shape?: 'wide' | 'square';
     /** It is the one in use. */
     on?: boolean;
     /** Its pieces as large as on a page. */
@@ -26,8 +28,8 @@
   const held = $derived({ ...theme, primary: theme.controls });
 </script>
 
-<div class="sample" {@attach (node) => nearScreen(node, (is) => { near = is; })}>
-  <Media size="fill" shape="wide" {art} name="" />
+<div class="sample" class:square={shape === 'square'} {@attach (node) => nearScreen(node, (is) => { near = is; })}>
+  <Media size="fill" {shape} {art} name="" />
   <button class="hit" data-tint data-corner data-answer={answer.steps || undefined} type="button" role="radio" aria-checked={on} aria-label={name} onclick={onpick} {@attach answer.watch}></button>
   {#if near}<div class="pieces" class:large aria-hidden="true">
     <Themed {theme}>
@@ -42,6 +44,7 @@
 
 <style>
   .sample { --outer-corner: var(--radius); --corner: var(--radius); --side: var(--width-half); position: relative; aspect-ratio: var(--shape-wide); }
+  .square { aspect-ratio: var(--shape-square); }
   .hit { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
   .pieces { position: absolute; inset: var(--space-nest); display: grid; grid-template-columns: minmax(0, 1fr); align-content: space-between; pointer-events: none; }
   .pieces :global(*) { pointer-events: none; }
