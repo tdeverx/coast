@@ -24,7 +24,7 @@ const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 let plain = false, none = false, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
- * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, and what scrolls away only fades. The app keeps what someone chose.
+ * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, drawn by the browser (`Soft`), and what scrolls away only fades. The app keeps what someone chose.
  */
 export const blurs = {
   get progressive() { watched(); return !plain; },
@@ -62,7 +62,7 @@ export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bot
     if (material === 'clear') return { material: 'clear', optics: whole };
   }
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(!blurs.progressive && { progressivePlain: true }), ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
 }
 
 // Sixteen is the most the glass can read out of a mask.

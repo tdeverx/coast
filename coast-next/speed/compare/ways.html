@@ -17,7 +17,7 @@ button{margin:0 0 16px;min-height:44px;padding:0 20px;border:0;border-radius:22p
 <script>
 {
   const firefox = /\bGecko\/\d/.test(navigator.userAgent), get = (id) => document.getElementById(id);
-  const ways = [['now', 'As it is now'], ...(firefox ? [] : [['element', 'Drawn the way Firefox gets it']]), ['noblur', 'No blur, only the dark'], ['noread', 'No reading of the backdrop'], ['nocopy', 'Drawn, not put on the page'],
+  const ways = [['now', 'As it is now'], ...(firefox ? [] : [['element', 'Drawn the way Firefox gets it']]), ['simple', 'A plain CSS blur'], ['noblur', 'No blur, only the dark'], ['noread', 'No reading of the backdrop'], ['nocopy', 'Drawn, not put on the page'],
     ['nodraw', 'Not drawn'], ['half', 'Half as sharp'], ['off', 'No glass at all']];
   let turns = null; try { turns = JSON.parse(localStorage.getItem('coast-glass-turns')); } catch { /* none yet */ }
   if (turns && !turns.idle) turns = null;

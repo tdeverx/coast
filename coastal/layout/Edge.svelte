@@ -8,6 +8,7 @@
   import { untrack } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
@@ -64,6 +65,13 @@
     <!-- Nothing here for the glass to draw. A sliver has no dark of its own to fall back on, so it gets one, and hands over to that of the side. -->
     {#if rail !== undefined}<div class="sliver"><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
     {@render dark()}
+  {:else if !blurs.progressive}
+    <!-- What would run out in the middle of the screen is not blurred at all: what scrolls away there fades by itself. -->
+    {#if !falloff}
+      {#if rail !== undefined && railed > 0 && share < 1}<div class="sliver"><div class="ground"><Soft edge={at} /></div></div>{/if}
+      {#if share > 0}<div class="ground" class:strip={side}><Soft edge={at} /></div>{/if}
+    {/if}
+    {@render dark()}
   {:else}<Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>{@render dark()}</Material>{/if}
   {#if rail !== undefined}<div class="deep" bind:this={sliver}></div>{/if}
 </div>
@@ -93,17 +101,21 @@
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   /* Away, there is none of it: its picture is in sight by itself, so hiding what it stands in does not hide it. */
   .edge[data-by='focus'] { --here: 0; translate: none; }
-  .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
+  .art, .dark, .ground { position: absolute; inset: 0; }
+  .art, .dark { opacity: var(--here); }
+  .strip { --here: var(--whole); }
+  /* On the blur itself: one sees nothing past what is see-through around it. */
+  .ground > :global(.soft) { opacity: var(--here); }
   /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
   .edge .throughout { inset: 0 auto 0 0; width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Even as it is, its end would be seen crossing the screen. So it comes up where it stands. */
   .dim .throughout { --here: var(--whole); translate: calc((var(--whole) - 1) * 100%); }
   [data-at='left'] .dim .throughout { translate: calc((1 - var(--whole)) * 100%); }
   /* Only as far as the screen goes, so all of its curve is in sight, whatever its size. Past that it stays as strong as it is at the edge. */
-  [data-at='bottom'] :is(.art, .dark) { bottom: var(--space-section); }
-  [data-at='top'] :is(.art, .dark) { top: var(--space-section); }
-  [data-at='right'] .dark { right: var(--space-section); }
-  [data-at='left'] .dark { left: var(--space-section); }
+  [data-at='bottom'] :is(.art, .dark, .ground) { bottom: var(--space-section); }
+  [data-at='top'] :is(.art, .dark, .ground) { top: var(--space-section); }
+  [data-at='right'] :is(.dark, .ground) { right: var(--space-section); }
+  [data-at='left'] :is(.dark, .ground) { left: var(--space-section); }
   [data-at='bottom'] .past { inset: calc(100% - var(--space-section)) 0 0; }
   [data-at='top'] .past { inset: 0 0 calc(100% - var(--space-section)); }
   [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }

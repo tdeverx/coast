@@ -65,6 +65,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
+    // The one blur the browser draws.
+    if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -258,6 +260,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
+      // The plain blur is as strong as the glass's, which is set in tokens/materials.ts, and fades on that curve.
+      if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.

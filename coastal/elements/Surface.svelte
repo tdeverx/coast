@@ -7,6 +7,7 @@
   import type { Snippet } from 'svelte';
   import Fade from '../materials/Fade.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { blurs, drawn } from '../materials/materials';
@@ -90,8 +91,8 @@
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
   // Without glass a button never has a background, whatever it was given.
   const made = $derived(does && material === 'fill' ? 'none' : material);
-  // Someone who wants no blur at all gets the dark on its curve in its place.
-  const dark = $derived(made === 'blur' && blurs.none);
+  // Someone may want a plain blur in its place, or none at all and only the dark. Neither is for the glass to draw.
+  const plain = $derived(made === 'blur' && (blurs.none || !blurs.progressive));
   const on = $derived(!!(pressed ?? tells.checked ?? tells.open));
   const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
@@ -117,12 +118,12 @@
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
 {#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
-{#if made !== 'fill' && made !== 'line' && made !== 'none' && !dark}
+{#if made !== 'fill' && made !== 'line' && made !== 'none' && !plain}
   <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
     data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit })}>{@render inside()}</Material>
 {:else}
   <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{#if dark}<Shade edge={edge ?? 'bottom'} />{/if}{@render inside()}</svelte:element>
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{#if plain}{#if blurs.none}<Shade edge={edge ?? 'bottom'} />{:else}<Soft edge={edge ?? 'bottom'} />{/if}{/if}{@render inside()}</svelte:element>
 {/if}
 
 <style>
@@ -169,8 +170,8 @@
   :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
   /* As high as it is wide, whatever stands in it and however little room there is. */
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--side); height: var(--side); max-width: none; }
-  /* The dark in place of a blur has its corners. */
-  :global(.coastal-surface[data-material='blur'] > .shade) { border-radius: inherit; corner-shape: inherit; }
+  /* What stands in for a blur has its corners. */
+  :global(.coastal-surface[data-material='blur'] > :is(.shade, .soft)) { border-radius: inherit; corner-shape: inherit; }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }

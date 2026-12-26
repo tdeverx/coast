@@ -71,6 +71,7 @@ export { default as Fade } from './materials/Fade.svelte';
 export { default as Group } from './materials/Group.svelte';
 export { default as Plane } from './materials/Plane.svelte';
 export { default as Shade } from './materials/Shade.svelte';
+export { default as Soft } from './materials/Soft.svelte';
 export { default as Sky } from './effects/Sky.svelte';
 export type { SkyName } from './tokens/sky';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';

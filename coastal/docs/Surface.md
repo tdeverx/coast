@@ -76,7 +76,7 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 
 ## On a slow device
 
-`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
+`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have. The browser draws it, in plain CSS, and the glass has nothing to do for it. The glass doesn't see it either: a control that stands on it bends the sharp page. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
 
 `blurs.none` goes all the way: no blur is drawn at all, and the glass has nothing to do for it. Where a blur would have been there is only the dark, from nothing to `--fill-shade` on the same curve. An `Edge` with `shade` already has that dark, so it keeps just that; a `Hero` gets it over the dark of its own. What scrolls away fades. It is off by itself, and also beats `blurs.progressive`.
 

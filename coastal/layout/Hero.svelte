@@ -24,6 +24,7 @@
   import { blurs, drawn, fade, letting, onPicture } from '../materials/materials';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Sky from '../effects/Sky.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
@@ -185,7 +186,7 @@
   {#if made}
   <!-- The blur and the dark the words stand on, as in Everyday Coast's hero. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. -->
   <div class="veil">
-    {#if scenic}<div class="haze" {@attach past}>{#if blurs.none}<div class="veiled"><Shade edge={narrow ? 'bottom' : 'left'} /></div>{:else}<Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, { words: true, over: spill })} />{/if}</div>{/if}
+    {#if scenic}<div class="haze" {@attach past}>{#if blurs.none || !blurs.progressive}<div class="veiled">{#if blurs.none}<Shade edge={narrow ? 'bottom' : 'left'} />{:else}<Soft edge={narrow ? 'bottom' : 'left'} words />{/if}</div>{:else}<Material class="coastal-veil" options={drawn('blur', narrow ? 'bottom' : 'left', undefined, undefined, 1, { words: true, over: spill })} />{/if}</div>{/if}
     <!-- Over the blur, on a sheet of its own, or the blur would show the dark a second time. -->
     <Plane>
       {#if card}<div class="dark" style:background={fade('bottom', 'var(--fill-shade)')}></div>
@@ -303,7 +304,7 @@
   .narrow .haze { --over: 0px; inset: auto 0 0; width: 100%; height: calc(100% * 0.52); }
   /* The card cuts it off, so it goes on past every side, or a lifted card shows a sharp line where the blur ends first. */
   [data-place='card'].narrow .haze { --over: var(--space-nest); right: calc(-1 * var(--space-nest)); bottom: calc(-1 * var(--space-nest)); width: auto; }
-  /* The dark in place of the blur: all of its curve is in sight, so it leaves out what is past the screen. */
+  /* The dark or the plain blur in its place: all of its curve is in sight, so it leaves out what is past the screen. */
   .veiled { position: absolute; inset: 0 0 0 var(--over); }
   .narrow .veiled { inset: 0; }
   .haze > :global(.coastal-veil) { width: 100%; height: 100%; }
