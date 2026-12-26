@@ -3,7 +3,7 @@ import { plainPaper } from '../reader/physical/paper';
 import { GLUED, SPACE, type Chapter, type Found, type Style } from './book';
 import { blockOf, inlineOf, sizeOf, words, type Box, type Font, type Look, type Sheet } from './layout';
 
-/** What the paper and the print look like. These are the book, not the app round it. */
+/** What the paper and the print look like. These are the book, not the app round it. Neither these colours nor the faces below are approved for the design system yet. */
 export type Paper = { id: string; name: string; paper: string; ink: string; quiet: string; mark: string; edge: string; block: string; lines: [string, string]; /** Pictures are as dark as the paper. */ dark?: boolean };
 export const papers: [Paper, ...Paper[]] = [
   { id: 'paper', name: 'Paper', ink: '#2a251e', quiet: '#8d8373', mark: '#f6cf6b', ...plainPaper },
