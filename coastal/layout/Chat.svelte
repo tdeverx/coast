@@ -182,6 +182,8 @@
     addEventListener('pointercancel', lets, { signal });
     return () => { stop.abort(); clearTimeout(late); };
   });
+  /** A press beside what is said, or between it, closes it like one anywhere else. A row is as wide as all of it, so only the glass counts as said, also while it is one with the pill and hears no press. */
+  const passes = ({ target }: MouseEvent) => { const glass = (target as Element).closest('.line')?.firstElementChild; if (!pressed && !glass?.contains(target as Node) && !glass?.matches('[inert]')) close(); };
   /** In the message itself, and a second press leaves it. */
   const answer = (line: ChatLine) => { about = about === line.id ? undefined : line.id; };
   function close() {
@@ -263,7 +265,7 @@
   <div class="scroll" class:open bind:this={feed.scroller} onscroll={feed.scrolls}><div class="sight"><Fade edge="top" late stands={feed.room.last} blurs={runsOutBlurred() && feed.tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
-      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={({ target, currentTarget }) => { if (target === currentTarget && !pressed) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
+      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={passes} {@attach (node) => pointed(node, (is) => { over = is; })}>
         {#each feed.rows as { line, out, up, still, rises }, i (line.id)}
           <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
           {@const id = line.id}
