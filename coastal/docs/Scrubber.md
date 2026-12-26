@@ -7,6 +7,7 @@ Where something is, on one line from its start to its end. Press or drag along i
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `label` | `string` | required | What it is the time of, for a screen reader. |
+| `kind` | `Playing['kind']` | `'film'` | What it is a line of. For a book it counts in pages, and the keys go one at a time. |
 | `at` | `number` | required | Where it is, in seconds. |
 | `length` | `number` | required | How long it is, in seconds. |
 | `onseek` | `(seconds: number) => void` | required | Hears where to go, once it is let go. |

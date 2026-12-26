@@ -237,5 +237,10 @@ export function createBookModel({ width, height, count, materials }: {
       staple.position.z = (top + bottom) / 2 * (1 - closure) + centre * closure;
     }
   }
-  return { group, frontCover: covers[0], backCover: covers[1], left: pages[0], right: pages[1], underPages, blocks, covers, spine, update };
+  /** Another number of pages between the same covers, like when the text gets larger. */
+  function recount(pages: number) {
+    count = pages;
+    previous = undefined;
+  }
+  return { group, recount, frontCover: covers[0], backCover: covers[1], left: pages[0], right: pages[1], underPages, blocks, covers, spine, update };
 }

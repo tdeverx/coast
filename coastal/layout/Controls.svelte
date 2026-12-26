@@ -8,8 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import Button from '../elements/Button.svelte';
-  import { clock } from '../elements/note';
-  import { hops } from '../elements/playing';
+  import { hops, left as leftOf, place } from '../elements/playing';
   import Scrubber from '../elements/Scrubber.svelte';
   import Slider from '../elements/Slider.svelte';
   import Surface from '../elements/Surface.svelte';
@@ -34,9 +33,9 @@
     leaves?: boolean;
   } = $props();
   const { share, focus } = useMotion();
-  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song');
+  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), plays = $derived(!host && !book);
   const line = $derived(host ? `${host} has the controls` : playing.line ?? playing.chapters?.findLast((one) => one.at <= playing.at)?.title);
-  const rest = $derived(clock(playing.length - playing.at));
+  const rest = $derived(leftOf(playing));
   const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1));
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
@@ -75,16 +74,17 @@
 
 {#snippet step(back: boolean)}
   {#if song}<Button bare material="none" icon={back ? 'skipBack' : 'skip'} label={back ? 'Previous song' : 'Next song'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
+  {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
 {#snippet jump(back: boolean)}<div class="jump" inert={!jumps} {@attach share('--near', () => jumps, 'push')}><div class="in" {@attach focus(() => jumps, 'push')}>{@render step(back)}</div></div>{/snippet}
 {#snippet where()}<div class="line">
   <div class="lead">
     <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
-    <Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text>
+    <Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text>
   </div>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
-  {#if !host}<div {@attach track}><Scrubber tall label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
+  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </div>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
@@ -92,7 +92,7 @@
   {#if screen.narrow}{@render where()}{/if}
   <div class="row" data-at={at}>
     <div class="first">
-      {#if !host}<span class="hole"></span>{/if}
+      {#if plays}<span class="hole"></span>{/if}
       <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
@@ -110,7 +110,7 @@
     {#if social || leaves}<span class="hole" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
 </div>
-{:else}<div class="row rest" data-at={at}>{#if !host}<span class="hole"></span>{/if}<span class="time"><Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
+{:else}<div class="row rest" data-at={at}>{#if plays}<span class="hole"></span>{/if}<span class="time"><Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
 
 <style>
   .row, .some, .volume { display: flex; align-items: center; }

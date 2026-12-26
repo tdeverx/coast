@@ -43,8 +43,7 @@ export function layerCurl(level: number, targets: readonly number[] = defaultCur
   const curls = boundLayerCurls(targets), at = Math.max(0, Math.min(curls.length - 1, level)), low = Math.floor(at), high = Math.ceil(at);
   return curls[low] + (curls[high] - curls[low]) * (at - low);
 }
-export function turningLayer(from: number, direction: number, progress: number, stackIndex: number) {
-  const target = from + direction * 2;
+export function turningLayer(from: number, direction: number, progress: number, stackIndex: number, target = from + direction * 2) {
   return (1 - progress) * Math.max(0, direction * (from - stackIndex) / 2) + progress * Math.max(0, direction * (stackIndex - target) / 2);
 }
 // One speculative decode at a time. A jump replaces the remaining work rather

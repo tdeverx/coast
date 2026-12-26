@@ -1,4 +1,5 @@
 import type { SkyName } from '../tokens/sky';
+import { clock } from './note';
 
 /** What is playing, for anything that shows it. The app plays, this only says what there is to show. */
 export type Playing = {
@@ -8,8 +9,8 @@ export type Playing = {
   line?: string;
   /** A still, or the cover. It fills what it stands in. */
   art: string;
-  /** Something to look at, or something to listen to. What is heard can be skipped from the smallest player. */
-  kind: 'film' | 'song';
+  /** Something to look at, to listen to or to read. What is heard can be skipped from the smallest player. A book does not run by itself, and where it is counts in pages. */
+  kind: 'film' | 'song' | 'book';
   paused?: boolean;
   /** It is on its way: light passes through its name, and the button that plays it is busy. */
   loading?: boolean;
@@ -17,9 +18,9 @@ export type Playing = {
   wrong?: string;
   /** The weather in place of its picture, while it cannot play. */
   sky?: SkyName;
-  /** Where it is, in seconds. */
+  /** Where it is, in seconds, or on which page. */
   at: number;
-  /** How long it is, in seconds. */
+  /** How long it is, in seconds, or in pages. */
   length: number;
   /** Its parts, in order, and where each begins, in seconds. */
   chapters?: Chapter[];
@@ -28,6 +29,9 @@ export type Playing = {
   /** What it looks like there, in seconds, for whoever goes along its line. Nothing where there is no picture yet. */
   still?: (seconds: number) => string | undefined;
 };
+/** How a place in it is said, and what is left of it. */
+export const place = (kind: Playing['kind'], at: number) => (kind === 'book' ? `Page ${Math.max(1, Math.round(at))}` : clock(at));
+export const left = ({ kind, at, length }: Pick<Playing, 'kind' | 'at' | 'length'>) => (kind === 'book' ? `of ${length}` : `−${clock(length - at)}`);
 export type Chapter = { at: number; title: string };
 /** `type` is one of Jellyfin's: `Intro`, `Recap`, `Preview`, `Commercial` or `Outro`. Others are left alone. */
 export type Segment = { type: string; start: number; end: number };

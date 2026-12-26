@@ -6,12 +6,13 @@
   import type { Attachment } from 'svelte/attachments';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import { resized } from '../materials/resized';
-  import { clock } from './note';
-  import { hops, type Chapter } from './playing';
+  import { hops, place, type Chapter, type Playing } from './playing';
 
-  let { label, at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
+  let { label, kind = 'film', at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
+    /** What it is a line of. For a book it counts in pages, and the keys go one at a time. */
+    kind?: Playing['kind'];
     /** Where it is, in seconds. */
     at: number;
     /** How long it is, in seconds. */
@@ -37,6 +38,8 @@
   /** From where to where each part goes. Without chapters it is one. */
   const parts = $derived.by(() => {
     // Each start once and in order: some files carry two chapters at the same moment, and a part is told apart by where it starts.
+    // Where the parts would be thinner than the cuts between them, it stays one line. by hand: about as many as an album or a long film has
+    if (chapters.length > 40) return [{ from: 0, to: length }];
     const cuts = [0, ...[...new Set(chapters.map(({ at }) => at).filter((at) => at > 0 && at < length))].sort((one, other) => one - other), length];
     return cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to }));
   });
@@ -58,7 +61,8 @@
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
     return () => { stop.abort(); off(); pointing = undefined; };
   };
-  const steps: Record<string, number> = { ArrowLeft: -hops.back, ArrowDown: -hops.back, ArrowRight: hops.back, ArrowUp: hops.back, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity };
+  const hop = $derived(kind === 'book' ? 1 : hops.back);
+  const steps: Record<string, number> = $derived({ ArrowLeft: -hop, ArrowDown: -hop, ArrowRight: hop, ArrowUp: hop, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity });
   function key(event: KeyboardEvent) {
     const by = steps[event.key];
     if (by === undefined || disabled) return;
@@ -67,7 +71,7 @@
   }
 </script>
 
-<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */

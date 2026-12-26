@@ -1,4 +1,4 @@
-import type { BindingKind, PageGrab, PhysicalOptions, CameraPose, FocusSession, PageMesh } from './model.ts';
+import type { BindingKind, PageGrab, PaperTone, PhysicalOptions, Room, CameraPose, FocusSession, PageMesh } from './model.ts';
 import { wrapAngle, coverFlipTarget } from './orientation.ts';
 import { finalSpreadIndex, interiorPage, spreadForPage } from './page-layout.ts';
 import { dragTurns, turnEase } from './turn-gesture.ts';
@@ -20,20 +20,21 @@ const softShadowChunk = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shado
 function softenShadows(shader: THREE.WebGLProgramParametersWithUniforms) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', softShadowChunk);
 }
-const blank = () => {
-  const c = document.createElement('canvas');
+const plainPaper: PaperTone = { paper: '#f1ecdf', edge: '#ece7d9', lines: ['#d4cebf', '#e1dacb'] };
+const blank = (color: string, c = document.createElement('canvas')) => {
   c.width = 640;
   c.height = 960;
   const x = c.getContext('2d')!;
-  x.fillStyle = '#f1ecdf';
+  x.fillStyle = color;
   x.fillRect(0, 0, c.width, c.height);
   return c;
 };
 /** One persistent comic or hardback binding with independently hinged covers. */
 export async function createRenderer(host: HTMLElement, options: PhysicalOptions) {
-  const { count, getPage, onState = () => {
+  const { getPage, onState = () => {
   }, onError = () => {
   } } = options;
+  let { count, room, tone } = options, layout = 0, arrived = 1;
   let disposed = false, opened = false, busy = Boolean(options.entrance), index = 1, resumeIndex = 1, curl = defaultCurlTargets[0], tilt: number = defaultViewTilts.open, closedTilt: number = defaultViewTilts.closed, zoom = 1, frame = 0, backClosed = false;
   let entrancePending = Boolean(options.entrance);
   let view = 'inspect', focusedSide = 1, readingY = 0, manualFraming = false, spreadAmount = 0;
@@ -51,10 +52,10 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   const book = new THREE.Group();
   book.visible = !entrancePending;
   scene.add(book);
-  const paper = blank();
+  const paper = blank((tone ?? plainPaper).paper);
   const [coverCanvas, lastCanvas] = await Promise.all([0, count - 1].map(getPage));
   // Validate GPU setup before allocating geometry, materials or textures.
-  const webgl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  const webgl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', /* What stands over the book can look at it again once it rests. */ preserveDrawingBuffer: Boolean(options.room) });
   const cleanups: (() => void)[] = [];
   const animations = new Set<(complete: boolean) => void>();
   cleanups.push(() => {
@@ -140,6 +141,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       return emptyTexture;
     if (textures.has(i))
       return textures.get(i)!;
+    const of = layout;
     if (!textureLoads.has(i)) textureLoads.set(i, getPage(i));
     // Share decoding, rather than a speculative GPU-admission decision, with
     // required callers that can arrive while this page is still loading.
@@ -147,6 +149,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     try {
       const canvas = await pending;
       if (disposed) throw new DOMException('Renderer disposed.', 'AbortError');
+      // The book was laid out anew meanwhile, and this is a page of the old one.
+      if (of !== layout) return speculative ? undefined : loadPageTexture(i, false);
       const existing = textures.get(i);
       if (existing) return existing;
       const bytes = pageTextureBytes(canvas.width, canvas.height);
@@ -178,18 +182,21 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   edgeCanvas.width = 16;
   edgeCanvas.height = paperEdgeLinesPerTile * 4;
   const edge = edgeCanvas.getContext('2d')!;
-  edge.fillStyle = '#ece7d9';
-  edge.fillRect(0, 0, 16, edgeCanvas.height);
-  for (let y = 2; y < edgeCanvas.height; y += 4) {
-    edge.fillStyle = y % 8 ? '#d4cebf' : '#e1dacb';
-    edge.fillRect(0, y, 16, 1);
+  function drawEdges({ edge: color, lines } = tone ?? plainPaper) {
+    edge.fillStyle = color;
+    edge.fillRect(0, 0, 16, edgeCanvas.height);
+    for (let y = 2; y < edgeCanvas.height; y += 4) {
+      edge.fillStyle = lines[y % 8 ? 0 : 1];
+      edge.fillRect(0, y, 16, 1);
+    }
   }
+  drawEdges();
   const edges = texture(edgeCanvas);
   cleanups.push(() => edges.dispose());
   edges.wrapS = edges.wrapT = THREE.RepeatWrapping;
   const material = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, roughness: paperFinish.roughness, metalness: 0, side: THREE.DoubleSide });
   const edgeMaterial = material(edges);
-  const ivory = new THREE.MeshStandardMaterial({ color: '#e3ddcf', roughness: 1 });
+  const ivory = new THREE.MeshStandardMaterial({ color: tone?.edge ?? '#e3ddcf', roughness: 1 });
   const coverMaterial = (map: THREE.Texture) => {
     const m = new THREE.MeshPhysicalMaterial({ map, ...coverFinish, shadowSide: THREE.DoubleSide });
     m.onBeforeCompile = softenShadows;
@@ -232,7 +239,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     return m;
   };
   const binding = createBookModel({ width, height, count, materials: { edges: edgeMaterial, ivory, boardEdge, frontInside, backInside, frontOutside: coverFront, backOutside: coverBack, left: sheetMaterial(emptyTexture), right: sheetMaterial(emptyTexture), underLeft: [underMaterial(1), underMaterial(2)], underRight: [underMaterial(1), underMaterial(2)], staple: stapleMaterial } });
-  const { group: bindingRoot, frontCover, backCover, left, right } = binding;
+  const { group: bindingRoot, recount, frontCover, backCover, left, right } = binding;
   book.add(bindingRoot);
   function makePage(side: number, map: THREE.Texture) {
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height, pageMeshSegments.width, pageMeshSegments.height), sheetMaterial(map));
@@ -268,7 +275,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       mesh.userData.uvSide = side;
     }
     const size = pageDimensions(modelKind, width, height);
-    const from = mesh.userData.record?.from ?? index, level = turningLayer(from, side, turn, stackIndex ?? from), paperDepth = bindingDimensions(modelKind, height, thicknessPercent).depth;
+    const from = mesh.userData.record?.from ?? index, level = turningLayer(from, side, turn, stackIndex ?? from, mesh.userData.record?.target), paperDepth = bindingDimensions(modelKind, height, thicknessPercent).depth;
     const depths = stackDepths(stackIndex ?? from, count, paperDepth), weight = turningCurlScale(side, turn, paperDepth > 0 ? depths.left / paperDepth : .5, weightMultipliers);
     const restCurl = layerRestCurl(layerCurl(level, [curl, ...layerCurls]) * weight);
     const depth = sheetPitch(count, paperDepth) * level;
@@ -373,22 +380,29 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       center.add(bindingRoot.position);
     return { width: bounds.max.x - bounds.min.x, height: bounds.max.y - bounds.min.y, center };
   }
-  const controlInset = () => Math.min(.3, 72 / Math.max(1, host.clientHeight));
+  const controlInset = () => room ? Math.min(.45, (room.top + room.bottom) / 2 / Math.max(1, host.clientHeight)) : Math.min(.3, 72 / Math.max(1, host.clientHeight));
+  /** The share of the width that is free. */
+  const free = () => room ? Math.max(.1, 1 - (room.left + room.right) / Math.max(1, host.clientWidth)) : 1;
+  /** With a room the whole page stands in it, however high or wide that is. */
+  function frameFor(w: number, h: number, planeZ = 0) {
+    if (!room) return pageFrame(w, h, camera.aspect, planeZ, controlInset());
+    return pageFrame(w, h, camera.aspect, planeZ, controlInset(), Math.max(1 / free(), h * camera.aspect / (w * (1 - 2 * controlInset()))));
+  }
   function readingFrame(side = focusedSide, atIndex = index) {
     if (opened) {
       const insideCover = side < 0 ? atIndex === 1 : atIndex + 1 === count - 2;
       const size = insideCover ? { width, height } : pageDimensions(modelKind, width, height);
-      return { ...pageFrame(size.width, size.height, camera.aspect, 0, controlInset()), ...size, centerX: side * size.width / 2 };
+      return { ...frameFor(size.width, size.height), ...size, centerX: side * size.width / 2 };
     }
     const surface = coverSurface();
-    return { ...pageFrame(surface.width, surface.height, camera.aspect, surface.center.z, controlInset()), width: surface.width, height: surface.height, centerX: surface.center.x };
+    return { ...frameFor(surface.width, surface.height, surface.center.z), width: surface.width, height: surface.height, centerX: surface.center.x };
   }
   const shadowCasters = bindingRoot.children.filter((mesh): mesh is THREE.Mesh => mesh instanceof THREE.Mesh && mesh.castShadow);
-  let previousShadow = '';
+  let previousShadow = '', still = false;
   function render() {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (!disposed && !document.hidden) {
+    if (!disposed && !document.hidden && !still) {
       updateBinding();
       rotX = wrapAngle(rotX);
       rotY = wrapAngle(rotY);
@@ -406,6 +420,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       shadowOffset.set(.06, -.08, -.01).applyQuaternion(floor.quaternion);
       contact.position.copy(floor.position).add(shadowOffset);
       contact.scale.x = 1 + .8 * spreadAmount;
+      contact.material.opacity = arrived;
+      floor.material.opacity = .24 * arrived;
       light.updateMatrixWorld();
       light.target.updateMatrixWorld();
       const shadow = [book.visible, ...book.matrixWorld.elements, ...light.matrixWorld.elements, ...light.target.matrixWorld.elements,
@@ -441,6 +457,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     rotZ = from.rotation[2] * (1 - t);
   }
   function readingMotion(from: CameraPose, t: number, side: number | null, atIndex = index) {
+    // A single page stays where it is, and only the leaf moves.
+    if (options.single && side === focusedSide && view === 'page' && opened) return;
     const middle = spreadPosition(), frame = readingFrame(side ?? focusedSide, atIndex), out = ease(Math.min(1, t / .35)), inside = readingTurnBlend(t);
     const closing = side === null, destination = closing ? spreadPosition(false) : new THREE.Vector3(frame.centerX, frame.limit, frame.distance);
     camera.position.copy(from.position).lerp(middle, out).lerp(destination, inside);
@@ -457,6 +475,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   }
   function spreadPosition(isOpen = opened) {
     const fov = Math.tan(35 * Math.PI / 360);
+    if (room)
+      return new THREE.Vector3(0, 0, Math.max(height / (2 * fov * (1 - 2 * controlInset())), (isOpen && count > 1 ? width * 2 : width) / (2 * fov * camera.aspect * free())) + .12);
     return new THREE.Vector3(0, -.1, Math.max((height + .95) / (2 * fov * (1 - 2 * controlInset())), (isOpen && count > 1 ? width * 2 + .6 : width + 1) / (2 * fov * camera.aspect)));
   }
   function fit() {
@@ -466,6 +486,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     camera.zoom = 1;
     const rect = host.getBoundingClientRect();
     camera.aspect = rect.width / Math.max(1, rect.height);
+    // Off the middle by looking past it, so the book is drawn the same wherever it stands.
+    if (room) camera.setViewOffset(rect.width, rect.height, (room.right - room.left) / 2, (room.bottom - room.top) / 2, rect.width, rect.height);
     if (isReading()) {
       const frame = readingFrame();
       readingY = clampScroll(readingY, frame.limit);
@@ -575,7 +597,24 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     trim();
     warmNeighbors();
   }
-  async function enter(page = 2) {
+  /** Where the closed book has to be for its cover to lie exactly over something on the page, like the picture that was pressed. */
+  function poseOver(rect: DOMRect) {
+    const at = host.getBoundingClientRect(), pixels = at.height / (2 * Math.tan(35 * Math.PI / 360)), middle = spreadPosition(false);
+    [rotX, rotY, rotZ] = [0, 0, 0];
+    const { center } = coverSurface(), high = rect.height * middle.z / (height * pixels + rect.height * center.z), distance = middle.z - center.z * high, wide = rect.width * distance / (width * pixels);
+    const x = rect.left + rect.width / 2 - at.left - at.width / 2 + (room ? (room.right - room.left) / 2 : 0), y = rect.top + rect.height / 2 - at.top - at.height / 2 + (room ? (room.bottom - room.top) / 2 : 0);
+    return { scale: new THREE.Vector3(wide, high, high), position: new THREE.Vector3(x * distance / pixels + middle.x - center.x * wide, middle.y - y * distance / pixels - center.y * high, 0) };
+  }
+  /** Between there and its place in the middle, straightening up on the way. */
+  function carry(pose: ReturnType<typeof poseOver>, t: number) {
+    arrived = t;
+    book.scale.copy(pose.scale).lerp(new THREE.Vector3(1, 1, 1), t);
+    book.position.copy(pose.position).multiplyScalar(1 - t);
+    rotX = -closedTilt * Math.PI / 180 * t * Math.min(1, t * 1.5);
+    rotY = Math.sin(Math.PI * t) * -.35;
+    rotZ = 0;
+  }
+  async function enter(page = 2, from?: DOMRect) {
     if (!entrancePending || disposed)
       return;
     view = 'spread';
@@ -587,7 +626,9 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       focusedSide = Number(page) - 1 === index ? -1 : 1;
       camera.position.copy(spreadPosition());
       const travel = (2 * camera.position.z * Math.tan(camera.fov * Math.PI / 360) + height) / 2 + .5;
+      const start = from && poseOver(from);
       const draw = (t: number) => {
+        if (start) return carry(start, t);
         const pose = bookEntrancePose(t, travel, closedTilt);
         book.position.y = pose.y;
         [rotX, rotY, rotZ] = pose.rotation;
@@ -597,7 +638,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       render();
       // The closed outside covers are sufficient for the entrance. Required
       // opening faces load alongside its motion; speculation starts afterwards.
-      await Promise.all([animate(1400, draw), insideCover(false), spread(false)]);
+      await Promise.all([animate(from ? 720 : 1400, draw), insideCover(false), spread(false)]);
     }
     catch (error) {
       opened = false;
@@ -611,7 +652,9 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     finally {
       entrancePending = false;
       openingCover = false;
-      book.position.y = 0;
+      book.position.set(0, 0, 0);
+      book.scale.set(1, 1, 1);
+      arrived = 1;
       book.visible = true;
       busy = false;
       warmNeighbors();
@@ -619,7 +662,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       redraw();
     }
   }
-  async function leave() {
+  async function leave(to?: () => DOMRect | undefined) {
     if (disposed || entrancePending) return;
     if (opened) await closeFront();
     if (disposed) return;
@@ -629,6 +672,21 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     busy = true;
     notify();
     const travel = (2 * camera.position.z * Math.tan(camera.fov * Math.PI / 360) + height) / 2 + .5;
+    const rect = to?.();
+    if (rect) {
+      const was = [rotX, rotY, rotZ], end = poseOver(rect), back = backClosed;
+      await animate(620, t => {
+        carry(end, 1 - t);
+        // From the back cover it turns round on the way.
+        if (back) rotY += Math.PI * t;
+        const settle = Math.max(0, 1 - t * 3);
+        rotX = rotX * (1 - settle) + was[0] * settle;
+        rotZ = was[2] * settle;
+      });
+      book.visible = false;
+      render();
+      return;
+    }
     await animate(1400, t => {
       const pose = bookEntrancePose(1 - t, travel, closedTilt);
       book.position.y = pose.y;
@@ -680,7 +738,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
         });
       const openingStart = cameraPose();
       opened = true;
-      const destination = spreadPosition(), insideSide = back ? 1 : -1;
+      const destination = spreadPosition(), insideSide = back || options.single ? 1 : -1;
       const committed = await gesture.animate(850, (t: number) => {
         frontFold = back ? 0 : 1 - t;
         backFold = back ? 1 - t : 0;
@@ -760,6 +818,62 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       notify();
       redraw();
     }
+  }
+  /** Turns there from here: a few leaves one after the other, each with a share of the pages between, so the book gets thinner on one side and thicker on the other. */
+  async function flipTo(page: number): Promise<void> {
+    const target = spreadForPage(page, count), sheets = Math.abs(target - index) / 2;
+    if (busy || disposed || !opened || !sheets || reduced || view === 'inspect')
+      return goToPage(page);
+    const direction = Math.sign(target - index), start = index, leaves = Math.min(3, sheets);
+    const side = isReading() ? options.single || page - 1 !== target ? 1 : -1 : undefined;
+    for (let leaf = 1; leaf <= leaves; leaf++)
+      cascadeTurn(direction, side, undefined, start + direction * 2 * Math.round(sheets * leaf / leaves));
+  }
+  /** The same book laid out again, with another number of pages, another paper or both. Every printed face is drawn anew. */
+  async function relay(pages: number, page: number, next = tone): Promise<void> {
+    while ((busy && !entrancePending) || cascade.busy) {
+      await new Promise(resolve => setTimeout(resolve, 16));
+      if (disposed) return;
+    }
+    const mine = ++layout, was = busy, old = [...textures.values()].filter(texture => texture !== cover && texture !== last);
+    count = cascade.count = pages;
+    recount(pages);
+    if (next && next !== tone) {
+      tone = next;
+      blank(next.paper, paper);
+      emptyTexture.needsUpdate = true;
+      drawEdges();
+      edges.needsUpdate = true;
+      ivory.color.set(next.edge);
+    }
+    textures.clear(); textureSizes.clear(); textureLoads.clear();
+    for (const [face, map, canvas] of [[0, cover, coverCanvas], [count - 1, last, lastCanvas]] as const) {
+      textures.set(face, map);
+      textureSizes.set(face, pageTextureBytes(canvas.width, canvas.height));
+    }
+    index = resumeIndex = spreadForPage(page, count);
+    still = !entrancePending;
+    busy = true;
+    try {
+      const [a, b] = await Promise.all([insideTexture(index), insideTexture(index + 1), previewTextures(index), insideCover(false), insideCover(true)]);
+      if (disposed || mine !== layout) return;
+      left.material.map = a;
+      right.material.map = b;
+    }
+    catch (error) {
+      if (!disposed && mine === layout) onError(error);
+    }
+    finally {
+      if (mine === layout) {
+        still = false;
+        busy = was;
+      }
+    }
+    if (disposed) return;
+    if (!entrancePending) render();
+    old.forEach(texture => texture.dispose());
+    warmNeighbors();
+    notify();
   }
   async function closeFront(grab?: PageGrab): Promise<void> {
     return closeCover(false, grab);
@@ -888,8 +1002,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     if (close)
       void closeCover(close > 0, closeGrab);
   }
-  function cascadeTurn(direction: number, focusSide?: number, grab?: PageGrab) {
-    const reservation = cascade.reserve(index, direction, grab);
+  function cascadeTurn(direction: number, focusSide?: number, grab?: PageGrab, to?: number) {
+    const reservation = cascade.reserve(index, direction, grab, to);
     if (!reservation)
       return;
     if ('close' in reservation) {
@@ -1090,12 +1204,16 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     fit();
     notify();
   }
+  function nextStep(direction: number) {
+    const action = readingStep({ opened, backCover: backClosed, side: options.single ? Math.sign(direction) : focusedSide, index, count }, direction);
+    return options.single && !opened && direction > 0 ? 'open' : action;
+  }
   async function stepPage(direction: number, { grab }: {
     grab?: PageGrab;
   } = {}): Promise<void> {
     if (busy || disposed || options.controlled?.() === false)
       return;
-    const action = readingStep({ opened, backCover: backClosed, side: focusedSide, index, count }, direction);
+    const action = nextStep(direction);
     if (action === 'open')
       return open(undefined, { reading: true, grab });
     if (action === 'stay')
@@ -1106,8 +1224,9 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       return closeFront(grab);
     if (action === 'back')
       return closeLast(grab);
-    await turn(direction, { focusSide: direction > 0 ? -1 : 1, grab });
+    await turn(direction, { focusSide: options.single || direction < 0 ? 1 : -1, grab });
   }
+  const bindingRight = () => right;
   function pageTap(e: PointerEvent) {
     clearTimeout(clickTimer);
     if ((busy && !cascade.busy) || disposed)
@@ -1122,7 +1241,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
         void turn(cascadePages.some(page => page === hit.object) ? cascade.direction : (hit.object === right || hit.object === backCover ? 1 : -1), { grab: hitGrab(hit) });
       return;
     }
-    if (e.pointerType === 'touch') {
+    if (e.pointerType === 'touch' && !options.single) {
       const now = performance.now();
       if (lastTouch && now - lastTouch.time < 320 && Math.hypot(e.clientX - lastTouch.x, e.clientY - lastTouch.y) < 24) {
         lastTouch = null;
@@ -1148,6 +1267,15 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     const hit = raycaster.intersectObjects<THREE.Mesh>(opened ? [index === 1 ? frontCover : left, index + 1 >= count - 2 ? backCover : right] : [frontCover, backCover], false)[0];
     if (!hit)
       return;
+    if (opened && options.onTap) {
+      const grab = hitGrab(hit), right = hit.object === bindingRight() || hit.object === backCover;
+      if (options.onTap({ x: (e.clientX - rect.left) / rect.width, y: (e.clientY - rect.top) / rect.height, page: index + (right ? 1 : 0), u: grab?.u ?? 0, v: grab?.v ?? 0 })) return;
+    }
+    if (opened && options.single) {
+      // by hand: the first third of the page goes back, as in every other reader on a phone
+      void turn((e.clientX - rect.left) / rect.width < .33 ? -1 : 1, { grab: hitGrab(hit) });
+      return;
+    }
     const wasOpened = opened, atIndex = index, direction = opened ? (hit.object === right || hit.object === backCover ? 1 : -1) : (hit.object === backCover ? -1 : 1), grab = hitGrab(hit);
     clickTimer = setTimeout(() => {
       if (disposed || busy || opened !== wasOpened || index !== atIndex)
@@ -1164,8 +1292,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
       if (options.controlled?.() === false)
         return false;
       if (isReading()) {
-        const action = readingStep({ opened, backCover: backClosed, side: focusedSide, index, count }, direction);
-        return action !== 'stay';
+        return nextStep(direction) !== 'stay';
       }
       return opened || (!backClosed && direction > 0) || (backClosed && direction < 0);
     }, turn, fit, tap: pageTap, grabAt: pageGrab, canRotate: () => !opened, rotate: (dx: number) => {
@@ -1216,7 +1343,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   }
   function doubleClick(event: MouseEvent) {
     clearTimeout(clickTimer);
-    if (busy)
+    if (busy || options.single)
       return;
     if (isReading()) {
       void focusSpread();
@@ -1485,7 +1612,20 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     notify();
   }
   return {
-    enter, open, turn, goToPage, showPage, focusPage, focusSpread, toggleFocus,
+    enter, open, turn, goToPage, flipTo, relay, showPage,
+    /** What is printed on this one changed, so it is drawn again before it is next in sight. */
+    forget(page: number) {
+      if (requiredPages().has(page)) return;
+      textures.get(page)?.dispose();
+      textures.delete(page);
+      textureSizes.delete(page);
+      textureLoads.delete(page);
+    },
+    setRoom(next: Room) {
+      room = next;
+      if (!busy && !manualFraming) fit();
+    },
+     focusPage, focusSpread, toggleFocus,
     close() {
       if (opened && !busy && !disposed)
         return closeFront();

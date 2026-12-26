@@ -10,6 +10,7 @@
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import { drawn } from '../materials/materials';
+  import { light } from '../materials/light.svelte';
   import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
@@ -100,7 +101,9 @@
   const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on), !!tone) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
   // A colour stands on a little shade, so that red still reads on something red and what is behind it still comes through.
-  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep, element, tone && `var(--${tone})`, tone && 'color-mix(in srgb, var(--fill-shade), transparent)') : undefined);
+  // Over something as light as paper all glass has that shade.
+  const shade = $derived(light.on && material === 'glass' && element ? getComputedStyle(element).getPropertyValue('--fill-shade').trim() : undefined);
+  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep, element, tone && `var(--${tone})`, tone || shade ? 'color-mix(in srgb, var(--fill-shade), transparent)' : undefined) ?? shade : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
   const link = $derived(href && !disabled && !busy ? href : undefined);
   const as = $derived(!button ? 'div' as const : href ? 'a' as const : 'button' as const);
