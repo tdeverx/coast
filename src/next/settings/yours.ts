@@ -86,9 +86,8 @@ export const yours: Tab[] = [
       onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends along the side', also: 'rail strip compact hub friends faces' }),
     ] },
     // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
-    { id: 'blur', name: 'Blur', settings: [
-      one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' }),
-      onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On screen at all times, on this device', also: 'debug view fps frames stutter performance speed slow' })] },
+    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
+    { id: 'debug', name: 'Debug view', settings: [onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On this device', also: 'debug on screen fps frames stutter performance speed slow' })] },
     { id: 'cards', name: 'Cards', settings: [onOff('badges', 'Your own badges', 'layers', true, { keeps: 'features.cardLayouts', also: 'personalise media card layout corners' })] },
     { id: 'season', name: 'Seasons', settings: [
       onOff('weather', 'Seasonal effects', 'snow', false, { keeps: 'seasonalEffects.mode', near, also: 'snow rain weather' }),

@@ -71,7 +71,7 @@
   /* In the margin along the foot, the one strip nothing else stands in. */
   .rate { position: fixed; inset: auto 0 0; min-height: var(--space-edge); display: grid; gap: var(--space-tight); place-items: center; align-content: center; pointer-events: none; contain: layout style; }
   .on { padding-inline: var(--space-nest); border-radius: var(--radius-round); background: var(--fill-shade); }
-  /* In the one corner nothing of the frame stands in, above the row along the bottom, which takes the whole width on a phone. */
-  .all { position: fixed; inset: auto auto calc(var(--space-edge) + var(--height-row) + var(--space-gap)) var(--space-edge); display: grid; gap: var(--space-tight); min-width: var(--width-half); padding: var(--space-nest); --corner: var(--radius); --side: var(--width-half); background: var(--fill-shade); pointer-events: none; contain: layout style; }
+  /* In the one corner nothing of the frame stands in, above the row along the bottom, which takes the whole width on a phone. All of the page's own dark, or what scrolls under it would run through the numbers. */
+  .all { position: fixed; inset: auto auto calc(var(--space-edge) + var(--height-row) + var(--space-gap)) var(--space-edge); display: grid; gap: var(--space-tight); min-width: var(--width-half); padding: var(--space-nest); --corner: var(--radius); --side: var(--width-half); background: var(--canvas); pointer-events: none; contain: layout style; }
   .one { display: flex; align-items: center; gap: var(--space-nest); }
 </style>
