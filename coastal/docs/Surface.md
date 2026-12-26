@@ -24,6 +24,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
 | `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
+| `anchored` | `boolean` | `false` | Other glass never moves it: what splits off it or flows into it bounces as ever, and it stays where it is, also when it grows or shrinks. It still answers a hand. The one approved exception to how glass bounces, for the bar of a `FullPlayer`. Only for glass. |
 | `connected` | `boolean \| number` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. |
 | `from` | `HTMLElement` |  | The glass in its `Group` it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |

@@ -9,14 +9,16 @@ const levels = ['episode', 'season', 'show'] as const;
  * First the one the server chose for it, which is the library's own or the one from the catalogue. Then the same sort of
  * picture from what it belongs to, an episode's season and then its series, and only after all of those the other sort.
  * An episode's own upright picture is a still of it, so it is a wide one. A level that has nothing is passed over.
+ * The catalogue's wide pictures come as large as they were made, up to 3840 px across. Only what fills the screen (`whole`)
+ * takes those: a card is asked for the size made for it, a tenth of the weight.
  */
-export function picturesOf(item: Pictured, wide: boolean): string[] {
+export function picturesOf(item: Pictured, wide: boolean, whole = false): string[] {
   const own = wide ? item.backdrop : item.poster, other = wide ? item.poster : item.backdrop;
   const sources = levels.flatMap((level) => { const images = item.artworkSources?.[level]; return images ? [{ level, images }] : []; });
   const same = sources.flatMap(({ level, images }) => (wide ? [images.backdrop, images.thumb, level === 'episode' ? images.primary : undefined] : [level === 'episode' ? undefined : images.primary]));
   const rest = sources.flatMap(({ images }) => (wide ? [images.primary] : [images.backdrop, images.thumb, images.primary]));
   const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
-  return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src))];
+  return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (whole ? src : src.replace('//image.tmdb.org/t/p/original/', '//image.tmdb.org/t/p/w1280/'))))];
 }
 
 const icons: Record<string, IconName> = {

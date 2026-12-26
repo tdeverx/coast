@@ -37,7 +37,7 @@ Give a surface in the group `connected`. On, it is one with the nearest surface 
 ```
 
 - What connects has to be in the same group, so also in the same layer: glass in two layers is drawn apart and cannot flow together.
-- It is small while it touches what it leaves or flows into, so that never bulges: a quarter of its size at half the way. What is in it has blurred and faded away before it runs into the other, and comes only once it stands clear.
+- It is small while it touches what it leaves or flows into, so that never bulges: a third of its size at half the way. What is in it has blurred and faded away before it runs into the other, and comes only once it stands clear.
 - Something longer than what it belongs to, like the list under a [Search](Search.md), leaves and comes back by the end that faces it. So it hangs from that until the thread snaps, however long it is.
 - A group draws twelve pieces at most, with what is on its way out among them.
 - Connected, it cannot be pressed or tabbed to. Its place stays free, so nothing jumps when it comes back.
@@ -62,6 +62,7 @@ Every split, join and change of size bounces by the same calculation as a drag t
 
 - The force is the speed it really had, that way. Turned round halfway only the way back counts, and a thread that did not snap just lets go. A finger that holds it halfway pulls the thread too, and what it lets go of goes on at the speed of the finger.
 - Whatever takes part in one movement bounces on one spring, that of the piece that is left, hit or grown, so a small circle and a wide pill move as one. Never further than a press goes.
+- **The one approved exception:** the bar of a `FullPlayer`, the pill of its `Chat` with the controls in it, is `anchored` (on `Surface`). What splits off it or flows back into it bounces as described here, and the bar itself is never pulled, knocked or carried on by that, also not when it grows or shrinks. It still answers a pointer and stretches under a drag. The owner asked for this on 26 December 2026, so a consistency pass leaves it as it is. Nothing else is anchored.
 - A drag that is let go goes back harder the further it went, up to twice as fast as its spring alone would take it (`snaps`). A short one is as it was. A thread that snaps lets go the same way.
 - What can split or join always bounces, also when it cannot be pressed. Other glass that does not answer a hand (`interactive`) stands still.
 - What stands in glass is held at its corner and stretches with it, while it bounces and while it goes to another size, never more than under a hand. No piece does that itself.

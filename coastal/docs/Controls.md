@@ -10,6 +10,7 @@ What someone can do with what has the whole screen, for the pill of a `Chat`. Sm
 | `all` | `boolean` | `false` | All of it, or only how far it is. |
 | `at` | `'right' \| 'left' \| 'middle'` | `'right'` | The side the pill stands at. Play is at the other end. |
 | `social` | `boolean` | `false` | The chat and the reactions stand at its end, so it leaves room for those. |
+| `leaves` | `boolean` | `false` | The button to stop or leave stands at its end too, grown, and needs its room. |
 
 <!-- /options -->
 

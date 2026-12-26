@@ -20,3 +20,10 @@ test('a title with nothing above it has its own two, and one without any has non
 test('each kind has a sign for where its picture is missing', () => {
   expect(iconOf('book')).toBe('book'); expect(iconOf('game')).toBe('gamepad'); expect(iconOf('collection')).toBe('collection'); expect(iconOf('unknown')).toBe('film');
 });
+
+test('a card asks the catalogue for a picture its own size, and only what fills the screen for the largest', () => {
+  const film = { backdrop: 'https://image.tmdb.org/t/p/original/a.jpg', poster: 'https://image.tmdb.org/t/p/w780/p.jpg' };
+  expect(picturesOf(film, true)).toEqual(['https://image.tmdb.org/t/p/w1280/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
+  expect(picturesOf(film, true, true)).toEqual(['https://image.tmdb.org/t/p/original/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/original/a' }, true)).toEqual(['/api/v1/artwork/original/a']);
+});

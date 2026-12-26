@@ -78,6 +78,8 @@
   const hands = $derived(player?.hands), held = $derived(!!player && !aside);
   const all = $derived(held && view === 'rest' && !!hands?.there && grown);
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
+  // The way out of what plays is a button of its own at the very end, only with all the controls. On a phone in company there is no room for it, and the way out is in the hub.
+  const leaves = $derived(!!player && !(screen.phone && !alone)), quits = $derived(form === 'all');
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
   $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
@@ -265,16 +267,16 @@
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
-          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
+          <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
-              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} />{/if}
+              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -351,6 +353,10 @@
   /* Whole controls in the line. At rest it is as big as your picture in the other corner, with as little round it. */
   .end, .play { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
   .end { display: flex; gap: var(--space-tight); }
+  /* The way out, at the very end, only while the controls are all there. It has no room until then, so the others stand where they always do. */
+  .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight))); margin-inline-start: calc(-1 * var(--space-tight)); }
+  [data-at='left'] .leave { justify-content: start; margin-inline: 0 calc(-1 * var(--space-tight)); }
+  .leave > div { opacity: 0; visibility: hidden; }
   /* The button stands at the edge the pill does, under the pictures. */
   [data-at='left'] .end { flex-direction: row-reverse; right: auto; left: calc(-1 * var(--less)); }
   /* At the other end, in the room the controls leave for it. */

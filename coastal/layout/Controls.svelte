@@ -21,7 +21,7 @@
   import { waits } from '../tokens/hands';
   import { screen } from '../tokens/screen';
 
-  let { player, all = false, at = 'right', social = false }: {
+  let { player, all = false, at = 'right', social = false, leaves = false }: {
     /** What is playing, and what can be done with it. */
     player: Held;
     /** All of it, or only how far it is. */
@@ -30,6 +30,8 @@
     at?: 'right' | 'left' | 'middle';
     /** The chat and the reactions stand at its end, so it leaves room for those. */
     social?: boolean;
+    /** The button to stop or leave stands at its end too, grown, and needs its room. */
+    leaves?: boolean;
   } = $props();
   const { share, focus } = useMotion();
   const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song');
@@ -103,12 +105,11 @@
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
       </div>{/if}
       {#if flips}<span class="by" inert={loud} {@attach focus(() => !loud, 'push')}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></span>{/if}
-      {#if !(screen.phone && social)}<span class="by" inert={loud} {@attach focus(() => !loud || flips, 'push')}><Button bare material="none" icon="exit" label={host ? 'Leave' : 'Stop'} onclick={player.onstop} /></span>{/if}
     </div>
-    {#if social}<span class="hole both"></span>{/if}
+    {#if social || leaves}<span class="hole" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
 </div>
-{:else}<div class="row rest" data-at={at}><span class="hole"></span><span class="time"><Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text></span>{#if social}<span class="hole both"></span>{/if}</div>{/if}
+{:else}<div class="row rest" data-at={at}><span class="hole"></span><span class="time"><Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
 
 <style>
   .row, .some, .volume { display: flex; align-items: center; }
@@ -118,7 +119,9 @@
   .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); gap: var(--space-nest); height: calc(var(--size-control) - 2 * var(--space-nest)); margin-inline: calc(-1 * var(--space-tight)); }
   .time { --share: 100%; display: flex; gap: var(--space-nest); padding-inline: var(--space-nest); }
   .hole { flex: none; width: var(--outer-height); }
-  .both { width: calc(2 * var(--outer-height) + var(--space-tight)); }
+  /* Room for as many buttons as stand at its end, with the space between them. */
+  .hole[data-more='2'] { width: calc(2 * var(--outer-height) + var(--space-tight)); }
+  .hole[data-more='3'] { width: calc(var(--outer-height) + 2 * (var(--outer-height) + var(--space-tight))); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
   .all { --full: calc(min(var(--width-wide), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }

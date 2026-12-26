@@ -203,10 +203,10 @@
 
 {#snippet scene()}
   <div class="scene" data-corner={card ? '' : undefined} data-body={card ? '' : undefined} data-lg-rides={card ? '' : undefined}>
-  <!-- Under the blur and the dark, all of it only to look at. -->
+  <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
     <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img src={one.art} alt="" draggable="false" loading={top ? undefined : 'lazy'} decoding="async" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}

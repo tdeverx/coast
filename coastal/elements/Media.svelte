@@ -29,7 +29,7 @@
 </script>
 
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
-  {#if picture}{#key picture}<img src={picture} alt={name} draggable="false" loading="lazy" decoding="async" onerror={fail} />{/key}
+  {#if picture}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} />{/key}
   {:else if shape === 'circle'}{#if name}<Text role={size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>{/if}
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
   {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}
