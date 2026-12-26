@@ -237,8 +237,8 @@
   }
 </script>
 
-<!-- A press anywhere else closes it. Escape first leaves the reactions. -->
-<svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target)) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
+<!-- A press anywhere else closes it, but not one in a menu that one of its buttons opened. Escape first leaves the reactions. -->
+<svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target) && !(event.target instanceof Element && event.target.closest('[role=menu]'))) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
 
 <div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach feed.reach}><div></div></div>

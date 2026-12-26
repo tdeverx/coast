@@ -125,15 +125,16 @@
   .all[data-at='middle'] { justify-items: center; }
   .all > :global(*) { width: var(--wide, var(--full)); }
   .all > .row { justify-content: end; }
-  .first { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; overflow-x: clip; }
+  .first { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
   [data-at='left'] > .first { flex-direction: row-reverse; }
   /* The line with a jump at each of its ends, back before it and on after it, whichever side play stands on. */
   .mid { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
   /* Nothing at rest, so the line has their room. As high as the pill, so a pointer gets there from the line whichever way it goes. */
-  .jump { --near: 0; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-self: stretch; width: calc(max(0, var(--near)) * var(--outer-height)); margin-block: calc(-1 * var(--space-nest)); pointer-events: auto; }
+  .jump { --near: 0; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-self: stretch; width: calc(max(0, var(--near)) * var(--size-control)); margin-block: calc(-1 * var(--space-nest)); pointer-events: auto; }
   .jump > .in { opacity: 0; visibility: hidden; }
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
-  .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); }
+  /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
+  .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); overflow-x: clip; }
   /* As high as the pill, so the line is easy to hit. */
   .first .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
   .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block-start: var(--space-nest); }
@@ -146,7 +147,8 @@
   /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. `--past` is how far it comes out at each side. */
   .volume { --loud: 0; --past: calc(var(--width-least) / 2 + var(--space-gap)); --out: max(0, var(--loud)); position: relative; }
   .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--past)); pointer-events: auto; opacity: 0; visibility: hidden; }
-  .level { display: flex; align-items: center; flex: none; width: calc(var(--width-least) + var(--size-control)); }
+  /* The button for the sound is a circle in the round end of the glass, as close to its edge all round. The line takes the rest. */
+  .level { display: flex; align-items: center; flex: 1; min-width: 0; margin-inline-start: calc(-1 * var(--space-gap)); }
   /* While it is out nothing else in the row takes a press, so one that misses its line never lands on what lies under the glass. */
   /* What lies right under the glass goes out of sight meanwhile, or it would show through the line. */
   .by { display: flex; opacity: 0; visibility: hidden; }

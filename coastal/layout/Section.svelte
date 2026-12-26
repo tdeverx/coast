@@ -43,7 +43,8 @@
     if (!first) return;
     return together(node, () => {
       const one = node.children[first];
-      if (one) node.scrollLeft += one.getBoundingClientRect().left - node.getBoundingClientRect().left - parseFloat(getComputedStyle(node).paddingInlineStart);
+      // By where it is laid out, not where it is drawn: what holds the row may still be growing into place.
+      if (one instanceof HTMLElement) node.scrollLeft = one.offsetLeft - node.offsetLeft - parseFloat(getComputedStyle(node).paddingInlineStart);
     });
   };
 </script>
