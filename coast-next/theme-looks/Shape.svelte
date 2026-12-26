@@ -20,8 +20,7 @@
   ] as { part: Part; label: string; icon: IconName; least: number; most: number; unit?: string }[]);
   const as = $derived(({ slabs: 'fader', posters: 'bar', strips: 'number', beads: 'dial', views: 'bar' } as const)[look]);
   const colours = $derived(({ slabs: 'beads', posters: 'band', strips: 'band', beads: 'wheel', views: 'beads' } as const)[look]);
-  const stepped = ({ least, most, part, unit = '' }: (typeof numbers)[number]) => [0, 0.25, 0.5, 0.75, 1].map((share) => { const value = Math.round(least + share * (most - least)); return { name: `${value}${unit}`, change: { [part]: value } }; });
-  const nearest = (value: number, { least, most }: { least: number; most: number }) => Math.round(((value - least) / (most - least)) * 4);
+  const stepped = ({ least, most, part, unit = '' }: (typeof numbers)[number]) => [0, 0.5, 1].map((share) => { const value = Math.round(least + share * (most - least)); return { name: `${value}${unit}`, change: { [part]: value } }; });
   const names = Object.keys(tints) as Tint[];
 </script>
 
@@ -31,8 +30,8 @@
     <Segmented label="Made of" options={[{ value: 'glass', label: 'Glass' }, { value: 'plain', label: 'Plain' }]} bind:value={() => own.kind as string, (kind) => put({ kind: kind as Finish['kind'] })} />
   </div>
   {#if look === 'views'}
-    <Steps label="Colour" theme={themes.theme} of={at} options={names.map((tint) => ({ name: tint[0]!.toUpperCase() + tint.slice(1), change: { tint, ...(own.kind === 'glass' && own.amount < 25 ? { amount: 45 } : {}) } }))} on={names.indexOf(own.tint)} onpick={put} />
-    <div class="sets">{#each numbers as one (one.part)}<Steps label={one.label} theme={themes.theme} of={at} options={stepped(one)} on={nearest(own[one.part], one)} onpick={put} />{/each}</div>
+    <Steps plain label="Colour" theme={themes.theme} of={at} options={names.map((tint) => ({ name: tint[0]!.toUpperCase() + tint.slice(1), change: { tint, ...(own.kind === 'glass' && own.amount < 25 ? { amount: 45 } : {}) } }))} on={names.indexOf(own.tint)} onpick={put} />
+    <div class="sets">{#each numbers as one (one.part)}<Steps label={one.label} theme={themes.theme} of={at} options={stepped(one)} now={`${Math.round(own[one.part])}${one.unit ?? ''}`} on={stepped(one).findIndex(({ name }) => name === `${Math.round(own[one.part])}${one.unit ?? ''}`)} onpick={put} />{/each}</div>
   {:else}
     <div class="colours"><Tints as={colours} value={own.tint} onchange={(tint) => put({ tint, ...(own.kind === 'glass' && !own.amount ? { amount: 40 } : {}) })}>{#snippet middle(name)}<Bead theme={themes.theme} of={at} words={name} />{/snippet}</Tints></div>
     <div class="numbers">{#each numbers as { part, ...one } (one.label)}<Much {as} {...one} value={Math.round(own[part])} onchange={(to) => put({ [part]: to })} />{/each}</div>
