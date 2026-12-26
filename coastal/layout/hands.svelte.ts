@@ -24,6 +24,8 @@ export class Hands {
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
   moving = $state<number>();
   pointing = $state<number>();
+  /** A hand is down on something in it that is dragged, like the volume. The controls stay for as long as it is. */
+  holds = $state(false);
   /** The line itself, for what comes out over the place someone goes to on it. */
   line = $state.raw<HTMLElement>();
 }

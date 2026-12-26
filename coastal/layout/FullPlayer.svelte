@@ -87,7 +87,7 @@
 
   // The controls.
   let awake = $state(true), keys = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
-  const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || keys);
+  const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds || keys);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
   $effect(() => { const to = hands; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });

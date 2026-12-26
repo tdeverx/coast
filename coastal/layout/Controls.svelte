@@ -36,8 +36,11 @@
     const stop = new AbortController(), { signal } = stop;
     window.addEventListener('pointerdown', ({ target }) => { if (!node.contains(target as Node)) loud = false; }, { signal, capture: true });
     node.addEventListener('focusout', ({ relatedTarget }) => { if (relatedTarget && !node.contains(relatedTarget as Node)) loud = false; }, { signal });
+    // Dragged and held still, it would go to rest with the hand still on it.
+    const lets = () => { hands.holds = false; };
+    node.addEventListener('pointerdown', () => { hands.holds = true; window.addEventListener('pointerup', lets, { signal, once: true }); window.addEventListener('pointercancel', lets, { signal, once: true }); }, { signal });
     node.addEventListener('keydown', (event) => { if (event.key !== 'Escape' || !loud) return; event.preventDefault(); event.stopPropagation(); loud = false; }, { signal });
-    return () => stop.abort();
+    return () => { stop.abort(); lets(); };
   };
   const go = (by: number) => player.onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   /** A page that closes gives the keyboard back to its button. */
