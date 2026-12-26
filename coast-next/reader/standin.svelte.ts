@@ -9,7 +9,9 @@ export const setReadingExit = (to: typeof exit) => { exit = to; };
 export const setReadingNavigator = () => {};
 export function openBook({ id, title, kind, format, url }: { id: string; title: string; kind: 'book' | 'comic'; format: 'epub' | 'cbz'; url: string }) {
   const location = kept(id);
-  Object.assign(reader, { session: { id, workId: id, title, kind, format, url, edition: '', location, source: 'local' }, location, visible: true, error: '' });
+  // In a copy that is one file, the book is in its address, which not every page may fetch.
+  const file = url.startsWith('data:') ? new File([Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (one) => one.charCodeAt(0))], `${id}.${format}`) : null;
+  Object.assign(reader, { file, session: { id, workId: id, title, kind, format, url: new URL(url, window.location.href).href, edition: '', location, source: 'local' }, location, visible: true, error: '' });
 }
 export async function hideReading() { await exit?.().catch(() => {}); reader.visible = false; }
 export async function closeReading() { await hideReading(); reader.session = null; reader.location = null; }
