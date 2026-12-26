@@ -13,6 +13,7 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
 | `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
+| `host` | `string` |  | Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. |
 | `onplay` | `() => void` | required | Plays or pauses. |
 | `onskip` | `() => void` |  | On to the next one. Only for a song. |
 | `onstop` | `() => void` | required |  |

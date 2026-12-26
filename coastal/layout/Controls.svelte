@@ -41,7 +41,7 @@
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
   let beside = $state(false), near = $state(false);
-  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), jumps = $derived(song || finger.current || near);
+  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), jumps = $derived(!host && (song || finger.current || near));
   // From one to the next the keyboard is nowhere for a moment, and they have to outlast that, or it would go to something that is just leaving.
   $effect(() => { if (hands.keys) return void (near = true); const to = wanted, timer = setTimeout(() => { near = to; }, to ? waits.opens : waits.leaves); return () => clearTimeout(timer); });
   // The button for the sound is pressed: glass with its line has grown out of the middle of it, over it and the buttons beside it. It goes back in when the pointer leaves, and by a press anywhere else or Escape.
@@ -83,7 +83,8 @@
     <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
     <Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text>
   </div>
-  <div {@attach track}><Scrubber tall label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>
+  <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
+  {#if !host}<div {@attach track}><Scrubber tall label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </div>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
@@ -91,7 +92,7 @@
   {#if screen.narrow}{@render where()}{/if}
   <div class="row" data-at={at}>
     <div class="first">
-      <span class="hole"></span>
+      {#if !host}<span class="hole"></span>{/if}
       <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
@@ -109,7 +110,7 @@
     {#if social || leaves}<span class="hole" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
 </div>
-{:else}<div class="row rest" data-at={at}><span class="hole"></span><span class="time"><Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
+{:else}<div class="row rest" data-at={at}>{#if !host}<span class="hole"></span>{/if}<span class="time"><Text counts>{clock(playing.at)}</Text><Text quiet counts>−{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
 
 <style>
   .row, .some, .volume { display: flex; align-items: center; }

@@ -186,7 +186,7 @@
 
 {#snippet side()}<HubRail {hub} there={rail && !alone && (!playback.whole || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
 {#snippet pill()}
-  <Player playing={playback.playing} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+  <Player playing={playback.playing} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={playback.host} onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
     <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!playback.whole || playback.controls || hub.open)} upright={rail} />
   </Player>
 {/snippet}
