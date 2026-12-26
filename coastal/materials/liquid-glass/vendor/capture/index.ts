@@ -188,7 +188,7 @@ const parentOf = (element: Element): Element | null => {
 export function createCapture(
   root: HTMLElement,
   host: CaptureHost,
-  options: { backdrop: Rgba; hoverStyles?: false },
+  options: { backdrop: Rgba; hoverStyles?: false; onCard?: boolean },
 ): Capture {
   const telemetry = host.telemetry;
   const backdrop = options.backdrop;
@@ -205,6 +205,7 @@ export function createCapture(
     store,
     () => host.requestFrame(),
     (element) => invalidate(element),
+    options.onCard,
   );
 
   /** Elements to capture again: deep (with every descendant) or shallow (own drafts, text, layout). */

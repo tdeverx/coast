@@ -14,6 +14,11 @@ export function isAppleTouchDevice(): boolean {
   return navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
 }
 
+/** Coast: Firefox's engine. The others name it too, but only as what they are like. */
+export function isGecko(): boolean {
+  return typeof navigator !== "undefined" && /\bGecko\/\d/.test(navigator.userAgent ?? "");
+}
+
 /** Coast: Safari's engine, which is every browser on an iPhone. A worker can't tell, and says no. */
 export function isAppleEngine(): boolean {
   return typeof navigator !== "undefined" && (navigator.vendor ?? "").startsWith("Apple");

@@ -1,6 +1,8 @@
 import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
+import { createSheet } from "./sheet";
+import { isGecko } from "../scene/ios/detect";
 
 /** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
 const WARM_POLL_MS = 50;
@@ -25,7 +27,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     powerPreference: "high-performance", depth: false, stencil: false, desynchronized: false,
   };
   let renderer: Renderer | null = null;
-  let scratch: OffscreenCanvas | undefined;
+  let scratch: OffscreenCanvas | HTMLCanvasElement | undefined;
   let ready = false;
   let disposed = false;
   let startTimer: ReturnType<typeof setTimeout> | undefined;
@@ -100,7 +102,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   const restored = () => {
     if (disposed || !scratch || !renderer) return;
     try {
-      const gl = scratch.getContext("webgl2", contextOptions);
+      const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 could not be restored");
       renderer.restore(gl);
       lastDraw = -Infinity;
@@ -133,10 +135,11 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   queueMicrotask(() => {
     if (disposed) return;
     try {
-      scratch = new OffscreenCanvas(256, 256);
-      const gl = scratch.getContext("webgl2", contextOptions);
+      // Coast: in Firefox only an element is shown without a detour through memory (see `createSheet`).
+      scratch = isGecko() ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
+      const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");
-      const made = renderer = new Renderer(scratch, gl, true);
+      const made = renderer = new Renderer(scratch, gl, true, scratch instanceof HTMLCanvasElement ? createSheet(scratch) : undefined);
       made.shows = () => showPictures(made.takePictures(), canvases);
       // Surfaces may have already attached while context startup was deferred.
       for (const [id, pair] of canvases) {

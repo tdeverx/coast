@@ -46,7 +46,7 @@ import { createActivity } from "./activity";
 import { createAhead } from "./ahead";
 import { FIXED, VIEWPORT } from "../capture/frames";
 import { isRevealStyle, panelBoxes, panelChildBox } from "./ios/panel";
-import { supportsIOSPacing, isAppleTouchDevice } from "./ios/detect";
+import { supportsIOSPacing, isAppleTouchDevice, isGecko } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { createGlide, inlineGlide } from "./ios/glide";
@@ -728,7 +728,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     if (same && !force) return;
     capturedBackdrop = next;
     capture.destroy();
-    capture = createCapture(root, host, { backdrop: next, hoverStyles: options.hoverStyles });
+    capture = createCapture(root, host, { backdrop: next, hoverStyles: options.hoverStyles, onCard });
   };
 
   /**
@@ -921,6 +921,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let client: RenderClient | null = null;
   let capture: Capture | null = null;
   let createCapture: typeof import("../capture").createCapture | null = null;
+  /** Coast: whether frames of films and canvases stay on the card (see `frameOnCard`). A canvas can't be sent to a worker. */
+  const onCard = options.presentation === "direct" && isGecko();
   /** Sources added before the capture exists, and the stop function each one gets from it. */
   const pendingSources = new Set<{
     element: HTMLCanvasElement | HTMLVideoElement;
@@ -1072,7 +1074,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) client.attach(record.id, record.canvas);
     // The first capture walks the whole root, so invalidations made before it need no replay.
     capturedBackdrop = backdrop();
-    capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles });
+    capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles, onCard });
     for (const source of pendingSources) source.stop = capture.addSource(source.element);
     dirty = true;
     measureAll = true;

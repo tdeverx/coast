@@ -431,10 +431,12 @@ export class Renderer {
   private ownerBuf = new Float32Array(0);
 
   constructor(
-    private readonly canvas: OffscreenCanvas,
+    private readonly canvas: OffscreenCanvas | HTMLCanvasElement,
     private gl: GL,
     /** On iOS: the page puts what is drawn on its canvases (see `Picture` in the protocol). */
     private readonly onPage: boolean,
+    /** Coast: how what is drawn is taken from the canvas. Holds until the next one, which is all a canvas of the page promises. */
+    private readonly picture = () => (canvas as OffscreenCanvas).transferToImageBitmap(),
   ) {
     this.atlas = new Atlas(gl);
     this.maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE) as number;
@@ -2010,7 +2012,7 @@ export class Renderer {
   private take(copies: readonly Copy[]): number {
     if (!copies.length) return 0;
     const started = performance.now();
-    this.drawn.push({ bitmap: this.canvas.transferToImageBitmap(), copies });
+    this.drawn.push({ bitmap: this.picture(), copies });
     return performance.now() - started;
   }
 
