@@ -1,5 +1,6 @@
-import type { BindingKind, PageGrab, PaperTone, PhysicalOptions, Room, CameraPose, FocusSession, PageMesh } from './model.ts';
+import type { BindingKind, PageGrab, PhysicalOptions, Room, CameraPose, FocusSession, PageMesh } from './model.ts';
 import { wrapAngle, coverFlipTarget } from './orientation.ts';
+import { plainPaper } from './paper.ts';
 import { finalSpreadIndex, interiorPage, spreadForPage } from './page-layout.ts';
 import { dragTurns, turnEase } from './turn-gesture.ts';
 import { PageCascade } from './turn-cascade.ts';
@@ -20,7 +21,6 @@ const softShadowChunk = THREE.ShaderChunk.shadowmap_pars_fragment.replace(/shado
 function softenShadows(shader: THREE.WebGLProgramParametersWithUniforms) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <shadowmap_pars_fragment>', softShadowChunk);
 }
-const plainPaper: PaperTone = { paper: '#f1ecdf', edge: '#ece7d9', lines: ['#d4cebf', '#e1dacb'] };
 const blank = (color: string, c = document.createElement('canvas')) => {
   c.width = 640;
   c.height = 960;
@@ -34,7 +34,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   const { getPage, onState = () => {
   }, onError = () => {
   } } = options;
-  let { count, room, tone } = options, layout = 0, arrived = 1;
+  let { count, room, tone = plainPaper } = options, layout = 0, arrived = 1;
   let disposed = false, opened = false, busy = Boolean(options.entrance), index = 1, resumeIndex = 1, curl = defaultCurlTargets[0], tilt: number = defaultViewTilts.open, closedTilt: number = defaultViewTilts.closed, zoom = 1, frame = 0, backClosed = false;
   let entrancePending = Boolean(options.entrance);
   let view = 'inspect', focusedSide = 1, readingY = 0, manualFraming = false, spreadAmount = 0;
@@ -52,7 +52,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   const book = new THREE.Group();
   book.visible = !entrancePending;
   scene.add(book);
-  const paper = blank((tone ?? plainPaper).paper);
+  const paper = blank(tone.paper);
   const [coverCanvas, lastCanvas] = await Promise.all([0, count - 1].map(getPage));
   // Validate GPU setup before allocating geometry, materials or textures.
   const webgl = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power', /* What stands over the book can look at it again once it rests. */ preserveDrawingBuffer: Boolean(options.room) });
@@ -94,7 +94,8 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   try {
   const height = 4.25, width = height * coverCanvas.width / coverCanvas.height;
   let modelKind: BindingKind = options.modelKind === 'book' ? 'book' : 'comic';
-  let thicknessPercent = modelKind === 'comic' ? comicThicknessPercent(count) : (options.thickness ?? .6);
+  const byPages = () => modelKind === 'comic' || options.thickness === 'pages';
+  let thicknessPercent = byPages() ? comicThicknessPercent(count) : typeof options.thickness === 'number' ? options.thickness : .6;
   let frontFold = 1, backFold = 0, openingCover = false;
   let stackIndex: number | undefined, turnSurfaces: [
     number,
@@ -182,7 +183,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   edgeCanvas.width = 16;
   edgeCanvas.height = paperEdgeLinesPerTile * 4;
   const edge = edgeCanvas.getContext('2d')!;
-  function drawEdges({ edge: color, lines } = tone ?? plainPaper) {
+  function drawEdges({ edge: color, lines } = tone) {
     edge.fillStyle = color;
     edge.fillRect(0, 0, 16, edgeCanvas.height);
     for (let y = 2; y < edgeCanvas.height; y += 4) {
@@ -196,7 +197,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
   edges.wrapS = edges.wrapT = THREE.RepeatWrapping;
   const material = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, roughness: paperFinish.roughness, metalness: 0, side: THREE.DoubleSide });
   const edgeMaterial = material(edges);
-  const ivory = new THREE.MeshStandardMaterial({ color: tone?.edge ?? '#e3ddcf', roughness: 1 });
+  const ivory = new THREE.MeshStandardMaterial({ color: tone.block, roughness: 1 });
   const coverMaterial = (map: THREE.Texture) => {
     const m = new THREE.MeshPhysicalMaterial({ map, ...coverFinish, shadowSide: THREE.DoubleSide });
     m.onBeforeCompile = softenShadows;
@@ -708,7 +709,7 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     index = back ? finalSpreadIndex(count) : 1;
     warmNeighbors();
   }
-  async function open(page?: number, { reading = options.close || isReading(), grab }: {
+  async function open(page?: number, { reading = options.single || options.close || isReading(), grab }: {
     reading?: boolean;
     grab?: PageGrab;
   } = {}): Promise<void> {
@@ -745,8 +746,11 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
         frontFold = back ? 0 : 1 - t;
         backFold = back ? 1 - t : 0;
         spreadAmount = t;
-        if (reading)
+        if (reading) {
           readingMotion(readingStart, t, insideSide);
+          // A page to read lies flat, also when it was not flat before.
+          [rotX, rotY, rotZ] = readingStart.rotation.map(angle => angle * (1 - readingTurnBlend(t)));
+        }
         else if (!keepCamera)
           openingCamera(openingStart, destination, t);
         render();
@@ -840,13 +844,14 @@ export async function createRenderer(host: HTMLElement, options: PhysicalOptions
     const mine = ++layout, was = busy, old = [...textures.values()].filter(texture => texture !== cover && texture !== last);
     count = cascade.count = pages;
     recount(pages);
-    if (next && next !== tone) {
+    if (byPages()) thicknessPercent = comicThicknessPercent(pages);
+    if (next !== tone) {
       tone = next;
       blank(next.paper, paper);
       emptyTexture.needsUpdate = true;
       drawEdges();
       edges.needsUpdate = true;
-      ivory.color.set(next.edge);
+      ivory.color.set(next.block);
     }
     textures.clear();
     textureSizes.clear();

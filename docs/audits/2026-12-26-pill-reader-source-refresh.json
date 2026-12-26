@@ -19,7 +19,7 @@
     },
     "docs/reading.md": {
       "previous": "326ea26f99704dbc94afec7a5ca568c9048a842f9094df2186e891fde29a55a0",
-      "current": "98cbb3eef744503d17d8c23b0980b3dfdf75e28d7e7aafe1ed327bfd6b6489e0"
+      "current": "466d05d4ab1dc5b58faba89f9fff4c31a57ace81c1a2b2392baf7f1df2d1d2fc"
     },
     "package.json": {
       "previous": "824519f9c46e8947719e2022e5758a44166ae108946049c6e9140642f9aa470b",
@@ -27,7 +27,7 @@
     },
     "src/lib/reading/Reader.svelte": {
       "previous": "7c030115d9060d096ba465292876018ae7699836f559e7a77608d1b88d00ada5",
-      "current": "f050687f87f4eecc57d4e7875e34e9207cf4ba5add2f905d445adfe02312f48f"
+      "current": "bb906c186f03d204de1b76dd3c5ff5431d7900da22a9585ea6fae994764aa016"
     },
     "src/lib/reading/reader/epub-archive.ts": {
       "previous": "6b9ac551eae9b0577283c8360957e7773d7699aeb2f34075ae205b9d79cc5f85",
@@ -43,11 +43,11 @@
     },
     "src/lib/reading/reader/physical-reader.ts": {
       "previous": "8f805a4d442e6a578d7fe4961ca56d8822f8d14f12b574bd8d0a89f0742114be",
-      "current": "798417e83268eae20c20cefe3acda72f466770c3e234c1b8304438332a245cae"
+      "current": "2ac51a15af822f375a89536b29b8677f38105022c9e035dc5a8c1fb22187e3f8"
     },
     "src/lib/reading/reader/physical/renderer.ts": {
       "previous": "ef59927fd06e4599cb0d6c9f6152b6663bd2b67c7ebafbf0bf4d2ce6395607bc",
-      "current": "e46225f9bae18c9e55f7fbb78c00a97568b079aee401218e9881d1944e341363"
+      "current": "29afaa396af8a7998b7efb329057a5a680cc2a91aeb3121879d939539ad110b3"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "5374c8c1d443de72b391689600cba65d690d56f9987b3e5810b8e60faeea437d",

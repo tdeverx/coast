@@ -23,8 +23,8 @@
  function close(){if(preview){sample.visible=false;return;}void closeReading().catch(()=>{/* Keep the unsaved bookmark and its retry notice visible. */});}
  const held=holdReading({
   host:()=>preview?undefined:host,
-  // The words of an e-book are set for the screen they are on.
-  looks:surface=>applicationReader.session?.format!=='epub'?{}:surface.clientWidth<700?{single:true,room:{top:40,right:10,bottom:24,left:10}}:{room:{top:28,right:28,bottom:28,left:28}},
+  // On a phone an e-book is set for the screen it is on. Everywhere else it opens as every other book.
+  looks:surface=>applicationReader.session?.format!=='epub'?{}:surface.clientWidth<700?{single:true,room:{top:40,right:10,bottom:24,left:10}}:{},
   dismiss:close,
   told:text=>feedback.notify(text),
  });

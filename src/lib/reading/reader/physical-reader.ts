@@ -113,7 +113,7 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
       room,
       single: Boolean(options.single && text),
       close: single,
-      ...(text && { tone: text.tone, thickness: 3.4 }), // by hand: as thick as a novel
+      ...(text && { tone: text.tone, thickness: 'pages' as const }),
       onTap: tap => {
         if (options.controlled?.() !== false && text) {
           const to = text.link(tap.page, tap.u, tap.v);
@@ -164,25 +164,17 @@ export async function physicalReader(options: ReaderOptions): Promise<ReaderEngi
     await readerLoad(pending, signal);
     signal.throwIfAborted();
     options.progress?.({ phase: 'render' });
-    if (room) {
-      renderer!.setRoom(room);
-      // by hand: it lies a little less steep than without anything over it
-      renderer!.setTilt(3);
-      renderer!.setClosedTilt(8);
-    }
-    if (text)
-      renderer!.setCurl(1.1);
-    else
-      renderer!.setLight(.5);
+    renderer!.setLight(.5);
     await Promise.all([renderer!.enter(text ? 2 : pages.pageFor(options.location), options.from), text?.ready]);
     await idle();
-    const start = pages.pageFor(options.location);
+    // One that was never opened starts with its cover, whatever kind it is.
+    const start = text && !options.location ? 1 : pages.pageFor(options.location);
     if (text)
       await renderer!.relay(pages.count, start, text.tone);
     signal.throwIfAborted();
     page = pages.number(start - 1);
-    // A book with something round it opens by itself where someone was. One that starts with its cover shows that first.
-    if (room && (text || start > 1))
+    // A book with something round it opens by itself where someone was.
+    if (room && start > 1)
       await renderer!.open(start, { reading: Boolean(options.single) });
     await idle();
     kept = spot();

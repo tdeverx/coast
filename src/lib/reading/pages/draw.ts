@@ -1,13 +1,14 @@
 // Puts one page on a canvas, which is what the 3D book prints on its paper.
+import { plainPaper } from '../reader/physical/paper';
 import { GLUED, SPACE, type Chapter, type Found, type Style } from './book';
 import { blockOf, inlineOf, sizeOf, words, type Box, type Font, type Look, type Sheet } from './layout';
 
 /** What the paper and the print look like. These are the book, not the app round it. */
-export type Paper = { id: string; name: string; paper: string; ink: string; quiet: string; mark: string; edge: string; lines: [string, string]; /** Pictures are as dark as the paper. */ dark?: boolean };
+export type Paper = { id: string; name: string; paper: string; ink: string; quiet: string; mark: string; edge: string; block: string; lines: [string, string]; /** Pictures are as dark as the paper. */ dark?: boolean };
 export const papers: [Paper, ...Paper[]] = [
-  { id: 'paper', name: 'Paper', paper: '#f4eee0', ink: '#2a251e', quiet: '#8d8373', mark: '#f6cf6b', edge: '#ece7d9', lines: ['#d4cebf', '#e1dacb'] },
-  { id: 'white', name: 'White', paper: '#fdfdfb', ink: '#1c1c1e', quiet: '#8a8a8e', mark: '#ffd968', edge: '#f1f1ee', lines: ['#d9d9d5', '#e6e6e2'] },
-  { id: 'night', name: 'Night', paper: '#191817', ink: '#cdc6b8', quiet: '#7b756a', mark: '#7a5c17', edge: '#24221f', lines: ['#151412', '#2e2b27'], dark: true },
+  { id: 'paper', name: 'Paper', ink: '#2a251e', quiet: '#8d8373', mark: '#f6cf6b', ...plainPaper },
+  { id: 'white', name: 'White', paper: '#fdfdfb', ink: '#1c1c1e', quiet: '#8a8a8e', mark: '#ffd968', edge: '#f1f1ee', block: '#f1f1ee', lines: ['#d9d9d5', '#e6e6e2'] },
+  { id: 'night', name: 'Night', paper: '#191817', ink: '#cdc6b8', quiet: '#7b756a', mark: '#7a5c17', edge: '#24221f', block: '#24221f', lines: ['#151412', '#2e2b27'], dark: true },
 ];
 export type Face = { id: string; name: string; family: string; weight: number; strong: number };
 export const faces: [Face, ...Face[]] = [
@@ -168,7 +169,7 @@ export function jacket(canvas: HTMLCanvasElement, box: Box, scale: number, { art
   }
   pen.scale(scale, scale);
   const size = Math.min(56, box.width / 9), middle = box.width / 2;
-  pen.textAlign = 'center'; pen.fillStyle = '#f4eee0'; pen.font = fontOf(face, size, { strong: true });
+  pen.textAlign = 'center'; pen.fillStyle = plainPaper.paper; pen.font = fontOf(face, size, { strong: true });
   const lines = broken(pen, title, box.width * 0.78).slice(0, 6);
   lines.forEach((line, i) => pen.fillText(line, middle, box.height * 0.3 + i * size * 1.15));
   if (by) { pen.font = fontOf(face, size * 0.42); pen.fillText(by, middle, box.height * 0.86, box.width * 0.8); }

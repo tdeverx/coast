@@ -70,13 +70,16 @@ export type Room = {
 export type PaperTone = {
   paper: string;
   edge: string;
+  /** The faces of the block between the sheets. */
+  block: string;
   lines: [string, string];
 };
 export type PhysicalOptions = {
   count: number;
   getPage(index: number): Promise<HTMLCanvasElement>;
   modelKind?: BindingKind;
-  thickness?: number;
+  /** Of a hardback, in percent of its height, or by how many pages it has, as a comic always is. */
+  thickness?: number | 'pages';
   entrance?: boolean;
   title?: string;
   controlled?: () => boolean;
