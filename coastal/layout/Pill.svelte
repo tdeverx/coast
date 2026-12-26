@@ -243,6 +243,8 @@
   /* Words behind another picture end the pill like any words do. */
   .rest > :global(:last-child:has([data-body]) .stack > :last-child:not([data-body], :has([data-body]))) { margin-inline-end: var(--outer-ink); }
   .you:last-child { margin-inline-end: calc(var(--space-tight) - var(--space-nest)); }
+  /* Pictures that end the pill stand as near to its edge as yours does where it begins. */
+  .rest > :global(:last-child:has([data-body]) .stack > :last-child:is([data-body], :has([data-body]))) { margin-inline-end: calc(var(--space-tight) - var(--space-nest)); }
   /* Over all glass, or it would go out of focus under it. Its status stays behind: over there it stands beside the name. The rim is that of the faces there. */
   .traveller > :global(.avatar) { --marked: clamp(0, 1 - 2 * var(--over), 1); }
   .traveller { position: absolute; top: 0; left: 0; padding: calc(clamp(0, var(--over), 1) * var(--size-line)); border-radius: var(--radius-round); background: color-mix(in srgb, var(--canvas) calc(clamp(0, var(--over), 1) * 100%), transparent); }
@@ -270,4 +272,5 @@
   .upright { flex-direction: column; justify-content: center; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
   .upright > .you { margin: calc(var(--space-tight) - var(--space-nest)); margin-block-end: 0; }
   .upright > .you:last-child { margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
+  .upright > :global(:last-child:has([data-body]) .stack > :last-child:is([data-body], :has([data-body]))) { margin-inline-end: 0; margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
 </style>
