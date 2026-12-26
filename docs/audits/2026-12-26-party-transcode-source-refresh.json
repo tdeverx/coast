@@ -1,0 +1,34 @@
+{
+  "epoch": "party-transcode-2026-12-26",
+  "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+  "blanketAcceptance": false,
+  "review": [
+    "People in a party whose video is converted the same way now read one Jellyfin transcode instead of starting one each. A new module decides for every segment; each person's own transcode stays the fallback in the same request, and an environment switch turns sharing off. Measured with a real Jellyfin 12.4 in a disposable container, four fixture accounts in Chrome, a 720p film converted to 3 Mbps for everyone, software encoding, the same script with sharing off and on, one run each: one transcode running in place of four once the party had settled after a jump, 8 started in place of 16 over three joins and two jumps, late joiners ready after 4.8 to 6.4 s in place of 5.2 to 10.1 s, and everyone within 0.15 s of each other after both jumps. Another quality and another sound track kept transcodes of their own, subtitles matched the picture, killed encoders did not interrupt anyone, and a viewer on a line slower than the film held the party as often as before and did not slow the shared transcode. One person's own transcode can go on beside the shared one until the next jump when their player had already read far ahead. No request, query or stored data is added; every heartbeat updates a map in memory, and a shared segment is read into memory before it is passed on. Not measured: Safari, hardware encoding, the production server and its library. HEVC and AV1 streams in fragmented MP4, music, website links and VRChat links are not shared. The same runs showed an older fault in the classic interface: every refresh of the page's data, such as a notification going away seven seconds after someone joined, made it join the party again and load the film anew. Restoring a party now does nothing for someone who is in it, with a test."
+  ],
+  "files": {
+    "src/lib/playback/service.server.ts": {
+      "previous": "cab383abc9c49cfc1dc3447a30be59cef0e859e462f527bdeceee8e37ad4c969",
+      "current": "8a74c2ebb2712c287431a8756de417ff504e0529e4833a2877fb1f703a6bb384"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "1ebeb5f8ad3d3b0812629e7f3e49fab9a8ce42838bef6178e4638c66a2cf84b5",
+      "current": "f0e35eaced05f678b2c623375caafcfcee4cd2a7b3fc04397e1fabd2cebc38f0"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "7c8e15c2fbb491cc50add97733d745b10a7f757385ba035147895cedbfb3f990",
+      "current": "229749da05ae6bcee93b9575edd6d0b05ab14052098e8dd84100b5c6cbf68476"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "648e8fc91ae784dd2fe3966ed901d4fc80dbb076ff0d19e4f5fa886334f8eee4",
+      "current": "6435d4c34f85ba1e5357954b117c6e6780b5d5ccffac6265df965af13190d3ca"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
+      "current": "ee52af5c391acad692f67a3c2412099f21b2473ce1a392fdeb62d95324256947"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "65ebc1ed5f3f5c68bcfa772c88205f11e364e033e6bcfffff3a5ff320dceeb4a",
+      "current": "f6ecb9216ce16067f0d6fcd83c7bd580a489da34bc3433f2eb4aa5d25a133f15"
+    }
+  }
+}

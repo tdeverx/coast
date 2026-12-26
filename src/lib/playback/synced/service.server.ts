@@ -8,6 +8,7 @@ import {AppError} from '#lib/server/security/errors.js';
 import {requireFriend} from '#lib/social/service.server.js';
 import {notify} from '#lib/server/notifications/index.js';
 import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts,seenPerson} from './lines.server';
+import {forgetRoom,leftOtherParties,leftParty,seenInParty} from './transcodes.server';
 import {compatibleSource} from './model';
 import type {RoomState,PartySettings} from './model';
 const uuid=v.pipe(v.string(),v.uuid());
@@ -58,8 +59,9 @@ async function leaveOthers(sql:ReturnType<typeof getSql>,userId:string,except:st
 }
 /** Once the move to another party is committed. */
 function closeLeft(userId:string,except:string,ended:string[]){
-  for(const room of ended)closeRoom(room,'ended');
+  for(const room of ended){closeRoom(room,'ended');forgetRoom(room);}
   closeOthers(userId,except);
+  leftOtherParties(userId,except);
 }
 export async function createRoom(userId:string,input:unknown){
   await enabled(userId);
@@ -133,10 +135,11 @@ export async function roomState(userId:string,id:string,input?:unknown):Promise<
     const room=await readRoom(userId,id,input);
     seenPerson(userId,id);
     publishState(room);
+    seenInParty(userId,room,room.participants.some(person=>person.userId===userId&&person.joined));
     return room;
   }catch(error){
     // Whatever refuses this person's heartbeat also ends what they are sent.
-    if(error instanceof AppError&&[403,404].includes(error.status))closePerson(userId,id,'access');
+    if(error instanceof AppError&&[403,404].includes(error.status)){closePerson(userId,id,'access');leftParty(userId,id);}
     throw error;
   }
 }
@@ -278,7 +281,7 @@ export async function commandRoom(userId:string,id:string,input:unknown){
       reading=${data.action==='stop'||p?null:reading?reading.location:r.reading}::jsonb,reading_format=${data.action==='stop'||p?null:reading?reading.format:r.reading_format},media_type=${reading?'reading':p?.media_type??r.media_type},queue=${reading?[]:p?(p.media_type==='audio'?queue:[]):r.queue}::jsonb,queue_index=${reading?0:p?queueIndex:r.queue_index},media_id=${data.action==='stop'?null:reading?.workId??p?.media_id??r.media_id},edition=${reading?.edition??(p?p.edition||'':r.edition)},duration_seconds=${reading?0:p?.duration_seconds??r.duration_seconds},updated_at=${now},revision=revision+1,ended_at=${data.action==='end'?now:null} WHERE id=${id} RETURNING *`;
   });
   if(changed){
-    if(data.action==='kick')closePerson(data.userId!,id,'kicked');
+    if(data.action==='kick'){closePerson(data.userId!,id,'kicked');leftParty(data.userId!,id);}
     // Before the state below is read, so the others hear of it as soon as it is true.
     publishRoom(roomFacts(changed),['seek','item','stop'].includes(data.action));
   }
@@ -288,7 +291,7 @@ export async function leaveRoom(userId:string,id:string){
   const r=await authorized(userId,id,true);
   await getSql()`UPDATE synced_participants SET joined=FALSE,buffering=FALSE,playback_id=NULL,reading_session_id=NULL WHERE room_id=${id} AND user_id=${userId}`;
   if(r.host_id===userId)await getSql()`UPDATE synced_rooms SET ended_at=NOW(),revision=revision+1 WHERE id=${id}`;
-  if(r.host_id===userId)closeRoom(id,'ended');else closePerson(userId,id,'left');
+  if(r.host_id===userId){closeRoom(id,'ended');forgetRoom(id);}else{closePerson(userId,id,'left');leftParty(userId,id);}
   return {left:true};
 }
 
