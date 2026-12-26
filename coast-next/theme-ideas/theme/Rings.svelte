@@ -38,7 +38,7 @@
     <Dots lay="ring" size="small" value={now.tint} onpick={(tint) => themes.set(slot, { tint })} />
     <div class="rings" {@attach turn}>
       {@render emblem(themes.theme, slot)}
-      <div class="eye"><img src={pictureFor(at).tall} alt="" draggable="false" /><Made theme={themes.theme} {slot} shape="circle"><Text role="small" counts>{muchOf(now)}</Text></Made></div>
+      <div class="eye"><img src={pictureFor(at).tall} alt="" draggable="false" /><Made theme={themes.theme} part={slot} shape="circle"><Text role="small" counts>{muchOf(now)}</Text></Made></div>
     </div>
   </div>
   <div class="named"><Text role="title">{themes.now?.name ?? 'Your own'}</Text><Segmented label="Ring" options={rings.map(({ slot: value }) => ({ value, label: slots.find(({ id }) => id === value)!.label }))} bind:value={() => slot, (to) => (slot = to as Slot)} /></div>

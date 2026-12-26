@@ -18,10 +18,13 @@
     {#if all.length > 1}<Segmented label="Idea" options={all.map((_, i) => ({ value: String(i + 1), label: String(i + 1) }))} bind:value={() => String(at[of]), (to) => (at[of] = Number(to))} />{/if}
     {#if idea}<div class="name"><Text role="title" as="h2">{at[of]}. {idea.name}</Text><Text role="small" quiet>{idea.line}</Text></div>{/if}
   </div>
-  {#if idea}{#key idea}{@const Look = idea.look as import('svelte').Component<{ themes: Themes; settings: Values }>}<Look {themes} {settings} />{/key}{/if}
+  <div class="look">{#if idea}{#key idea}{@const Look = idea.look as import('svelte').Component<{ themes: Themes; settings: Values }>}<Look {themes} {settings} />{/key}{/if}</div>
 </Stack>
 
 <style>
   .top { display: grid; gap: var(--space-gap); justify-items: start; }
   .name { display: grid; gap: var(--space-tight); }
+  /* Much in here is pulled about, and a pull must not select what it passes over. */
+  .look { -webkit-user-select: none; user-select: none; }
+  .look :global(img) { pointer-events: none; }
 </style>

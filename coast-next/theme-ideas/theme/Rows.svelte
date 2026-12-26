@@ -17,7 +17,7 @@
       {@const on = themes.now?.id === one.id}
       <Themed theme={one.theme}>
         <Surface material="glass" size="row" art={pictureFor(i).wide} whole={false} pressed={on} tells={{ ticked: true }} onclick={() => themes.pick(one)}>
-          <span class="row"><Made theme={one.theme} slot="primary" size="small"><Text role="small">4K</Text></Made><Text lines={1}>{one.name}</Text><span class="end">{#if on}<Icon name="check" />{/if}<Made theme={one.theme} slot="controls" shape="circle" size="small" label="Controls" /></span></span>
+          <span class="row"><Made theme={one.theme} part="primary" size="small"><Text role="small">4K</Text></Made><Text lines={1}>{one.name}</Text><span class="end">{#if on}<Icon name="check" />{/if}<Made theme={one.theme} part="controls" shape="circle" size="small" label="Controls" /></span></span>
         </Surface>
       </Themed>
     {/each}

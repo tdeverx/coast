@@ -3,8 +3,8 @@
   import type { Snippet } from 'svelte';
   import { Surface, Themed, type Slot, type Theme } from '../../coastal';
   import { allOf } from './shared';
-  let { theme, slot, shape = 'round', size = 'control', fit = true, nest = false, label, pressed, onclick, children }: {
-    theme: Theme; slot: Slot; shape?: 'corner' | 'round' | 'circle' | 'pill'; size?: 'small' | 'control' | 'row' | 'panel'; fit?: boolean; nest?: boolean | 'tight'; label?: string; pressed?: boolean; onclick?: (event: MouseEvent) => void; children?: Snippet;
+  let { theme, part: slot, shape = 'round', size = 'control', fit = true, nest = false, label, pressed, onclick, children }: {
+    theme: Theme; part: Slot; shape?: 'corner' | 'round' | 'circle' | 'pill'; size?: 'small' | 'control' | 'row' | 'panel'; fit?: boolean; nest?: boolean | 'tight'; label?: string; pressed?: boolean; onclick?: (event: MouseEvent) => void; children?: Snippet;
   } = $props();
 </script>
 

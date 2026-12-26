@@ -11,8 +11,8 @@ export const said = (word: string) => word[0]!.toUpperCase() + word.slice(1);
 /** How much of its colour a finish has, whatever it is made of. */
 export const muchOf = (finish: Finish) => (finish.kind === 'glass' ? finish.amount : finish.opacity);
 export const withMuch = (finish: Finish, much: number): Partial<Finish> => (finish.kind === 'glass' ? { amount: Math.round(much) } : { opacity: Math.round(much) });
-/** A finish as a colour a page can paint, for a small sign of it where real glass would be too much. Never less than a little, so a clear one still shows. */
-export const paint = (finish: Finish, least = 14) => `color-mix(in srgb, ${colourOf(finish.tint)} ${Math.max(least, muchOf(finish))}%, transparent)`;
+/** A finish as a colour a page can paint, for a small sign of it where real glass would be too much. One without colour is the faint light of clear glass. */
+export const paint = (finish: Finish, _least = 0) => `color-mix(in srgb, ${colourOf(finish.tint)} ${muchOf(finish)}%, var(--fill-quiet))`;
 /** A theme in which all three are one finish, to show that one alone. */
 export const allOf = (finish: Finish): Theme => ({ primary: finish, secondary: finish, controls: finish });
 /** The sliders a finish has beyond its colour. */

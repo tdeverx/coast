@@ -6,7 +6,7 @@
   let { look, art, words, shape = 'wide', scale = small, at = 'foot', children }: { look: Wording; art: string; words: string; shape?: 'wide' | 'square' | 'tall' | 'round' | 'free'; scale?: number; at?: 'foot' | 'middle'; children?: Snippet } = $props();
 </script>
 
-<div class="still" data-shape={shape} data-at={at} data-corner>
+<div class="still" data-shape={shape} data-at={at} data-corner={shape === 'round' ? undefined : ''}>
   <img src={art} alt="" draggable="false" />
   <div class="said"><Words {...look} size={look.size * scale}>{words}</Words></div>
   {@render children?.()}
