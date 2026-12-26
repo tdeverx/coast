@@ -1578,7 +1578,9 @@ export class Walker {
     if (!place) return;
     const radii = rectEqual(place.dest, content) ? contentRadii(content) : ZERO_RADII;
     const key = this.key(el, partContent(0));
-    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, false);
+    // Coast: a film is copied many times a second, and what glass shows of it is bent and frosted. One pixel for
+    // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
     const live = this.host.sourceOf(el, size);
     if (live) {
       const k = live.state === "ready" ? live.width / natural.width : 0;

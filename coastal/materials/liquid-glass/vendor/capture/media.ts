@@ -228,6 +228,40 @@ export function naturalSize(
   return { width: Math.max(1, content.width), height: Math.max(1, content.height), vector: true };
 }
 
+/** Coast: where a frame of a film is drawn to be copied. One for all, as only one frame is copied at a time. */
+let frameCanvas: OffscreenCanvas | undefined;
+
+/**
+ * Coast: a frame of a film, drawn to a canvas and handed on as that. `createImageBitmap` on a video waits in
+ * Safari's engine for the next frame the film shows, up to a whole second when it has just paused or resumed, and
+ * the page stands still for it. It also takes several times as long for each frame there. A drawing takes the frame
+ * the film has now.
+ */
+function frameOf(video: HTMLVideoElement, width: number, height: number): ImageBitmap | null {
+  try {
+    frameCanvas ??= new OffscreenCanvas(width, height);
+    if (frameCanvas.width !== width || frameCanvas.height !== height) {
+      frameCanvas.width = width;
+      frameCanvas.height = height;
+    }
+    const context = frameCanvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(video, 0, 0, width, height);
+    const bitmap = snapshot(frameCanvas);
+    if (proven(video) || pixelsReadable(bitmap)) {
+      provenVideos.set(video, video.currentSrc);
+      return bitmap;
+    }
+    bitmap.close();
+  } catch {
+    // Refused below.
+  }
+  // What could not be read has spoiled the canvas for every film after it.
+  frameCanvas = undefined;
+  refusedVideos.set(video, video.currentSrc);
+  return null;
+}
+
 /** Decode an element into a premultiplied bitmap of the given size. */
 export async function bitmapOf(
   source: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,
@@ -237,6 +271,7 @@ export async function bitmapOf(
   // Coast: WebKit copies an image that is loaded but not yet decoded as an empty bitmap, without
   // an error, when the machine is busy. A refused decode is left to the copy below.
   if (source instanceof HTMLImageElement) await source.decode().catch(() => {});
+  if (source instanceof HTMLVideoElement) return frameOf(source, width, height);
   try {
     const bitmap = await createImageBitmap(source, {
       resizeWidth: width,
