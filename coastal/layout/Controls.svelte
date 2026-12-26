@@ -132,6 +132,9 @@
   /* Nothing at rest, so the line has their room. As high as the pill, so a pointer gets there from the line whichever way it goes. */
   .jump { --near: 0; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-self: stretch; width: calc(max(0, var(--near)) * var(--size-control)); margin-block: calc(-1 * var(--space-nest)); pointer-events: auto; }
   .jump > .in { opacity: 0; visibility: hidden; }
+  /* A button has room of its own round what it shows, so it stands in the room the line keeps at its ends. */
+  .jump:first-child { margin-inline-end: calc(-1 * max(0, var(--near)) * var(--space-gap)); }
+  .jump:last-child { margin-inline-start: calc(-1 * max(0, var(--near)) * var(--space-gap)); }
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
   /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
   .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); overflow-x: clip; }
