@@ -1098,27 +1098,32 @@ export class Renderer {
     const casts = this.castsDue(plans);
     timings.surfaces = drawn.length;
     if (frame.trace) timings.redrawn = drawn.map((plan) => plan.surface.id);
+    // Coast: a measurement whose backdrop was painted over waits for a frame of its own, if no other comes by then.
+    const again = gpu.meter.lostFor();
+    const later = () => {
+      const wait = gpu.meter.lostFor();
+      if (wait) timings.held = timings.held ? Math.min(timings.held, wait) : wait;
+    };
+    // Nothing on screen changed: no GL work, no snapshot of the GL canvas, no placeholder commits.
+    if (!drawn.length && !casts.length && !(again && gpu.meter.ready())) {
+      later();
+      this.sweep(gpu);
+      return timings;
+    }
     // Surfaces that keep what they show, but whose backdrop is still to be measured: it is about
     // to be painted over, so it is painted where they are now and measured with the rest.
-    let unmeasured = plans.filter((plan) => {
+    const unmeasured = plans.filter((plan) => {
       if (plan.surface.meterBackdrop === false) {
         gpu.meter.cancelWaiting(plan.surface.id);
         return false;
       }
       return !regions.has(plan) && gpu.meter.awaits(plan.surface.id);
     });
-    const again = gpu.meter.lostFor();
     // Coast: only once it is their turn. Upstream painted for them with every frame until then.
-    if (unmeasured.length && (drawn.length || casts.length || again) && !gpu.meter.ready()) {
-      if (drawn.length || casts.length) for (const plan of unmeasured) gpu.meter.lose(plan.surface.id);
-      unmeasured = [];
-      const wait = gpu.meter.lostFor();
-      if (wait) timings.held = timings.held ? Math.min(timings.held, wait) : wait;
-    }
-    // Nothing on screen changed: no GL work, no snapshot of the GL canvas, no placeholder commits.
-    if (!drawn.length && !casts.length && !(again && unmeasured.length)) {
-      this.sweep(gpu);
-      return timings;
+    if (unmeasured.length && !gpu.meter.ready()) {
+      for (const plan of unmeasured) gpu.meter.lose(plan.surface.id);
+      unmeasured.length = 0;
+      later();
     }
     // What each level's backdrop must hold this frame, for the surfaces drawn and the lower ones
     // drawn into the backdrops above them. The rest of a backdrop is painted when it is needed.
