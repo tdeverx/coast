@@ -51,62 +51,64 @@ export function comicSpineProfile(distance: number, offset: number, halfDepth: n
     z: offset * z / halfDepth,
   };
 }
-/** A rounded fold rolls the free corner back over the remaining sheet.
-* u=0 is the fixed spine, u=1 the free edge; v=0 bottom, v=1 top.
-* The part before the diagonal fold stays planar. The bend is a cylindrical
-* strip, followed by a folded flap with the same tangent: no sharp crease.
+// Paper keeps one broad bend. Its tightest point never drops below this share
+// of the page width, or the smaller one while a pull rolls a corner in.
+export const minBendRadius = .28;
+export const minPulledRadius = .14;
+// Gauss-Legendre nodes and weights on 0..1, for the length of the bent strip.
+const bendNodes = [.0337652429, .1693953068, .3806904070, .6193095930, .8306046932, .9662347571];
+const bendWeights = [.0856622462, .1803807865, .2339569673, .2339569673, .1803807865, .0856622462];
+const smooth = (t: number) => t * t * (3 - 2 * t);
+/** The slope of the sheet at the binding and, further along, at its free edge.
+* The edge leads while the page is lifted and carried over. The binding catches
+* up as it comes down, so the edge is the last part to land and never slides.
 */
-function foldFlex(v: number, { stiffness = 0, bendScale = 1, grab, corner = 0 }: Partial<PageOptions> = {}) {
-  const handle = grab ?? { v: (1 + clamp(corner, -1, 1)) / 2 }, pull = clamp(grab?.pullY ?? 0, -1, 1);
-  // Travel still loads the whole sheet. Bias follows the active curl height,
-  // becoming balanced as the gesture crosses the middle of the page.
-  const heightBias = 2 * curlGrabHeight(handle) - 1;
-  const gain = 1 + Math.abs(pull) * (.75 + heightBias * (2 * v - 1) * .5);
-  return { handle, gain, flex: clamp(bendScale, 0, 1) * (1 - clamp(stiffness, 0, 1)) * (1 - Math.exp(-3 * gain)) };
-}
-export function pageTurnRotation(v: number, progress: number, options: Partial<PageOptions> = {}) {
+export function pageTurnAngles(progress: number, { width, stiffness = 0, bendScale = 1, curl = .45, corner = 0, grab }: PageOptions) {
   const p = clamp(progress, 0, 1), envelope = p === 0 || p === 1 ? 0 : Math.sin(Math.PI * p);
-  return Math.PI * p * (1 - foldFlex(v, options).flex * envelope);
+  const flex = clamp(bendScale, 0, 1) * Math.min(1.2, (1 - clamp(stiffness, 0, 1)) / .6);
+  // Pulling up or down first rolls the held corner in along the bottom or top.
+  // After half a page-height the binding stops that roll, so further travel
+  // swings the bend round and brings the rest of the free edge over with it.
+  // Both ease off as the page comes down, so a pulled edge still lands last.
+  const pull = Math.abs(grab?.pullY ?? 0), held = Math.sqrt(envelope) * (1 - smooth(clamp((p - .25) * 2, 0, 1)));
+  const rolled = clamp(pull * 2, 0, 1) * held, swung = smooth(clamp(pull * 2 - 1, 0, 1)) * held;
+  const lead = (.32 - .19 * p) * (.35 + clamp(curl, 0, maxPageCurl) / 3) / .5;
+  const lift = flex * swung * .25;
+  const root = p + flex * (smooth(p) ** 1.7 - p) + lift, edge = Math.min(1, p + flex * (envelope * lead + rolled * .9) + lift);
+  const height = curlGrabHeight(grab ?? { v: (1 + clamp(corner, -1, 1)) / 2 });
+  // The bend runs diagonally from the held corner and straightens on the way.
+  const axis = (2 * height - 1) * .95 * (1 - p) * (1 - .7 * swung), length = Math.cos(axis) * width;
+  // Ease into the tightest bend paper allows instead of folding past it.
+  const radius = minBendRadius + (minPulledRadius - minBendRadius) * rolled;
+  const bend = Math.PI * (edge - root), limit = length / (1.5 * radius * width);
+  return { root: Math.PI * root, bend: bend / (1 + (bend / limit) ** 4) ** .25, axis, length };
 }
-export function samplePage(u: number, v: number, progress: number, { width, height, side = 1, curl = .45, restCurl = .085, corner = 0, bendScale = 1, stiffness = 0, grab }: PageOptions) {
+/** One wide bend carries the page over, like a sheet held by its free edge.
+* u=0 is the fixed spine, u=1 the free edge; v=0 bottom, v=1 top.
+* The part beside the binding stays planar. From there the curvature grows and
+* fades smoothly along the sheet, which keeps its printed length throughout.
+*/
+export function samplePage(u: number, v: number, progress: number, options: PageOptions) {
+  const { width, height, side = 1, restCurl = .085 } = options;
   u = clamp(u, 0, 1);
   v = clamp(v, 0, 1);
-  progress = clamp(progress, 0, 1);
-  const options = { stiffness, bendScale, grab, corner };
-  const { handle, gain, flex } = foldFlex(v, options);
-  const envelope = progress === 0 || progress === 1 ? 0 : Math.sin(Math.PI * progress);
-  const rotation = Math.PI * progress * (1 - flex * envelope), c = Math.cos(rotation), s = Math.sin(rotation);
-  // The diagonal crease starts at the grabbed corner and travels all the way
-  // toward the binding, straightening as the full sheet comes across.
-  // From a middle-edge grab, reaching the top/bottom is half a page-height.
-  // Give that same travel the full width of the curl, all the way to its seam.
-  const verticalTravel = Math.abs(grab?.pullY ?? 0) * 2;
-  const travel = progress + verticalTravel;
-  const axisAngle = (2 * curlGrabHeight(handle) - 1) * .95 * (1 - progress);
-  const ax = Math.cos(axisAngle), ay = Math.sin(axisAngle);
-  // Steering reaches the top/bottom at half a page-height of travel. Keep
-  // feeding the same roll after that: vertical distance advances its front
-  // across the top/bottom edge toward the seam, just as sideways travel does.
-  const extent = ax * width * Math.min(1, travel);
-  const offset = ax * width + Math.abs(ay) * height / 2 - extent;
-  const extraRoll = .35 + clamp(curl, 0, maxPageCurl) / 3;
-  const roll = Math.min(Math.PI - rotation, flex * envelope * Math.PI * (travel + extraRoll * envelope));
+  const { root, bend, axis, length } = pageTurnAngles(progress, options);
+  const c = Math.cos(root), s = Math.sin(root), ax = Math.cos(axis), ay = Math.sin(axis);
   let x = u * width, y = (v - .5) * height, z = 0, dx = 1, dy = 0, dz = 0, nx = 0, ny = 0, nz = 1;
-  const distance = ax * x + ay * y - offset;
-  if (u > 0 && distance > 0 && extent > 0 && roll > 0) {
-    const baseRadius = ax * width * .18 * envelope / (1 + gain * .25);
-    const rounded = clamp(verticalTravel, 0, 1), roundBlend = rounded * rounded * (3 - 2 * rounded);
-    // A deep vertical pull broadens the rolled strip instead of extending
-    // an increasingly long straight flap. At full load the entire moving
-    // region is a circular arc, retaining its original printed length.
-    const radius = baseRadius + Math.max(0, extent / roll - baseRadius) * roundBlend;
-    const arc = Math.min(distance, radius * roll), angle = arc / radius, flap = Math.max(0, distance - arc);
-    const along = radius * Math.sin(angle) + flap * Math.cos(roll), shift = along - distance;
+  // The bend starts where its diagonal clears the whole binding edge.
+  const distance = ax * x + ay * y - Math.abs(ay) * height / 2;
+  if (u > 0 && distance > 0 && bend !== 0) {
+    const t = Math.min(1, distance / length), angle = bend * smooth(t);
+    let along = 0;
+    for (let i = 0; i < bendNodes.length; i++) {
+      const at = bend * smooth(t * bendNodes[i]);
+      along += bendWeights[i] * Math.cos(at);
+      z += bendWeights[i] * Math.sin(at);
+    }
+    const shift = along * distance - distance;
     x += ax * shift;
     y += ay * shift;
-    z = radius * (1 - Math.cos(angle)) + flap * Math.sin(roll);
-    // Tangent along a printed row, and the smooth fold normal. The cylinder
-    // and its folded flap meet with matching positions and tangents.
+    z *= distance;
     dx = 1 + ax * ax * (Math.cos(angle) - 1);
     dy = ax * ay * (Math.cos(angle) - 1);
     dz = ax * Math.sin(angle);
@@ -114,9 +116,11 @@ export function samplePage(u: number, v: number, progress: number, { width, heig
     ny = -ay * Math.sin(angle);
     nz = Math.cos(angle);
   }
-  const projectedX = c * x - s * z, restU = clamp(Math.abs(projectedX) / width, 0, 1);
-  const rise = width * restCurl * restU * (1 - restU);
-  return { x: u === 0 ? 0 : side * projectedX, y, z: s * x + c * z + rise,
+  const projectedX = c * x - s * z, lift = s * x + c * z, restU = clamp(Math.abs(projectedX) / width, 0, 1);
+  // The resting bow belongs to a sheet lying on the stack. It fades with height,
+  // or a page crossing above the binding would be creased where the bows meet.
+  const near = (width * .15) ** 2, rise = width * restCurl * restU * (1 - restU) * near / (near + lift * lift);
+  return { x: u === 0 ? 0 : side * projectedX, y, z: lift + rise,
     tx: side * (c * dx - s * dz), ty: dy, tz: s * dx + c * dz,
     nx: side * (c * nx - s * nz), ny, nz: s * nx + c * nz };
 }
