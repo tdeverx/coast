@@ -3,6 +3,8 @@
   import { Cell, Cells, Stack } from '../../../coastal';
   import { kinds, signs, type Kind } from '../../card/badges';
   import Where from '../../card/Where.svelte';
+  import Finishes from '../../materials/Finishes.svelte';
+  import { slots } from '../../materials/slots';
   import Jellyfin from '../Jellyfin.svelte';
   import { asker } from '../ask.svelte';
   import { yours, type Settings } from '../list.svelte';
@@ -17,7 +19,7 @@
   import Profile from './Profile.svelte';
   import Requested from './Requested.svelte';
   import Services from './Services.svelte';
-  let { path, me, mine, running, settings, managed, onopen, onback, onmake, along, onautomation }: {
+  let { path, me, mine, running, settings, managed, onopen, onback, onmake, ontry, along, onautomation }: {
     path: string[];
     /** Whose they are, by the `id` in the hub. */
     me: string;
@@ -25,6 +27,8 @@
     onopen: (path: string[]) => void; onback: () => void;
     /** Sets up a kind of card on the page itself. */
     onmake?: (kind: Kind) => void;
+    /** Picks what everything is made of on the page itself. */
+    ontry?: () => void;
     /** Which automation is open on the page, and what opens one there. */
     along?: string; onautomation?: (id: string) => void;
   } = $props();
@@ -40,6 +44,7 @@
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
+{:else if in1 === 'material'}<Finishes {settings} />
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
@@ -48,7 +53,8 @@
 {:else}
   <Stack>
     {#each tab.groups.filter(({ id }) => !id.startsWith('mix')) as { id } (id)}
-      <Lines of={id} {settings} {managed}>
+      {#if id === 'material'}<Cells title="Material"><Cell icon="layers" label="Primary and secondary" value={slots.every((slot) => settings.now[slot.id] === 'glass') ? 'Glass' : 'Your own'} opens onclick={() => (ontry ? ontry() : into('material'))} /></Cells>
+      {:else}<Lines of={id} {settings} {managed}>
         {#if id === 'links'}
           {#each mine.links as one (one.id)}
             {#snippet menu()}<Cell icon="copy" label="Copy the link" /><Cell icon="trash" label="Stop sharing" danger onclick={() => { mine.links = mine.links.filter(({ id }) => id !== one.id); }} />{/snippet}
@@ -56,7 +62,7 @@
           {/each}
         {:else if id === 'cards'}{#each kinds as { id, label } (id)}<Cell icon={signs[id]} {label} opens disabled={!settings.now.badges} onclick={() => (onmake ? onmake(id) : into(id))} />{/each}
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={settings.now.mix ? 'On' : 'Off'} opens disabled={!settings.now.weather} onclick={() => into('mix')} />{/if}
-      </Lines>
+      </Lines>{/if}
     {/each}
   </Stack>
 {/if}

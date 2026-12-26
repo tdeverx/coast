@@ -878,7 +878,8 @@ export class Walker {
     };
     if (el.shadowRoot) this.host.shadow(el.shadowRoot);
     this.children(record, style, childInput, deep);
-    if (positioned && el.classList.contains("media-surface-edge")) {
+    // Coast: a material that is no glass draws its body in a ::before too, see `plain.ts`.
+    if (positioned && (el.classList.contains("media-surface-edge") || el.hasAttribute("data-plain"))) {
       const pseudo = getComputedStyle(el, "::before");
       const fill = readPseudoFill(pseudo);
       if (fill) {

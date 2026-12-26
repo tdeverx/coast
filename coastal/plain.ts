@@ -1,4 +1,5 @@
 // The part of the kit that is only code, for a script or a test that runs without Svelte. All of it is in index.ts too.
 export { corners, moved, placed, type CardBadge, type Corner, type Corners } from './elements/card';
 export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './layout/flow';
+export { plain } from './tokens/materials';
 export { lasts } from './tokens/hands';

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HTMLAttributes } from 'svelte/elements';
-  import type { SurfaceOptions } from './vendor';
+  import type { Made } from '../materials';
   import { createSliderMachine } from './vendor/motion/slider';
   import { snapValue, valueAt, valueFraction } from './vendor/motion/range';
   import { thumbShapes } from './vendor/motion/thumb';
@@ -11,13 +11,13 @@
   import { resized } from '../resized';
 
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children' | 'onchange' | 'defaultValue' | 'role'> &
-    Pick<SurfaceOptions, 'material'|'optics'|'appearance'|'specular'> & {
+    Pick<Made, 'material'|'optics'|'appearance'|'specular'|'plain'> & {
       value?: number; defaultValue?: number; onValueChange?: (value: number) => void; onValueCommit?: (value: number) => void;
       min?: number; max?: number; step?: number; weight?: number; ticks?: boolean; disabled?: boolean; name?: string;
       getValueText?: (value: number) => string; tint?: string | null;
     };
   let { value: controlled, defaultValue, onValueChange, onValueCommit, min = 0, max = 100, step = 1,
-    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, tint, appearance, specular,
+    weight, ticks = false, disabled = false, name, getValueText, material = 'clear', optics, plain, tint, appearance, specular,
     'aria-label': label = 'Value', 'aria-labelledby': labelledBy, 'aria-describedby': describedBy, style, onpointerdown, onpointermove, onpointerup, onpointercancel, onlostpointercapture, ...attributes }: Props = $props();
   function initial() { return controlled ?? defaultValue ?? min; }
   let local = $state(initial());
@@ -44,7 +44,7 @@
   let grab: { x: number; fraction: number; width: number; lastX: number; time: number; velocity: number; speed: number | null } | undefined;
 
   const renderer: ReturnType<typeof controlSurface> = controlSurface(() => stage.fixed ? fixedNode : thumb, () => ({
-    body: false, material, optics, appearance, specular, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
+    body: false, plain, material, optics, appearance, specular, radius: 'capsule', lensHeight: Math.ceil(stage.size.height * 1.7),
     ...thumbRoom(stage.size, stage.fixed ? 14 : 0), }), (now, dt, handle) => {
       if (!root || !thumb || !rail || !handle) return false;
       const size = stage.size;

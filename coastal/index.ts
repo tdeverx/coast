@@ -83,6 +83,8 @@ export type { WeatherKind } from './effects/weather';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
+export { leastOpacity, theme, untouched, type Finish, type Slot, type Tint } from './materials/theme';
+export { plain as plainFinish } from './tokens/materials';
 export { lasts } from './tokens/hands';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */

@@ -78,14 +78,19 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
       // Only what is in it blurs, the glass takes its shape.
-      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
+      // Glass is drawn by its group and stays whole while its content goes. A body that is no glass stands in the piece itself, so there only the content is let through.
+      const flat = !!node.querySelector('[data-plain]');
+      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) {
+        const share = there(apart), soft = outOfFocus(share);
+        inside.style.filter = apart === 1 ? '' : flat ? `${soft === 'none' ? '' : soft} opacity(${share.toFixed(4)})` : soft;
+      }
       const poseAt = (value: number) => {
         const scale = grown(value);
         return { x: way.x * (1 - value) + lean.x * (1 - scale), y: way.y * (1 - value) + lean.y * (1 - scale), scale };
       };
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);
-        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(there(value)) };
+        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: flat ? '1' : String(there(value)) };
       };
       // Longer threads on the way, and none left once it stands in its place.
       morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));

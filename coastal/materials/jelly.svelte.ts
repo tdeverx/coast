@@ -2,6 +2,8 @@ import { untrack } from 'svelte';
 import { drawn } from './materials';
 import { tintOf } from './answer.svelte';
 import { useHighlight } from './highlight';
+import { theme } from './theme';
+import { plainShapes } from './liquid-glass/plain';
 import { moves } from '../tokens/hands';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
@@ -45,8 +47,19 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   const guard = clickGuard(), highlight = useHighlight();
   $effect(() => { highlight(); untrack(() => glass.wake()); });
 
+  /** The bar is glass or it is not, and then what travels in it is not either. */
+  const bar = $derived(drawn('glass')), flat = $derived(!!bar.plain);
+  let boxes: ReturnType<typeof plainShapes> | undefined;
+  $effect.pre(() => {
+    const node = track();
+    if (!node || !flat) return;
+    const made = (boxes = plainShapes(node));
+    return () => { boxes = undefined; made.remove(); };
+  });
+  $effect.pre(() => { const node = track(); if (!node || !bar.plain) return; boxes?.body(bar.plain); node.style.setProperty('--least', `${bar.plain.least}%`); });
+
   const glass: ReturnType<typeof controlSurface> = controlSurface(track,
-    () => ({ ...drawn('glass'), body: true, radius: 'capsule', labelsInGlass: true, steady: true, ...room }),
+    () => ({ ...bar, body: true, radius: 'capsule', labelsInGlass: true, steady: true, ...room }),
     (now, dt, handle) => {
       const node = track();
       if (!node || !machine || !layout || !handle) return false;
@@ -62,8 +75,13 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
       const pills = shapes.filter(({ role }) => role === 'pill');
       const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
-      glass.setShapes(shapes.map((shape) => shape.role !== 'pill' ? shape
-        : isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }), 'jelly');
+      // by hand: held down is three steps
+      const held = blend(own.map(({ tint }) => tint(3)), lead);
+      const all = shapes.map((shape) => shape.role === 'pill' ? isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }
+        // Without clear glass what is held is the tint of the chosen one, as deep as anything held down.
+        : shape.role === 'lens' && (flat || theme.primary.kind !== 'glass') ? { ...shape, role: 'pill' as const, tint: held, lift: 0, magnify: 1 } : shape);
+      if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? 'lens' : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));
+      else glass.setShapes(all, 'jelly');
       return frame.moving;
     });
 

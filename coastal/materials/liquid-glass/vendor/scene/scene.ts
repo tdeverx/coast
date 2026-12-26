@@ -97,6 +97,8 @@ export interface GlassSceneOptions {
    * Default: the first opaque background from the root up, else white or black by appearance.
    */
   readonly backdrop?: string;
+  /** Coast: hears when the engine starts to run and when it goes to rest. */
+  readonly onRunning?: (running: boolean) => void;
   /** Count frames and timings and report them to `telemetry.subscribe`. Default: false. */
   readonly telemetry?: boolean;
   /**
@@ -218,6 +220,8 @@ export interface GlassScene {
   readonly controllers: boolean;
   /** Why glass is unavailable, once the renderer has failed (surfaces then fall back to CSS). */
   readonly error: string | null;
+  /** Coast: whether the engine is loaded and off, since no surface has anything to draw. */
+  readonly resting: boolean;
   addSurface(element: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
   surfaceOf(element: Element): GlassSurfaceHandle | null;
   /**
@@ -602,6 +606,8 @@ const OWN_PREVIEW = "[data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popu
 
 /** Frames from one new control of an opening panel to the next, on iOS. */
 const ENTER_EVERY = 3;
+/** Coast: how long the engine stays once nothing needs it, so that a sheet of glass that comes and goes does not start it anew each time. */
+const REST_AFTER_MS = 1000;
 
 /** Whether a surface shows the CSS fallback body while waiting for its first glass frame. */
 export const previewsFallback = (element: Element, body: boolean): boolean =>
@@ -921,6 +927,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let client: RenderClient | null = null;
   let capture: Capture | null = null;
   let createCapture: typeof import("../capture").createCapture | null = null;
+  // Coast: the engine rests while no surface draws anything, see `tend`.
+  let engine: Parameters<typeof startEngine> | null = null;
+  let restTimer = 0;
   /** Sources added before the capture exists, and the stop function each one gets from it. */
   const pendingSources = new Set<{
     element: HTMLCanvasElement | HTMLVideoElement;
@@ -1083,6 +1092,55 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // display frame would only show the glass a frame later.
     if (client.inFlight() < 2) pacer.drawNow();
   };
+
+  /** Coast: whether any surface has something to draw. A clear sheet, like `Plane`, has not. */
+  const anyDrawn = () => {
+    for (const { options, layers } of surfaces.values()) if (options.body || options.lensHeight > 0 || layers.size) return true;
+    return false;
+  };
+  /** Coast: lets go of the capture and the renderer, and leaves every surface as it was before they came. */
+  const stopEngine = () => {
+    if (!client) return;
+    cancelGeometryPoll();
+    capture?.destroy();
+    capture = null;
+    for (const source of pendingSources) source.stop = null;
+    unsubscribePresented?.();
+    unsubscribeBackdrop?.();
+    client.dispose();
+    client = null;
+    drawnFrame = 0;
+    // A renderer that comes back counts on from here, so nothing of the last one may pass for shown.
+    presentedFrame = sequence;
+    for (const record of surfaces.values()) {
+      record.enterFrom = record.enterPolls = record.labelsFrom = 0;
+      record.labelsShown = false;
+      record.pendingGeometry = record.turn = record.placed = null;
+      record.sentMaterial = record.sentShapes = null;
+      record.sentOpacity = NaN;
+      showCanvases(record, false);
+      for (const name of ["data-lg-entered", "data-lg-labels"]) record.element.removeAttribute(name);
+    }
+    options.onRunning?.(false);
+    releaseDrawn();
+  };
+  /**
+   * Coast: starts the engine once there is something for it to draw, and lets it rest a second after there is nothing left.
+   * What moves goes on all the same: `draw` takes its steps before it asks for a renderer.
+   */
+  const tend = () => {
+    if (destroyed || error || !engine) return;
+    if (anyDrawn()) {
+      window.clearTimeout(restTimer);
+      restTimer = 0;
+      if (!client) {
+        startEngine(...engine);
+        if (client) options.onRunning?.(true);
+      }
+    } else if (client) restTimer ||= window.setTimeout(() => { restTimer = 0; if (!destroyed && !error && !anyDrawn()) stopEngine(); }, REST_AFTER_MS);
+    else releaseDrawn();
+  };
+  const ready = (...modules: Parameters<typeof startEngine>) => { engine = modules; tend(); };
 
   let immediateScheduled = false;
   const scheduleImmediateDraw = () => {
@@ -2448,6 +2506,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       setShapes(shapes, layer = "") {
         if (shapes.length === 0) record.layers.delete(layer);
         else record.layers.set(layer, shapes);
+        if (!client === !!shapes.length) tend();
         record.shapes = null;
         scene.requestFrame();
       },
@@ -2467,6 +2526,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if ("overhangY" in next) o.overhangY = next.overhangY;
         if ("lensHeight" in next) {
           o.lensHeight = next.lensHeight ?? 0;
+          tend();
           motionDirty = true;
         }
         if ("floating" in next) o.floating = next.floating ?? false;
@@ -2477,6 +2537,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if ("body" in next && (next.body ?? true) !== o.body) {
           o.body = next.body ?? true;
           motionDirty = true;
+          tend();
           element.toggleAttribute(
             "data-lg-fallback",
             o.body && (!!error || (record.enterFrom !== -1 && previewsFallback(element, true))),
@@ -2541,6 +2602,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ])
           element.removeAttribute(name);
         ranksDirty = true;
+        tend();
         if (!destroyed) capture?.invalidate(element);
         scene.requestFrame();
       },
@@ -2665,6 +2727,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Draw a newly mounted surface in a microtask (after sibling effects register its motion
     // shapes) rather than waiting an extra rAF frame before the worker even sees it.
     if (client && capture) scheduleImmediateDraw();
+    tend();
     return handle;
   };
 
@@ -2688,6 +2751,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     get error() {
       return error;
     },
+    get resting() {
+      return !client && !!engine;
+    },
     addSurface,
     surfaceOf(element) {
       return element instanceof HTMLElement ? (surfaces.get(element)?.handle ?? null) : null;
@@ -2699,10 +2765,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         animations.delete(callback);
       };
     },
+    // Coast: remembered while the engine runs too, for when it has rested in between.
     addSource(element) {
-      if (capture) return capture.addSource(element);
       if (destroyed || error) return () => {};
-      const source = { element, stop: null as (() => void) | null };
+      const source = { element, stop: capture ? capture.addSource(element) : null as (() => void) | null };
       pendingSources.add(source);
       return () => {
         pendingSources.delete(source);
@@ -2750,7 +2816,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       glide.set(element, style, Number.isNaN(motionAt) ? performance.now() : motionAt, plan);
     },
     drawn() {
-      if (destroyed || error) return Promise.resolve();
+      if (destroyed || error || scene.resting) return Promise.resolve();
       return new Promise<void>((resolve) => {
         drawnWaiters.push(resolve);
         // Already settled and on screen: nothing more will be drawn, so release now.
@@ -2797,6 +2863,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (destroyed) return;
       destroyed = true;
       window.clearTimeout(roomTimer);
+      window.clearTimeout(restTimer);
       cancelGeometryPoll();
       releaseDrawn();
       // Removing the current entry while iterating a Map is safe.
@@ -2830,16 +2897,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   pacer.wake();
   if (options.presentation === "direct") {
     Promise.all([import("../render/direct"), import("../capture")]).then(
-      ([render, capturing]) => startEngine(render.createDirectRenderClient, capturing.createCapture),
+      ([render, capturing]) => ready(render.createDirectRenderClient, capturing.createCapture),
       (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),
     );
   } else if (loadedModules) {
-    startEngine(loadedModules.createRenderClient, loadedModules.createCapture);
+    ready(loadedModules.createRenderClient, loadedModules.createCapture);
   } else {
     Promise.all([import("../render/client"), import("../capture")]).then(
       ([render, captureModule]) => {
         primeEngineModules(render.createRenderClient, captureModule.createCapture);
-        startEngine(render.createRenderClient, captureModule.createCapture);
+        ready(render.createRenderClient, captureModule.createCapture);
       },
       (thrown: unknown) =>
         fail(

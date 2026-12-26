@@ -78,3 +78,5 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 `blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
 
 A large piece over a picture, like the sheet on a card, takes four more: `much` lets it come and go, `frosts` takes clear glass to `glass`, `gives` makes it stronger while it is held down, and `lit` keeps a bright picture bright. Hand the first three what `share` hears, so the glass moves with the rest.
+
+`clear` and `glass` are the primary and the secondary material. Someone may have made either of a blur or a plain see-through colour, or tinted it (`theme`, see the README). A piece never asks which: what is only for glass here, like following the hand, works the same.

@@ -27,6 +27,8 @@ export class Hub {
   at = $state.raw<string[]>([]);
   /** Set by a page that can show a kind of card while it is set up. Without it only its options are shown. */
   makes?: (kind: Kind) => void;
+  /** Shows what everything is made of on the page itself, with the choices beside it. */
+  tries?: () => void;
   /** Opens one of someone's own automations as a page. Without it they are only listed. */
   opens?: (id: string) => void;
   /** Which of those is open. The hub stays in use next to it, where there is room for both. */
