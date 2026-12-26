@@ -1,5 +1,6 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
 import type { Face, Featured } from 'coastal';
+import { picturesOf } from './pictures';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Thing } from './card/menu/catalogue-offers';
 import { thingOf } from './card/menu/catalogue-shape';
@@ -9,6 +10,8 @@ import { long, type Facts, type Made } from './card/badges';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
+  /** Every picture to try for each shape, best first, see `picturesOf`. `tall` and `wide` are the first of them. */
+  talls: string[]; wides: string[];
   /** Which episode, or who made it. */
   line?: string;
   kind: Made; href: string; facts: Facts;
@@ -52,10 +55,11 @@ export const nameOf = (item: { kind: string; title: string }): string => {
 export function shownOf(item: ShelfItem, episode = false): Shown {
   const view = whole(item) ? item : undefined;
   const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
+  const talls = picturesOf(item, false), wides = picturesOf(item, true);
   const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
   return {
     id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
-    tall: item.poster ?? item.backdrop ?? '', wide: item.backdrop ?? item.poster ?? '',
+    tall: talls[0] ?? '', wide: wides[0] ?? '', talls, wides,
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
     facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),

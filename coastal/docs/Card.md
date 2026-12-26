@@ -7,7 +7,8 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
-| `art` | `string` |  |  |
+| `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
+| `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
 | `caption` | `boolean \| 'inside'` | `false` | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |

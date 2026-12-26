@@ -23,10 +23,13 @@
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
+  let { name, art, icon, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
-    art?: string;
+    /** Its picture, or several to try in turn, see `Media`. */
+    art?: string | string[];
+    /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
+    icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
@@ -133,8 +136,7 @@
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
-    <Look {shape} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {line}><Media {art} {name} {shape} /></Look>
-    {#if !art && shape !== 'circle' && caption !== 'inside'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
+    <Look {shape} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {line}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -162,7 +164,7 @@
   {@const known = Object.values(shown)}
   <div class="entry" data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
-      <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} size="control" /></Look>
+      <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
       <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
       {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
@@ -188,7 +190,6 @@
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
   .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
-  .missing { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }
   .top { top: var(--in); }

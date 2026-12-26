@@ -3,6 +3,7 @@
   It comes out of where it stood small, goes back there, and stays in the corner whatever scrolls over it. A little of what is behind it shows through.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import Fade from '../materials/Fade.svelte';
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -50,7 +51,7 @@
 {#snippet picture()}
   <div class="corner" class:within aria-hidden="true" bind:this={corner}>
     <div class="picture" bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: place, gone: () => { if (set) onback?.(); } })}>
-      <Fade edge="bottom left" lets much={at}><Fade edge="left" late much={soft}><Fade edge="bottom" late much={soft}><Fade edge="top" late much={between}><Fade edge="right" late much={between}><img src={art} alt="" draggable="false" /></Fade></Fade></Fade></Fade></Fade>
+      <Fade edge="bottom left" lets much={at}><Fade edge="left" late much={soft}><Fade edge="bottom" late much={soft}><Fade edge="top" late much={between}><Fade edge="right" late much={between}><img {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade></Fade></Fade></Fade>
     </div>
   </div>
 {/snippet}

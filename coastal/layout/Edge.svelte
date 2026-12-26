@@ -4,6 +4,7 @@
   the blur stays where it is and only gets stronger, while the dark slides in with the side.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { untrack } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
@@ -53,7 +54,7 @@
 
 <div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
-  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img src={picture} alt="" />{/snippet}</Swap></div>
+  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img {@attach unbroken} src={picture} alt="" />{/snippet}</Swap></div>
   <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
     {#if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>

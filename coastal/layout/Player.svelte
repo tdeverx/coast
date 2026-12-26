@@ -3,6 +3,7 @@
   Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
@@ -169,7 +170,7 @@
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
-            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>

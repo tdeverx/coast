@@ -2,14 +2,16 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `art` | `string` |  |  |
+| `art` | `string \| string[]` |  | Its picture, or several to try in turn: the next one is only asked for when the one before did not load. |
 | `name` | `string` | required | Without a picture, a circle shows its first letter. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person, or for a picture that stands in for an icon. |
 | `size` | `'card' \| 'control' \| 'fill'` | `'card'` | A card, as high as a control, to stand in a row, or as big as the piece it is in. |
+| `icon` | `IconName` |  | What it is, like a film or a book, drawn where no picture is or none loaded. |
+| `says` | `string` |  | Words in its place where it has neither a picture nor an icon: a name, or its first letter. |
 
 <!-- /options -->
 

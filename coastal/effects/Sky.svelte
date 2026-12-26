@@ -3,6 +3,7 @@
   to the next the sun moves, it never cuts. It is drawn, so it needs nothing to load. It fills what it stands in.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { springOf } from '../tokens/motion';
@@ -71,7 +72,7 @@
 <div class="sky" aria-hidden="true">
   {#if broken}<Shade glow="var(--info)" />
   {:else if live}<canvas {@attach runs}></canvas>
-  {:else}<div class="still" {@attach stands}>{#if picture}<img src={picture} alt="" draggable="false" />{/if}</div>{/if}
+  {:else}<div class="still" {@attach stands}>{#if picture}<img {@attach unbroken} src={picture} alt="" draggable="false" />{/if}</div>{/if}
 </div>
 
 <style>

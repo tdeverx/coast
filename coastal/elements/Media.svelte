@@ -1,25 +1,49 @@
-<!-- One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. -->
+<!--
+  One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
+  A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
+-->
 <script lang="ts">
+  import Icon, { type IconName } from './Icon.svelte';
+  import { firstOf, missed } from './missing';
   import Text from './Text.svelte';
-  let { art, name, shape = 'poster', size = 'card' }: {
-    art?: string;
+  let { art, name, shape = 'poster', size = 'card', icon, says }: {
+    /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
+    art?: string | string[];
     /** Without a picture, a circle shows its first letter. */
     name: string;
     /** A circle is for a person, or for a picture that stands in for an icon. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** A card, as high as a control, to stand in a row, or as big as the piece it is in. */
     size?: 'card' | 'control' | 'fill';
+    /** What it is, like a film or a book, drawn where no picture is or none loaded. */
+    icon?: IconName;
+    /** Words in its place where it has neither a picture nor an icon: a name, or its first letter. */
+    says?: string;
   } = $props();
+  const all = $derived(typeof art === 'string' ? [art] : art ?? []);
+  /** How many of them did not load. One that failed anywhere in the last while is passed over without asking. */
+  let past = $state(0);
+  const at = $derived(firstOf(all, past)), picture = $derived(all[at]);
+  const fail = () => { if (picture) missed(picture); past = at + 1; };
+  $effect.pre(() => { void all.join('\n'); past = 0; });
 </script>
 
-<div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>{#if art}<img src={art} alt={name} draggable="false" loading="lazy" decoding="async" />{:else if shape === 'circle' && name}<Text role={size === 'control' ? 'small' : 'title'}>{[...name][0]}</Text>{/if}</div>
+<div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
+  {#if picture}{#key picture}<img src={picture} alt={name} draggable="false" loading="lazy" decoding="async" onerror={fail} />{/key}
+  {:else if shape === 'circle'}{#if name}<Text role={size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>{/if}
+  {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
+  {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}
+</div>
 
 <style>
   .media { position: relative; height: var(--outer-card, var(--size-card)); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
   [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
   [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
-  /* A letter is a face like any other: what is behind it shows through it no more than through a picture. */
-  [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); background: linear-gradient(var(--fill-quiet), var(--fill-quiet)), var(--canvas); }
+  /* A letter stands on the same quiet disc as an icon in a row beside it. Faces that overlap are cut out round each other, so none shows through the next. */
+  [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
+  /* Where the picture would be, in the middle of the quiet fill. */
+  .none { position: absolute; inset: 0; display: grid; place-content: center; }
+  .words { padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
   /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */
