@@ -3,10 +3,11 @@ import type { SidePage } from 'coastal';
 import { titleOf } from '../settings/yours/tabs';
 import type { Hub } from './hub.svelte';
 
-export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named'>;
+export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
 export function pageOf(hub: Hub): HubPageOf | undefined {
   if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && `/profile/${encodeURIComponent(friend.name)}`, named: true }; }
   switch (hub.place) {
+    case 'party': { const party = hub.going.page(hub.at[0]!); return party && { id: `party/${party.room.id}`, title: 'Party', named: true, art: party.art, ...hub.going.rowOf(party.room.id) }; }
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };

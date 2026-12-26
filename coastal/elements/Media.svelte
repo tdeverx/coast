@@ -44,6 +44,8 @@
   /* Where the picture would be, in the middle of the quiet fill. */
   .none { position: absolute; inset: 0; display: grid; place-content: center; }
   .words { padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
+  /* Never wider than the page has room for. A large one on a phone keeps its height and shows less of its sides. */
+  [data-size='card'] { max-width: calc(100vw - 2 * var(--space-edge)); }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
   /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */

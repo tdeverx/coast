@@ -6,7 +6,7 @@
   import { iconOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
-  import { facesOf } from '../titles';
+  import { facesOf, heroOf } from '../titles';
   import type { Snippet } from 'svelte';
   import { badgesOf, type BadgeId, type Kind } from './badges';
   import type { Known } from './known.svelte';
@@ -16,10 +16,12 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, caption = false, guide = false, known, here = false, onopen }: {
+  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, onopen }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
+    /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
+    large?: boolean;
     caption?: boolean;
     /** Among all the parts of one thing, where what you have seen is worth knowing whichever badges you picked. */
     guide?: boolean;
@@ -34,9 +36,12 @@
   /** The kind whose look and badges it has. */
   const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' ? kind : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
-  const shape = $derived(lies ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
+  const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
   // What its menu changed since comes over what the row said.
   const now = $derived({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id] });
+  /** What a large one has room for. */
+  const told = $derived(large && title.item ? heroOf(title.item) : undefined);
+  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : told?.facts?.join(', ') || title.line);
   const can = $derived(canOf(page.data));
   // While several are picked a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
@@ -55,7 +60,7 @@
       : title.thing ? (title.thing.available ? { icon: reads ? 'book' as const : 'play' as const, label: `${reads ? 'Read' : 'Play'} ${title.name}`, onclick: () => void (reads ? plays.read(title.thing!) : plays.music(title.thing!)) } : undefined)
       : !title.away && can.play && title.item && title.kind !== 'collection' && title.kind !== 'series' && title.kind !== 'season' ? { icon: 'play' as const, label: `Play ${title.name}`, onclick: () => void plays.media(title.id) }
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
-    <Card name={title.name} art={wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} onclick={go} />
   {/snippet}
