@@ -3,11 +3,8 @@
   import { Cell, Cells, Stack } from '../../../coastal';
   import { kinds, signs, type Kind } from '../../card/badges';
   import Where from '../../card/Where.svelte';
-  import Said from '../../materials/Said.svelte';
-  import { wordingOf } from '../../materials/said';
   import type { Themes } from '../../materials/themes.svelte';
-  import Looks from '../../theme-looks/Looks.svelte';
-  import Shown from '../../theme-looks/Shown.svelte';
+  import Ideas from '../../theme-ideas/Ideas.svelte';
   import Jellyfin from '../Jellyfin.svelte';
   import { asker } from '../ask.svelte';
   import { yours, type Settings } from '../list.svelte';
@@ -45,8 +42,8 @@
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
-{:else if in1 === 'material'}<Looks {themes} />
-{:else if in1 === 'said'}<Stack><Shown look={wordingOf(settings.now)} /><Said {settings} /></Stack>
+{:else if in1 === 'material'}<Ideas kind="theme" {themes} {settings} />
+{:else if in1 === 'said'}<Ideas kind="said" {themes} {settings} />
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
