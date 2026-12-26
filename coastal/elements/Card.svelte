@@ -63,12 +63,12 @@
     as?: 'near' | 'held';
     href?: string;
     onclick?: (event: MouseEvent) => void;
-    /** The pointer or the keyboard comes to it, or leaves. */
+    /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
     onpoint?: (is: boolean) => void;
   } = $props();
   const { focus, share, follow } = useMotion();
   const live = $derived(!!href || !!onclick || !!action || !!menu);
-  const whole = useWhole(() => live), answer = useAnswer(() => live, () => false);
+  const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
   let more = $state<HTMLElement>();
   const opener = useOpener(() => ({ label: name, menu, element: more?.querySelector('button') ?? undefined }));
 
@@ -77,12 +77,15 @@
   const doors = Object.fromEntries(all.map((where) => [where, useOpener(() => ({ label: shown[where]?.label ?? name, menu: shown[where]?.menu, element: spots[where]?.querySelector<HTMLElement>('button:not([inert] *)') ?? undefined }))])) as Record<Corner, ReturnType<typeof useOpener>>;
 
   // Pointed at, or the keyboard is on something in it.
-  let over = $state(false), at = $state(false), held = $state(false);
+  let over = $state(false), at = $state(false), held = $state(false), asked = $state(false);
   /** What someone pointed at stays up while its badge is open. A finger did not point, so nothing comes up for it. */
   const show = (where: Corner) => { held = over || at; doors[where].toggle(); };
-  const used = $derived(as !== undefined || live && (over || at || opener.open || (held && all.some((where) => doors[where].open))));
+  const ask = (is: boolean) => { if (is) held = over || at; asked = is; };
+  /** A menu of it is open. That has the pointer now, and the card stays as it was until it is gone. */
+  const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
+  const used = $derived(as !== undefined || live && (over || at || kept));
   const down = $derived(as === 'held' || answer.steps > 2);
-  $effect(() => { onpoint?.(over || at); });
+  $effect(() => { onpoint?.(over || at || kept); });
   /** The plate is what answers there, and not the picture on it. */
   const plate = $derived(look === 'plate'), tints = $derived(look === 'lift' || look === 'frame' || look === 'cut');
   const steps = $derived(!tints ? 0 : as === 'held' ? 3 : Math.max(answer.steps, Number(used))); // by hand: held down is three steps
@@ -185,7 +188,7 @@
   </div>
 {:else}
 <div class="card" class:plate class:picked={picked && plate} data-corner={plate ? '' : undefined} data-far={plate ? (as === 'held' || answer.steps > 2 ? 'held' : used ? 'near' : undefined) : undefined} {@attach plate && whole} {@attach plate && attend}>
-  {#if menu}<Options label={name} {menu}>{@render picture()}</Options>{:else}{@render picture()}{/if}
+  {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if plate}
     <!-- Its room is always there, so every plate is as high as the next. -->
     <span class="bar" class:none={!done || done >= 1}><span {@attach follow('--full', () => done ?? 0, 'push', '')}></span></span>

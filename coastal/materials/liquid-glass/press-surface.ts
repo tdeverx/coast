@@ -245,9 +245,11 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (!stop) run();
     else scene.requestFrame();
   };
-  const past = pointed(node, hover);
+  // What it opened stands over it and takes the pointer. It stays up until that is gone, as if it were still pointed at.
+  let over = false, stays = false;
+  const past = pointed(node, (is) => { over = is; hover(over || stays); });
 
-  return { down, settle() { release(); hover(false); }, destroy() {
+  return { down, stay(is: boolean) { if (stays === is) return; stays = is; hover(over || stays); }, settle() { release(); hover(false); }, destroy() {
     touches.delete(node);
     past();
     raised = false;

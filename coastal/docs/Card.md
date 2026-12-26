@@ -26,7 +26,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
-| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. |
+| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
 
 <!-- /options -->
 
@@ -43,6 +43,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 
 - Under a pointer or the keyboard the card lifts, takes one step of tint, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
+- While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its look and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
 ### Looks and places, a concept

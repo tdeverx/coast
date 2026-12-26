@@ -55,7 +55,7 @@
   /** A sheet of glass comes over it, never over a small one: its rim would be most of the picture. It is made while there is nothing to see of it yet, and then it comes. With `glide` one travels along the row to it as well, see `Glide`. */
   const glide = useGlide(), row = $derived(look === 'glide' && !small ? glide() : undefined);
   const wants = $derived(!small && (look === 'glass' || look === 'stage' || look === 'glide' ? near || !!picked : look === 'frost' && (aside || picked === false)));
-  let made = $state(false), here = $state(false), much = $state(0);
+  let made = $state(false), here = $state(false), much = $state(0), frosts = $state(0), gives = $state(0);
   /** Seen at nothing once, so there is something to come from. Set at the same time as it is made, all of it would be there at once. */
   let ready = false;
   $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
@@ -111,7 +111,7 @@
     {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
   </span>
   {#if made}
-    <span class="over sheet" {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material={look === 'frost' || ((look === 'glass' || look === 'stage') && picked) ? 'glass' : 'clear'} shape={shape === 'circle' ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
+    <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material={look === 'frost' ? 'glass' : 'clear'} frosts={look === 'glass' || look === 'stage' ? frosts : 0} {gives} lit shape={shape === 'circle' ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if lensMade}
     <span class="lens" {@attach share('--here', () => lensHere, 'refocus', { hear: (now) => { lensMuch = now; }, gone: lensStill })}><Surface material={picked ? 'glass' : 'clear'} shape="circle" size="panel" much={lensMuch}>{#if picked}<Icon name="check" size="large" />{/if}</Surface></span>
@@ -122,7 +122,7 @@
   {#if look === 'cut' && marks}
     <span class="mark">{#if picking}{#if picked}<span class="disc full"><Icon name="check" size="small" /></span>{:else}<span class="disc empty"></span>{/if}{:else if done === 1}<span class="disc full"><Icon name="check" size="small" /></span>{:else}<Sign value={done ?? 0} size={small ? 'small' : 'large'} />{/if}</span>
   {/if}
-  {#if (look === 'track' || look === 'frame' || look === 'glass' || look === 'stage') && !small}<span class="over tick" {@attach focus(() => !!picked, 'carry')}><Icon name="check" size="large" /></span>{/if}
+  {#if (look === 'track' || look === 'frame' || look === 'glass' || look === 'stage') && !small}<span class="over tick" {@attach focus(() => !!picked, look === 'glass' || look === 'stage' ? 'refocus' : 'carry')}><Icon name="check" size="large" /></span>{/if}
   {#if (look === 'spot' || look === 'glide' || look === 'frost') && !small && picked}<span class="over middle"><Surface material="glass" shape="circle"><Icon name="check" /></Surface></span>{/if}
 </span>
 
@@ -158,6 +158,7 @@
 
   /* The rest steps back. */
   :is([data-look='spot'], [data-look='stage'], [data-look='glide'], [data-look='lens'], [data-look='frost']) .dim { --dark: calc(max(var(--aside) * 60, var(--held) * 30)); } /* by hand: the shade, and half of it */
+  :is([data-look='stage'], [data-look='glass']):not(.small) .dim { --dark: calc(max(var(--aside) * 60, var(--held) * 12)); } /* by hand: held down, the glass over it answers, so only a touch of shade */
   [data-look='lens'] .lit { --dark: calc(max(var(--near) * 60, var(--picked) * 40) * (1 - var(--aside))); } /* by hand: the shade, and less where the lens holds a tick */
 
   .sheet { overflow: visible; }
@@ -169,7 +170,9 @@
 
   .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); pointer-events: none; }
   .round .foot { inset-inline: calc(100% / 5); text-align: center; } /* by hand: where a circle is still wide enough for words */
-  .more { display: block; height: calc(var(--near) * var(--space-gap)); overflow: clip; }
+  /* It comes up out of nothing: what is not there yet runs out softly, and is not cut off. by hand: the soft stretch is as long as the line is high */
+  .more { display: block; height: calc(var(--near) * var(--space-gap)); }
+  .more > :global(*) { mask-image: linear-gradient(var(--canvas) calc((2 * var(--near) - 1) * var(--space-gap)), transparent calc(2 * var(--near) * var(--space-gap))); }
 
   /* What it has to say stands in a bite out of its corner, the way a status does on a face. */
   [data-look='cut'] { --bite: calc((var(--size-icon-large) / 2 + var(--space-tight)) * var(--marks)); --at: calc(var(--size-icon-large) / 2); }
