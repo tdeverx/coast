@@ -125,7 +125,7 @@ test('profile Finished/Dropped use direct tracking membership and keep viewer pr
     expect(count.sql).toMatch(/"works"\."category" <> \$\d+/);
     expect(count.params).toContain('music');expect(state.mediums).not.toContain('music');
     expect(count.params).toContain(view==='favourites'?'favourites':view==='watchlist'?'collection':'progress');
-    if(view==='next')expect(count.sql).toContain("'collection'");
+    if(view==='next')expect(count.params).toContain('collection');
   }
 });
 
