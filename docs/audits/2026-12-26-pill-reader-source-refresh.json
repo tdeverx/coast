@@ -1,6 +1,6 @@
 {
   "epoch": "pill-reader-2026-12-26",
-  "baseline": "e2b67dc1acfb29b195f9d0aa05d7d2edcca1a403",
+  "baseline": "990dbedb57a831fc68e8778d091c64748f9591f9",
   "blanketAcceptance": false,
   "review": [
     "E-books open in the same 3D book as comics and PDFs. Coast sets their pages itself in src/lib/reading/pages, which needs no browser up to the drawing, so epubjs and what guarded its iframe are gone. No markup of a book reaches the page: only its words, styles and pictures are read, and nothing is requested outside the file. The archive bounds of 256 MiB, 10,000 entries and 32 MiB per entry stay and are still counted on real output.",
@@ -58,8 +58,8 @@
       "current": "979753baa81c1056b7cf6ed572f234137919e22f9a00e5cf0926ab0b365009ea"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "5d1370668dc6587883661a9431d7dda44f820277ab3d62ad208882a0dc25202c",
-      "current": "f65db03b7dacbc28daa563cf34510ab509db802e3989c445d23ea0d6ad45c58b"
+      "previous": "4bc767e711888899d1a2ed6df1893e20198335e1151986ed15e47d72814d6085",
+      "current": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c"
     },
     "tests/reading-archive.test.ts": {
       "previous": "d8c70ec0845f6980486a97dc84810e6048b39ccb13343c4b7a6695337363e593",
