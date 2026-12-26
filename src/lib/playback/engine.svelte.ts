@@ -3,7 +3,8 @@
 // component is being made, and give it the elements with `video`, `audio` and `host`.
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced} from '#lib/playback/synced/client.svelte.js';
+import {alignStep} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
 import { refreshAfterChange } from '#lib/ui/client.js';
@@ -797,6 +798,7 @@ export function createPlaybackEngine(options: {
     const restoring = new AbortController();
     void restorePlayback(restoring.signal);
     window.addEventListener('pagehide', rememberPlayback);
+    const landing=new WeakSet<HTMLMediaElement>();
     const unregister = registerPlaybackController({
       beginPlaybackGesture: type => {
         const element=type==='audio'?audio:video;
@@ -812,7 +814,10 @@ export function createPlaybackEngine(options: {
       }),
       align: state => {
         if(!media||media.readyState<1)return;
-        if(state.force||Math.abs(media.currentTime-state.positionSeconds)>1.5)seek(state.positionSeconds,true);
+        const step=alignStep({currentSeconds:media.currentTime,seeking:media.seeking},state);
+        if(step==='seek')seek(state.positionSeconds,true);
+        // The party is asked again where it is once the jump under way has landed. See alignStep.
+        else if(step==='wait'&&!landing.has(media)){const element=media;landing.add(element);element.addEventListener('seeked',()=>{landing.delete(element);realignSynced();},{once:true});}
         if(state.paused){media.playbackRate=1;pause(true);}
         else {
           const drift=state.positionSeconds-media.currentTime;
