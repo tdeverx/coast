@@ -1,17 +1,20 @@
 <!-- Gives whatever is in it a menu of its own, on a right click, a long press or the menu key. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { useOpener } from '../layout/menus.svelte';
   import { moves, waits } from '../tokens/hands';
-  let { label, menu, children }: {
+  let { label, menu, onopen, children }: {
     /** For a screen reader. */
     label: string;
     /** `Cell`s. The same ones as behind the button that opens them, if there is one. */
     menu: Snippet;
+    /** Hears that it opened, or that it is gone, for what should stay as it is meanwhile. */
+    onopen?: (is: boolean) => void;
     children: Snippet;
   } = $props();
   let element = $state<HTMLElement>();
   const opener = useOpener(() => ({ label, menu, element: element?.querySelector<HTMLElement>('button, a') ?? element }));
+  $effect(() => { const is = opener.open; untrack(() => onopen?.(is)); });
   // Some phones never ask for a menu, so a finger that stays put does.
   let wait: ReturnType<typeof setTimeout> | undefined, from = { x: 0, y: 0 }, opened = false;
   const ask = (at?: { x: number; y: number }) => { if (!opener.open) opener.toggle(at); };

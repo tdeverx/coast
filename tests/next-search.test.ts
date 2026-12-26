@@ -51,15 +51,19 @@ describe('the order', () => {
     const list = arrange('harbour', { known: [page('Library'), person('harbour-master')], here, away, onward });
     expect(ids(list)).toEqual(['best', 'person-harbour-master', 'far', 'out', 'elsewhere']);
     expect(list.map(({ fit }) => fit)).toEqual(['banner', 'row', 'row', 'row', 'line']);
-    expect(list.map(({ above }) => above)).toEqual([undefined, undefined, undefined, 'Not in your library', undefined]);
+    expect(list.map(({ above }) => above)).toEqual([undefined, 'People', 'Films', 'Not in your library', undefined]);
   });
   test('without a wide picture nothing is big', () => {
     expect(arrange('harbour', { known: [], here: [row(film('a', 'Harbour', { poster: '/a.jpg', backdrop: null }))].map((item) => ({ ...item, title: { ...item.title!, wide: '' } })), away: [] })[0]!.fit).toBe('row');
   });
-  test('no more than five titles, four of anything else and three from outside', () => {
+  test('no more than three of a type, four people and three from outside', () => {
     const many = (count: number, more?: Partial<MediaView>) => Array.from({ length: count }, (_, i) => row(film(`${more ? 'x' : 't'}${i}`, `Tide ${i}`, more)));
     const list = arrange('tide', { known: Array.from({ length: 7 }, (_, i) => person(`tide${i}`)), here: many(9), away: many(9, { available: false }), onward });
-    expect(['title', 'person', 'outside'].map((kind) => list.filter((item) => item.kind === kind).length)).toEqual([5, 4, 4]);
+    expect(['title', 'person', 'outside'].map((kind) => list.filter((item) => item.kind === kind).length)).toEqual([4, 4, 4]);
+  });
+  test('every type stands on its own, the one with the best answer first', () => {
+    const list = arrange('tide', { known: [], here: [row(film('film', 'Tide')), row(film('book', 'Tide Books', { kind: 'book' as MediaView['kind'] })), row(film('comic', 'Tide Comics', { kind: 'comic' as MediaView['kind'] })), row(film('more', 'Tide Turns')), row(film('show', 'The Tide', { kind: 'show' }))], away: [] });
+    expect(list.map(({ id, above }) => [id, above])).toEqual([['film', undefined], ['book', 'Books'], ['comic', 'Comics'], ['more', 'Films'], ['show', 'Series']]);
   });
   test('a title the server found by another name stays, until something else is typed', () => {
     const other = [row(film('a', 'Glass Harbour'))];

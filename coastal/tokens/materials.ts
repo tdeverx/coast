@@ -78,6 +78,9 @@ export const clear: OpticalTuning = {
   adaptiveTintWeight: 1, adaptiveBlurWeight: 0,
 };
 
+/** A large piece of glass while it is held down, like a card: it bends more and deeper in from its edge, and shines more. Over whichever finish it has. */
+export const pressed: OpticalTuning = { bend: 1.45, bezel: 40, dispersion: 0.22, shine: 1.7, sheen: 1.7 };
+
 /**
  * The progressive blur: the same material with its rim, light and shadow taken away.
  * The strength is the material lab's.
