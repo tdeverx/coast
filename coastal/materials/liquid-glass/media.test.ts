@@ -7,7 +7,7 @@ test('a video that may not be read is asked once for each source', async () => {
   Object.assign(globalThis, {
     HTMLVideoElement: Video, HTMLImageElement: class {}, HTMLCanvasElement: class {},
     createImageBitmap: async () => ({ close() {} }),
-    OffscreenCanvas: class { getContext() { return { clearRect() {}, drawImage() {}, getImageData() { asked += 1; throw new Error('tainted'); } }; } },
+    OffscreenCanvas: class { width = 1; height = 1; transferToImageBitmap() { return { close() {} }; } getContext() { return { clearRect() {}, drawImage() {}, getImageData() { asked += 1; throw new Error('tainted'); } }; } },
   });
   try {
     const { bitmapOf, videoReadable } = await import('./vendor/capture/media');
