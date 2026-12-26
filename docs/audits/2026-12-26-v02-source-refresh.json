@@ -8,7 +8,7 @@
   "files": {
     "tests/performance-audit-register.test.ts": {
       "previous": "e4468aeacc9c77ba44758f29fab4cf8781bda000f67129550dfeda1678874e78",
-      "current": "a37ca933c329096693ad7dc2d8e1a4c209d40ed735f4441bb030714e4267ee6f"
+      "current": "69b8bfa0c3e0711510b218fe282be99e01b6e0c637af05ef49b63df0fa4a1e70"
     }
   }
 }

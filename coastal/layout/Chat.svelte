@@ -15,7 +15,7 @@
   import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
-  import { place as said, skippable } from '../elements/playing';
+  import { partAt, place as said, skippable } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -102,7 +102,7 @@
   const paper = $derived(player?.playing.kind === 'book');
   const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
-  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: now.chapters?.findLast((one) => one.at <= seconds)?.title })); });
+  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
   // A way past an intro and the like, for as long as that is on. It stands beside the pill, on the side that has room. Without any there it comes out of the top, and waits for what else does.
   const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
