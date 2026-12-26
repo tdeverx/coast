@@ -1,7 +1,8 @@
 <!-- The theme, on one page: the ready ones and your own as a grid of squares, each a few real pieces made of it, and one press takes it. Under them what the one in use is made of, each material a line that opens where it stands. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Picker, Slider, Stack, swatchOf, Themes as Grid, type Finish } from '../../../coastal';
+  import { Cell, Cells, Field, Picker, Slider, Stack, swatchOf, type Finish } from '../../../coastal';
   import { from } from '../../for-you/media';
+  import Cards from '../../theme-ideas/cards/Cards.svelte';
   import { extras, plain, tints } from '../../../coastal/plain';
   import { slots } from '../../materials/slots';
   import { longest } from '../../materials/themes';
@@ -19,7 +20,7 @@
 </script>
 
 <Stack>
-  <Grid label="Themes" shape="square" themes={themes.all} value={themes.now?.id} {art} onpick={themes.pick} add="New" onadd={themes.add} />
+  <Cards themes={themes.all} value={themes.now?.id} {art} onpick={themes.pick} />
   <Cells title="Materials">
     {#each slots as slot (slot.id)}
       {@const now = themes.theme[slot.id]}
@@ -36,6 +37,7 @@
   </Cells>
   <Cells title="This theme" state={wrong ? 'wrong' : undefined} message={wrong ? 'That is not a theme.' : undefined}>
     {#if themes.mine && themes.now}{#key themes.now.id}<Cell icon="file" label="Name"><Field value={themes.now.name} length={longest} ondone={themes.rename} /></Cell>{/key}{/if}
+    <Cell icon="plus" label="New theme" onclick={themes.add} />
     <Cell icon={copied ? 'check' : 'copy'} label={copied ? 'Copied' : 'Copy'} disabled={!themes.now} onclick={copy} />
     <Cell icon="download" label="Paste" onclick={paste} />
     {#if asks}<Cell label="Theme"><Field bind:value={line} placeholder="coast-theme:…" onchange={(words) => { if (words.startsWith('coast-theme:') && words.split(':').length >= 5) take(words); }} ondone={take} /></Cell>{/if}
