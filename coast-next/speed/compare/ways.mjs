@@ -15,7 +15,7 @@ const parts = [
   ['for-you/main.ts', (code) => `import ${JSON.stringify(join(here, 'way.ts'))};\nimport ${JSON.stringify(join(here, 'probe.ts'))};\n${code}`],
   ['effects/device.ts', (code) => swap(code, 'export const MOST = 2;', 'export const MOST = 0;')],
   ['materials/materials.ts', (code) => swap(swap(code, 'get progressive() { watched(); return !plain; }', "get progressive() { watched(); return !plain && WAY !== 'simple'; }"), 'get none() { watched(); return none; }', "get none() { watched(); return none || WAY === 'noblur'; }")],
-  ['ios/detect.ts', (code) => swap(code, 'return typeof navigator !== "undefined" && /\\bGecko', 'return WAY === "element" || typeof navigator !== "undefined" && /\\bGecko')],
+  ['ios/detect.ts', (code) => swap(code, 'return isGecko() || (', 'return WAY !== "bitmap" && isGecko() || WAY !== "bitmap" && (')],
   ['render/direct.ts', (code) => {
     code = swap(code, 'const metrics = renderer.render(frame);', `
       const metrics = WAY === 'nodraw' || WAY === 'off' ? { redrawn: 0, held: 0, surfaces: 0 } : renderer.render(frame);

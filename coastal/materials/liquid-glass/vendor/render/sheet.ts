@@ -10,12 +10,12 @@ export function wipe(context: CanvasRenderingContext2D, x: number, y: number, wi
 }
 
 /**
- * Coast: what Firefox shows its pictures from, instead of an `ImageBitmap`. `transferToImageBitmap`
- * waits there until the card is done and then copies the whole canvas into memory and back, which was
- * half of all the page did. A WebGL canvas that is an element is drawn into a 2D canvas on the card,
- * without either. That copies all of it each time too, so it is drawn once, here, and every surface
- * takes its part from this. Where a browser doesn't draw its 2D canvases on the card this costs what
- * the bitmap did.
+ * Coast: what Firefox, and Safari on a Mac, show their pictures from instead of an `ImageBitmap`. In Firefox
+ * `transferToImageBitmap` waits until the card is done and then copies the whole canvas into memory and back,
+ * which was half of all the page did. A WebGL canvas that is an element is drawn into a 2D canvas on the card,
+ * without either. That copies all of it each time too, so it is drawn once, here, and every surface takes its
+ * part from this. In Safari scrolling drew a tenth more pictures this way on an M4, and a quarter to a third more
+ * on an M1. Where a browser doesn't draw its 2D canvases on the card this costs what the bitmap did.
  */
 export function createSheet(from: HTMLCanvasElement): () => ImageBitmap {
   // Used again for the next picture, so letting go of one frees nothing.

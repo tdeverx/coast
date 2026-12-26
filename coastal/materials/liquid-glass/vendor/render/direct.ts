@@ -2,7 +2,7 @@ import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
 import { createSheet } from "./sheet";
-import { isGecko } from "../scene/ios/detect";
+import { isGecko, showsFromElement } from "../scene/ios/detect";
 
 /** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
 const WARM_POLL_MS = 50;
@@ -139,8 +139,8 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   queueMicrotask(() => {
     if (disposed) return;
     try {
-      // Coast: in Firefox only an element is shown without a detour through memory (see `createSheet`).
-      scratch = gecko ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
+      // Coast: in Firefox only an element is shown without a detour through memory, and in Safari it is quicker (see `createSheet`).
+      scratch = showsFromElement() ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
       const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");
       const made = renderer = new Renderer(scratch, gl, true, scratch instanceof HTMLCanvasElement ? createSheet(scratch) : undefined);

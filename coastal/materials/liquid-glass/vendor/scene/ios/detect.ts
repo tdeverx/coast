@@ -23,3 +23,11 @@ export function isGecko(): boolean {
 export function isAppleEngine(): boolean {
   return typeof navigator !== "undefined" && (navigator.vendor ?? "").startsWith("Apple");
 }
+
+/**
+ * Coast: where a WebGL canvas that is an element is cheaper to show than an `ImageBitmap` of one that isn't. Not on an
+ * iPhone or iPad: it hasn't been timed there, and they have little memory for one more canvas.
+ */
+export function showsFromElement(): boolean {
+  return isGecko() || (isAppleEngine() && !isAppleTouchDevice());
+}

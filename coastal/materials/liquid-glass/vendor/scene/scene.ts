@@ -46,7 +46,7 @@ import { createActivity } from "./activity";
 import { createAhead } from "./ahead";
 import { FIXED, VIEWPORT } from "../capture/frames";
 import { isRevealStyle, panelBoxes, panelChildBox } from "./ios/panel";
-import { supportsIOSPacing, isAppleTouchDevice, isGecko } from "./ios/detect";
+import { supportsIOSPacing, isAppleTouchDevice, isGecko, showsFromElement } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { createGlide, inlineGlide } from "./ios/glide";
@@ -932,7 +932,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   // ------------------------------------------------------------------------------------------
 
   /** Coast: whether frames of films and canvases stay on the card (see `frameOnCard`). A canvas can't be sent to a worker. */
-  const onCard = options.presentation === "direct" && isGecko();
+  const onCard = options.presentation === "direct" && showsFromElement();
+  /** Coast: Firefox keeps no canvas on the card that is too small (see `cardRoom`). */
+  const needsRoom = onCard && isGecko();
 
   // The capture and the render client (with the worker inlined in it) are most of the library's
   // weight, so they load on demand: importing the library costs a few KB, and the engine arrives
@@ -2231,7 +2233,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           rest,
           now,
         );
-      const own = onCard ? cardRoom(roomy ? full : snug, record.size, viewport.dpr) : roomy ? full : snug;
+      const own = needsRoom ? cardRoom(roomy ? full : snug, record.size, viewport.dpr) : roomy ? full : snug;
       record.room = enough(record.room, own);
       const bleed = record.room ?? own;
       const was = record.bleed;
