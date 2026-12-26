@@ -25,5 +25,7 @@ test('a card asks the catalogue for a picture its own size, and only what fills 
   const film = { backdrop: 'https://image.tmdb.org/t/p/original/a.jpg', poster: 'https://image.tmdb.org/t/p/w780/p.jpg' };
   expect(picturesOf(film, true)).toEqual(['https://image.tmdb.org/t/p/w1280/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
   expect(picturesOf(film, true, true)).toEqual(['https://image.tmdb.org/t/p/original/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
-  expect(picturesOf({ backdrop: '/api/v1/artwork/original/a' }, true)).toEqual(['/api/v1/artwork/original/a']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true)).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, true)).toEqual(['/api/v1/artwork/tmdb/original/a.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/fallback/original/backdrop' }, true)).toEqual(['/api/v1/artwork/fallback/original/backdrop']);
 });

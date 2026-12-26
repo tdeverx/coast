@@ -3,6 +3,8 @@ import type { MediaView } from '#lib/ui/types.js';
 
 type Pictured = { poster?: string | null; backdrop?: string | null; artworkSources?: MediaView['artworkSources']; artwork?: MediaView['artwork'] };
 const levels = ['episode', 'season', 'show'] as const;
+/** The catalogue's largest size, at its own address or through the copies this server keeps of it. */
+const largest = /(\/\/image\.tmdb\.org\/t\/p|^\/api\/v1\/artwork\/tmdb)\/original\//;
 
 /**
  * Every picture there is to try for a title, best first. The next one is only asked for when the one before did not load.
@@ -18,7 +20,7 @@ export function picturesOf(item: Pictured, wide: boolean, whole = false): string
   const same = sources.flatMap(({ level, images }) => (wide ? [images.backdrop, images.thumb, level === 'episode' ? images.primary : undefined] : [level === 'episode' ? undefined : images.primary]));
   const rest = sources.flatMap(({ images }) => (wide ? [images.primary] : [images.backdrop, images.thumb, images.primary]));
   const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
-  return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (whole ? src : src.replace('//image.tmdb.org/t/p/original/', '//image.tmdb.org/t/p/w1280/'))))];
+  return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (whole ? src : src.replace(largest, '$1/w1280/'))))];
 }
 
 const icons: Record<string, IconName> = {
