@@ -914,6 +914,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   // Worker, capture, loop
   // ------------------------------------------------------------------------------------------
 
+  /** Coast: whether frames of films and canvases stay on the card (see `frameOnCard`). A canvas can't be sent to a worker. */
+  const onCard = options.presentation === "direct" && isGecko();
+
   // The capture and the render client (with the worker inlined in it) are most of the library's
   // weight, so they load on demand: importing the library costs a few KB, and the engine arrives
   // once a scene exists. Until then the scene keeps its state (surfaces, shapes, motion) and only
@@ -921,8 +924,6 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let client: RenderClient | null = null;
   let capture: Capture | null = null;
   let createCapture: typeof import("../capture").createCapture | null = null;
-  /** Coast: whether frames of films and canvases stay on the card (see `frameOnCard`). A canvas can't be sent to a worker. */
-  const onCard = options.presentation === "direct" && isGecko();
   /** Sources added before the capture exists, and the stop function each one gets from it. */
   const pendingSources = new Set<{
     element: HTMLCanvasElement | HTMLVideoElement;
