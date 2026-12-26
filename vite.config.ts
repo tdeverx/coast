@@ -12,7 +12,9 @@ export default defineConfig({
       preprocess: vitePreprocess(),
       // Fits a 5 MB profile image once encoded. Signed-out requests keep the usual 512 KB limit in hooks.server.ts.
       adapter: adapter({ serverOptions: { maxRequestBodySize: 8 * 1024 * 1024 } }),
-      output: { linkHeaderPreload: false }
+      output: { linkHeaderPreload: false },
+      // The new interface starts it itself, see src/next/kept.ts.
+      serviceWorker: { register: false }
     })
   ],
   resolve: {

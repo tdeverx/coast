@@ -11,6 +11,7 @@ import { sequencePath, type SequenceSource } from '#lib/media/sequence.js';
 import { api, change, refreshAfterChange } from '#lib/ui/client.js';
 import type { MediaView, PlaybackView } from '#lib/ui/types.js';
 import { told } from '../notes/told';
+import { largeOf } from '../pictures';
 import type { How } from '../plays.svelte';
 import { placeOf, seasonName, type Detail } from '../title/pages';
 
@@ -114,7 +115,7 @@ export class Playback {
     if (!this.whole || !now || !session || now.kind === 'song' || !next?.available || this.host || this.#stays === session.id) return [];
     const left = now.length - now.at;
     if (left > NEXT && !this.engine.outro) return [];
-    return [{ id: `next-${next.id}`, title: next.kind === 'episode' ? 'Next episode' : 'Up next', line: [placeOf(next, true), next.title].filter(Boolean).join('  '), art: next.backdrop ?? next.poster ?? undefined, left: Math.max(0, left),
+    return [{ id: `next-${next.id}`, title: next.kind === 'episode' ? 'Next episode' : 'Up next', line: [placeOf(next, true), next.title].filter(Boolean).join('  '), art: largeOf(next.backdrop ?? next.poster), left: Math.max(0, left),
       actions: [{ text: 'Play now', icon: 'play', tone: 'success', run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
   });
 

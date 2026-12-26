@@ -9,6 +9,7 @@ import type { PresetId } from '#lib/seasonal/catalog.js';
 import type { UserSettings } from '#lib/server/db/schema.js';
 import { settingsDefaults, type SettingsPreferencePolicy } from '#lib/settings/view-data.js';
 import { socialCategories, type Audience } from '#lib/social/model.js';
+import { keepsPictures } from '../kept';
 import type { Choice, Setting, Value } from './kinds';
 
 /** What a setting is read from. */
@@ -50,6 +51,7 @@ export function read(setting: Setting, account: Account): Value {
     case 'mix': return seasons(account).mode === 'custom';
     case 'mix-preset': return matchingPreset(seasons(account).mix) ?? '';
     case 'progressive': return account.device.progressive ?? 'auto';
+    case 'kept-pictures': return Number(account.device.keptPictures ?? (setting as { start: number }).start);
     case 'rail': return settings.miniSidebar !== false;
   }
   if (setting.id.startsWith('sees-')) return settings.social?.sections?.[key.split('.')[2] as 'details'] ?? 'same';
@@ -80,6 +82,7 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'mix': return season({ mode: value ? 'custom' : 'automatic' });
     case 'mix-preset': return season({ mix: mixForPreset(value as PresetId, seasons(account).mix) });
     case 'progressive': return { device: { progressive: value as string } };
+    case 'kept-pictures': return { device: { keptPictures: String(value) } };
   }
   if (setting.id.startsWith('sees-')) return sees({ sections: { ...social(account).sections, [key.split('.')[2]]: value === 'same' ? undefined : value } });
   if (setting.id.startsWith('themes-') && setting.kind === 'several') { const on = new Set(value as string[]), mine = new Set(themes(setting)), gone = new Set<string>(seasons(account).disabledThemes); return season({ disabledThemes: themeIds.filter((one) => (mine.has(one) ? !on.has(one) : gone.has(one))) }); }
@@ -93,6 +96,7 @@ export const start = (setting: Setting, account: Account): Value => read(setting
 
 /** Whether this account has the setting at all. */
 export function there(setting: Setting, { policy, managed, settings }: Account) {
+  if (setting.id === 'kept-pictures' && !keepsPictures()) return false;
   if (managed && setting.own && !kept.has(setting.id)) return false;
   // Seen by nobody, there is nothing left to say part by part.
   if (setting.id.startsWith('sees-') && settings.social?.audience === 'private') return false;

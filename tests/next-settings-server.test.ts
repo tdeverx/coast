@@ -29,6 +29,10 @@ test('no number goes further than Coast takes it', () => {
   for (const setting of every) if (setting.kind === 'number' && write(setting, 1, fresh()).to === 'system') for (const [value, good] of [[setting.min, true], [setting.max, true], [setting.min - 1, false], [setting.max + 1, false]] as const)
     expect([setting.id, value, v.safeParse(v.partial(configSchema), write(setting, value, fresh()).patch).success]).toEqual([setting.id, value, good]);
 });
+test('every setting of the installation is among what the server sends the page', () => {
+  const sent = new Set([...Object.values(policyPages).flatMap(({ fields }) => fields as readonly string[]), 'developerMode', 'diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays']);
+  expect(every.filter((setting) => write(setting, start(setting), fresh()).to === 'system' && !sent.has(setting.keeps[0].split('.')[0])).map(({ id }) => id)).toEqual([]);
+});
 test('everything on the classic pages goes where they save it', () => {
   const to = (key: string) => every.filter(({ keeps }) => keeps[0] === key || keeps[0].startsWith(`${key}.`)).map((setting) => write(setting, start(setting), fresh()).to);
   for (const key of [...Object.values(policyPages).flatMap(({ fields }) => fields as readonly string[]), 'developerMode', 'diagnosticLevel', 'diagnosticMaxSizeMiB', 'diagnosticMaxAgeDays']) expect([key, [...new Set(to(key))]]).toEqual([key, ['system']]);

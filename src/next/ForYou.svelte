@@ -96,7 +96,7 @@
         <Section title="Collections">
           {#each sets as item (item.id)}
             {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: picturesOf(item, true), facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
+            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: picturesOf(item, true, 'large'), facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
               {#snippet actions()}<Button material="clear" icon="collection" label="See all" {href} />{/snippet}
             </Hero>
           {/each}

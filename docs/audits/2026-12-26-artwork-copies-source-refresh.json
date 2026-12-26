@@ -1,0 +1,68 @@
+{
+  "epoch": "artwork-copies-2026-12-26",
+  "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+  "blanketAcceptance": false,
+  "review": [
+    "Coast keeps its own copies of artwork, so pictures load sooner and are still there when Jellyfin or TMDB is not. The server's copies share one limit (10 GB unless changed, with 1 GB of the disk always left free), are made in a card size and a tiny size as well as the sizes that existed, and are made ahead for picked covers and the library two minutes after start and every six hours. That round runs beside the maintenance pass and is never awaited by it. The new interface asks for the card size where a card is drawn, shows a smaller picture softly while the right one is on its way, and over https keeps pictures in the browser up to a limit each person sets (500 MB). Who may see a picture is checked as before; while Jellyfin does not answer, the last access it confirmed counts.",
+    "Measured on 26 December 2026 in a cloud container with made-up films, a fake Jellyfin, https with HTTP/2 through a proxy, Chromium with WebGL off, For You with 15 pictures in view, base fe20bbd3 against this change. Line of 5 Mbit/s with 60 ms, server copies in place, three visits each: before, every picture in after 3.15 to 3.28 s; after, something to see in every place in 1.1 s and all sharp in 1.9 to 2.1 s. Fast line, first visit: 657 ms before, 659 ms after, artwork 1723 KB before, 1003 KB after. Coming back, fourteen rounds: 692 ms before, 713 ms after. With no copy on the server yet, the very first visit was slower: 2653 and 2635 ms before, 2708 and 2832 ms after. With Jellyfin off and last seen two days earlier: no pictures before, all of them after.",
+    "Not measured: Safari and Firefox, a real graphics card, scrolling with glass, and a large library's first round of copies. Covers of games, books and music from other sites are not copied ahead."
+  ],
+  "files": {
+    "docs/deployment.md": {
+      "previous": "6ddf1402498783209fffabf6d59f14bdd5050ba1e0c8bbb9493abeae3ade653a",
+      "current": "c6a007ddf568ea9611c7887ff4bba63fe70ce59d8e566bf40d203a7cdeed4447"
+    },
+    "docs/performance.md": {
+      "previous": "4dade67acaaff1f15dc26dc896758cce7c15e9a7c3f207b5ac655482f9f19732",
+      "current": "ac246da680736e3985fe61e10724bf6d3d445edd0c43ddbea8c5bcbcdc982d5c"
+    },
+    "docs/providers.md": {
+      "previous": "bcc2225fe0731371819f12e8cdf311995c1767f682e4d785259d69c0af355cf9",
+      "current": "e52a5cc302d1caf6ecdc5320f4bf1cd2549157d5c3650a0b9dfb6e083fee554c"
+    },
+    "src/lib/providers/artwork.server.ts": {
+      "previous": "1706c0f3d2615e7e845b9773f44cc62dfb70bca6c317372454dc178dbee7fee0",
+      "current": "311d1c3b848c91914e5c83ddad8e294dee15ebdc1cc3a22d0f00ccece973685e"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "6086a06703fe46b710a3d13401679f4c9969bb1da62767099471f90b1a49b042",
+      "current": "4b7c0fcc63705c20a5d5479bdcc9d63a203cba145112e9b9702f9e5df9ce030c"
+    },
+    "src/lib/providers/server-artwork.server.ts": {
+      "previous": "0a6c6b0012ff324928aa818b4e8231c92276ca7b36fce163b81923b70b788c65",
+      "current": "78aada5607e73f221465429ab5bede6f7c4b147f52a382eb0b6b4c0ed064c249"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "fc29369c110c500dff89282b0b4abefc4f4671961e2ba3c765a3854b1c8a585f",
+      "current": "396be784afadb50795a075c3835539701b1e241ba08f56198f9f624052b29c3d"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "b122a2e47a49cd6aa33e12bd3766f6bb7395eea92109e45994b5c8ff2483fa8a",
+      "current": "2a07a84cb3880b9af8d520d45b4637a46f337b93048f4c5f4536a1ce497e23ce"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "154f0c349eaf9bdb3d68956e3182f3d70725a4f3ca44d1a81b8e2bd61a890dd4",
+      "current": "31d6cf632322f10166b4dc840bb309dea1e05dcd64a74b792483eb921020ce50"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "05f101d1031b30f61a6c2a2f00df9523cfa56d26dfcbe1e4bf1a31c58a854002",
+      "current": "0ab409a82f87560c0bfa8982cc00a72c086b0dd1eec8c0f3cb00820ebfa2439c"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "955c2eb935f7432cc0fb00db883209b8dc639c85afe0bc7487feafbd51b5775b",
+      "current": "4c49eb107691993ff4141c944d6cdea11f66bdeba7dfbbd8332b3553a03beec9"
+    },
+    "tests/artwork-cache-lifecycle.test.ts": {
+      "previous": "a20af7a8f2774ff6201ab0bac4c3095f33e5ce73af4f0f38c70ee233ad9cfeca",
+      "current": "db5690563e0cb714f56e350c85006e2cf9d87c36769cd7f1f872079eb4bee887"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
+      "current": "dd735de3311218efb67be74e6a64d75c124d84d779d3f070bb601ec39f257d87"
+    },
+    "vite.config.ts": {
+      "previous": "0f0e9ade751ad1a46c6a7c347e04c5507cefc434e23fddfa6216595f5ad66074",
+      "current": "2ab77199cff92411d2e0ad99e333d614f5e5b16de47cff918fd98a519d823e1a"
+    }
+  }
+}

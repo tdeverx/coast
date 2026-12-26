@@ -1,15 +1,12 @@
-import { createHash } from 'node:crypto';
-import { join } from 'node:path';
-import { createImageCache } from '#lib/server/storage/image-cache.server.js';
+import { artworkCopies, copyKey, pickedArtwork, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';
+import { artworkSize, type ArtworkSize } from '#lib/media/artwork-sizes.js';
 import { getConfig } from '#lib/server/config.js';
-import { dataDirectory } from '#lib/server/security/credentials.js';
 import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';
 import { createArtworkFlights } from '../artwork-flight.server';
 import { artworkTimeoutMs } from '../artwork-timeout';
 import { classifyFailure } from '#lib/server/diagnostics/index.js';
 import { logoCropVariant, trimLogo } from '#lib/providers/logo-crop.server.js';
 
-const caches = new Map<string, ReturnType<typeof createImageCache>>();
 const flights = createArtworkFlights();
 const imagePath = /^\/(w342|w780|w1280|original)\/([a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|webp))$/;
 
@@ -21,7 +18,8 @@ export function tmdbArtworkUrl(url: string | null | undefined, cache: boolean, l
   const match = /^https:\/\/image\.tmdb\.org\/t\/p(\/.*)$/.exec(url);
   return match && imagePath.test(match[1]) ? `/api/v1/artwork/tmdb${match[1]}${crop ? `?variant=${logoCropVariant}` : ''}` : url;
 }
-function imageType(bytes: Uint8Array) {
+export const tmdbCopyKey = (path: string, logo = false) => copyKey(logo ? `${path}/${logoCropVariant}` : path);
+export function imageType(bytes: Uint8Array) {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
   if ([137, 80, 78, 71, 13, 10, 26, 10].every((byte, i) => bytes[i] === byte)) return 'image/png';
   if (
@@ -31,20 +29,21 @@ function imageType(bytes: Uint8Array) {
     return 'image/webp';
   return null;
 }
-export async function streamTmdbArtwork(size: string, filename: string, request: Request) {
+export async function streamTmdbArtwork(width: string, filename: string, request: Request) {
   request.signal.throwIfAborted();
-  const path = `/${size}/${filename}`;
+  const path = `/${width}/${filename}`;
   if (!imagePath.test(path)) return new Response('Image not found.', { status: 404 });
   const origin = 'https://image.tmdb.org';
   const config = await getConfig();
   request.signal.throwIfAborted();
   const redirectToOrigin = () => new Response(null, { status: 302, headers: { Location: `${origin}/t/p${path}`, 'Cache-Control': 'no-store' } });
-  const logo = new URL(request.url).searchParams.get('variant') === logoCropVariant && /\.(?:png|webp)$/.test(filename);
-  if (!config.cacheTmdbArtwork && !logo) return redirectToOrigin();
-  const directory = join(dataDirectory(), 'artwork', 'tmdb');
-  const key = createHash('sha256').update(logo ? `${path}/${logoCropVariant}` : path).digest('hex') + '.image';
-  let cache = caches.get(directory);
-  if (config.cacheTmdbArtwork && !cache) { cache = createImageCache(directory); caches.set(directory, cache); }
+  const params = new URL(request.url).searchParams;
+  const logo = params.get('variant') === logoCropVariant && /\.(?:png|webp)$/.test(filename);
+  const size = logo ? undefined : artworkSize(params.get('size'));
+  // The stand-in is only worth having while it is small. Without it the page waits for the picture itself.
+  const elsewhere = () => size === 'tiny' ? new Response(null, { status: 204, headers: { 'Cache-Control': 'no-store' } }) : redirectToOrigin();
+  if (!config.cacheTmdbArtwork && !logo) return elsewhere();
+  const key = tmdbCopyKey(path, logo);
   const respond = (bytes: Uint8Array) => {
     const type = imageType(bytes);
     return type
@@ -57,13 +56,21 @@ export async function streamTmdbArtwork(size: string, filename: string, request:
         })
       : new Response('Unsupported image.', { status: 502 });
   };
-  const store = config.cacheTmdbArtwork ? cache : undefined;
-  const cached = await store?.get(key, bytes => imageType(bytes) !== null);
+  const store = config.cacheTmdbArtwork ? artworkCopies(config.artworkCopiesGiB) : undefined;
+  const isImage = (bytes: Uint8Array) => imageType(bytes) !== null;
+  // The sizes are the same whichever width they are drawn from, so there is one set of them for each picture.
+  const largest = tmdbCopyKey(`/original/${filename}`, logo), sized = (one: ArtworkSize) => sizeKey(largest, one);
+  const cached = await store?.get(size ? sized(size) : key, isImage);
   request.signal.throwIfAborted();
   if (cached) return respond(cached);
-  const pendingKey = `${directory}/${key}`;
+  const whole = async (bytes: Uint8Array) => respond(size ? await sizedCopy(store, largest, size, bytes, request.signal) : bytes);
+  const larger = async () => key === largest ? null : await store?.get(largest, isImage) ?? await pickedArtwork().get(largest, isImage);
+  const kept = size && await store?.get(key, isImage) || await pickedArtwork().get(key, isImage) || size && await larger();
+  request.signal.throwIfAborted();
+  if (kept) return whole(kept);
+  const pendingKey = key;
   // Bound aggregate memory/network work. Saturation still delivers artwork via the CDN.
-  if (!flights.has(pendingKey) && flights.active >= 4) return redirectToOrigin();
+  if (!flights.has(pendingKey) && flights.active >= 4) return elsewhere();
   const bytes = await flights.run(pendingKey, request.signal, async signal => {
       const upstream = await secureProviderFetch({ baseUrl: origin, approved: true, timeoutMs: artworkTimeoutMs }, `/t/p${path}`, {signal}, { maxBytes: 20 * 1024 * 1024 });
       if (signal.aborted) { await upstream.body?.cancel(); signal.throwIfAborted(); }
@@ -78,11 +85,15 @@ export async function streamTmdbArtwork(size: string, filename: string, request:
       signal.throwIfAborted();
       if (output && store && (await getConfig()).cacheTmdbArtwork) { signal.throwIfAborted(); await store.put(key, output); }
       return output ?? bytes;
-  }).catch(error => {
-    if (request.signal.aborted || classifyFailure(error) !== 'timeout') throw error;
+  }).catch(async error => {
+    if (request.signal.aborted) throw error;
+    // The same picture in another width is better than none while its source is away.
+    const instead = await larger();
+    if (instead) return instead;
+    if (classifyFailure(error) !== 'timeout') throw error;
     return undefined;
   });
   request.signal.throwIfAborted();
-  if (bytes === undefined) return redirectToOrigin();
-  return bytes ? respond(bytes) : new Response('Image unavailable.', { status: 404 });
+  if (bytes === undefined) return elsewhere();
+  return bytes ? whole(bytes) : new Response('Image unavailable.', { status: 404 });
 }

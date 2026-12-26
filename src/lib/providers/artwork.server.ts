@@ -1,6 +1,9 @@
 import { inheritedScreenAccess } from './jellyfin/access-query';
 import { jellyfinArtworkReference } from './jellyfin/artwork-reference';
-import { serverArtwork } from './server-artwork.server';
+import { keptArtwork, serverArtwork, webpResponse } from './server-artwork.server';
+import { artworkSize } from '#lib/media/artwork-sizes.js';
+import { pickedCopy } from '#lib/server/storage/artwork-copies.server.js';
+import { classifyFailure } from '#lib/server/diagnostics/index.js';
 import { fallbackArtwork } from './tmdb/fallback.server';
 import { artworkTypes, isArtworkType } from '#lib/artwork.js';
 import { and, eq, sql } from 'drizzle-orm';
@@ -12,6 +15,15 @@ import { jellyfinAuthorization } from './jellyfin/adapter.server';
 import { decryptCredential } from '#lib/server/security/credentials.js';
 import { secureProviderFetch } from '#lib/server/security/provider-fetch.js';
 import { artworkTimeoutMs } from './artwork-timeout';
+
+class SourceDown extends Error {}
+/** A server that did not answer just now is not asked again for a moment where Coast has a picture of its own. */
+const silent = new Map<string, number>();
+const silence = 30_000;
+
+/** The address of one version of one picture, however it was written. A cover someone picked is kept under it. */
+export const versionedArtwork = (instanceId: string, itemId: string, type: string, tag: string, index: string | number) =>
+  `/api/v1/artwork/${instanceId}/${encodeURIComponent(itemId)}/${type}?tag=${encodeURIComponent(tag)}&index=${Number(index)}`;
 
 /** Relay authorized Jellyfin artwork; use TMDB when the source image is missing. */
 export async function streamArtwork(
@@ -28,13 +40,16 @@ export async function streamArtwork(
   const params = new URL(request.url).searchParams;
   const requestedTag = params.get('tag') || '';
   const index = params.get('index') || '0';
+  const size = type === 'logo' ? undefined : artworkSize(params.get('size'));
   if (!/^\d{1,5}$/.test(index)) return new Response('Invalid image index.', { status: 400 });
   if (requestedTag.length > 100) return new Response('Invalid image.', { status: 400 });
   const source = sql`${availability.source}`, settings = sql`${providerConnections.settings}`, inventory = sql`${providerInstances.settings}`;
   const generation = sql`${providerConnections.accountGeneration}`, server = sql`${providerInstances.serverIdentity}`;
-  const inherited = inheritedScreenAccess(source,sql`${availability.scanId}`,settings,generation,inventory);
   // A current positive observation authorizes the item. Only ordinary server library files share their pixels.
-  const proven = sql<boolean>`${availability.verifiedAt} between now()-interval '24 hours' and now() and (
+  // Without `fresh` it is the last observation, however old, which only counts while the server itself can't answer.
+  const evidence = (fresh: boolean) => {
+    const inherited = inheritedScreenAccess(source,sql`${availability.scanId}`,settings,generation,inventory,fresh);
+    return sql<boolean>`${fresh ? sql`${availability.verifiedAt} between now()-interval '24 hours' and now()` : sql`${availability.verifiedAt}<=now()`} and (
     case when ${source}->>'coastAccessKind'='library-cache' then ${inherited}
       and ${inventory}->'screenLibraryCensus'->(${source}->>'coastLibraryId')->>'serverIdentity'=${server}
     when ${source}->'coastArtworkAccess' is not null then
@@ -45,12 +60,13 @@ export async function streamArtwork(
         where evidence->>'sourceType'='Library' and evidence->>'locationType'='FileSystem'
           and ${inventory}->'screenLibraryCensus'->folder.id->>'serverIdentity'=${server}
           and ${inventory}->'screenLibraryCensus'->folder.id->>'scanId'=evidence->>'scanId'
-          and (${inventory}->'screenLibraryCensus'->folder.id->>'expiresAt')::timestamptz>now()) end)`;
+          ${fresh ? sql`and (${inventory}->'screenLibraryCensus'->folder.id->>'expiresAt')::timestamptz>now()` : sql``}) end)`;
+  };
   const [record] = await getDb()
     .select({ connectionId: providerConnections.id, generation: providerConnections.accountGeneration,
       credentials: providerConnections.credentials, externalUserId: providerConnections.externalUserId,
       mediaId: providerItems.mediaId, kind: providerItems.kind,
-      reference: sql<string | null>`${providerItems.snapshot}->'artwork'->>${type}`, proven:proven.as('source_proven'),
+      reference: sql<string | null>`${providerItems.snapshot}->'artwork'->>${type}`, proven:evidence(true).as('source_proven'), known:evidence(false).as('source_known'),
       instance: { id:providerInstances.id, provider:providerInstances.provider, baseUrl:providerInstances.baseUrl,
         serverIdentity:providerInstances.serverIdentity, settings: sql<typeof providerInstances.$inferSelect.settings>`jsonb_build_object(
           'lanUrl',${inventory}->'lanUrl','approved',${inventory}->'approved','allowPrivateNetwork',${inventory}->'allowPrivateNetwork')` } })
@@ -82,7 +98,7 @@ export async function streamArtwork(
           ${restricted ? sql`and case when w.kind in ('show','season') then coast_managed_work_visible(${userId}::uuid,w.id) else true end` : sql``})`
       )
     )
-    .orderBy(sql`source_proven desc nulls last`)
+    .orderBy(sql`source_proven desc nulls last, source_known desc nulls last`)
     .limit(1);
   if (!record?.credentials || !record.externalUserId) return new Response('Image unavailable.', { status: 404 });
   const { instance, credentials } = record;
@@ -90,6 +106,10 @@ export async function streamArtwork(
   const reference = jellyfinArtworkReference(path,record.reference);
   const currentReference = reference?.index === Number(index) && (!requestedTag || requestedTag === reference.tag) ? reference : null;
   const tag = currentReference?.tag ?? requestedTag;
+  // Someone picked this very version, so it is shown as it was then, whatever the server has now.
+  const picked = requestedTag ? await pickedCopy(versionedArtwork(instance.id, itemId, type, requestedTag, index), request.signal, size) : null;
+  request.signal.throwIfAborted();
+  if (picked) return webpResponse(picked);
   const query = new URLSearchParams({
     format: 'Webp',
     maxWidth: ['backdrop', 'banner', 'thumb', 'screenshot', 'chapter', 'menu'].includes(type)
@@ -100,30 +120,42 @@ export async function streamArtwork(
   });
   const unavailable = () =>
     record.mediaId
-      ? fallbackArtwork(record.mediaId, type)
+      ? fallbackArtwork(record.mediaId, type, size)
       : new Response('Image unavailable.', { status: 404 });
   const origin = [instance.id, instance.serverIdentity ?? '', instance.baseUrl];
   const version = tag || String(Math.floor(Date.now() / 3_600_000));
   const screen = ['movie','show','season','episode'].includes(record.kind);
   const unversionedPoster = !tag && !record.reference && Number(index) === 0 && type === 'primary' && ['movie','show'].includes(record.kind);
-  const shared = instance.serverIdentity && record.proven && screen && type !== 'profile' && (currentReference || unversionedPoster);
-  const scope = shared
-    ? [...origin, instanceServerUrl(instance), 'screen', itemId, record.mediaId, type, String(Number(index)), query.toString(), version]
+  const shareable = instance.serverIdentity && screen && type !== 'profile' && (currentReference || unversionedPoster);
+  const everyones = [...origin, instanceServerUrl(instance), 'screen', itemId, record.mediaId, type, String(Number(index)), query.toString(), version];
+  const scope = shareable && record.proven ? everyones
     : [...origin, record.connectionId, record.generation, itemId, type, index, query.toString(), version];
+  const options = { logo: type === 'logo', size };
+  // The server can't be asked, so what it said last about this account counts for the copy Coast already has.
+  const earlier = () => shareable && record.known ? keptArtwork(everyones, request.signal, options) : null;
+  if (!record.proven && (silent.get(instance.id) ?? 0) > Date.now()) {
+    const copy = await earlier();
+    if (copy) return copy;
+  }
   let response: Response;
   try {
     response = await serverArtwork(scope, async signal => {
       const {accessToken} = v.parse(v.object({accessToken:v.string()}),JSON.parse(await decryptCredential(credentials)));
-      return secureProviderFetch(
+      const answer = await secureProviderFetch(
         { ...await instanceFetchConfig(instance), timeoutMs: artworkTimeoutMs },
         `/Items/${encodeURIComponent(itemId)}/Images/${artworkTypes[type].jellyfin}/${Number(index)}?${query}`,
         { headers: { Authorization: jellyfinAuthorization(userId, accessToken) }, signal },
         { maxBytes: 10 * 1024 * 1024 }
       );
-    },request.signal,type === 'logo');
+      if (answer.status < 500) return answer;
+      await answer.body?.cancel();
+      throw new SourceDown();
+    }, request.signal, options);
   } catch (error) {
     if (request.signal.aborted) throw error;
-    return unavailable();
+    if (!(error instanceof SourceDown) && !['timeout', 'network'].includes(classifyFailure(error))) return unavailable();
+    silent.set(instance.id, Date.now() + silence);
+    return await earlier() ?? unavailable();
   }
   return response.ok ? response : unavailable();
 }
