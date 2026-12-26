@@ -11,10 +11,12 @@
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
   import { useAside } from './aside.svelte';
+  import { provideRow } from './row.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
   const side = useAside(), { share } = useMotion();
+  provideRow();
   let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */

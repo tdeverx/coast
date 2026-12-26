@@ -9,14 +9,20 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string` |  |  |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `caption` | `boolean` | `false` | The name under the picture, for a picture that does not say it itself. |
+| `caption` | `boolean \| 'inside'` | `false` | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
+| `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
+| `kind` | `string` |  | What it is, like Film. A search finds all sorts, so there it says so. |
+| `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
+| `aside` | `boolean` |  | Another one beside it is pointed at. Cards in a `Section` know that by themselves. |
+| `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
+| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
 
 <!-- /options -->
 
@@ -31,9 +37,18 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 <Card shape="wide" name={show.name} art={show.still} caption line="Season 2, episode 4" onclick={open} />
 ```
 
-- Under a pointer or the keyboard the card lifts, takes one step of tint, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
+- Under a pointer or the keyboard the card lifts, gets a sheet of glass over it, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
+- While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
+
+### In a row, in a list and picked
+
+- How it answers and says it is picked is the same on every shape, see [Look](Look.md). While one is pointed at, the others of its [Section](Section.md) step back by themselves. Where cards stand in something else, the page sets `aside` on those, and `onpoint` says which one it is.
+- `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
+- A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
+- `picked` is only there while someone picks several.
+- `caption="inside"` stands the name in the foot of the picture, on every shape. Leave the corners there free: the badges go on top.
 
 ### Badges
 

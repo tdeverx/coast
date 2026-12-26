@@ -27,6 +27,10 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `connected` | `boolean \| number` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. |
 | `from` | `HTMLElement` |  | The glass in its `Group` it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
+| `much` | `number` | `1` | How much of the glass there is, from 0 to 1, while it comes and goes: it starts to bend, then it is there. Hand it what `share` or `focus` hears. Only for glass. |
+| `frosts` | `number` | `0` | For clear glass: how far it is on its way to `glass`, from 0 to 1. What frosts over as something else moves goes with it, share by share. |
+| `gives` | `number` | `0` | How far it is held down, from 0 to 1, for a large piece like a card: the glass gets stronger. See `pressed` in `tokens/materials.ts`. |
+| `lit` | `boolean` | `false` | For clear glass over a whole picture: a bright one stays as bright as it is. Not where something has to be read on it. |
 | `href` | `string` |  | Makes it a link. |
 | `submit` | `boolean` | `false` | Makes it the button that sends a form. |
 | `form` | `string` |  | The id of that form, when it does not stand in it. |
@@ -72,3 +76,5 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 ## On a slow device
 
 `blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
+
+A large piece over a picture, like the sheet on a card, takes four more: `much` lets it come and go, `frosts` takes clear glass to `glass`, `gives` makes it stronger while it is held down, and `lit` keeps a bright picture bright. Hand the first three what `share` hears, so the glass moves with the rest.

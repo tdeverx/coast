@@ -94,3 +94,4 @@ export { reactions } from './elements/chat';
 export { default as Bubble } from './elements/Bubble.svelte';
 export { default as Rise } from './effects/Rise.svelte';
 export type { ChatLine, Felt, Reaction, Who } from './elements/chat';
+export { default as Look } from './elements/Look.svelte';

@@ -12,7 +12,7 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `said` | `string` |  | Stands there for a moment in place of the `hint`, like what they just did. |
 | `query` | `string` | required |  |
 | `hint` | `string` | required | Stands in the empty line, also at rest. |
-| `path` | `{ id: string; name: string }[]` | `[]` | What was picked on the way, each a step back. |
+| `path` | `{ id: string; name: string }[]` | `[]` | What was picked on the way, each a step back. A phone only has room for the last one. |
 | `list` | `T` |  | What it found, below it. Handed on to what draws it, also while it leaves. Without it there is only the line to type in. |
 | `view` | `string` | required | Which list that is. Another one swaps, the same one only changes. |
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
