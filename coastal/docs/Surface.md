@@ -64,7 +64,7 @@ Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on,
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
-`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row.
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row. Words on it then have the ink they have on every picture, whatever colour the theme gives the glass.
 
 An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
 

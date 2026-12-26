@@ -440,7 +440,8 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here,
         untrack(() => step(hand.speed()));
         return link.run(() => { tell(); return false; });
       }
-      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) gone?.(); return; }
+      // What `gone` reads is no reason to come here again: it would hear that it has gone while it is about to come.
+      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) untrack(() => gone?.()); return; }
       held = undefined;
       untrack(() => go(!!target));
       clock.to(target, node, hand.letGo());
