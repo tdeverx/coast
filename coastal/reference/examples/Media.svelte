@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { name: 'Saltglass' }, with: { size: { boxed: true, shape: 'wide' } }, more: [{ title: 'art', all: { 'Without one': { bare: true } } }] };
+  export const about: About = { base: { name: 'Saltglass' }, with: { size: { boxed: true, shape: 'wide' }, framed: { size: 'control' } }, more: [{ title: 'art', all: { 'Without one': { bare: true } } }] };
 </script>
 <script lang="ts">
   import { Media } from '../../index';

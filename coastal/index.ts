@@ -98,4 +98,4 @@ export { default as Look } from './elements/Look.svelte';
 export { default as Glide } from './materials/Glide.svelte';
 export { default as Sign } from './elements/Sign.svelte';
 export { signNames, type SignName, type SignOf } from './elements/sign-of';
-export { lookNames, shows, type LookName } from './elements/card';
+export { fitNames, lookNames, shows, type FitName, type LookName } from './elements/card';

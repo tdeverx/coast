@@ -14,6 +14,13 @@ export type LookName = (typeof lookNames)[number];
 /** Those that show how far along it is themselves, so no badge has to. */
 export const shows = (look: LookName) => look === 'track' || look === 'frame' || look === 'plate' || look === 'cut';
 
+/**
+ * How the pictures in a list get along. `frame`: all have the same wide frame. A title with a wide picture fills it, any other stands whole in it, on its own colours. `fill`: the same, but a cover without a wide picture is cut to fill it.
+ * `even`: each keeps its shape, and is as large as the next. `own`: each is as high as the row and its name starts where it ends, for a list with one shape in it.
+ */
+export const fitNames = ['frame', 'fill', 'even', 'own'] as const;
+export type FitName = (typeof fitNames)[number];
+
 export const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof corners)[number];
 

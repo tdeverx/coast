@@ -3,6 +3,7 @@ import type { SurfaceOptions } from './liquid-glass/vendor';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
 import { blur, clear, curve, glass, onPicture } from '../tokens/materials';
 import { mixOptics } from './liquid-glass/optics-motion';
+import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
@@ -37,11 +38,18 @@ export const blurs = {
 const bare = { ...blur, progressiveBlur: undefined, progressiveCurve: undefined, minimumFrost: 0, adaptiveTintWeight: 0, adaptiveBlurWeight: 0 };
 delete bare.progressiveBlur; delete bare.progressiveCurve;
 
+/** Glass on its way: it bends first and catches the light after that, so its edge comes out of the glass and is no line that is there before it. How soft that light is does not change on the way, or it would jump. */
+function coming(whole: OpticalTuning, share: number): OpticalTuning {
+  if (share <= 0) return bare;
+  const mix = mixOptics(bare, whole, share), edges = Object.entries(mix.reflectionEdges ?? {}).map(([side, [line, light, ...rest]]) => [side, [line * share, light * share, ...rest]]);
+  return { ...mix, reflectionFrost: whole.reflectionFrost, reflectionEdges: Object.fromEntries(edges), outline: (mix.outline ?? 0) * share };
+}
+
 /** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. */
 export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1 }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number } = {}): SurfaceOptions {
   const most = words ? onPicture.blur : blur.progressiveBlur!;
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
-  if (material !== 'blur' && share < 1) return onItsWay({ material: 'clear', optics: mixOptics(bare, material === 'glass' ? glass : clear, Math.max(0, share)), tint: material === 'glass' ? tint : undefined }, material === 'glass' ? glass : clear);
+  if (material !== 'blur' && share < 1) return onItsWay({ material: 'clear', optics: coming(material === 'glass' ? glass : clear, share), tint: material === 'glass' ? tint : undefined }, material === 'glass' ? glass : clear);
   if (material === 'glass') return { material: 'clear', optics: glass, tint };
   if (material === 'clear') return { material: 'clear', optics: clear };
   return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(!blurs.progressive && { progressivePlain: true }), ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };

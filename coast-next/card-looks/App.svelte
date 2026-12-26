@@ -1,12 +1,12 @@
 <!-- Every look for the one card, one at a time: to try, in every place, in every state, and with a pass on its badges. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Card, Cell, Cells, Dock, Frame, Page, Section, Segmented, Sign, Slider, Stack, Text } from '../../coastal';
-  import { above, four, ideas, looks, mixed, needs, said, sets, signs, standing, states, type Made } from './looks';
+  import { Button, Card, Cell, Cells, Dock, Frame, Page, Section, Segmented, Sign, Slider, Stack, Text, type FitName } from '../../coastal';
+  import { above, fits, four, ideas, looks, mixed, needs, said, sets, shelves, signs, standing, states, type Made } from './looks';
   const start = location.hash.slice(1).split('-');
   let at = $state(Math.max(0, looks.findIndex(({ id }) => id === start[0]))), view = $state<'looks' | 'badges'>(start.includes('badges') ? 'badges' : 'looks');
   let picking = $state(false), picks = $state<string[]>(['motel', 'harbour', 'sol']), over = $state('');
-  let round = $state(true), badged = $state(true), level = $state(true), inside = $state(false), far = $state(62);
+  let round = $state(true), badged = $state(true), inside = $state(false), far = $state(62);
   const now = $derived(looks[at]!), look = $derived(now.id), corners = $derived(inside ? above : standing), caption = $derived(inside ? 'inside' as const : true);
   /** Those where the rest of the row answers too. */
   const steps = ['spot', 'stage', 'glide', 'lens', 'frost'];
@@ -29,15 +29,14 @@
 <svelte:window onkeydown={(event) => { if (event.target === document.body && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) go(event.key === 'ArrowLeft' ? -1 : 1); }} onhashchange={() => { const to = looks.findIndex(({ id }) => id === location.hash.slice(1).split('-')[0]); if (to >= 0) at = to; view = location.hash.endsWith('-badges') ? 'badges' : 'looks'; }} />
 
 {#snippet menu()}<Cell icon="play" label="Play" onclick={() => {}} /><Cell icon="bookmark" label="Keep for later" onclick={() => {}} /><Cell icon="checklist" label="Select several" onclick={() => (picking = true)} />{/snippet}
-{#snippet line(one: Made, place: 'side' | 'search')}
-  {@const id = `${place}:${one.id}`}
-  <Card {place} {look} name={one.name} kind={one.kind} line={one.line} art={one.art} shape={shape(one)} done={one.done} badges={tell(one, undefined, true)} corners={standing} {level} picked={picked(one.id)} aside={aside(id)} onpoint={(is) => point(id, is)} onclick={() => picking && flip(one.id)} />
+{#snippet line(one: Made, place: 'side' | 'search', fit: FitName)}
+  {@const id = `${fit} ${place}:${one.id}`}
+  <Card {place} {look} name={one.name} kind={one.kind} line={one.line} art={one.art} wide={one.wide} shape={shape(one)} done={one.done} badges={tell(one, undefined, true)} corners={standing} {fit} picked={picked(one.id)} aside={aside(id)} onpoint={(is) => point(id, is)} onclick={() => picking && flip(one.id)} />
 {/snippet}
 {#snippet options()}
   <Cell icon="image" label="Names inside the picture" onclick={() => (inside = !inside)} keeps pressed={inside} />
   <Cell icon="user" label="People are round" onclick={() => (round = !round)} keeps pressed={round} />
   <Cell icon="star" label="Badges" onclick={() => (badged = !badged)} keeps pressed={badged} />
-  <Cell icon="list" label="Names line up in lists" onclick={() => (level = !level)} keeps pressed={level} />
 {/snippet}
 {#snippet names()}{#each looks as { id, name }, i (id)}<Cell label={name} pressed={i === at} onclick={() => (at = i)} />{/each}{/snippet}
 
@@ -58,10 +57,16 @@
           <Card {look} name={one.name} line={one.line} art={one.art} shape={shape(one)} caption={inside ? true : 'inside'} done={one.done} badges={tell(one, picked(one.id))} corners={inside ? standing : above} picked={picked(one.id)} aside={aside(id)} onpoint={(is) => point(id, is)} onclick={() => picking && flip(one.id)} />
         {/each}
       </Section>
-      <Section title="In every place" list>
-        <Cells title="In the sidebar">{#each mixed as one (one.id)}{@render line(one, 'side')}{/each}</Cells>
-        <Cells title="In search">{#each mixed as one (one.id)}{@render line(one, 'search')}{/each}</Cells>
-      </Section>
+      {#each fits as { id, name, line: about } (id)}
+        <Section title={`In lists: ${name.charAt(0).toLowerCase()}${name.slice(1)}`} list>
+          {#each ['side', 'search'] as const as place (place)}
+            {#if id === 'own'}
+              <Stack>{#each shelves as { title, shapes } (title)}<Cells {title}>{#each mixed.filter((one) => shapes.includes(one.shape)) as one (one.id)}{@render line(one, place, id)}{/each}</Cells>{/each}</Stack>
+            {:else}<Cells title={place === 'side' ? 'In the sidebar' : 'In search'}>{#each mixed as one (one.id)}{@render line(one, place, id)}{/each}</Cells>{/if}
+          {/each}
+          <Text as="p" role="read" long>{about}</Text>
+        </Section>
+      {/each}
       {#each states as state (state.id)}
         <Section title={state.title} glides={look === 'glide' && state.as !== 'near'}>
           {#each four as one (one.id)}

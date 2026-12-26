@@ -1,10 +1,10 @@
 // The looks to pick from, and made-up titles of every kind to see them on.
-import { shows, type CardBadge, type Corners, type Face, type LookName, type SignOf } from '../../coastal';
+import { shows, type CardBadge, type Corners, type Face, type FitName, type LookName, type SignOf } from '../../coastal';
 import { from } from '../for-you/media';
 import { people } from '../hub/people';
 
 export const looks: { id: LookName; name: string; line: string; pick: string }[] = [
-  { id: 'stage', name: 'Glass spotlight', line: 'Your two favourites at once. The glass eases in over the one you point at while the rest of the row steps back.', pick: 'What you pick keeps its glass and its light, with a tick. The rest stays dark.' },
+  { id: 'stage', name: 'Glass spotlight', line: 'Your two favourites at once. The glass eases in over the one you point at while the rest of the row steps back.', pick: 'The glass over what you pick frosts over and gets a tick. The rest stays dark.' },
   { id: 'glide', name: 'One sheet', line: 'The same, but there is only one sheet of glass in the row. Go to the next card and the glass glides over and takes its shape.', pick: 'What you pick stays bright, with a tick. The rest goes dark.' },
   { id: 'lens', name: 'Lens', line: 'The spotlight is made of glass. A round lens follows your pointer, and everything outside it goes dark.', pick: 'The lens settles in the middle, frosts over and holds the tick.' },
   { id: 'frost', name: 'Rest under glass', line: 'The other way round. The one you point at stays clear, and frosted glass eases in over the rest.', pick: 'What you pick stays clear. The rest is under the frost.' },
@@ -23,14 +23,14 @@ const who = (...ids: string[]): Face[] => ids.map((id) => people.find((one) => o
 const face = (id: string) => who(id)[0]!.art;
 
 export type Shape = 'poster' | 'wide' | 'square' | 'circle';
-export type Made = { id: string; name: string; art?: string; shape: Shape; kind: string; line?: string; done?: number; badges?: CardBadge[]; about?: string };
+export type Made = { id: string; name: string; art?: string; wide?: string; shape: Shape; kind: string; line?: string; done?: number; badges?: CardBadge[]; about?: string };
 const left = (done: number, label: string): CardBadge => ({ id: 'left', sign: { value: done }, label, bare: 'tight' });
 const stars = (label: string): CardBadge => ({ id: 'rating', sign: { as: 'fill', icon: 'star', value: Number(label) / 5 }, label });
 const finished = (label: string): CardBadge => ({ id: 'done', icon: 'checkCircle', label, bare: 'tight' });
 
 /** One of each, the way a home page mixes them. */
 export const mixed: Made[] = [
-  { id: 'ferry', name: ferry!.name, art: ferry!.tall, shape: 'poster', kind: 'Film', line: '2025', done: 0.62, badges: [left(0.62, '38 min')] },
+  { id: 'ferry', name: ferry!.name, art: ferry!.tall, wide: ferry!.wide, shape: 'poster', kind: 'Film', line: '2025', done: 0.62, badges: [left(0.62, '38 min')] },
   { id: 'motel', name: motel!.name, art: motel!.wide, shape: 'wide', kind: 'Episode', line: 'Season 2, episode 4', done: 0.3, badges: [left(0.3, '34 min')] },
   { id: 'june', name: 'June', art: face('june'), shape: 'circle', kind: 'Person', line: 'Watching Low Sun', done: 0.45, badges: [left(0.45, 'Halfway')] },
   { id: 'harbour', name: 'Slow Harbour', art: tide!.wide, shape: 'square', kind: 'Album', line: 'June Alder', badges: [stars('4.5')] },
@@ -40,6 +40,15 @@ export const mixed: Made[] = [
   { id: 'winter', name: winter!.name, art: winter!.tall, shape: 'poster', kind: 'Comic', line: 'Issue 4 of 6', done: 1, badges: [finished('Read')] },
   { id: 'kestrel', name: kestrel!.name, art: kestrel!.wide, shape: 'wide', kind: 'Game', line: '14 hours', done: 0.4, badges: [{ id: 'won', sign: { as: 'fill', icon: 'trophy', value: 0.4 }, label: '12 of 30' }] },
 ];
+/** How pictures of every shape can get along in a list. */
+export const fits: { id: FitName; name: string; line: string }[] = [
+  { id: 'frame', name: 'One wide frame', line: 'Everything gets the frame an episode has. A film shows its wide picture. A cover or a face stands whole in it, on its own colours, so nothing is cut and every name starts in the same place.' },
+  { id: 'fill', name: 'All wide', line: 'The same frame, but every picture fills it. Books, comics and albums have no wide picture, so their covers are cut.' },
+  { id: 'even', name: 'Same size, own shape', line: 'Every shape shows the same amount of picture. A poster is as high as the row, the rest is lower.' },
+  { id: 'own', name: 'Sorted by shape', line: 'Pictures stay as they are, and those with the same shape stand together. Names line up inside each group.' },
+];
+export const shelves: { title: string; shapes: Shape[] }[] = [{ title: 'Episodes and games', shapes: ['wide'] }, { title: 'Films and books', shapes: ['poster'] }, { title: 'Music and people', shapes: ['square', 'circle'] }];
+
 /** The four shapes, to see every state on. */
 export const four: Made[] = [mixed[0]!, { ...mixed[2]!, name: 'Morgan', id: 'morgan', art: face('morgan'), line: 'Owner' }, mixed[3]!, mixed[1]!].map((one) => ({ ...one, done: undefined, badges: undefined }));
 

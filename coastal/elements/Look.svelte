@@ -3,7 +3,7 @@
   A `Card` stands its picture in one. So does anything smaller, so a face in a list and a poster on a page are one family.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useGlide } from '../materials/gliding.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -56,8 +56,10 @@
   const glide = useGlide(), row = $derived(look === 'glide' && !small ? glide() : undefined);
   const wants = $derived(!small && (look === 'glass' || look === 'stage' || look === 'glide' ? near || !!picked : look === 'frost' && (aside || picked === false)));
   let made = $state(false), here = $state(false), much = $state(0);
-  $effect(() => { if (wants) made = true; });
-  $effect(() => { here = made && wants; });
+  /** Seen at nothing once, so there is something to come from. Set at the same time as it is made, all of it would be there at once. */
+  let ready = false;
+  $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
+  const still = () => untrack(() => { ready = here = wants; made = wants; });
   let box = $state<HTMLElement>();
   $effect(() => {
     if (!row || !box || !near) return;
@@ -68,8 +70,9 @@
   /** The round glass: it comes where the pointer comes in, follows it, and never hangs over the edge. With the keyboard it is in the middle. */
   let lens = $state.raw<{ x: number; y: number }>(), lensMade = $state(false), lensHere = $state(false), lensMuch = $state(0);
   const lensWants = $derived(look === 'lens' && !small && (near || !!picked));
-  $effect(() => { if (lensWants) lensMade = true; });
-  $effect(() => { lensHere = lensMade && lensWants; });
+  let lensReady = false;
+  $effect(() => { if (!lensWants) lensHere = false; else if (lensReady) lensHere = true; else lensMade = true; });
+  const lensStill = () => untrack(() => { lensReady = lensHere = lensWants; lensMade = lensWants; });
   const follows: Attachment<HTMLElement> = (node) => {
     if (look !== 'lens' || small) return;
     const over = node.parentElement!, stop = new AbortController();
@@ -108,10 +111,10 @@
     {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
   </span>
   {#if made}
-    <span class="over sheet" {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: () => { if (!wants) made = false; } })}><Surface material={look === 'frost' || (look === 'glass' && picked) ? 'glass' : 'clear'} shape={shape === 'circle' ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
+    <span class="over sheet" {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material={look === 'frost' || ((look === 'glass' || look === 'stage') && picked) ? 'glass' : 'clear'} shape={shape === 'circle' ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if lensMade}
-    <span class="lens" {@attach share('--here', () => lensHere, 'refocus', { hear: (now) => { lensMuch = now; }, gone: () => { if (!lensWants) lensMade = false; } })}><Surface material={picked ? 'glass' : 'clear'} shape="circle" size="panel" much={lensMuch}>{#if picked}<Icon name="check" size="large" />{/if}</Surface></span>
+    <span class="lens" {@attach share('--here', () => lensHere, 'refocus', { hear: (now) => { lensMuch = now; }, gone: lensStill })}><Surface material={picked ? 'glass' : 'clear'} shape="circle" size="panel" much={lensMuch}>{#if picked}<Icon name="check" size="large" />{/if}</Surface></span>
   {/if}
   {#if inside && !small}
     <Plane><span class="foot"><Text lines={1}>{name}</Text>{#if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
@@ -119,8 +122,8 @@
   {#if look === 'cut' && marks}
     <span class="mark">{#if picking}{#if picked}<span class="disc full"><Icon name="check" size="small" /></span>{:else}<span class="disc empty"></span>{/if}{:else if done === 1}<span class="disc full"><Icon name="check" size="small" /></span>{:else}<Sign value={done ?? 0} size={small ? 'small' : 'large'} />{/if}</span>
   {/if}
-  {#if (look === 'track' || look === 'frame' || look === 'glass') && !small}<span class="over tick" {@attach focus(() => !!picked, 'carry')}><Icon name="check" size="large" /></span>{/if}
-  {#if (look === 'spot' || look === 'stage' || look === 'glide' || look === 'frost') && !small && picked}<span class="over middle"><Surface material="glass" shape="circle"><Icon name="check" /></Surface></span>{/if}
+  {#if (look === 'track' || look === 'frame' || look === 'glass' || look === 'stage') && !small}<span class="over tick" {@attach focus(() => !!picked, 'carry')}><Icon name="check" size="large" /></span>{/if}
+  {#if (look === 'spot' || look === 'glide' || look === 'frost') && !small && picked}<span class="over middle"><Surface material="glass" shape="circle"><Icon name="check" /></Surface></span>{/if}
 </span>
 
 <style>

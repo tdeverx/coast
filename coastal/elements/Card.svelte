@@ -3,7 +3,7 @@
   Under a pointer or the keyboard it lifts, and what you can do with it comes up.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useOpener } from '../layout/menus.svelte';
   import { useAnswer } from '../materials/answer.svelte';
@@ -14,7 +14,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import Button from './Button.svelte';
-  import { corners as all, placed, type CardBadge, type Corner, type Corners, type LookName } from './card';
+  import { corners as all, placed, type CardBadge, type Corner, type Corners, type FitName, type LookName } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
   import Look from './Look.svelte';
@@ -25,7 +25,7 @@
   import Stack from '../layout/Stack.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, look = 'lift', place = 'page', level = true, kind, picked, aside = false, done, as, href, onclick, onpoint }: {
+  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, look = 'lift', place = 'page', fit = 'frame', wide, kind, picked, aside = false, done, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     art?: string;
@@ -47,8 +47,10 @@
     look?: LookName;
     /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape, its look and what it knows. */
     place?: 'page' | 'side' | 'search';
-    /** In a line: every picture takes the same room, so all names start in one place. A wide one is cut to a square for it. */
-    level?: boolean;
+    /** In a line: how pictures of every shape get along there. See `elements/card.ts`. */
+    fit?: FitName;
+    /** The same title as a wide picture, where there is one. For a line where all have a wide frame. */
+    wide?: string;
     /** What it is, like Film. A search finds all sorts, so there it says so. */
     kind?: string;
     /** Whether it is one of those picked. Leave it out while nothing is being picked. */
@@ -95,9 +97,11 @@
   };
   // Its controls are glass, so they only exist while they can be seen: made out of sight, then they come into focus.
   let made = $state(false), here = $state(false);
-  $effect(() => { if (used) made = true; });
-  $effect(() => { here = made && used; });
-  const gone = () => { if (!used) made = false; };
+  /** They were there out of sight once, so there is something to come from. Shown at the same time as they are made, they would be there at once. */
+  let ready = false;
+  $effect(() => { if (!used) here = false; else if (ready) here = true; else made = true; });
+  const still = () => { $effect(() => untrack(() => { ready = here = used; })); };
+  const gone = () => { if (!used) made = ready = false; };
 
   let near = $state(false);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
@@ -157,7 +161,7 @@
       </div>
     {/if}
     {#if made}
-      <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })}>
+      <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })} {@attach still}>
         {#if action}<div class="middle"><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
@@ -168,11 +172,11 @@
 {#if place !== 'page'}
   <!-- The same card as a line: its picture as high as a control, its name, and what it knows without glass, since it stands on glass. -->
   {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
-  {@const cut = level && shape === 'wide' ? 'square' : shape}
+  {@const cut = fit === 'frame' || fit === 'fill' ? 'wide' : shape}
   {@const known = Object.values(shown)}
   <div class="entry" data-look={look} class:picked={picked && plate} data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked && !plate ? picked : undefined} {onclick}>
-      <span class="lead" class:level><Look {look} shape={cut} small near={used} held={down} {picked} {aside} {done}><Media {art} {name} shape={cut} size="control" /></Look></span>
+      <span class="lead" data-fit={fit} data-shape={shape}><Look {look} shape={cut} small near={used} held={down} {picked} {aside} {done}><Media art={cut === 'wide' ? wide ?? art : art} {name} shape={fit === 'frame' && !wide ? shape : cut} size="control" framed={fit === 'frame' && !wide} /></Look></span>
       <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
       {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
@@ -206,7 +210,10 @@
   .bar > span { --full: 0; width: calc(var(--full) * 100%); position: absolute; inset: 0 auto 0 0; background: var(--ink); border-radius: inherit; }
   .about { flex: 1; min-width: 0; }
   .lead { flex: none; display: grid; justify-items: center; }
-  .level { min-width: var(--outer-height, var(--size-control)); }
+  /* As much picture in every shape: a poster is as high as the row, and the others are as large as it is. */
+  [data-fit='even'] { --room: var(--outer-height, var(--size-control)); min-width: calc(var(--room) * 1.0887); } /* by hand: as wide as the wide one gets */
+  [data-fit='even']:is([data-shape='square'], [data-shape='circle']) > :global(*) { --outer-height: calc(var(--room) * 0.8165); } /* by hand: √⅔ */
+  [data-fit='even'][data-shape='wide'] > :global(*) { --outer-height: calc(var(--room) * 0.6124); } /* by hand: √(⅔ × 9/16) */
   .know { display: flex; flex: none; align-items: center; gap: var(--space-tight); }
   .entry { --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }
   .entry.picked { background: var(--highlight); }

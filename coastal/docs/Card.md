@@ -17,7 +17,8 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
 | `look` | `LookName` | `'lift'` | How it answers and how it says it is picked. See `elements/card.ts`. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape, its look and what it knows. |
-| `level` | `boolean` | `true` | In a line: every picture takes the same room, so all names start in one place. A wide one is cut to a square for it. |
+| `fit` | `FitName` | `'frame'` | In a line: how pictures of every shape get along there. See `elements/card.ts`. |
+| `wide` | `string` |  | The same title as a wide picture, where there is one. For a line where all have a wide frame. |
 | `kind` | `string` |  | What it is, like Film. A search finds all sorts, so there it says so. |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at, or picked. |
@@ -47,7 +48,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 ### Looks and places, a concept
 
 - `look` is how it answers, how it says it is picked and how far along it is. The same on every shape. See [Look](Look.md).
-- `place` makes it a line, for the side or for what a search found. It keeps its shape, its look and its badges, there without glass. In a search it says its `kind`. With `level` every picture takes the same room.
+- `place` makes it a line, for the side or for what a search found. It keeps its shape, its look and its badges, there without glass. In a search it says its `kind`. `fit` says how posters, squares and wide pictures get along in one list: `frame`, `fill`, `even` or `own`.
 - `picked` is only there while someone picks several. A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills.
 - `caption="inside"` stands the name in the foot of the picture, on every look and shape. Leave the corners there free: the badges go on top.
 
