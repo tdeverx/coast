@@ -55,6 +55,13 @@
     const lets = () => { hands.holds = false; };
     node.addEventListener('pointerdown', () => { hands.holds = true; window.addEventListener('pointerup', lets, { signal, once: true }); window.addEventListener('pointercancel', lets, { signal, once: true }); }, { signal });
     node.addEventListener('keydown', (event) => { if (event.key !== 'Escape' || !loud) return; event.preventDefault(); event.stopPropagation(); node.querySelector<HTMLElement>('.mute button')?.focus(); hush(); }, { signal });
+    // A press on the glass beside its line takes hold of the line, at that place along it.
+    node.addEventListener('pointerdown', (event) => {
+      const glass = node.querySelector('.loud'), line = node.querySelector<HTMLElement>('.loud [data-lg-slider]'), on = event.target as Element;
+      if (!event.isTrusted || !glass?.contains(on) || !line || line.contains(on) || on.closest('button')) return;
+      const box = line.getBoundingClientRect();
+      line.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: event.pointerId, pointerType: event.pointerType, isPrimary: event.isPrimary, button: event.button, buttons: event.buttons, clientX: Math.min(box.right, Math.max(box.left, event.clientX)), clientY: box.top + box.height / 2 }));
+    }, { signal });
     const off = pointed(node, (over) => { left = !over; });
     return () => { stop.abort(); off(); lets(); };
   };
@@ -83,20 +90,20 @@
   <div class="row" data-at={at}>
     <div class="first">
       <span class="hole"></span>
-      <div class="mid" {@attach (node) => pointed(node, (over) => { beside = over; })}>
+      <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
         {@render jump(false)}
       </div>
     </div>
     <div class="some">
-      {#each pages as { id, icon, label, menu } (id)}{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}{/each}
+      {#each pages as { id, icon, label, menu }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 1, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
       {#if player.volume !== undefined}<div class="volume" {@attach around} {@attach share('--loud', () => loud, 'push')}>
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
-        {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
+        {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
       </div>{/if}
-      {#if flips}<Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} />{/if}
-      {#if !(screen.phone && social)}<Button bare material="none" icon="exit" label={host ? 'Leave' : 'Stop'} onclick={player.onstop} />{/if}
+      {#if flips}<span class="by" inert={loud} {@attach focus(() => !loud, 'push')}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></span>{/if}
+      {#if !(screen.phone && social)}<span class="by" inert={loud} {@attach focus(() => !loud || flips, 'push')}><Button bare material="none" icon="exit" label={host ? 'Leave' : 'Stop'} onclick={player.onstop} /></span>{/if}
     </div>
     {#if social}<span class="hole both"></span>{/if}
   </div>
@@ -137,9 +144,12 @@
   /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
   .name > :global(:last-child:not(:first-child)) { flex: 1 1 var(--width-least); }
   /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. `--past` is how far it comes out at each side. */
-  .volume { --loud: 0; --past: calc((var(--width-least) + var(--space-gap)) / 2); --out: max(0, var(--loud)); position: relative; }
+  .volume { --loud: 0; --past: calc(var(--width-least) / 2 + var(--space-gap)); --out: max(0, var(--loud)); position: relative; }
   .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--past)); pointer-events: auto; opacity: 0; visibility: hidden; }
-  .level { display: flex; flex: none; width: calc(var(--width-least) + var(--size-control) - var(--space-gap)); }
+  .level { display: flex; align-items: center; flex: none; width: calc(var(--width-least) + var(--size-control)); }
+  /* While it is out nothing else in the row takes a press, so one that misses its line never lands on what lies under the glass. */
+  /* What lies right under the glass goes out of sight meanwhile, or it would show through the line. */
+  .by { display: flex; opacity: 0; visibility: hidden; }
   /* At the end of the pill nothing stands for it to lie over, so it makes that room itself. */
   .volume:last-child { margin-inline-end: calc(var(--out) * var(--past)); }
 </style>

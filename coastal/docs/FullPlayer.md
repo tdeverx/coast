@@ -23,6 +23,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `under` | `number` | `0` | How high what is said above the controls is, in px, like a `Caption`. The blur reaches under it, and the subtitles make way. |
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
+| `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
@@ -45,6 +46,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 <Frame stage={there ? stage : undefined} {pill} {player} />
 ```
 
+- With `fresh` it was just started or is being stopped: it comes into focus where it stands and goes out of it there. Without it, it grows out of the small player and goes back into it.
 - Hand the snippet to `Frame` from the moment it opens until `ongone`, or the picture has nothing to go back with.
 - It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. Meanwhile the frame of the small one is a window on it, so there are never two to see. It goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.

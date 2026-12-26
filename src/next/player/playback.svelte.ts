@@ -21,6 +21,8 @@ export class Playback {
   readonly engine = createPlaybackEngine({ keys: false });
   /** It has the whole screen. */
   whole = $state(false);
+  /** Someone just started it or is stopping it, so it comes and goes where it stands. Between the small player and the whole screen it moves. */
+  fresh = $state(false);
   /** It is still drawn on the whole screen, while its picture goes back into the small player. */
   there = $state(false);
   /** What the whole screen and the pill with its controls share. */
@@ -146,9 +148,9 @@ export class Playback {
     this.engine.seek(0);
   };
   stay = () => { this.#stays = this.engine.player.session?.id; };
-  stop = () => { this.whole = false; void this.engine.close(); };
-  full = () => { this.whole = true; };
-  leave = () => { this.whole = false; };
+  stop = () => { this.fresh = true; this.whole = false; void this.engine.close(); };
+  full = () => { this.fresh = false; this.whole = true; };
+  leave = () => { this.fresh = false; this.whole = false; };
 
   /** In the hub it is the first thing going on. */
   get row(): NoteContent[] {
@@ -161,7 +163,7 @@ export class Playback {
   media = async (id: string, how: How = {}) => { try { await this.#film(id, how); } catch (cause) { told.failed('Playing', cause); } };
   /** Someone asked for it. What has a picture gets the whole screen, what is only heard starts small. */
   #film = async (id: string, how: Parameters<typeof playMedia>[1]) => { await playMedia(id, how); this.#seen(); };
-  #seen = () => { if (this.engine.active && !this.engine.audioMode) this.whole = true; };
+  #seen = () => { if (this.engine.active && !this.engine.audioMode && !this.whole) { this.fresh = true; this.whole = true; } };
   /** A collection or a list, from where you are in it. */
   sequence = async (source: SequenceSource, from?: string) => {
     try {
