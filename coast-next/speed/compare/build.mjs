@@ -21,6 +21,8 @@ const show = async (root, version) => {
     name: 'measure', enforce: 'pre',
     transform(code, id) {
       if (id.endsWith('for-you/main.ts')) return `import ${JSON.stringify(join(here, 'probe.ts'))};\n${code}`;
+      // A slow device loses the blur where things scroll away, and keeps that in the browser. Every version has to draw the same, so here nothing is ever taken away.
+      if (id.endsWith('effects/device.ts')) return swap(code, 'export const MOST = 2;', 'export const MOST = 0;');
       if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', 'const metrics = renderer.render(frame); if (metrics.surfaces) (globalThis as any).speedPicture?.();');
     },
   };
