@@ -3,12 +3,12 @@
   import { Segmented, Stack, Text } from '../../coastal';
   import type { Values } from '../settings/list.svelte';
   import type { Themes } from '../materials/themes.svelte';
-  import { saidIdeas, themeIdeas } from './ideas';
+  import { saidIdeas } from './ideas';
   let { kind = 'theme', themes, settings }: { kind?: 'theme' | 'said'; themes: Themes; settings: Values } = $props();
   // The address says which one, as `#theme-3` or `#subtitles-2`, so a link leads to it.
   const [, word, number] = /^#(theme|subtitles)-(\d+)$/.exec(typeof location === 'undefined' ? '' : location.hash) ?? [];
   let of = $state<'theme' | 'said'>(kind), at = $state({ theme: word === 'theme' ? Number(number) : 1, said: word === 'subtitles' ? Number(number) : 1 });
-  const all = $derived(of === 'theme' ? themeIdeas : saidIdeas), idea = $derived(all[Math.max(1, Math.min(all.length, at[of])) - 1]);
+  const all = $derived(saidIdeas), idea = $derived(all[Math.max(1, Math.min(all.length, at[of])) - 1]);
   $effect(() => { try { history.replaceState(null, '', `#${of === 'theme' ? 'theme' : 'subtitles'}-${at[of]}`); } catch { /* a page that may not change its address */ } });
 </script>
 

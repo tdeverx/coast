@@ -1,18 +1,8 @@
-// The ten ideas for the theme picker and the ten for subtitles, by number. Sketches: one is picked, becomes a piece of the kit, and this folder goes.
+// The ten ideas for subtitles, by number. Sketches: one is picked, becomes a piece of the kit, and this folder goes.
 import type { Component } from 'svelte';
 import type { Values } from '../settings/list.svelte';
 import type { Themes } from '../materials/themes.svelte';
 
-import ThemeRows from './theme/Rows.svelte';
-import ThemeMosaic from './theme/Mosaic.svelte';
-import ThemeRings from './theme/Rings.svelte';
-import ThemeWheel from './theme/Wheel.svelte';
-import ThemeDeck from './theme/Deck.svelte';
-import ThemePad from './theme/Pad.svelte';
-import ThemeDrift from './theme/Drift.svelte';
-import ThemeSentence from './theme/Sentence.svelte';
-import ThemeField from './theme/Field.svelte';
-import ThemeFan from './theme/Fan.svelte';
 import SaidDirect from './said/Direct.svelte';
 import SaidChart from './said/Chart.svelte';
 import SaidLooks from './said/Looks.svelte';
@@ -25,18 +15,6 @@ import SaidScript from './said/Script.svelte';
 import SaidReels from './said/Reels.svelte';
 
 export type Idea<Props extends Record<string, unknown>> = { name: string; line: string; look: Component<Props> };
-export const themeIdeas: Idea<{ themes: Themes }>[] = [
-  { name: 'Rows', line: 'Every line is made of its own theme.', look: ThemeRows },
-  { name: 'Mosaic', line: 'Small screens. Press what is on the large one to change it.', look: ThemeMosaic },
-  { name: 'Rings', line: 'Three rings. Pull one round for more of its colour.', look: ThemeRings },
-  { name: 'Wheel', line: 'Spin it. The one that comes to rest at the top is in use.', look: ThemeWheel },
-  { name: 'Pad', line: 'One theme to a page. Pull the page off for the next.', look: ThemePad },
-  { name: 'Deck', line: 'A deck of cards. Press one and it comes out on top.', look: ThemeDeck },
-  { name: 'Drift', line: 'Bubbles that float about. Press one and it swells in the middle.', look: ThemeDrift },
-  { name: 'Sentence', line: 'Written out. Press a bright word, pull a number sideways.', look: ThemeSentence },
-  { name: 'Field', line: 'Colours across, more of them higher up. Move a piece.', look: ThemeField },
-  { name: 'Fan', line: 'A fan of paint cards. Press one and it stands upright.', look: ThemeFan },
-];
 export const saidIdeas: Idea<{ settings: Values; themes: Themes }>[] = [
   { name: 'On the picture', line: 'Everything is set where it shows.', look: SaidDirect },
   { name: 'Chart', line: 'Press the line that reads well from where you sit.', look: SaidChart },
