@@ -16,6 +16,7 @@ async function factory(kind:'reading'|'game'|'music'|'rating'){
  const {create}=await import(moduleUrl(compileRunes(`
  import {canPlayMusicCard} from ${JSON.stringify(import.meta.resolve('../src/lib/music/presentation'))};
  import {untrack} from ${JSON.stringify(import.meta.resolve('svelte/internal/client'))};
+ import {randomId} from ${JSON.stringify(import.meta.resolve('../src/lib/random-id'))};
  import {createMenuResource} from ${JSON.stringify(menu)};
  import {createResource} from ${JSON.stringify(resourceUrl)};
  import {createMutation} from ${JSON.stringify(mutation)};
@@ -68,6 +69,7 @@ const screen=(await componentScript('src/lib/ui/work-menu/ScreenActions.svelte')
 const rating=(await componentScript('src/lib/ui/components/Rating.svelte')).replace('$props()','properties').replace(/\bexport (?=(?:async )?function)/g,'');
 const {create:createScreen}=await import(moduleUrl(compileRunes(`
  import {untrack} from ${JSON.stringify(import.meta.resolve('svelte/internal/client'))};
+ import {randomId} from ${JSON.stringify(import.meta.resolve('../src/lib/random-id'))};
  import {createMenuResource} from ${JSON.stringify(menu)};
  import {createResource} from ${JSON.stringify(resourceUrl)};
  import {createMutation} from ${JSON.stringify(mutation)};

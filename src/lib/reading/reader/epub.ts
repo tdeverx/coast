@@ -4,7 +4,8 @@ import { sanitizeReadingDocument } from './epub-document';
 import type { ReaderEngine,ReaderOptions } from './engine';
 import { readerLoad } from './load';
 import { ownEpubResources } from './epub-resources';
-export async function epubReader({host,source,location,signal,changed,progress}:ReaderOptions):Promise<ReaderEngine>{
+import { turnOfKey, turnOfPress } from './turning';
+export async function epubReader({host,source,location,signal,changed,progress,turn,dismiss}:ReaderOptions):Promise<ReaderEngine>{
  signal.throwIfAborted();
  let blob:Blob;
  if(typeof source==='string'){
@@ -51,6 +52,23 @@ export async function epubReader({host,source,location,signal,changed,progress}:
  // Remove navigation to arbitrary origins; internal EPUB links remain reading locations.
  view.hooks.content.register((contents:{document:Document})=>{
   for(const link of contents.document.querySelectorAll('a[href]'))if(/^(?:[a-z]+:|\/\/)/i.test(link.getAttribute('href')??''))link.removeAttribute('href');
+ });
+ // A page is a document of its own, so the keys and presses on it never reach the reader around it.
+ view.hooks.content.register((contents:{document:Document})=>{
+  const page=contents.document;let from:{x:number;y:number}|undefined;
+  // A finger moving sideways is a page turn here, not the browser's own scrolling, which would end the press.
+  page.documentElement.style.touchAction='pan-y';
+  page.addEventListener('keydown',event=>{const direction=!event.defaultPrevented&&!event.metaKey&&!event.ctrlKey&&!event.altKey?turnOfKey(event.key):undefined;if(direction){event.preventDefault();turn?.(direction);}else if(event.key==='Escape'&&!event.defaultPrevented){event.preventDefault();dismiss?.();}});
+  page.addEventListener('pointerdown',event=>{from=event.isPrimary&&event.button===0?{x:event.screenX,y:event.screenY}:undefined;});
+  page.addEventListener('pointerup',event=>{
+   const began=from;from=undefined;
+   if(!began||(event.target as Element|null)?.closest?.('a[href]')||page.getSelection()?.toString())return;
+   // The page lies in a strip of pages, so where the press fell is measured against the reader, not the document.
+   const box=host.getBoundingClientRect(),frame=page.defaultView?.frameElement?.getBoundingClientRect();
+   const to=(frame?.left??0)+event.clientX-box.left;
+   const direction=turnOfPress({from:to-(event.screenX-began.x),to,down:event.screenY-began.y,width:box.width});
+   if(direction)turn?.(direction);
+  });
  });
  let requestedCfi=location?.format==='epub'?location.cfi:undefined;
  view.on('relocated',(position:Location)=>{

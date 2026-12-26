@@ -1,3 +1,4 @@
+import { randomId } from '#lib/random-id.js';
 import type { TaskControlCommand, TaskControlSpec } from '#lib/providers/task-control.js';
 type Pending = TaskControlSpec & {id:string;actorId:string};
 export const pendingTaskControl=$state<{value:Pending|null;pause:{token:symbol;stop:()=>void}|null}>({value:null,pause:null});
@@ -23,7 +24,7 @@ type Send = (path:string,body:object)=>Promise<TaskControlCommand>;
 export async function runTaskControl(actor:string,spec:TaskControlSpec,send:Send,current:()=>boolean,id?:string,pause?:()=>void) {
   const pending=pendingTaskControl.value;
   const reuse=pending?.actorId===actor&&pending.kind===spec.kind&&pending.instanceId===spec.instanceId&&pending.action===spec.action?pending.id:undefined;
-  const commandId=id??reuse??crypto.randomUUID();save({...spec,id:commandId,actorId:actor});
+  const commandId=id??reuse??randomId();save({...spec,id:commandId,actorId:actor});
   const token=Symbol();if(pause)pendingTaskControl.pause={token,stop:pause};
   try{
   const admitted=await send(`queue/tasks/${spec.action}`,{kind:spec.kind,instanceId:spec.instanceId,commandId});

@@ -49,6 +49,8 @@ export type UserSettings = {
   featurePermissions?: import('../../features').FeaturePermissions;
   collection?: import('../../collection/preferences').CollectionPreferences;
   cardLayouts?: import('../../ui/cards/layout').CardLayouts;
+  /** The new interface's cards: badges in order per corner, shape and caption. */
+  cards?: import('../../card-places').CardPlaces;
   presenceAudience?: import('../../social/model').Audience;
   activityStatus?: import('../../social/status').StatusPreference;
   social?: import('../../social/model').SocialSettings;
@@ -65,6 +67,9 @@ export type UserSettings = {
   syncConflictWinner?: string;
   clearPlaysOnUnwatch?: boolean;
   fullWidth?: boolean;
+  miniSidebar?: boolean;
+  pinnedFriends?: string[];
+  playerPillSide?: 'middle' | 'right' | 'left';
   liquidGlass?: boolean;
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;
@@ -90,6 +95,10 @@ export const users = pgTable(
     passwordHash: text('password_hash'),
     email: text('email'),
     role: text('role').$type<'admin' | 'user'>().notNull().default('user'),
+    /** The one admin who gets everywhere and whom nobody else changes. */
+    owner: boolean('owner').notNull().default(false),
+    /** The group whose access they have. Invite presets are the groups. */
+    groupId: uuid('group_id').references((): AnyPgColumn => invitePresets.id, { onDelete: 'set null' }),
     settings: jsonb('settings').$type<UserSettings>().notNull().default({}),
     accessDefaults: jsonb('access_defaults').$type<import('../../auth/invites').CoastAccess>().notNull().default({}),
     membershipExpiresAt: timestamp('membership_expires_at', { withTimezone: true }),
@@ -102,6 +111,9 @@ export const users = pgTable(
     index('users_account_order_idx').on(t.createdAt,t.id),
     index('users_membership_due_idx').on(t.membershipExpiresAt).where(sql`${t.membershipExpiresAt} is not null and ${t.membershipExpiredAt} is null`),
     check('users_role_check', sql`${t.role} in ('admin', 'user')`),
+    check('users_owner_check', sql`not ${t.owner} or (${t.role} = 'admin' and not ${t.disabled} and ${t.membershipExpiresAt} is null)`),
+    uniqueIndex('users_owner_unique').on(t.owner).where(sql`${t.owner}`),
+    index('users_group_idx').on(t.groupId).where(sql`${t.groupId} is not null`),
   ]
 );
 export const userPresence = pgTable('user_presence', {
@@ -1062,6 +1074,8 @@ export const mediaRequests = pgTable(
       .$type<'pending' | 'approved' | 'processing' | 'available' | 'declined' | 'cancelled' | 'failed'>()
       .notNull()
       .default('pending'),
+    // Set by the database when the state becomes available and cleared when it leaves; null on older rows means unknown.
+    readyAt: timestamp('ready_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1459,6 +1473,8 @@ export const invitePresets = pgTable('invite_presets', {
   id: uuid('id').primaryKey().defaultRandom(),
   name: text('name').notNull(),
   defaults: jsonb('defaults').$type<import('../../auth/invites').InviteDefaults>().notNull(),
+  /** What of Coast the people in the group get, by feature. Only what is named here is the group's to say. */
+  features: jsonb('features').$type<import('../../features').FeatureChoices>().notNull().default({}),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 }, t => [uniqueIndex('invite_presets_name_idx').on(sql`lower(${t.name})`)]);
@@ -1564,6 +1580,30 @@ export const syncedParticipants = pgTable('synced_participants', {
   unavailable: boolean('unavailable').notNull().default(false),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('synced_participants_user_idx').on(t.userId)]);
+/**
+ * What people said and how they reacted in a party. Kept for good: the room row is deleted a week after
+ * it ended, so its id, the title and the second stay here without a reference to it.
+ */
+export const syncedMessages = pgTable('synced_messages', {
+  /** Rises within a room, with gaps from other rooms, and is never used again after a delete. */
+  number: bigint('number', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+  roomId: uuid('room_id').notNull(),
+  senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+  kind: text('kind').$type<'message' | 'reaction'>().notNull(),
+  body: text('body').notNull(),
+  target: bigint('target', { mode: 'number' }).references((): AnyPgColumn => syncedMessages.number, { onDelete: 'set null' }),
+  mediaId: uuid('media_id'),
+  mediaTitle: text('media_title'),
+  second: integer('second'),
+  /** The host took it out of the live chat. */
+  hidden: boolean('hidden').notNull().default(false),
+  createdAt: createdAt(),
+}, t => [
+  index('synced_messages_room_idx').on(t.roomId, t.number),
+  index('synced_messages_sender_idx').on(t.senderId),
+  index('synced_messages_target_idx').on(t.target).where(sql`${t.target} is not null`),
+  check('synced_messages_kind_check', sql`${t.kind} in ('message','reaction')`),
+]);
 
 /** Provider totals are observations, never fabricated Coast play sessions. */
 export const gameAccountState = pgTable('game_account_state', {
@@ -1867,3 +1907,91 @@ export const trackingHashes = pgTable('tracking_hashes', {
   index('tracking_hash_leaf').on(t.node).where(sql`${t.level} = 'leaf'`),
   index('tracking_hash_dirty').on(t.userId,t.category).where(sql`${t.digest} is null`),
 ]);
+
+/** Something else than the group says, for one person, by right. With `until` it ends by itself. */
+export const accessExceptions = pgTable('access_exceptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  right: text('right').notNull(),
+  value: jsonb('value').notNull(),
+  /** What they had before, for someone without a group to go back to. */
+  back: jsonb('back'),
+  until: timestamp('until', { withTimezone: true }),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+}, t => [
+  uniqueIndex('access_exceptions_one_idx').on(t.userId, t.right),
+  index('access_exceptions_due_idx').on(t.until).where(sql`${t.until} is not null`),
+]);
+/** What someone asked an admin for. Settled ones stay as the record of what was said. */
+export const accessAsks = pgTable('access_asks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  right: text('right').notNull(),
+  value: jsonb('value').notNull(),
+  why: text('why').notNull().default(''),
+  createdAt: createdAt(),
+  settledAt: timestamp('settled_at', { withTimezone: true }),
+  settledBy: uuid('settled_by').references(() => users.id, { onDelete: 'set null' }),
+  granted: boolean('granted'),
+}, t => [
+  index('access_asks_open_idx').on(t.createdAt).where(sql`${t.settledAt} is null`),
+  uniqueIndex('access_asks_one_open_idx').on(t.userId, t.right).where(sql`${t.settledAt} is null`),
+]);
+/** An automation as it was set. One that came with Coast has a row only once something about it was changed. */
+export const automations = pgTable('automations', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  icon: text('icon').notNull(),
+  about: text('about'),
+  on: boolean('on').notNull().default(false),
+  how: text('how').$type<'try' | 'ask' | 'does'>().notNull().default('try'),
+  locked: boolean('locked').notNull().default(false),
+  steps: jsonb('steps').$type<unknown[]>().notNull(),
+  skips: jsonb('skips').$type<{ people: string[]; titles: string[] }>().notNull().default({ people: [], titles: [] }),
+  madeBy: uuid('made_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+/** One time an automation did something, would have, waits, or failed. The key keeps the same thing from starting twice. */
+export const automationRuns = pgTable('automation_runs', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  automationId: text('automation_id').notNull(),
+  key: text('key').notNull().unique(),
+  state: text('state').$type<'going' | 'waiting' | 'asking' | 'done' | 'would' | 'failed'>().notNull().default('going'),
+  about: jsonb('about').$type<Record<string, unknown>>().notNull().default({}),
+  atStep: text('at_step'),
+  wakeAt: timestamp('wake_at', { withTimezone: true }),
+  title: text('title').notNull().default(''),
+  line: text('line').notNull().default(''),
+  ways: text('ways').array().notNull().default([]),
+  error: text('error'),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  index('automation_runs_of_idx').on(t.automationId, t.createdAt.desc()),
+  index('automation_runs_wake_idx').on(t.wakeAt).where(sql`${t.state} in ('waiting','asking')`),
+]);
+/** A request Coast holds back before Seerr gets it. The request itself stays pending and is never removed by this. */
+export const requestHolds = pgTable('request_holds', {
+  requestId: uuid('request_id').primaryKey().references(() => mediaRequests.id, { onDelete: 'cascade' }),
+  automationId: text('automation_id').notNull(),
+  why: text('why').$type<'quota' | 'watch' | 'wait' | 'ask'>().notNull(),
+  detail: jsonb('detail').$type<Record<string, unknown>>().notNull().default({}),
+  retryAt: timestamp('retry_at', { withTimezone: true }).notNull().defaultNow(),
+  turn: timestamp('turn', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+  releasedAt: timestamp('released_at', { withTimezone: true }),
+}, t => [
+  index('request_holds_waiting_idx').on(t.retryAt).where(sql`${t.releasedAt} is null`),
+]);
+/** How someone stands with what they ask for: worked out once a day, or set by hand. */
+export const accountStanding = pgTable('account_standing', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  level: text('level').$type<'good' | 'reduced' | 'low'>().notNull().default('good'),
+  worked: text('worked').$type<'good' | 'reduced' | 'low'>(),
+  watched: real('watched').notNull().default(0),
+  of: integer('of').notNull().default(0),
+  byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
+  workedAt: timestamp('worked_at', { withTimezone: true }),
+});

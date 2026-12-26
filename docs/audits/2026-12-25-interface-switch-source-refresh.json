@@ -1,0 +1,40 @@
+{
+  "epoch": "interface-switch-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "A second shell stands beside the classic one under src/routes/(next). The opt-in experiment newInterface decides who gets it: off until an administrator grants it and the person turns it on.",
+    "src/hooks.ts maps an address to the new shell's file when a cookie hints at it. The server reads that hint through one in-process request answered at the top of the handle, before any query. The account still decides on every request: the handle corrects the cookie and redirects to the same address, so a forged hint reaches nothing.",
+    "GET /classic turns the choice off, clears the hint and loads nothing of the new shell. Addresses are the same in both shells. Signing in, setup, invitations, shared links and the API are never mapped.",
+    "The new shell is drawn in the browser only, because the kit's glass needs the browser's graphics. Its routes are outside the classic UI reference, which the kit's own reference covers.",
+    "Unknown addresses get the classic shell round their error through a catch-all page, as the root error page did before the move.",
+    "Three unused names in the kit are removed so that Coast's stricter type check accepts it. Nothing it draws or accepts changes; its generated docs are unchanged.",
+    "No query is added to any request. The classic shell's requests gain one in-process probe per page."
+  ],
+  "files": {
+    "scripts/ui-inventory.ts": {
+      "previous": "0cb0f0304c32d29a2fcacce0c3569fa6655df27be4e8da3090b6cde4b7ce7164",
+      "current": "ea119fd4ce6a3f4e450eddbd73bdf2181d521eaf8b45eb6a7ffa10feac633892"
+    },
+    "src/hooks.server.ts": {
+      "previous": "436ac593939cb191df400f9e906b5f099b76d9ed31aac4f3a5083b47ba828f8a",
+      "current": "8b18ad9fa9efa004813c0ea2a22d9790d0fa0213f2183f1efd24d1f3ba795882"
+    },
+    "src/lib/settings/redesign/SettingsEditor.svelte": {
+      "previous": "9089b95ff6a2268dfd511e202c80d810aaac34d8db6bd51a22d74246c40ebb46",
+      "current": "986e3ec091787112306cce6470304477117665108f9c9019897d3e4b4ee4b63c"
+    },
+    "src/routes/(classic)/+layout.svelte": {
+      "previous": "3af4aad95d6422d1654541b1cdbdf0aed5a7f262f3da78e2451f26912f9e86a0",
+      "current": "76c2c43f17fb6594473b1e2beb8be700886c4a786e49fe7b36913cae2b97de32"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "620ef681d053e4f5068dde96fb657507bd4cdad830b27c800fca8878b7ed0af6",
+      "current": "41f8cc85dae0c1f7af8b639a7401a2d36da5cb8d88feb369a46868b70b084326"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2941878f59e2fe41961806a741860d4018f705ad65cf2286efeb0363b0a864f5",
+      "current": "7c94a04dee3ee7f0250f1aeb3a190094681b8a4c6959e1d51774690502a5808f"
+    }
+  }
+}

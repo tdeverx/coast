@@ -1,0 +1,90 @@
+{
+  "epoch": "owner-and-groups-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "People, part one. There is one owner (users.owner, at most one by a unique index, picked at the update as the admin who has been there longest). What the other admins get to is the owner's to say: five areas, each hidden, view or change, kept in the configuration and all 'change' after the update, so the update changes nobody's access by itself. requireAdmin takes the area a check belongs to; the areas travel with the admin for the request, so the sign-in read gains one column and no statement. Only the owner changes an admin or, until the owner says otherwise, makes one, and the owner can only be replaced by handing the server over with the owner's password.",
+    "Groups are the invite presets, which gain the feature permissions they say; users.group_id puts someone in one. Saving a group writes what it says to everyone in it, and something else for one person (access_exceptions, with an end if it has one) is laid over it and ends on the membership round. People can ask for something (access_asks). Everything is still written by changeMemberAccess and updateMemberFeatures into the account's access, its feature permissions and its Jellyfin policy, so what reads access is unchanged. updateMemberFeatures can take a permission away again with null.",
+    "Measured on the offline copy of a real server, the commit before against this one, the middle of 12 runs in two passes with the order swapped: a member's For You page in the new interface 1.4 and 1.4 ms before, 1.6 and 1.4 ms after, 5 statements both times; its data 5.0 and 4.6 ms before, 4.9 and 4.8 ms after, 28 statements both times; the classic page 7.8 ms before and 7.9 and 7.2 ms after, 28 statements; for an admin 5, 27 and 27 statements, the same before and after, so reading what an admin gets to adds no statement. Saving a setting 4.2 and 4.6 ms before, 4.6 ms after, 10 statements. The maintenance round with nothing due 0.43 and 0.42 ms before, 0.48 and 0.45 ms after, 5 statements before and 6 now: the one more asks which exceptions have run out. New reads: the people list for 9 people 2.7 and 2.4 ms in 8 statements. The update ran in 0.19 s on that data and changes nothing when run again; it left exactly one owner, and all 9 accounts compared field by field are the same before and after, as are the server's settings.",
+    "After that practice: the update now also finds an owner where no admin signs in with a Coast password (one who does still goes first), and a server whose first admin came later gets its owner when People is read or an exception is due, so a timed exception always ends. In a group a right the group says nothing about is the server's choice again; before, what an exception or an earlier version of the group had written stayed behind as the person's own. Both were found on the copy and are held by tests/people-db.test.ts.",
+    "tests/home-profiles-db.test.ts is a test: with requests queued by default, a home's request past its quota waits instead of failing, and the test says so. usage.json changed again with the Automations pages."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "6f5df28abb704340a929c300b631a47a08c2d2d0a2f7857140cfa6d7688d48e4",
+      "current": "19155d71f75a23676b825cdf1ac8c53887b4362dc1f5c5083f2d975eb7ba549e"
+    },
+    "src/hooks.server.ts": {
+      "previous": "8b18ad9fa9efa004813c0ea2a22d9790d0fa0213f2183f1efd24d1f3ba795882",
+      "current": "e31264b775866293b603b97ee310408c217bd8022270f4fa0758852c552f7325"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "9b23c04860799e5625f19123d053e0dd471080a2d07c8aebe19991176fb7a7dd",
+      "current": "193cb3a0504290b353d9b3e2828edd864533c2d2da5544ed9bd017726c46aa19"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "52fbb8fbae6269b3324130c391989382f51a5d6bdf84043530b15000e5099550",
+      "current": "2dd12679dbb2f43c506ffc7b83397101f9b6f903224c2c48342ba6d90baec3a1"
+    },
+    "src/lib/server/api/providers.server.ts": {
+      "previous": "5e9bfd78ecaa03a016452a6d4869a1c8be3495783808c9377944cc6082607a5d",
+      "current": "5e3e61f33c106bf3a4392079aef5c7453be944148b5822a8daebe1f1bca993a7"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "f517fe9ec4ffa4faefdc958fa4caf7c8d46ad1c3665fee7ce448a3788c4d91a4",
+      "current": "5f482110528da501c34d0040f3b1a3f74afd772451e269610a7aa500f20cc0d0"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "a21dd3fb947033be4b78e667c1475ce552e8e4f373be6abbb28594eb69bd832c",
+      "current": "49cda9eb39099eb9155cdedb7e47727f2d7193f7fd8fa0eb52f7e48cb13f998b"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "02a2b4c32c994bef5782daa000d08e56356a914f7e113a971f9e2488875573a9",
+      "current": "044bfbc06e8dcc147c0ab32f5439c3b07d37e8affd8cbc668bf07a27485d5744"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "243f5a6f30e9d2def76f3c64eed4a10ed6bdcc2bdee6acac3fd839fafa842ac8",
+      "current": "67fce14c017050c7c317a3037a3bc898554c391971af80ce876d077efedf76a3"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "9dc3771dd9d16d1c3ce6ff1abca3e594c3d30d0b217a233b4e666e6110a8f836",
+      "current": "ff668ffe683637f1beff02af0f27d52e8c6912ae3a2ad73ec3734a45570d5d89"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "e5b604f38e07cd952cc8dacb581b494c12a0b4824b2682074a7b0b10621affa7",
+      "current": "94a54ef59e1b0a95c7a9e5f051ac5a5816cb5c830e9ba0d692e5d636614ce6b7"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "02fbecb84923595a02b57964b7dff66efd81812d044266ba404f807b41314ab3",
+      "current": "9804fa0dbe7de4d084cb6ccbcf51df8d381a75367ce6c4b1bbe63d9b0818df5f"
+    },
+    "src/lib/server/queue/task-commands.server.ts": {
+      "previous": "1d2834f302c66dc5e5504c290a930b756a34a9be53fbe81b05f5a6f2f3bf9c0d",
+      "current": "4b12c836e7696a70c2437e8a0052ef6e33af792b72ec08b7de78f4532d2033f4"
+    },
+    "src/lib/server/queue/task-controls.server.ts": {
+      "previous": "546b49ae1ab2441eda152b08e3503b808bf4eb9e125be5356c1722f0a652faff",
+      "current": "4d253f2f807a1e16ddb714a41a6a2316fd75348109d533adcde01f4ab53b509e"
+    },
+    "src/lib/sharing/leases.server.ts": {
+      "previous": "43b11e5c014cb54c40b0f86265c5e46166f8b34b62680790b146cbe8ef4200a8",
+      "current": "cd3c44dff16a24c9a81c27afb31277bf97d4a5346dfa4ec3d3c4733a48169ad4"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "d9ac9e4f940c01eeb0af556749af9f82ccb2ac23a878f572a69948e36871b036",
+      "current": "c5cbf9874fea317a57740b92eab7efabdb2251645849c5e7443410756b5e75aa"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "d5de7fc7b309a18932b2105e24b4e401b191910b4d35ef2de127bcdde8e3b0ce",
+      "current": "d131864bcd3bafd510c611b3e554b4b46e8f45ddcf62703928fecd89af1b6d50"
+    },
+    "tests/home-profiles-db.test.ts": {
+      "previous": "4e07ae4a94fc06267d986b21fc77dc73fca45041830ed4462b178305426d3f14",
+      "current": "c9be6e96001660d9e358c151a88cba9f1d010aa0bb43215f00da880eb0808732"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "cd91504695a1b18e8e4b436d5db63ac2cd56219713ac9b6b698c0ae7ddbc4490",
+      "current": "64ea479db382d84027d8ad45a1f95ac1e409af314cfc9e564c83666a026f5526"
+    }
+  }
+}

@@ -11,6 +11,8 @@ const installationPatch = v.omit(v.partial(configSchema), [
   'features', 'experimentalMusic', 'experimentalGaming', 'experimentalBooks', 'experimentalComics',
   'experimentalParties', 'experimentalPlanning', 'experimentalRichToasts', 'experimentalCardTasteScores',
   'allowPlaybackSharing', 'enableRequests',
+  // The owner's alone, through People.
+  'adminAreas', 'adminsMakeAdmins', 'automationsPaused',
 ]);
 
 export async function handleSettings(context: ApiContext): Promise<Response | undefined> {
@@ -31,6 +33,10 @@ export async function handleSettings(context: ApiContext): Promise<Response | un
       else if (path[1] === 'password' && method === 'POST')
         result = await updatePassword(user, text(body.currentPassword), body.password);
       else if (path[1] === 'system' && method === 'POST') result = await updateConfig(user, v.parse(installationPatch, body));
+      else if (path.length === 2 && path[1] === 'system' && method === 'GET')
+        result = await (await import('#lib/settings/system.server.js')).systemSettings(user);
+      else if (path.length === 2 && path[1] === 'integrations' && method === 'GET')
+        result = await (await import('#lib/settings/system.server.js')).integrationSettings(user);
       else throw new AppError(404, 'Action not found.');
     } else return undefined;
  return Response.json(result ?? { ok: true });

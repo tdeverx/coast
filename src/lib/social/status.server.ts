@@ -2,7 +2,7 @@ import { requireFeature } from '#lib/server/features.js';
 import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { audiences } from './model';
-import { activityStatus, statusPreferences, type StatusPreference } from './status';
+import { activityStatus, storedStatusPreferences, type StatusPreference } from './status';
 
 // social_visible also checks presence capability for both accounts.
 function friendPresenceVisibleSql(viewerId: string) {
@@ -15,6 +15,11 @@ export function friendStatusSql(viewerId: string) {
  when up.heartbeat_at is null or up.heartbeat_at<=now()-interval '90 seconds' or not (${friendPresenceVisibleSql(viewerId)}) then 'offline'
  when u.settings->>'activityStatus' in ('away','busy') then u.settings->>'activityStatus'
  when up.active_at>now()-interval '5 minutes' then 'online' else 'away' end`;
+}
+
+/** Whether a friend can be joined without an invite: they chose Open, and the viewer may see that they are around. */
+export function friendOpenSql(viewerId: string) {
+ return getSql()`(u.settings->>'activityStatus'='open' and up.heartbeat_at>now()-interval '90 seconds' and social_visible(u.id,${viewerId}::uuid,'presence'))`;
 }
 
 export function friendLastActiveSql(viewerId: string) {
@@ -38,7 +43,7 @@ export async function heartbeat(userId: string, raw: unknown) {
  return ownStatus(userId);
 }
 export async function setStatus(userId: string, raw: unknown) {
- const {preference} = v.parse(v.object({preference:v.picklist(statusPreferences)}),raw);
+ const {preference} = v.parse(v.object({preference:v.picklist(storedStatusPreferences)}),raw);
  await getSql()`update users set settings=jsonb_set(settings,'{activityStatus}',to_jsonb(${preference}::text)) where id=${userId}`;
  return ownStatus(userId);
 }

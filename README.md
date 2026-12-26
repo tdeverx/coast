@@ -61,7 +61,7 @@ Run local benchmarks and compare results over time. Saved measurements help you 
 
 ### Sync you can follow
 
-**Settings → Jobs & schedules** shows what is running, waiting, needs attention, is scheduled next, or is manual. Each task shows its last result and timing, with **Run now**, **Retry** and schedule controls where applicable. Long imports can pause at saved checkpoints so higher-priority work can proceed; initial imports take priority over routine background work. Detailed job history remains in the logs.
+**Settings → Jobs & schedules** shows what is running, waiting, needs attention, is scheduled next, or is manual. Each task shows its last result and timing, with **Run now** and **Retry** where applicable. Automations in the new interface sets the timing of Coast’s main tasks; the rest keep the timing they have. Long imports can pause at saved checkpoints so higher-priority work can proceed; initial imports take priority over routine background work. Detailed job history remains in the logs.
 
 The optional [Jellyfin companion](docs/jellyfin-companion.md) provides server change hints, live activity and stream updates so Coast can target changed items. It also supports trailer crop analysis. Native polling remains available when the plugin is unavailable.
 
@@ -181,7 +181,7 @@ In **Settings → Policies**, administrators choose:
 - **Registration:** invite-only or open sign-ups.
 - **Required connection:** Jellyfin, Trakt, either, or none.
 
-The defaults are invite-only registration with Jellyfin required. Configure an approved Jellyfin server before inviting users under that policy. Administrators create expiring, single-use codes in **Settings → Accounts**.
+The defaults are invite-only registration with Jellyfin required. Configure an approved Jellyfin server before inviting users under that policy. Administrators create expiring, single-use codes in **Backstage → People** in the new interface.
 
 New users create their Coast username, display name and password, connect their services, and optionally upload a profile picture or choose a connected-service image. Animated GIFs keep their animation. Selected initial imports finish on a loading screen before users enter the app; failed imports offer recovery actions.
 

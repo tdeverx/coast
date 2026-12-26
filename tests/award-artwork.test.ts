@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { awardArtwork } from '../src/lib/providers/tmdb/award-artwork.server';
-import { GET } from '../src/routes/ui-preview/awards/artwork/+server';
-import samples from '../src/routes/ui-preview/awards/samples.json';
+import { GET } from '../src/routes/(classic)/ui-preview/awards/artwork/+server';
+import samples from '../src/routes/(classic)/ui-preview/awards/samples.json';
 
 test('award artwork keeps ranked logo and backdrop choices and prefers origin country', async () => {
   const signal = new AbortController().signal;

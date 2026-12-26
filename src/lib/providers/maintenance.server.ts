@@ -126,6 +126,7 @@ export async function scheduleProviderMaintenance(
   const installation = await getConfig();
   if(installation.developerMode&&!options.force)return {queued:0,active:0,connections:0,busy:false};
   const config = await sharedProviderFeatures(installation);
+  const waits = options.force ? undefined : await (await import('#lib/server/automations/tasks.server.js')).taskGate(undefined, installation.automationsPaused !== '');
   return getDb().transaction(async (tx) => {
     // Prevent overlapping timer/manual runs across processes without waiting or duplicating work.
     const [lock] = await tx.execute<{ acquired: boolean }>(
@@ -266,6 +267,8 @@ export async function scheduleProviderMaintenance(
           const due = taskDue(task, schedule, effectiveSettings, account, evidence, now, options.force);
           if (evidence.blocked) { active++; continue; }
           if (due.at == null || due.at > now) continue;
+          // An automation may let a task wait while people watch. It decides when, never how.
+          if (waits?.(kind, due.at, now)) continue;
           const key = `${instance.id}:${kind}`;
           const candidates = requests.get(key) ?? [];
           candidates.push({ connection: account, kind, direction: instance.provider==='trakt'?traktJobDirection(kind):undefined, payload: due.full === undefined ? {} : { full: due.full }, last: due.completed });
@@ -329,6 +332,7 @@ async function maintenanceTick() {
   runAvatarCleanup();
   await expireMemberships();
   await scheduleProviderMaintenance();
+  await (await import('#lib/server/automations/engine.server.js')).round();
   if (Date.now() < retentionDue) return;
   const result = await pruneTransientRecords();
   if (!result.busy) {

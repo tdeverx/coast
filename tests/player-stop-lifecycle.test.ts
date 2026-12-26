@@ -1,7 +1,7 @@
 import {expect,test} from 'bun:test';
 import {createPlaybackReports} from '../src/lib/playback/reports';
 import {createPlaybackStop} from '../src/lib/playback/stop';
-const source=await Bun.file(new URL('../src/lib/ui/components/PersistentPlayer.svelte',import.meta.url)).text();
+const source=await Bun.file(new URL('../src/lib/playback/engine.svelte.ts',import.meta.url)).text();
 const resolverStart=source.indexOf('  let continuationRevision=');
 const handlers=source.slice(resolverStart,source.indexOf('  $effect(',resolverStart))+source.slice(source.indexOf('  async function report('),source.indexOf('  function playing()'))+source.slice(source.indexOf('  async function close('),source.indexOf('  async function toggle()'))+source.slice(source.indexOf('  async function ended()'),source.indexOf('  async function switchEdition('));
 const deferred=<T>()=>{let resolve!:(value:T)=>void;const promise=new Promise<T>(done=>resolve=done);return {promise,resolve};};

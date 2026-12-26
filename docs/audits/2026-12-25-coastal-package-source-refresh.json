@@ -1,0 +1,45 @@
+{
+  "epoch": "coastal-package-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "The Coastal kit joins the repository as the workspace package coastal, a build-time dependency. No route imports it yet, so the built application and its runtime dependencies are unchanged. The lockfile gains only the workspace entry.",
+    "Both image stages copy coastal/package.json before installing, so the frozen install resolves the workspace. The verify job also runs the kit's own docs, check and tests.",
+    "media_requests.ready_at is written by a database trigger when a request's state becomes available and cleared when it leaves, so every writer is covered without another statement. Existing rows take the date analytics observed where there is one and otherwise stay null.",
+    "Local checks cover the unit suite, type check, build and an isolated PostgreSQL 16 database. PostgreSQL 19 and the image build run in CI. No timing was taken for this change: it adds no query to any read."
+  ],
+  "files": {
+    ".github/workflows/verify-and-publish-preview.yml": {
+      "previous": "f42cbe2165fad2d5b59745c75dd6d9a90861cfb627c082a94712ee6af2029377",
+      "current": "15f77f9fcce06f4668d813d68bf588346723f0700b1b7364b5246fbc52384199"
+    },
+    "Dockerfile": {
+      "previous": "e30bb8097cf875413983a3a5550f06d6615e5d2e7228f258fb403c90e99c971e",
+      "current": "573adc7b0a268aeed3c496aea4f98d75354619fb2fb520670043a7d9e5707030"
+    },
+    "bun.lock": {
+      "previous": "d63116a02d41ad7db1c99b50e96ebe240acb320ffe968adbbee0b25049122de3",
+      "current": "ae50ff575324cd4bb3e4671f32dfc1e6500991fc1a8412bd81b4f942f999a78e"
+    },
+    "docs/behaviour.md": {
+      "previous": "53218a4e32ffe52f4282a9c8a02a8ca045493ce7c6122d5cdc22ca8956253e7f",
+      "current": "3daf57507c0423c0ce7c901e43210fe41bb00a2000e61c9a500e8abd49e90048"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "10408cdec87d5a7233265ef8f1e49d39d189d80307ceb2dc6bedc6a95e5787d9",
+      "current": "e1d19d5d3b8b0362a8749a63e80fde39702c681b407af8ca8d9af1bebadb3f62"
+    },
+    "package.json": {
+      "previous": "f90dd058cf9488e8d226a68fb2da6b2ff12e020292d5cf494fed243e6f3b5639",
+      "current": "281477dfc77f32ba7dc3933d34a2d2f4940f40d258c1635817a60ce4d91cb900"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "a0ed4bf4e5500997a9f210c81d9f7374befb33c7cd2aca6b3186b2c28bca7e2c",
+      "current": "8a871f1edae3c2305e6be51d43cc62dade17e592793b50151dbff9cbd85e3145"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5e7f329a10d3fdcf503fd898264c399139749dab81639a28b96adffd41ceb6ef",
+      "current": "b35fced76d8c8594dc9ebd17452a53d6f6fc061729cf3e57f978beabd0b24ba1"
+    }
+  }
+}

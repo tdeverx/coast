@@ -1,0 +1,27 @@
+{
+  "epoch": "shared-root-answer-2026-12-26",
+  "baseline": "cced094407603b6fd0ba93651b6f6658abd6d725",
+  "blanketAcceptance": false,
+  "review": [
+    "The root asked the database who is signed in, whether setup is done, which features are on and whether onboarding waits, once for every request. A page of the new interface sends many small reads at once, so For You cost about seven times the statements of the classic home. A read (GET or HEAD) may now share the answer another read of the same sign-in got at most five seconds earlier; a request that changes something always reads afresh and empties every kept answer before and after it, as do the functions in auth that change an account. Presence, a party's beat and analytics events change nothing an answer holds and leave them alone. Artwork whose address names its version may stay in the browser over https for a signed-in person; everything else is still private, no-store, and signing out tells the browser to clear what it kept.",
+    "Measured on 26 December 2026 on a private copy cut off from every service but a playback test user, with made-up test accounts, logging at errors only, Chromium on a graphics card unless said. Builds: A cced0944 before the change, B 5b7eab53 (pictures asked for when needed), C f86a500c (shared answer after its review), D 0df9f22b. One person on For You in the new interface, middle of three visits, requests that reached the server / statements / time to settle: first visit A 241 / 1162 / 1.50 s, B 197 / 911 / 0.92 s, C 197 / 456 / 0.97 s, D 143 / 399 / 1.65 s; coming back A 156 / 1162, B 112 / 896, C 112 / 472, D 60 / 411; reload A 162 / 1163, B 118 / 913, C 118 / 476, D 66 / 409. D's later settle did not come back in two repeats of five visits each: first visit C 1.05 and 1.11 s, D 1.14 and 1.30 s; reload C 1.23 and 1.24 s, D 1.22 and 1.16 s. Classic home, first visit, statements: A 283, B 286, C 242, D 245, each at 3.2 to 3.3 s.",
+    "Single requests by script, twenty each, statements / middle time: party heartbeat as host A 14.9 / 6.0 ms, D 15.0 / 5.8 ms; as guest A 15.9 / 6.9 ms, D 15.9 / 6.3 ms (a beat is a write and reads afresh, unchanged on purpose); parties list A 8.0 / 6.1 ms, C 4.0 / 6.1 ms, D 4.0 / 5.5 ms; notifications list A 6.6 / 20.3 ms, C 2.1 / 21.9 ms, D 2.6 / 19.5 ms; title page A 5.0 / 3.3 ms, C 1.0 / 2.0 ms, D 1.0 / 2.0 ms; settings save 11.0 in every build, 5.5 ms in A and 4.9 ms in D. Four accounts opening For You at the same moment with empty browser caches, three rounds, statements for all four in the middle round: new interface A 4102, B 2617, C 1273, D 1288; classic A 806, B 811, C 675, D 672.",
+    "Not settled: in that run of four the slowest single request took 4.1 s in A, 3.8 s in B, 3.9 s in C and 8.5 s in D, and three later runs on 92829d8a gave 8.9, 6.8 and 7.7 s, mostly library lists. The machine was busy with other work during those runs and build C could not be started again beside them, so this record does not claim that four people at once are no slower than before. On a quiet machine with made-up data, two accounts in four windows, eight rounds each, the slowest request was 0.23 to 0.92 s on C and 0.27 to 0.62 s on the newest build, with one static file at 8.5 s once on the newest build. It is to be repeated on a quiet copy before the change reaches a live installation.",
+    "Safety, on D: no sign-in, a wrong, shortened, lengthened, upper-case or empty one, and every read after signing out (also with sixty reads under way) were refused with 401, as were library pictures without or with a wrong sign-in; admin pages were refused to a member (403) and without a sign-in (401). A session removed or an account switched off directly in the database was still answered for 4.9 s, inside the five seconds the kept answer may live. Two people reading at once got the right person's answer in 240 of 240 reads on 92829d8a. Over https in Chromium on af367b40: a first visit asked for 99 pictures, coming back for 7, a reload for 34; clearing saved pictures made 86 of 94 be fetched again; after signing out all 94 went back to the server; another account in the same browser without signing out was refused 18 of the 94. Over plain http nothing is kept, by design: 94 to 96 picture requests on every visit in Chromium, 47 to 53 in WebKit.",
+    "Not measured: kept pictures, clearing and signing out over https in WebKit and on the newest build; a poster that changes at its source; statement counts on 92829d8a (the files pinned here are the same as in D); the home profile picker with a real sign-in, moving between groups, and a party beside a person's page. The copy's container stopped taking commands before these could be run."
+  ],
+  "files": {
+    "src/hooks.server.ts": {
+      "previous": "d779994412e081051ebeabfa53f5b7bb396cd8709bf7bc3d6bc2df6f817b4789",
+      "current": "b14ed85762584f03765f233fca941d18849cd242972d33444473b2a89ac34ed1"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "f942f54ea3963a1d197e5d81bfaa1956f3fd56b0d2ded5fe006ddf8e6da87329",
+      "current": "a31ad719fb1e1f826ce878309b4ffc04fca847c8aa23b5d1842c1beb8ac8cd9e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "366e61f2dbbdd2d46869bbc83e736b9c84afa3eb01e4fb687aa8664102e56466",
+      "current": "5d1370668dc6587883661a9431d7dda44f820277ab3d62ad208882a0dc25202c"
+    }
+  }
+}

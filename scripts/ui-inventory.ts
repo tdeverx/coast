@@ -1,19 +1,19 @@
 import { parse } from 'svelte/compiler';
 import { readdir } from 'node:fs/promises';
 import { resolve, relative, dirname } from 'node:path';
-import { referenceRecipes, componentScenarios, dynamicOwners, type ReferenceRecipe, type ReferenceFamily } from '../src/routes/ui-preview/reference';
+import { referenceRecipes, componentScenarios, dynamicOwners, type ReferenceRecipe, type ReferenceFamily } from '../src/routes/(classic)/ui-preview/reference';
 import {previewProps,type PreviewProp} from './ui-props';
 
 const root = process.cwd(), folder = 'src/lib/ui/components';
 type ManifestEntry = { path: string; elements: string[]; usedBy: string[]; dynamicComposition: boolean };
 type InternalOwner = { owner: string; reason: string };
 export const referenceRenderers: Record<ReferenceFamily, string> = {
-  catalogue: 'src/routes/ui-preview/CatalogueExamples.svelte',
-  social: 'src/routes/ui-preview/SocialExamples.svelte',
-  admin: 'src/routes/ui-preview/AdminExamples.svelte',
-  settings: 'src/routes/ui-preview/SettingsExamples.svelte',
-  production: 'src/routes/ui-preview/ProductionExamples.svelte',
-  feature: 'src/routes/ui-preview/FeatureExamples.svelte',
+  catalogue: 'src/routes/(classic)/ui-preview/CatalogueExamples.svelte',
+  social: 'src/routes/(classic)/ui-preview/SocialExamples.svelte',
+  admin: 'src/routes/(classic)/ui-preview/AdminExamples.svelte',
+  settings: 'src/routes/(classic)/ui-preview/SettingsExamples.svelte',
+  production: 'src/routes/(classic)/ui-preview/ProductionExamples.svelte',
+  feature: 'src/routes/(classic)/ui-preview/FeatureExamples.svelte',
 };
 
 function visitAst(value: unknown, callback: (node: Record<string, unknown>) => void) {
@@ -60,23 +60,19 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/analytics/ArtworkHighlight.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard highlights present media artwork, titles and their drill-down links.'},
   'src/lib/analytics/RequestOutcomes.svelte': {owner:'src/lib/analytics/ReportView.svelte',reason:'Dashboard and request reports show playable request outcomes in the shared tile.'},
   'src/lib/auth/ui/GlassSeparator.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Personalise demonstrates the shared separator between groups.'},
-  'src/lib/auth/ui/InviteSecret.svelte': {owner:'src/lib/settings/redesign/AdminInviteSettings.svelte',reason:'One-time output for issued invites.'},
+  'src/lib/auth/ui/InviteSecret.svelte': {owner:'src/lib/auth/ui/MemberInvites.svelte',reason:'One-time output for issued invites.'},
   'src/lib/auth/ui/MemberInvites.svelte': {owner:'src/lib/ui/components/FriendsPanel.svelte',reason:'Friends owns the member invitation tab.'},
   'src/lib/providers/trakt/AccessFields.svelte': {owner:'src/lib/ui/components/ConnectionCard.svelte',reason:'Connections and onboarding share the personal Trakt sync permission fields.'},
   'src/lib/providers/trakt/PairingCode.svelte': {owner:'src/lib/ui/components/ConnectionCard.svelte',reason:'Connections and onboarding share the Trakt activation code row.'},
-  'src/lib/settings/MemberFeaturePermissions.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Account administration manages per-user feature permissions and preferences.'},
   'src/lib/settings/UnmatchedCatalogueItems.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'The Integrations section previews catalogue review for Jellyfin and Trakt.'},
   'src/lib/settings/SettingsOverview.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'The Settings route owns the overview and section overlay.'},
   'src/lib/settings/QuickAccessStatus.svelte': {owner:'src/lib/settings/SettingsOverview.svelte',reason:'The Quick access landing page owns the inline presence controls.'},
-  'src/lib/settings/SettingsPanel.svelte': {owner:'src/routes/+layout.svelte',reason:'Shallow navigation opens the current Settings route over the application.'},
+  'src/lib/settings/SettingsPanel.svelte': {owner:'src/routes/(classic)/+layout.svelte',reason:'Shallow navigation opens the current Settings route over the application.'},
   'src/lib/settings/SettingsSidebar.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings owns the shared sidebar motion and progressive backdrop.'},
   'src/lib/ui/panels/BrowseSidebar.svelte': {owner:'src/lib/ui/components/Header.svelte',reason:'The Header opens the shared browse and medium navigation drawer.'},
   'src/lib/settings/SettingsChoice.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates the shared field picker with persisted choices.'},
   'src/lib/settings/SettingsField.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates form fields with help text below each control.'},
   'src/lib/settings/SettingsSwitch.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates toggle rows bound to form values.'},
-  'src/lib/settings/redesign/AccountAccessControls.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings owns this renderer.'},
-  'src/lib/settings/redesign/AdminInviteSettings.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings owns this renderer.'},
-  'src/lib/settings/redesign/InviteDefaultsFields.svelte': {owner:'src/lib/settings/redesign/AdminInviteSettings.svelte',reason:'Settings owns this renderer.'},
   'src/lib/ui/task-control/Recovery.svelte': {owner:'src/lib/ui/components/JobsSettings.svelte',reason:'Recoverable bulk commands are owned by the existing Jobs settings surface.'},
   'src/lib/ui/cards/MediaCardMetric.svelte': {owner:'src/lib/ui/components/MediaCard.svelte',reason:'The shared media card owns the rating and taste badge.'},
   'src/lib/ui/cards/editor/PreviewDisclosure.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Groups related media card settings.'},
@@ -84,11 +80,11 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/cards/editor/PreviewToggle.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Edits visibility and sample conditions.'},
   'src/lib/ui/cards/editor/PreviewValueInput.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Edits inline card fields.'},
   'src/lib/ui/cards/editor/SettingsPanels.svelte': {owner:'src/lib/ui/cards/editor/CardLayoutEditor.svelte',reason:'Transitions between sections of the layout editor.'},
-  'src/lib/ui/charts/ChartView.svelte': { owner: 'src/routes/ui-preview/charts/ChartGallery.svelte', reason: 'The Charts section owns the selected chart renderer.' },
+  'src/lib/ui/charts/ChartView.svelte': { owner: 'src/routes/(classic)/ui-preview/charts/ChartGallery.svelte', reason: 'The Charts section owns the selected chart renderer.' },
   'src/lib/ui/charts/StandardChart.svelte': { owner: 'src/lib/ui/charts/ChartView.svelte', reason: 'Demand-loaded standard chart implementation.' },
   'src/lib/ui/charts/ExtendedChart.svelte': { owner: 'src/lib/ui/charts/ChartView.svelte', reason: 'Demand-loaded extended chart implementation.' },
   'src/lib/ui/charts/ChartMark.svelte': { owner: 'src/lib/ui/charts/StandardChart.svelte', reason: 'Interactive marks are part of the chart renderer contract.' },
-  'src/lib/ui/materials/MaterialTweaker.svelte': { owner: 'src/routes/ui-preview/ReferenceEditor.svelte', reason: 'The Materials section already owns the Glass material editor.' },
+  'src/lib/ui/materials/MaterialTweaker.svelte': { owner: 'src/routes/(classic)/ui-preview/ReferenceEditor.svelte', reason: 'The Materials section already owns the Glass material editor.' },
   'src/lib/ui/work-menu/ScreenActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Screen-specific action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/CatalogueActions.svelte': { owner: 'src/lib/ui/components/WorkMenu.svelte', reason: 'Other media action composition behind the shared work menu.' },
   'src/lib/ui/work-menu/GameCommands.svelte': { owner: 'src/lib/ui/work-menu/CatalogueActions.svelte', reason: 'Game command dialogs owned by the catalogue action composition.' },
@@ -110,12 +106,15 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/ui/controls/ModalToastHost.svelte': { owner: 'src/lib/ui/components/Dialog.svelte', reason: 'Native modal surfaces render the existing toast stack above their own content.' },
 };
 
+/** Has no markup: its loader always answers 404, which the classic error page draws. */
+const emptyErrorRoute = 'src/routes/(classic)/[...missing=page]/+page.svelte';
+
 /** These thin routes delegate presentation to registered detail compositions. */
 export const delegatedReferenceRoutes: Record<string, readonly string[]> = {
-  'src/routes/profile/[username]/+page.svelte':['src/lib/profile/Details.svelte'],
-  'src/routes/games/[id]/+page.svelte':['src/lib/games/Details.svelte'],
-  'src/routes/media/[id]/+page.svelte': ['src/lib/media/Details.svelte'],
-  'src/routes/music/work/[id]/+page.svelte': ['src/lib/music/Details.svelte'],
+  'src/routes/(classic)/profile/[username]/+page.svelte':['src/lib/profile/Details.svelte'],
+  'src/routes/(classic)/games/[id]/+page.svelte':['src/lib/games/Details.svelte'],
+  'src/routes/(classic)/media/[id]/+page.svelte': ['src/lib/media/Details.svelte'],
+  'src/routes/(classic)/music/work/[id]/+page.svelte': ['src/lib/music/Details.svelte'],
 };
 
 async function walk(dir: string): Promise<string[]> {
@@ -213,7 +212,7 @@ export function validateReferenceCoverage(options: {
     if (!represented.has(owner)) throw new Error(`Dynamic reference owner is not represented: ${owner}`);
     for (const target of targets) if (!represented.has(target)) throw new Error(`Dynamic reference target is not represented: ${target}`);
   }
-  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/ui-preview/') && !represented.has(path));
+  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
   if (unaccounted.length) throw new Error(`User-facing Svelte owners missing reference coverage:\n${unaccounted.sort().join('\n')}`);
   return { recipes: options.recipes.length, owners: represented.size, internal: Object.keys(internalReferenceOwners).length, delegated: Object.keys(delegatedReferenceRoutes).length };
 }
@@ -286,13 +285,13 @@ async function main() {
       for (const match of source.matchAll(/['"](\d+[A-Z])['"]/g)) count(charts, match[1]);
   }
   const ordered = (counts: Record<string, number>) => Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b, 'en')));
-  const usageFile = 'src/routes/ui-preview/usage.json';
+  const usageFile = 'src/routes/(classic)/ui-preview/usage.json';
   const usage = JSON.stringify({ mounts:ordered(mounts), nativeExamples, menus:ordered(menus), tokens:ordered(tokens), materials:ordered(materials), charts:ordered(charts) }, null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (await Bun.file(usageFile).text() !== usage) throw new Error('UI usage counts are stale. Run bun run ui:inventory.');
   } else await Bun.write(usageFile, usage);
   for (const item of Object.values(manifest)) item.usedBy = [...new Set(item.usedBy)].sort();
-  const demo = await Bun.file('src/routes/ui-preview/Demo.svelte').text();
+  const demo = await Bun.file('src/routes/(classic)/ui-preview/Demo.svelte').text();
   const recipeSource = demo.match(/const recipes: Record<string,string\[\]> = (\{[^\n]*\});/);
   if (!recipeSource) throw new Error('Preview recipe inventory is missing.');
   const recipes = JSON.parse(recipeSource[1]) as Record<string, string[]>;
@@ -307,7 +306,7 @@ async function main() {
   if (process.argv.includes('--check')) {
     if (await Bun.file(file).text() !== content) throw new Error('UI composition inventory is stale. Run bun run ui:inventory.');
   } else await Bun.write(file, content);
-  const propFile='src/routes/ui-preview/prop-manifest.json',propContent=JSON.stringify(propManifest,null,2)+'\n';
+  const propFile='src/routes/(classic)/ui-preview/prop-manifest.json',propContent=JSON.stringify(propManifest,null,2)+'\n';
   if(process.argv.includes('--check')) {
     if(await Bun.file(propFile).text()!==propContent)throw new Error('UI prop inventory is stale. Run bun run ui:inventory.');
   }else await Bun.write(propFile,propContent);

@@ -29,12 +29,13 @@ import { getTrakt } from '#lib/providers/trakt/connection.server.js';
 import type { SyncPreferences } from '#lib/providers/contracts.js';
 import type { TraktRecord, TraktAdapter } from '#lib/providers/trakt/adapter.server.js';
 import { traktEntry, traktPlurals, exportIdentity, exportTarget, resolveTraktHistoryTarget, resolveTraktShowTarget } from '#lib/sync/trakt-identity.server.js';
-import { isTraktShowTrackingFeature, traktAllows, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
+import { isTraktShowTrackingFeature, traktAllows, traktWatchedPercent, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
 import { linkWatch, traktPlayReference } from './watch-links.server';
 import { enqueueInTransaction } from './changes.server';
 import type { WatchTransaction } from './watch-links.server';
 import { recordedWatches } from '#lib/core/tracking/recorded-watches.server.js';
 import { assertJobLease, jobCheckpoint, readJobCheckpoint } from '#lib/server/queue/execution.js';
+import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 
 type HistoryTarget = NonNullable<Awaited<ReturnType<typeof resolveTraktHistoryTarget>>>;
 type TraktConnection = Pick<typeof providerConnections.$inferSelect, 'id'|'syncAccountId'|'accountGeneration'|'settings'>;
@@ -510,6 +511,22 @@ async function dispatchTraktExport(
   await adapter.write(data.category, { [plural]: [record] }, data.remove);
 }
 
+/** A pause is only a passing position. Failing its job would hold back the finished
+ * watch behind it, and sending it again later would be wrong. */
+const pauseRefused = (error: unknown) => error instanceof ProviderHttpError && (error.status === 409 || error.status === 422);
+
+/** Jellyfin can mark a title watched while its credits still play. Coast sends that
+ * watch, and Trakt then answers the player's own stop with a conflict (HTTP 409).
+ * Only a watch this account delivered in the last minutes explains that answer. */
+async function alreadyDelivered(connection: TraktConnection, mediaId: string, sessionId: string) {
+  const [delivered] = await getDb().execute(sql`select 1 from watch_provider_links link join tracking_events e on e.id=link.watch_id
+      where link.account_id=${connection.syncAccountId}::uuid and link.media_id=${mediaId}::uuid and link.reference ~ '^[0-9]+$'
+        and link.linked_at>=now()-interval '20 minutes' and e.source<>'trakt' and e.occurred_at>=now()-interval '6 hours'
+    union all select 1 from social_scrobble_deliveries d where d.connection_id=${connection.id}::uuid and d.account_generation=${connection.accountGeneration}::uuid
+      and d.work_id=${mediaId}::uuid and d.session_id<>${sessionId}::uuid and d.state='confirmed' and d.updated_at>=now()-interval '20 minutes' limit 1`);
+  return !!delivered;
+}
+
 export async function executeLiveScrobble(
   userId: string,
   connectionId: string,
@@ -531,8 +548,8 @@ export async function executeLiveScrobbleToAdapter(userId:string,connectionId:st
   if (!sync.scrobble) return;
   await requireFeature(userId,'presence');
   await requireFeature(userId,'screen');
-  // Terminal pauses queued by older versions have no resumable position or watch receipt.
-  if (data.event === 'pause' && data.progress === 100) return { skipped: 1 };
+  // Late pauses queued by older versions have no resumable position or watch receipt.
+  if (data.event === 'pause' && data.progress >= traktWatchedPercent) return { skipped: 1 };
   const [item] = await getDb().select().from(media).where(eq(media.id, data.mediaId));
   if (!item || (item.kind !== 'movie' && item.kind !== 'episode')) return;
   const ids = await exportIdentity(item.id, item.kind);
@@ -548,7 +565,16 @@ export async function executeLiveScrobbleToAdapter(userId:string,connectionId:st
     }
     await getDb().insert(socialScrobbleDeliveries).values({connectionId,sessionId:completion,workId:data.mediaId,accountGeneration:connection.accountGeneration,state:'uncertain'}).onConflictDoUpdate({target:[socialScrobbleDeliveries.connectionId,socialScrobbleDeliveries.sessionId],set:{accountGeneration:connection.accountGeneration,state:'uncertain',remoteId:null,updatedAt:new Date()}});
   }
-  const receipt=await adapter.scrobble(data.event, item.kind as 'movie' | 'episode', ids, data.progress);
+  let receipt: Awaited<ReturnType<TraktAdapter['scrobble']>>;
+  try {
+    receipt=await adapter.scrobble(data.event, item.kind as 'movie' | 'episode', ids, data.progress);
+  } catch(error) {
+    if(data.event==='pause' && pauseRefused(error)) return {skipped:1};
+    if(!completion || !(error instanceof ProviderHttpError) || error.status!==409 || !await alreadyDelivered(connection,data.mediaId,completion)) throw error;
+    await getDb().update(socialScrobbleDeliveries).set({state:'confirmed',updatedAt:new Date()}).where(and(eq(socialScrobbleDeliveries.connectionId,connectionId),
+      eq(socialScrobbleDeliveries.sessionId,completion),eq(socialScrobbleDeliveries.accountGeneration,connection.accountGeneration)));
+    return;
+  }
   if(completion){
     if(receipt.action!=='scrobble')throw new PermanentActionError('Trakt did not confirm a completed play. Review Trakt history before retrying.');
     await getDb().transaction(async tx=>{
@@ -579,6 +605,8 @@ export async function executeProgressExport(
   );
   const { adapter, sync, connection } = await getTrakt(userId, connectionId, 'export', 'progress');
   if (!sync.progress || (sync.scrobble && !data.resolved)) return;
+  // Trakt keeps resume positions as pauses, so it has no place for a later one.
+  if (data.progress >= traktWatchedPercent) return { skipped: 1 };
   const [item] = await getDb().select().from(media).where(eq(media.id, data.mediaId));
   if (!item || (item.kind !== 'movie' && item.kind !== 'episode')) return;
   const ids = await exportIdentity(item.id, item.kind);
@@ -619,6 +647,12 @@ export async function executeProgressExport(
     if (pending) return {applied:0,review:1};
   }
   if (data.progress === 0) await adapter.clearProgress(item.kind as 'movie' | 'episode', ids);
-  else await adapter.scrobble('pause', item.kind as 'movie' | 'episode', ids, data.progress);
+  else {
+    try { await adapter.scrobble('pause', item.kind as 'movie' | 'episode', ids, data.progress); }
+    catch (error) {
+      if (pauseRefused(error)) return { skipped: 1 };
+      throw error;
+    }
+  }
   await acknowledgeProviderValue(userId, connectionId, item.id, 'progress', desired, connection.accountGeneration);
 }

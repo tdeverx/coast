@@ -19,7 +19,7 @@ import { updateReading } from '../src/lib/core/reading/service.server';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
 const owner = crypto.randomUUID(), friend = crypto.randomUUID(), tag = crypto.randomUUID();
-const actor: SessionUser = { id: owner, username: `audit-${tag}`, role: 'admin', email: null, settings: {} };
+const actor: SessionUser = { id: owner, username: `audit-${tag}`, role: 'admin', email: null, settings: {}, owner: true };
 
 beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;

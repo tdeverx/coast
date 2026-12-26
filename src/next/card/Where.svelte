@@ -1,0 +1,34 @@
+<!-- How one kind of card looks: its shape, the name under it, and which badge goes where, one line for each corner. -->
+<script lang="ts">
+  import { Cell, Cells, Picker, Stack, Switch, corners, type Corner } from 'coastal';
+  import { badges, kinds, signs, standard, type Kind } from './badges';
+  import { places, shapes, type Shape } from './places.svelte';
+  let { kind, onkind }: {
+    kind: Kind;
+    /** Goes on with another kind. */
+    onkind?: (kind: Kind) => void;
+  } = $props();
+  const names: Record<Corner, string> = { 'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' };
+  const called: Record<Shape, string> = { poster: 'Poster', wide: 'Wide', square: 'Square', circle: 'Circle' };
+  const now = $derived(places.now[kind]), look = $derived(places.looks(kind));
+  /** Where it is by now, for one that would leave another corner. */
+  const elsewhere = (id: string, corner: Corner) => { const at = corners.find((one) => one !== corner && now[one]?.includes(id)); return at && names[at]; };
+</script>
+
+<Stack>
+  {#if onkind}<Cells title="Card">
+    <Picker icon={signs[kind]} label="Kind" value={kind} options={kinds.map(({ id, label }) => ({ value: id, label, icon: signs[id] }))} onchange={(id) => onkind(id as Kind)} />
+  </Cells>{/if}
+  <Cells title="Look">
+    <Picker icon="crop" label="Shape" value={places.shape(kind)} options={shapes[kind].map((value) => ({ value, label: called[value] }))} onchange={(shape) => places.look(kind, { shape: shape === shapes[kind][0] ? undefined : (shape as Shape) })} onreset={look.shape ? () => places.look(kind, { shape: undefined }) : undefined} />
+    <Cell icon="subtitles" label="Name under it" onreset={look.caption === undefined ? undefined : () => places.look(kind, { caption: undefined })}><Switch bind:on={() => places.caption(kind), (caption) => places.look(kind, { caption })} /></Cell>
+  </Cells>
+  <Cells title="Badges" message={places.failed ? 'This could not be kept. Try again.' : 'A corner shows the first of its badges that has something to say.'}>
+    {#each corners as corner (corner)}
+      <Picker label={names[corner]} empty="Nothing" options={badges.filter(({ on }) => on.includes(kind)).map(({ id, label, icon }) => ({ value: id, label, icon, line: elsewhere(id, corner) }))}
+        bind:value={() => [...(now[corner] ?? [])], (ids) => places.set(kind, corner, ids as string[])}
+        onreset={(now[corner] ?? []).join() === (standard[kind][corner] ?? []).join() ? undefined : () => places.set(kind, corner, [...(standard[kind][corner] ?? [])])} />
+    {/each}
+  </Cells>
+  <Cells label="All of it"><Cell icon="retry" label="Back to the default" disabled={!places.changed(kind)} onclick={() => places.back(kind)} /></Cells>
+</Stack>

@@ -29,6 +29,8 @@ export type SocialSettings = {
   sections?: Partial<Record<SocialSection,Audience>>;
   categories?: Partial<Record<typeof socialCategories[number],Audience>>;
   notifications?: Partial<Record<'friend-request'|'friend-accepted'|'recommendation'|'reaction'|'synced-invite',boolean>>;
+  /** Keep my party messages and reactions. On unless it is false. */
+  keepPartyMessages?: boolean;
 };
 export const socialNotificationSettingsSchema = v.object({
   'friend-request': v.optional(v.boolean()), 'friend-accepted': v.optional(v.boolean()),
@@ -45,6 +47,7 @@ export const socialSettingsSchema = v.object({
   }),{}),
   categories:v.optional(v.object({screen:v.optional(v.picklist(audiences)),music:v.optional(v.picklist(audiences)),game:v.optional(v.picklist(audiences)),book:v.optional(v.picklist(audiences)),comic:v.optional(v.picklist(audiences))}),{}),
   notifications:v.optional(socialNotificationSettingsSchema),
+  keepPartyMessages:v.optional(v.boolean()),
 });
 export const emojis = ['❤️','😂','😮','😢','🔥'] as const;
 export const reactionLabels:Record<typeof emojis[number],string>={'❤️':'Love','😂':'Laugh','😮':'Surprised','😢':'Sad','🔥':'Fire'};
@@ -78,6 +81,8 @@ export function activityDateLabel(date:string,now:number,locale?:string) {
 export type FriendEntry = {
  id:string;state:'pending'|'accepted';requestedBy:string;userId:string;username:string;
  avatar:string|null;canCompare:boolean;activityStatus:import('./status').ActivityStatus;
+ /** They can be joined without an invite. */
+ open?:boolean;
  lastActiveAt?:string|null;
  activity?:{title:string;href:string;label:string;artwork?:string;progress?:number|null};
  backgroundWorkId?:string|null;backgroundArtwork?:string;

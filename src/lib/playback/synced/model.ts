@@ -4,6 +4,8 @@ export type PartySettings = {
   invitations: 'host' | 'everyone'; acceptInvites: boolean;
   readyCheck: boolean; hostDisconnect: 'wait' | 'continue' | 'transfer';
   queue: 'host' | 'everyone';
+  /** The host can turn chat off; a party that never chose has it on. */
+  chat?: boolean;
 };
 export const defaultPartySettings: PartySettings = {playback:'host',controllers:[],invitations:'host',acceptInvites:true,readyCheck:false,hostDisconnect:'wait',queue:'host'};
 export function canControl(room: Pick<RoomState,'hostId'|'settings'|'participants'>, userId:string) {
@@ -22,3 +24,43 @@ export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|
 export function compatibleSource(room:{mediaId:string;mediaType:string;edition:string;durationSeconds:number},playback:{mediaId:string;mediaType:string;edition:string|null;durationSeconds:number|null}) {
   return room.mediaId===playback.mediaId && room.mediaType===playback.mediaType && room.edition===(playback.edition||'') && room.durationSeconds>0 && !!playback.durationSeconds && Math.abs(room.durationSeconds-playback.durationSeconds)<=2;
 }
+
+/** What the open line of a party sends. `docs/synced-experiences.md` describes each event. */
+export type PartyTimeline = Pick<RoomState, 'revision' | 'hostId' | 'mediaId' | 'positionSeconds' | 'paused' | 'bufferingPaused' | 'updatedAt' | 'serverTime'> & {
+  /** Only in a reading party, whose timeline is a place in the book. */
+  reading?: ReadingLocation | null;
+  /** Somebody chose this position: go there, however small the jump. */
+  seek: boolean;
+  /** The first timeline of a new or restored line. */
+  start: boolean;
+};
+export type PartyItem = {
+  revision: number;
+  item: Pick<RoomState, 'mediaType' | 'mediaId' | 'edition' | 'durationSeconds'> & { readingFormat: ReadingFormat | null };
+};
+export type PartyMessage = {
+  /** Names the message everywhere, also one that is not stored. */
+  id: string;
+  /** Rises within a party, with gaps. Null when the sender keeps their messages out of storage. */
+  number: number | null;
+  kind: 'message' | 'reaction';
+  /** Null once the sender's account is removed. */
+  userId: string | null;
+  username: string | null;
+  /** The text, or the emoji of a reaction. */
+  body: string;
+  /** The id of the message this reacts to. */
+  target: string | null;
+  mediaId: string | null;
+  /** The second in the film when it was sent; null when nothing with seconds was on. */
+  second: number | null;
+  createdAt: string;
+};
+export type PartyMessages = {
+  messages: PartyMessage[];
+  /** Ask again after this number. It counts hidden messages too, so nothing is asked for twice. */
+  last: number;
+  /** The cap was reached and newer messages remain. */
+  more: boolean;
+};
+export type PartyLineClosed = 'ended' | 'left' | 'kicked' | 'access';

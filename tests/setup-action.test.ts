@@ -1,5 +1,5 @@
 import { expect, spyOn, test } from 'bun:test';
-import { actions } from '../src/routes/setup/+page.server';
+import { actions } from '../src/routes/(classic)/setup/+page.server';
 import { checkLoginRate } from '../src/lib/server/auth';
 
 const valid = {

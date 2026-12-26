@@ -4,7 +4,7 @@ The optional [Coast Plugin](https://github.com/tdeverx/coast-plugin) 0.3 targets
 
 ## Connection and task controls
 
-Coast discovers `GET /Coast/Changes` using an existing connected account that is an administrator in both Coast and Jellyfin. **Settings → Jobs → Plugin updates** selects the server administrator account and an interval (one minute by default), using the existing schedule menu. The source is shared with Server streams. There is no callback endpoint, new public URL, shared secret, or token in a URL. Jellyfin enforces its elevated authorization policy on the endpoint. Turning off the plugin’s Live updates option, Coast’s Plugin updates schedule, or developer mode preserves the appropriate native fallback/manual behavior.
+Coast discovers `GET /Coast/Changes` using an existing connected account that is an administrator in both Coast and Jellyfin. **Settings → Jobs → Plugin updates** selects the server administrator account under **Choose source account**. It runs every minute by default. The source is shared with Server streams. There is no callback endpoint, new public URL, shared secret, or token in a URL. Jellyfin enforces its elevated authorization policy on the endpoint. Turning off the plugin’s Live updates option, Coast’s Plugin updates schedule, or developer mode preserves the appropriate native fallback/manual behavior.
 
 `jellyfin.updates` has one current-generation queue identity per server. It uses the live priority lane and can run between a long import’s requests without holding the import traversal lock. Each page acknowledges its cursor only in the transaction that stores its follow-up jobs. The provider HTTP request queue still serializes service calls by priority; this does not bypass cooldowns or permissions.
 

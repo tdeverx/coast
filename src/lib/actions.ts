@@ -6,8 +6,13 @@ export const actionLabels = {watch:'Watch',listen:'Listen',play:'Play',read:'Rea
 export const actionIcons = {watch:'film',listen:'volume',play:'gamepad',read:'library'} as const;
 export const actionCategories = {watch:'screen',listen:'music',play:'game',read:'reading'} as const;
 export const actionRoutes = ['/for-you','/library','/discover','/search'];
+/** Route ids name the classic shell's group; pages are still known by their address. */
+export function classicRoute(id?: string | null) {
+  return id?.startsWith('/(classic)') ? id.slice('/(classic)'.length) || '/' : id;
+}
 /** The header and page shell follow the same router-owned pending destination. */
 export function mainPageDestination(from?: string | null, to?: string | null) {
+  from = classicRoute(from); to = classicRoute(to);
   return from && to && from !== to && actionRoutes.includes(from) && actionRoutes.includes(to) ? to : undefined;
 }
 export function actionOptions(config:MediumFeatures) {

@@ -1,0 +1,77 @@
+// A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
+import type { Face, Featured } from 'coastal';
+import { picturesOf } from './pictures';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { Thing } from './card/menu/catalogue-offers';
+import { thingOf } from './card/menu/catalogue-shape';
+import type { MediaView } from '#lib/ui/types.js';
+import type { WorkSocial } from '#lib/ui/social-enrichment.js';
+import { long, type Facts, type Made } from './card/badges';
+
+export type Shown = {
+  id: string; name: string; tall: string; wide: string;
+  /** Every picture to try for each shape, best first, see `picturesOf`. `tall` and `wide` are the first of them. */
+  talls: string[]; wides: string[];
+  /** Which episode, or who made it. */
+  line?: string;
+  kind: Made; href: string; facts: Facts;
+  /** Not in the library, so there is nothing to play. */
+  away: boolean;
+  /** As the server gave it, for its menu. Only what Coast knows whole has one. */
+  item?: MediaView;
+  /** A game, a book, a comic or music, for the menu those have. */
+  thing?: Thing;
+};
+
+const made: Record<string, Made> = { movie: 'film', show: 'series', season: 'season', episode: 'episode', collection: 'collection', album: 'album', track: 'track', artist: 'artist', book: 'book', comic: 'comic', game: 'game' };
+export const madeOf = (kind: string): Made => made[kind] ?? 'film';
+const whole = (item: ShelfItem): item is MediaView => !('href' in item);
+const requests: Record<string, Facts['request']> = { Pending: 'asked', Accepted: 'coming', 'In progress': 'coming', Processing: 'coming', Available: 'ready', Declined: 'declined' };
+
+/** What is different for you, or now. Friends and the taste match come later, for all cards in sight at once. */
+export function factsOf(item: ShelfItem, now = new Date()): Facts {
+  if (!whole(item)) return { request: requests[item.captionStatus?.label ?? ''] };
+  const left = item.progress > 0 && item.duration > item.progress && !item.watched ? Math.max(1, Math.round((item.duration - item.progress) / 60)) : undefined;
+  const behind = item.kind === 'show' && item.completedEpisodes && item.totalEpisodes ? Math.max(0, item.totalEpisodes - item.completedEpisodes) : undefined;
+  const out = item.releaseDate ?? item.firstAiredAt, comes = out ? new Date(out) : undefined;
+  return {
+    rating: item.rating ?? undefined, left, behind,
+    request: requests[item.captionStatus?.label ?? ''],
+    comes: comes && comes > now ? comes : undefined,
+    watched: item.watched, saved: item.watchlist,
+  };
+}
+
+/**
+ * A collection by the name people call it: the word at the end that only says what it is goes, here and nowhere in what is
+ * kept, so the search still finds it by all of it. Only that one word, at the end, and never when nothing would be left.
+ */
+export const nameOf = (item: { kind: string; title: string }): string => {
+  if (item.kind !== 'collection') return item.title;
+  return item.title.replace(/\s*(?:[-–—:]\s*)?(?:\(collection\)|\[collection\]|collection)\s*$/i, '').trim() || item.title;
+};
+
+/** `episode`: it stands for one episode, so the series names it and the episode is the line under it. */
+export function shownOf(item: ShelfItem, episode = false): Shown {
+  const view = whole(item) ? item : undefined;
+  const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
+  const talls = picturesOf(item, false), wides = picturesOf(item, true);
+  const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
+  return {
+    id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
+    tall: talls[0] ?? '', wide: wides[0] ?? '', talls, wides,
+    line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
+    kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
+    facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),
+  };
+}
+
+const kinds: Record<string, string> = { movie: 'Film', show: 'Series', collection: 'Collection' };
+/** What the hero shows of it. Only what there is. */
+export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
+  id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, true), story: item.overview ?? undefined,
+  facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
+  ...more,
+});
+
+export const facesOf = (social: WorkSocial | undefined): Face[] | undefined => social?.friends.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined }));

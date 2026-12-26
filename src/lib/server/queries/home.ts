@@ -8,7 +8,7 @@ import { continueHeroId } from './progress';
 import { mediaViewsForIds, nextPlayable, permittedAvailability } from './media';
 
 /** Keep the initial route limited to its hero; every shelf loads through its own source. */
-export async function homeData(userId: string, viewerConfig?: FeatureConfig) {
+export async function homeData(userId: string, viewerConfig?: FeatureConfig, random = 0) {
   const config = viewerConfig ?? await getFeatureConfig(userId);
   if(!config.features.screen)return {heroes:[],heroNext:null};
   if(config.featuredHeroIds.length){
@@ -19,6 +19,10 @@ export async function homeData(userId: string, viewerConfig?: FeatureConfig) {
       return item&&['movie','show','season','episode'].includes(item.kind)?[item]:[];
     });
     if(heroes.length)return {heroes,heroNext:await nextPlayable(userId,heroes[0])};
+  }
+  if (random) {
+    const heroes = await mediaViewsForIds(userId, await randomHeroIds(userId, random));
+    return { heroes: heroes.filter(isHeroTitle), heroNext: null };
   }
   const heroId = await continueHeroId(userId)
     ?? await trackedHeroId(userId, true)
@@ -49,6 +53,21 @@ async function trackedHeroId(userId: string, saved: boolean) {
     order by ${saved ? sql`t.updated_at` : sql`coalesce(t.last_watched_at,t.updated_at)`} desc,t.media_id limit 1
   `);
   return row?.id;
+}
+
+/** For the new interface while nothing is featured: a few films and series this person may see, others each time. */
+async function randomHeroIds(userId: string, count: number) {
+  const root = sql<string>`coalesce(${s.episodes.showId}, ${s.availability.mediaId})`;
+  const roots = getDb().select({ id: root }).from(s.availability)
+    .innerJoin(s.providerConnections, eq(s.availability.connectionId, s.providerConnections.id))
+    .innerJoin(s.providerInstances, eq(s.providerConnections.instanceId, s.providerInstances.id))
+    .leftJoin(s.episodes, eq(s.episodes.mediaId, s.availability.mediaId))
+    .where(permittedAvailability(userId)).groupBy(root);
+  const rows = await getDb().execute<{ id: string }>(sql`
+    select m.id from media m where m.id in (${roots}) and m.kind in ('movie','show') and m.backdrop_path is not null
+    order by random() limit ${count}
+  `);
+  return rows.map(row => row.id);
 }
 
 async function libraryHeroId(userId: string) {

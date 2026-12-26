@@ -34,6 +34,7 @@ jobs:
       - run: bun run code:inventory
       - run: bun run code:style
       - run: bun run ui:inventory:check
+      - run: bun run kit:check
       - run: bun run check
       - run: bun run test
       - run: bun run build

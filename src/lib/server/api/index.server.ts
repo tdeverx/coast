@@ -1,5 +1,5 @@
 import {accountDetails,changeMemberAccess,manageAccount,reviewProvisioning} from '#lib/server/auth/account-management.server.js';
-import {createInvite,inviteJellyfinAuthority,inviteClaims,inviteOverview,issueMemberInvite,listInvitePresets,listInvites,memberInviteGrant,memberInviteOverview,previewJellyfinDefaults,regenerateInvite,requestMemberInvite,revokeInvite,saveInvitePreset} from '#lib/server/auth/invites.server.js';
+import {createInvite,inviteJellyfinAuthority,inviteClaims,inviteDetails,inviteOverview,inviteServers,issueMemberInvite,listInvitePresets,listInvites,memberInviteGrant,memberInviteOverview,previewJellyfinDefaults,regenerateInvite,requestMemberInvite,revokeInvite,saveInvitePreset} from '#lib/server/auth/invites.server.js';
 import {progressExperimentData} from '#lib/server/queries/progress-experiment.js';
 import {progressExperimentParameters} from '#lib/progress-experiment.js';
 import {recentLibraryData} from '#lib/server/queries/recent-library.js';
@@ -19,6 +19,8 @@ import { recommendationRows } from '#lib/recommendations/query.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
 import * as synced from '#lib/playback/synced/service.server.js';
+import * as party from '#lib/playback/synced/messages.server.js';
+import { joinOpen } from '#lib/playback/synced/open.server.js';
 
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
@@ -86,6 +88,7 @@ import { handleConflicts } from './conflicts.server';
 import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
+import { handleHomeProfiles } from './home-profiles.server';
 
 export const handler: RequestHandler = async (event) => {
   const { request, url, locals } = event;
@@ -139,15 +142,18 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===3&&path[2]==='libraries'&&method==='GET'){const context=await inviteJellyfinAuthority(user,url.searchParams.get('connectionId')??'');return Response.json(await context.adapter.virtualFolders());}
       if (method==='GET' && path[2]==='overview') return Response.json(await inviteOverview(user));
       if (method==='GET' && path[2]==='presets') return Response.json(await listInvitePresets(user));
+      if (method==='GET' && path[2]==='servers') return Response.json(await inviteServers(user));
       if (method==='POST' && path[2]==='presets') return Response.json(await saveInvitePreset(user,await readBody(request)));
       if (method==='GET' && path[2]==='preset-preview') return Response.json(await previewJellyfinDefaults(user,url.searchParams.get('connectionId')??'',url.searchParams.get('sourceId')??''));
       if (method==='POST' && path[2]==='grant' && path[3]) return Response.json(await memberInviteGrant(user,path[3],await readBody(request)));
       if (method==='GET' && path[3]==='claims') return Response.json(await inviteClaims(user,path[2],url.searchParams.get('before')));
       if (method==='POST' && path[3]==='regenerate') return Response.json(await regenerateInvite(user,path[2]));
       if (method==='GET' && path.length===2) return Response.json(await listInvites(user,url.searchParams));
+      if (method==='GET' && path.length===3) return Response.json(await inviteDetails(user,path[2]));
       if (method==='POST' && path.length===2) return Response.json(await createInvite(user,await readBody(request)));
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }
+    if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home,url.searchParams.get('owner')));
     if(path[0]==='member-invites') {
       await requireFeature(uid,'social');
       if(method==='GET'&&path.length===1)return Response.json(await memberInviteOverview(user,url.searchParams));
@@ -177,12 +183,17 @@ export const handler: RequestHandler = async (event) => {
         return Response.json(rooms.map(room=>{const friend=hosts.find(host=>host.userId===room.hostId),card=cards.find(card=>('workId' in card?card.workId??card.id:card.id)===room.mediaId);return {...room,backgroundArtwork:room.mediaId&&card?playbackBackground(card):undefined,playingItem:card?{...card,captionSubtitle:details.get(card.id)?.detail}:null,nowPlaying:room.mediaId?card?.title??'Unknown title':null,friend:friend??null};}));
       }
       if(path.length===1&&method==='POST')return Response.json(await synced.createRoom(uid,await readBody(request)));
+      if(path.length===2&&path[1]==='open'&&method==='POST')return Response.json(await joinOpen(uid,await readBody(request)));
       const id=uuid(path[1]);
       if(path.length===2&&method==='GET')return Response.json(await synced.roomState(uid,id));
+      if(path.length===3&&path[2]==='events'&&method==='GET')return await party.partyEvents(uid,id,request);
+      if(path.length===3&&path[2]==='messages'&&method==='GET')return Response.json(await party.readMessages(uid,id,url.searchParams.get('after')));
       if(path[2]==='media'&&method==='GET'){const room=await synced.roomState(uid,id);const cards=room.mediaId?await workCards(uid,uid,[room.mediaId]):[],card=cards[0];const details=await playbackDetails(cards);return Response.json(card?{...card,captionSubtitle:details.get(card.id)?.detail}:null);}
       if(method==='POST') {
         const body=await readBody(request);
-        if(path[2]==='heartbeat')return Response.json(await synced.roomState(uid,id,body));
+        if(path[2]==='heartbeat')return Response.json(await party.heartbeat(uid,id,body));
+        if(path[2]==='messages'&&path.length===3)return Response.json(await party.sendMessage(uid,id,body));
+        if(path[2]==='messages'&&path.length===5&&path[4]==='hide')return Response.json(await party.hideMessage(uid,id,path[3]));
         if(path[2]==='join')return Response.json(await synced.joinRoom(uid,id,body));
         if(path[2]==='invite')return Response.json(await synced.inviteParticipant(uid,id,body));
         if(path[2]==='command')return Response.json(await synced.commandRoom(uid,id,body));
@@ -255,9 +266,9 @@ export const handler: RequestHandler = async (event) => {
       });
     }
     if (path[0] === 'missing' && method === 'GET') return Response.json(await missingDemand(uid,url));
-    if (path[0] === 'admin' && path[1] === 'demand' && method === 'GET') { requireAdmin(user); return Response.json(await adminDemand(url, request.signal)); }
+    if (path[0] === 'admin' && path[1] === 'demand' && method === 'GET') { requireAdmin(user, 'requests', 'view'); return Response.json(await adminDemand(url, request.signal)); }
     if(path[0]==='providers'&&path[2]==='source-preview'&&method==='GET')return Response.json(await previewSourceChange(uid,uuid(path[1]),'connection'));
-    if(path[0]==='providers'&&path[2]==='instance-source-preview'&&method==='GET'){requireAdmin(user);return Response.json(await previewSourceChange(uid,uuid(path[1]),'instance'));}
+    if(path[0]==='providers'&&path[2]==='instance-source-preview'&&method==='GET'){requireAdmin(user, 'services', 'view');return Response.json(await previewSourceChange(uid,uuid(path[1]),'instance'));}
     if (path[0] === 'heroes' && path.length === 1 && method === 'GET') {
       const ids = v.parse(
         v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60)),
@@ -279,6 +290,9 @@ export const handler: RequestHandler = async (event) => {
         ),
       });
     }
+    // The search of the new interface: what the classic search page finds, as one list.
+    if (path[0] === 'search' && path.length === 1 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/search-content.js')).searchContent(uid, url, request.signal));
     if (path[0] === 'library' && path.length === 1 && method === 'GET')
       return Response.json(await libraryContent(uid, url,request.signal));
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')

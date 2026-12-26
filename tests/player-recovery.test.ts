@@ -4,7 +4,7 @@ import {bufferedAhead,streamHasStopped} from '../src/lib/playback/failures';
 import {PlaybackSavePending} from '../src/lib/playback/stop';
 import {actualPlayedDelta,acceptedPlayedTime,listenReached} from '../src/lib/playback/listening';
 // Exercise the player's actual event handlers with a controlled media clock, not real-time sleeps.
-const source=await Bun.file(new URL('../src/lib/ui/components/PersistentPlayer.svelte',import.meta.url)).text();
+const source=await Bun.file(new URL('../src/lib/playback/engine.svelte.ts',import.meta.url)).text();
 const handlers=source.slice(source.indexOf('  let streamFailure:'),source.indexOf('  function nativeFailure()'));
 const code=new Bun.Transpiler({loader:'ts'}).transformSync(handlers);
 function monitor(){

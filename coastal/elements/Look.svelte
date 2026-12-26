@@ -1,0 +1,81 @@
+<!--
+  How a picture answers and says that it is picked, whatever its shape. Pointed at, a sheet of glass eases in over it while the others beside it step back. Held down, the glass gets stronger. Picked, it frosts over and holds a tick.
+  A `Card` stands its picture in one. So does anything smaller, so a face in a list and a poster on a page are one family.
+-->
+<script lang="ts">
+  import { untrack, type Snippet } from 'svelte';
+  import { useMotion } from '../materials/linked.svelte';
+  import Plane from '../materials/Plane.svelte';
+  import Shade from '../materials/Shade.svelte';
+  import Icon from './Icon.svelte';
+  import Surface from './Surface.svelte';
+  import Text from './Text.svelte';
+  let { shape = 'poster', small = false, near = false, held = false, picked, aside = false, inside = false, name, line, under, children }: {
+    shape?: 'poster' | 'wide' | 'square' | 'circle';
+    /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
+    small?: boolean;
+    /** Pointed at, or reached by keyboard. */
+    near?: boolean;
+    held?: boolean;
+    /** Whether it is one of those picked. Leave it out while nothing is being picked. */
+    picked?: boolean;
+    /** Another one beside it is pointed at, so this one steps back. */
+    aside?: boolean;
+    /** Its name stands in the foot of the picture, over any glass. The line under it comes up when it is pointed at. */
+    inside?: boolean;
+    name?: string;
+    line?: string;
+    /** What lies on the picture under the glass, like the blur and the dark that words stand on. It comes over the shade of stepping back, so a blur in it reads that shade and does not get it a second time. */
+    under?: Snippet;
+    /** The picture: a `Media`. */
+    children: Snippet;
+  } = $props();
+  const { share, focus } = useMotion();
+  /** The glass is made while there is nothing to see of it yet, and then it comes. */
+  const wants = $derived(!small && (near || !!picked));
+  let made = $state(false), here = $state(false), much = $state(0), frosts = $state(0), gives = $state(0);
+  /** Seen at nothing once, so there is something to come from. Set at the same time as it is made, all of it would be there at once. */
+  let ready = false;
+  $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
+  const still = () => untrack(() => { ready = here = wants; made = wants; });
+  const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
+</script>
+
+<span class="look" class:small class:round data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
+  <span class="face">
+    {@render children()}
+    <span class="over dim" data-corner={corner}></span>
+    {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
+    {#if under}<span class="over" data-corner={corner}>{@render under()}</span>{/if}
+  </span>
+  {#if made}
+    <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
+  {/if}
+  {#if inside && !small}
+    <Plane><span class="foot"><Text lines={1}>{name}</Text>{#if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+  {/if}
+  {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
+</span>
+
+<style>
+  .look { --near: 0; --held: 0; --aside: 0; --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
+  .look { --tall: var(--side); }
+  .small { --side: var(--outer-height, var(--size-control)); }
+  .face { position: relative; display: block; }
+  .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+  .round .over { border-radius: var(--radius-round); }
+  .dim { background: color-mix(in srgb, var(--canvas) calc(var(--dark) * 100% / 100), transparent); --dark: calc(max(var(--aside) * 60, var(--held) * 12, 0)); } /* by hand: the shade. Held down, the glass over it answers, so only a touch of it */
+  .small .dim { --dark: calc(max(var(--aside) * 60, var(--held) * 30, 0)); } /* by hand: the shade, and half of it */
+
+  .sheet { overflow: visible; }
+  .sheet .high { display: block; height: calc(var(--tall) - 2 * var(--space-gap)); }
+  .sheet :global(.coastal-surface) { pointer-events: none; }
+
+  .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); pointer-events: none; }
+  .round .foot { inset-inline: calc(100% / 5); text-align: center; } /* by hand: where a circle is still wide enough for words */
+  /* It comes up out of nothing: what is not there yet runs out softly, and is not cut off. by hand: the soft stretch is as long as the line is high */
+  .more { display: block; height: calc(var(--near) * var(--space-gap)); }
+  .more > :global(*) { mask-image: linear-gradient(var(--canvas) calc((2 * var(--near) - 1) * var(--space-gap)), transparent calc(2 * var(--near) * var(--space-gap))); }
+
+  .tick { display: grid; place-items: center; opacity: 0; visibility: hidden; }
+</style>

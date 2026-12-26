@@ -1,0 +1,325 @@
+// What the search knows and does. No looks in here, only what kind of cell something is.
+import { getContext, setContext, tick } from 'svelte';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
+import { api, change } from '#lib/ui/client.js';
+import { setRelationship } from '#lib/ui/relationships.js';
+import type { RequestDestination } from '#lib/media/requests.js';
+import type { FriendEntry } from '#lib/social/model.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { places } from '../places';
+import type { Value } from '../settings/kinds';
+import { all, server, yours, type Found } from '../settings/list';
+import type { Sets } from '../settings/sets';
+import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+
+/** What `search` on Coast's server answers. */
+type Answer = { items: ShelfItem[] };
+/** What became of asking for a title. With its `id` it can be taken back. */
+type Ask = { state: 'busy' | 'asked' | 'closed' | 'failed'; id?: string };
+const asks = { none: ['Request', 'plus'], busy: ['Asking', 'clock'], asked: ['Requested', 'check'], closed: ['Can’t be requested', 'close'], failed: ['Didn’t go through, try again', 'retry'] } as const;
+
+/** Which of its options it is set to. */
+const at = ({ value, options }: Control & { type: 'choice' }) => options.findIndex((option) => option.value === value);
+const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason); }, { once: true }); });
+const fine = () => matchMedia('(pointer: fine)').matches;
+
+export class Bar {
+  open = $state(false);
+  query = $state('');
+  cursor = $state(0);
+  /** What was picked on the way. */
+  path = $state.raw<Item[]>([]);
+  /** The answer to what was just done, for a moment, in the bar itself. */
+  said = $state('');
+  /** Whether the way to the pages is open. */
+  paged = $state(false);
+  input = $state<HTMLInputElement>();
+  /** The bar at rest, to hand the keys back to. */
+  button = $state<HTMLElement>();
+  /** The titles Coast found last, and for what. */
+  #answer = $state.raw<{ text: string; titles: Title[] }>();
+  /** More titles are on their way. */
+  busy = $state(false);
+  /** The search itself did not answer, and how often that was tried again. */
+  failed = $state(false);
+  tries = $state(0);
+  #people = $state.raw<Person[]>([]);
+  /** The settings, the same ones with the same names as in the sidebar, and what leads to where one stands. Handed over by whoever has them. */
+  sets: { yours: Sets & { now: (id: string) => Value }; leads: (path: string[]) => void; reaches: (path: string[]) => boolean; status: () => string; choose: (status: string) => void; statuses: { value: string; label: string }[] } | undefined;
+  /** What someone did here, on top of what the server said. */
+  #later = $state<Record<string, boolean>>({});
+  #asked = $state<Record<string, Ask>>({});
+  /** Where a series can be asked for, once someone wants to. */
+  #ways = $state.raw<Record<string, Way | 'asked' | 'closed' | 'failed'>>({});
+  #quiet: ReturnType<typeof setTimeout> | undefined;
+  #going?: AbortController;
+
+  readonly step = $derived(this.path.at(-1));
+  readonly list = $derived.by((): Item[] => {
+    const text = this.query.trim(), next = this.step?.next?.() ?? [];
+    if (this.step) return text ? next.filter((item) => matches(`${item.name} ${item.also ?? ''}`, text)) : next;
+    return text ? this.search(text) : [];
+  });
+  readonly current = $derived(this.list[Math.min(this.cursor, this.list.length - 1)]);
+  readonly lines = $derived(linesOf(this.list));
+  /** How many are still on their way. */
+  readonly loading = $derived(this.step ? (this.step.enter && !this.list.length && !this.query.trim() ? 3 : 0) : this.busy && this.query.trim() ? 3 : 0);
+
+  show = async () => {
+    if (this.open) return this.input?.focus();
+    this.open = true; this.said = ''; this.path = []; this.query = ''; this.cursor = 0;
+    void this.#friends();
+    await tick();
+    // On a touch screen the keyboard would cover what just opened. There it waits for a tap on the field.
+    if (fine()) this.input?.focus({ preventScroll: true });
+  };
+  hide = () => { this.open = false; this.path = []; this.type(''); this.tries = 0; this.input?.blur(); };
+  /** Closed with a key, so the keys go back to the bar. */
+  leave = async () => { this.hide(); await tick(); this.button?.focus({ preventScroll: true }); };
+  /** One step out: what was typed, then what was picked, then the bar. */
+  out() { if (this.query) this.type(''); else if (!this.back()) void this.leave(); }
+  type = (text: string) => { this.query = text; this.cursor = 0; if (!this.step) this.#find(text.trim().slice(0, 200)); };
+  isHere = (item: Item) => item.kind === 'page' && (page.url.pathname === item.to || page.url.pathname.startsWith(`${item.to}/`));
+
+  say(text: string) {
+    this.said = text;
+    clearTimeout(this.#quiet);
+    this.#quiet = setTimeout(() => (this.said = ''), 2400);
+  }
+
+  /** Where you came from, the last one at the end. */
+  trail = $state.raw<Step[]>([]);
+  readonly before = $derived(this.trail.at(-1)?.name);
+  #from?: Step;
+  /** Just before another page comes: what this one is called and how far down it is. */
+  leaving = () => {
+    const { pathname, search } = page.url;
+    this.#from = { href: pathname + search, name: places.find(({ href }) => href === pathname)?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY };
+  };
+  arrived = () => {
+    const from = this.#from, to = page.url.pathname;
+    this.#from = undefined;
+    if (!from || from.href.split('?')[0] === to) return;
+    this.trail = trailed(this.trail, from, to, places.map(({ href }) => href));
+    if (this.open) this.hide();
+  };
+  go(href: string) { return goto(href); }
+  /** One page back, as far down as you were. */
+  return = async () => {
+    const last = this.trail.at(-1);
+    if (!last) return;
+    await this.go(last.href);
+    await tick();
+    window.scrollTo({ top: last.top });
+  };
+
+  /** Further in, to what can be done with it. */
+  into = (item: Item | undefined) => {
+    if (!item?.next) return false;
+    this.path = [...this.path, item]; this.query = ''; this.cursor = 0;
+    item.enter?.();
+    if (fine()) this.input?.focus({ preventScroll: true });
+    return true;
+  };
+  back = () => {
+    if (!this.path.length) return false;
+    const from = this.step!.id;
+    this.path = this.path.slice(0, -1); this.query = '';
+    this.cursor = Math.max(0, this.list.findIndex((item) => item.id === from));
+    return true;
+  };
+  /** Enter, or a press. */
+  pick = (item: Item | undefined) => {
+    if (!item) return;
+    const { control } = item;
+    if (control?.type === 'switch') return control.set(!control.on);
+    if (control?.type === 'choice') return control.set(control.options[(at(control) + 1) % control.options.length]!.value);
+    if (control) return;
+    if (item.href) return document.getElementById(`bar-${item.id}`)?.click();
+    if (item.to) { this.hide(); return void this.go(item.to); }
+    if (this.into(item) || !item.run) return;
+    item.run();
+    if (!item.stay) this.hide();
+  };
+  /** Left and right belong to what is set in place. Says whether it did anything. */
+  turn(control: Control | undefined, by: number) {
+    if (control?.type === 'slider') control.set(Math.max(0, Math.min(100, control.value + by * 10)));
+    else if (control?.type === 'choice') control.set(control.options[Math.max(0, Math.min(control.options.length - 1, at(control) + by))]!.value);
+    else if (control?.type === 'switch') control.set(by > 0);
+    else return false;
+    return true;
+  }
+
+  keydown = (event: KeyboardEvent) => {
+    if (event.isComposing) return;
+    // The caret keeps left and right until it stands at the end of what was typed.
+    const free = event.target instanceof HTMLInputElement && event.target.selectionStart === this.query.length && event.target.selectionEnd === this.query.length;
+    const x = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0, y = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    const now = Math.min(this.cursor, this.list.length - 1), row = this.lines.findIndex((line) => line.includes(now)), line = this.lines[row] ?? [], column = line.indexOf(now);
+    if (y && this.lines.length) {
+      event.preventDefault();
+      const to = this.lines[(row + y + this.lines.length) % this.lines.length]!;
+      this.cursor = to[Math.min(to.length - 1, Math.floor((column / line.length) * to.length))]!;
+    } else if (x && free) {
+      if (this.turn(this.current?.control, x)) event.preventDefault();
+      else if (line[column + x] !== undefined) { event.preventDefault(); this.cursor = line[column + x]!; }
+      else if (x > 0 ? this.into(this.current) : !this.query && this.back()) event.preventDefault();
+    } else if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); this.pick(this.current); }
+    else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); this.out(); }
+    else if (event.key === 'Backspace' && !this.query && this.back()) event.preventDefault();
+  };
+  /** From anywhere on the page: a slash, or the usual command key with K. */
+  shortcut = (event: KeyboardEvent) => {
+    const typing = event.target instanceof HTMLElement && !!event.target.closest('input, textarea, [contenteditable]');
+    if (event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) || event.key === '/' && !typing) { event.preventDefault(); if (this.open && !typing) this.input?.focus(); else if (this.open) void this.leave(); else void this.show(); }
+    else if (event.key === 'Escape' && this.open && !typing) this.out();
+    // Open, whatever you type belongs in the field, wherever the last press was.
+    else if (this.open && !typing && event.key.length === 1 && event.key !== ' ' && !event.metaKey && !event.ctrlKey && !event.altKey) this.input?.focus({ preventScroll: true });
+  };
+
+  // Asking Coast's server.
+  /** What came in may stand elsewhere in the list than before. The keys stay on the one they were on. */
+  #take(text: string, items: ShelfItem[]) {
+    const on = this.cursor && !this.step ? this.current?.id : undefined;
+    this.#answer = { text, titles: items.map(titleOf) }; this.failed = false; this.tries = 0;
+    if (on) this.cursor = Math.max(0, this.list.findIndex(({ id }) => id === on));
+  }
+  /** What Coast knows comes first, and once they stop typing also what is known outside. An answer to what was typed before is let go. */
+  #find(text: string, again = false) {
+    if (text && !again && this.#going && !this.#going.signal.aborted && this.#text === text) return;
+    this.#going?.abort(); this.#going = undefined; this.#text = text;
+    if (!again) this.failed = false;
+    this.busy = !!text;
+    if (!text) return;
+    const going = this.#going = new AbortController(), { signal } = going;
+    const ask = async (scope: 'library' | 'all') => this.#take(text, (await api<Answer>(`search?${new URLSearchParams({ q: text, scope })}`, undefined, 'GET', { signal })).items);
+    void (async () => {
+      try { await wait(again ? 0 : 150, signal); await ask('library'); } catch { if (!signal.aborted) this.failed = true; return; }
+      // Without what is outside there is still what Coast knows, and the way to go on looking there.
+      try { await wait(200, signal); await ask('all'); } catch { return; }
+    })().finally(() => { if (this.#going === going) this.busy = false; });
+  }
+  #text = '';
+  again = () => { this.tries++; this.#find(this.query.trim().slice(0, 200), true); };
+  /** Everyone, as they are now. Without them the rest is still found. */
+  async #friends() {
+    if (!page.data.capabilities?.social) return;
+    try {
+      const all: Person[] = [];
+      for (let number = 1; ; number++) {
+        const rows = await api<FriendEntry[]>(`social/friends?${new URLSearchParams({ state: 'accepted', page: `${number}` })}`, undefined, 'GET');
+        all.push(...rows.slice(0, 60).map(personOf));
+        if (rows.length <= 60) break;
+      }
+      this.#people = all;
+    } catch { /* The ones from the last time stay. */ }
+  }
+  stop = () => { this.#going?.abort(); clearTimeout(this.#quiet); };
+  /** A setting as something to find: set right here when that is one press, or else the way to where it stands. */
+  asSetting = (setting: Found): Item[] => {
+    const sets = this.sets, { id, label: name, icon, also, path } = setting;
+    if (!sets?.reaches(path) || (path[0] === 'you' && !sets.yours.of([setting]).length)) return [];
+    const mine = path[0] === 'you' ? sets.yours : undefined, now = mine?.value(setting), set = (value: Value) => mine!.set(setting, value);
+    const control: Control | undefined = !mine || mine.off(setting) || setting.ask ? undefined : setting.kind === 'switch' ? { type: 'switch', on: now as boolean, set }
+      : setting.kind === 'slider' && !setting.max ? { type: 'slider', value: now as number, set }
+      : setting.kind === 'choice' && setting.options.length <= 3 ? { type: 'choice', value: now as string, options: setting.options, set } : undefined;
+    return [{ id: `set-${path[0]}-${id}`, name, icon, also: `${also} ${setting.in}`, note: setting.near && control ? undefined : setting.in, control, kind: 'setting', fit: 'line', stay: !!control, run: control ? undefined : () => sets.leads(path) }];
+  };
+  /** The tabs the settings stand in, your status, and every setting whoever looks gets to. */
+  settings = (): Item[] => {
+    const sets = this.sets;
+    if (!sets) return [];
+    const tabs = [...yours.map((tab) => ({ ...tab, side: 'you' })), ...server.map((tab) => ({ ...tab, side: 'server' }))].filter(({ id, side }) => sets.reaches([side, id]))
+      .map(({ id, label, icon, side }): Item => ({ id: `tab-${side}-${id}`, name: label, note: side === 'you' ? 'Settings' : 'Backstage', icon, also: 'settings', kind: 'setting', fit: 'line', run: () => sets.leads([side, id]) }));
+    const status: Item[] = sets.statuses.length ? [{ id: 'set-status', name: 'Status', icon: 'user', also: sets.statuses.map(({ label }) => label).join(' '), kind: 'setting', fit: 'line', stay: true, control: { type: 'choice', value: sets.status(), options: sets.statuses, set: sets.choose } }] : [];
+    return [...tabs, ...status, ...all.flatMap(this.asSetting)];
+  };
+
+  // What can be done with a title.
+  kept = (title: Title) => this.#later[title.id] ?? title.saved ?? false;
+  async keep(title: Title) {
+    const was = this.kept(title);
+    this.#later[title.id] = !was;
+    try { await setRelationship(title.id, 'watchlist', !was, change); this.say(was ? 'No longer kept' : 'Kept for later'); }
+    catch { this.#later[title.id] = was; this.say('That wasn’t saved'); }
+  }
+  mayAsk = (title: Title) => title.asks && !!page.data.capabilities?.requests;
+  async #way(title: Title) {
+    const { destinations } = await api<{ destinations: RequestDestination[] }>(`requests/options?mediaId=${title.id}`, undefined, 'GET');
+    return wayOf(destinations);
+  }
+  /** Asks for a film, or for one season. Pressed again it takes that back. */
+  async request(title: Title, season?: number) {
+    const key = season === undefined ? title.id : `${title.id} ${season}`, now = this.#asked[key];
+    if (now?.state === 'busy' || now?.state === 'asked' && !now.id) return;
+    this.#asked[key] = { state: 'busy' };
+    try {
+      if (now?.state === 'asked') { await change(`requests/${now.id}`, { action: 'cancel' }); delete this.#asked[key]; return this.say('Request taken back'); }
+      const known = this.#ways[title.id], way = season !== undefined && typeof known === 'object' ? known : await this.#way(title);
+      if (typeof way === 'string') { this.#asked[key] = { state: way }; return this.say(asks[way][0]); }
+      const { id } = await change<{ id: string }>('requests', { mediaId: title.id, instanceId: way.instanceId, is4k: way.is4k, seasons: season === undefined ? [] : [season], watchlist: false });
+      this.#asked[key] = { state: 'asked', id }; this.say('Requested');
+    } catch { this.#asked[key] = now?.state === 'asked' ? now : { state: 'failed' }; this.say('That didn’t go through'); }
+  }
+  #seasons = async (title: Title) => {
+    const { [title.id]: _, ...rest } = this.#ways;
+    this.#ways = rest;
+    let way: Way | 'asked' | 'closed' | 'failed';
+    try { way = await this.#way(title); } catch { way = 'failed'; }
+    this.#ways = { ...this.#ways, [title.id]: way };
+  };
+  #asks = (key: string) => { const [name, icon] = asks[this.#asked[key]?.state ?? 'none']; return { name, icon }; };
+  /** A series is asked for by season, so that is a step further in. */
+  asking = (title: Title): Item => {
+    const base = { id: `ask-${title.id}`, kind: 'action', fit: 'half' } as const;
+    if (title.kind !== 'show') return { ...base, ...this.#asks(title.id), stay: true, run: () => void this.request(title) };
+    return {
+      ...base, name: 'Request', icon: 'plus', enter: () => void this.#seasons(title),
+      next: () => {
+        const way = this.#ways[title.id];
+        if (!way) return [];
+        if (typeof way === 'string') { const [name, icon] = asks[way]; return [{ id: `none-${title.id}`, name, icon, kind: 'action', fit: 'line', stay: true, run: way === 'failed' ? () => void this.#seasons(title) : undefined }]; }
+        return way.seasons.map(({ number, open, says }): Item => {
+          const key = `${title.id} ${number}`, now = this.#asked[key];
+          return { id: `season-${title.id}-${number}`, name: `Season ${number}`, note: now ? asks[now.state][0] : says, icon: now ? asks[now.state][1] : open ? 'plus' : 'check', kind: 'action', fit: 'line', stay: true, run: open || now ? () => void this.request(title, number) : undefined };
+        });
+      },
+    };
+  };
+
+  // What there is to find.
+  look = (title: Title, fit: Item['fit']): Item => ({ id: `look-${title.id}`, name: sourceOf(title.medium).name, icon: 'external', kind: 'outside', fit, href: lookOf(title) });
+  actions = (title: Title): Item[] => {
+    const kept = this.kept(title), keeps = title.saved !== undefined;
+    return [
+      { id: `open-${title.id}`, name: 'Open page', note: noteOf(title), icon: iconOf[title.medium], kind: 'action', fit: 'banner', title, to: title.href },
+      ...(keeps ? [{ id: `later-${title.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => void this.keep(title) } satisfies Item] : []),
+      this.look(title, keeps ? 'half' : 'line'),
+    ];
+  };
+  asTitle = (title: Title): Item => (title.kind === 'collection'
+    ? { id: title.id, name: title.name, note: about(title), icon: 'collection', kind: 'collection', fit: 'row', title, to: title.href }
+    : { id: title.id, name: title.name, note: noteOf(title), icon: iconOf[title.medium], kind: 'title', fit: 'row', title, next: () => this.actions(title) });
+  asOutside = (title: Title): Item => {
+    const base = { id: title.id, name: title.name, note: about(title), icon: 'external', kind: 'outside', fit: 'row', title } as const;
+    if (/^https?:/.test(title.href)) return { ...base, href: title.href };
+    const may = this.mayAsk(title), ask = this.asking(title), into = { id: `open-${title.id}`, name: 'Open page', icon: iconOf[title.medium], kind: 'action', fit: 'half', to: title.href } satisfies Item;
+    const item: Item = { ...base, to: title.href, next: () => (may ? [this.asking(title), into, this.look(title, 'line')] : [into, this.look(title, 'half')]) };
+    return may ? { ...item, aside: { name: ask.name, icon: ask.icon, run: ask.run ?? (() => { this.into(item); this.into(ask); }) } } : item;
+  };
+  pages = (): Item[] => places.map(({ href, name, icon }) => ({ id: `page-${href}`, name, icon, kind: 'page', fit: 'half', to: href }));
+  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
+  search(text: string): Item[] {
+    const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
+    return arrange(text, {
+      known: [...this.pages(), ...this.#people.map(this.asPerson), ...this.settings()],
+      here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
+      onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
+    });
+  }
+}
+
+const key = Symbol('bar');
+export const provideBar = (bar: Bar) => setContext(key, bar);
+export const useBar = () => getContext<Bar>(key);

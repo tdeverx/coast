@@ -125,7 +125,7 @@ export async function releaseViewer(ownerId:string,viewerId:string,{playbackId,v
 }
 
 export async function stopSharedLinkPlayback(actor: SessionUser | null, linkId: string) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   const id = v.parse(v.pipe(v.string(), v.uuid()), linkId);
   const [readingOwner]=await getSql()`select owner_id from playback_shares where id=${id}`;
   if(readingOwner)await (await import('./reading.server')).closeReadingShare(readingOwner.owner_id,id);

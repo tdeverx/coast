@@ -86,6 +86,17 @@ run('undo restore preserves preferences edited after the reset', async () => {
  const [row] = await getSql()`select settings from users where id=${a}`;
  expect(row.settings).toMatchObject({region:'GB',fullWidth:false});
 });
+run('the sidebar keeps its pinned friends, its mini strip and the side of the player pill, and refuses what it cannot hold', async () => {
+ await updateUserSettings(actor, {miniSidebar:false,pinnedFriends:[b],playerPillSide:'left'});
+ const [row] = await getSql()`select settings from users where id=${a}`;
+ expect(row.settings).toMatchObject({miniSidebar:false,pinnedFriends:[b],playerPillSide:'left'});
+ await expect(updateUserSettings(actor, {pinnedFriends:[b,b]})).rejects.toThrow();
+ await expect(updateUserSettings(actor, {pinnedFriends:['not-an-id']})).rejects.toThrow();
+ await expect(updateUserSettings(actor, {playerPillSide:'top' as never})).rejects.toThrow();
+ await updateUserSettings(actor, {pinnedFriends:[]});
+ const [after] = await getSql()`select settings from users where id=${a}`;
+ expect(after.settings).toMatchObject({miniSidebar:false,pinnedFriends:[],playerPillSide:'left'});
+});
 run('partial feature saves retain other choices and appearance reset preserves opt-outs',async()=>{
  await updateUserSettings(actor,{features:{music:false,social:false}});
  await updateUserSettings(actor,{features:{reader:false}});
@@ -108,6 +119,9 @@ run('card layouts require the feature and concurrent saves merge independent car
   await Promise.all([saveCardLayout(actor, { target: 'movie', layout }), saveCardLayout(actor, { target: 'show', layout })]);
   const [saved] = await db`select settings->'cardLayouts' as layouts from users where id=${a}`;
   expect(Object.keys(saved.layouts).sort()).toEqual(['everywhere:movie', 'everywhere:show']);
+  // Badge places sent by an open classic tab are no longer kept.
+  expect('badgeSlots' in saved.layouts['everywhere:movie']).toBe(false);
+  await saveCardLayout(actor, { target: 'show', layout: { settings: {}, metadataLayers: defaultCardLayers(), metadataValues: {} } });
   const reset = await saveCardLayout(actor, { target: 'movie', layout: null });
   expect(Object.keys(reset)).toEqual(['everywhere:show']);
  } finally {

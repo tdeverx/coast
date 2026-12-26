@@ -8,6 +8,9 @@ export const taskControlLimit = 100;
 /** Match the existing persistent-failure notification threshold. */
 export const taskRetryAttentionAttempts = 3;
 
+/** One person's own watching on its way to Trakt. Its failures are theirs to know. */
+export const ownWatchingKinds: readonly string[] = ['trakt.scrobble', 'trakt.export', 'trakt.progress', 'trakt.checkin'];
+
 /** Scheduling scope does not determine whose work a job represents. */
 export function jobIdentityScope(kind: string): 'account' | 'instance' {
   return ['jellyfin.library', 'jellyfin.streams', 'jellyfin.updates', 'tmdb.refresh', 'tmdb.recommendations', 'igdb.recommendations', 'igdb.steam-metadata','igdb.game-credits', 'trakt.air-schedule'].includes(kind)

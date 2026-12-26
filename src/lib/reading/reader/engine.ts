@@ -23,6 +23,8 @@ export type ReaderOptions = {
   dismiss?: () => void;
   progress?: (progress: ReaderProgress) => void;
   sanitizeOddPages?: boolean;
+  /** Someone asked for a page turn inside the book itself, where the page's own keys and presses arrive. */
+  turn?: (direction: 'previous' | 'next') => void;
 };
 export async function createReader(options: ReaderOptions): Promise<ReaderEngine> {
   options.signal.throwIfAborted();

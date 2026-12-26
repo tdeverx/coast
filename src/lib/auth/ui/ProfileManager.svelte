@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { randomId } from '#lib/random-id.js';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import AccountIdentity from '#lib/auth/ui/AccountIdentity.svelte';
   import { setArtworkSample } from '#lib/auth/ui/artwork-context.js';
@@ -61,7 +62,7 @@
 
   function openProfile(profile?: Profile) {
     draft = profile ? structuredClone($state.snapshot(profile))
-      : { id: crypto.randomUUID(), name: '', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false };
+      : { id: randomId(), name: '', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false };
     if (!draft.linkedAccount && draft.id!==ownerId) draft.access ??= initialManagedAccess();
     failure = ''; claim = ''; copied = false;
     screen = profile?.linkedAccount ? 'linked' : 'editor';

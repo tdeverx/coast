@@ -10,7 +10,7 @@ const modelUrl = moduleUrl('export const compatibleSource=(r,p)=>r.mediaId===p.m
 const source = await Bun.file(new URL('../src/lib/playback/synced/client.svelte.ts',import.meta.url)).text();
 const code = compileModule(new Bun.Transpiler({loader:'ts'}).transformSync(source),{filename:'client.svelte.js',generate:'client'}).js.code
  .replaceAll('svelte/internal/client',import.meta.resolve('svelte/internal/client'))
- .replaceAll('#lib/reading/client.svelte.js',readingUrl).replaceAll('#lib/ui/client.js',clientUrl).replaceAll('#lib/playback/client.svelte.js',playbackUrl).replaceAll('./model',modelUrl);
+ .replaceAll('#lib/reading/client.svelte.js',readingUrl).replaceAll('#lib/ui/client.js',clientUrl).replaceAll('#lib/playback/client.svelte.js',playbackUrl).replaceAll('./model',modelUrl).replaceAll('./line',import.meta.resolve('../src/lib/playback/synced/line.ts'));
 const client = await import(clientUrl);
 const sync:typeof import('../src/lib/playback/synced/client.svelte') = await import(moduleUrl(code));
 const stored = new Map<string,string>();
@@ -212,4 +212,78 @@ test('party preparation settling after leaving retires without replacing a succe
  const successor={id:'successor',workId:'other',edition:'other',format:'pdf'};reading.reader.session=successor;
  complete({id:'retired-party-preparation',workId:'book',edition:'edition',format:'pdf'});await pending;
  expect(sync.syncedPlayer.room).toBeNull();expect(reading.reader.session).toBe(successor);expect(reading.retired.at(-1)).toBe('retired-party-preparation');reading.reader.session=null;
+});
+test('play, pause and seek name the item they were meant for, go one at a time, and only the newest waits',async()=>{
+ sync.syncedPlayer.room={...room,revision:4}; sync.syncedPlayer.userId='host';
+ const sent:any[]=[];let complete!:(value:unknown)=>void;
+ client.delivery((path:string,body:any)=>{if(!path.endsWith('/command'))return Promise.resolve({});sent.push(body);return sent.length===1?new Promise(resolve=>{complete=resolve;}):Promise.resolve({...room,revision:6});});
+ const first=sync.syncedCommand('seek',{positionSeconds:10});
+ void sync.syncedCommand('seek',{positionSeconds:40});
+ void sync.syncedCommand('seek',{positionSeconds:70});
+ expect(sent).toHaveLength(1);
+ complete({...room,revision:5});
+ await first;
+ expect(sent.map(body=>body.positionSeconds)).toEqual([10,70]);
+ expect(sent[0].expected).toEqual({mediaId:'media',edition:''});
+ expect(sent[1].revision).toBe(5);
+ client.delivery((_path:string,body:any)=>{sent.push(body);return Promise.resolve({...room,revision:7});});
+ await sync.syncedCommand('settings',{settings:{}});
+ expect(sent.at(-1).expected).toBeUndefined();
+ await sync.leaveSynced();
+});
+test('a timeline from the open line moves the party at once, and a chosen place is taken however small the jump',async()=>{
+ const playback=await import(playbackUrl);
+ playback.player.session={id:'playback',mediaId:'media',mediaType:'audio',edition:'',durationSeconds:100};
+ const lines:{url:string;hear:Map<string,(event:{data:string})=>void>;closed:boolean}[]=[];
+ (globalThis as any).EventSource=class{hear=new Map<string,(event:{data:string})=>void>();closed=false;constructor(public url:string){lines.push(this);}addEventListener(name:string,act:(event:{data:string})=>void){this.hear.set(name,act);}close(){this.closed=true;}};
+ try{
+  sync.syncedPlayer.userId='guest';
+  const joined={...room,revision:2,paused:false,bufferingPaused:false,positionSeconds:10,updatedAt:new Date().toISOString(),participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
+  const asked:any[]=[];
+  client.delivery((path:string,body:any)=>{if(path.endsWith('/heartbeat'))asked.push(body);return Promise.resolve(joined);});
+  await sync.joinSynced(joined);
+  expect(lines).toHaveLength(1);
+  expect(lines[0].url).toBe('/api/v1/synced/room/events');
+  // Until the line is up, the heartbeat asks for the messages too.
+  await sync.pollSynced();
+  expect(asked.at(-1).after).toBe(0);
+  const say=(name:string,data:unknown)=>lines[0].hear.get(name)!({data:JSON.stringify(data)});
+  say('messages',{messages:[{id:'m1',number:3,kind:'message',text:'hello'}],last:3,more:false});
+  expect(sync.partyLine.up).toBe(true);
+  expect(sync.partyLine.messages.map(message=>message.id)).toEqual(['m1']);
+  await sync.pollSynced();
+  expect(asked.at(-1).after).toBeUndefined();
+  sync.setSyncPreferences({offsetSeconds:0});
+  playback.alignments.length=0;
+  const at=new Date().toISOString();
+  say('timeline',{revision:3,hostId:'host',mediaId:'media',positionSeconds:10.5,paused:true,bufferingPaused:false,updatedAt:at,serverTime:at,seek:true,start:false});
+  expect(sync.syncedPlayer.room?.revision).toBe(3);
+  expect(playback.alignments.at(-1)).toEqual({positionSeconds:10,paused:true,force:true});
+  // An older one changes nothing.
+  say('timeline',{revision:2,hostId:'host',mediaId:'media',positionSeconds:90,paused:false,bufferingPaused:false,updatedAt:at,serverTime:at,seek:true,start:false});
+  expect(sync.syncedPlayer.room?.positionSeconds).toBe(10.5);
+  say('message',{id:'m1',number:3,kind:'message',text:'hello'});
+  say('message',{id:'m2',number:4,kind:'reaction',text:'🎉'});
+  expect(sync.partyLine.messages.map(message=>message.id)).toEqual(['m1','m2']);
+  say('removed',{id:'m1'});
+  expect(sync.partyLine.messages.map(message=>message.id)).toEqual(['m2']);
+  await sync.leaveSynced();
+  expect(lines[0].closed).toBe(true);
+  expect(sync.partyLine.messages).toEqual([]);
+ }finally{delete (globalThis as any).EventSource;}
+});
+test('a party made of what plays here is taken up once, as its host, with the exact place and without moving this player',async()=>{
+ const playback=await import(playbackUrl);
+ sync.syncedPlayer.userId='host';playback.player.paused=false;
+ const made={...room,id:'made',revision:1,paused:true,positionSeconds:20},sent:any[]=[],moved=playback.alignments.length;
+ client.delivery((path:string,body:any)=>{if(path==='synced/made')return Promise.resolve(made);if(path.endsWith('/command')){sent.push(body);return Promise.resolve({...made,revision:made.revision+sent.length,paused:body.action==='play'?false:made.paused});}return Promise.resolve({});});
+ await sync.adoptSynced('made');
+ expect(sync.syncedPlayer.room?.id).toBe('made');expect(stored.get('coast:synced')).toBe('made');
+ expect(sent.map(body=>body.action)).toEqual(['seek','play']);
+ expect(playback.alignments.slice(moved).every((one:any)=>!one.force)).toBe(true);
+ // Somebody else's party, or one that is over, is left alone; a party that was left is not taken up again.
+ await sync.leaveSynced();sent.length=0;
+ await sync.adoptSynced('made');expect(sync.syncedPlayer.room).toBeNull();
+ client.delivery(()=>Promise.resolve({...made,id:'other',hostId:'someone'}));
+ await sync.adoptSynced('other');expect(sync.syncedPlayer.room).toBeNull();expect(sent).toHaveLength(0);
 });

@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { cardBadgeFields, cardMetadataFields, cardMetadataSizes, cardTextFields } from '#lib/ui/card-slots.js';
+import { cardMetadataFields, cardMetadataSizes, cardTextFields } from '#lib/ui/card-slots.js';
 import {
   cardArtworkPriorities, cardImageTypes, cardLayoutDefaults, cardLayoutKey, cardLayoutTargets, cardOverlays, cardShapes,
   maxCardFields, maxCardLayers, type CardLayoutValues, type CardLayouts,
@@ -11,7 +11,6 @@ import { AppError } from './security/errors';
 
 const flag = v.boolean();
 const headerField = v.picklist(['none', ...cardTextFields.map(({ id }) => id)]);
-const badgeField = v.picklist(cardBadgeFields.map(({ id }) => id));
 const metadataValue = v.pipe(v.string(), v.maxLength(200));
 const valueFields = [...cardTextFields.map(({ id }) => id), 'default', 'rating', 'match', 'body', 'footer'] as const;
 
@@ -24,7 +23,8 @@ export const cardLayoutSave = v.object({
       headerTrailing: headerField, caption: flag, badges: flag, header: flag, progressBar: flag, primaryAction: flag,
       artworkMenu: flag, secondaryAction: flag, requestStatus: flag, body: flag, footer: flag,
     })),
-    badgeSlots: v.object({ 'top-left': badgeField, 'top-right': badgeField, 'bottom-left': badgeField, 'bottom-right': badgeField }),
+    // An open classic tab may still send its badge places. They are no longer kept.
+    badgeSlots: v.optional(v.unknown()),
     metadataLayers: v.pipe(v.array(v.object({
       id: v.pipe(v.number(), v.safeInteger(), v.minValue(0)), size: v.picklist(cardMetadataSizes.map(({ id }) => id)),
       fields: v.pipe(v.array(v.picklist(cardMetadataFields.map(({ id }) => id))), v.minLength(1), v.maxLength(maxCardFields)),
@@ -45,7 +45,10 @@ export async function saveCardLayout(actor: SessionUser | null, input: unknown) 
       throw new AppError(403, featureDenialMessage(config.featureDenials.cardLayouts), 'feature_disabled');
     }
     const layouts: CardLayouts = { ...current.settings.cardLayouts };
-    if (layout) layouts[key] = { ...layout, settings: { ...cardLayoutDefaults, ...layout.settings } };
+    if (layout) {
+      const { badgeSlots: _, ...kept } = layout;
+      layouts[key] = { ...kept, settings: { ...cardLayoutDefaults, ...layout.settings } };
+    }
     else delete layouts[key];
     await sql`update users set settings=jsonb_set(settings, '{cardLayouts}', ${layouts}::jsonb)
       where id=${user.id} and coalesce(settings->'cardLayouts', '{}'::jsonb) is distinct from ${layouts}::jsonb`;

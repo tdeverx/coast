@@ -1,0 +1,33 @@
+# Weather
+
+<!-- options: written by `bun run docs`, from the piece itself -->
+
+Rain or snow over the page. It lands on whatever has a body: snow comes to lie on it, rain splashes, runs down and drips. What is far away falls behind the cards, and all of it goes behind glass. It falls in front of the blur a side stands on. The glass never sees what falls and never redraws for it.
+
+| Option | Takes | Default | |
+| --- | --- | --- | --- |
+| `kind` | `WeatherKind` | required |  |
+| `strength` | `number` | `65` | How much of it there is, from 0 to 100. |
+| `shown` | `boolean` | `true` | Lets it come and go. Gone, it costs nothing. |
+
+<!-- /options -->
+
+
+
+## Use
+
+Once per screen, in a layer over everything it should land on. It finds that by itself.
+
+```svelte
+{#snippet sfx()}<Weather kind="snow" strength={65} shown={!film} />{/snippet}
+<Frame {content} {bar} {pill} {sfx} />
+```
+
+- It lands on whatever has a body in the layers up to its own: cards, buttons, the bar, the pill. What lies in another one, like a badge on a card, is part of that one.
+- Glass hides what falls behind it, and so does a blur on the page or the bar. The blur a side or its `Rail` stands on does not: the weather goes on across the whole screen there, in front of the blur and behind the side's glass, so nothing is cut off while a side comes and goes. Nothing lies on what stands on that blur. While a side is open, a pointer brushes nothing off. Its `Rail` changes nothing about that. What lies on the page under that blur is seen through it, a little late: the glass takes a new look every second and a half. What a side covers keeps its snow until the side is gone.
+- Snow lies up to 14 px high at the usual strength, in drifts that wander slowly, so it never settles flat. Now and then a lump comes down. It hangs over the edge by a little here and more there. No two pieces get the same. On something low, like a button, it hangs over by a tenth of the height at most, so a label stays free. It scrolls along with what it lies on. On the page it is a picture that stands in what it lies on, so a finger's scroll takes it along too (`settled.ts`). What falls, and what lies on the bar and the pill, is drawn over the screen. Glass that changes its own size shakes it off, a pointer brushes it away, and rain melts it. What is lifted, pressed, pulled or moved keeps its snow where it lies: the snow grows and shrinks with it. A segment that grows under a pointer or is pulled past its end takes it along too, though its box stays as it is (`reaches.ts`). Only what changes its own size shakes some off.
+- Rain splashes on the top edge, and drops on the face run down and drip.
+- With `shown` off, or `strength` at 0, it stops, fades and is gone. Do that while a film plays.
+- With reduced motion there is none at all.
+- The glass never redraws for it, because it is marked `data-lg-ignore`. So glass over the weather shows none of it either. It draws with every picture for as long as it falls: leave it out where nobody sees it.
+- Its sizes and colours are tokens. How things fall, splash and slide is in `effects/weather.ts`.

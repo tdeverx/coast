@@ -101,6 +101,8 @@ async function managedRequestVisible(userId: string, mediaId: string, db: Pick<D
   return row?.visible === true;
 }
 
+/** Loaded when first needed: automations read requests, so the two can't import each other at the top. */
+const automationEngine = () => import('#lib/server/automations/engine.server.js');
 export async function requestOptions(userId: string, mediaId: string, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const config=await getFeatureConfig(userId);
@@ -110,6 +112,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
   const mapping = await requestIdentity(mediaId);
   signal?.throwIfAborted();
   if (!mapping) return [];
+  const queues = await (await automationEngine()).gated();
   const instances = await getDb()
     .select()
     .from(providerInstances)
@@ -190,7 +193,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
               : !requested.length &&
                 !pending.length &&
                 (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) !== 5;
-          return { serverId, requestable:requestable && remainingQuota !== 0, seasons,
+          return { serverId, requestable:requestable && (remainingQuota !== 0 || queues), seasons, ...(queues ? {queues} : {}),
             quotaRemaining:Number.isFinite(remainingQuota) ? remainingQuota : undefined,
             available: kind === 'show' ? !!seasons.length && seasons.every(season => season.available)
               : (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5,
@@ -352,7 +355,9 @@ export async function requestMedia(userId: string, input: unknown) {
       ))
   )
     throw new Error('Choose at least one valid season.');
-  return getDb().transaction(async (tx) => {
+  const queues = await (await automationEngine()).gated();
+  let made: { request: string; person: string; title: string; quota: number | null; units: number } | undefined;
+  const asked = await getDb().transaction(async (tx) => {
     await requireFeatureInTransaction(tx,userId,'requests');
     await requireFeatureInTransaction(tx,userId,'screen');
     if (config.homeOwnerId && !await managedRequestVisible(userId,data.mediaId,tx))
@@ -385,7 +390,7 @@ export async function requestMedia(userId: string, input: unknown) {
     ]);
     const remaining = requested.filter((n) => !taken.has(n));
     const quota = (data.is4k ? destination.variants.fourK : destination.variants.standard)?.quotaRemaining;
-    if (quota !== undefined && (item.kind === 'show' ? remaining.length : 1) > quota)
+    if (!queues && quota !== undefined && (item.kind === 'show' ? remaining.length : 1) > quota)
       throw new AppError(403,requestDeliveryMessages['request-quota']);
     if (
       !existing.length &&
@@ -394,11 +399,11 @@ export async function requestMedia(userId: string, input: unknown) {
           (data.is4k ? destination.existing?.status4k : destination.existing?.status) === 5)) ||
         (item.kind === 'show' && !remaining.length))
     )
-      throw new Error('This version or season selection is already available or requested.');
+      throw new AppError(409,'This version or season selection is already available or requested.');
     if (existing.length && (item.kind === 'movie' || !remaining.length)) {
       const mine = existing.find((r) => r.userId === userId && matchesSelection(r));
       if (mine) return mine;
-      throw new Error('This version or season selection has already been requested.');
+      throw new AppError(409,'This version or season selection has already been requested.');
     }
     await tx.execute(
       sql`select pg_advisory_xact_lock(hashtextextended(${`${userId}:${connection.id}`},0))`
@@ -415,7 +420,9 @@ export async function requestMedia(userId: string, input: unknown) {
         state: 'pending',
       })
       .returning();
-    await tx.insert(outboxActions).values({
+    // With an automation for requests on, the request waits here first. What lets it go queues the same job.
+    if (queues) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${request.id},'coast','new',clock_timestamp())`);
+    else await tx.insert(outboxActions).values({
       correlationId: correlationId(context.getStore()),
       userId,
       connectionId: connection.id,
@@ -423,6 +430,7 @@ export async function requestMedia(userId: string, input: unknown) {
       payload: { requestId: request.id },
       createdAt: sql`clock_timestamp()`,
     });
+    made = { request: request.id, person: userId, title: data.mediaId, quota: quota ?? null, units: item.kind === 'show' ? remaining.length : 1 };
     if (data.addToWatchlist && !config.homeOwnerId)
       await trackInTransaction(tx, userId, {
         mediaId: data.mediaId,
@@ -431,6 +439,10 @@ export async function requestMedia(userId: string, input: unknown) {
       });
     return request;
   });
+  // Automations hear of it once it is kept, so the answer already says whether it went on or waits. What fails here
+  // never fails the request: the timed round picks it up.
+  if (made) await automationEngine().then(engine => engine.requested(made!)).catch(() => {});
+  return asked;
 }
 
 const seerrCheckpointSchema=v.object({task:v.literal('seerr-sync'),scanId:uuid,
@@ -682,7 +694,8 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
 export async function manageRequest(
   userId: string,
   requestId: string,
-  action: 'cancel' | 'approve' | 'decline'
+  action: 'cancel' | 'approve' | 'decline',
+  actor: import('#lib/server/auth/index.js').SessionUser | null = null
 ) {
   if (action !== 'cancel') {
     await requireFeature(userId,'requests');
@@ -695,6 +708,8 @@ export async function manageRequest(
   if (!request) throw new Error('Request not found.');
   if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,'Only pending requests can be approved or declined.');
   if (!request.externalId) {
+    // One that waits its turn here has no job yet, so it is answered where it waits.
+    if (actor?.id === userId && await (await import('#lib/server/automations/view.server.js')).answerHeld(actor, request, action)) return;
     if (request.userId !== userId || action !== 'cancel')
       throw new Error('This request cannot be changed.');
     await getDb().transaction(async (tx) => {
@@ -778,7 +793,12 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
     homeQuotaRemaining ? async units => {
       if (units > await homeQuotaRemaining(mapping.kind,request.is4k))
         throw new ProviderActionError(requestDeliveryMessages['request-quota'],'request-quota');
-    } : undefined);
+    } : undefined).catch(async cause => {
+      // A request that waited its turn and still finds no quota goes back to waiting. It is not lost and not failed.
+      if (cause instanceof ProviderActionError && cause.code === 'request-quota' && await (await automationEngine()).refused(request.id)) return undefined;
+      throw cause;
+    });
+  if (!delivery) return;
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);
     const state=seerrRequestState(delivery.request);

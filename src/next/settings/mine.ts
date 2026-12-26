@@ -1,0 +1,121 @@
+// How each of your own settings reads from what Coast keeps for an account, and what it saves. The names and the choices are in
+// `yours.ts`. Coast keeps some of them in another shape than they are shown in, and all of that is here, so the classic
+// interface and this one read and save the same values.
+import { collectionPreferences, type CollectionRule } from '#lib/collection/preferences.js';
+import { featurePreferenceEnabled, type Feature } from '#lib/features.js';
+import { themeIds } from '#lib/seasonal/catalog.js';
+import { defaultSeasonalPreferences, matchingPreset, mixForPreset, type SeasonalMix } from '#lib/seasonal/preferences.js';
+import type { PresetId } from '#lib/seasonal/catalog.js';
+import type { UserSettings } from '#lib/server/db/schema.js';
+import { settingsDefaults, type SettingsPreferencePolicy } from '#lib/settings/view-data.js';
+import { socialCategories, type Audience } from '#lib/social/model.js';
+import type { Choice, Setting, Value } from './kinds';
+
+/** What a setting is read from. */
+export type Account = {
+  settings: UserSettings;
+  /** What the server allows and starts from. */
+  policy: SettingsPreferencePolicy;
+  /** What is kept on this device and not with the account. */
+  device: Record<string, string>;
+  /** A profile in someone's home, without an account of its own. */
+  managed: boolean;
+};
+/** What goes to `POST settings`, or stays on the device. */
+export type Saved = { patch?: Record<string, unknown>; device?: Record<string, string>; /** What the account can do changed with it. */ features?: boolean };
+
+const paletteOf: Record<string, string> = { material: 'materialPalette', second: 'secondPalette', finish: 'finishPalette', header: 'headerPalette' };
+const notified = ['friend-accepted', 'recommendation', 'reaction', 'synced-invite'] as const;
+/** A managed profile keeps these two, though they are its own. */
+const kept = new Set(['wishes', 'odd-page']);
+const feature = (key: string) => (key.startsWith('features.') ? (key.slice(9) as Feature) : undefined);
+const seasons = ({ settings }: Account) => settings.seasonalEffects ?? defaultSeasonalPreferences();
+const social = ({ settings }: Account) => ({ audience: settings.social?.audience ?? 'friends' as Audience, sections: { ...settings.social?.sections }, categories: { ...settings.social?.categories } });
+const defaults = (account: Account) => settingsDefaults(account.settings, account.policy) as Record<string, unknown>;
+const themes = ({ options }: Extract<Setting, { kind: 'several' }>) => options.map(({ value }) => value);
+
+export function read(setting: Setting, account: Account): Value {
+  const { settings, policy } = account, [key] = setting.keeps, only = feature(key);
+  if (setting.id === 'media') return setting.keeps.map((one) => feature(one)!).filter((one) => policy.featurePermissions[one] && featurePreferenceEnabled(one, settings.features));
+  if (only) return featurePreferenceEnabled(only, settings.features);
+  switch (setting.id) {
+    case 'subtitles': return settings.subtitlePrompt ? 'ask' : settings.subtitlesAlways ?? policy.subtitlesAlways ? 'always' : 'auto';
+    case 'subtitle-languages': return settings.subtitleLanguages ?? policy.subtitleLanguages;
+    case 'audience': return social(account).audience;
+    case 'keep-chat': return settings.social?.keepPartyMessages !== false;
+    case 'seen-media': return socialCategories.filter((one) => account.policy.featurePermissions[one] && (settings.social?.categories?.[one] ?? 'public') !== 'private');
+    case 'notify': return notified.filter((one) => settings.social?.notifications?.[one] !== false);
+    case 'notes-stay': return settings.notificationLevel === 'normal' || settings.notificationLevel === 'persistent' ? settings.notificationLevel : 'server';
+    case 'weather': return seasons(account).mode !== 'off';
+    case 'mix': return seasons(account).mode === 'custom';
+    case 'mix-preset': return matchingPreset(seasons(account).mix) ?? '';
+    case 'progressive': return account.device.progressive ?? 'auto';
+    case 'rail': return settings.miniSidebar !== false;
+  }
+  if (setting.id.startsWith('sees-')) return settings.social?.sections?.[key.split('.')[2] as 'details'] ?? 'same';
+  if (setting.id.startsWith('themes-') && setting.kind === 'several') { const gone = new Set<string>(seasons(account).disabledThemes); return themes(setting).filter((one) => !gone.has(one)); }
+  if (key.startsWith('collection.')) return Object.entries(collectionPreferences(settings.collection)[key.slice(11) as 'screen']).filter(([, on]) => on).map(([rule]) => rule);
+  if (key.startsWith('seasonalEffects.mix.')) return seasons(account).mix[key.slice(20) as keyof SeasonalMix];
+  return (settings[key as keyof UserSettings] ?? defaults(account)[key] ?? setting.start) as Value;
+}
+
+export function write(setting: Setting, value: Value, account: Account): Saved {
+  const { settings, policy } = account, [key] = setting.keeps, only = feature(key);
+  const season = (part: object) => ({ patch: { seasonalEffects: { ...seasons(account), ...part } } });
+  const mix = (part: Partial<SeasonalMix>) => season({ mix: { ...seasons(account).mix, ...part } });
+  // Coast takes who sees what as a whole: a part that is left out goes back to how it starts.
+  const sees = (part: object) => ({ patch: { social: { ...social(account), ...part } } });
+  if (setting.id === 'media') { const on = new Set(value as string[]); return { features: true, patch: { features: Object.fromEntries(setting.keeps.map((one) => feature(one)!).filter((one) => policy.featurePermissions[one] && featurePreferenceEnabled(one, settings.features) !== on.has(one)).map((one) => [one, on.has(one)])) } }; }
+  if (only) return { features: true, patch: { features: { [only]: value } } };
+  switch (setting.id) {
+    case 'subtitles': return { patch: { subtitlePrompt: value === 'ask', ...(value === 'ask' ? {} : { subtitlesAlways: value === 'always' }) } };
+    case 'audience': return sees({ audience: value });
+    case 'keep-chat': return sees({ keepPartyMessages: value });
+    case 'seen-media': { const on = new Set(value as string[]), now = social(account).categories; 
+      // A medium they may not use is not theirs to say anything about here, so it keeps what it had.
+      return sees({ categories: Object.fromEntries(socialCategories.flatMap((one) => (!account.policy.featurePermissions[one] ? (now[one] ? [[one, now[one]]] : []) : [[one, on.has(one) ? (now[one] === 'private' || !now[one] ? 'public' : now[one]) : 'private']]))) }); }
+    case 'notify': { const on = new Set(value as string[]); return { patch: { socialNotifications: Object.fromEntries(notified.map((one) => [one, on.has(one)])) } }; }
+    case 'notes-stay': return { patch: { notificationLevel: value === 'server' ? null : value } };
+    case 'weather': return season({ mode: value ? (seasons(account).mode === 'off' ? 'automatic' : seasons(account).mode) : 'off' });
+    case 'mix': return season({ mode: value ? 'custom' : 'automatic' });
+    case 'mix-preset': return season({ mix: mixForPreset(value as PresetId, seasons(account).mix) });
+    case 'progressive': return { device: { progressive: value as string } };
+  }
+  if (setting.id.startsWith('sees-')) return sees({ sections: { ...social(account).sections, [key.split('.')[2]]: value === 'same' ? undefined : value } });
+  if (setting.id.startsWith('themes-') && setting.kind === 'several') { const on = new Set(value as string[]), mine = new Set(themes(setting)), gone = new Set<string>(seasons(account).disabledThemes); return season({ disabledThemes: themeIds.filter((one) => (mine.has(one) ? !on.has(one) : gone.has(one))) }); }
+  if (key.startsWith('collection.')) { const all = collectionPreferences(settings.collection), on = new Set(value as string[]), kind = key.slice(11) as 'screen'; return { patch: { collection: { ...all, [kind]: Object.fromEntries(Object.keys(all[kind]).map((rule) => [rule, on.has(rule as CollectionRule)])) } } }; }
+  if (key.startsWith('seasonalEffects.mix.')) { const field = key.slice(20); return mix({ [field]: value, ...(paletteOf[field] ? { [paletteOf[field]]: 'auto' } : {}) }); }
+  return { patch: { [key]: value } };
+}
+
+/** How it starts for this account: what it reads as while nothing was ever set. */
+export const start = (setting: Setting, account: Account): Value => read(setting, { ...account, settings: setting.keeps.some((key) => key.startsWith('collection.')) ? {} : { collection: account.settings.collection }, device: {} });
+
+/** Whether this account has the setting at all. */
+export function there(setting: Setting, { policy, managed, settings }: Account) {
+  if (managed && setting.own && !kept.has(setting.id)) return false;
+  // Seen by nobody, there is nothing left to say part by part.
+  if (setting.id.startsWith('sees-') && settings.social?.audience === 'private') return false;
+  const granted = setting.keeps.map(feature).filter((one) => one !== undefined);
+  return !granted.length || granted.some((one) => policy.featurePermissions[one]);
+}
+/** It may not be changed on this server. */
+export const held = (setting: Setting, { policy }: Account) => setting.id === 'notes-stay' && !policy.allowNotificationSilencing;
+
+const regions: Choice[] = Object.entries({ GB: 'United Kingdom', US: 'United States', CA: 'Canada', AU: 'Australia', DE: 'Germany', FR: 'France', JP: 'Japan', IN: 'India' }).map(([value, label]) => ({ value, label }));
+/** The choices that depend on the account: what it may use, and what it already chose that is not on the list. */
+export function options(setting: Setting, account: Account): Choice[] | undefined {
+  if (!('options' in setting)) return;
+  const now = read(setting, account), chosen = [now].flat().map(String).filter(Boolean);
+  if (setting.id === 'media' || setting.id === 'seen-media') return setting.options.filter(({ value }) => account.policy.featurePermissions[value as Feature]);
+  if (setting.id === 'region') return [...regions, ...chosen.filter((one) => !regions.some(({ value }) => value === one)).map((value) => ({ value, label: value }))];
+  if (setting.id === 'subtitle-languages' || setting.id === 'winner') { const more = chosen.filter((one) => !setting.options.some(({ value }) => value === one)); return more.length ? [...setting.options, ...more.map((value) => ({ value, label: setting.id === 'winner' ? 'An account that is gone' : value }))] : undefined; }
+}
+
+/** The way Coast itself takes a change in: what it can do and who sees what are added to, the rest is replaced. */
+export function merged(settings: UserSettings, patch: Record<string, unknown>): UserSettings {
+  const { features, social, socialNotifications, ...rest } = patch as { features?: object; social?: object; socialNotifications?: object };
+  return { ...settings, ...rest,
+    ...(features ? { features: { ...settings.features, ...features } } : {}),
+    ...(social || socialNotifications ? { social: { ...settings.social, ...social, notifications: { ...settings.social?.notifications, ...socialNotifications } } } : {}) } as UserSettings;
+}

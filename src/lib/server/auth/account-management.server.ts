@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { sql } from 'drizzle-orm';
 import { getDb, getSql, type Database } from '../db';
 import { AppError } from '../security/errors';
-import { hashToken, requireAdmin, type SessionUser } from './index';
+import { hashToken, requireAdmin, requireChangeOf, type SessionUser } from './index';
 import { inviteDefaultsSchema, inviteLimit, jellyfinUserId, uuid, type CoastAccess, type InviteDefaults } from '#lib/auth/invites.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { applyJellyfinPreset, managedAccountAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -43,7 +43,7 @@ async function queueRemote(tx:Tx,target:Remote,operation:RemoteOperation,reason:
 }
 
 export async function queueHouseholdPolicy(actor:SessionUser,ownerId:string,profileId:string,defaults:InviteDefaults) {
-  if (actor.id!==ownerId) requireAdmin(actor);
+  if (actor.id!==ownerId) requireAdmin(actor, 'people');
   await getDb().transaction(async tx=>{
     const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
       where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null and not u.disabled
@@ -60,7 +60,7 @@ export async function queueHouseholdPolicy(actor:SessionUser,ownerId:string,prof
 }
 
 export async function queueHouseholdLifecycle(actor:SessionUser,ownerId:string,profileId:string,suspended:boolean) {
-  if (actor.id!==ownerId) requireAdmin(actor);
+  if (actor.id!==ownerId) requireAdmin(actor, 'people');
   await getDb().transaction(async tx=>{
     const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
       where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null and u.disabled=${suspended}
@@ -77,7 +77,7 @@ export async function queueHouseholdLifecycle(actor:SessionUser,ownerId:string,p
 }
 
 export async function stopHomeMemberSessions(actor:SessionUser,ownerId:string,profileId:string) {
-  if (actor.id!==ownerId) requireAdmin(actor);
+  if (actor.id!==ownerId) requireAdmin(actor, 'people');
   await getDb().transaction(async tx=>{
     const [member] = await tx.execute<{id:string}>(sql`select u.id from home_profiles h join users u on u.id=h.member_id
       where h.id=${profileId} and h.owner_id=${ownerId} and u.password_hash is null for no key update of u`);
@@ -102,7 +102,7 @@ function shareGrant(defaults:InviteDefaults) {
 }
 
 export async function accountDetails(actor:SessionUser|null,userId:string) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'people', 'view');
   const db = getSql();
   const [data]=await db<{
     id:string;username:string;role:'admin'|'user';disabled:boolean;access:CoastAccess;expiresAt:Date|null;expired:boolean;provisioning:string|null;
@@ -136,17 +136,19 @@ export async function accountDetails(actor:SessionUser|null,userId:string) {
 }
 
 export async function manageAccount(actor:SessionUser|null,userId:string,raw:unknown) {
-  const admin=requireAdmin(actor);
+  const admin=requireAdmin(actor, 'people');
   v.parse(uuid,userId);
   const {action,expiresAt}=v.parse(v.strictObject({action:v.picklist(['revoke-sessions','membership','jellyfin-disable','jellyfin-restore']),
     expiresAt:v.optional(v.nullable(timestamp))}),raw);
   if(admin.id===userId)throw new AppError(400,'Choose another account.');
   if(action==='membership' && expiresAt && Date.parse(expiresAt)<=Date.now())throw new AppError(400,'Choose a future membership expiry.');
   await getDb().transaction(async tx=>{
-    const [user]=await tx.execute<{role:string;expired:boolean;applied:boolean}>(sql`select role,
+    const [user]=await tx.execute<{role:'admin'|'user';owner:boolean;expired:boolean;applied:boolean}>(sql`select role,owner,
       coalesce(membership_expires_at<=now(),false) as expired,membership_expired_at is not null as applied
       from users where id=${userId} for no key update`);
     if(!user)throw new AppError(404,'Account not found.');
+    // Signing someone out is a change to their account: only the owner does that to an admin, and nobody to the owner.
+    await requireChangeOf(admin,user as {role:string;owner:boolean});
     if(action==='revoke-sessions')await stopLocalSessions(tx,userId);
     else {
       if(user.role!=='user')throw new AppError(409,'This operation is available for member accounts.');
@@ -201,6 +203,8 @@ export async function expireMemberships() {
       await tx.execute(sql`insert into account_audit(event,subject_id) values('account.expired',${id})`);
     }
   });
+  // What was given to one person until a moment ends on the same round.
+  await (await import('./people.server')).endExceptions();
 }
 
 export async function executeMemberPolicy(job:OutboxAction) {
@@ -275,7 +279,7 @@ async function stampDisableOwnership(jobId:string, version:string,userId:string,
 }
 
 export async function reviewProvisioning(actor:SessionUser|null,userId:string,raw:unknown) {
-  const admin=requireAdmin(actor);
+  const admin=requireAdmin(actor, 'people');
   const {remoteId,verifiedAbsent}=v.parse(v.pipe(v.strictObject({
     remoteId:v.optional(jellyfinUserId),
     verifiedAbsent:v.optional(v.literal(true)),
@@ -311,7 +315,7 @@ const accessRequest = v.pipe(v.strictObject({users:idBatch,presetId:v.optional(u
   confirm:v.optional(v.record(uuid,v.string()))}),
   v.check(input=>!!input.presetId!==!!input.defaults, 'Choose a preset or edit the account directly.'));
 export async function changeMemberAccess(actor:SessionUser|null,raw:unknown) {
-  const admin=requireAdmin(actor);
+  const admin=requireAdmin(actor, 'people');
   const input=v.parse(accessRequest,raw);
   const ids=[...new Set(input.users)].sort();
   if(ids.includes(admin.id))throw new AppError(400,'Choose other accounts.');

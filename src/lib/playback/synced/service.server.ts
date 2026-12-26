@@ -7,11 +7,12 @@ import {requireEnabledCategory} from '#lib/server/experimental.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {requireFriend} from '#lib/social/service.server.js';
 import {notify} from '#lib/server/notifications/index.js';
+import {closeOthers,closePerson,closeRoom,publishRoom,publishState,roomFacts,seenPerson} from './lines.server';
 import {compatibleSource} from './model';
 import type {RoomState,PartySettings} from './model';
 const uuid=v.pipe(v.string(),v.uuid());
 const position=v.pipe(v.number(),v.minValue(0),v.maxValue(604800));
-const settingsSchema=v.object({playback:v.picklist(['host','everyone','selected']),controllers:v.pipe(v.array(uuid),v.maxLength(16)),invitations:v.picklist(['host','everyone']),acceptInvites:v.boolean(),readyCheck:v.boolean(),hostDisconnect:v.picklist(['wait','continue','transfer']),queue:v.picklist(['host','everyone'])});
+const settingsSchema=v.object({playback:v.picklist(['host','everyone','selected']),controllers:v.pipe(v.array(uuid),v.maxLength(16)),invitations:v.picklist(['host','everyone']),acceptInvites:v.boolean(),readyCheck:v.boolean(),hostDisconnect:v.picklist(['wait','continue','transfer']),queue:v.picklist(['host','everyone']),chat:v.optional(v.boolean())});
 type PartyPermissions={host_id:string;settings:PartySettings};
 function controls(r:PartyPermissions,userId:string,p:{joined:boolean}|undefined){return r.host_id===userId||p?.joined&&(r.settings.playback==='everyone'||r.settings.playback==='selected'&&r.settings.controllers.includes(userId));}
 function permitted(r:PartyPermissions,userId:string,joined:boolean,action:string){
@@ -31,9 +32,9 @@ async function requirePartyUse(sql:ReturnType<typeof getSql>,userId:string,workI
      and coast_feature_enabled(${hostId}::uuid,case when ${mediaType}='reading' then 'reader' else 'playback' end))) as allowed`;
  if(!policy.allowed)throw new AppError(403,'This party or its medium is disabled.','feature_disabled');
 }
-async function authorized(userId:string,id:string,cleanup=false){
+export async function authorized(userId:string,id:string,cleanup=false){
   if(!cleanup)await enabled(userId);
-  const [room]=await getSql()`SELECT r.*,p.joined AS viewer_joined FROM synced_rooms r JOIN synced_participants p ON p.room_id=r.id
+  const [room]=await getSql()`SELECT r.*,p.joined AS viewer_joined,viewer.username AS viewer_name,viewer.settings->'social'->>'keepPartyMessages' AS viewer_keeps FROM synced_rooms r JOIN synced_participants p ON p.room_id=r.id
     JOIN users h ON h.id=r.host_id JOIN users viewer ON viewer.id=p.user_id WHERE r.id=${v.parse(uuid,id)} AND p.user_id=${userId} AND NOT h.disabled AND NOT viewer.disabled`;
   if(!room)throw new AppError(404,'Synced session not found.');
   if(!cleanup&&room.media_id&&room.media_type!=='reading')requireEnabledCategory(await requireFeature(userId,'playback'),room.media_type==='audio'?'music':'screen');
@@ -52,7 +53,13 @@ async function playback(userId:string,id:string){
 function descriptor(p:Record<string,any>){return {mediaId:p.media_id,mediaType:p.media_type,edition:p.edition||'',durationSeconds:Number(p.duration_seconds)};}
 async function leaveOthers(sql:ReturnType<typeof getSql>,userId:string,except:string){
   await sql`UPDATE synced_participants SET joined=FALSE,buffering=FALSE,playback_id=NULL,reading_session_id=NULL WHERE user_id=${userId} AND room_id<>${except}`;
-  await sql`UPDATE synced_rooms SET ended_at=NOW(),revision=revision+1 WHERE host_id=${userId} AND id<>${except} AND ended_at IS NULL`;
+  const ended:{id:string}[]=await sql`UPDATE synced_rooms SET ended_at=NOW(),revision=revision+1 WHERE host_id=${userId} AND id<>${except} AND ended_at IS NULL RETURNING id`;
+  return ended.map(room=>room.id);
+}
+/** Once the move to another party is committed. */
+function closeLeft(userId:string,except:string,ended:string[]){
+  for(const room of ended)closeRoom(room,'ended');
+  closeOthers(userId,except);
 }
 export async function createRoom(userId:string,input:unknown){
   await enabled(userId);
@@ -64,18 +71,19 @@ export async function createRoom(userId:string,input:unknown){
   const queue=p?.media_type==='audio'?data.queue:[];
   if(queue.length && queue[data.queueIndex]!==p?.media_id)throw new AppError(400,'The current track must belong to the shared queue.');
   if(queue.length){const [invalid]=await getSql()`SELECT count(*)::int AS count FROM unnest(${getSql().array(queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track'`;if(invalid.count)throw new AppError(400,'Choose music tracks for the shared queue.');}
-  const id=crypto.randomUUID();
+  const id=crypto.randomUUID();let ended:string[]=[];
   await getSql().begin(async sql=>{
     await requirePartyUse(sql,userId,reading?.workId??p?.media_id??null,reading?'reading':p?.media_type??'video');
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`synced-user:${userId}`},0))`;
-    await leaveOthers(sql,userId,id);
+    ended=await leaveOthers(sql,userId,id);
     await sql`INSERT INTO synced_rooms (id,host_id,media_id,media_type,edition,duration_seconds,position_seconds,paused,queue,queue_index,reading,reading_format)
       VALUES (${id},${userId},${reading?.workId??p?.media_id??null},${reading?'reading':p?.media_type??'video'},${reading?.edition??p?.edition??''},${p?.duration_seconds??0},${Math.min(data.positionSeconds,p?.duration_seconds??0)},${p?data.paused:true},${queue}::jsonb,${data.queueIndex},${reading?.location??null}::jsonb,${reading?.format??null})`;
     await sql`INSERT INTO synced_participants (room_id,user_id,playback_id,reading_session_id,joined,heartbeat_at) VALUES (${id},${userId},${p?.id??null},${reading?.id??null},TRUE,NOW())`;
   });
+  closeLeft(userId,id,ended);
   return roomState(userId,id);
 }
-export async function inviteParticipant(userId:string,id:string,input:unknown){
+export async function inviteParticipant(userId:string,id:string,input:unknown,told=true){
   const room=await authorized(userId,id);
   if(room.ended_at)throw new AppError(409,'This session has ended.');
   const {friendId}=v.parse(v.object({friendId:uuid}),input);await requireFriend(userId,friendId);
@@ -91,6 +99,8 @@ export async function inviteParticipant(userId:string,id:string,input:unknown){
     const [count]=await sql`SELECT count(*)::int AS total FROM synced_participants WHERE room_id=${id}`;
     if(count.total>=16)throw new AppError(409,'This session already has 16 participants.');
     await sql`INSERT INTO synced_participants (room_id,user_id) VALUES (${id},${friendId}) ON CONFLICT DO NOTHING`;
+    // Someone who joins an Open friend asked for it themselves, and needs no invitation in their notifications.
+    if(!told)return;
     await sql`DELETE FROM notifications WHERE user_id=${friendId} AND source_key=${`synced:${id}`}`;
     await notify({userId:friendId,kind:'synced-invite',title:'Join a party',sourceKey:`synced:${id}`,data:{actorId:userId,subjectId:id,workId:room.media_id,destination:`/synced/${id}`}},sql);
   });return {invited:true};
@@ -104,6 +114,7 @@ export async function joinRoom(userId:string,id:string,input:unknown){
   if(room.media_id&&room.media_type==='reading'&&(!reading||reading.workId!==room.media_id||reading.edition!==room.edition||reading.format!==room.reading_format))throw new AppError(409,'Open your own copy of the same reading edition before joining.');
   if(room.media_type!=='reading'&&reading)throw new AppError(409,'This party changed to playback.');
   if(room.media_id&&room.media_type!=='reading'&&(!p||!compatibleSource(descriptor(room),descriptor(p))))throw new AppError(409,'Your source has a different edition or duration. Choose a matching version to join.');
+  let ended:string[]=[];
   await getSql().begin(async sql=>{
     await requirePartyUse(sql,userId,room.media_id,room.media_type,room.host_id);
     await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`synced-user:${userId}`},0))`;
@@ -111,11 +122,25 @@ export async function joinRoom(userId:string,id:string,input:unknown){
     if(!r||r.revision!==revision)throw new AppError(409,'The session changed while preparing. Refresh and try again.');
     const [member]=await sql`SELECT joined FROM synced_participants WHERE room_id=${id} AND user_id=${userId}`;
     if(r.host_id!==userId&&!member?.joined&&!r.settings.acceptInvites)throw new AppError(409,'This party is closed to new members.');
-    await leaveOthers(sql,userId,id);
+    ended=await leaveOthers(sql,userId,id);
     await sql`UPDATE synced_participants SET playback_id=${p?.id??null},reading_session_id=${reading?.id??null},joined=TRUE,buffering=FALSE,unavailable=FALSE,heartbeat_at=NOW() WHERE room_id=${id} AND user_id=${userId}`;
-  });return roomState(userId,id);
+  });
+  closeLeft(userId,id,ended);
+  return roomState(userId,id);
 }
 export async function roomState(userId:string,id:string,input?:unknown):Promise<RoomState>{
+  try{
+    const room=await readRoom(userId,id,input);
+    seenPerson(userId,id);
+    publishState(room);
+    return room;
+  }catch(error){
+    // Whatever refuses this person's heartbeat also ends what they are sent.
+    if(error instanceof AppError&&[403,404].includes(error.status))closePerson(userId,id,'access');
+    throw error;
+  }
+}
+async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomState>{
   await authorized(userId,id);
   const heartbeat=input===undefined?null:v.parse(v.object({buffering:v.boolean(),unavailable:v.optional(v.boolean(),false)}),input);
   return getSql().begin(async sql=>{
@@ -162,7 +187,7 @@ export async function roomState(userId:string,id:string,input?:unknown):Promise<
 }
 export async function commandRoom(userId:string,id:string,input:unknown){
   const room=await authorized(userId,id);
-  const data=v.parse(v.object({revision:v.pipe(v.number(),v.integer()),action:v.picklist(['play','pause','seek','policy','item','stop','end','kick','promote','settings','ready','queue','location']),readingSessionId:v.optional(uuid),location:v.optional(readingLocationSchema),userId:v.optional(uuid),ready:v.optional(v.boolean()),settings:v.optional(settingsSchema),positionSeconds:v.optional(position),policy:v.optional(v.picklist(['together','catch-up'])),playbackId:v.optional(uuid),queueIndex:v.optional(v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(199))),queue:v.optional(v.pipe(v.array(uuid),v.maxLength(200)))}),input);
+  const data=v.parse(v.object({revision:v.pipe(v.number(),v.integer()),action:v.picklist(['play','pause','seek','policy','item','stop','end','kick','promote','settings','ready','queue','location']),readingSessionId:v.optional(uuid),location:v.optional(readingLocationSchema),userId:v.optional(uuid),ready:v.optional(v.boolean()),settings:v.optional(settingsSchema),positionSeconds:v.optional(position),policy:v.optional(v.picklist(['together','catch-up'])),playbackId:v.optional(uuid),queueIndex:v.optional(v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(199))),queue:v.optional(v.pipe(v.array(uuid),v.maxLength(200))),expected:v.optional(v.object({mediaId:uuid,edition:v.pipe(v.string(),v.maxLength(1000))}))}),input);
   if(!permitted(room,userId,room.viewer_joined,data.action))throw new AppError(403,'Playback is controlled by the host.');
   const reading=data.action==='item'&&data.readingSessionId?await ownedReadingSession(userId,data.readingSessionId):null;
   if(data.playbackId&&data.readingSessionId)throw new AppError(400,'Choose one party medium.');
@@ -173,12 +198,16 @@ export async function commandRoom(userId:string,id:string,input:unknown){
   const queueIndex=p?.media_type==='audio'?(data.queueIndex??Math.max(0,queue.indexOf(p.media_id))):0;
   if(p&&(!(p.duration_seconds>0)||p.media_type==='audio'&&queue.length>0&&queue[queueIndex]!==p.media_id))throw new AppError(409,'Choose a compatible item in this shared queue.');
   if(p&&p.media_type==='audio'){const [invalid]=await getSql()`SELECT count(*)::int AS count FROM unnest(${getSql().array(queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track'`;if(invalid.count)throw new AppError(400,'Choose music tracks for the shared queue.');}
+  // The row as this command left it; nothing when it changed nothing.
+  let changed:Record<string,any>|undefined;
   await getSql().begin(async sql=>{
     const [r]=await sql`SELECT * FROM synced_rooms WHERE id=${id} FOR UPDATE`;
     const [actor]=await sql`SELECT joined FROM synced_participants WHERE room_id=${id} AND user_id=${userId}`;
     if(!actor)throw new AppError(403,'You are no longer participating.');
     if(!permitted(r,userId,actor?.joined??false,data.action))throw new AppError(403,'Playback is controlled by the host.');
-    if(r.ended_at||new Date(r.created_at).getTime()<=Date.now()-86400000||r.revision!==data.revision)throw new AppError(409,'The session changed. Refresh before changing playback.');
+    // Two people at once: the later play, pause or seek still means the same while the item they saw is on.
+    const late=['play','pause','seek'].includes(data.action)&&data.revision<r.revision&&data.expected?.mediaId===r.media_id&&data.expected?.edition===r.edition;
+    if(r.ended_at||new Date(r.created_at).getTime()<=Date.now()-86400000||r.revision!==data.revision&&!late)throw new AppError(409,'The session changed. Refresh before changing playback.');
     await requirePartyUse(sql,userId,reading?.workId??p?.media_id??r.media_id,reading?'reading':p?.media_type??r.media_type,r.host_id);
     let restoreReadingHost=false;
     if(reading){
@@ -203,24 +232,25 @@ export async function commandRoom(userId:string,id:string,input:unknown){
       const [member]=await sql`SELECT b.* FROM synced_participants p JOIN reading_sessions b ON b.id=p.reading_session_id JOIN users u ON u.id=b.user_id LEFT JOIN provider_connections c ON c.id=b.connection_id LEFT JOIN provider_instances i ON i.id=c.instance_id WHERE p.room_id=${id} AND p.user_id=${userId} AND p.joined AND b.share_id IS NULL AND b.closed_at IS NULL AND b.expires_at>NOW() AND NOT u.disabled AND (b.connection_id IS NULL OR c.status='connected' AND i.enabled AND c.account_generation=b.account_generation)`;
       if(r.media_type!=='reading'||!location||!member||member.work_id!==r.media_id||member.edition!==r.edition||member.format!==location.format||r.reading_format!==location.format||location.format!=='epub'&&location.page>location.total)throw new AppError(409,'Choose a valid location in your joined reading edition.');
       if(r.reading&&r.reading.format!==location.format||r.reading&&location.format!=='epub'&&r.reading.total!==location.total)throw new AppError(409,'This file has a different reading layout.');
-      await sql`UPDATE synced_rooms SET reading=${location}::jsonb,updated_at=NOW(),revision=revision+1 WHERE id=${id}`;return;
+      [changed]=await sql`UPDATE synced_rooms SET reading=${location}::jsonb,updated_at=NOW(),revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='ready'){
       if(data.ready===undefined)throw new AppError(400,'Choose your ready state.');
       await sql`UPDATE synced_participants SET ready=${data.ready} WHERE room_id=${id} AND user_id=${userId} AND joined`;
-      await sql`UPDATE synced_rooms SET revision=revision+1 WHERE id=${id}`;return;
+      [changed]=await sql`UPDATE synced_rooms SET revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='settings'){
       if(!data.settings)throw new AppError(400,'Choose party settings.');
       const [invalid]=await sql`SELECT 1 FROM unnest(${sql.array(data.settings.controllers,'TEXT')}::uuid[]) c(id) WHERE NOT EXISTS(SELECT 1 FROM synced_participants p WHERE p.room_id=${id} AND p.user_id=c.id AND p.joined) LIMIT 1`;
       if(invalid)throw new AppError(400,'Controllers must be joined participants.');
-      await sql`UPDATE synced_rooms SET settings=${data.settings}::jsonb,revision=revision+1 WHERE id=${id}`;return;
+      // A browser that does not know about chat leaves it as it is.
+      [changed]=await sql`UPDATE synced_rooms SET settings=settings||${data.settings}::jsonb,revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='queue'){
       if(r.media_type!=='audio'||!data.queue||data.queueIndex===undefined||data.queue[data.queueIndex]!==r.media_id)throw new AppError(400,'Keep the playing track in the music queue.');
       const [invalid]=await sql`SELECT 1 FROM unnest(${sql.array(data.queue,'TEXT')}::uuid[]) q(id) LEFT JOIN works w ON w.id=q.id WHERE w.kind IS DISTINCT FROM 'track' LIMIT 1`;
       if(invalid)throw new AppError(400,'Choose music tracks for the shared queue.');
-      await sql`UPDATE synced_rooms SET queue=${data.queue}::jsonb,queue_index=${data.queueIndex},revision=revision+1 WHERE id=${id}`;return;
+      [changed]=await sql`UPDATE synced_rooms SET queue=${data.queue}::jsonb,queue_index=${data.queueIndex},revision=revision+1 WHERE id=${id} RETURNING *`;return;
     }
     if(data.action==='kick'||data.action==='promote'){
       if(!data.userId||data.userId===r.host_id)throw new AppError(400,'Choose another party participant.');
@@ -235,22 +265,30 @@ export async function commandRoom(userId:string,id:string,input:unknown){
         if(!await validOwner(sql,id,data.userId))throw new AppError(409,'The new owner must be friends with everyone invited to this party.');
         await sql`UPDATE synced_rooms SET host_id=${data.userId} WHERE id=${id}`;
       }
-      await sql`UPDATE synced_rooms SET revision=revision+1 WHERE id=${id}`;
+      [changed]=await sql`UPDATE synced_rooms SET revision=revision+1 WHERE id=${id} RETURNING *`;
       return;
     }
+    if(data.action==='pause'&&r.paused||data.action==='play'&&!r.paused)return;
     const now=new Date();let pos=Math.min(r.duration_seconds,r.position_seconds+(!r.paused&&!r.buffering_paused?Math.max(0,now.getTime()-new Date(r.updated_at).getTime())/1000:0));
     if(data.positionSeconds!==undefined)pos=Math.min(r.duration_seconds,data.positionSeconds);
     if(data.action==='stop'){pos=0;await sql`UPDATE synced_participants SET playback_id=NULL,reading_session_id=NULL,buffering=FALSE WHERE room_id=${id}`;}
     if(reading){pos=0;await sql`UPDATE synced_participants SET ready=FALSE,unavailable=FALSE,playback_id=NULL,reading_session_id=NULL,buffering=joined WHERE room_id=${id}`;await sql`UPDATE synced_participants SET reading_session_id=${reading.id},joined=joined OR ${restoreReadingHost},buffering=FALSE WHERE room_id=${id} AND user_id=${userId}`;}
     if(p){pos=0;await sql`UPDATE synced_participants SET ready=FALSE,unavailable=FALSE WHERE room_id=${id}`;await sql`UPDATE synced_participants SET playback_id=NULL,reading_session_id=NULL,buffering=TRUE WHERE room_id=${id} AND user_id<>${userId} AND joined`;await sql`UPDATE synced_participants SET playback_id=${p.id},reading_session_id=NULL WHERE room_id=${id} AND user_id=${userId}`;}
-    await sql`UPDATE synced_rooms SET position_seconds=${pos},paused=${reading||data.action==='pause'||data.action==='stop'?true:data.action==='play'||p?false:r.paused},buffering_policy=${data.policy||r.buffering_policy},
-      reading=${data.action==='stop'||p?null:reading?reading.location:r.reading}::jsonb,reading_format=${data.action==='stop'||p?null:reading?reading.format:r.reading_format},media_type=${reading?'reading':p?.media_type??r.media_type},queue=${reading?[]:p?(p.media_type==='audio'?queue:[]):r.queue}::jsonb,queue_index=${reading?0:p?queueIndex:r.queue_index},media_id=${data.action==='stop'?null:reading?.workId??p?.media_id??r.media_id},edition=${reading?.edition??(p?p.edition||'':r.edition)},duration_seconds=${reading?0:p?.duration_seconds??r.duration_seconds},updated_at=${now},revision=revision+1,ended_at=${data.action==='end'?now:null} WHERE id=${id}`;
-  });return roomState(userId,id);
+    [changed]=await sql`UPDATE synced_rooms SET position_seconds=${pos},paused=${reading||data.action==='pause'||data.action==='stop'?true:data.action==='play'||p?false:r.paused},buffering_policy=${data.policy||r.buffering_policy},
+      reading=${data.action==='stop'||p?null:reading?reading.location:r.reading}::jsonb,reading_format=${data.action==='stop'||p?null:reading?reading.format:r.reading_format},media_type=${reading?'reading':p?.media_type??r.media_type},queue=${reading?[]:p?(p.media_type==='audio'?queue:[]):r.queue}::jsonb,queue_index=${reading?0:p?queueIndex:r.queue_index},media_id=${data.action==='stop'?null:reading?.workId??p?.media_id??r.media_id},edition=${reading?.edition??(p?p.edition||'':r.edition)},duration_seconds=${reading?0:p?.duration_seconds??r.duration_seconds},updated_at=${now},revision=revision+1,ended_at=${data.action==='end'?now:null} WHERE id=${id} RETURNING *`;
+  });
+  if(changed){
+    if(data.action==='kick')closePerson(data.userId!,id,'kicked');
+    // Before the state below is read, so the others hear of it as soon as it is true.
+    publishRoom(roomFacts(changed),['seek','item','stop'].includes(data.action));
+  }
+  return roomState(userId,id);
 }
 export async function leaveRoom(userId:string,id:string){
   const r=await authorized(userId,id,true);
   await getSql()`UPDATE synced_participants SET joined=FALSE,buffering=FALSE,playback_id=NULL,reading_session_id=NULL WHERE room_id=${id} AND user_id=${userId}`;
   if(r.host_id===userId)await getSql()`UPDATE synced_rooms SET ended_at=NOW(),revision=revision+1 WHERE id=${id}`;
+  if(r.host_id===userId)closeRoom(id,'ended');else closePerson(userId,id,'left');
   return {left:true};
 }
 

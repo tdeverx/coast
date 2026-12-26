@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { metadataSourceSchema } from '#lib/catalogue/metadata/resolve.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
+import { adminAreas, adminLevels, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
 import { administratorFeatures, type FeatureChoices, type FeaturePermissions } from '#lib/features.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { diagnosticLevels } from '../diagnostics';
@@ -46,6 +47,12 @@ export const configSchema = v.object({
   subtitleLanguages: v.array(v.string()),
   enableTrakt: v.boolean(),
   enableRequests: v.boolean(),
+  /** What admins get to, set by the owner. */
+  adminAreas: v.optional(v.strictObject(Object.fromEntries(adminAreas.map(area => [area, v.picklist(adminLevels)])) as Record<AdminArea, v.PicklistSchema<typeof adminLevels, undefined>>), openAreas),
+  /** Whether admins may make a member an admin as well. */
+  adminsMakeAdmins: v.optional(v.boolean(), false),
+  /** Who paused every automation. An admin's pause leaves the locked ones going. */
+  automationsPaused: v.optional(v.picklist(['', 'owner', 'admin']), ''),
 });
 export type CoastConfig = v.InferOutput<typeof configSchema>;
 export const defaultConfig: CoastConfig = {
@@ -82,6 +89,9 @@ export const defaultConfig: CoastConfig = {
   subtitleLanguages: ['en'],
   enableTrakt: true,
   enableRequests: true,
+  adminAreas: openAreas,
+  adminsMakeAdmins: false,
+  automationsPaused: '',
 };
 
 type ConfigDatabase = ReturnType<typeof getSql> | Pick<Database, 'execute'>;
@@ -178,7 +188,8 @@ export function featureSubject(userId: string) {
     const db = getSql();
     const [user] = await db<FeatureSubject[]>`
       select u.role, u.settings->'features' as feature_choices,
-        u.settings->'featurePermissions' as feature_permissions,
+        -- The owner may always switch to the new interface, which is where everyone else is let in.
+        case when u.owner then coalesce(u.settings->'featurePermissions', '{}'::jsonb) || '{"newInterface":true}'::jsonb else u.settings->'featurePermissions' end as feature_permissions,
         (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
         u.access_defaults, u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled,
         ${db.unsafe(homeFeatureSubject)}

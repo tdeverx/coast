@@ -63,7 +63,7 @@ Run `bun run code:inventory`, `bun run ui:inventory:check`, `bun run check`, `bu
 
 Back up the database and `secrets/` together. A logical database restore without the original credential key cannot recover provider tokens. Use a private backup directory (`umask 077`), and preserve secret-file permissions. Keep backups outside the application's transient/cache retention directories.
 
-On installations using bundled PostgreSQL, **Settings → Backups** lets administrators set a daily schedule and time zone, choose how many snapshots to keep, run a backup, and review its result. Automatic backups start disabled and pause in Developer mode. Coast runs at most one backup at a time. If Coast is offline at the chosen time, it can catch up later that calendar day. A failed run can be retried with **Back up now**.
+On installations using bundled PostgreSQL, **Settings → Backups** lets administrators choose how many snapshots to keep, set the recovery certificate, run a backup, and review its result. The daily backup is turned on and timed under Automations in the new interface. Automatic backups start disabled and pause in Developer mode. Coast runs at most one backup at a time. If Coast is offline at the chosen time, it can catch up later that calendar day. A failed run can be retried with **Back up now**.
 
 Generate a public RSA certificate and its private key outside the Coast data directory. Keep the private key and its passphrase somewhere you can recover them independently of the server. Paste only `recipient.pem` into the Backups settings. An existing RSA recovery certificate can also be used.
 

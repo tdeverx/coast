@@ -49,7 +49,7 @@ test('an uncancelled tab summary hydrates exactly one retained page',async()=>{
 
 test('API and SSR tabbed owners forward their actual Request signal',async()=>{
  const api=await Bun.file('src/lib/server/api/index.server.ts').text();
- const route=await Bun.file('src/routes/progress/+page.server.ts').text();
+ const route=await Bun.file('src/routes/(classic)/progress/+page.server.ts').text();
  expect(api).toContain('tabbedProgressData(subjectId,options,uid,segments,request.signal)');
  expect(route).toContain("tabbedProgressData(subject.id,options.output,locals.user.id,'profile',request.signal)");
 });

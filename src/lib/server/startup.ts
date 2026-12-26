@@ -8,6 +8,7 @@ import { startQueueWorker, stopQueueWorker } from './queue';
 import { stopProviderMaintenance } from '#lib/providers/maintenance.server.js';
 import { runtimeEvidence } from './diagnostics/runtime';
 import {closeDb} from './db';
+import { closeAllLines } from '#lib/playback/synced/lines.server.js';
 import { startBackupScheduler } from '#lib/backups/service.server.js';
 
 type Runtime = { register?: () => void; initialization: Promise<void>; stop: () => void };
@@ -20,6 +21,7 @@ export function platformStopping() { return shutdown.started; }
 /** The adapter stops HTTP; stop new background work and bound pool draining. */
 export function stopPlatform(): Promise<void> {
   shutdown.started=true;
+  closeAllLines();
   return shutdown.closing ??= Promise.resolve().then(() => processState[runtimeKey]?.stop()).catch(() => {})
     .then(() => stopReadingCache()).catch(() => {})
     .then(() => closeDb({timeout:2})).catch(() => {});
