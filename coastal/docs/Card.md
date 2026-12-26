@@ -14,6 +14,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
+| `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |

@@ -59,7 +59,7 @@
   {#snippet children(menu, behind, request)}
     <!-- The one thing to do right here: play it, read it, or ask for it when it is not there. A game has none, and neither has someone who only looks. -->
     {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line} leads={large ? { icon: 'info', label: 'Learn more' } : undefined}
       badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
       onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} />
   {/snippet}

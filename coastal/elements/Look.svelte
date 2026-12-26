@@ -4,14 +4,16 @@
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
+  import { resized } from '../materials/resized';
   import Shade from '../materials/Shade.svelte';
   import Icon from './Icon.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, children }: {
+  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, onroom, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
@@ -30,6 +32,10 @@
     /** Its name as a picture, for a large one. */
     logo?: string;
     line?: string;
+    /** What is in the foot of a large one stands above a button there. */
+    raised?: boolean;
+    /** How much of a large one is free above what is in its foot, in px. */
+    onroom?: (px: number) => void;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
@@ -41,6 +47,7 @@
   let ready = false;
   $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
   const still = () => untrack(() => { ready = here = wants; made = wants; });
+  const measure: Attachment<HTMLElement> = (node) => resized(() => onroom?.(node.offsetTop), node);
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
@@ -54,7 +61,7 @@
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large class:raised {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>
@@ -75,6 +82,7 @@
 
   .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); pointer-events: none; }
   .foot.large { display: grid; gap: var(--space-gap); }
+  .foot.raised { bottom: calc(var(--size-control) + 2 * var(--space-gap)); }
   .round .foot { inset-inline: calc(100% / 5); text-align: center; } /* by hand: where a circle is still wide enough for words */
   /* It comes up out of nothing: what is not there yet runs out softly, and is not cut off. by hand: the soft stretch is as long as the line is high */
   .more { display: block; height: calc(var(--near) * var(--space-gap)); }

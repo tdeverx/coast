@@ -17,6 +17,8 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `name` | `string` |  |  |
 | `logo` | `string` |  | Its name as a picture, for a large one. |
 | `line` | `string` |  |  |
+| `raised` | `boolean` | `false` | What is in the foot of a large one stands above a button there. |
+| `onroom` | `(px: number) => void` |  | How much of a large one is free above what is in its foot, in px. |
 | `children` | `Snippet` | required | The picture: a `Media`. |
 
 <!-- /options -->
