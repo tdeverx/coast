@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { held, stack } from './hold';
+import { held, stack, togo } from './hold';
 
 const high = (highs: Record<string, number>) => (id: string) => highs[id]!;
 const was = stack(['a', 'b', 'c'], high({ a: 60, b: 110, c: 60 }));
@@ -27,4 +27,10 @@ test('nothing above it counts, it never goes past the newest, and one that is go
   expect(held(20, was.over, stack(['a', 'b'], high({ a: 60, b: 110 })).over, 'b')).toBe(0);
   expect(held(20, was.over, was.over, undefined)).toBe(20);
   expect(held(20, was.over, stack(['a'], high({ a: 60 })).over, 'b')).toBe(20);
+});
+
+test('one on its way in has the rest of its height to go, and one that is there or unknown has none', () => {
+  expect(togo(was, 'b', 30)).toBe(80);
+  expect(togo(was, 'b', 112)).toBe(0);
+  expect(togo(was, 'd', 0)).toBe(0);
 });

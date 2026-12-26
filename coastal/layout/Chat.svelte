@@ -32,7 +32,7 @@
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
   import { Feed, MOST } from './feed.svelte';
-  import { lasts } from '../tokens/hands';
+  import { lasts, waits } from '../tokens/hands';
   import { Drop, type Held } from './hands.svelte';
 
   let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
@@ -145,8 +145,12 @@
 
   /** One less with something beside the pill, which is glass as well. */
   const many = $derived(MOST - Number(!!aid.what));
+  /** A finger is on this one, from there until it has become a press or something else. */
+  let pressed = $state<string>();
+  /** This one stays where it is, and by itself: one with the pill it could not be pressed. */
+  const holds = $derived(about ?? pressed);
   // What is said: which of it is in sight, for how long, and how far someone has scrolled back.
-  const feed = new Feed({ lines: () => lines, open: () => open, over: () => over, about: () => about, many: () => many, link });
+  const feed = new Feed({ lines: () => lines, open: () => open, over: () => over, about: () => about, holds: () => holds, many: () => many, link });
 
   const there = $derived((up || feed.rows.length > 0) && !(aside && screen.narrow));
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
@@ -166,6 +170,18 @@
   function pick() { if (!open) before = document.activeElement; straight = !open; about = undefined; open = picking = true; }
   /** Who had the keyboard before, and gets it back. And whether there was no line to write in first. */
   let before: Element | null = null, straight = false;
+  const lets = () => { pressed = undefined; };
+  const touched = (id: string): Attachment<HTMLElement> => (node) => { const on = ({ target }: Event) => { if (node.firstElementChild?.contains(target as Node)) pressed = id; }; node.addEventListener('pointerdown', on); return () => node.removeEventListener('pointerdown', on); };
+  $effect(() => {
+    if (!pressed) return;
+    const stop = new AbortController(), { signal } = stop;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    // The press itself comes a moment after the finger is up, and not at all when it went elsewhere.
+    addEventListener('pointerup', () => { late = setTimeout(lets, waits.leaves); }, { signal });
+    addEventListener('click', lets, { signal });
+    addEventListener('pointercancel', lets, { signal });
+    return () => { stop.abort(); clearTimeout(late); };
+  });
   /** In the message itself, and a second press leaves it. */
   const answer = (line: ChatLine) => { about = about === line.id ? undefined : line.id; };
   function close() {
@@ -247,12 +263,13 @@
   <div class="scroll" class:open bind:this={feed.scroller} onscroll={feed.scrolls}><div class="sight"><Fade edge="top" late stands={feed.room.last} blurs={runsOutBlurred() && feed.tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
-      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
+      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={({ target, currentTarget }) => { if (target === currentTarget && !pressed) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
         {#each feed.rows as { line, out, up, still, rises }, i (line.id)}
           <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
           {@const id = line.id}
+          <!-- A share is only for one that is partly in the pill. Glass that has stood by itself takes any share, also none, for being in it, and then no press. -->
           <div class="row" class:still {@attach follow('--high', () => (up ? feed.highs[id] ?? 0 : 0), 'push', 'px', { there: () => feed.stands(id) })}>
-            <div class="line" inert={rises} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && feed.sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
+            <div class="line" inert={rises} {@attach touched(id)} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && id !== holds && (feed.sight.lowest || (!still && 0)))} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
           </div>
         {/each}
       </div>

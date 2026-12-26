@@ -14,3 +14,6 @@ export function held(back: number, was: ReadonlyMap<string, number>, now: Readon
   const from = id === undefined ? undefined : was.get(id), to = id === undefined ? undefined : now.get(id);
   return from === undefined || to === undefined ? back : Math.max(0, back + to - from);
 }
+
+/** How far one that comes in still has to go, when this much of it is there. */
+export const togo = ({ under, over }: Stack, id: string, there: number) => Math.max(0, (over.get(id) ?? 0) - (under.get(id) ?? 0) - there);
