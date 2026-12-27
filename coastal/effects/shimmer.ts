@@ -17,7 +17,7 @@ export const band = `linear-gradient(var(--turn), ${steps
  */
 export function sweep(light: HTMLElement, box: HTMLElement, now: boolean) {
   const running = light.getAnimations({ subtree: true }).filter((animation) => 'animationName' in animation);
-  const entered = box.offsetWidth / 2 / (box.offsetWidth + light.offsetWidth);
+  const long = parseFloat(getComputedStyle(box).maskSize), entered = long / 2 / (long + light.offsetWidth);
   for (const animation of running) {
     if (now) animation.currentTime = entered * Number(animation.effect!.getComputedTiming().duration);
     else animation.startTime = 0;
