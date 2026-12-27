@@ -114,6 +114,7 @@
   let awake = $state(true), keys = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
   const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds || keys);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
+  const foot = $derived(hands.high);
   /** How high the pill is, also when it is only out for the way past an intro. */
   const rise = $derived(there || (up && !covered && pulled === 0 && hands.offers) ? foot : 0);
   $effect(() => { controls = there; stands = rise; });
@@ -126,7 +127,6 @@
 
   // by hand: until the film says what it is
   let wide = $state(0), high = $state(0), ratio = $state(16 / 9);
-  const foot = $derived(hands.high);
   const screen: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; high = node.offsetHeight; }, node);
   /** As large as it can be with all of it in sight. */
   const fits: Attachment<HTMLElement> = (node) => {
