@@ -1,5 +1,6 @@
 // What comes round by itself: once a day what happened Backstage, for whoever runs the server, and once a week the new episodes of the shows someone watches.
 import { sql } from 'drizzle-orm';
+import { endBusy } from '#lib/social/status.server.js';
 import { getDb } from '../db';
 import { causeOpenSql, notificationJobSql, notifyMany } from './index';
 
@@ -61,8 +62,9 @@ export async function newThisWeek(now = new Date()) {
 }
 
 let looked = 0;
-/** Every quarter of an hour is often enough for something that comes once a day. */
+/** Busy ends to the minute. For what comes once a day, every quarter of an hour is often enough. */
 export async function noticeRounds(now = new Date()) {
+  await endBusy();
   if (now.getTime() - looked < 15 * 60_000) return;
   looked = now.getTime();
   await backstageDay(now);
