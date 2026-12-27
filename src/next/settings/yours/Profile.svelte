@@ -1,22 +1,20 @@
-<!-- One profile in your home, or in the one an admin looks at: who it is, and how much of what you can do is theirs. Your own, and one with an account, say what they are themselves. -->
+<!-- One profile in your home, or in the one an admin looks at: who it is, and how much of what you can do is theirs. One with an account says what they are themselves. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
   import { Cell, Cells, Field, Picker, Stack, Switch } from 'coastal';
-  import { ratings, type Profile } from '#lib/auth/home-profile.js';
-  import type { UserSettings } from '#lib/server/db/schema.js';
+  import { profileArtwork, ratings, type Profile } from '#lib/auth/home-profile.js';
   import { asker } from '../../ask.svelte';
-  import { told } from '../../notes/told';
   import Hours from '../../people/Hours.svelte';
   import Handed from '../../people/Links.svelte';
   import Lines from '../Lines.svelte';
   import { homes as mine, insideOf, type Homes } from './homes.svelte';
   import { accountStates, dayOf, endOf, hoursTo, inAccess, inside, shelves, speedOf, speedTo, useOptions, usesOf, using, whoOf } from './living';
   import Lock from './Lock.svelte';
-  import { pictureOf } from './picture';
+  import Picture from './Picture.svelte';
   let { path, user, homes = mine, whose, disabled = false, onopen, onback }: {
     /** Which one, and what of it. */
     path: string[];
-    user: { id: string; settings: UserSettings };
+    user: { id: string };
     /** Someone else's home, for an admin, and what they are called. A PIN and an account of their own stay between the two of them. */
     homes?: Homes; whose?: string;
     /** Only to look at. */
@@ -28,18 +26,12 @@
   const id = $derived(path[0]!), one = $derived(homes.one(id)), away = $derived(homes.mine(id)), who = $derived(one && whoOf(one));
   onMount(() => untrack(() => { void homes.read(user.id).then(() => { if (who === 'profile' && !homes.libraries) void homes.look(); }); }));
 
-  const yourself = $derived(user.settings.profile?.displayName ?? '');
   const access = $derived(one?.access), jellyfin = $derived(access?.jellyfin), scope = $derived(homes.scope);
   const waiting = $derived(one?.promotion === 'pending'), held = $derived(disabled || waiting || homes.doing === id), sets = insideOf(untrack(() => homes), () => id);
   const all = $derived(shelves(homes.libraries ?? [], one?.libraries ?? [], whose));
   const none = $derived(homes.libraries && !homes.libraries.length ? (whose ? `${whose} has no libraries to share yet. That takes their own Jellyfin account, and the server’s key.` : 'You have no libraries to share yet. That takes your own Jellyfin account, and an admin who gave Coast the server’s key.') : undefined);
 
-  let drawing = $state(false);
-  const picture = async (file?: File) => {
-    if (!file || drawing) return;
-    drawing = true;
-    try { const image = await pictureOf(file); await homes.change(id, 'Their picture', (now) => ({ ...now, artwork: { name: 'Custom image', image } })); } catch (cause) { told.failed('Their picture', cause); } finally { drawing = false; }
-  };
+  const wear = (image: string | null) => homes.wear(id, profileArtwork(image));
   const rename = (name: string) => { if (name.trim() && name.trim() !== one?.name) void homes.change(id, 'Their name', (now) => ({ ...now, name: name.trim() })); };
 
   let links: string[] = $state.raw([]);
@@ -50,16 +42,8 @@
   const askLeave = (home: string) => { asker.now = { title: `Leave ${home}’s home?`, message: 'You keep your account and everything in it. Only their home no longer opens it.', yes: 'Leave', danger: true, run: async () => { if (await homes.leave(id)) onback(); } }; };
 </script>
 
-{#snippet called(nickname: string, name: string, locked: boolean, line: string)}
-  <Cells title="Who is watching" message="What you are called where your home chooses who is watching.">
-    <Cell icon="smile" label="Nickname"><Field length={60} autocomplete="off" placeholder={name} value={nickname} ondone={(text) => { if (text.trim() !== nickname) void homes.yourself(id, yourself, 'Your nickname', { nickname: text.trim() }); }} /></Cell>
-    <Lock {locked} {line} onset={(lock) => void homes.yourself(id, yourself, 'Your PIN', { lock })} />
-  </Cells>
-{/snippet}
-
 {#if away}
   <Stack>
-    {@render called(away.account?.nickname ?? '', yourself || away.name, away.locked, 'Without one, everyone in this home can open your account')}
     <Cells label="This home"><Cell icon="logout" label="Leave this home" danger busy={homes.doing === id} onclick={() => askLeave(away.home)} /></Cells>
   </Stack>
 {:else if !one}
@@ -68,7 +52,7 @@
     {:else}<Cell icon="user" label={homes.ready ? 'This profile is no longer there' : 'Looking'} busy={!homes.ready} />{/if}
   </Cells></Stack>
 {:else if who === 'you'}
-  <Stack>{@render called(one.account?.nickname ?? '', yourself || one.name, one.locked, 'Without one, your password opens it')}</Stack>
+  <Stack><Cells label={one.name} message="What they are called and their PIN are their own to set."><Cell icon="shield" label="PIN" value={one.locked ? 'Set' : 'None'} /></Cells></Stack>
 {:else if who === 'linked'}
   <Stack>
     <Cells label={one.name} message="They look after their own name, picture and PIN.">
@@ -77,12 +61,13 @@
     </Cells>
     <Cells label="This profile"><Cell icon="logout" label="Take out of your home" danger busy={homes.doing === id} onclick={() => askUnlink(one)} /></Cells>
   </Stack>
+{:else if path[1] === 'picture'}<Picture name={one.name} face={one.artwork?.image} pack={path[2]} page={!!whose} {wear} {onopen} />
 {:else if path[1] === 'jellyfin'}
   <Stack>{#each inside as { id: group } (group)}<Lines of={group} settings={sets} disabled={held} />{/each}</Stack>
 {:else if access}
   <Stack>
     <Cells label={one.name} message={waiting ? `They have a link to make their own account. Until they do, or ${whose ?? 'you'} ${whose ? 'takes' : 'take'} it back, nothing here can change.` : undefined}>
-      <Cell icon="user" art={one.artwork?.image} label="Picture" busy={drawing} disabled={held}><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => void picture(files[0])} /></Cell>
+      <Cell icon="user" art={one.artwork?.image} label="Picture" opens disabled={held} onclick={() => onopen('picture')} />
       <Cell icon="user" label="Name" disabled={held}><Field required length={60} autocomplete="off" value={one.name} ondone={rename} /></Cell>
       {#if !whose}<Lock locked={one.locked} disabled={held} onset={(lock) => void homes.change(id, 'Their PIN', (now) => ({ ...now, locked: lock.locked }), lock)} />{/if}
     </Cells>

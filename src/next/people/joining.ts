@@ -32,7 +32,7 @@ export type Invite = {
   hasSetupFailure: boolean;
 };
 /** As its own page has it. */
-export type Details = Invite & { presetId: string | null; issuerId: string | null; account: Account; membershipDays: number | null };
+export type Details = Invite & { presetId: string | null; issuerId: string | null; account: Account; membershipDays: number | null; /** Where its letter went. */ email: string | null };
 export type Pages<T> = { items: T[]; next: string | null };
 
 /** Only whoever sent it gave it a name. */
@@ -76,6 +76,8 @@ export const wentOf = ({ readyAt, userId, provisioning, failed }: Omit<Claim, 'i
 // A new one.
 export type Form = {
   name: string; group: string; account: Account; server: string;
+  /** Where its letter goes. Empty is only a link to hand over. */
+  email: string;
   libraries: string[]; /** Every library, and the ones that come later. */ every: boolean;
   /** How many days they stay a member. Empty is for good. */
   member: string;
@@ -90,18 +92,21 @@ export function takes(group: Group | undefined, servers: Server[]): Pick<Form, '
   const { account, folders, jellyfin, membershipDays } = group?.defaults ?? emptyInviteDefaults, there = usable(servers);
   return { group: group?.id ?? '', account, server: (account !== 'coast' && group?.serverId) || (there.length === 1 ? there[0]!.id : ''), libraries: [...folders], every: jellyfin.EnableAllFolders === true, member: membershipDays === null ? '' : String(membershipDays) };
 }
-export const blank = (servers: Server[]): Form => ({ name: '', ...takes(undefined, servers), days: '7', of: '1', links: '1' });
+export const blank = (servers: Server[]): Form => ({ name: '', email: '', ...takes(undefined, servers), days: '7', of: '1', links: '1' });
+/** A letter goes to one person, so then there is one link, good for one. */
+export const mailed = (form: Pick<Form, 'email'>) => !!form.email.trim();
+export const address = (text: string) => /^[^\s@]+@[^\s@]+$/.test(text.trim());
 /** Why some kinds of account can't be picked. */
 export const why = (servers: Server[], group?: Group) => (!servers.length ? 'Jellyfin is not connected' : !usable(servers).length ? 'Coast needs a Jellyfin key to make accounts' : limited(group) ? `${group!.name} has limits only this can hold` : undefined);
 export const kinds = (servers: Server[], group?: Group) => accounts.map((one) => ({ ...one, disabled: one.value === 'coast' ? limited(group) : !usable(servers).length || (limited(group) && one.value !== 'managed') }));
 export const good = (form: Form, servers: Server[], group?: Group) =>
-  !!form.name.trim() && within(form.of, limits.people) && within(form.links, limits.links) && within(form.days, limits.days) && (!form.member || within(form.member, limits.memberDays))
+  !!form.name.trim() && (mailed(form) ? address(form.email) : within(form.of, limits.people) && within(form.links, limits.links)) && within(form.days, limits.days) && (!form.member || within(form.member, limits.memberDays))
   && !kinds(servers, group).find(({ value }) => value === form.account)!.disabled
   && (form.account === 'coast' || (usable(servers).some(({ id }) => id === form.server) && (form.every || !!form.libraries.length)));
 
 /** What Coast is sent. A group nobody changed anything about goes along as it is by then, and else with what is different. */
 export function bodyOf(form: Form, servers: Server[], group?: Group) {
-  const body = { label: form.name.trim(), days: Number(form.days), maxUses: Number(form.of), count: Number(form.links), presetId: group?.id };
+  const body = { label: form.name.trim(), days: Number(form.days), maxUses: mailed(form) ? 1 : Number(form.of), count: mailed(form) ? 1 : Number(form.links), presetId: group?.id, ...(mailed(form) && { email: form.email.trim() }) };
   const start = takes(group, servers), same = (Object.keys(start) as (keyof typeof start)[]).every((key) => String(start[key]) === String(form[key]));
   if (same) return body;
   const { serverId: _, connectionId: __, jellyfinConfiguration, jellyfinTimeZone, ...rest } = group?.defaults ?? emptyInviteDefaults, membershipDays = form.member ? Number(form.member) : null;

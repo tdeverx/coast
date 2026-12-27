@@ -311,7 +311,7 @@ export async function signOutOthers(asker: Asker) {
 export async function tellOfSignIn(user: SessionUser, sessionId: string, visitor: Visitor) {
   const [{ name }] = await getSql()<{ name: string }[]>`select d.name from sessions s join user_devices d on d.id = s.device_id where s.id = ${sessionId}`;
   const from = visitor.address ? `${name}, from ${visitor.address}` : name;
-  await (await import('../notifications')).notify({ userId: user.id, kind: 'sign-in', level: 'persistent', locked: true, title: 'New sign-in', body: from, sourceKey: `sign-in:${sessionId}` });
+  await (await import('../notifications')).notify({ userId: user.id, kind: 'sign-in', level: 'persistent', locked: true, title: 'New sign-in', body: from, sourceKey: `sign-in:${sessionId}`, data: { actorId: user.id, subjectId: sessionId, destination: '/settings/account' } });
   const kept = await keptOf(getSql(), user.id);
   if (kept.alerts && reaches(kept, await mailReady()))
     postMail({ to: kept.email!, subject: 'New sign-in to Coast', lines: [`${kept.name} was signed in on a device Coast hasn’t seen before: ${from}.`, 'If that was you, there’s nothing to do.'], ...letterHome('If it wasn’t you, look at your devices') });
@@ -339,7 +339,7 @@ export async function settleSignIn(asker: Asker, id: string, raw: unknown): Prom
   return settled;
 }
 
-/** For someone who lost all of it: an admin who may change them takes the second step and the passkeys away, and says who they are some other way. */
+/** For someone who lost all of it: an admin who may change them turns the second step off, and says who they are some other way. */
 export async function clearSecondStep(admin: SessionUser, userId: string) {
   if (admin.id === userId) throw new AppError(400, 'Change your own under Security.');
   await getSql().begin(async (db) => {

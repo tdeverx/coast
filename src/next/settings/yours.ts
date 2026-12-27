@@ -16,11 +16,13 @@ const effects = (from: readonly { id: string; label: string; group?: string }[])
 const part = (field: string, label: string, icon: Setting['icon'], from: keyof typeof effectOptions, start?: string) => one(`mix-${field}`, label, icon, effects(effectOptions[from]), { keeps: `seasonalEffects.mix.${field}`, start, needs: 'mix' });
 
 export const yours: Tab[] = [
-  { id: 'account', label: 'Account', icon: 'user', groups: [
-    { id: 'sign-in', name: 'Signing in', settings: [
+  { id: 'profile', label: 'Profile', icon: 'user', groups: [
+    { id: 'watching', name: 'Who’s watching', settings: [
       onOff('skip-picker', 'Skip the profile picker', 'friends', true, { keeps: 'skipSingleProfilePicker', line: 'While you’re the only one', own, also: 'home profiles start who is watching' }),
     ] },
-    { id: 'apps', name: 'Apps', settings: [onOff('api', 'Apps can use your account', 'key', true, { keeps: 'features.api', own, also: 'api token webhook developer' })] },
+  ] },
+  { id: 'security', label: 'Security', icon: 'shield', groups: [
+    { id: 'apps', name: 'Keys', settings: [onOff('api', 'Apps can use your account', 'key', true, { keeps: 'features.api', own, also: 'api token webhook developer' })] },
   ] },
   { id: 'playback', label: 'Playback', icon: 'play', groups: [
     { id: 'next', name: 'What comes next', settings: [
@@ -130,4 +132,5 @@ export const yours: Tab[] = [
       one('winner', 'Follow', 'link', choices({ manual: 'Ask you', coast: 'Coast', jellyfin: 'Jellyfin', trakt: 'Trakt' }), { keeps: 'syncConflictWinner', own, also: 'sync conflict preferred account' }),
     ] },
   ] },
+  { id: 'about', label: 'About', icon: 'info', groups: [] },
 ];

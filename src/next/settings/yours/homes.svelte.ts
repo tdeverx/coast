@@ -87,12 +87,19 @@ export class Homes {
     this.#going = [...this.#going, going];
     try { await run(); } catch (cause) { told.failed(what, cause, run); } finally { this.#going = this.#going.filter((one) => one !== going); }
   };
+  /** Puts a picture on. Throws, because the page where it is picked says it. */
+  wear = (id: string, artwork: Profile['artwork']) => this.#next(async () => {
+    const before = this.#known.profiles.find((one) => one.id === id);
+    if (!before) throw new Error('This profile is no longer there.');
+    await this.#does('save', { profile: JSON.stringify(bodyOf(before, { ...before, artwork })) });
+  });
   /** Your own part: what they call you when they choose who is watching, and your PIN. `displayName` is the name you have now, which goes along as it is. */
   yourself = async (id: string, displayName: string, what: string, { nickname, lock }: { nickname?: string; lock?: Lock }) => {
     const run = () => this.#next(async () => {
       const here = this.#known.profiles.find((one) => one.id === id), there = this.#known.own.find((one) => one.id === id), one = here ?? there;
-      if (!one?.account) throw new Error('This profile is no longer there.');
-      await this.#does(here ? 'save' : 'saveOwn', { profile: JSON.stringify({ id, name: one.name, account: { displayName, nickname: nickname ?? one.account.nickname }, ...lock }) });
+      // A profile without an account of its own only has a PIN to say something about.
+      if (!one || (!one.account && nickname !== undefined)) throw new Error('This profile is no longer there.');
+      await this.#does(here ? 'save' : 'saveOwn', { profile: JSON.stringify({ id, name: one.name, ...(one.account && { account: { displayName, nickname: nickname ?? one.account.nickname } }), ...lock }) });
       await refreshRouteDependencies(['session', 'home-profiles']).catch(() => {});
     });
     try { await run(); } catch (cause) { told.failed(what, cause, run); }
