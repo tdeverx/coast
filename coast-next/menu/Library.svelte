@@ -44,7 +44,7 @@
   <Page>
     {@render places()}
     <Section title={place.name} shown={at.part ?? 'all'}>
-      {#snippet end()}{#if parts.length > 1}<Segmented label="In {place.name}" options={[...(menus.split.own ? [] : [{ value: '', label: 'All' }]), ...parts.map(({ id, name }) => ({ value: id, label: name }))]} bind:value={() => at.part ?? '', (part) => menus.turn(part || undefined)} />{/if}{/snippet}
+      {#snippet end()}{#if parts.length > 1}<Segmented label="In {place.name}" options={[...(menus.own ? [] : [{ value: '', label: 'All' }]), ...parts.map(({ id, name }) => ({ value: id, label: name }))]} bind:value={() => at.part ?? '', (part) => menus.turn(part || undefined)} />{/if}{/snippet}
       {#snippet children(which)}{@const now = parts.find(({ id }) => id === which)}{@render cards(first(inside(now ?? place)))}{/snippet}
     </Section>
     {#if going.length && going.length < items.length}<Section title="Halfway">{@render cards(going)}</Section>{/if}

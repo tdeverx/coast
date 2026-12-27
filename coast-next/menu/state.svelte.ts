@@ -1,23 +1,29 @@
 // Where you are, which split and which menu. No looks in here.
 import { tick } from 'svelte';
-import { always, picked, said, splits, waysTo, yours, type Place } from './splits';
+import { always, picked, said, splits, stepped, waysTo, yours, type Place } from './splits';
 import { title, titles, about, type Title } from './titles';
 
 /** `find` is what someone came for: it stands first. */
 export type At = { place?: string; part?: string; title?: string; find?: string };
 export type Form = 'steps' | 'once' | 'pictures' | 'named' | 'strip';
-export const forms: { id: Form; name: string; line: string }[] = [
-  { id: 'steps', name: 'Step in', line: 'As today' },
-  { id: 'once', name: 'All at once', line: 'Everything on one sheet' },
-  { id: 'pictures', name: 'Pictures', line: 'What is in it, and how much' },
-  { id: 'named', name: 'Where you are', line: 'The button says it' },
-  { id: 'strip', name: 'Along the top', line: 'Always in sight' },
+/** What each is good and bad at is about the types, seven lines of them. */
+export const forms: { id: Form; name: string; idea: string; good: string; bad: string; /** The one I would take. */ mine?: boolean }[] = [
+  { id: 'once', name: 'All at once', idea: 'Everything on one sheet.', mine: true,
+    good: 'One press to any type. For You, Discover, Later and Upcoming share one line, so the types have the rest.', bad: 'Those four are only icons. Discover and Later are for all types together.' },
+  { id: 'steps', name: 'Step in', idea: 'Each type has its own pages.',
+    good: 'Closest to today. Discover only films, or keep only books for later.', bad: 'Always two presses, and Discover and Later are there seven times.' },
+  { id: 'pictures', name: 'Pictures', idea: 'A picture of what is in it.',
+    good: 'The easiest to tell apart, and the nicest to look at.', bad: 'The tallest of the five, and the names lie on top of the picture.' },
+  { id: 'named', name: 'Where you are', idea: 'The button says it.',
+    good: 'You always see which type you are in, also far down the page.', bad: 'The button changes width with every page, and the search moves with it.' },
+  { id: 'strip', name: 'Along the top', idea: 'Always in sight.',
+    good: 'No menu to open for the types.', bad: 'Seven words take most of the top. On a phone they stand on the page and scroll sideways, and an eighth type won’t fit.' },
 ];
 const asked = new URLSearchParams(location.search);
 
 export class Menus {
   form = $state<Form>(forms.find(({ id }) => id === asked.get('menu'))?.id ?? 'once');
-  id = $state(splits.find(({ id }) => id === asked.get('split'))?.id ?? 'merged');
+  id = $state(splits.find(({ id }) => id === asked.get('split'))?.id ?? 'types');
   /** What stands in a menu of your own. */
   picked = $state(picked);
   at = $state.raw<At>({});
@@ -30,11 +36,15 @@ export class Menus {
   cursor = $state(0);
 
   readonly split = $derived(splits.find(({ id }) => id === this.id)!);
-  readonly places = $derived(this.id === 'yours' ? yours(this.picked) : this.split.places);
+  /** The types in the menu with steps: each has pages of its own. */
+  readonly paged = $derived(this.id === 'types' && this.form === 'steps');
+  readonly places = $derived(this.id === 'yours' ? yours(this.picked) : this.paged ? stepped : this.split.places);
+  readonly own = $derived(!!this.split.own || this.paged);
+  readonly kind = $derived(forms.find(({ id }) => id === this.form)!);
   /** The places side by side, with the front first. */
   readonly along = $derived([{ value: '', label: 'For You' }, ...this.places.map(({ id, name }) => ({ value: id, label: name }))]);
   /** What is there beside the split. */
-  readonly always = $derived(this.split.own ? [] : always);
+  readonly always = $derived(this.own ? [] : always);
   readonly place = $derived(this.one(this.at));
   readonly name = $derived(this.nameOf(this.at));
   readonly icon = $derived(this.place?.icon ?? 'home');
@@ -42,7 +52,8 @@ export class Menus {
 
   one({ place }: At): Place | undefined { return [...this.places, ...always].find(({ id }) => id === place); }
   nameOf(at: At) { return at.title ? title(at.title).name : this.one(at)?.name ?? 'For You'; }
-  go = (at: At) => {
+  go = (to: At) => {
+    const at = this.whole(to);
     if (JSON.stringify(at) === JSON.stringify(this.at)) return void window.scrollTo({ top: 0 });
     this.trail = !at.place && !at.title ? [] : [...this.trail, this.at];
     this.at = at; window.scrollTo({ top: 0 });
@@ -50,6 +61,14 @@ export class Menus {
   back = () => { const last = this.trail.at(-1); if (!last) return; this.trail = this.trail.slice(0, -1); this.at = last; };
   /** Another part of the same page is no step further. */
   turn = (part?: string) => { this.at = { place: this.at.place, part }; };
+  /** A type with pages of its own opens on its library. */
+  whole(at: At): At { return this.paged && !at.part && this.places.some(({ id }) => id === at.place) ? { ...at, part: `${at.place}-library` } : at; }
+  /** Another menu on the same page, and open, since that is what there is to see. */
+  change = async (form: Form) => {
+    this.open = false; this.form = form;
+    this.at = this.at.title ? this.at : this.whole({ place: this.at.place }); this.trail = [];
+    await tick(); this.open = form !== 'strip' && form !== 'named';
+  };
   /** Another split starts at the front, with its menu open, since that is what there is to see. */
   take = async (id: string, open = true) => {
     this.id = id; this.at = {}; this.trail = []; window.scrollTo({ top: 0 });
