@@ -12,12 +12,16 @@
   import Link from '../elements/Link.svelte';
   import { useAside } from './aside.svelte';
   import { provideRow } from './row.svelte';
+  import { useSided } from './sided';
+  import Fade from '../materials/Fade.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { runsOutBlurred } from '../materials/materials';
   import Swap from '../materials/Swap.svelte';
   import { nearScreen } from '../materials/near';
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
   const side = useAside(), { share } = useMotion();
+  const sided = useSided();
   provideRow();
   let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, onend, children: content }: {
     title: string;
@@ -41,6 +45,9 @@
     onend?: () => void;
     children: Snippet<[shown: string]>;
   } = $props();
+  /** In a `Side`: how far a row goes on past it, in px, and whether something is there. Until then nothing has to run out. */
+  let lead = $state(0), gone = $state(false);
+  const reach: Attachment<HTMLElement> = (node) => resized(() => { lead = node.offsetWidth; }, node);
   /** Only a row that is new goes to where it starts. Where someone scrolled to stays. */
   const start: Attachment<HTMLElement> = (node) => {
     const first = untrack(() => at);
@@ -74,13 +81,17 @@
   const last = (tell: () => void): Attachment<HTMLElement> => (node) => nearScreen(node, (near) => { if (near) tell(); });
 </script>
 
+{#snippet row(shown: string)}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
+  <div class="row" role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start}>{@render content(shown)}</div>
+{/snippet}
+
 <section class:railed={side.rail} aria-label={title} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}</div>
+  {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render row(now.shown)}</Fade></div>{:else}{@render row(now.shown)}{/if}
   {/if}{/snippet}</Swap>
 </section>
 
@@ -104,8 +115,8 @@
     /* What scrolls cuts off what stands out of it, so there is room for glass that lifts or is pulled at. It takes no space. */
     margin-block: calc(-1 * var(--space-gap));
     padding-block: var(--space-gap);
-    padding-inline: var(--space-edge) var(--end);
-    scroll-padding-inline: var(--space-edge) var(--end);
+    padding-inline: calc(var(--space-edge) + var(--lead, 0px)) var(--end);
+    scroll-padding-inline: calc(var(--space-edge) + var(--lead, 0px)) var(--end);
     /* It comes to rest with a card at its start, never halfway through one, or at its end. */
     scroll-snap-type: x mandatory;
     overflow-x: auto;
@@ -114,5 +125,9 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
+  /* In a side it goes on past that, and what runs out takes the room for the glass along. */
+  .leads { position: relative; min-width: 0; margin-block: calc(-1 * var(--space-gap)); margin-inline-start: calc(-1 * var(--lead, 0px)); }
+  .leads .row { margin-block: 0; }
+  .lead { position: absolute; width: var(--lead, 0px); height: 0; }
   .row > :global(*) { flex: none; scroll-snap-align: start; }
 </style>
