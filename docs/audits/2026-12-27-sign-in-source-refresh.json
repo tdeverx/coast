@@ -42,6 +42,14 @@
       "previous": "e677a8b7d3e100cc644ed9c4fdecbefc9e6ca1e7dc9567636a911de2cd377c0d",
       "current": "79b8fdecbaf6c618314bcd3621f5d2b01e3c58a3340805ab52af6ebe5928486b"
     },
+    "src/lib/auth/ui/AccountAccess.svelte": {
+      "previous": "7fe57164625d761e61419c661dfadde2a6975c9fb943e34e1a309f41c7d84adf",
+      "current": "b3e44fad5909a2a5c9deff306b1be1c034b435f9fdbd434560e84b3e80b0008e"
+    },
+    "src/lib/auth/ui/MemberInvites.svelte": {
+      "previous": "db209d35c7291aa5df6a5ba14717bf02c93fb5a86448afeee41a89c6500afe1f",
+      "current": "d5cfbb22329698ee91ed52d8009d7e88e5dd14ba12112b8108f189aeadd1b5d5"
+    },
     "src/lib/diagnostics.ts": {
       "previous": "8560a1f24cfe3bc848837d525012765888f57a013d08528c42df74d54787af14",
       "current": "b970d5c376140ae989c6a086fab1d96260d8998327677945bed830f36ccbe960"
@@ -68,7 +76,7 @@
     },
     "src/lib/server/auth/invites.server.ts": {
       "previous": "81a80ce9bdbdfbae534eb593aecda688e95bc103e4019bfdce446be02af2d9c8",
-      "current": "318dff2dae433eafa4a6d41bde1ca349f730b8d3433ea27522dfcb59b5744a0a"
+      "current": "2724edf50d09191fe6028a1accbc3491a50cec1000a0f80b6fc49039b8b37644"
     },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "26b5c1cd9acd2015e4151990a8eb4fbc680400ad82361e441da81b444645e01c",
@@ -120,11 +128,11 @@
     },
     "src/routes/(classic)/login/+page.server.ts": {
       "previous": "54f7477fdb94f8fa7f2eed85072fad941ad8f2bcb9f7bbd003cb802b4129abb1",
-      "current": "a1760d9c8499fc53937f3ecbde42192b56c2d1dbf572ae117f112f126bcff6d6"
+      "current": "b8cdfe9f02863a383e16d0a9361e69369e939a971df08898ab406b7befcbe82f"
     },
     "src/routes/(classic)/login/+page.svelte": {
       "previous": "d5fabe2defadfee540afb18a09c51c35da47cd669e878009b9a97458c276501c",
-      "current": "6825f1ee103a10ae4d82a6f0032d2b26e00159fc51998f20004d9779a7b30ec1"
+      "current": "cf403f9329aeacd80f054b2ff688023180aa0ebe381644b8fa02eb81531ceeef"
     },
     "src/routes/(classic)/register/+page.server.ts": {
       "previous": "415af7cfdaf02e861474524c8c976466fa5610cb11b114755db08fd6496cf8a7",
@@ -144,7 +152,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f396a41cb8e158724bb103acddd2daf079469483d2abe0aea7b75a87bd7c33a5",
-      "current": "62cefd32513f9e1bd08b44b9f49ae4df680f357b54b58848d6047b905309e16a"
+      "current": "5d15adbf13b53558797d1494d992655eccc100c6a6c792b35441bbf2841d2e12"
     },
     "tests/audit-auth-discovery-db.test.ts": {
       "previous": "da1416bf3e9b95fbf057989df6689a321707b9f2b7de33cbf0a9d6935371f398",

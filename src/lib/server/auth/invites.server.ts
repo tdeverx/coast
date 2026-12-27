@@ -353,13 +353,15 @@ export async function inviteClaims(actor: SessionUser | null, id: string, cursor
 
 export async function memberInviteOverview(actor:SessionUser|null, search:URLSearchParams) {
   const user=requireUser(actor);
-  const [page,[permissions]]=await Promise.all([listInvites(user,search,true),getSql()`select g.quota,p.name as preset,
+  const [page,letters,[permissions]]=await Promise.all([listInvites(user,search,true),mailReady(),getSql()`select g.quota,p.name as preset,
     (select count(*)::int from registration_invites where created_by=${user.id} and member_issued and not approval_issued and created_at>now()-interval '30 days') as issued,
     (select state from member_invite_requests where user_id=${user.id} order by created_at desc limit 1) as request
     from users u left join member_invite_grants g on g.user_id=u.id left join invite_presets p on p.id=g.preset_id
     where u.id=${user.id}`]);
   return {...page,grant:permissions?.quota ? {quota:Number(permissions.quota),remaining:Math.max(0,permissions.quota-permissions.issued),preset:String(permissions.preset)} : null,
-    request:(permissions?.request??null) as 'pending'|'approved'|'denied'|'issued'|null};
+    request:(permissions?.request??null) as 'pending'|'approved'|'denied'|'issued'|null,
+    /** Whether an invite can go to someone by email. */
+    letters};
 }
 
 async function memberInviteCandidate(db:Db,userId:string) {
@@ -445,7 +447,7 @@ export async function memberInviteGrant(actor:SessionUser|null, userId:string, r
 export async function inviteOverview(actor:SessionUser|null) {
   requireAdmin(actor, 'people', 'view');
   const db=getSql();
-  const [funnel,audit,requests]=await Promise.all([
+  const [letters,funnel,audit,requests]=await Promise.all([mailReady(),
     db<{event:string;total:number}[]>`select event,count(*)::int as total from account_audit
       where created_at>=now()-interval '30 days' and event in ('invite.issued','invite.claimed','invite.ready','invite.provisioning-failed') group by event`,
     db<{id:string;event:string;actor:string|null;subjectName:string|null;details:Record<string,unknown>|null;createdAt:Date}[]>`
@@ -457,5 +459,5 @@ export async function inviteOverview(actor:SessionUser|null) {
     db<{id:string;userId:string;username:string;note:string}[]>`select r.id,r.user_id as "userId",u.username,r.note from member_invite_requests r
       join users u on u.id=r.user_id where r.state='pending' order by r.created_at,r.id limit 30`,
   ]);
-  return {funnel,audit,requests};
+  return {letters,funnel,audit,requests};
 }

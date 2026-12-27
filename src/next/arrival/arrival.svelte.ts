@@ -5,17 +5,13 @@ import type { SecondStep } from '#lib/auth/sign-in.js';
 import type { Arriving, Welcome } from '#lib/server/auth/arrival.server.js';
 import { passwordRules } from '#lib/auth/passwords.js';
 import { api, ApiError, message } from '#lib/ui/client.js';
+import { codeOf, shut, type Options } from '../keys';
 import { goInAs, Picking, readWho, type Went } from '../switching/picking.svelte';
 import { atHome, blank, entries, inviteOf, mailServer, owner, servers, theirs, type StepId } from './entries';
 
 type Entered = Went | { step: { token: string; ways: SecondStep[] } };
 type Invite = { code: string; inviter: string | null; inviterAvatar: string | null; server: string | null; email: string | null };
-type Options<K extends (...args: never[]) => unknown> = { token: string; options: Parameters<K>[0] extends { optionsJSON: infer T } ? T : never };
 const anyone = 'new';
-/** What Coast said about it, for the one who can do something with it. */
-const codeOf = (cause: unknown) => (cause instanceof ApiError ? (cause.details as { code?: string } | undefined)?.code : undefined);
-/** Someone closed the browser's own question. Nothing went wrong then. */
-const shut = (cause: unknown) => cause instanceof Error && ['NotAllowedError', 'AbortError'].includes(cause.name);
 
 export class Arrival {
   /** Where someone has been, the step they are on last. */

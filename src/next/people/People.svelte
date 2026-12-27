@@ -68,7 +68,9 @@
     {#if at.id === 'loading' || at.id === 'closed' || at.id === 'failed'}<Section title="People" list {end} alone={!!end} instead={at.id === 'loading' ? waiting : at.id === 'closed' ? closed : failed}>{''}</Section>
     {:else if at.gone}<Section title="People" list instead={gone}>{''}</Section>
     {:else if at.who && at.inside}{@const { who, inside } = at}{@const homes = people.home(who.id)}
-      <Section title={homes.one(inside[0]!)?.name ?? 'Profile'} list><Profile path={inside} user={{ id: who.id, settings: {} }} {homes} whose={nameOf(who)} disabled={!who.mayChange} onopen={(id) => onpath(['person', who.id, 'home', ...inside, id])} onback={() => onpath(['person', who.id])} /></Section>
+      {#snippet profile()}<Profile path={inside} user={{ id: who.id }} {homes} whose={nameOf(who)} disabled={!who.mayChange} onopen={(id) => onpath(['person', who.id, 'home', ...inside, id])} onback={() => onpath(['person', who.id])} />{/snippet}
+      <!-- Pictures stand in sections of their own. -->
+      {#if inside[1] === 'picture' && homes.one(inside[0]!)}{@render profile()}{:else}<Section title={homes.one(inside[0]!)?.name ?? 'Profile'} list>{@render profile()}</Section>{/if}
     {:else if at.who}<Person who={at.who} {people} busy={looking} {hours} onmove={look} {onpath} />
     {:else if at.group || at.making}<Group group={at.group} {people} {hours} {onpath} />
     {:else if at.id === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />

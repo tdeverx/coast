@@ -53,7 +53,7 @@ export class Joining {
   readonly open = new Pile<Invite>((before) => get(`admin/invites?${asks({ ...everything, status: 'open' }, before)}`));
   readonly groups = new Read<Group[]>(() => get('admin/invites/presets'));
   readonly servers = new Read<Server[]>(() => get('admin/invites/servers'));
-  readonly came = new Read<{ funnel: { event: string; total: number }[] }>(() => get('admin/invites/overview'));
+  readonly came = new Read<{ letters: boolean; funnel: { event: string; total: number }[] }>(() => get('admin/invites/overview'));
 
   which = $state.raw<Which>({ ...everything });
   /** Everyone who sent one, of the ones that were looked at. */

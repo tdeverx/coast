@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { signInAction } from '#lib/auth/sign-in.js';
   import { enhance, deserialize, applyAction } from '$app/forms';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -70,7 +71,7 @@
 <svelte:window onkeydown={e => {if (e.key === 'Tab') pointerField = undefined;}} />
 <div class="auth-stack" class:auth-with-side-actions={needsInvite} class:invite-accent={!!invite}>
   <h1 class="sr-only">{registering ? 'Sign up' : 'Sign in'}</h1>
-  <form method="POST" action={verifyOnly ? '/invite?/verify' : needsInvite ? '/invite?/claim' : undefined}
+  <form method="POST" action={verifyOnly ? '/invite?/verify' : needsInvite ? '/invite?/claim' : registering ? undefined : signInAction('password', page.url)}
     class="access-form" data-pointer-focus={pointerField ? '' : undefined}
     onpointerdown={event => {pointerField = event.target instanceof Element ? event.target.closest('label.menu-row')?.querySelector('input') ?? undefined : undefined;}}
     onfocusout={() => pointerField = undefined}

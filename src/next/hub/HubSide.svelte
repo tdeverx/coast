@@ -4,6 +4,7 @@
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
+  import Proving from '../settings/yours/Proving.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -47,7 +48,7 @@
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
       <Cells>
         {#if switching}<Cell icon="fullscreen" label="Who’s watching" onclick={switching.widen} />{/if}
-        {#if switching?.manages}<Cell icon="friends" label="Manage profiles" opens onclick={() => hub.set(['home'])} />{/if}
+        {#if switching?.manages}<Cell icon="friends" label="Manage profiles" opens onclick={() => hub.set(['profile'])} />{/if}
         <Cell icon="logout" label="Log out" onclick={out} />
       </Cells>
     </Switcher>
@@ -55,3 +56,4 @@
   <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />{#if may.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
 </Side>
 <Asking />
+<Proving />

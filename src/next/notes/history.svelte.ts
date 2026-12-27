@@ -265,6 +265,7 @@ export class History {
       const went = 'send' in does ? await api(does.send, does.body) : 'join' in does ? await onjoin!(does.join) : 'play' in does ? await onplay?.(does.play) : await onstart?.(does.start);
       if (went === false || this.#going.signal.aborted) return;
       this.#settle(group, then ?? group.told.words);
+      if (answer.leads) go(answer.leads);
       // What it changed on the page comes along after, so nobody waits for that.
       if ('send' in does) void refreshAfterChange(does.send).catch(() => {});
     } catch (cause) {

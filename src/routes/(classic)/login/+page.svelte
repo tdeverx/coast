@@ -3,6 +3,7 @@
   import { enhance } from '$app/forms';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { signInAction } from '#lib/auth/sign-in.js';
   import AccountAccess from '#lib/auth/ui/AccountAccess.svelte';
   import AuthSurface from '#lib/auth/ui/AuthSurface.svelte';
   import SecondStep from '#lib/auth/ui/SecondStep.svelte';
@@ -24,7 +25,7 @@
 {#if step}
   <SecondStep {...step} {error} />
 {:else if link && !error}
-  <form method="POST" action="?/link" class="auth-stack" use:enhance>
+  <form method="POST" action={signInAction('link', page.url)} class="auth-stack" use:enhance>
     <input type="hidden" name="link" value={link} />
     <div class="auth-actions"><AuthSurface anchor><Button size="segment" type="submit" icon="arrow">Sign in to Coast</Button></AuthSurface></div>
   </form>
