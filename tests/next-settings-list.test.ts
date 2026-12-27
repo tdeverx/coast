@@ -4,7 +4,7 @@ import { featureDefinitions } from '../src/lib/features';
 import { jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags } from '../src/lib/auth/jellyfin-preset';
 import { policyPages, preferenceFields } from '../src/lib/settings/sections';
 import { jellyfin } from '../src/next/settings/jellyfin';
-import { all, groups, server, yours } from '../src/next/settings/list';
+import { all, parts, server, yours } from '../src/next/settings/list';
 import { connected, logins } from '../src/next/settings/services';
 import type { Setting, Value } from '../src/next/settings/kinds';
 import { merged, options, read, start, there, write, type Account } from '../src/next/settings/mine';
@@ -48,8 +48,8 @@ test('what starts chosen is there to choose', () => {
     if ('options' in one) expect([one.id, start.filter((value) => !one.options.some((option) => option.value === value))]).toEqual([one.id, []]);
   }
 });
-test('the sidebar keeps the few at hand, under the name of their tab', () => {
-  expect(groups.map(({ name, settings }) => [name, settings.map(({ id }) => id)])).toEqual([['Playback', ['next', 'original', 'subtitles']], ['Friends', ['audience', 'notify']], ['Look', ['weather', 'strength']]]);
+test('every tab has one row in the settings', () => {
+  expect(parts.flatMap(({ tabs }) => tabs).sort()).toEqual(yours.map(({ id }) => id).sort());
 });
 
 const account = (settings: UserSettings = {}, more: Partial<Account> = {}): Account => ({ settings, policy: { allowNotificationSilencing: true, subtitleLanguages: ['en'], subtitlesAlways: false, featurePermissions: Object.fromEntries(featureDefinitions.map(([key]) => [key, true])) }, device: {}, managed: false, ...more });
