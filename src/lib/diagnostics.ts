@@ -62,6 +62,8 @@ export const networkDiagnosticCodes = [
 ] as const;
 export const systemDiagnosticCodes = [
   ...networkDiagnosticCodes,
+  // What sending a letter fails with.
+  'EAUTH', 'EENVELOPE', 'EMESSAGE', 'ETLS', 'EDNS', 'ETIMEDOUT', 'ECONNECTION', 'ESOCKET',
   'ERR_POSTGRES_CONNECTION_CLOSED', 'ERR_POSTGRES_CONNECTION_TIMEOUT',
   'ERR_POSTGRES_IDLE_TIMEOUT', 'ERR_POSTGRES_COMMIT_ROLLED_BACK',
   '22P02', '23502', '23503', '23505', '25P02', '40001', '42703', '42P01',

@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { createTransport } from 'nodemailer';
 import { emailSchema } from '#lib/auth/sign-in.js';
 import { getSql } from '../db';
-import { classifyFailure, logDiagnostic } from '../diagnostics';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '../diagnostics';
 import { requireArea, type SessionUser } from '../auth';
 import { decryptCredential, encryptCredential } from '../security/credentials';
 import { AppError } from '../security/errors';
@@ -41,6 +41,20 @@ function transport(to: Kept, password: string | undefined) {
     connectionTimeout: WAIT_MS, greetingTimeout: WAIT_MS, socketTimeout: WAIT_MS, disableFileAccess: true, disableUrlAccess: true,
   });
 }
+type Failed = { code?: string; response?: string; responseCode?: number };
+const noted = (level: 'warn' | 'error', cause: unknown) => void logDiagnostic(level, 'application.failed', { operation: 'mail', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause) });
+/** Why a mail server would not have it, for the admin who is setting it up. What the server itself said comes along, because only it knows. */
+export function refusal(cause: unknown, port: number): string {
+  const { code, response } = (cause ?? {}) as Failed, said = response?.replace(/\s+/g, ' ').trim().slice(0, 240), its = said ? ` It said: ${said}` : '';
+  switch (code) {
+    case 'EAUTH': return `The mail server didn’t take the username or password. iCloud and Gmail want an app password, not the one you sign in with.${its}`;
+    // Some refuse the sender only once they have the whole letter.
+    case 'EENVELOPE': case 'EMESSAGE': return `The mail server didn’t take the letter. It may not send from this address.${its}`;
+    case 'EDNS': case 'ENOTFOUND': return 'There is no mail server by that name.';
+    case 'ETLS': return 'The mail server couldn’t keep the connection private this way. Try another one, with its own port.';
+    default: return said ? `The mail server said no: ${said}` : `The mail server didn’t answer on port ${port}.`;
+  }
+}
 async function post(settings: Kept, letter: Letter & { to: string }) {
   const password = settings.password ? await decryptCredential(settings.password) : undefined, mail = transport(settings, password);
   try {
@@ -55,8 +69,8 @@ export async function sendMail(letter: Letter & { to: string }): Promise<void> {
   if (!settings || !siteOrigin()) throw new AppError(409, 'This server can’t send email.', 'mail_unavailable');
   try { await post(settings, letter); }
   catch (cause) {
-    void logDiagnostic('warn', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
-    throw new AppError(502, 'The mail server didn’t take the letter. Try again.', 'mail_failed');
+    noted('warn', cause);
+    throw new AppError(422, 'The mail server didn’t take the letter. Try again.', 'mail_failed');
   }
 }
 /**
@@ -71,7 +85,7 @@ export function postMail(letter: Letter & { to: string }): void {
         if (settings && siteOrigin()) await post(settings, letter);
         return;
       } catch (cause) {
-        if (tries >= AGAIN_MS.length) return void logDiagnostic('error', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
+        if (tries >= AGAIN_MS.length) return noted('error', cause);
         await new Promise((done) => setTimeout(done, AGAIN_MS[tries]));
       }
     }
@@ -99,9 +113,9 @@ export async function saveMailSettings(actor: SessionUser | null, raw: unknown) 
   const next: Kept = { host: input.host, port: input.port, security: input.security, username: input.username, password, from: input.from };
   try { await post(next, { to, subject: 'Coast can send email', lines: ['This is the test letter from your Coast server. Nothing else to do.'] }); }
   catch (cause) {
-    void logDiagnostic('warn', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
-    const code = (cause as { code?: string }).code;
-    throw new AppError(502, code === 'EAUTH' ? 'The mail server didn’t take the username or password.' : code === 'EENVELOPE' ? 'The mail server doesn’t send from this address.' : 'The mail server didn’t answer.', 'mail_failed');
+    noted('warn', cause);
+    // Not a 502: a proxy in front of Coast puts its own page in the place of one, and the reason is lost.
+    throw new AppError(422, refusal(cause, next.port), 'mail_failed');
   }
   await getSql()`insert into system_settings(key, value) values('mail', ${next}::jsonb) on conflict(key) do update set value = excluded.value, updated_at = now()`;
   return mailSettings(actor);
