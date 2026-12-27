@@ -12348,6 +12348,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "home_fresh": {
+          "name": "home_fresh",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "device_id": {
           "name": "device_id",
           "type": "uuid",
@@ -13564,7 +13571,7 @@
         },
         "social_reaction_emoji": {
           "name": "social_reaction_emoji",
-          "value": "\"social_reactions\".\"emoji\" in ('❤️','😂','😮','😢','🔥')"
+          "value": "\"social_reactions\".\"emoji\" in ('\u2764\ufe0f','\ud83d\ude02','\ud83d\ude2e','\ud83d\ude22','\ud83d\udd25')"
         }
       },
       "isRLSEnabled": false

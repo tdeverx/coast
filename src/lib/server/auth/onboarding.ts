@@ -82,7 +82,7 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
       ? await answer('passkey-join', passkey.token, async (open) => { made = await verifyMade(url!, open, passkey.response); return true; }, (open, sql) => make(sql, { userId: String(open.data.userId), made }))
       : await db.begin((sql) => make(sql));
   } catch (cause) {
-    if ((cause as { errno?: string }).errno === '23505') throw new AppError(409,'That username is already in use.');
+    if ((cause as { errno?: string }).errno === '23505') throw new AppError(409,'That username is already in use.','username_taken');
     throw cause;
   }
   return newSession(registered, visitor, 'invite');

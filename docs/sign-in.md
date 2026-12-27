@@ -50,3 +50,12 @@ Limits on attempts are kept in memory and start over with the server.
 ## Going back to an older version
 
 Migration 0126 only adds tables and columns, so an older version runs on it. It knows passwords only: **second steps are not asked there**, "not me" does not hold a known password back, and people without a password cannot get in until an admin sets one.
+
+## Which way in a browser gets
+
+The classic way in and the new one share their addresses (`/login`, `/setup`, `/invite`, `/register`, `/onboarding`). A cookie, `coast_door`, says which one answers. It is set by opening any page of the new interface, by `/next` for a browser nobody is signed in to, and by an invite made in the new interface (`/next/invite#invite=…`). `/classic` takes it away again. It is a hint for the router and opens nothing.
+
+- Whoever makes an account in the new way in starts with the new interface, once an administrator lets them use it. Existing accounts are not changed.
+- With home profiles, signing in ends on "Who's watching". Choosing someone still needs their PIN. Only the owner's own PIN is not asked right after they signed in (`sessions.home_fresh`), and that is over once anyone is chosen.
+- `/login?as=<username>` lets someone else sign in while someone still is. Whoever was in is out once the other one is in, and not before.
+- An account that is made still has to connect what the server asks for before it opens Coast, as before.

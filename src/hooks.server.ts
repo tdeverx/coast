@@ -10,7 +10,7 @@ import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
 import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
-import { hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, nextPath } from '#lib/interface.js';
+import { ARRIVAL_COOKIE, arrivalPath, hintsArrival, hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, INVITE_DOOR, nextPath } from '#lib/interface.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
 import {
@@ -82,13 +82,17 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     return Response.json({ error: 'This request is too large.' }, { status: 413 });
   // Someone else may sign in over whoever is here, whatever is still asked of that one.
   const signsIn = event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
+  // The new way in asks who is watching on the page where people sign in.
+  const door = hintsArrival(event.request.headers.get('cookie')), asksWho = door && event.url.pathname === '/login';
+  const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const, lasting = { ...hint, maxAge: 60 * 60 * 24 * 400 };
   const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
   const pickerImage = event.request.method === 'GET' && event.url.pathname.startsWith('/api/v1/profile/avatar/');
-  if (event.locals.home?.choosing && !signsIn && !homeRoute && !pickerImage && !['/logout','/setup'].includes(event.url.pathname)) {
+  if (event.locals.home?.choosing && !signsIn && !asksWho && !pickerImage && (!homeRoute || door && event.url.pathname === '/home-profiles' && event.request.method === 'GET' && !event.isDataRequest) && !['/logout','/setup'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'Choose a profile first.'},{status:403});
-    redirect(303,'/home-profiles');
+    const next = homeRoute ? event.url.searchParams.get('next') : event.url.pathname + event.url.search;
+    redirect(303,door ? '/login' + (next && next !== '/' ? '?' + new URLSearchParams({ next }) : '') : '/home-profiles');
   }
-  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
+  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !asksWho && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
     redirect(303,'/library');
   }
@@ -110,10 +114,15 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
-    redirect(303, event.locals.setup ? '/setup' : '/login');
+    // The way to the new interface for a browser nobody is signed in to, as /classic is the way back.
+    // An invite from the new interface opens its way in too, and the code behind the # stays with the browser.
+    const asked = ['/next', INVITE_DOOR].includes(event.url.pathname);
+    if (asked) event.cookies.set(ARRIVAL_COOKIE, 'next', lasting);
+    if (event.url.pathname === '/classic') event.cookies.delete(ARRIVAL_COOKIE, { ...hint, secure: false });
+    redirect(303, event.locals.setup ? '/setup' : asked && event.url.pathname === INVITE_DOOR ? '/invite' : '/login');
   }
 
-  if (event.locals.setup && !['/setup'].includes(event.url.pathname)) redirect(303, '/setup');
+  if (event.locals.setup && !signsIn && event.url.pathname !== '/setup') redirect(303, '/setup');
 
   if (event.locals.needsTmdb && !signsIn && !['/setup','/login','/logout'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json(
@@ -141,19 +150,22 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   if (reads && session && asksOnboarding) keepGate(token, round, { session, setup, config }, asked);
   // The cookie only tells the router which shell to try. The account decides, on every request.
   const hinted = hintsNext(event.request.headers.get('cookie')), address = event.url.pathname + event.url.search;
-  const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const;
-  if (event.route.id?.startsWith('/(next)')) {
+  // The way in is chosen by the browser, because nobody is signed in there yet.
+  if (event.route.id?.startsWith('/(door)')) {
+    if (!arrivalPath(event.url.pathname)) redirect(303, event.url.pathname.slice('/next'.length) + event.url.search);
+  } else if (event.route.id?.startsWith('/(next)')) {
     if (!nextPath(event.url.pathname)) redirect(303, (event.url.pathname.slice('/next'.length) || '/') + event.url.search);
     if (!config.features.newInterface) {
       event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
       redirect(303, address);
     }
+    if (!door) event.cookies.set(ARRIVAL_COOKIE, 'next', lasting);
   // A page that is open in the classic interface reads its data as that page. It learns of the switch from that data and loads afresh,
   // and that fresh page is the one sent on.
   } else if (config.features.newInterface && !hinted && event.request.method === 'GET' && !event.isDataRequest && nextPath(event.url.pathname)) {
-    event.cookies.set(INTERFACE_COOKIE, 'next', { ...hint, maxAge: 60 * 60 * 24 * 400 });
+    event.cookies.set(INTERFACE_COOKIE, 'next', lasting);
     redirect(303, address);
-  } else if (hinted && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
+  } else if (hinted && event.locals.user && !config.features.newInterface) event.cookies.delete(INTERFACE_COOKIE, { ...hint, secure: false });
   const experimentalFeature = experimentalPathFeature(event.url.pathname);
 
   if (experimentalFeature && !(/\/synced\/[^/]+\/(leave|decline)$/).test(event.url.pathname) && !featureEnabled(config, experimentalFeature)) {
@@ -199,7 +211,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 export const handle: Handle = async ({ event, resolve }) => {
   if (building) return resolve(event);
   // The router asks this before every page. It reads nothing but the request.
-  if (event.url.pathname === INTERFACE_PROBE) return new Response(hintsNext(event.request.headers.get('cookie')) ? 'next' : 'classic', { headers: { 'Cache-Control': 'private, no-store' } });
+  if (event.url.pathname === INTERFACE_PROBE) return new Response((event.url.searchParams.has('door') ? hintsArrival : hintsNext)(event.request.headers.get('cookie')) ? 'next' : 'classic', { headers: { 'Cache-Control': 'private, no-store' } });
   if (platformStopping()) return Response.json({status:'unavailable'}, {status:503, headers:{'Cache-Control':'no-store'}});
   const id = correlationId(event.request.headers.get('x-coast-correlation-id'));
   const requestId = crypto.randomUUID();

@@ -1,4 +1,4 @@
-<!-- One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, and a whole one is as wide as the page. -->
+<!-- One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, a whole one is as wide as the page, and cards stand under each other in as many rows as they need. -->
 <script module lang="ts">
   const known = new WeakMap<object, string>();
   let many = 0;
@@ -21,8 +21,8 @@
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
-    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. */
-    list?: boolean | 'whole';
+    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: as many `Card`s beside each other as fit, never fewer than three round or square ones. */
+    list?: boolean | 'whole' | 'cards';
     /** Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. */
     shown?: string;
     /** What a row starts at, counted from 0. What comes before it is there to scroll back to. */
@@ -53,6 +53,7 @@
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
+  {:else if list === 'cards'}<div class="room"><div class="cards">{@render content(now.shown)}</div></div>
   {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
   <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}</div>
@@ -71,6 +72,10 @@
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .whole { grid-template-columns: minmax(0, 1fr); }
+  .room { container-type: inline-size; margin-inline: var(--space-edge) var(--end); }
+  .cards { --most: var(--outer-card, var(--size-card)); display: flex; flex-wrap: wrap; gap: var(--space-gap); }
+  /* by hand: three is the fewest that still looks like many to choose from */
+  .cards > :global(*) { --outer-card: min(var(--most), calc((100cqi - 2 * var(--space-gap)) / 3)); flex: none; }
   .row {
     display: flex;
     align-items: center;

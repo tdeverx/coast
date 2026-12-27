@@ -30,9 +30,17 @@
       "previous": "10a8c57dc0ff150ebfc9264c17f2dcc9b686bbb64e1808bfb6673244f06d7788",
       "current": "5147891d713ada930b5bcf51f1fd97d7be00f2c40da432ccb8a23c71950ff894"
     },
+    "scripts/ui-inventory.ts": {
+      "previous": "fe5983ed296e135cccc20b1d34489b53d958fe7c9fd032b5d3a5857e8484b029",
+      "current": "6a3cb994581b314c428cb4de9d06a3c80e38349466346913b354916f291b583a"
+    },
     "src/hooks.server.ts": {
       "previous": "b14ed85762584f03765f233fca941d18849cd242972d33444473b2a89ac34ed1",
-      "current": "79f299e83358853dfd043b2bdc84bc67602d6b392ea0b57fc00ad824dc8ef52b"
+      "current": "77243178a6aab8a0396cf5a1a1a1a23ca9467f3340ce0aedbc3eed2cc1a539e5"
+    },
+    "src/lib/auth/invites.ts": {
+      "previous": "e677a8b7d3e100cc644ed9c4fdecbefc9e6ca1e7dc9567636a911de2cd377c0d",
+      "current": "79b8fdecbaf6c618314bcd3621f5d2b01e3c58a3340805ab52af6ebe5928486b"
     },
     "src/lib/diagnostics.ts": {
       "previous": "8560a1f24cfe3bc848837d525012765888f57a013d08528c42df74d54787af14",
@@ -52,7 +60,7 @@
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "d31ff39923e11f3c0088eb02f9ff73df766f21f9c209e4a1f62958c6212f9fc1",
-      "current": "a2b7a9bfb38b2152bbe7e77d0e37abae4bf18c75ae0e7900a3249dbaefac8e30"
+      "current": "66cee2903c17837d156f0df0e4b31454501c2e266facfb56900d468bd19c1baf"
     },
     "src/lib/server/auth/index.ts": {
       "previous": "a31ad719fb1e1f826ce878309b4ffc04fca847c8aa23b5d1842c1beb8ac8cd9e",
@@ -60,7 +68,7 @@
     },
     "src/lib/server/auth/invites.server.ts": {
       "previous": "81a80ce9bdbdfbae534eb593aecda688e95bc103e4019bfdce446be02af2d9c8",
-      "current": "9bfad0b7d777eea3f72b1ad7a871a58364a84a7452154b5c98d574f92b1423f5"
+      "current": "318dff2dae433eafa4a6d41bde1ca349f730b8d3433ea27522dfcb59b5744a0a"
     },
     "src/lib/server/auth/managed-library.server.ts": {
       "previous": "26b5c1cd9acd2015e4151990a8eb4fbc680400ad82361e441da81b444645e01c",
@@ -68,11 +76,11 @@
     },
     "src/lib/server/auth/onboarding.ts": {
       "previous": "0277f68fef2b05bf1ec27086cd73c4c23a26c1b7b320a6836e3eb80c4b683e2f",
-      "current": "21121489f7749e131644de3072709c29c61bc2deaae6095180f4def3a5ff06e6"
+      "current": "65aef33db9694722bb5ec29ec0134861bf8fdeaccb4b3a2c4ab9e6a421465258"
     },
     "src/lib/server/db/schema.ts": {
       "previous": "b6312300bb8cb7ad478218d634c1e5d12c000f6e21a3e1c1916d00da891f26b0",
-      "current": "0a0d4922589aba861cc86c4df3c9eda7487793fed91c85b53ef280205521fbc2"
+      "current": "6335380a604eb2a0a1231412054499445976527c487807c4b0421a58bb28b959"
     },
     "src/lib/server/notifications/inbox.ts": {
       "previous": "f9cc47a8985536e592cc658abfbdf62088bbc2b12394a27156e2b22fb508a564",
@@ -124,7 +132,7 @@
     },
     "src/routes/(classic)/setup/+page.server.ts": {
       "previous": "ac4eeb7b95cf04cb35190f4648d71e14e59d73555c0c2d1163c062725f4c7de8",
-      "current": "e255193e811edceb0157ebe5491f1439179115b5132fa34d4bb26f44b480ebb3"
+      "current": "1bed1edd5e6f955c4fb4b05c8310ebef46574f457380d3b161ed41c959db280b"
     },
     "src/routes/(classic)/ui-preview/AdminExamples.svelte": {
       "previous": "508a3081e0dd3b618676d9cecb47bb818a9396512c50e61ce152caa3993de49c",
@@ -136,7 +144,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "b8a33e05de1da8c2828a40c8ed842ad91140176ca88799874ebdff45f5916b6a",
-      "current": "4cf7ffb9e572abdf48fcbdae3ec9b73efde2fad10d65a1fde3d786ff979b30d8"
+      "current": "f6fc0652dafe9bef11eed49fdb8ed96889f3649c1f25d3473a78e084162d8fd0"
     },
     "tests/audit-auth-discovery-db.test.ts": {
       "previous": "da1416bf3e9b95fbf057989df6689a321707b9f2b7de33cbf0a9d6935371f398",

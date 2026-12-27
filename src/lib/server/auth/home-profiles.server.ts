@@ -460,12 +460,13 @@ export async function revokeManagedHomeSessions(editor:SessionUser,id:unknown,ad
   return stopHomeMemberSessions(editor,owner.id,checked(uuid,id));
 }
 
-export async function beginHomePicker(ownerId: string, token: string) {
+/** `fresh`: right after signing in, so the owner has shown who they are and their own PIN has nothing to add. */
+export async function beginHomePicker(ownerId: string, token: string, fresh = false) {
   const hash = await hashToken(token);
   return getSql().begin(async tx => {
     await requireFeature(ownerId,'homeProfiles',tx);
     const [session] = await tx`
-      UPDATE sessions SET home_picker=true,home_profile_id=null,home_link_hash=null,previous_token_hash=null,previous_valid_until=null
+      UPDATE sessions SET home_picker=true,home_profile_id=null,home_link_hash=null,home_fresh=${fresh},previous_token_hash=null,previous_valid_until=null
       WHERE user_id=${ownerId} AND token_hash=${hash} AND expires_at>now() RETURNING id
     `;
     if (!session) throw new AppError(401,'Sign in again to choose a profile.');
@@ -485,7 +486,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
   }
   const result = await getSql().begin(async tx => {
     await requireFeature(context.ownerId,'homeProfiles',tx);
-    const [session] = await tx`SELECT id,expires_at,home_owner_verified FROM sessions WHERE id=${context.sessionId}
+    const [session] = await tx`SELECT id,expires_at,home_owner_verified,home_picker AND home_fresh AS fresh FROM sessions WHERE id=${context.sessionId}
       AND user_id=${context.ownerId} AND token_hash=${currentHash} AND expires_at>now() FOR UPDATE`;
     if (!session) return { error: new AppError(401,'Sign in again to choose a profile.') };
     const [selected] = requested === primaryProfile ? [{id:null,member_id:context.ownerId}]
@@ -499,7 +500,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
     // Other profiles without a PIN open freely. The owner's also manages the home, so it needs the password.
     if (requested === primaryProfile && !saved && !ownerPassword && !session.home_owner_verified)
       return { error:new AppError(403,'Enter the account password to open the owner profile.') };
-    if (saved && !ownerPassword) {
+    if (saved && !ownerPassword && !(requested === primaryProfile && session.fresh)) {
       const locked = saved.retry_at && new Date(saved.retry_at) > new Date();
       if (locked) return { error:new AppError(429,profileWait) };
       if (!pin) return { error:new AppError(403,'Enter the profile PIN.') };
@@ -512,7 +513,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
     }
     if (saved) await tx`UPDATE profile_pins SET failures=0,retry_at=null WHERE user_id=${userId} AND failures>0`;
     const target = selected.id;
-    await tx`UPDATE sessions SET home_picker=false,home_profile_id=${target},token_hash=${tokenHash},home_link_hash=null,
+    await tx`UPDATE sessions SET home_picker=false,home_profile_id=${target},token_hash=${tokenHash},home_link_hash=null,home_fresh=false,
       home_owner_verified=${target === null},
       previous_token_hash=null,previous_valid_until=null,last_seen_at=now() WHERE id=${session.id}`;
     return { token, expiresAt:new Date(session.expires_at), managed: !!target };

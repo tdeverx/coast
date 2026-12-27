@@ -3,7 +3,7 @@ import { profilePath } from '#lib/profile/url.js';
 import { canView } from '#lib/social/privacy.server.js';
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { getConfig } from '../config';
-import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
+import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, invitePath, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { provisioningAuthority, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
@@ -137,14 +137,14 @@ async function prepareLetter(email: string | undefined) {
   const token = randomToken();
   return {email,token,hash:await hashToken(token)};
 }
-async function sendInvite({email,token}: {email:string; token:string}, from: string, expiresAt: Date) {
+async function sendInvite({email,token}: {email:string; token:string}, from: string, expiresAt: Date, fresh: boolean) {
   await sendMail({to:email,subject:`${from} invited you to Coast`,lines:[`${from} invited you to Coast, to watch together.`],
-    link:{text:'Join Coast',href:new URL('/invite#invite='+token,siteOrigin()!).href},after:`It works once, until ${expiresAt.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})}.`});
+    link:{text:'Join Coast',href:new URL(invitePath(token,fresh),siteOrigin()!).href},after:`It works once, until ${expiresAt.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})}.`});
 }
 /** Sends the letter of an invite that was just made. When it doesn’t go out there is no invite either, and whoever made it hears so. */
 async function sendIssued(db: Db, id: string, letter: Awaited<ReturnType<typeof prepareLetter>>, from: SessionUser, expiresAt: Date) {
   if (!letter) return;
-  try { await sendInvite(letter,from.settings.profile?.displayName || from.username,expiresAt); }
+  try { await sendInvite(letter,from.settings.profile?.displayName || from.username,expiresAt,!!from.settings.features?.newInterface); }
   catch (cause) {
     await db`update registration_invites set revoked_at=now() where id=${id} and claim_count=0`;
     throw cause;

@@ -256,6 +256,8 @@ export const sessions = pgTable(
     homePicker: boolean('home_picker').notNull().default(false),
     homeOwnerVerified: boolean('home_owner_verified').notNull().default(true),
     homeLinkHash: text('home_link_hash'),
+    /** Whoever signed in has only just done so, and nobody picked a profile since. */
+    homeFresh: boolean('home_fresh').notNull().default(false),
     /** The browser it was made in, how, and from where. Empty for sign-ins from before Coast kept them. */
     deviceId: uuid('device_id').references(() => userDevices.id, { onDelete: 'set null' }),
     method: text('method').$type<import('../../auth/sign-in').SignInMethod>(),

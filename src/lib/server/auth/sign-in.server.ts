@@ -1,7 +1,10 @@
+import { invalidateFeatureSubject } from '#lib/server/config.js';
 import * as v from 'valibot';
 import type { RequestEvent } from '@sveltejs/kit';
 import { digitsSchema, emailSchema, recoverySchema, type SecondStep, type SignInMethod } from '#lib/auth/sign-in.js';
-import { streamAvatar } from '#lib/core/profile/avatar-storage.server.js';
+import { avatarRequestLimit, streamAvatar } from '#lib/core/profile/avatar-storage.server.js';
+import { profileArtwork } from '#lib/auth/home-profile.js';
+import { INTERFACE_COOKIE } from '#lib/interface.js';
 import { usernameSchema } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
 import { getSql } from '../db';
@@ -20,7 +23,7 @@ import { onboardingPending, registerAccount } from './onboarding';
 import { askJoinPasskey, askPasskey, passkeyPlace, whoByPasskey } from './passkeys.server';
 import { facesOf, keptOf, secondStepsOf, token, useApp, useRecovery } from './security.server';
 
-type From = Pick<RequestEvent, 'cookies' | 'request' | 'url' | 'getClientAddress'>;
+type From = Pick<RequestEvent, 'cookies' | 'request' | 'url' | 'getClientAddress' | 'locals'>;
 /** Someone who may come in at all. Every way in asks this, right before it opens. */
 async function requireWelcome(userId: string): Promise<SessionUser> {
   const [row] = await getSql()`select * from users where id = ${userId} and password_hash is not null and not disabled and coalesce(membership_expires_at > now(), true)`;
@@ -35,19 +38,39 @@ export async function signInPage({ cookies, url }: Pick<From, 'cookies' | 'url'>
   return { mail, passkeys: passkeyPlace(url)?.host ?? null, faces, registrationMode };
 }
 
-export type Entered = { to: string; choosing: boolean } | { step: { token: string; ways: SecondStep[] } };
+/** Only a page of Coast's own, so nobody is sent anywhere else by a link. */
+export function ownPath(next: string | null, url: URL) {
+  try { const asked = new URL(next || '/for-you', url); return asked.origin === url.origin && !['/login', '/setup', '/register', '/invite', '/onboarding'].includes(asked.pathname) ? asked.pathname + asked.search : '/for-you'; }
+  catch { return '/for-you'; }
+}
+/** A picture for someone who is not all the way in yet. */
+export const greets = (avatar: string | null | undefined) => profileArtwork(avatar)?.image;
+/** Whoever makes their account in the new way in starts with the new interface, once they may use it. */
+export async function startsFresh(userId: string) {
+  await getSql()`update users set settings = settings || jsonb_build_object('features', coalesce(settings->'features', '{}'::jsonb) || '{"newInterface":true}'::jsonb) where id = ${userId}`;
+  invalidateFeatureSubject(userId);
+}
+/** Someone is in. Says where they go, and whether that is a page of the new interface, which this browser is told right away so that its next page is the right one. */
+export async function opened({ cookies, url }: Pick<From, 'cookies' | 'url'>, userId: string, next: string | null): Promise<{ to: string; choosing: boolean; fresh: boolean }> {
+  const fresh = (await getFeatureConfig(userId)).features.newInterface, at = { path: '/', httpOnly: false, sameSite: 'lax' } as const;
+  if (fresh) cookies.set(INTERFACE_COOKIE, 'next', { ...at, secure: url.protocol === 'https:', maxAge: 60 * 60 * 24 * 400 });
+  else cookies.delete(INTERFACE_COOKIE, { ...at, secure: false });
+  return { to: ownPath(next, url), choosing: false, fresh };
+}
+export type Entered = { to: string; choosing: boolean; fresh: boolean } | { step: { token: string; ways: SecondStep[] } };
 /** Opens Coast for someone who showed who they are, and says where they go from here. */
-export async function enter({ cookies, url }: Pick<From, 'cookies' | 'url'>, session: SessionResult, next: string | null): Promise<{ to: string; choosing: boolean }> {
+export async function enter({ cookies, url }: Pick<From, 'cookies' | 'url'>, session: SessionResult, next: string | null): Promise<{ to: string; choosing: boolean; fresh: boolean }> {
   // Whoever was in this browser is out now.
   await logout(cookies.get(SESSION_COOKIE));
   setSessionCookie(cookies, session.token, session.expiresAt, url);
-  const asked = new URL(next || '/for-you', url), to = asked.origin === url.origin ? asked.pathname + asked.search : '/for-you', { id } = session.user;
-  if (await onboardingPending(id)) return { to, choosing: false };
+  const to = ownPath(next, url), { id } = session.user;
+  // Every page leads there until it is done.
+  if (await onboardingPending(id)) return { to: '/onboarding', choosing: false, fresh: false };
   if ((await getFeatureConfig(id)).features.homeProfiles && await opensHomePicker(id)) {
-    const choosing = await beginHomePicker(id, session.token).then(() => true).catch((cause) => { if (cause instanceof AppError && cause.status === 403) return false; throw cause; });
-    if (choosing) return { to: `/home-profiles?next=${encodeURIComponent(to)}`, choosing };
+    const choosing = await beginHomePicker(id, session.token, true).then(() => true).catch((cause) => { if (cause instanceof AppError && cause.status === 403) return false; throw cause; });
+    if (choosing) return { to: `/home-profiles?next=${encodeURIComponent(to)}`, choosing, fresh: false };
   }
-  return { to, choosing: false };
+  return opened({ cookies, url }, id, to);
 }
 async function open(from: From, userId: string, visitor: Visitor, method: SignInMethod, next: string | null) {
   return enter(from, await newSession(await requireWelcome(userId), visitor, method), next);
@@ -123,6 +146,8 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
     if (!faces.some(({ avatar }) => avatar === url.pathname)) throw new AppError(404, 'This picture isn’t here.');
     return streamAvatar(path[1]!, path[2]!, path[1]!);
   }
+  const arrives = await (await import('./arrival.server')).handleArrival(event, path, async () => nextOf(await readJsonBody(request, at === 'welcome/picture' ? avatarRequestLimit : 256 * 1024)));
+  if (arrives) return arrives;
   if (request.method !== 'POST') throw new AppError(404, 'Action not found.');
   const { rest, next } = nextOf(await readJsonBody(request, 256 * 1024));
   switch (at) {
@@ -143,7 +168,11 @@ export async function handleSignIn(event: From, path: string[]): Promise<Respons
       if (taken) throw new AppError(409, 'That username is already in use.', 'username_taken');
       return Response.json(await askJoinPasskey(url, username, displayName || username));
     }
-    case 'join': return Response.json(await enter(event, await registerAccount(rest, client, false, visitorOf(event), url), '/onboarding'));
+    case 'join': {
+      const session = await registerAccount(rest, client, false, visitorOf(event), url);
+      await startsFresh(session.user.id);
+      return Response.json(await enter(event, session, null));
+    }
     default: throw new AppError(404, 'Action not found.');
   }
 }

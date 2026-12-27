@@ -37,6 +37,7 @@
     Download01Icon,
     FavouriteIcon,
     Film01Icon,
+    FingerPrintIcon,
     Tv02Icon,
     FilterHorizontalIcon,
     FolderLibraryIcon,
@@ -53,6 +54,7 @@
     InformationCircleIcon,
     InternetAntenna03Icon,
     Key01Icon,
+    LaptopIcon,
     Layers01Icon,
     LeftToRightListBulletIcon,
     LibraryIcon,
@@ -86,6 +88,7 @@
     ShuffleIcon,
     SkipBackIcon,
     SlidersHorizontalIcon,
+    SmartPhone01Icon,
     SmileIcon,
     SparkleIcon,
     StarIcon,
@@ -197,6 +200,7 @@
     warning: Alert02Icon,
     down: ArrowDown01Icon,
     choose: UnfoldMoreIcon,
+    fingerprint: FingerPrintIcon,
     eye: ViewIcon,
     eyeOff: ViewOffIcon,
     mail: Mail01Icon,
@@ -205,6 +209,8 @@
     undo: Undo02Icon,
     file: File01Icon,
     globe: GlobeIcon,
+    laptop: LaptopIcon,
+    phone: SmartPhone01Icon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */

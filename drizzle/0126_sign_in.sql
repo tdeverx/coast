@@ -61,6 +61,7 @@ CREATE TABLE "user_devices" (
 --> statement-breakpoint
 ALTER TABLE "registration_invites" ADD COLUMN "email" text;--> statement-breakpoint
 ALTER TABLE "registration_invites" ADD COLUMN "email_token_hash" text;--> statement-breakpoint
+ALTER TABLE "sessions" ADD COLUMN "home_fresh" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "device_id" uuid;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "method" text;--> statement-breakpoint
 ALTER TABLE "sessions" ADD COLUMN "address" text;--> statement-breakpoint
