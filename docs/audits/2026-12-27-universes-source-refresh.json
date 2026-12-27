@@ -3,7 +3,7 @@
   "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
   "blanketAcceptance": false,
   "review": [
-    "Coast can learn from Watch Order which titles make up a universe and in which orders they are watched. Migration 0128 only adds three tables, so an older version runs on the new database. The worker asks nothing while the switch is off, and off is how it starts. What someone has and has seen of a universe is read with the same permission query as the library. Verified with made-up answers from the service only: tests/universes.test.ts, tests/universes-db.test.ts and tests/next-universe.test.ts. Not checked: answers of the real service, Safari, Firefox and a real phone."
+    "Coast can learn from Watch Order which titles make up a universe and in which orders they are watched. Migration 0130 only adds three tables, so an older version runs on the new database. The worker asks nothing while the switch is off, and off is how it starts. What someone has and has seen of a universe is read with the same permission query as the library. Verified with made-up answers from the service only: tests/universes.test.ts, tests/universes-db.test.ts and tests/next-universe.test.ts. Not checked: answers of the real service, Safari, Firefox and a real phone."
   ],
   "files": {
     "docs/providers.md": {

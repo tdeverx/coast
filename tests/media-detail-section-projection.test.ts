@@ -33,7 +33,7 @@ function owner(source:string,kind:'season'|'collection'|'movie'){
   mediaViews:async(_user:string,{ids}:{ids:string[]})=>{requests.push(ids);return ids.flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);},
   mediaViewsForIds:async(_user:string,ids:string[])=>{requests.push(ids);return [...new Set(ids)].flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);},
   sequenceEntries:async(_user:string,{id}:{id:string})=>{sequences.push(id);return entries;},
-  nextPlayable:async(_user:string,item:{id:string})=>{nextCalls.push(item.id);return card(nextId);},permittedAvailability:()=>sql`true`,getConfig:async()=>({cacheTmdbArtwork:false}),savedCast:async()=>[],tmdbArtworkUrl:(value:unknown)=>value},'detailsData');
+  nextPlayable:async(_user:string,item:{id:string})=>{nextCalls.push(item.id);return card(nextId);},permittedAvailability:()=>sql`true`,getConfig:async()=>({cacheTmdbArtwork:false}),savedCast:async()=>({cast:[],credits:[]}),tmdbArtworkUrl:(value:unknown)=>value},'detailsData');
  return{details,viewer,root,show,parent,leaf,peer,requests,sequences,nextCalls};
 }
 

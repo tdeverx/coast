@@ -37,7 +37,7 @@ test('detail hydration reuses base identities while preserving repeated sequence
     mediaViewsForIds:async(_owner:string,ids:string[])=>{requested.push(ids);return [...new Set(ids)].flatMap(id=>cards.has(id)?[cards.get(id)!]:[]);},
     sequenceEntries:async(_owner:string,{id}:{id:string})=>sequences.get(id)??[],
     nextPlayable:async(_owner:string,item:{id:string})=>{nextCalls.push(item.id);return nextCard;},
-    permittedAvailability:()=>sql`true`,getConfig:async()=>({cacheTmdbArtwork:false}),savedCast:async()=>[],tmdbArtworkUrl:(value:unknown)=>value});
+    permittedAvailability:()=>sql`true`,getConfig:async()=>({cacheTmdbArtwork:false}),savedCast:async()=>({cast:[],credits:[]}),tmdbArtworkUrl:(value:unknown)=>value});
   const first=await details(owner,root);
   expect(first.related.map((item:{id:string})=>item.id)).toEqual([parentB,parentA]);
   expect(first.collections.map((collection:{id:string})=>collection.id)).toEqual([parentB,parentA]);
