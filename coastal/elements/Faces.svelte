@@ -8,7 +8,10 @@
   export type Person = {
     id: string;
     name: string;
-    face: string;
+    /** Without one the first letter of the name stands there. */
+    face?: string;
+    /** Stands there in place of that letter, for someone nobody knows yet, or for someone new. */
+    icon?: IconName;
     /** A few words under the name, like who this is in the home. */
     line?: string;
     /** Asks for a PIN first. */
@@ -25,10 +28,10 @@
   import { useTurning } from '../materials/turning.svelte';
   import { moves } from '../tokens/hands';
   import { Gathering, nearer, sizeOf } from './crowd';
-  import Icon from './Icon.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
   import Media from './Media.svelte';
   import Text from './Text.svelte';
-  let { people, value, as = 'dial', open = false, near = false, whole = false, front = $bindable(value), asks, label, away: gone = false, top = $bindable(), high = $bindable(0), onopen, onpick }: {
+  let { people, value, as = 'dial', open = false, near = false, whole = false, alone = false, front = $bindable(value), asks, label, away: gone = false, top = $bindable(), high = $bindable(0), onopen, onpick }: {
     people: Person[];
     /** The id of the one in use. */
     value: string;
@@ -39,6 +42,8 @@
     near?: boolean;
     /** For a screen of its own: larger, and no stack to go back to. A dial has two on either side then. Keep it `open`. */
     whole?: boolean;
+    /** Only the one in the middle of the dial, with the others out of sight behind it. They come out once it is off, and go back once it is on. */
+    alone?: boolean;
     /** The id of the one in the middle of the dial or the wheel. On `drift` of the one who is largest. */
     front?: string;
     /** The id of the one who has to say something first, like a PIN. On a `fan` that one goes to the middle and the others leave. */
@@ -74,7 +79,7 @@
   let dial = $state<HTMLDivElement>();
   const link = useLink(), turns = $derived(as === 'dial' || as === 'wheel');
   const turning = useTurning({
-    start: untrack(() => place(value)), count: () => count, round: () => round, on: () => open && turns, along: () => (as === 'wheel' ? 'y' : 'x'),
+    start: untrack(() => place(value)), count: () => count, round: () => round, on: () => open && turns && !alone, along: () => (as === 'wheel' ? 'y' : 'x'),
     // The dial shows three places next to each other. On the whole screen a place is as wide as the one in the middle.
     // by hand: three places
     size: () => (as === 'wheel' ? large || 1 : whole ? dial?.clientHeight ?? 1 : (dial?.clientWidth ?? 1) / 3),
@@ -83,6 +88,8 @@
   const fold = useSpring('carry', untrack(() => Number(open)), paint);
   const spread = useSpring('carry', 0, paint);
   const calls = useSpring('push', 0, paint);
+  /** How far the others are out from behind the one in the middle. */
+  const out = useSpring('carry', untrack(() => Number(!alone)), paint);
 
   /** From the tokens, in px, and how high a name is with the space over it. */
   let control = $state(0), nest = $state(0), gap = $state(0), panel = $state(0), name = $state(0), wide = $state(0), dialed = $state(0);
@@ -122,14 +129,14 @@
 
   function paint() {
     if (!dial) return;
-    const out = Math.min(1, Math.max(0, fold.value));
+    const opened = Math.min(1, Math.max(0, fold.value));
     dial.style.setProperty('--open', fold.value.toFixed(4));
     dial.style.setProperty('--spread', spread.value.toFixed(4));
     for (const node of dial.children as Iterable<HTMLElement>) {
-      const id = node.dataset.id!, i = place(id), at = turning.away(i), depth = deep(id);
+      const id = node.dataset.id!, i = place(id), far = turning.away(i), at = far * out.value, depth = deep(id);
       // Three show at a time, or five. The next one along is gone before it would stand outside what the dial is in.
       // by hand: out of sight before the edge of the dial
-      let inDial = Math.min(1, Math.max(0, (whole ? 2.75 : 1.75) - Math.abs(at)) / 0.75);
+      let inDial = Math.min(1, Math.max(0, (whole ? 2.75 : 1.75) - Math.abs(far)) / 0.75) * (Math.abs(far) < 0.5 ? 1 : Math.min(1, Math.max(0, out.value)));
       if (as !== 'dial') {
         const { x, y, size, seen } = pose(id, i);
         inDial = seen;
@@ -138,10 +145,10 @@
         node.style.setProperty('--dial-size', `${size.toFixed(2)}px`);
         node.style.setProperty('--grown', (size / large).toFixed(4));
         // Names come out with the faces, and are gone before those are a stack again.
-        (node.lastElementChild as HTMLElement).style.opacity = Math.max(0, 2 * out - 1).toFixed(3);
+        (node.lastElementChild as HTMLElement).style.opacity = Math.max(0, 2 * opened - 1).toFixed(3);
       }
       // by hand: three in the stack
-      const inStack = Number(depth < 3), seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
+      const inStack = Number(depth < 3), seen = gone && id === value ? 0 : inStack + (inDial - inStack) * opened;
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
       node.style.opacity = seen.toFixed(3);
@@ -188,7 +195,11 @@
     const id = asks;
     untrack(() => { if (id) last = id; if (as === 'fan' && calls.value !== Number(!!id)) calls.to(Number(!!id)); });
   });
-  $effect(() => () => { fold.stop(); spread.stop(); calls.stop(); stop(); });
+  $effect(() => {
+    const to = Number(!alone);
+    untrack(() => { if (out.value !== to) out.to(to); });
+  });
+  $effect(() => () => { fold.stop(); spread.stop(); calls.stop(); out.stop(); stop(); });
 
   function turnTo(id: string) {
     front = id;
@@ -243,7 +254,7 @@
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
 <div class="faces" class:open class:whole data-as={as} role="group" aria-label={label} bind:this={dial} {@attach measure} onwheel={as === 'wheel' ? turning.wheel : undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each drawn as person (person.id)}
-    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} {@attach looks(person.id)} tabindex={open && (!turns || person.id === front) ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.name} shape="circle" size="fill" /><i data-tint></i>{#if as !== 'dial'}<span class="name"><Text role={as === 'wheel' ? (whole ? 'hero' : 'title') : as === 'fan' && !whole ? 'small' : 'body'} quiet={as === 'fan' && person.id !== value}>{person.name}</Text>{#if person.lock}<Icon name="key" size={as === 'wheel' ? undefined : 'small'} />{/if}</span>{/if}</button>
+    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} {@attach looks(person.id)} tabindex={open && (!turns || (person.id === front && !alone)) ? 0 : -1} aria-hidden={!open || (alone && person.id !== front)} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.icon && !person.face ? '' : person.name} icon={person.icon} shape="circle" size="fill" large={whole && as === 'dial' && person.id === front} /><i data-tint></i>{#if as !== 'dial'}<span class="name"><Text role={as === 'wheel' ? (whole ? 'hero' : 'title') : as === 'fan' && !whole ? 'small' : 'body'} quiet={as === 'fan' && person.id !== value}>{person.name}</Text>{#if person.lock}<Icon name="key" size={as === 'wheel' ? undefined : 'small'} />{/if}</span>{/if}</button>
   {/each}
 </div>
 
