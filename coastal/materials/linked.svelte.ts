@@ -8,7 +8,7 @@ import { scrolled } from './pointed';
 import { stretched } from './liquid-glass/vendor/motion/physics';
 import { rebound, type Way } from './liquid-glass/press-surface';
 import { handSpeed } from './hand';
-import { placeOf } from './liquid-glass/surface-context';
+import { joinedTo, placeOf } from './liquid-glass/surface-context';
 import { blursBehind, partly } from './liquid-glass/plain';
 import { motions, springOf, type MotionName } from '../tokens/motion';
 
@@ -410,26 +410,42 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
  * Hands its CSS a share from 0 to 1, to work out any length with, and glides there. A spring may go a little past either.
  * `hear` is told the share on the way, `gone` that it is back at 0. `carries` is glass that stands in it: it bounces the way glass does that
  * something splits off or joins (`rebound`). It gets the speed the middle of this had: growing it is carried on, shrinking it is hit.
+ * `parts` is glass that is one at 1 and comes apart towards 0, all of it at once: `one` is what it is together, `of` what it comes apart into. It bounces
+ * as any split and join, each by its own way: a thread pulls on them till it snaps, and back they run into `one` from both sides.
  * What moves inside glass has to carry the share itself: on something around the glass, the glass takes it for its own move and keeps the old picture.
  */
-function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here, { gone, hear, carries }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined } = {}): Attachment<HTMLElement> {
+function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here, { gone, hear, carries, parts }: { gone?: () => void; hear?: (share: number) => void; carries?: () => Element | null | undefined; parts?: () => { one: HTMLElement; of: HTMLElement[] } | undefined } = {}): Attachment<HTMLElement> {
   return (node) => {
-    let fresh = true, held: boolean | undefined, way: Way = { x: 0, y: 0 };
-    const hand = handSpeed(), write = (value = clock.value) => node.style.setProperty(name, value.toFixed(4)), tell = () => { write(); hear?.(clock.value); };
+    let fresh = true, held: boolean | undefined, way: Way = { x: 0, y: 0 }, pieces: (readonly [HTMLElement, Way])[] = [], one: HTMLElement | undefined;
+    const hand = handSpeed(), write = (value = clock.value) => node.style.setProperty(name, value.toFixed(4)), tell = () => {
+      write();
+      for (const piece of parts?.()?.of ?? []) joinedTo.set(piece.closest<HTMLElement>('[data-lg-piece]') ?? piece, clock.value);
+      hear?.(clock.value);
+    };
     /** To 1, or back to 0. */
     let out = false;
     const bounce = rebound(() => {
+      if (one) return out ? pieces.map(([, to]) => [one, { x: -to.x, y: -to.y }] as const) : [[one, { x: 0, y: 0 }] as const, ...pieces];
       const lead = carries?.(), to = out ? way : { x: -way.x, y: -way.y };
       return [lead, ...along(lead)].map((glass) => [glass, to] as const);
     }, { alone: true });
     const far = () => (out ? clock.value : 1 - clock.value);
     const go = (next: boolean) => {
       out = next;
+      const split = parts?.();
+      one = split?.one;
+      if (split) {
+        write(1); const from = split.of.map(middle); write(0); const to = split.of.map(middle); write();
+        // The two that stand opposite each other come after each other: what one pushes, the other takes back, so what they run into is only squashed.
+        const pair = (at: number) => Math.min(at, split.of.length - 1 - at);
+        pieces = split.of.map((piece, at) => ({ piece, at })).sort((a, b) => pair(a.at) - pair(b.at)).map(({ piece, at }) => [piece, between(from[at], to[at])] as const);
+        return bounce.go(out ? 'hits' : 'leaves', far());
+      }
       if (!carries?.()) return bounce.stop();
       write(0); const from = middle(node); write(1); way = between(from, middle(node)); write();
       bounce.go(out ? 'stops' : 'hits', far());
     };
-    const step = (speed: number) => { if (carries) bounce.step(far(), out ? speed : -speed); };
+    const step = (speed: number) => { if (carries || parts) bounce.step(far(), out ? speed : -speed); };
     $effect(() => {
       const target = Number(there());
       // Held somewhere between the two by a finger.

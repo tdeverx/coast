@@ -20,6 +20,7 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   more: [0, -0.5],
   left: [-1, 0],
   right: [1, 0],
+  laptop: [0, -0.5],
   list: [0, -0.5],
   logout: [1.2, 0],
   refresh: [0, 0.3],

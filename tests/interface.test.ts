@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { hintsNext, landing, nextPath } from '../src/lib/interface';
+import { arrivalPath, hintsArrival, hintsNext, INVITE_DOOR, landing, nextPath } from '../src/lib/interface';
 import { featureGranted, featurePreferenceEnabled, hasWithdrawnFeatures, featureValues } from '../src/lib/features';
 
 test('pages keep their address and move under the new shell', () => {
@@ -18,6 +18,14 @@ test('signing in, setup, invitations, shared links, the API and the way back sta
   // Only whole segments count.
   expect(nextPath('/sharelock')).toBe('/next/sharelock');
   expect(nextPath('/nextdoor')).toBe('/next/nextdoor');
+});
+
+test('the ways in have a page in both interfaces, and a cookie of their own', () => {
+  for (const path of ['/login', '/register', '/setup', '/invite', '/onboarding']) expect(arrivalPath(path)).toBe('/next' + path);
+  for (const path of ['/logout', '/home-profiles', '/login/more', '/for-you', '/', INVITE_DOOR]) expect(arrivalPath(path)).toBeUndefined();
+  expect(hintsArrival('coast_ui=next')).toBe(false);
+  expect(hintsArrival('coast_ui=next; coast_door=next')).toBe(true);
+  expect(hintsNext('coast_door=next')).toBe(false);
 });
 
 test('only the exact cookie value is a hint', () => {

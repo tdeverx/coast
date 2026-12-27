@@ -6,8 +6,10 @@ One thing, the whole screen. The page underneath is out of sight and out of reac
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `art` | `string` |  | A picture that fills it. |
-| `open` | `boolean` | `true` | Someone wants it there. Take it off the stage once whatever it draws has left. |
+| `art` | `string` |  | A picture that fills it. Another one comes up while the last goes. |
+| `open` | `boolean` | `true` | Someone wants it there. Take it off the stage once it has left: `ongone` says when, or whatever it draws. To see it come, make it closed first. |
+| `ongone` | `() => void` |  | It is out of sight, so take it away. Not with `draw`, which knows that itself. |
+| `who` | `string` |  | For a screen where people pick who they are: the name of the one in use. The round picture with that name here is the one from the `Pill`, which flies over when it is `pressed`, and back. |
 | `label` | `string` |  | What is drawn, for a screen reader. |
 | `draw` | `Attachment<HTMLElement>` |  | Draws into an element as large as the screen, and gives back what clears it up. |
 | `rests` | `unknown` |  | Another value every time what is drawn comes to rest, so glass over it looks at it again. In between it costs nothing. |
@@ -38,3 +40,7 @@ What an app draws itself, like a book in 3D, starts as something on the page and
 ```
 
 `light` is for paper: every piece of glass on the screen then keeps the same shade in it, so its words can still be read. Turn it off again for a dark page.
+
+To see it come, make it with `open` off and turn that on a moment later. To see it go, turn `open` off and take it away when `ongone` says so.
+
+Where people pick who they are, `who` is the name of the one in use. The round picture with that name on the stage is then the same one as in the `Pill`: it flies over when the pill is `pressed`, and back into it when it no longer is.

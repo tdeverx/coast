@@ -3,12 +3,15 @@ import { profilePath } from '#lib/profile/url.js';
 import { canView } from '#lib/social/privacy.server.js';
 import { isPublicReadPath } from '#lib/social/public.server.js';
 import { getConfig } from '../config';
-import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
+import { emptyInviteDefaults, inviteBatchLimit, inviteCode, inviteDefaultsSchema, inviteDraftSchema, inviteLabel, inviteLimit, invitePath, jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, uuid, type InviteDefaults, type InviteServer } from '#lib/auth/invites.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits } from '#lib/auth/jellyfin-preset.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { provisioningAuthority, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
 import { AppError } from '../security/errors';
 import { getSql } from '../db';
+import { mailReady, sendMail } from '../mail/index.server';
+import { siteOrigin } from '../security/site';
+import { emailSchema } from '#lib/auth/sign-in.js';
 import { checkLoginRate, hashToken, randomToken, requireAdmin, requireUser, type SessionUser } from './index';
 
 type Db = ReturnType<typeof getSql>;
@@ -127,15 +130,36 @@ async function prepareCodes(count: number) {
   return Promise.all(Array.from({length:count},async () => { const code = randomToken(); return {code,hash:await hashToken(code)}; }));
 }
 
+/** An invite that goes to someone by email carries a link of its own. Only that letter has it, so whoever opens it reads the address. */
+async function prepareLetter(email: string | undefined) {
+  if (!email) return;
+  if (!await mailReady()) throw new AppError(409,'This server can’t send email.','mail_unavailable');
+  const token = randomToken();
+  return {email,token,hash:await hashToken(token)};
+}
+async function sendInvite({email,token}: {email:string; token:string}, from: string, expiresAt: Date, fresh: boolean) {
+  await sendMail({to:email,subject:`${from} invited you to Coast`,lines:[`${from} invited you to Coast, to watch together.`],
+    link:{text:'Join Coast',href:new URL(invitePath(token,fresh),siteOrigin()!).href},after:`It works once, until ${expiresAt.toLocaleDateString('en-GB',{day:'numeric',month:'long',timeZone:'UTC'})}.`});
+}
+/** Sends the letter of an invite that was just made. When it doesn’t go out there is no invite either, and whoever made it hears so. */
+async function sendIssued(db: Db, id: string, letter: Awaited<ReturnType<typeof prepareLetter>>, from: SessionUser, expiresAt: Date) {
+  if (!letter) return;
+  try { await sendInvite(letter,from.settings.profile?.displayName || from.username,expiresAt,!!from.settings.features?.newInterface); }
+  catch (cause) {
+    await db`update registration_invites set revoked_at=now() where id=${id} and claim_count=0`;
+    throw cause;
+  }
+}
+
 async function issueInvites(db: Db, userId: string, input: Issue, defaults: InviteDefaults, authority: Awaited<ReturnType<typeof validateJellyfin>>,
-  codes: Awaited<ReturnType<typeof prepareCodes>>, preset?: {id:string; name:string}, member = false, approved = false) {
+  codes: Awaited<ReturnType<typeof prepareCodes>>, preset?: {id:string; name:string}, member = false, approved = false, letter?: {email:string; hash:string}) {
   const expiresAt = new Date(Date.now() + input.days * 86400000);
   const rows = await db<{id:string;token_hash:string}[]>`
     with issued as (
       insert into registration_invites
-        (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued,approval_issued)
+        (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued,approval_issued,email,email_token_hash)
       select token_hash,${userId},${expiresAt},${authority?.connection??null},${authority?.instance??null},
-        ${authority?.generation??null},${defaults.folders}::jsonb,${preset?.id ?? null},${preset?.name ?? null},${defaults}::jsonb,${input.label},${input.maxUses},${member},${approved}
+        ${authority?.generation??null},${defaults.folders}::jsonb,${preset?.id ?? null},${preset?.name ?? null},${defaults}::jsonb,${input.label},${input.maxUses},${member},${approved},${letter?.email ?? null},${letter?.hash ?? null}
       from unnest(${db.array(codes.map(entry=>entry.hash),'TEXT')}::text[]) token_hash
       returning id,token_hash
     ), logged as (
@@ -150,7 +174,9 @@ async function issueInvites(db: Db, userId: string, input: Issue, defaults: Invi
 export async function createInvite(actor: SessionUser | null, raw: unknown) {
   const admin = requireAdmin(actor, 'people');
   const input = v.parse(v.strictObject({...issueFields,presetId:v.optional(uuid),defaults:v.optional(inviteDraftSchema),serverId:v.optional(uuid),
-    provisionConnectionId:v.optional(uuid),folders:v.optional(v.array(v.string()),[])}),raw);
+    provisionConnectionId:v.optional(uuid),folders:v.optional(v.array(v.string()),[]),email:v.optional(emailSchema)}),raw);
+  if (input.email && (input.count > 1 || input.maxUses > 1)) throw new AppError(400,'An invite by email is for one person.');
+  const letter = await prepareLetter(input.email);
   const db = getSql();
   const [preset] = input.presetId ? await db<{id:string;name:string;defaults:InviteDefaults}[]>`select id,name,defaults from invite_presets where id=${input.presetId}` : [];
   if (input.presetId && !preset) throw new AppError(404,'Invite preset not found.');
@@ -158,7 +184,8 @@ export async function createInvite(actor: SessionUser | null, raw: unknown) {
     ? v.parse(inviteDefaultsSchema,{account:'managed',connectionId:input.provisionConnectionId,folders:input.folders})
     : emptyInviteDefaults);
   const [generation,codes] = await Promise.all([validateJellyfin(defaults),prepareCodes(input.count)]);
-  const issued = await db.begin(tx => issueInvites(tx,admin.id,input,defaults,generation,codes,preset));
+  const issued = await db.begin(tx => issueInvites(tx,admin.id,input,defaults,generation,codes,preset,false,false,letter));
+  await sendIssued(db,issued[0].id,letter,admin,issued[0].expiresAt);
   return {...issued[0],issued};
 }
 
@@ -176,10 +203,10 @@ export async function listInvites(actor: SessionUser | null, search: URLSearchPa
   const preset = optionalId('preset');
   const before = optionalId('before');
   const db = getSql();
-  const rows = await db<{id:string; createdAt:Date; expiresAt:Date; usedAt:Date|null; revokedAt:Date|null; maxUses:number; claimCount:number; hasSetupFailure:boolean; provisionConnectionId:string|null; presetName:string|null; label:string; issuer:string|null; username:string|null; status:typeof statusValues[number]}[]>`
+  const rows = await db<{id:string; createdAt:Date; expiresAt:Date; usedAt:Date|null; revokedAt:Date|null; maxUses:number; claimCount:number; hasSetupFailure:boolean; provisionConnectionId:string|null; presetName:string|null; label:string; email:string|null; issuer:string|null; username:string|null; status:typeof statusValues[number]}[]>`
     select i.id,i.created_at as "createdAt",i.expires_at as "expiresAt",i.used_at as "usedAt",i.revoked_at as "revokedAt",
       i.max_uses as "maxUses",i.claim_count as "claimCount",coalesce(i.provision_instance_id,i.provision_connection_id) as "provisionConnectionId",
-      i.preset_name as "presetName",i.label,${failed} as "hasSetupFailure", owner.username as issuer, claimant.username,${statusSql(db)} as status
+      i.preset_name as "presetName",i.label,i.email,${failed} as "hasSetupFailure", owner.username as issuer, claimant.username,${statusSql(db)} as status
     from registration_invites i left join users owner on owner.id=i.created_by
     left join users claimant on not ${member} and claimant.id=i.used_by
     where (${issuer}::uuid is null or i.created_by=${issuer}) and (not ${member} or i.member_issued)
@@ -197,11 +224,11 @@ export async function listInvites(actor: SessionUser | null, search: URLSearchPa
 export async function inviteDetails(actor: SessionUser | null, id: string) {
   requireAdmin(actor, 'people', 'view');
   const db = getSql();
-  const [row] = await db<{id:string; createdAt:Date; expiresAt:Date; maxUses:number; claimCount:number; hasSetupFailure:boolean; presetId:string|null; presetName:string|null; label:string;
+  const [row] = await db<{id:string; createdAt:Date; expiresAt:Date; maxUses:number; claimCount:number; hasSetupFailure:boolean; presetId:string|null; presetName:string|null; label:string; email:string|null;
     issuerId:string|null; issuer:string|null; status:typeof statusValues[number]; account:InviteDefaults['account']; membershipDays:number|null}[]>`
     select i.id,i.created_at as "createdAt",i.expires_at as "expiresAt",i.max_uses as "maxUses",i.claim_count as "claimCount",
       exists(select 1 from invite_claims c where c.invite_id=i.id and c.ready_at is null and c.user_id is not null and ${claimSetupFailed(db)}) as "hasSetupFailure",
-      i.preset_id as "presetId",i.preset_name as "presetName",i.label,owner.id as "issuerId",owner.username as issuer,${statusSql(db)} as status,
+      i.preset_id as "presetId",i.preset_name as "presetName",i.label,i.email,owner.id as "issuerId",owner.username as issuer,${statusSql(db)} as status,
       coalesce(i.defaults->>'account',case when i.provision_generation is null then 'coast' else 'managed' end) as account,
       (i.defaults->>'membershipDays')::int as "membershipDays"
     from registration_invites i left join users owner on owner.id=i.created_by where i.id=${v.parse(uuid,id)}`;
@@ -222,7 +249,9 @@ export async function regenerateInvite(actor: SessionUser | null, id: string) {
   const admin = requireAdmin(actor, 'people');
   v.parse(uuid,id);
   const [{code,hash}] = await prepareCodes(1);
-  return getSql().begin(async db => {
+  const [{email} = {email:null}] = await getSql()<{email:string|null}[]>`select email from registration_invites where id=${id}`;
+  const letter = await prepareLetter(email ?? undefined);
+  const made = await getSql().begin(async db => {
     const [authority]=await db<{instance:string|null;generation:string|null}[]>`
       select i.provision_instance_id as instance,p.settings->>'managementKeyGeneration' as generation
       from registration_invites i left join provider_instances p on p.id=i.provision_instance_id and p.enabled and p.credentials is not null
@@ -232,7 +261,7 @@ export async function regenerateInvite(actor: SessionUser | null, id: string) {
     const generation=authority?.generation??null;
     // Member codes are single-use. Rotating an unclaimed code in place
     // preserves the original issuance date and consumes one quota slot.
-    const [memberCode] = await db`update registration_invites set token_hash=${hash},provision_generation=coalesce(${generation}::uuid,provision_generation)
+    const [memberCode] = await db`update registration_invites set token_hash=${hash},email_token_hash=${letter?.hash ?? null},provision_generation=coalesce(${generation}::uuid,provision_generation)
       where id=${v.parse(uuid,id)} and member_issued and claim_count=0 and max_uses=1
         and revoked_at is null and expires_at>now() returning id,expires_at as "expiresAt"`;
     if(memberCode){
@@ -243,24 +272,29 @@ export async function regenerateInvite(actor: SessionUser | null, id: string) {
       where id=${v.parse(uuid,id)} and not member_issued and revoked_at is null and expires_at>now() and claim_count<max_uses returning *`;
     if (!old) throw new AppError(409,'This invitation has no active uses to replace.');
     const [replacement] = await db`insert into registration_invites
-      (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued)
-      select ${hash},created_by,expires_at,provision_connection_id,provision_instance_id,coalesce(${generation}::uuid,provision_generation),provision_folders,preset_id,preset_name,defaults,label,max_uses-claim_count,member_issued
+      (token_hash,created_by,expires_at,provision_connection_id,provision_instance_id,provision_generation,provision_folders,preset_id,preset_name,defaults,label,max_uses,member_issued,email,email_token_hash)
+      select ${hash},created_by,expires_at,provision_connection_id,provision_instance_id,coalesce(${generation}::uuid,provision_generation),provision_folders,preset_id,preset_name,defaults,label,max_uses-claim_count,member_issued,${letter?.email ?? null},${letter?.hash ?? null}
       from registration_invites where id=${old.id} returning id,expires_at as "expiresAt"`;
     await recordAccountEvent(db,'invite.revoked',admin.id,old.id);
     await recordAccountEvent(db,'invite.issued',admin.id,replacement.id);
     return {...replacement,code};
   });
+  await sendIssued(getSql(),made.id,letter,admin,made.expiresAt);
+  return made;
 }
 
 export async function findRedeemableInvite(db: Db, tokenHash: string, lock = false) {
   const [invite] = await db<{
     id:string; created_by:string|null; inviter:string|null; inviter_avatar:string|null; defaults:InviteDefaults|null; preset_name:string|null;
     provision_connection_id:string|null; provision_instance_id:string|null; provision_generation:string|null; provision_folders:string[]|null; instance_name:string|null;
+    /** The address it went to, and whether this is the link out of that letter. */
+    email:string|null; byMail:boolean;
   }[]>`select i.id,i.created_by,u.username as inviter,u.settings#>>'{profile,avatar}' as inviter_avatar,
-    i.defaults,i.preset_name,i.provision_connection_id,i.provision_instance_id,i.provision_generation,i.provision_folders,p.name as instance_name
+    i.defaults,i.preset_name,i.provision_connection_id,i.provision_instance_id,i.provision_generation,i.provision_folders,p.name as instance_name,
+    i.email,coalesce(i.email_token_hash=${tokenHash},false) as "byMail"
     from registration_invites i left join users u on u.id=i.created_by and not u.disabled and (u.membership_expires_at is null or u.membership_expires_at>now())
     left join provider_connections c on c.id=i.provision_connection_id left join provider_instances p on p.id=coalesce(i.provision_instance_id,c.instance_id)
-    where i.token_hash=${tokenHash} and i.claim_count<i.max_uses and i.revoked_at is null and i.expires_at>now()
+    where (i.token_hash=${tokenHash} or i.email_token_hash=${tokenHash}) and i.claim_count<i.max_uses and i.revoked_at is null and i.expires_at>now()
       and (not i.member_issued or (u.id is not null and (i.approval_issued or exists(select 1 from member_invite_grants where user_id=u.id))))
       and (i.provision_generation is null or p.enabled and (
         i.provision_instance_id is not null and p.credentials is not null and p.settings->>'managementKeyGeneration'=i.provision_generation::text
@@ -283,7 +317,8 @@ export async function previewInvite(input: unknown, client: string) {
   const inviterAvatar = inviterProfile && invite.inviter_avatar?.startsWith(`/api/v1/profile/avatar/${invite.created_by}/`) ? invite.inviter_avatar : null;
   return {code,inviter:invite.inviter,inviterProfile,inviterAvatar,server:invite.instance_name,preset:invite.preset_name,
     account:invite.defaults?.account ?? (invite.provision_generation ? 'managed' : 'coast'),
-    libraryOnly:invite.defaults?.access.libraryOnly === true, membershipDays:invite.defaults?.membershipDays ?? null};
+    libraryOnly:invite.defaults?.access.libraryOnly === true, membershipDays:invite.defaults?.membershipDays ?? null,
+    email:invite.byMail ? invite.email : null};
 }
 
 function claimSetupFailed(db:Db) {
@@ -344,21 +379,23 @@ async function memberInviteCandidate(db:Db,userId:string) {
 export async function issueMemberInvite(actor:SessionUser|null, raw:unknown) {
   const user=requireUser(actor);
   if(user.role==='admin')throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
-  const {label}=v.parse(v.strictObject({label:v.optional(inviteLabel,'')}),raw);
+  const {label,email}=v.parse(v.strictObject({label:v.optional(inviteLabel,''),email:v.optional(emailSchema)}),raw);
   const db=getSql();
   const preset=await memberInviteCandidate(db,user.id);
   if(!preset)throw new AppError(409,'You have no invite allowance. Ask an administrator for an invite.');
   const defaults=await resolveInviteDraft(v.parse(inviteDefaultsSchema,preset.defaults));
-  const [generation,codes]=await Promise.all([validateJellyfin(defaults),prepareCodes(1)]);
-  return db.begin(async tx=>{
+  const [generation,codes,letter]=await Promise.all([validateJellyfin(defaults),prepareCodes(1),prepareLetter(email)]);
+  const issued=await db.begin(async tx=>{
     await tx`select id from users where id=${user.id} for no key update`;
     const current=await memberInviteCandidate(tx,user.id);
     if(!current||current.id!==preset.id||current.updated_at.getTime()!==preset.updated_at.getTime()||current.request_id!==preset.request_id)
       throw new AppError(409,'Your invite allowance changed. Try again.');
     if(current.request_id)await tx`update member_invite_requests set state='issued' where id=${current.request_id}`;
-    const [issued]=await issueInvites(tx,user.id,{days:7,label,maxUses:1,count:1},defaults,generation,codes,preset,true,!!current.request_id);
+    const [issued]=await issueInvites(tx,user.id,{days:7,label,maxUses:1,count:1},defaults,generation,codes,preset,true,!!current.request_id,letter);
     return issued;
   });
+  await sendIssued(db,issued.id,letter,user,issued.expiresAt);
+  return issued;
 }
 
 export async function requestMemberInvite(actor:SessionUser|null, raw:unknown) {

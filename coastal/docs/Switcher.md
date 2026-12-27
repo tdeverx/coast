@@ -8,6 +8,7 @@ Who you are, along the top of a side, and changing that. Closed it is one line: 
 | --- | --- | --- | --- |
 | `people` | `Person[]` | required | In an order that never changes, so everyone is always in the same place. |
 | `value` | `string` | required | The id of the one in use. |
+| `as` | `ComponentProps<typeof Faces>['as']` | `'dial'` | Where the stack of faces opens to, see `Faces`. A press on a face looks at someone, the button under it changes to them. |
 | `open` | `boolean` | `$bindable(false)` |  |
 | `statuses` | `{ value: string; label: string; tone?: ComponentProps<typeof Dot>['tone'] }[]` |  | What the one in use can say about themselves. Someone with `line` and no status leaves it out. |
 | `status` | `string` | `$bindable()` |  |
@@ -30,9 +31,11 @@ Goes in the `header` of a `Side`. Tell the side it is `covered` while this is op
 </Side>
 ```
 
-- Pressing a face, or Switch, changes who is in use. Turning the dial does not. Someone with `lock` is asked for a PIN first, and only `unlock` saying yes lets them in.
+- Only Switch changes who is in use. Pressing a face or turning the dial looks at someone. For someone with `lock` the PIN stands there instead, see [Pin](Pin.md), and only `unlock` saying yes lets them in.
 - Only people are in it. A place, like the one for running the server, is a row in the side.
 - What is in it comes into focus while the content goes out of it, like a `page` of the [Side](Side.md). It has no background of its own: the blur and the shade behind the side stay as they are.
 - Close it when the side closes. Escape goes back one step at a time: the PIN, then the dial, then the side.
 - The face on top is the one from the [Pill](Pill.md): it comes from there when the side opens and goes back when it closes, from wherever it is, also from the dial.
 - `leave` is the room the buttons of the pill take in the layer above. Bind it from their `Dock`.
+
+`as` is where the faces open to, the same as in `Faces`. On both people first look at someone and then switch.

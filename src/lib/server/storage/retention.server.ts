@@ -8,6 +8,7 @@ export async function pruneTransientRecords() {
     if (!lock?.acquired) return { busy: true, removed: 0, expired: 0, more: false };
     // Use bounded batches; SKIP LOCKED leaves records being redeemed/approved alone.
     const sessions = await tx.execute(sql`delete from sessions where id in (select id from sessions where expires_at < now() order by expires_at limit 500 for update skip locked) returning id`);
+    const challenges = await tx.execute(sql`delete from sign_in_challenges where id in (select id from sign_in_challenges where expires_at < now() order by expires_at limit 500 for update skip locked) returning id`);
     const previews = await tx.execute(sql`delete from collection_projection_previews where id in (select id from collection_projection_previews where approved=false and created_at < now()-interval '1 day' order by created_at limit 500 for update skip locked) returning id`);
     // Redeemed invites remain as onboarding evidence. Keep expired/revoked unused codes for 30 days.
     const invites = await tx.execute(sql`delete from registration_invites where id in (select id from registration_invites where used_at is null and (expires_at < now()-interval '30 days' or revoked_at < now()-interval '30 days') order by created_at limit 500 for update skip locked) returning id`);
@@ -35,6 +36,6 @@ export async function pruneTransientRecords() {
     const commands=await tx.execute(sql`update task_control_commands set target_ids=null,outcomes=null,compacted_at=now()
       where id in (select id from task_control_commands where status<>'incomplete' and compacted_at is null and updated_at < now()-interval '30 days'
         order by updated_at,id limit 500 for update skip locked) returning id`);
-    return { busy: false, removed: sessions.length + previews.length + invites.length + rooms.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, previews, invites, expired, rooms, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
+    return { busy: false, removed: sessions.length + challenges.length + previews.length + invites.length + rooms.length + diagnostics.length + staging.length + snapshots.length + reading.length, expired: expired.length, compacted:commands.length, more: [sessions, previews, invites, expired, rooms, diagnostics, staging, snapshots,reading,commands].some(rows => rows.length === 500) };
   });
 }

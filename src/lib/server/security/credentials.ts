@@ -2,6 +2,8 @@ import { mkdir, open, readFile, chmod, link, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
 let keyPromise: Promise<CryptoKey> | undefined;
+/** The same secret, for hashing what is too short to be safe with a plain hash. */
+let hashKey: CryptoKey | undefined;
 export function dataDirectory() {
   return process.env.COAST_DATA_DIR || '/data';
 }
@@ -29,11 +31,20 @@ async function loadKey() {
   const bytes = await readFile(path);
   if (bytes.length !== 32)
     throw new Error('The Coast credential key is invalid. Restore the original key from backup.');
+  const shared = await crypto.subtle.importKey('raw', bytes, 'HKDF', false, ['deriveKey']);
+  hashKey = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(), info: new TextEncoder().encode('coast.short-codes.v1') },
+    shared, { name: 'HMAC', hash: 'SHA-256', length: 256 }, false, ['sign']);
   return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
 }
 
 export function initializeCredentialKey() {
   return (keyPromise ??= loadKey());
+}
+
+/** For six digits and the like: without Coast's key, a copy of the database does not help to try them all. */
+export async function hashShortCode(purpose: string, code: string): Promise<string> {
+  await initializeCredentialKey();
+  return Buffer.from(await crypto.subtle.sign('HMAC', hashKey!, new TextEncoder().encode(`${purpose}\0${code}`))).toString('hex');
 }
 
 export async function encryptCredential(plain: string): Promise<string> {
