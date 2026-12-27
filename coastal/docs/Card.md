@@ -30,6 +30,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `aside` | `boolean` |  | Another one beside it is pointed at. Cards in a `Section` know that by themselves. |
 | `same` | `string` |  | Two in a row with the same word here are the same title: pointed at one, the other does not step back either. |
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
+| `changes` | `ChangingBy` |  | How the words of a badge give way to others. Without it they go out of focus. See `Changing`. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
 | `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
@@ -83,6 +84,9 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - `same` is for a title that stands in a row twice, like in the top ten of two people: pointed at in one place, it stays lit in the other.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
 - A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
+- A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills. A concept, not approved.
+- A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together. A concept, not approved.
+- `changes` picks how the words of a badge give way to others, like 38 min to 37 min. See [Changing](Changing.md). A concept, not approved.
 - `picked` is only there while someone picks several.
 - `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
