@@ -4,14 +4,14 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Rank, Rating, Section, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
   import { nameOf } from '../titles';
-  import { clock, minuteOf, untilOf, type One } from './cards';
+  import { and, clock, minuteOf, untilOf, type One } from './cards';
   import { makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
   let { line, known, onretry }: {
@@ -24,9 +24,9 @@
   const all = $derived(line.all), cards = $derived(all?.cards ?? []);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
-  /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. */
+  /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. Where there is nothing to press, the title goes back. */
   let over = $state.raw<One>();
-  const point = (one: One) => (is: boolean) => { if (is) over = one; };
+  const point = (one: One) => (is: boolean) => { if (is) over = one; else if (own.row === 'loved' && over === one) over = undefined; };
   const open = (id: string) => void goto(`/media/${id}`);
   const wideOf = (item: MediaView) => picturesOf(item, true)[0];
   const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
@@ -38,6 +38,9 @@
   };
   const genre = $derived(own.row === 'genre' ? [upper(own.genre), own.kind && kinds[own.kind], own.here && 'to play now'].filter(Boolean).join(' ') : own.row === 'by' ? own.name : ''), lead = $derived(own.row === 'because' ? over?.seed ?? own.seeds[0]!.item : undefined);
   const shown = $derived(over ?? cards[0]);
+  /** by hand: as many faces as fit a title */
+  const FACES = 5;
+  const everyone = $derived([...new Map(cards.flatMap(({ faces = [] }) => faces).map((face) => [face.name, face])).values()]);
   const name = $derived.by(() => {
     switch (own.row) {
       case 'top': return own.kind === 'movie' ? 'Top 10 movies' : 'Top 10 shows';
@@ -59,16 +62,18 @@
       case 'networks': return choice ? String(choice) : 'Networks';
       case 'studios': return choice ? String(choice) : 'Studios';
       case 'nights': return 'Nights with friends';
+      case 'loved': return 'Friends love these';
       case 'albums': return 'Played a lot lately';
       case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
 </script>
 
 {#snippet named(item: MediaView)}<Cutout text={nameOf(item)} art={wideOf(item)} onclick={() => open(item.id)} />{/snippet}
 {#snippet leftSays()}{#if all?.show}{@render named(all.show)}{/if}{/snippet}
+{#snippet lovedSays()}<Swap id={over?.title.id ?? ''} what={over?.faces ? { faces: over.faces, says: `${and(over.faces.map(({ name }) => name))} loved this` } : { faces: everyone, says: name }} fit>{#snippet children({ faces, says })}<Stack across gap="nest"><Heads faces={faces.slice(0, FACES)} /><Text role="title">{says}</Text></Stack>{/snippet}</Swap>{/snippet}
 {#snippet likeSays()}<Text role="title">More like</Text>{#if own.row === 'like'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
