@@ -3,6 +3,7 @@
   while the caret stays in the field: the one they are on is `lit`.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import type { Snippet } from 'svelte';
   import Shade from '../materials/Shade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
@@ -33,8 +34,8 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
-<div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
-  {#if behind}<span class="behind"><img src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
+<div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} data-art={tile.art && !tile.person && !behind ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
+  {#if behind}<span class="behind"><img {@attach unbroken} src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
   {#if tile.href}<a class="hit" data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else}<button class="hit" data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
   <div class="line" data-ends data-ink={inkOf(steps)}>
@@ -68,7 +69,9 @@
 
   [data-fit='row'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }
   [data-fit='row'] > .line { margin-block: var(--space-nest); }
-  .cover { flex: none; --outer-height: var(--height-row); }
+  /* Its picture stands like that of a `Card` in a line. */
+  [data-art] > .line > .words { margin-inline-start: var(--space-tight); }
+  .cover { flex: none; --outer-height: calc(var(--height-row) - var(--space-nest)); }
   .person { flex: none; --outer-height: calc(var(--size-control) - var(--space-nest)); }
 
   [data-fit='banner'] { --side: var(--height-rows); min-height: var(--height-rows); }

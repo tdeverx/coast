@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { randomId } from '#lib/random-id.js';
   import { onDestroy, untrack } from 'svelte';
   import { useRetention } from '#lib/ui/retention.js';
   import { reportFailure } from '#lib/ui/client-context.js';
@@ -33,7 +34,7 @@
   export function showDate() {
     const now = new Date(); date = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     target = workId; logKind = artist?'artist':album?'album':'track'; number = 1; selected = undefined;
-    batch = crypto.randomUUID(); mutation.error = ''; logOpen = true;
+    batch = randomId(); mutation.error = ''; logOpen = true;
   }
   export function showHistory() { target=workId;historyOpen=true; }
   export function resetPosition(){
@@ -49,7 +50,7 @@
     const kind = logOpen?logKind:artist?'artist':album?'album':'track';
     const id = kind==='artist' ? selected?.id : logOpen ? target : workId;
     if(!id)return;
-    if (!batch) batch = crypto.randomUUID();
+    if (!batch) batch = randomId();
     if (await mutation.run(() => change(`music/${id}/log`, { batchId: batch, ...(at ? { occurredAt: at } : {}) }), kind==='album' ? 'Album logged.' : 'Listen logged.')) {
       batch = ''; logOpen = false;
     }

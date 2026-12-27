@@ -10,6 +10,7 @@ import { setRelationship } from '#lib/ui/relationships.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { asker } from '../../ask.svelte';
 import type { Words } from '../../notes/kinds';
+import { largeOf } from '../../pictures';
 import type { How } from '../../plays.svelte';
 import { factsOf } from '../../titles';
 import { changed } from './changed.svelte';
@@ -325,7 +326,7 @@ export class Screen {
     const item = this.wanted;
     if (!item) return false;
     const done = await this.#run('Your request', () => change('requests', { mediaId: item.id, instanceId: ask.server, is4k: ask.sharp, seasons: ask.seasons, watchlist: ask.keep }),
-      { art: item.backdrop ?? item.poster ?? undefined, icon: 'download', title: `Asked for ${item.title}`, line: 'Waiting for a yes' });
+      { art: largeOf(item.backdrop ?? item.poster), icon: 'download', title: `Asked for ${item.title}`, line: 'Waiting for a yes' });
     if (done) { this.options = undefined; changed.set(item.id, { request: 'asked' }); }
     return done;
   }

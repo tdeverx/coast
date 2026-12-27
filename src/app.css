@@ -745,6 +745,16 @@ label.menu-row > .menu-row-note { margin-inline-end: var(--menu-item-inset); }
     --toast-bottom: calc(208px + env(safe-area-inset-bottom));
   }
 }
+/* Over the way into the new interface, which has the same corner. */
+@media (min-width: 768px) {
+  [data-coast-glass]:not(.player-active):has(> header .new-coast) .toasts { --toast-bottom: calc(68px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 767px) {
+  [data-coast-glass]:not(.player-active):has(> header .new-coast) .toasts { --toast-bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 640px) and (max-width: 1099px) {
+  [data-coast-glass].player-active:has(> header .new-coast) .toasts { --toast-bottom: calc(128px + env(safe-area-inset-bottom)); }
+}
 .toasts[popover]:not(:popover-open) { display: none; }
 .grid {
   display: grid;

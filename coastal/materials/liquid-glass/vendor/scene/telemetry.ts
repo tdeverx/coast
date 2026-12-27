@@ -32,6 +32,10 @@ export interface Telemetry {
    * This does not observe display scanout or compositor-only motion. */
   subscribeFrames(listener: (at: number, redrawn: readonly number[]) => void): () => void;
   readonly tracing: boolean;
+  /** Coast: what each frame took on the page in ms, laying out, capturing and drawing, for numbers on screen. Timed only while somebody listens. */
+  subscribeWork(listener: (ms: number) => void): () => void;
+  readonly timing: boolean;
+  worked(ms: number): void;
   frame(at: number, redrawn: readonly number[]): void;
   setEnabled(enabled: boolean): void;
 }
@@ -92,6 +96,7 @@ export function createTelemetry(options: { enabled: boolean; reportEveryMs?: num
   const reportEveryMs = options.reportEveryMs ?? 1000;
   const listeners = new Set<(report: TelemetryReport) => void>();
   const frames = new Set<(at: number, redrawn: readonly number[]) => void>();
+  const work = new Set<(ms: number) => void>();
   const workerListeners = new Set<(counters: TelemetryCounters) => void>();
   const wantedListeners = new Set<(wanted: boolean) => void>();
   let counters = new Map<string, Counter>();
@@ -199,6 +204,18 @@ export function createTelemetry(options: { enabled: boolean; reportEveryMs?: num
     },
     frame(at, redrawn) {
       for (const listener of frames) listener(at, redrawn);
+    },
+    subscribeWork(listener) {
+      work.add(listener);
+      return () => {
+        work.delete(listener);
+      };
+    },
+    get timing() {
+      return work.size > 0;
+    },
+    worked(ms) {
+      for (const listener of work) listener(ms);
     },
     subscribe(listener) {
       listeners.add(listener);

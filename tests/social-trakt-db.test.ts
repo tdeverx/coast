@@ -136,6 +136,9 @@ for(const status of [409,422])run(`a rejected Trakt completion (HTTP ${status}) 
  await track(userId,{mediaId:workId,action:'watch',source:'coast',sourceEventId:'playback:'+sessionId,rewatch:true});
  const before=await getSql()`select * from tracking_events where user_id=${userId} and source_event_id=${'playback:'+sessionId}`;
  let attempts=0;
+ // Nothing Coast delivered lately explains the conflict here.
+ await getSql()`update social_scrobble_deliveries set updated_at=now()-interval '1 day' where connection_id=${context.connection.id}`;
+ await getSql()`update watch_provider_links set linked_at=now()-interval '1 day' where media_id=${workId}`;
  const adapter=new TraktAdapter(async()=>{attempts++;throw new ProviderHttpError(status);},'fixture');
  const deliver=()=>executeLiveScrobbleToAdapter(userId,context.connection.id,input,{...context,adapter});
  await expect(deliver()).rejects.toMatchObject({status,diagnosticStage:'trakt-scrobble-stop'});

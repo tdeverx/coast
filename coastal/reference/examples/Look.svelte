@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { look: 'track', shape: 'poster', done: 0.62, name: 'Saltglass' }, range: { done: [0, 1, 0.01] } };
+  export const about: About = { base: { shape: 'poster', near: true, name: 'Saltglass' } };
 </script>
 <script lang="ts">
   import { Look, Media } from '../../index';

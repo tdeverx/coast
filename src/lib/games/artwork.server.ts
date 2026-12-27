@@ -1,14 +1,11 @@
-import {createHash} from 'node:crypto';
-import {join} from 'node:path';
 import {gameLogoSource} from './artwork';
 import {getConfig} from '#lib/server/config.js';
-import {dataDirectory} from '#lib/server/security/credentials.js';
 import {secureProviderFetch} from '#lib/server/security/provider-fetch.js';
-import {createImageCache} from '#lib/server/storage/image-cache.server.js';
+import {artworkCopies,copyKey} from '#lib/server/storage/artwork-copies.server.js';
 import {createArtworkFlights} from '#lib/providers/artwork-flight.server.js';
 import {trimLogo,logoCropVariant} from '#lib/providers/logo-crop.server.js';
 import {AppError} from '#lib/server/security/errors.js';
-const caches=new Map<string,ReturnType<typeof createImageCache>>(),flights=createArtworkFlights();
+const flights=createArtworkFlights();
 function format(bytes:Uint8Array){
  if(bytes.length>=8&&[137,80,78,71,13,10,26,10].every((byte,index)=>bytes[index]===byte))return 'image/png';
  if(bytes.length>=12&&String.fromCharCode(...bytes.slice(0,4))==='RIFF'&&String.fromCharCode(...bytes.slice(8,12))==='WEBP')return 'image/webp';
@@ -18,10 +15,9 @@ export async function streamGameLogo(request:Request){
  const value=new URL(request.url).searchParams.get('src');
  const source=value&&value.length<=2048?gameLogoSource(value):undefined;
  if(!source)throw new AppError(400,'Choose a valid game logo.');
- const url=new URL(source),key=createHash('sha256').update(`${source}:${logoCropVariant}`).digest('hex')+'.image';
- const directory=join(dataDirectory(),'artwork','game-logos'),enabled=(await getConfig()).cacheServerArtwork;
- let cache=caches.get(directory);
- if(enabled&&!cache){cache=createImageCache(directory);caches.set(directory,cache);}
+ const url=new URL(source),key=copyKey(`${source}:${logoCropVariant}`);
+ const config=await getConfig(),enabled=config.cacheServerArtwork;
+ const cache=enabled?artworkCopies(config.artworkCopiesGiB):undefined;
  let bytes=enabled?await cache!.get(key,bytes=>!!format(bytes)):null;
  request.signal.throwIfAborted();
  const redirect=()=>new Response(null,{status:302,headers:{Location:source,'Cache-Control':'no-store'}});

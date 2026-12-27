@@ -4,7 +4,7 @@ const radiusKey = (value: SurfaceOptions['radius']) => Array.isArray(value) ? va
 
 const surfaceKeys = [
   'smoothing', 'material', 'tint', 'labelsInGlass', 'bleed', 'body', 'overhang', 'overhangY',
-  'lensHeight', 'floating', 'optics', 'shadowLift', 'appearance', 'adaptive', 'specular', 'steady', 'liftable',
+  'lensHeight', 'floating', 'optics', 'shadowLift', 'appearance', 'adaptive', 'specular', 'steady', 'liftable', 'unshown',
 ] as const;
 
 export function sameSurfaceOptions(a: SurfaceOptions, b: SurfaceOptions) {

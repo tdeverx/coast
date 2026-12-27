@@ -322,7 +322,11 @@ export class Atlas {
     }
     drawState(gl).texture(0, page.texture, true);
     // Unpack flags are ignored for ImageBitmaps; the bitmap's own premultiplication is uploaded.
+    // Coast: not for a canvas (see `frameOnCard`), which stays as it is, and on the card, only with this one.
+    const canvas = !(image instanceof ImageBitmap);
+    if (canvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, place.x, place.y, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    if (canvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
   }
 
   /**

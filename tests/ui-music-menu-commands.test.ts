@@ -6,6 +6,7 @@ const source=(await componentScript('src/lib/ui/work-menu/MusicCommands.svelte')
   .replace(/\$props\(\)/g,'properties').replace(/\bexport (?=(?:async )?function)/g,'');
 const factory=await import(moduleUrl(compileRunes(`
   import {untrack} from ${JSON.stringify(import.meta.resolve('svelte/internal/client'))};
+  import {randomId} from ${JSON.stringify(import.meta.resolve('../src/lib/random-id'))};
   export function create(properties,deliver){
     const onDestroy=()=>{},reportFailure=()=>{},workMenuScope=JSON.stringify,retryMenuRead=undefined;
     const useClient=()=>({change:deliver,api:async()=>({}),feedback:{notify(){}}});

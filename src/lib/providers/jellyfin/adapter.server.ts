@@ -659,6 +659,10 @@ export class JellyfinAdapter {
   async stopEncoding(deviceId:string, playSessionId:string) {
     await this.call(`/Videos/ActiveEncodings?${new URLSearchParams({DeviceId:deviceId,PlaySessionId:playSessionId})}`, {method:'DELETE'});
   }
+  /** Jellyfin ends a transcode nobody asked about for a minute, also while everyone has paused. */
+  async keepEncoding(playSessionId:string) {
+    await this.call(`/Sessions/Playing/Ping?${new URLSearchParams({playSessionId})}`, {method:'POST'});
+  }
   async setUserState(
     userId: string,
     itemId: string,

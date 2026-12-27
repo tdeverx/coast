@@ -186,5 +186,6 @@
     overscroll-behavior: contain;
     scrollbar-width: none;
   }
-  .list > :global(*) { flex-shrink: 0; }
+  /* The glass of a button at the end of a line is drawn a little past it, and the list would slide sideways to show that. */
+  .list > :global(*) { flex-shrink: 0; overflow-x: clip; }
 </style>

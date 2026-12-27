@@ -16,7 +16,7 @@ const card = {
 beforeEach(() => {
 	fences = []; read = 0;
 	meter = Object.assign(Object.create(BackdropMeter.prototype), {
-		gl: card, waiting: new Map(), idle: [], bytes: new Uint8Array(256), scout: null, ids: [],
+		gl: card, waiting: new Map(), lost: new Set(), idle: [], bytes: new Uint8Array(256), scout: null, ids: [],
 		pending: [{ buffer: {}, sync: { reached: true }, ids: [7], at: performance.now() }]
 	});
 });
@@ -44,4 +44,13 @@ test('after another picture went to the card it is asked again', () => {
 	meter.sent();
 	expect(meter.collect()).toEqual([]);
 	expect(read).toBe(0);
+});
+
+test('as a frame starts it is picked up however long the last picture took, and nothing is asked', async () => {
+	meter.leave();
+	expect(meter.collect(true)).toEqual([]);
+	await Bun.sleep(20);
+	fences[0].reached = true;
+	expect(meter.collect(true)).toHaveLength(1);
+	expect([read, fences.length]).toEqual([1, 1]);
 });

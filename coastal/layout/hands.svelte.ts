@@ -24,6 +24,10 @@ export class Hands {
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
   moving = $state<number>();
   pointing = $state<number>();
+  /** What comes out over that place is there, right where a `Caption` stands. Hand it to that as `waits`. */
+  shows = $state(false);
+  /** A hand is down on something in it that is dragged, like the volume. The controls stay for as long as it is. */
+  holds = $state(false);
   /** The line itself, for what comes out over the place someone goes to on it. */
   line = $state.raw<HTMLElement>();
 }
@@ -35,7 +39,7 @@ export type Held = {
   /** Who has the controls, when that is someone else. */
   host?: string;
   /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
-  pages?: { id: string; icon: IconName; label: string; content: Snippet }[];
+  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet }[];
   /** From 0 to 100. Without it there is no volume. */
   volume?: number;
   muted?: boolean;

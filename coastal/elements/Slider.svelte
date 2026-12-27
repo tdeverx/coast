@@ -1,7 +1,8 @@
 <!-- How much of something. Hold it and clear glass comes up over the thumb. Pulled past an end, the line stretches along. Stands in a `Cell`, which names it. -->
 <script lang="ts">
   import GlassSlider from '../materials/liquid-glass/GlassSlider.svelte';
-  import { drawn } from '../materials/materials';
+  import { lifted } from '../materials/materials';
+  import { useTheme } from '../materials/theme';
   import { useLine } from './line';
   let { value = $bindable(0), min = 0, max = 100, step = 1, marks = false, says, label, disabled = false, name, onchange, ondone }: {
     value?: number;
@@ -22,13 +23,13 @@
     /** Once it is let go. */
     ondone?: (value: number) => void;
   } = $props();
-  const line = useLine();
+  const here = useTheme(), line = useLine();
   let element = $state<HTMLElement>();
   $effect(() => line?.holds(() => element?.querySelector<HTMLElement>('[role=slider]')?.focus()));
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
 </script>
 
-<span class="slider" data-fills bind:this={element}><GlassSlider {...drawn('clear')} {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
+<span class="slider" data-fills bind:this={element}><GlassSlider {...lifted(here())} {value} {min} {max} {step} ticks={marks} getValueText={says} disabled={off} {name} aria-label={label ?? line?.label} onValueChange={(next) => { value = next; onchange?.(next); }} onValueCommit={ondone} /></span>
 
 <style>
   .slider {

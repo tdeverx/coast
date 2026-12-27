@@ -36,6 +36,13 @@ test('temporary restore failure retains room identity, authoritative rejection r
  client.delivery(()=>Promise.reject(new client.ApiError(403)));await sync.restoreSynced();expect(stored.has('coast:synced')).toBe(false);
 });
 
+test('a refresh of the page does not load the film again for someone who is in the party',async()=>{
+ stored.set('coast:synced','room');sync.syncedPlayer.room=room;
+ const asked:string[]=[];client.delivery((path:string)=>{asked.push(path);return Promise.resolve(room);});
+ await sync.restoreSynced();expect(asked).toEqual([]);expect(sync.syncedPlayer.room).not.toBeNull();
+ await sync.leaveSynced();
+});
+
 test('creating a party sends the current playback state',async()=>{
  const playback=await import(playbackUrl);
  for(const paused of [false,true]){
@@ -241,7 +248,10 @@ test('a timeline from the open line moves the party at once, and a chosen place 
   const joined={...room,revision:2,paused:false,bufferingPaused:false,positionSeconds:10,updatedAt:new Date().toISOString(),participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
   const asked:any[]=[];
   client.delivery((path:string,body:any)=>{if(path.endsWith('/heartbeat'))asked.push(body);return Promise.resolve(joined);});
+  playback.plays.length=0;
   await sync.joinSynced(joined);
+  // The player loads where the party is. Loading the start and then jumping is how a joining player got lost.
+  expect(playback.plays.at(-1)[1]).toMatchObject({fromStart:true,startSeconds:10});
   expect(lines).toHaveLength(1);
   expect(lines[0].url).toBe('/api/v1/synced/room/events');
   // Until the line is up, the heartbeat asks for the messages too.

@@ -154,3 +154,16 @@ function exactUnion(a: Box, b: Box): Box | null {
     return [a[0], Math.min(a[1], b[1]), a[2], Math.max(a[3], b[3])];
   return null;
 }
+
+/** Coast: what of `sight` is not in `right`, and what lies beyond it as far as `near`. */
+export function coming(right: Box, sight: Box, near: Box): Box {
+  if (isEmpty(sight) || contains(right, sight)) return EMPTY;
+  if (isEmpty(right)) return near;
+  const wide = right[0] <= sight[0] && right[2] >= sight[2];
+  const high = right[1] <= sight[1] && right[3] >= sight[3];
+  if (wide && right[1] <= sight[1]) return [near[0], right[3], near[2], near[3]];
+  if (wide && right[3] >= sight[3]) return [near[0], near[1], near[2], right[1]];
+  if (high && right[0] <= sight[0]) return [right[2], near[1], near[2], near[3]];
+  if (high && right[2] >= sight[2]) return [near[0], near[1], right[0], near[3]];
+  return near;
+}

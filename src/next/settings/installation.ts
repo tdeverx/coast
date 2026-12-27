@@ -47,6 +47,7 @@ export const server: Tab[] = [
     { id: 'pictures', name: 'Artwork kept here', settings: [
       onOff('keep-tmdb', 'From TMDB', 'image', true, { keeps: 'cacheTmdbArtwork', also: 'cache posters storage' }),
       onOff('keep-jellyfin', 'From Jellyfin', 'image', true, { keeps: 'cacheServerArtwork', also: 'cache posters storage' }),
+      number('keep-size', 'Up to', 'file', 10, [1, 10000, 'GB'], { keeps: 'artworkCopiesGiB', also: 'cache size limit storage disk' }),
     ] },
     { id: 'stats', name: 'Stats', settings: [
       onOff('collect', 'Keep details', 'history', false, { keeps: 'analytics.enabled', line: 'Searches, visits and playback, only on this server', also: 'analytics collection' }),

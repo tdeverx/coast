@@ -8,6 +8,7 @@ import type { RequestDestination } from '#lib/media/requests.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { places } from '../places';
+import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
 import { all, server, yours, type Found } from '../settings/list';
 import type { Sets } from '../settings/sets';
@@ -23,7 +24,6 @@ const asks = { none: ['Request', 'plus'], busy: ['Asking', 'clock'], asked: ['Re
 const at = ({ value, options }: Control & { type: 'choice' }) => options.findIndex((option) => option.value === value);
 const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop) => { const timer = setTimeout(done, ms); signal.addEventListener('abort', () => { clearTimeout(timer); stop(signal.reason); }, { once: true }); });
 const fine = () => matchMedia('(pointer: fine)').matches;
-const home = places[0]!.href;
 
 export class Bar {
   open = $state(false);
@@ -102,7 +102,7 @@ export class Bar {
     const from = this.#from, to = page.url.pathname;
     this.#from = undefined;
     if (!from || from.href.split('?')[0] === to) return;
-    this.trail = trailed(this.trail, from, to, home);
+    this.trail = trailed(this.trail, from, to, places.map(({ href }) => href));
     if (this.open) this.hide();
   };
   go(href: string) { return goto(href); }
@@ -296,11 +296,12 @@ export class Bar {
     return [
       { id: `open-${title.id}`, name: 'Open page', note: noteOf(title), icon: iconOf[title.medium], kind: 'action', fit: 'banner', title, to: title.href },
       ...(keeps ? [{ id: `later-${title.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => void this.keep(title) } satisfies Item] : []),
-      this.look(title, keeps ? 'half' : 'line'),
+      ...(title.reads ? [{ id: `read-${title.id}`, name: 'Read', icon: 'book', kind: 'action', fit: 'half', run: () => plays.read({ workId: title.reads }) } satisfies Item] : []),
+      this.look(title, keeps || title.reads ? 'half' : 'line'),
     ];
   };
   asTitle = (title: Title): Item => (title.kind === 'collection'
-    ? { id: title.id, name: title.name, note: about(title), icon: 'orbit', kind: 'universe', fit: 'row', title, to: title.href }
+    ? { id: title.id, name: title.name, note: about(title), icon: 'collection', kind: 'collection', fit: 'row', title, to: title.href }
     : { id: title.id, name: title.name, note: noteOf(title), icon: iconOf[title.medium], kind: 'title', fit: 'row', title, next: () => this.actions(title) });
   asOutside = (title: Title): Item => {
     const base = { id: title.id, name: title.name, note: about(title), icon: 'external', kind: 'outside', fit: 'row', title } as const;

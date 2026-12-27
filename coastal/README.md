@@ -12,20 +12,26 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `docs/` | How to use each piece |
 | `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
 | `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it. The reference is made with it, so an app that brings it in has the very same |
-| `tools/` | For building only, an app never gets them. `FrameRate` shows the frame rate and the longest recent pause, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
+| `tools/` | For building. An app gets `FrameRate` only as a setting someone turns on for themselves, the rest never. `FrameRate` shows the frame rate and the longest recent pause, or every number coloured by how bad it is, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
 ## The rules
 
 1. A value comes from `tokens/`. If it is not there, it does not exist. That goes for a size that is a token times a number and for every wait, distance and share in a script too. What is only worked out in one place, like half of a star or the steps of a curve, says so in a comment above it, `by hand:` and why. `bun run why` reads all of those out.
 2. Values can move. A new token needs a good reason and Taylor's yes, then its name goes in `tokens/approved.json`. Until that yes it waits in `tokens/proposed.json`, and every check says so.
-3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte) and `coastal/tokens.css`. Nothing else is a door.
+3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte), `coastal/apart` (a piece or two on a page that is not built with the kit, see [Apart](docs/Apart.md)) and `coastal/tokens.css`. Nothing else is a door.
 4. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
 5. Everything is reusable. A page only arranges pieces and has no styling of its own.
 6. A piece that changes takes its docs along.
 7. What is not on or near the screen does not exist, and what is closed or still costs nothing. See Speed.
 
 `bun run check` fails when one of these is broken. `bun run docs` rewrites the option tables from the pieces. `bun run test` tests the check itself.
+
+## Not approved yet
+
+What an app already uses, but Taylor has not approved for the system. It may still change or go, so nothing new is built on it, and an entry leaves this list only with Taylor's yes.
+
+- **Reading, since 26 December 2026.** A `book` as what a `Player`, a `Scrubber` and the pill of a `Chat` show, with its lines of pages and its upright picture. `Stage` with `draw`, `light`, `aside` and `over`, and the shade all glass keeps over something light. The paper colours and typefaces of a book belong to the app and are not approved either.
 
 ## Reference
 
@@ -130,6 +136,23 @@ The start and the end of a line are worked out by `Surface` and `tokens/ends.css
 
 One `curve`, in the same file, decides how anything goes from nothing to full: the blur, the black that comes with it, and the opacity a strip of blur loses where it ends in the middle of the screen (`falloff` on `Edge`).
 
+### Three materials, and what someone makes them of
+
+A piece only ever says `clear` or `glass`. Those are the primary and the secondary material. The third, `controls`, is what comes up under a hand in a `Segmented`, a `Switch` or a `Slider` (`lifted` in `materials/materials.ts`). `theme` says what each is made of, for everything at once: `theme.primary`, `theme.secondary` and `theme.controls` take a `Finish`. Give it a whole new object, as in `theme.secondary = { ...theme.secondary, kind: 'plain' }`. The app keeps what someone chose, as with `blurs`. Untouched, all are the glass above and nothing differs.
+
+| `kind` | What it is | What it costs |
+| --- | --- | --- |
+| `glass` | The liquid glass, with `amount` percent of its colour in it | A canvas for each piece, drawn again with everything that moves behind it |
+| `plain` | Its colour let through, `opacity` in percent, with what is behind it blurred by the browser, `blur` in px. At 0 px there is no blur, at 0% no body | No canvas |
+
+- `Themed` gives what is in it another `Theme` than the rest of the page, for a small picture of one. `Themes` is the grid to pick from, made of such pictures.
+- The colour is `tint`, one of those in `tokens/tints.ts`. `swatchOf` draws a small picture of one for a list.
+- `border`, `gradient` and `shadow` are the line of light round the edge with the thin dark one outside it, the light that runs in from there, and the shadow. Each is in percent of what the glass has by itself, and a plain body has the same ones, drawn by the page (`drawnLight` in `tokens/materials.ts`).
+- Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is plain doesn't bend anything, so two of them touch without flowing into one and there is no thread between them. What is plain and travels in a `Segmented` lies under the words, where glass lies over them.
+- The sliders start and end at the numbers of `plainFinish`, `tinting` and `extras`. Words on a colour take the ink that can be read there, light or dark (`inkFor` in `materials/readable.ts`), and so does what stands on it. A button with a `tone` on a light plain body turns that round: it is in the colour, with dark words. A plain body that lets a lot through asks for more of the ink (`--least`), so what is quiet gets less quiet on it. Where neither ink is sure to be read, what is behind decides.
+- The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
+- Inside a list that fades at its ends the browser cannot blur what is behind a piece, so a plain one is only see-through there.
+
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 
 Scrolling moves the page and draws the glass in one go (`linked-scroll.ts`, set up once in `Frame`, through the same link as every other movement), so the glass does not trail. It works for the page and for anything that scrolls in it, with a trackpad, a mouse wheel and the keyboard. The last two glide on `--motion`. A row of a `Section` settles on a card: under a finger the browser does that, and what is moved from here goes to its card on push (`materials/rests.ts`). A finger on a screen, dragging a scrollbar and zooming stay the browser's, so there the glass can be a picture behind.
@@ -144,6 +167,6 @@ A device that cannot keep up is noticed once, for everything: `watchDevice()` in
 
 `ahead.on` is an experiment and off: a finger moves the page before any script hears of it, so glass that stands still over the page shows it a picture late. On, the page is drawn for that glass where its speed says it will be one picture on. Not for an app until it has been judged on a phone.
 
-Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
+Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. A plain body is the exception: the renderer is told what it is made of (`seenAs` in `materials/liquid-glass/seen.ts`) and draws its blur, colour, border, gradient and shadow into what the glass over it sees, and nowhere else. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
 
 Inter is in `fonts/`, under the SIL Open Font License.

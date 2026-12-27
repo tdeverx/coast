@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Glass cost test</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#000;color:#fff;font:16px/1.4 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:24px 20px}
+h1{font-size:28px;line-height:1.05;margin:0 0 8px}p{margin:0 0 16px;opacity:.8}
+table{width:100%;margin:0 0 16px;border-collapse:collapse}th,td{text-align:right;padding:8px 0 8px 12px;border-top:1px solid #333;vertical-align:bottom}th:first-child{text-align:left;font-weight:400;padding-left:0}thead th{border:0;font-weight:600}
+button{margin:0 0 16px;min-height:44px;padding:0 20px;border:0;border-radius:22px;background:#fff;color:#000;font:600 16px system-ui}
+</style></head><body><main>
+<h1>Glass cost test</h1>
+<p id="how">Press start and leave the mouse alone, with this page in front and nothing else busy. It opens the page with one part of the glass left out at a time, so some of it will look wrong. It comes back here by itself.</p>
+<button id="start" type="button">Start</button>
+<p id="idle"></p>
+<table hidden><thead><tr id="names"><th></th></tr></thead><tbody id="rows"></tbody></table>
+<script>
+{
+  const firefox = /\bGecko\/\d/.test(navigator.userAgent), get = (id) => document.getElementById(id);
+  const ways = [['now', 'As it is now'], ...(firefox ? [] : [['bitmap', 'Handed over the old way']]), ['simple', 'A plain CSS blur'], ['noblur', 'No blur, only the dark'], ['flat', 'Glass never on glass'], ['nofrost', 'No frost but the blur'], ['noread', 'No reading of the backdrop'], ['nocopy', 'Drawn, not put on the page'],
+    ['nodraw', 'Not drawn'], ['half', 'Half as sharp'], ['off', 'No glass at all']];
+  // By folder, so two tests on one address keep their results apart.
+  const kept = `coast-glass-turns ${new URL('.', location.href).pathname}`;
+  let turns = null; try { turns = JSON.parse(localStorage.getItem(kept)); } catch { /* none yet */ }
+  if (turns && !turns.idle) turns = null;
+  const columns = [['Frames, still', 'still', 'fps', ''], ['Busy, still', 'still', 'busy', '%'], ['Until painted, still', 'still', 'whole', ' ms'], ['Frames, scrolling', 'scroll', 'fps', ''], ['Busy, scrolling', 'scroll', 'busy', '%'], ['Until painted, scrolling', 'scroll', 'whole', ' ms'], ['1 in 20 over', 'scroll', 'slow', ' ms'], ['Longest', 'scroll', 'longest', ' ms']];
+  if (turns?.runs.length) {
+    document.querySelector('table').hidden = false; get('start').textContent = 'Start again';
+    get('idle').textContent = `An empty page here draws ${turns.idle} frames a second. ${turns.runs[0].size.join(' x ')}, trailer playing ${Math.min(...turns.runs.map((run) => run.still.film))}% or more. ${turns.runs[0].browser}`;
+    for (const [name] of columns) { const head = document.createElement('th'); head.textContent = name; get('names').append(head); }
+    ways.forEach(([, name], way) => {
+      const row = get('rows').insertRow(), head = document.createElement('th'); head.textContent = name; row.append(head);
+      for (const [, part, what, unit] of columns) { const all = turns.runs.filter((run) => run.version === way).map((run) => run[part][what]); row.insertCell().textContent = all.length ? all.join(' / ') + unit : 'not yet'; }
+    });
+  }
+  get('how').append(` That takes about ${Math.ceil(ways.length * 2 * 13 / 60)} minutes.`);
+  get('start').onclick = async () => {
+    const start = await new Promise(requestAnimationFrame); let last = start, count = 0;
+    while (last - start < 1000) { last = await new Promise(requestAnimationFrame); count += 1; }
+    const there = ways.map((_, way) => way), left = [...there, ...there.toReversed()], places = ways.map(([way]) => `page/index.html?way=${way}`);
+    localStorage.setItem(kept, JSON.stringify({ left, places, all: left.length, runs: [], short: 0.6, idle: Math.round(count / (last - start) * 1000) }));
+    location.href = places[left[0]];
+  };
+}
+</script></main></body></html>

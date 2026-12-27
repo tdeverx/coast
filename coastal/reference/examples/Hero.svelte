@@ -8,7 +8,7 @@
   import type { Shown } from '../examples';
   let { options, change }: Shown = $props();
   const { more, ...rest } = $derived(options);
-  const between = $derived(options.place === 'across' || options.place === 'card');
+  const between = $derived(options.place === 'across');
 </script>
 
 {#snippet menu()}<Cell icon="info" label="Learn more" onclick={() => {}} /><Cell icon="bookmark" label="Keep for later" onclick={() => {}} />{/snippet}
@@ -19,7 +19,7 @@
 {#snippet inside()}{@render row('More like this')}{/snippet}
 {#snippet content()}<Page hero={between ? undefined : hero}>
   {#if between}{@render row('Over it')}{/if}
-  {#if options.place === 'across'}{@render one(featured[0]!)}{:else if options.place === 'card'}<Section title="Worth a look">{#each featured as title (title.id)}{@render one(title)}{/each}</Section>{/if}
+  {#if between}{@render one(featured[0]!)}{/if}
   {@render row('Under it')}
 </Page>{/snippet}
 <Frame {content} />
