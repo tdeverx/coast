@@ -38,7 +38,7 @@
 <Grows bind:element={card} from={up.from} open={up.open} way={up.way} art={up.from.querySelector('img')?.currentSrc} through={up.through} ongone={() => growing.gone(up.key)}>
     {#snippet children(now)}
       <Poster {title} large {saved} {onopen} {onplay} {onsave} more={{
-        does, aloud: film && sound, hushed: !now || showing.clear, onpoint: (is) => { kept = is; },
+        low: up.way === 'row', does, aloud: film && sound, hushed: !now || showing.clear, onpoint: (is) => { kept = is; },
         trailer: film && { ...film, play: now && up.open && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends },
       }} />
     {/snippet}

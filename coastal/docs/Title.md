@@ -2,13 +2,14 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What something is called, as large as it can be: its logo when it has one, or else its name, in the largest size that takes two lines.
+What something is called, as large as it can be: its logo when it has one, or else its name, in the largest size that takes two lines, or one.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `name` | `string` | required |  |
 | `logo` | `string` |  | A picture of its name, see-through round it. When it cannot be shown, the name is. |
 | `as` | `'h1' \| 'h2' \| 'h3' \| 'p'` | `'h1'` |  |
+| `short` | `boolean` | `false` | Where there is no height for two lines of it. |
 
 <!-- /options -->
 

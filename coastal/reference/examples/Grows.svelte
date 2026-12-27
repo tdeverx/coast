@@ -15,7 +15,7 @@
   {#if out}
     {@const one = titles.find(({ id }) => id === out!.id)!}
     <Grows {...options} from={out.from} {open} art={one.tall} ongone={() => (out = undefined)}>
-      {#snippet children(there)}<Card size="large" shape="wide" name={one.name} art={one.wide} hushed={!there} trailer={{ ...trailer, play: there }} leads={{ icon: 'info', label: 'Learn more' }} onclick={() => {}} onpoint={(is) => { if (!is) open = false; }} />{/snippet}
+      {#snippet children(there)}<Card size="large" low={options.way === 'row'} shape="wide" name={one.name} art={one.wide} hushed={!there} trailer={{ ...trailer, play: there }} leads={{ icon: 'info', label: 'Learn more' }} onclick={() => {}} onpoint={(is) => { if (!is) open = false; }} />{/snippet}
     </Grows>
   {/if}
 {/snippet}

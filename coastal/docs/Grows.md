@@ -33,6 +33,7 @@ A card someone stays on, that has something to show which needs more room than i
 ```
 
 - It goes in the content of the page, after the rows, so it scrolls along and lies under everything that lies over the page.
+- With the `way` called `row`, give the large card `low`, so it stays as high as its row.
 - `hushed` and `play` wait for `there`: words and buttons come once there is room for them, and a trailer never starts in a card that is still growing.
 - Close it when the pointer has been off it for `waits.pauses`, and at Escape. `element` is there to know that by.
 - Keep the card in the row, with `out` on it, or the row closes up.

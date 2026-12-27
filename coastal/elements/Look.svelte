@@ -13,12 +13,14 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, hushed, onroom, children }: {
+  let { shape = 'poster', small = false, large = false, low = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, hushed, onroom, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
     /** As large as a panel. The name in its foot is a title there, and the line under it always stays. */
     large?: boolean;
+    /** A large one that is only as high as a card in a row, so its name takes one line. */
+    low?: boolean;
     /** Pointed at, or reached by keyboard. */
     near?: boolean;
     held?: boolean;
@@ -64,7 +66,7 @@
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} short={low} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>

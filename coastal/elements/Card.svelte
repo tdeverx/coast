@@ -27,7 +27,7 @@
   import Text from './Text.svelte';
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
-  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint, onrest, rests = waits.settles, out = false }: {
+  let { name, art, icon, shape = 'poster', size = 'card', low = false, logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint, onrest, rests = waits.settles, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -38,6 +38,8 @@
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. */
     size?: 'card' | 'large';
+    /** A `large` one no higher than the cards in a row, for one that gets wide where it stands. Its name then takes one line. */
+    low?: boolean;
     /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
     logo?: string;
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
@@ -183,7 +185,7 @@
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} {low} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -220,7 +222,7 @@
     </span></Surface>
   </div>
 {:else}
-<div class="card" class:large>
+<div class="card" class:large class:low>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
@@ -228,7 +230,8 @@
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
-  .large { --outer-card: var(--outer-large, var(--size-panel)); }
+  .large { --outer-card: var(--size-panel); }
+  .large.low { --outer-card: var(--size-card); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }

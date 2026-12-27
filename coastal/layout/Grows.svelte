@@ -74,7 +74,7 @@
 <div class="grows" inert={!open} bind:this={element}>
   <div class="body" class:still data-corner bind:this={body} {@attach grows} {@attach press}>
     <Plane>
-      <div class="inner" bind:this={inner} class:low={way === 'row'}>{@render children(there)}</div>
+      <div class="inner" bind:this={inner}>{@render children(there)}</div>
       {#if art}<img class="small" src={art} alt="" draggable="false" bind:this={small} />{/if}
     </Plane>
   </div>
@@ -87,6 +87,5 @@
   .body { --out: 0; --corner: var(--radius); --side: var(--size-card); position: absolute; overflow: clip; pointer-events: auto; }
   .still { overflow: visible; }
   .inner { position: absolute; left: calc(100% / 2); top: calc(100% / 2); translate: calc(-100% / 2) calc(-100% / 2); }
-  .low { --outer-large: var(--size-card); }
   .small { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 </style>

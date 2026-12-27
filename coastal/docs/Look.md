@@ -9,6 +9,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` |  |
 | `small` | `boolean` | `false` | It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. |
 | `large` | `boolean` | `false` | As large as a panel. The name in its foot is a title there, and the line under it always stays. |
+| `low` | `boolean` | `false` | A large one that is only as high as a card in a row, so its name takes one line. |
 | `near` | `boolean` | `false` | Pointed at, or reached by keyboard. |
 | `held` | `boolean` | `false` |  |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
