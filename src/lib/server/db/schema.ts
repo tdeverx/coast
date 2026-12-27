@@ -70,6 +70,8 @@ export type UserSettings = {
   miniSidebar?: boolean;
   pinnedFriends?: string[];
   playerPillSide?: 'middle' | 'right' | 'left';
+  /** Where someone is, as their browser last said it. Nights and weeks are counted by it. */
+  timeZone?: string;
   liquidGlass?: boolean;
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;

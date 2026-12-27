@@ -513,6 +513,11 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
   });
 }
 
+/** By the one name each zone has, so an older name for it is no change. */
+const timeZoneSchema = v.pipe(v.string(), v.maxLength(64), v.rawTransform(({ dataset, addIssue, NEVER }) => {
+  try { return new Intl.DateTimeFormat('en', { timeZone: dataset.value }).resolvedOptions().timeZone; }
+  catch { addIssue({ message: 'Send a time zone by its name, such as Europe/London.' }); return NEVER; }
+}));
 const userSettingsPatchSchema = v.partial(v.object({
   syncConflictWinner: v.union([
     v.literal('manual'),
@@ -530,6 +535,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   miniSidebar: v.boolean(),
   pinnedFriends: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60), v.check((ids) => new Set(ids).size === ids.length, 'A friend is pinned once.')),
   playerPillSide: v.picklist(['middle', 'right', 'left']),
+  timeZone: timeZoneSchema,
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
