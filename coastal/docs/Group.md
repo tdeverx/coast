@@ -10,7 +10,6 @@ Surfaces of the same glass that belong together. Close to each other they flow i
 | `gap` | `'tight' \| 'nest' \| 'gap'` | `'nest'` | At `tight` they touch and flow together, at `gap` they stay apart. |
 | `at` | `'middle' \| 'top'` | `'middle'` | How they line up when they are not all as high. |
 | `down` | `boolean` | `false` | Under each other, as wide as there is room, instead of side by side. |
-| `wide` | `boolean` | `false` | Side by side and as wide as there is room: what is no single piece of glass, like `Cells`, takes what the others leave. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -71,8 +70,6 @@ Every split, join and change of size bounces by the same calculation as a drag t
 The numbers are in `materials/liquid-glass/vendor/motion/physics.ts`: two presets, `touch` for glass that stays in its place and `jelly` for clear glass that travels over something. A preset is only springs and distances for small and for large glass, and `grown` in it is the one place that says what size does.
 
 Each surface in the group answers with a tint of its own. Where two flow together the one runs out into the other.
-
-`wide` is for a line to fill in with its button beside it: the `Cells` take what the button leaves, and the two together are as wide as there is room.
 
 `down` puts them under each other, as wide as there is room, like the rows in a side.
 

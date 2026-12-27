@@ -22,7 +22,7 @@
 {#snippet menu()}{#each others as [id, name, at] (id)}<Cell art={pictures[at]!.art} label={name} onclick={() => wear(pictures[at]!.art)} />{/each}{/snippet}
 
 <Stack>
-  <Profile name={about.name ?? someone?.name ?? ''} art={now} line={pictures.find(({ art }) => art === now)?.from ?? 'Your own picture'} />
+  <Profile name={about.name ?? someone?.name ?? ''} art={now} line={pictures.find(({ art }) => art === now)?.from ?? (now ? 'Your own picture' : 'No picture yet')} />
   {#if !only}
     <Cells label="Your own">
       <Cell icon="upload" label="From this device"><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => files[0] && wear(URL.createObjectURL(files[0]))} /></Cell>

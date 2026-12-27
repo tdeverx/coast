@@ -12,7 +12,6 @@ Everyone as a small stack of faces, the one in use on top. Opened, the same face
 | `open` | `boolean` | `false` |  |
 | `near` | `boolean` | `false` | Lets the stack spread a little, when what opens it is under the pointer. |
 | `whole` | `boolean` | `false` | For a screen of its own: larger, and no stack to go back to. A dial has two on either side then. Keep it `open`. |
-| `alone` | `boolean` | `false` | Only the one in the middle of the dial, with the others out of sight behind it. They come out once it is off, and go back once it is on. |
 | `front` | `string` | `$bindable(value)` | The id of the one in the middle of the dial or the wheel. On `drift` of the one who is largest. |
 | `asks` | `string` |  | The id of the one who has to say something first, like a PIN. On a `fan` that one goes to the middle and the others leave. |
 | `label` | `string` | required | What a screen reader calls the dial. |
@@ -37,8 +36,6 @@ It never changes who is in use by itself, it says who was picked. Turning the di
 The stack and the dial are the same faces, so opening it moves them there, on carry. A face answers a pointer and a press with the same tint as glass. All sizes come from one control: a face is one high in the stack, three in the middle of the dial and half of that beside it.
 
 `whole` is the dial for a screen of its own, on a `Stage`: five controls high in the middle, with two faces on either side. It has no stack, so it is always `open`.
-
-`alone` keeps only the one in the middle, for a screen that is about one person first, like signing in. Turn it off and the others come out from behind it, so who you are becomes who is there. Hand over whoever is in the middle as `value` then, since that one stands on top.
 
 Someone without a `face` is the first letter of their name, or an `icon`, for someone nobody knows yet and for the place of someone new.
 
