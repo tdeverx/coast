@@ -104,6 +104,15 @@ export const likes = { all: isReal ? pick('18', 18) : watch.filter(({ id }) => i
   years: watch.filter((one) => one.id !== like.id && one.genres.some((genre) => genre === like.genres[0]) && Math.abs((one.year ?? 0) - (like.year ?? 0)) <= 3).slice(0, 12),
   away: watch.filter((one) => !one.here && one.genres.includes(like.genres[0]!)).slice(0, 12) };
 
+/** What two titles share, in a few words. */
+export const shares = (one: Title) => one.genres.filter((genre) => like.genres.includes(genre)).slice(0, 2).join(', ') || one.genres[0];
+/** Who else it leads to: someone in it, and what they are in as well. */
+export const shared = real ? real.shared.map(({ name, titles }) => ({ ...everyoneOf(real?.cast_order[2]).find((one) => one.name === name), ...(real?.faces[slug(name)] && { art: real.faces[slug(name)] }), name, titles: titles.flatMap(([id, as]) => { const found = title(id); return found ? [{ title: found, as }] : []; }) })).filter(({ titles }) => titles.length)
+  : made.slice(0, 4).map((name, i) => ({ name, as: believe[i + 6]!, art: drawn[i], titles: watch.slice(i * 2, i * 2 + (i ? 1 : 2)).map((title, at) => ({ title, as: believe[i + at]! })) }));
+export const maker = { name: real?.maker ?? 'Oak Street', titles: likes.world };
+/** The same years, each with what came out in it. */
+export const around = [...new Set(likes.years.map(({ year }) => year!))].sort().map((year) => ({ year, titles: likes.years.filter((one) => one.year === year) }));
+
 // Profiles
 const faceOf = ({ name, face }: (typeof home)[number]): Face => ({ name, art: face });
 const [morgan, rowan, , june] = home.map(faceOf) as [Face, Face, Face, Face];
