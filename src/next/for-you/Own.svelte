@@ -27,6 +27,9 @@
   /** What was chosen in its title: how many stars, until when, or which network. */
   // svelte-ignore state_referenced_locally (where the row starts)
   let choice = $state<Choice>(own.row === 'stars' ? rated[0] ?? 5 : own.row === 'in-time' ? ends.first : '');
+  // svelte-ignore state_referenced_locally (where the row starts)
+  const first = choice;
+  let chosen = false;
   /** What each choice holds, once it was looked at. */
   let given = $state.raw<Record<string, Filled>>({});
   async function load(which = choice) {
@@ -35,10 +38,11 @@
     try {
       const answer = await asks.fill(own, which);
       if (chooses) { if (answer) given = { ...given, [which]: answer }; if (which !== choice) return; }
-      filled = answer ?? 'none';
+      // Nothing for what it begins with is no row. Once someone chose, it says so.
+      filled = answer && (chosen || !chooses || answer.cards.length || answer.piles?.length) ? answer : 'none';
     } catch { if (which === choice) filled = 'failed'; }
   }
-  $effect(() => { if (near) void load(choice); });
+  $effect(() => { if (choice !== first) chosen = true; if (near) void load(choice); });
   const all = $derived(typeof filled === 'object' ? filled : undefined), cards = $derived(all?.cards ?? []);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
@@ -95,7 +99,7 @@
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss'} {known} onpoint={point(it)} />{/snippet}
 
-{#if filled !== 'none' || chooses && choice}
+{#if filled !== 'none'}
   <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={String(choice)} end={own.row === 'networks' && choice ? back : all?.next ? beforeEnd : undefined} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && own.row === 'networks'}

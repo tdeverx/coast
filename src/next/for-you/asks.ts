@@ -74,7 +74,7 @@ export class Asks {
         const today = new Date(), at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour);
         const { airing } = await this.#get<TonightAnswer>('for-you/tonight', { from: at(18).toISOString(), to: at(24).toISOString() }), channels = channelsOf(airing);
         const all = channels.flatMap((one) => one.all), items = new Map(airing.map(({ item }) => [item.id, item]));
-        return all.length < ENOUGH ? undefined : { channels, start: Math.floor(Math.min(...all.map((one) => one.at)) / 60) * 60, cards: all.map((one) => ({ title: shownOf(items.get(one.id)!, true) })) };
+        return all.length < ENOUGH ? undefined : { channels, start: Math.floor(Math.min(...all.map((one) => one.at)) / 30) * 30, cards: all.map((one) => ({ title: shownOf(items.get(one.id)!, true) })) };
       }
       case 'networks': {
         if (choice) return { cards: (await this.#get<ItemsAnswer>('for-you/network', { name: String(choice) })).items.map((item) => card(item, made(item))) };

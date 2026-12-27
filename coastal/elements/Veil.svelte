@@ -26,7 +26,6 @@
     /** Which part `close` shows, from the left and from the top, from 0 to 1. */
     at?: [number, number];
   } = $props();
-  const id = $props.id();
   const { share, fade } = useMotion(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** by hand: more do not fit under the picture */
   const PILE = 6;
