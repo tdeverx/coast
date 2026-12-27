@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Four digits, or as many as a code has, each in a piece of glass, hidden as you type or not. The next one to fill is lit. It says when all of them are there. A `button` can stand in its place for whoever has no PIN: its glass pulls apart to both sides into the pieces, and they flow back to the middle.
+Four digits, or as many as a code has, each in a piece of glass, hidden as you type or not. The next one to fill is lit. It says when all of them are there. A `button` can stand in its place for whoever has no PIN: its glass comes apart into the pieces, all at once, and they flow back to the middle.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -29,7 +29,7 @@ Call `focus()` on it from the press that asked for the PIN, so a phone brings up
 
 ### In place of a button
 
-Where some people have a PIN and others do not, a `button` stands in its place for those who do not. It is a [Button](Button.md) like any other. Going from one to the other, its glass pulls apart from the middle to both sides, and the outer pieces split off those halves. Back, all of it flows to the middle, by the movement of a [Group](Group.md).
+Where some people have a PIN and others do not, a `button` stands in its place for those who do not. It is a [Button](Button.md) like any other. Going from one to the other, its glass comes apart into as many pieces as there are digits, all at once and to both sides. Back, they flow together to the middle, by the movement of a [Group](Group.md).
 
 ```svelte
 <Pin label="PIN for Rowan" asks={!!person.lock} onfull={check}>
