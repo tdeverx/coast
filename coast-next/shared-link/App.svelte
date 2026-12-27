@@ -1,6 +1,7 @@
-<!-- What someone gets who opens a link to one movie, episode, comic or song, idea by idea. Whoever opens it has no account here, so there is no search, no menu and no pill, except in the last one. A bar at an end of the screen goes from one to the next. `#5` in the address is where a link can go. -->
+<!-- What someone gets who opens a link to one movie, episode, comic or song, idea by idea, and 13, the picked ones as one design. Whoever opens it has no account here, so there is no search and no menu, except for someone who has Coast. A bar at an end of the screen goes from one to the next. `#5` in the address is where a link can go. -->
 <script lang="ts">
-  import { Button, Caption, Card, Cell, Cells, Dock, Edge, Field, Frame, Hands, Hero, Page, Player, Rating, Rows, Section, Side, Stack, Stage, Stub, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
+  import { untrack } from 'svelte';
+  import { Avatar, Button, Caption, Card, Cell, Cells, Dock, Edge, Field, Frame, Hands, Hero, Page, Pill, Player, Rating, Rows, Section, Side, Stack, Stage, Stub, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
   import real from 'virtual:shared';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
@@ -17,6 +18,8 @@
   import TitlePage from '../title/TitlePage.svelte';
   import { given, others, sender, shown, sorts, toPlay, until, words, type Sort } from './given';
   import { ideas } from './ideas';
+  import { SharedLink, type Moment } from './link.svelte';
+  import LinkSide from './LinkSide.svelte';
 
   const asked = new URLSearchParams(location.search), clean = asked.has('clean');
   const search = new Search(), hub = new Hub(search.shared), playback = new Playback(), hands = new Hands(), talk = new Talk(() => []);
@@ -26,18 +29,29 @@
   const alone = $derived(screen.phone && search.open);
   let controls = $state(false), stands = $state(0), volume = $state(70), wide = $state(0), over = $state(false), high = $state(0), said = $state<NoteContent>();
 
-  const numberIn = () => { const to = Number(location.hash.slice(1)); return ideas.some(({ number }) => number === to) ? to : 1; };
+  const numberIn = () => { const to = Number(location.hash.slice(1)); return ideas.some(({ number }) => number === to) ? to : 13; };
   let number = $state(numberIn()), wants = $state<Sort>((asked.get('of') as Sort) ?? 'movie'), cased = $state(asked.get('case') ?? '');
+  const link = new SharedLink();
   const idea = $derived(ideas.find((one) => one.number === number)!), fits = $derived(sorts.filter(({ value }) => !idea.for || idea.for.includes(value)));
-  const sort = $derived(fits.some(({ value }) => value === wants) ? wants : fits[0]!.value), it = $derived(given[sort]);
   const which = $derived(idea.cases?.some(({ value }) => value === cased) ? cased : idea.cases?.[0]!.value);
+  /** The one design goes by moments. What was shared is a moment too: a comic only ever arrives. */
+  const one = $derived(number === 13), moment = $derived<Moment | undefined>(one ? (sorts.some(({ value }) => value === which) ? 'sent' : (which as Moment)) : undefined);
+  const sort = $derived<Sort>(one ? (sorts.find(({ value }) => value === which)?.value ?? 'movie') : fits.some(({ value }) => value === wants) ? wants : fits[0]!.value), it = $derived(given[sort]);
 
   /** Nothing was pressed yet, in the one that opens in the player. */
   let begun = $state(false), opening = $state(false), trailer = $state(false), stars = $state(0), back = $state(''), called = $state(''), sent = $state(false);
   const waiting = $derived(number === 4 && !begun && playback.there);
-  const go = (to: number) => { playback.stop(); hub.open = search.open = begun = trailer = sent = false; stars = 0; back = ''; number = ((to - 1 + ideas.length) % ideas.length) + 1; history.replaceState(null, '', `${location.search}#${number}`); scrollTo(0, 0); };
+  const go = (to: number) => { playback.stop(); hub.open = search.open = begun = trailer = sent = false; stars = 0; back = ''; number = ((to - 1 + ideas.length) % ideas.length) + 1; if (number === 13) link.begin(moment!); history.replaceState(null, '', `${location.search}#${number}`); scrollTo(0, 0); };
   $effect(() => { const hear = () => go(numberIn()); addEventListener('hashchange', hear); return () => removeEventListener('hashchange', hear); });
   $effect(() => { if (number !== 4 || begun) return; const what = toPlay(it); if (what) { playback.start({ ...what, paused: true }); playback.full(); } });
+  /** The one design in another moment, on the same page. */
+  const turn = (to: string) => { cased = to; begun = false; if (one) link.begin(moment!); };
+  link.begin((asked.get('case') as Moment) ?? 'sent');
+  if (asked.has('open')) link.open = true;
+  $effect(() => { if (moment !== 'tonight') return; const tick = setInterval(() => { link.left = Math.max(0, link.left - 1); }, 1000); return () => clearInterval(tick); });
+  // Here, leaving what plays counts as its end, so nobody has to watch a whole movie to see what comes then.
+  let played = false;
+  $effect(() => { const there = playback.there; untrack(() => { if (played && !there && one && moment !== 'coast' && sort !== 'song') { const with_ = moment === 'tonight'; turn('after'); link.together = with_; } played = there; }); });
   /** What is read has no reader here, so it only says that it opens. */
   const play = () => { const what = toPlay(it); if (!what) { opening = true; setTimeout(() => { opening = false; }, 1500); return; } begun = true; playback.start(what); playback.full(); };
 
@@ -52,40 +66,44 @@
     full: { id: 'full', name: 'It’s full right now', sky: 'night', story: 'Everyone this link has room for is watching. Try again when someone leaves.' },
     failed: { id: 'failed', name: 'No answer', sky: 'overcast', story: 'The server it is on didn’t answer. Your link is fine.' },
   };
-  const top = $derived<Featured>(number === 11 ? skies[which!]! : number === 9 ? shown(it, { note: which === 'hours' ? open : which === 'hour' ? 'Open for 42 more minutes' : `Closes in ${clock(left)}. Start now and you can finish it`, trailer: undefined })
+  const top = $derived<Featured>((moment ?? which)! in skies ? skies[(moment ?? which)!]! : one ? shown(it, { note: moment === 'after' ? 'Just finished' : moment === 'tonight' ? (link.ready ? 'Everyone is ready' : 'Tonight at 21:00') : open }) : number === 9 ? shown(it, { note: which === 'hours' ? open : which === 'hour' ? 'Open for 42 more minutes' : `Closes in ${clock(left)}. Start now and you can finish it`, trailer: undefined })
     : number === 7 ? shown(it, { face: sender, story: `“${words[it.sort]}”`, note: open, trailer: undefined }) : shown(it, { note: open }));
   /** The sides, the card and the ticket stand on the picture itself, or on its colours. */
   const ground = $derived(({ 2: it.large ?? it.soft, 3: it.soft, 6: screen.phone ? it.tall : it.large ?? it.soft, 8: it.large ?? it.soft, 10: it.large ?? it.soft } as Record<number, string>)[number]);
   const told = $derived<NoteContent[]>(waiting ? [{ id: 'start', title: whole, line: open, actions: [{ text: it.does.label, icon: 'play', tone: 'success', run: play }] }]
-    : playback.there ? [] : number === 6 ? [{ id: `sent ${sort}`, title: `${sender.name} sent you ${it.name}`, line: [it.sort === 'episode' && it.of, open].filter(Boolean).join(', '), faces: [sender], actions: [{ text: it.does.label, tone: 'success', run: play }] }] : []);
+    : playback.there ? [] : link.ready && moment === 'tonight' && !link.open ? [{ id: 'ready', title: 'Everyone is ready', line: it.name, faces: others, actions: [{ text: 'Join', tone: 'success', run: play }] }]
+    : number === 6 ? [{ id: `sent ${sort}`, title: `${sender.name} sent you ${it.name}`, line: [it.sort === 'episode' && it.of, open].filter(Boolean).join(', '), faces: [sender], actions: [{ text: it.does.label, tone: 'success', run: play }] }] : []);
   /** Where the bar of this page is out of the way of what it shows. */
-  const foot = $derived(number === 4 || number === 12);
+  const foot = $derived(number === 4 || number === 12 || one);
+  const coast = $derived(number === 12 || moment === 'coast'), skied = $derived(!!moment && moment in skies);
   const beside = $derived([2, 8, 10].includes(number));
   const cast = $derived(real?.people ?? pageOf(it.id)?.page.people ?? []), page = $derived(pageOf(it.id)?.page ?? {}), theirs = $derived(title(it.id));
 </script>
 
-<svelte:window onkeydown={(event) => { if (number === 12) search.shortcut(event); if (event.target !== document.body || search.open || (playback.there && !waiting)) return; const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) go(number + by); }} />
+<svelte:window onkeydown={(event) => { if (coast) search.shortcut(event); if (event.target !== document.body || search.open || (playback.there && !waiting)) return; const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) go(number + by); }} />
 
-{#snippet main(clear = true)}<Button material={clear ? 'clear' : 'glass'} tinted={!clear} icon={it.does.icon} label={number === 8 ? 'Play together' : it.does.label} busy={opening} whenBusy={{ label: 'Opening' }} onclick={play} />{/snippet}
+{#snippet main(clear = true)}<Button material={clear ? 'clear' : 'glass'} tinted={!clear} icon={it.does.icon} label={number === 8 || (moment === 'tonight' && link.ready) ? 'Play together' : it.does.label} busy={opening} whenBusy={{ label: 'Opening' }} onclick={play} />{/snippet}
 {#snippet actions(one: Featured)}
   {#if one.sky}
     {#if one.id === 'failed' || one.id === 'full'}<Button material="clear" icon="refresh" label="Try again" busy={opening} whenBusy={{ label: 'Trying' }} onclick={() => { opening = true; setTimeout(() => { opening = false; }, 1500); }} />{:else}<Button material="clear" icon="arrow" label="Sign in" onclick={() => {}} />{/if}
+  {:else if moment === 'after'}<Button material="clear" icon="replay" label="Watch again" onclick={play} />
+  {:else if moment === 'tonight' && !link.ready}<Button material="clear" icon="ticket" label="I’ll be there" pressed={link.joined} whenOn={{ icon: 'check', label: 'You’re in' }} onclick={() => { if (link.joined) link.joined = false; else link.join(); }} />
   {:else}{@render main()}{#if number === 1 && it.sort === 'movie'}<Button bare material="none" icon="info" label="More about it" onclick={() => go(5)} />{/if}{/if}
 {/snippet}
-{#snippet hero()}<Hero full={number !== 5} hold={number === 5 && trailer ? 0 : undefined} titles={[top]} covered={playback.there} {actions} />{/snippet}
+{#snippet hero()}<Hero full={number !== 5 && (!one || skied || it.sort === 'comic' || it.sort === 'song')} hold={number === 5 && trailer ? 0 : undefined} titles={[top]} covered={playback.there} {actions} />{/snippet}
 {#snippet content()}
-  <Swap id={`${number} ${sort}`} what={{ number, it }}>
-    {#snippet children({ number, it }, here)}
-      {#if number === 12 && theirs}<TitlePage title={theirs} {page} alike={alike(theirs)} saved={(id) => search.later.includes(id)} covered={search.open || playback.there || !here} onplace={() => {}} onsave={(id) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; }} onplay={(...what) => { begin(playback, ...what); playback.full(); }} onopen={() => {}} />
-      {:else if number === 5}
+  <Swap id={`${number} ${sort} ${coast} ${skied && moment}`} what={{ number, it, coast, skied }}>
+    {#snippet children({ number, it, coast, skied }, here)}
+      {#if coast && theirs}<TitlePage title={theirs} {page} alike={alike(theirs)} saved={(id) => search.later.includes(id)} covered={search.open || playback.there || !here} onplace={() => {}} onsave={(id) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; }} onplay={(...what) => { begin(playback, ...what); playback.full(); }} onopen={() => {}} />
+      {:else if number === 5 || (number === 13 && !skied && it.large)}
         <Page {hero}>
           {#if screen.narrow && it.story}<Section title="Story" list><Text as="p" role="read">{it.story}</Text></Section>{/if}
           {#if cast.length && it.sort === 'movie'}<Section title="Cast and crew" steps>{#each cast as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} art={art ?? undefined} />{/each}</Section>{/if}
-          <Section title="About" list><Cells label="About the link">
+          {#if number === 5}<Section title="About" list><Cells label="About the link">
             <Cell icon="clock" label="Open until" value={until(FIVE)} /><Cell icon="user" label="Just for you" line="Nobody sees where you are in it" /><Cell icon="arrow" label="Sign in" line="If you have Coast too" opens onclick={() => go(12)} />
-          </Cells></Section>
+          </Cells></Section>{/if}
         </Page>
-      {:else if [1, 4, 7, 9, 11].includes(number)}<Page {hero} />{/if}
+      {:else if [1, 4, 7, 9, 11, 13].includes(number)}<Page {hero} />{/if}
     {/snippet}
   </Swap>
 {/snippet}
@@ -100,7 +118,8 @@
   </Stage>{/if}
 {/snippet}
 {#snippet side()}
-  {#if number === 12}<HubSide {hub} first={playback.row} />
+  {#if coast}<HubSide {hub} first={playback.row} />
+  {:else if one}{#if !skied}<LinkSide {link} moment={moment!} {it} shown={!playback.there} minutes={FIVE} onplay={play} onsign={() => turn('coast')} />{/if}
   {:else if beside}<Side label={number === 10 ? 'After the end' : 'Shared with you'} open={!playback.there} footed={number !== 10}>
     {#snippet foot()}{@render main(false)}{/snippet}
     <Stack>
@@ -121,16 +140,17 @@
     </Stack>
   </Side>{/if}
 {/snippet}
-{#snippet bar()}{#if number === 12}<Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>{#snippet beside(room)}<SearchBar {room} />{/snippet}</Dock>{/if}{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={beside ? !playback.there : hub.open} /><Edge at="bottom" by="focus" shade shown={!!said && !controls} above={!clean && foot} stands={high} />{/snippet}
-{#snippet pill()}{#if number === 12}<Player playing={playback.playing} shown={!hub.open && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}><HubPill {hub} notes={[{ id: 'sent', title: `${sender.name} sent you this`, line: it.name, faces: [sender] }]} shown={!alone && (!playback.whole || controls || hub.open)} /></Player>{/if}{/snippet}
+{#snippet bar()}{#if coast}<Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>{#snippet beside(room)}<SearchBar {room} />{/snippet}</Dock>{/if}{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={beside ? !playback.there : one && !coast ? link.open && !skied && !playback.there : hub.open} /><Edge at="bottom" by="focus" shade shown={!!said && !controls} above={!clean && foot} stands={high} />{/snippet}
+{#snippet pill()}{#if coast}<Player playing={playback.playing} shown={!hub.open && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}><HubPill {hub} notes={[{ id: 'sent', title: `${sender.name} sent you this`, line: it.name, faces: [sender] }]} shown={!alone && (!playback.whole || controls || hub.open)} /></Player>
+  {:else if one && !skied}<Pill notes={moment === 'after' ? [] : [{ id: `from ${which}`, title: moment === 'tonight' ? `${sender.name} invited you` : `${sender.name} sent you this`, line: moment === 'tonight' ? 'Tonight at 21:00' : it.name, faces: moment === 'tonight' ? others : [sender] }]} label={link.open ? 'Close' : `From ${sender.name}`} pressed={link.open} onclick={() => (link.open = !link.open)} shown={!playback.there}>{#if link.open}<Button bare material="none" icon="close" label="Close" />{:else}<Avatar {...sender} />{/if}</Pill>{/if}{/snippet}
 {#snippet player()}<PartyChat {hub} {talk} party={undefined} {playback} {hands} bind:volume shown={controls && !waiting} />{/snippet}
 {#snippet list()}{#each ideas as { number: to, name } (to)}<Cell label={`${to}. ${name}`} pressed={to === number} onclick={() => go(to)} />{/each}{/snippet}
-{#snippet cases()}{#each idea.cases ?? [] as { value, label } (value)}<Cell {label} pressed={value === which} onclick={() => (cased = value)} />{/each}{/snippet}
+{#snippet cases()}{#each idea.cases ?? [] as { value, label } (value)}<Cell {label} pressed={value === which} onclick={() => turn(value)} />{/each}{/snippet}
 {#snippet kinds()}{#each fits as { value, label } (value)}<Cell {label} pressed={value === sort} onclick={() => { wants = value; begun = false; }} />{/each}{/snippet}
 {#snippet toast()}
   <Caption notes={told} above={!clean && foot} aside={hub.open} waits={hands.shows} onleave={() => {}} bind:saying={said} bind:stands={high} />
-  {#if !clean && (!playback.there || waiting) && !hub.open && !alone}<Dock at={foot ? 'bottom' : 'top'} wide><Stack center><Surface fit>
+  {#if !clean && (!playback.there || waiting) && !hub.open && !(screen.phone && link.open) && !alone}<Dock at={foot ? 'bottom' : 'top'} wide><Stack center><Surface fit>
     <Button bare icon="left" label="Idea before" onclick={() => go(number - 1)} />
     <Button label={screen.phone && (idea.cases || fits.length > 1) ? `Idea ${number}` : `${number}. ${idea.name}`} menu={list} />
     {#if idea.cases}<Button label={idea.cases.find(({ value }) => value === which)!.label} menu={cases} />{:else if fits.length > 1}<Button label={sorts.find(({ value }) => value === sort)!.label} menu={kinds} />{/if}

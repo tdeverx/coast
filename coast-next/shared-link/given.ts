@@ -49,6 +49,8 @@ export const toPlay = (one: Given): Item | undefined => {
 
 const face = (id: string): Face => { const one = people.find((person) => person.id === id)!; return { name: one.name, art: one.face! }; };
 export const sender = face('rowan'), others = [face('rowan'), face('june')];
+/** What the sender thought of it, said once you have said it too. */
+export const answer = { stars: 4.5, felt: '😮', words: 'Told you. I was not ready for that ending either.' };
 export const words: Record<Sort, string> = {
   movie: 'You said you wanted something good for tonight. This one, with the lights off.',
   episode: 'This is the one I kept quoting at dinner. You don’t need to have seen the rest.',
