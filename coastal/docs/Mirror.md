@@ -24,5 +24,6 @@ Where a film that plays in a `Reel` is to be seen. `Player` and `FullPlayer` mak
 
 - It fills what it stands in. Cut to fit as it comes, or with all of it in sight with `whole`.
 - Until the film has a first picture there is nothing of it, so what is under it shows, like its still.
+- It draws a picture only once the film has it. Asking a film that is still loading or jumping can stop the whole page in Safari.
 - Several can show the same film at once. The glass over it follows it, as with any picture.
 - A film from a server that does not allow its pictures to be read is still shown. Only the glass over it cannot bend it.
