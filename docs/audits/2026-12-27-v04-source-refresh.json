@@ -9,6 +9,10 @@
     "The cast saved with a title was read in two places, by its page and by the page of everyone in it. Both now use one query, which also gives the stored credits. The page of a title leads to everyone in it, and a press on someone opens them in the sidebar, except for someone who came by a shared link."
   ],
   "files": {
+    "docs/synced-experiences.md": {
+      "previous": "1d6bea996d70c005cf3643af6af0cabf94271beb5fd8aad1bac842a51c450a5e",
+      "current": "4ba86ea3790b67fe4941c5a0483488c34eecf8d1454be6d6a4678b845c9b05a4"
+    },
     "drizzle/meta/_journal.json": {
       "previous": "d92f857e8d3a1dbc14bb1ac088350418e204230f0fe2af85232465ee92774971",
       "current": "2dd930e21d9be15d184513dbec5e9a871e3f05a88ff856bebb712efb0cd34859"
@@ -31,7 +35,7 @@
     },
     "src/lib/playback/service.server.ts": {
       "previous": "95cc4ab21ed2b9f041f078145bf636be3dd4d5615b10d31488181cffc52cd0ca",
-      "current": "e463e96d9dfa7d420c7f91e095c04a2c3775fbac778b6eb4ed75f7e04492f265"
+      "current": "1fc356af6f6a2dc3b21a897949857d318a314be67ae14dc63af8fcceaeaa2121"
     },
     "src/lib/providers/maintenance.server.ts": {
       "previous": "85cc7c8678bdcc05abad821ce200c1a9a5cb64947875e0694a2d28cdd2e01af8",
@@ -91,7 +95,7 @@
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f",
-      "current": "59963916c1871817e4bb3014689d4292f4d090c67439cf83c62cafce7fbbc8da"
+      "current": "c7794891e06c1b391b654df779257c56e861edca2343367e51e6cd8bce26c81a"
     }
   }
 }

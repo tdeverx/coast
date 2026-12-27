@@ -177,7 +177,9 @@ async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomStat
       const [host]=await sql`SELECT heartbeat_at FROM synced_participants WHERE room_id=${id} AND user_id=${r.host_id}`;
       grace=!!host?.heartbeat_at&&Date.now()-new Date(host.heartbeat_at).getTime()<60000;
     }
-    const blocked=(!hostOnline&&!grace)||(r.settings.readyCheck&&members.some(p=>p.joined&&!p.ready))||(r.buffering_policy==='together'&&members.some(p=>p.joined&&p.online&&(p.buffering||p.unavailable)));
+    // Someone whose player gave up may never come back, so the others don't wait for them, unless nobody is left who can play.
+    const here=members.filter(p=>p.joined&&p.online);
+    const blocked=(!hostOnline&&!grace)||(r.settings.readyCheck&&members.some(p=>p.joined&&!p.ready))||(r.buffering_policy==='together'&&(here.some(p=>p.buffering)||here.length>0&&here.every(p=>p.unavailable)));
     if(!r.ended_at&&(blocked!==r.buffering_paused||new Date(r.created_at).getTime()<Date.now()-86400000)){
       const now=new Date();
       const pos=Math.min(r.duration_seconds,r.position_seconds+(!r.paused&&!r.buffering_paused?Math.max(0,now.getTime()-new Date(r.updated_at).getTime())/1000:0));

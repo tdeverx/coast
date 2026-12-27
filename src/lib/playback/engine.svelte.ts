@@ -4,7 +4,7 @@
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced} from '#lib/playback/synced/client.svelte.js';
 import {alignStep} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -16,7 +16,7 @@ import { createSubtitleControls } from '#lib/playback/subtitle-controls.svelte.j
 import { savePlaybackSnapshot, takePlaybackSnapshot } from '#lib/playback/persistence.js';
 import { overridePlaybackTabTitle, playbackMediaMetadata, playbackTabTitle, registerSystemMediaActions } from '#lib/playback/system-media.js';
 import type { PlaybackQuality } from '#lib/playback/quality.js';
-import { bufferedAhead, streamHasStopped, playbackFailureMessage } from '#lib/playback/failures.js';
+import { bufferedAhead, loadingWatch, streamHasStopped, stuckAfterMs, playbackFailureMessage } from '#lib/playback/failures.js';
 import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from '#lib/playback/credits.js';
 import { keepVolume, keptVolume } from '#lib/playback/volume.js';
 import { keepSubtitleTimes, keptSubtitleTimes, shiftCues, withSubtitleTime } from '#lib/playback/subtitle-fit.js';
@@ -495,6 +495,14 @@ export function createPlaybackEngine(options: {
     if (media?.error && [3,4].includes(media.error.code)) void failure({ code: media.error.code });
     else streamInterrupted({ code: media?.error?.code });
   }
+  // Alone someone sees that it loads and can leave. In a party everyone waits for them.
+  const waitsInParty = $derived(!!partyRoom && !sharedMode && !!src && !error && player.role === 'playback');
+  $effect(() => {
+    if (!waitsInParty) return;
+    const loading = loadingWatch();
+    const timer = setInterval(() => { if (media && loading(media, performance.now()) >= stuckAfterMs) void failure(); }, 1000);
+    return () => clearInterval(timer);
+  });
   async function failure(reason: { status?: number; code?: number } = {}) {
     const session = player.session;
     if (preview || !src || !session || session.id === failedSessionId || player.role !== 'playback') return;
@@ -519,6 +527,7 @@ export function createPlaybackEngine(options: {
       }
       return;
     }
+    if (partyRoom && !sharedMode && reloadSynced()) return;
     error = playbackFailureMessage(reason.status, code);
   }
   function update() {

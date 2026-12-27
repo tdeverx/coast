@@ -33,14 +33,15 @@ function jellyfin() {
   let answer: (number: number, session: string) => Promise<Response> = async number => new Response(film(number));
   /** What came from the party's transcode. */
   const shared = () => asked.filter(({ session }) => !session.startsWith('session-'));
-  const ask = (user: string, number: number, extra = '', signal = new AbortController().signal) => streamPiece({
-    userId: user, mediaId: 'film', sessionId: `${run}-${user}`, instanceId: 'jellyfin', path: piece(user, number, extra), signal,
+  const ask = (user: string, number: number, extra = '', signal = new AbortController().signal, range: string | null = null) => streamPiece({
+    userId: user, mediaId: 'film', sessionId: `${run}-${user}`, instanceId: 'jellyfin', path: piece(user, number, extra), signal, range,
     read: async path => { asked.push({ user, session: sessionOf(path), path }); return answer(partyPiece(path)!.number, sessionOf(path)); },
     stop: async (_device, session) => { stopped.push(session); }, stopOwn: async () => { own.push(user); }, ping: async session => { pinged.push(session); },
   } satisfies PartyReader);
   /** Whether that person's piece came from the party's transcode. */
   const shares = async (...what: Parameters<typeof ask>) => { const before = shared().length, response = await ask(...what); return response?.ok === true && shared().length > before && !asked.at(-1)!.session.startsWith('session-'); };
-  return { asked, shared, stopped, own, pinged, ask, shares, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(shared().map(({ session }) => session))] };
+  const part = (user: string, number: number, range: string) => ask(user, number, '', undefined, range);
+  return { part, asked, shared, stopped, own, pinged, ask, shares, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(shared().map(({ session }) => session))] };
 }
 /** Two people who share, with the party at five minutes. */
 async function pair() {
@@ -229,6 +230,40 @@ test('someone alone goes on in time after a pause in which Jellyfin ended their 
   expect(server.shared()).toHaveLength(0);
 });
 
+test('the rest of a piece comes from the transcode its beginning came from', async () => {
+  const server = await pair();
+  // Each transcode of a piece has its own length.
+  server.answers(async (number, session) => new Response(session.startsWith('session-') ? film(number).slice(188) : film(number)));
+  const whole = new Uint8Array(await (await server.ask('ann', 102))!.arrayBuffer()), rest = (await server.part('ann', 102, 'bytes=1000-'))!;
+  expect(server.asked.at(-1)!.path).toBe(server.asked.at(-2)!.path);
+  expect([rest.status, rest.headers.get('content-range'), rest.headers.get('content-length')]).toEqual([206, `bytes 1000-${whole.length - 1}/${whole.length}`, String(whole.length - 1000)]);
+  expect(new Uint8Array(await rest.arrayBuffer())).toEqual(whole.slice(1000));
+  // The same when it was someone's own transcode, and the party has a shared one by the time they ask for the rest.
+  await server.ask('ann', 300);
+  expect(server.asked.at(-1)!.session).toBe('session-ann');
+  expect((await server.part('ann', 300, 'bytes=1000-'))!.headers.get('content-range')).toEndWith(`/${film(300).length - 188}`);
+  expect(server.asked.at(-1)!.session).toBe('session-ann');
+});
+
+test('the rest of a piece has the clock of its beginning, also without a party', async () => {
+  const server = jellyfin();
+  server.answers(async number => new Response(film(number, number === 4 ? late : 0)));
+  await server.ask('ann', 4);
+  const whole = new Uint8Array(await (await server.ask('ann', 5))!.arrayBuffer());
+  expect(whole).not.toEqual(film(5));
+  expect(new Uint8Array(await (await server.part('ann', 5, 'bytes=376-'))!.arrayBuffer())).toEqual(whole.slice(376));
+  expect(new Uint8Array(await (await server.part('ann', 5, 'bytes=376-563'))!.arrayBuffer())).toEqual(whole.slice(376, 564));
+});
+
+test('a rest that would no longer fit is refused', async () => {
+  const server = jellyfin();
+  await server.ask('ann', 4);
+  server.answers(async number => new Response(film(number).slice(188)));
+  expect((await server.part('ann', 4, 'bytes=1000-'))!.status).toBe(410);
+  // Without its beginning there is nothing it could fit.
+  expect((await server.part('ben', 4, 'bytes=1000-'))!.status).toBe(206);
+});
+
 test('the clock of a piece moves as a whole', () => {
   const piece = film(3), later = laterPiece(piece, late), { first, last } = pieceTiming(piece)!;
   expect(pieceTiming(later)).toEqual({ first: first + late, last: last + late, frame });
@@ -248,10 +283,10 @@ test('a piece only moves when it would overlap the one before it', () => {
 });
 
 test('a part that is the whole piece is shared, and one without a clock or far too large is not', async () => {
-  const server = await pair(), bytes = film(102);
-  server.answers(async () => new Response(bytes, { status: 206, headers: { 'content-type': 'video/mp2t', 'content-range': `bytes 0-${bytes.length - 1}/${bytes.length}` } }));
-  const whole = (await server.ask('ann', 102))!;
-  expect([whole.status, whole.headers.get('content-type'), (await whole.arrayBuffer()).byteLength]).toEqual([206, 'video/mp2t', bytes.length]);
+  const server = await pair(), length = film(102).length, before = server.shared().length;
+  const whole = (await server.part('ann', 102, 'bytes=0-'))!;
+  expect([whole.status, whole.headers.get('content-range'), (await whole.arrayBuffer()).byteLength]).toEqual([206, `bytes 0-${length - 1}/${length}`, length]);
+  expect(server.shared().length).toBe(before + 1);
   server.answers(async () => new Response('piece'));
   expect(await server.shares('ann', 103)).toBe(false);
   server.answers(async number => new Response(film(number), { headers: { 'content-length': String(65 * 1024 * 1024) } }));

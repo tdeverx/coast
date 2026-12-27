@@ -1069,10 +1069,12 @@ export async function streamPlayback(
   const requestedPlaylist = /\.m3u8(?:\?|$)/i.test(path);
   request.signal.throwIfAborted();
   const fetchConfig = { ...(await instanceFetchConfig(instance)), timeoutMs: 20000 };
+  const piecesOf = (range?: string | null) => { const own = new Headers(headers); own.delete('Range'); if (range) own.set('Range', range); return own; };
   const piece = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
     ? await streamPiece({
-        userId, mediaId: session.mediaId, sessionId: session.id, instanceId: instance.id, path, signal: request.signal,
-        read: (path, signal) => secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
+        userId, mediaId: session.mediaId, sessionId: session.id, instanceId: instance.id, path, range: headers.get('Range'), signal: request.signal,
+        // Without the part the player asked for: Coast cuts that from the whole piece itself.
+        read: (path, signal, range) => secureProviderFetch(fetchConfig, path, { headers: piecesOf(range), signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
         stop: (deviceId, playSessionId) => adapter.stopEncoding(deviceId, playSessionId),
         stopOwn: () => adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId!),
         ping: playSessionId => adapter.keepEncoding(playSessionId),

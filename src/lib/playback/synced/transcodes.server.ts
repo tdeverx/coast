@@ -1,6 +1,6 @@
 import { withoutRequestConfig } from '#lib/server/config.js';
 import { sharedResourcePath } from '#lib/sharing/policy.js';
-import { inTime, knowsStream } from '../clock.server';
+import { inTime, knowsStream, restOf } from '../clock.server';
 import { timelinePosition, type RoomState } from './model';
 
 /**
@@ -21,8 +21,10 @@ export type PartyReader = {
   instanceId: string;
   /** The piece as this person's own transcode names it. */
   path: string;
+  /** The part of it the player wants, as it asked. */
+  range?: string | null;
   signal: AbortSignal;
-  read: (path: string, signal: AbortSignal) => Promise<Response>;
+  read: (path: string, signal: AbortSignal, range?: string | null) => Promise<Response>;
   stop: (deviceId: string, playSessionId: string) => Promise<void>;
   /** Ends this person's own transcode, which would otherwise go on to the end of the film. */
   stopOwn: () => Promise<void>;
@@ -198,9 +200,10 @@ function strike(group: Group, run: Run) {
 
 /** A piece of someone's video, from their party's transcode where that fits, or nothing when this isn't one. */
 export async function streamPiece(reader: PartyReader): Promise<Response | null> {
-  const piece = partyPiece(reader.path), room = piece && roomOf(reader.userId, reader.mediaId);
+  const piece = partyPiece(reader.path);
   if (!piece) return null;
-  return room && await fromParty(reader, room, piece) || inTime(reader.sessionId, piece.number, await reader.read(reader.path, reader.signal));
+  const asked = { ...reader, number: piece.number }, room = roomOf(reader.userId, reader.mediaId);
+  return await restOf(asked, reader.signal) ?? (room && await fromParty(reader, room, piece)) ?? inTime(asked, reader.path, reader.signal);
 }
 /** The piece from the party's transcode, or nothing when this person should use their own. */
 async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
@@ -236,9 +239,11 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
   const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const response = await inTime(reader.sessionId, piece.number, await reader.read(sharedResourcePath(reader.path, {
+    const inReach = AbortSignal.timeout(opening ? firstMs : nextMs);
+    const response = await inTime({ ...reader, number: piece.number }, sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), AbortSignal.timeout(opening ? firstMs : nextMs)), true);
+    }), inReach, true);
+    if (response.status >= 400) { await response.body?.cancel(); throw new Error('The shared transcode has no such piece.'); }
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
     if (known && performance.now() - started > madeAgainMs) strike(group, run);
