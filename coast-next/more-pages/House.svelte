@@ -8,7 +8,7 @@
   let { as = 'wall', it, does, covered = false }: { as?: 'wall' | 'time' | 'all'; it: House; does: Does; covered?: boolean } = $props();
   let follows = $state(false), which = $state('all');
   const none = () => {};
-  const here = $derived(it.titles.filter((one) => one.here)), away = $derived(it.titles.filter((one) => !one.here)), newest = $derived(it.titles.filter((one) => one.wide).sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 6)), decades = $derived(decadesOf(it.titles));
+  const here = $derived(it.titles.filter((one) => one.here)), away = $derived(it.titles.filter((one) => !one.here)), newest = $derived(it.titles.filter((one) => one.large).sort((a, b) => (b.year ?? 0) - (a.year ?? 0)).slice(0, 6)), decades = $derived(decadesOf(it.titles));
   const lead = $derived(as === 'time' && it.lead.large ? it.lead : undefined);
   const parts = [{ value: 'all', label: 'All' }, { value: 'here', label: 'In your library' }, { value: 'away', label: 'Not yet' }];
   const shown = (which: string) => it.titles.filter((one) => which === 'all' || one.here === (which === 'here'));
@@ -31,7 +31,7 @@
 {:else if as === 'time'}
   <Page {hero}>
     {#if it.kind === 'Network'}<Section title="This week"><Guide channels={weekOf(it)} start={20 * 60} says={clock}>{#snippet children(one, picture)}<Card name={one.name} line={one.line} {picture} shape="wide" onclick={() => does.open(one.id.split(' ')[0]!)} />{/snippet}</Guide></Section>{/if}
-    <Section title="Newest" size="large" steps><Posters all={newest} {does} wide /></Section>
+    <Section title="Newest" steps><Posters all={newest} {does} large /></Section>
     {@render through()}
     {@render others()}
   </Page>
