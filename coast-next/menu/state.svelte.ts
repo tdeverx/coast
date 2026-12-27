@@ -21,6 +21,15 @@ export const forms: { id: Form; name: string; idea: string; good: string; bad: s
   { id: 'strip', name: 'Along the top', idea: 'Always in sight.',
     good: 'No menu to open for the types.', bad: 'Seven words take most of the top. On a phone they stand on the page and scroll sideways, and an eighth type won’t fit.' },
 ];
+/** Ways to draw the picture of a type, each with its own answer to a name on a busy one. By number, as people talk about them. */
+export const looks: { name: string; line: string; reads?: 'dark' | 'soft' | 'end' | 'glass' | 'below' }[] = [
+  { name: 'Out of focus', line: 'The picture blurs under the name, like the hero. The one I would take', reads: 'soft' },
+  { name: 'Darker', line: 'All of it, so it says less', reads: 'dark' },
+  { name: 'Running out', line: 'Nothing is behind the name, half the picture is gone', reads: 'end' },
+  { name: 'Name on glass', line: 'The picture stays clear, seven more pieces of glass', reads: 'glass' },
+  { name: 'Name below', line: 'Two beside each other, without the number', reads: 'below' },
+  { name: 'Covers', line: 'Three of what is in it, no picture behind' },
+];
 const asked = new URLSearchParams(location.search);
 
 export class Menus {
@@ -30,6 +39,11 @@ export class Menus {
   picked = $state(picked);
   at = $state.raw<At>({});
   trail = $state.raw<At[]>([]);
+  /** Which of the `looks`, from 0. */
+  look = $state(Math.min(looks.length, Math.max(1, Number(asked.get('picture')) || 1)) - 1);
+  /** Another look is being picked while the menu is open, so that press does not close it. */
+  held = $state(false);
+  draw = (look: number) => { this.look = look; if (this.form !== 'mixed') void this.change('mixed'); else this.open = true; };
   /** The menu is open. */
   open = $state(false);
   options = $state(false);
@@ -59,7 +73,8 @@ export class Menus {
   go = (to: At) => {
     const at = this.whole(to);
     if (JSON.stringify(at) === JSON.stringify(this.at)) return void window.scrollTo({ top: 0 });
-    this.trail = !at.place && !at.title ? [] : [...this.trail, this.at];
+    // The menu leads to every place and says which one this is, so only a title has a way back.
+    this.trail = at.title ? [...this.trail, this.at] : [];
     this.at = at; window.scrollTo({ top: 0 });
   };
   back = () => { const last = this.trail.at(-1); if (!last) return; this.trail = this.trail.slice(0, -1); this.at = last; };

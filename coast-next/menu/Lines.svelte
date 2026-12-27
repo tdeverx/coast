@@ -1,18 +1,30 @@
 <!-- What stands in the menu, as lines: a step in, all at once, with a picture, or the last two together. -->
 <script lang="ts">
   import { Button, Cell, Divider, Icon, Stack, Swap, Tiles } from '../../coastal';
-  import type { Menus } from './state.svelte';
+  import { looks, type Menus } from './state.svelte';
   import { inside, type Place } from './splits';
   let { menus, into = $bindable(), leave }: { menus: Menus; /** The place that is a step in. */ into?: string; leave: () => void } = $props();
   const deep = $derived(menus.places.find(({ id }) => id === into)), once = $derived((menus.form === 'once' || menus.form === 'mixed') && !menus.own), pictures = $derived(menus.form === 'pictures' || menus.form === 'mixed');
   const go = (place?: string, part?: string) => { leave(); menus.go({ place, part }); };
   const count = (place: Place) => String(inside(place).length);
   const here = (place?: string, part?: string) => !menus.at.title && menus.at.place === place && (part === undefined || menus.at.part === part);
-  const tile = (place: Place, part?: Place) => { const of = part ?? place, items = inside(of), opens = !part && !!place.opens; return { id: `menu-${of.id}`, label: of.name, icon: of.icon, line: of.line ? `${of.line}, ${items.length}` : String(items.length), fit: 'row' as const, art: (items[0])?.wide, shape: 'behind' as const, here: here(place.id, part?.id), opens, run: () => (opens ? (into = place.id) : go(place.id, part?.id)) }; };
+  /** Only the menu that was picked has the designs. The one of pictures alone stays as it was. */
+  const look = $derived(menus.form === 'mixed' ? menus.look : undefined);
+  const round = (place: Place) => (place.id === 'music' || place.id === 'audiobook' ? 'square' as const : 'poster' as const);
+  const tile = (place: Place, part?: Place) => {
+    const of = part ?? place, items = inside(of), opens = !part && !!place.opens, at = here(place.id, part?.id), all = deep?.parts ?? menus.places;
+    const way = look === undefined ? undefined : looks[look]!.reads, covers = look !== undefined && !way;
+    // Two beside each other, and one that is left over has the whole line.
+    const fit = way === 'below' && !(all.length % 2 && all.at(-1)?.id === of.id) ? 'half' as const : 'row' as const;
+    return { id: `menu-${of.id}`, label: of.name, icon: of.icon, line: way === 'below' ? undefined : of.line && !way ? `${of.line}, ${items.length}` : String(items.length), fit, reads: way, here: at, opens, says: `${of.name}, ${items.length}`,
+      // The check of where you are takes the place of one.
+      ...(covers ? { shape: round(of), covers: items.slice(0, at ? 2 : 3).map(({ tall }) => tall) } : { shape: 'behind' as const, art: items[0]?.wide }),
+      run: () => (opens ? (into = place.id) : go(place.id, part?.id)) };
+  };
 </script>
 
 <!-- Over a picture a tint is hard to see, so the one you are in has the check of any line. -->
-{#snippet current({ here }: { here: boolean })}{#if here}<Icon name="check" />{/if}{/snippet}
+{#snippet current({ here, reads }: { here: boolean; reads?: string })}{#if here && reads === 'below'}<Button bare size="small" material="glass" icon="check" label="You are here" />{:else if here}<Icon name="check" />{/if}{/snippet}
 {#snippet lines(place: Place)}{#each place.parts ?? [] as part (part.id)}<Cell icon={part.icon} label={part.name} value={part.page ? undefined : count(part)} pressed={here(place.id, part.id)} onclick={() => go(place.id, part.id)} />{/each}{/snippet}
 
 <Swap id={deep?.id ?? 'all'} what={{ deep }}>{#snippet children({ deep }, now)}<Stack gap="tight">

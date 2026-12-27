@@ -14,6 +14,13 @@ export type TileContent = {
   art?: string;
   /** The shape of the picture. `behind` fills the tile with it, dark enough to read on. */
   shape?: 'poster' | 'square' | 'circle' | 'behind';
+  /**
+   * How the name keeps readable with a picture `behind`. Without it that only darkens towards the name. `dark` darkens all of it, `soft` goes out of focus under the name,
+   * `end` lets it run out before it gets there, `glass` puts the name on glass like a badge, and `below` puts it under the picture.
+   */
+  reads?: 'dark' | 'soft' | 'end' | 'glass' | 'below';
+  /** Up to three pictures at its end, one over the other, for what is in it. In place of `art`, and each in the `shape`. */
+  covers?: string[];
   /** Someone, drawn as an `Avatar`, with how they are. */
   person?: Pick<ComponentProps<typeof Avatar>, 'name' | 'status'>;
   /** How far along it is, 0 to 1. */

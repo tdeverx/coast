@@ -27,7 +27,7 @@
   {/if}
   <Search open={menus.search} label="Search" about="Places and titles" hint="Search" {room} small={screen.phone && (mixed ? 'beside' : named)} over={menus.open} query={menus.query} list={menus.query.trim() ? menus.found : undefined} view="found"
     active={menus.found[menus.cursor]?.id} bind:input={menus.input} onopen={menus.show} onclose={menus.hide} ontype={(text) => { menus.query = text; menus.cursor = 0; }} onback={() => {}} onkeydown={menus.keydown}>
-    {#snippet start(taken, glass)}{#if !named}<Fold icon={mixed ? menus.stands?.icon ?? 'home' : 'menu'} label="Pages" says={mixed ? menus.stands?.name ?? 'For You' : undefined} bind:open={menus.open} before={menus.before} onreturn={menus.back} onback={into ? () => (into = undefined) : undefined} {taken} into={glass}>{#snippet children(leave)}<Lines {menus} bind:into {leave} />{/snippet}</Fold>{/if}{/snippet}
+    {#snippet start(taken, glass)}{#if !named}<Fold icon={mixed ? menus.stands?.icon ?? 'home' : 'menu'} label="Pages" says={mixed ? menus.stands?.name ?? 'For You' : undefined} bind:open={() => menus.open, (open) => { if (open || !menus.held) menus.open = open; }} before={menus.before} onreturn={menus.back} onback={into ? () => (into = undefined) : undefined} {taken} into={glass}>{#snippet children(leave)}<Lines {menus} bind:into {leave} />{/snippet}</Fold>{/if}{/snippet}
     {#snippet children(list, now)}<Tiles tiles={list} {now} lit={menus.cursor} empty="Nothing called that" onpick={menus.pick} onpoint={(at) => (menus.cursor = at)} />{/snippet}
   </Search>
   {#if strip && !menus.search}<Segmented label="Places" options={menus.along} bind:value={() => menus.at.place ?? '', (place) => menus.go({ place: place || undefined })} />{/if}

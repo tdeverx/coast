@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Cell, Cells, Stack, Switch, screen } from '../../coastal';
   import { cases, pool, said, splits } from './splits';
-  import { forms, type Menus } from './state.svelte';
+  import { forms, looks, type Menus } from './state.svelte';
   import { title } from './titles';
   let { menus }: { menus: Menus } = $props();
   const split = $derived(menus.split), kind = $derived(menus.kind);
@@ -23,6 +23,7 @@
   {#if split.id === 'yours'}
     <Cells title="Your places">{#each pool as { id, name, icon } (id)}<Cell {icon} label={name}><Switch label={name} on={menus.picked.includes(id)} onchange={(on) => (menus.picked = on ? [...menus.picked, id] : menus.picked.filter((one) => one !== id))} /></Cell>{/each}</Cells>
   {/if}
+  <Cells title="Design of the pictures">{#each looks as { name, line }, i (name)}<Cell label="{i + 1}. {name}" {line} pressed={menus.form === 'mixed' && menus.look === i} onclick={() => { menus.options = false; menus.draw(i); }} />{/each}</Cells>
   <Cells title="Where does it live?">
     {#each cases as { id, name } (id)}
       {@const ways = menus.ways(title(id))}
