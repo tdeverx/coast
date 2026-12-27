@@ -20,7 +20,7 @@ What is on tonight, as a guide: a line for each network, everything as long as i
 
 ## Use
 
-A concept, not approved. The one thing in a [Section](Section.md), which scrolls it.
+Approved. The one thing in a [Section](Section.md), which scrolls it.
 
 ```svelte
 <Section title="On tonight"><Guide {channels} start={1140} now={1222} says={clock}>{#snippet children(one, picture)}<Card shape="wide" name={one.name} {picture} onclick={open} />{/snippet}</Guide></Section>

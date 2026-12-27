@@ -105,6 +105,11 @@ These rows are approved as they stand here. What stands under a card is its name
 <Section title="You gave these 5 stars" shown={String(stars)} steps>{#snippet says()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={stars} />{/snippet}…</Section>
 <!-- A ticket for every watch party someone was at. -->
 <Section title="Nights with friends" steps>{#each parties as { title, ...one }}<Stub {...one} art={title.tall}><Card name={title.name} art={title.tall} onclick={open} /></Stub>{/each}</Section>
+<!-- What is over in time. The time is a button that goes half an hour further on, and the row follows it. -->
+<Section title="Over by 23:00" shown={String(until)} steps>{#snippet says()}<Text role="title">Over by</Text><Button icon="clock" label={clock(until)} onclick={later} />{/snippet}{#each inTime as one}<Card caption name={one.name} art={one.tall} line="Over at 22:58" />{/each}</Section>
+<!-- A wall for every network, and what is on it tonight. -->
+<Section title="Networks" steps>{#each networks as one}<World as="wall" {...one} onclick={open} />{/each}</Section>
+<Section title="On tonight"><Guide {channels} start={1140} now={1222} says={clock}>…</Guide></Section>
 ```
 
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.

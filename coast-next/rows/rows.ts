@@ -104,7 +104,13 @@ export const before = told.map((one) => ({ ...one, ...needs[one.need] }));
 export const worlds = ([['Tidewater', '9 movies, 3 shows', 'hollow-tide', ['night-ferry', 'saltglass', 'low-sun', 'amber-route', 'understory', 'emberline']], ['The Long Dark', '6 movies, 5 shows', 'kestrel-station', ['parallax-motel', 'paper-astronomers', 'winterkeep', 'glasshouse-nine', 'emberline']], ['Ashfall', '4 movies, 1 show', 'emberline', ['low-sun', 'amber-route', 'understory', 'winterkeep']], ['Greenhouse', '2 movies, 4 shows', 'glasshouse-nine', ['understory', 'paper-astronomers', 'saltglass']], ['Northern', '5 movies', 'winterkeep', ['night-ferry', 'kestrel-station', 'hollow-tide', 'saltglass', 'low-sun']]] as const).map(([name, line, core, moons]) => ({ name, line, arts: [of(core).wide!, ...moons.map((id) => of(id).tall!)] }));
 export const meets = ([['Night Ferry', 'Tidewater meets Northern', 'night-ferry', 'hollow-tide', 'winterkeep'], ['Parallax Motel', 'The Long Dark meets Ashfall', 'parallax-motel', 'kestrel-station', 'emberline'], ['Paper Astronomers', 'The Long Dark meets Greenhouse', 'paper-astronomers', 'kestrel-station', 'glasshouse-nine'], ['Low Sun', 'Tidewater meets Ashfall', 'low-sun', 'saltglass', 'amber-route'], ['Understory', 'Greenhouse meets Northern', 'understory', 'glasshouse-nine', 'winterkeep']] as const).map(([name, line, ...ids]) => ({ name, line, arts: ids.map((id) => of(id).wide!) }));
 /** One story that splits after its third part and comes together again. The upper and the lower way take turns. */
-export const forks = ([['saltglass', 'It begins'], ['low-sun', 'She stays'], ['hollow-tide', 'She leaves'], ['amber-route', 'She stays, part 2'], ['parallax-motel', 'She leaves, part 2'], ['night-ferry', 'Both at once']] as const).map(([id, line], i) => ({ id, title: titleOf(id), line, spans: i === 0 || i === 5, on: ([ 'apart', 'next', 'next', 'together', undefined, undefined ] as const)[i] }));
+const drawnForks = ([['saltglass', 'It begins'], ['low-sun', 'She stays'], ['hollow-tide', 'She leaves'], ['amber-route', 'She stays, part 2'], ['parallax-motel', 'She leaves, part 2'], ['night-ferry', 'Both at once']] as const).map(([id, line], i) => ({ id, title: titleOf(id), line, spans: i === 0 || i === 5, on: ([ 'apart', 'next', 'next', 'together', undefined, undefined ] as const)[i] }));
+type Split = { name: string; stops: { name: string; line: string; tall: string; kind: string; year: number; spans: boolean; on?: 'next' | 'apart' | 'together' | null }[] };
+/** A real one, only where the page is built with ROWS_SPLIT. */
+declare const __SPLIT__: Split | null;
+const real = typeof __SPLIT__ === 'undefined' ? null : __SPLIT__;
+export const forked = real?.name ?? 'Where it splits';
+export const forks = real ? real.stops.map(({ line, spans, on, ...one }, i) => ({ id: `split-${i}`, title: { ...one, id: `split-${i}`, medium: 'watch', genres: [], here: true, wide: null, large: null } as Title, line, spans, on: on ?? undefined })) : drawnForks;
 /** Made-up networks. */
 export const networks = ([['Harbour', '14 shows, 9 movies', ['saltglass', 'night-ferry', 'hollow-tide', 'low-sun', 'understory', 'winterkeep']], ['Parade', '22 shows', ['glasshouse-nine', 'paper-astronomers', 'parallax-motel', 'emberline', 'amber-route', 'low-sun']], ['Kestrel', '8 shows, 3 movies', ['kestrel-station', 'winterkeep', 'parallax-motel', 'night-ferry', 'paper-astronomers', 'hollow-tide']], ['Common', '31 shows, 12 movies', ['amber-route', 'understory', 'emberline', 'saltglass', 'low-sun', 'glasshouse-nine']]] as const).map(([name, line, ids]) => ({ name, line, ids: [...ids], arts: ids.map((id) => of(id).tall!) }));
 const airs = (channel: string, ...all: [id: string, name: string, line: string, at: number, minutes: number][]) => ({ name: channel, all: all.map(([id, name, line, at, minutes], i) => ({ id: `${channel}-${i}`, of: id, name, line, art: of(id).wide!, at, minutes })) });
@@ -146,9 +152,9 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Awards', from: 67, all: ['The envelope*', 'On the stage*', 'What it won', 'It should have won*'] },
 ];
 /** Approved by Taylor, so no idea any more. The others keep their numbers. */
-const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 27, 29, 34, 39, 42];
+const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 57, 58];
 export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number)) }));
 /** Two ideas that are the same row. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
-export const rowOf = (number: number) => (number === 23 ? '23a' : String(shares[number] ?? number));
+export const rowOf = (number: number) => String(shares[number] ?? number);
 export const markOf = (number: number) => [number, ...Object.entries(shares).filter(([, row]) => row === number).map(([one]) => one)].join(', ');

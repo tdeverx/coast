@@ -1,11 +1,11 @@
 <!-- For You with every idea for a row that is not approved yet on it, among the rows it has today, as if all of them were in. Each has its number after its title, and the button at the foot of the left side goes to any of them. -->
 <script lang="ts">
   import { onDestroy, onMount, type ComponentProps, type Snippet } from 'svelte';
-  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Film, Guide, Heads, Icon, Pad, Prize, Rank, Section, Segmented, Sign, Slate, Slider, Spine, Stack, Strip, Swap, Text, Veil, Voice, Way, World, type Corners } from '../../coastal';
+  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Film, Heads, Icon, Pad, Prize, Rank, Section, Segmented, Sign, Slate, Slider, Spine, Stack, Strip, Swap, Text, Veil, Voice, Way, World, type Corners } from '../../coastal';
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { before, begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evening as tonight, evenings, faceOf, felt, fits, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, studios, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
+  import { before, begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, studios, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -75,10 +75,6 @@
   onDestroy(() => clearTimeout(tuning));
   let year = $state('2026');
   // When it is over: starting at ten past nine.
-  let over23 = $state(23 * 60);
-  const overAt = (minutes: number) => 21 * 60 + 10 + minutes;
-  /** Which title each of tonight's is. */
-  const aired = Object.fromEntries(tonight.flatMap(({ all }) => all.map((one) => [one.id, one.of])));
   const counted = $derived(votes.map((one) => ({ ...one, faces: [...(voted === one.id ? [people[0]!] : []), ...one.who].map(faceOf) }))), most = $derived(Math.max(...counted.map(({ faces }) => faces.length)));
 
   /** Without badges, for a card with no room for them. */
@@ -113,7 +109,7 @@
 
   <Section title="Worlds" mark={markOf(52)} size="large" steps>{#each worlds as one (one.name)}<World {...one} onclick={none} />{/each}</Section>
 
-  <Section title="Where it splits" mark={markOf(53)} size="large" high={2} steps>{#each forks as { id, title, line, ...one } (id)}<Way {...one}>{@render card(title, { corners: bare, caption: true, line }, !one.spans)}</Way>{/each}</Section>
+  <Section title={forked} mark={markOf(53)} size="large" high={2} steps>{#each forks as { id, title, line, ...one } (id)}<Way {...one}>{@render card(title, { corners: bare, caption: true, line }, !one.spans)}</Way>{/each}</Section>
 
   <Section title="Where worlds meet" mark={markOf(54)} steps>{#each meets as one (one.name)}<World as="meet" {...one} onclick={none} />{/each}</Section>
 
@@ -124,10 +120,6 @@
   {#snippet onSays()}{@render words('On')}<Swap what={networks[channel]!.name} fit>{#snippet children(name)}<Text role="title">{name}</Text>{/snippet}</Swap>{/snippet}
   {#snippet tuneEnd()}<Stack across><Button icon="left" label="Channel before" bare onclick={() => tune(-1)} /><Text role="title" counts>{channel + 1}</Text><Button icon="right" label="Next channel" bare onclick={() => tune(1)} /></Stack>{/snippet}
   <Section title={`On ${networks[channel]!.name}`} mark={markOf(56)} says={onSays} end={tuneEnd}>{#each networks[channel]!.ids as id, i (i)}{@const one = titleOf(id)}{#snippet picture()}<Veil as="snow" shape="wide" art={one.wide!} open={!snow} />{/snippet}{@render card(one, { picture, shape: 'wide', caption: true, corners: bare })}{/each}</Section>
-
-  <Section title="Networks" mark={markOf(57)} steps>{#each networks as { name, line, arts } (name)}<World as="wall" {name} {line} {arts} onclick={none} />{/each}</Section>
-
-  <Section title="On tonight" mark={markOf(58)}><Guide channels={tonight} start={1140} now={1222} says={clock}>{#snippet children(one, picture)}{@render card(titleOf(aired[one.id]!), { name: one.name, picture, shape: 'wide', corners: bare })}{/snippet}</Guide></Section>
 
   <Section title="What friends said" mark={markOf(59)} foot steps>{#each heardOf as { id, title, ...one } (id)}<Voice {...one}>{@render card(title, { corners: bare, caption: true }, true)}</Voice>{/each}</Section>
 
@@ -244,14 +236,6 @@
     {/each}
   </Section>
 
-  <!-- Three ways to say when it is over. -->
-  {#snippet early()}{@render posters(chart.filter(({ minutes }) => overAt(minutes) <= over23), '', {}, ({ minutes }) => `Over at ${clock(overAt(minutes))}`)}{/snippet}
-  {#snippet overA()}{@render words('Over by')}<Button icon="clock" label={clock(over23)} onclick={() => (over23 = over23 >= 1440 ? 1350 : over23 + 30)} />{/snippet}
-  <Section title={`Over by ${clock(over23)}`} mark="23a" says={overA} steps shown={String(over23)}>{#snippet children()}{@render early()}{/snippet}</Section>
-  {#snippet overB()}<Icon name="clock" size="large" />{@render words('Over by 23:00')}{/snippet}
-  <Section title="Over by 23:00" mark="23b" says={overB} steps>{@render early()}</Section>
-  {#snippet overC()}{@render words('Over by')}<Stack across gap="tight"><Icon name="moon" on />{@render words('23:00')}</Stack>{/snippet}
-  <Section title="Over by 23:00" mark="23c" says={overC} steps>{@render early()}</Section>
 
   <Section title="Top 10 in your library" mark={markOf(6)} steps>{#each chart as one (one.id)}<Rank as="tuck">{@render card(one.title, only(one))}</Rank>{/each}</Section>
 {/snippet}
