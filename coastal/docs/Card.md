@@ -11,7 +11,6 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
 | `size` | `'card' \| 'large'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. |
-| `low` | `boolean` | `false` | A `large` one no higher than the cards in a row, for one that gets wide where it stands. Its name then takes one line. |
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
@@ -32,8 +31,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
 | `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
-| `onrest` | `(picture: HTMLElement, on?: HTMLElement) => void` |  | Someone stays on it: a pointer that lies still, or the keyboard. Hears its picture, and what was under the pointer if that does something itself. |
-| `rests` | `number` | `waits.settles` | How long that takes, in ms. |
+| `onrest` | `(picture: HTMLElement, on?: HTMLElement) => void` |  | Someone stays on it for two seconds: a pointer that lies still, or the keyboard. Hears its picture, and what was under the pointer if that does something itself. |
 | `out` | `boolean` | `false` | It is out of its row, larger, see `Grows`. Its place stays as it was, and there is nothing of it to see there. |
 
 <!-- /options -->

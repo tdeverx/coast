@@ -1,23 +1,18 @@
 <!--
-  A card that comes out of its row and grows into a large one, right where it stands. It is still in the page, so it scrolls along with it, and it goes back into the row it came from.
+  A card that comes out of its row and grows into a large one, right where it stands, while those beside it make way. It is still in the page, so it scrolls along with it, and it goes back into the row it came from.
   What stands in it is a large `Card`. This only takes it from the one size to the other.
 -->
-<script module lang="ts">
-  /** `over` lies over its neighbours. `apart` is as large, and those beside it make way. `row` stays as high as its row, and those beside it make way for its width. */
-  export type GrowsWay = 'over' | 'apart' | 'row';
-</script>
 <script lang="ts">
   import { onMount, untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { moves } from '../tokens/hands';
-  let { from, open, way = 'over', art, through, element = $bindable(), ongone, children }: {
+  let { from, open, art, through, element = $bindable(), ongone, children }: {
     /** The picture it comes out of. */
     from: HTMLElement;
     /** While it goes back it is still drawn, until `ongone`. */
     open: boolean;
-    way?: GrowsWay;
     /** What that picture shows. It turns into the large one on the way. */
     art?: string;
     /** What was under the pointer when it grew, like a play button. Someone was about to press that, so a press before the pointer has moved still does. */
@@ -37,13 +32,11 @@
     const at = from.getBoundingClientRect(), page = body!.offsetParent!.getBoundingClientRect(), free = room!.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = inner!;
     const within = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
-    const left = within(at.left + (at.width - width) / 2, free.left, free.right - width), top = way === 'row' ? at.top : within(at.top + (at.height - height) / 2, free.top, free.bottom - height);
+    const left = within(at.left + (at.width - width) / 2, free.left, free.right - width), top = within(at.top + (at.height - height) / 2, free.top, free.bottom - height);
     start = { left: at.left - page.left, top: at.top - page.top, width: at.width, height: at.height };
     end = { left: left - page.left, top: top - page.top, width, height };
-    if (way !== 'over') {
-      const row = from.closest('[role="group"]'), all = [...(row?.children ?? [])] as HTMLElement[], mine = all.findIndex((node) => node.contains(from));
-      beside = all.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - at.left : left + width - at.right }]));
-    }
+    const row = from.closest('[role="group"]'), all = [...(row?.children ?? [])] as HTMLElement[], mine = all.findIndex((node) => node.contains(from));
+    beside = all.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - at.left : left + width - at.right }]));
     place(0);
     queueMicrotask(() => { set = true; });
     return () => { for (const { node } of beside) node.style.translate = ''; };

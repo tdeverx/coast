@@ -4,7 +4,7 @@ export { default as Page } from './layout/Page.svelte';
 export { default as Hero } from './layout/Hero.svelte';
 export type { Featured } from './layout/featured';
 export { default as Section } from './layout/Section.svelte';
-export { default as Grows, type GrowsWay } from './layout/Grows.svelte';
+export { default as Grows } from './layout/Grows.svelte';
 export { default as Flow } from './layout/Flow.svelte';
 export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './layout/flow';
 export { default as Side, type SidePage } from './layout/Side.svelte';

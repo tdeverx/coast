@@ -10,7 +10,7 @@
     title: Title; growing: Growing; saved: boolean; covered?: boolean;
     onopen: (id: string) => void; onplay: (title: Title, start?: boolean) => void; onsave: (id: string) => void;
   } = $props();
-  const film = $derived(trailerOf(title)), showing = new Showing(() => growing.clears);
+  const film = $derived(trailerOf(title)), showing = new Showing();
   let plays = $state(false);
 </script>
 
@@ -18,6 +18,6 @@
 {#snippet does()}<Does {title} {saved} {onplay} {onsave} />{/snippet}
 {#snippet sound()}<Sound {growing} />{/snippet}
 <Poster {title} large {saved} {onopen} {onplay} {onsave} more={{
-  does: film && plays ? does : undefined, aloud: film && plays ? sound : undefined, rests: growing.after.ms, hushed: showing.clear, onrest: () => { plays = true; }, onpoint: (is) => { if (!is && plays) { plays = false; showing.stops(); } },
+  does: film && plays ? does : undefined, aloud: film && plays ? sound : undefined, hushed: showing.clear, onrest: () => { plays = true; }, onpoint: (is) => { if (!is && plays) { plays = false; showing.stops(); } },
   trailer: film && plays ? { ...film, play: !covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends } : undefined,
 }} />

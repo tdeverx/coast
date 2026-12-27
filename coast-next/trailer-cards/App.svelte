@@ -1,4 +1,4 @@
-<!-- For You, with one difference: stay on a card and it grows into a large one that plays its trailer. What stands at the foot on the left says how. -->
+<!-- For You, with one difference: stay on a card and it grows into a large one that plays its trailer. -->
 <script lang="ts">
   import { Button, Dock, Edge, Frame, Hands, Hero, Page, Player, Stack, screen, type Featured } from '../../coastal';
   import { FrameRate } from '../../coastal/tools';
@@ -15,14 +15,12 @@
   import { pageOf } from '../title/library';
   import Marks from '../title/Marks.svelte';
   import { begin } from '../title/play';
-  import { Growing, ways } from './growing.svelte';
+  import { Growing } from './growing.svelte';
   import Grown from './Grown.svelte';
   import Row from './Row.svelte';
-  import Switch from './Switch.svelte';
 
   const asked = new URLSearchParams(location.search);
   const search = new Search(), hub = new Hub(search.shared), playback = new Playback(), growing = new Growing(), hands = new Hands();
-  growing.way = ways.find(({ id }) => id === asked.get('way')) ?? growing.way;
   search.later = savedAtFirst;
   provideBar(search);
   $effect(() => { if (search.open) hub.open = false; });
@@ -68,7 +66,6 @@
     <HubPill {hub} shown={!(screen.phone && search.open) && (!playback.whole || controls || hub.open)} />
   </Player>
 {/snippet}
-{#snippet toast()}{#if !asked.has('clean')}<Switch {growing} shown={!search.open && !hub.open && !playback.whole} />{/if}{/snippet}
 
-<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {toast} />
+<Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} />
 {#if asked.has('fps')}<FrameRate />{/if}

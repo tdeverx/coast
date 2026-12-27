@@ -7,8 +7,7 @@ export class Showing {
   /** Nobody has moved for a while, so there is only the film. */
   clear = $state(false);
   #plays = false; #timer = 0; #spot = { x: 0, y: 0 };
-  #may: () => boolean;
-  constructor(may: () => boolean) { this.#may = may; $effect(() => () => clearTimeout(this.#timer)); }
+  constructor() { $effect(() => () => clearTimeout(this.#timer)); }
   starts = () => { this.#plays = true; this.#wait(); };
   ends = () => { this.#plays = false; this.over = true; this.stir(); };
   /** Stopped, and the next time from its start. */
@@ -19,5 +18,5 @@ export class Showing {
     this.clear = false;
     this.#wait();
   };
-  #wait() { clearTimeout(this.#timer); if (this.#plays) this.#timer = window.setTimeout(() => { if (this.#plays && this.#may()) this.clear = true; }, lasts.glance * 1000); }
+  #wait() { clearTimeout(this.#timer); if (this.#plays) this.#timer = window.setTimeout(() => { if (this.#plays) this.clear = true; }, lasts.glance * 1000); }
 }

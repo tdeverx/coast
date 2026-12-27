@@ -16,6 +16,6 @@
   {#each list as title (title.id)}
     {#if look === 'large'}<Large {title} {growing} {covered} saved={saved(title.id)} {onopen} {onplay} {onsave} />
     {:else}<Poster {title} saved={saved(title.id)} {onopen} {onplay} {onsave}
-      more={{ ...(look === 'wide' && { shape: 'wide', art: title.wide ?? undefined, caption: true }), rests: growing.after.ms, out: growing.is(title, name), onrest: (picture, on) => growing.grow(title, name, picture, on) }} />{/if}
+      more={{ ...(look === 'wide' && { shape: 'wide', art: title.wide ?? undefined, caption: true }), out: growing.is(title, name), onrest: (picture, on) => growing.grow(title, name, picture, on) }} />{/if}
   {/each}
 </Section>

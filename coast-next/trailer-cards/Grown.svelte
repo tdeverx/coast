@@ -14,7 +14,7 @@
     onopen: (id: string) => void; onplay: (title: Title, start?: boolean) => void; onsave: (id: string) => void;
   } = $props();
   const title = $derived(up.title), film = $derived(trailerOf(title));
-  const showing = new Showing(() => growing.clears);
+  const showing = new Showing();
   let at = $state(true), kept = $state(false);
   // The pointer is asked for all over the page: a card that comes up under one that lies still may never hear of it.
   let card = $state<HTMLElement>();
@@ -35,10 +35,10 @@
 {#snippet does()}<Does {title} {saved} {onplay} {onsave} />{/snippet}
 {#snippet sound()}<Sound {growing} />{/snippet}
 
-<Grows bind:element={card} from={up.from} open={up.open} way={up.way} art={up.from.querySelector('img')?.currentSrc} through={up.through} ongone={() => growing.gone(up.key)}>
+<Grows bind:element={card} from={up.from} open={up.open} art={up.from.querySelector('img')?.currentSrc} through={up.through} ongone={() => growing.gone(up.key)}>
     {#snippet children(now)}
       <Poster {title} large {saved} {onopen} {onplay} {onsave} more={{
-        low: up.way === 'row', does, aloud: film && sound, hushed: !now || showing.clear, onpoint: (is) => { kept = is; },
+        does, aloud: film && sound, hushed: !now || showing.clear, onpoint: (is) => { kept = is; },
         trailer: film && { ...film, play: now && up.open && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends },
       }} />
     {/snippet}
