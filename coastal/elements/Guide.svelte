@@ -41,7 +41,7 @@
   .channel { position: relative; height: calc(var(--high) + var(--space-nest) + var(--size-control)); }
   .name { position: absolute; inset: 0 auto auto 0; display: flex; align-items: center; width: calc(var(--names) - var(--space-gap)); height: var(--high); }
   .one { --begins: 0; --minutes: 1; --outer-card: var(--high); position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); display: grid; gap: var(--space-nest); }
-  .picture { --corner: var(--radius); --side: var(--high); position: relative; display: block; width: calc(var(--minutes) * var(--minute) - var(--space-nest)); height: var(--high); overflow: hidden; }
+  .picture { --corner: var(--radius); --side: var(--high); position: relative; display: block; width: calc(var(--minutes) * var(--minute) - var(--space-nest)); height: var(--high); background: var(--fill-quiet); overflow: hidden; }
   img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .words { display: grid; width: 0; min-width: 100%; }
   .line { position: absolute; top: calc(-1 * var(--space-tight)); left: calc(var(--names) + var(--now) * var(--minute)); height: calc(var(--high) + 2 * var(--space-tight)); width: var(--size-line); background: var(--ink); pointer-events: none; }
