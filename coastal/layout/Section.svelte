@@ -14,15 +14,17 @@
   import { provideRow } from './row.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
+  import { nearScreen } from '../materials/near';
+  import { resized } from '../materials/resized';
   import { together } from '../materials/together';
   const side = useAside(), { share } = useMotion();
   provideRow();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, onend, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
-    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. */
-    list?: boolean | 'whole';
+    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width. */
+    list?: boolean | 'whole' | 'cards';
     /** Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. */
     shown?: string;
     /** What a row starts at, counted from 0. What comes before it is there to scroll back to. */
@@ -35,6 +37,8 @@
     aside?: boolean;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
+    /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. For a `list`. */
+    onend?: () => void;
     children: Snippet<[shown: string]>;
   } = $props();
   /** Only a row that is new goes to where it starts. Where someone scrolled to stays. */
@@ -47,13 +51,32 @@
       if (one instanceof HTMLElement) node.scrollLeft = one.offsetLeft - node.offsetLeft - parseFloat(getComputedStyle(node).paddingInlineStart);
     });
   };
+  /** Cards of one shape fill the width: as many as come closest to their usual size, all a little smaller or larger. */
+  const fit = (cards: boolean): Attachment<HTMLElement> => (node) => {
+    if (!cards) return;
+    let times = 1;
+    const fill = () => {
+      // As it is laid out, not as it is drawn: a card may still be growing into place.
+      const first = node.firstElementChild, one = first ? parseFloat(getComputedStyle(first).width) : 0;
+      if (!one) return;
+      const { paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap), usual = one / times;
+      const room = node.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
+      const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap))) - gap)) / usual) / 1000;
+      if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * var(--size-card))`);
+    };
+    // Right away, not only once it is watched: whoever comes back to a place further down needs all of its height at once.
+    fill();
+    return resized(fill, node);
+  };
+  /** What stands behind all of it. */
+  const last = (tell: () => void): Attachment<HTMLElement> => (node) => nearScreen(node, (near) => { if (near) tell(); });
 </script>
 
 <section class:railed={side.rail} aria-label={title} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
-  {:else if list}<div class="list" class:whole={list === 'whole'}>{@render content(now.shown)}</div>{:else}
+  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
   <div class="row" role="group" aria-label={title} tabindex="0" {@attach start}>{@render content(now.shown)}</div>
   {/if}{/snippet}</Swap>
@@ -70,6 +93,7 @@
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
+  .cards { display: flex; flex-wrap: wrap; }
   .whole { grid-template-columns: minmax(0, 1fr); }
   .row {
     display: flex;

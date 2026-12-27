@@ -1,0 +1,54 @@
+// A list of Coast's server that comes in pages: the first once it is shown, each next one when its end is near.
+import { api, ApiError } from '#lib/ui/client.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { List } from './lists';
+
+type Answer = { items: ShelfItem[]; page: number; pages: number; total: number; failure?: string };
+export class Pages {
+  items = $state.raw<ShelfItem[]>([]);
+  busy = $state(false);
+  /** Asked at least once, so nothing in it means there is nothing. */
+  known = $state(false);
+  failed = $state(false);
+  #page = 0;
+  #pages = $state(1);
+  #going?: AbortController;
+  constructor(readonly list: List) {}
+  get left() { return this.known && !this.busy && !this.failed && this.items.length > 0 && this.#page < this.#pages; }
+  async #ask(page: number) {
+    this.#going?.abort();
+    const going = this.#going = new AbortController();
+    this.busy = true; this.failed = false;
+    try {
+      const answer = await api<Answer>(this.list.path(page), undefined, 'GET', { signal: going.signal });
+      if (going.signal.aborted) return;
+      if (answer.failure && !answer.items.length) throw new Error(answer.failure);
+      // What moved up a page while this one was read is not there twice.
+      const there = new Set(page > 1 ? this.items.map(({ id }) => id) : []);
+      this.items = [...(page > 1 ? this.items : []), ...answer.items.filter(({ id }) => !there.has(id) && there.add(id))];
+      this.#page = page; this.#pages = answer.pages; this.known = true;
+    } catch (cause) {
+      if (going.signal.aborted) return;
+      // What someone may not have is simply not there.
+      if (cause instanceof ApiError && [403, 404].includes(cause.status)) this.known = true; else this.failed = true;
+    } finally { if (this.#going === going) this.busy = false; }
+  }
+  /** Only its start was read, so reading that again moves nobody. */
+  get short() { return this.#page <= 1; }
+  first = () => this.#ask(1);
+  more = () => { if (this.left) void this.#ask(this.#page + 1); };
+  again = () => this.#ask(this.#page + 1);
+  stop = () => { if (this.busy) this.#going?.abort(); };
+}
+
+/** The lists someone looked at last, so going back to one finds it as long as it was. */
+const last = new Map<string, { pages: Pages; of: string }>();
+/** `of`: who looks and what they did so far. After a change it is read anew. */
+export function pagesOf(list: List, of: string): Pages {
+  const found = last.get(list.id);
+  last.delete(list.id);
+  const pages = found?.of === of && found.pages.known ? found.pages : new Pages(list);
+  last.set(list.id, { pages, of });
+  if (last.size > 8) last.delete(last.keys().next().value!);
+  return pages;
+}

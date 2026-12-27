@@ -19,7 +19,7 @@
     /** Hears whether there is anything in it at all, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
-  const TYPES: { id: Type; label: string; kind: string }[] = [{ id: 'all', label: 'All', kind: 'all' }, { id: 'film', label: 'Films', kind: 'movie' }, { id: 'series', label: 'Series', kind: 'show' }];
+  const TYPES: { id: Type; label: string; kind: string }[] = [{ id: 'all', label: 'All', kind: 'all' }, { id: 'film', label: 'Movies', kind: 'movie' }, { id: 'series', label: 'Shows', kind: 'show' }];
   const views = viewsOf(false);
   let view = $state<View>('continue');
   let filters = $state.raw<Partial<Record<View, Filter>>>({});

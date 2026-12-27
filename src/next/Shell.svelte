@@ -195,7 +195,7 @@
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
-    {#snippet beside(room)}<SearchBar {room} />{/snippet}
+    {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
 {/snippet}
 
@@ -206,7 +206,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   <Player playing={playback.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || playback.controls || reading.open || hub.open)} upright={rail} />
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && search.paged) && (!full || playback.controls || reading.open || hub.open)} upright={rail} />
   </Player>
 {/snippet}
 
