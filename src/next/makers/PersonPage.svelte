@@ -5,6 +5,7 @@
   import { Button, Cell, Hero, Page, Rank, Section, Text, screen } from 'coastal';
   import type { PersonDetails } from '#lib/media/details.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { Known } from '../card/known.svelte';
   import ListOf from '../library/ListOf.svelte';
   import { pagesOf } from '../library/pages.svelte';
@@ -22,9 +23,11 @@
   $effect(() => { if (person) { const { name } = person; untrack(() => onname?.(name)); } });
   // How many of them can be played stands at the top, so that is asked for even where no row shows it.
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
-  const here = $derived.by(() => { const list = creditsOf(id, 'here'); return untrack(() => pagesOf(list, revision)); }), first = $derived.by(() => { const list = known; return untrack(() => pagesOf(list, revision)); });
+  const here = $derived.by(() => { const list = creditsOf(id, 'here'); return untrack(() => pagesOf(list, revision)); });
   $effect(() => { const mine = here; if (!untrack(() => mine.known)) void mine.first(); return mine.stop; });
-  const wall = $derived([...new Set(first.items.flatMap((item) => picturesOf(item, false).slice(0, 1)))]);
+  /** What they are known for, once its row has it: that is what stands behind their name. */
+  let best = $state.raw<{ of: number; items: ShelfItem[] }>();
+  const wall = $derived([...new Set((best?.of === id ? best.items : []).flatMap((item) => picturesOf(item, false).slice(0, 1)))]);
 </script>
 
 {#snippet more()}{#if person}{#each linksOf(person) as { label, href } (href)}<Cell icon="link" {label} {href} away />{/each}{/if}{/snippet}
@@ -36,7 +39,7 @@
 
 <Page {hero}>
   {#if person}
-    <ListOf list={known} known={cards} steps caption as={roleOf} />
+    <ListOf list={known} known={cards} steps caption as={roleOf} onfilled={(filled, items) => { if (filled && best?.of !== id) best = { of: id, items }; }} />
     <ListOf list={played} known={cards} quiet steps caption as={inOf}>
       {#snippet one(card, item, before)}{@const decade = decadeOf(item)}{#if decade && (!before || decadeOf(before) !== decade)}<Rank place={said(decade)} art={picturesOf(item, true)[0]}>{@render card()}</Rank>{:else}{@render card()}{/if}{/snippet}
     </ListOf>

@@ -22,14 +22,18 @@ export class Pages {
     const going = this.#going = new AbortController();
     this.busy = true; this.failed = false;
     try {
-      const answer = await api<Answer>(this.list.path(page), undefined, 'GET', { signal: going.signal });
-      if (going.signal.aborted) return;
-      if (answer.failure && !answer.items.length) throw new Error(answer.failure);
-      // What moved up a page while this one was read is not there twice.
-      const there = new Set(page > 1 ? this.items.map(({ id }) => id) : []);
-      this.items = [...(page > 1 ? this.items : []), ...answer.items.filter(({ id }) => !there.has(id) && there.add(id))];
-      // A page that has nothing to show is passed over, and the answer says how far it got.
-      this.#page = Math.max(page, answer.page); this.#pages = answer.pages; this.total = answer.total; this.known = true;
+      for (let next = page; ; next = this.#page + 1) {
+        const answer = await api<Answer>(this.list.path(next), undefined, 'GET', { signal: going.signal });
+        if (going.signal.aborted) return;
+        if (answer.failure && !answer.items.length) throw new Error(answer.failure);
+        // What moved up a page while this one was read is not there twice.
+        const before = next > 1 ? this.items : [], there = new Set(before.map(({ id }) => id)), found = answer.items.filter(({ id }) => !there.has(id) && there.add(id));
+        this.items = [...before, ...found];
+        // The server may pass over pages with nothing to show, and says how far it got. An answer that adds nothing is not the end while there is more.
+        this.#page = Math.max(next, answer.page); this.#pages = answer.pages; this.total = answer.total;
+        if (found.length || this.#page >= this.#pages) break;
+      }
+      this.known = true;
     } catch (cause) {
       if (going.signal.aborted) return;
       // What someone may not have is simply not there.

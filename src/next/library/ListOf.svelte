@@ -29,15 +29,15 @@
     none?: string;
     /** Draws one in another way, like with what stands before it. It hears the card, which it is and the one before. */
     one?: Snippet<[card: Snippet, item: ShelfItem, before: ShelfItem | undefined]>;
-    /** Hears whether there is anything in it, once that is known. */
-    onfilled?: (filled: boolean) => void;
+    /** Hears whether there is anything in it, once that is known, and what. */
+    onfilled?: (filled: boolean, items: ShelfItem[]) => void;
   } = $props();
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
   const pages = $derived.by(() => { const which = list; return untrack(() => pagesOf(which, revision)); });
   $effect(() => { const mine = pages; if (!untrack(() => mine.known)) void mine.first(); return () => mine.stop(); });
   let seen = untrack(() => revision);
   $effect(() => { const now = revision; untrack(() => { if (now !== seen && pages.known && pages.short) void pages.first(); seen = now; }); });
-  $effect(() => { if (pages.known) { const filled = pages.items.length > 0; untrack(() => onfilled?.(filled)); } });
+  $effect(() => { if (pages.known) { const { items } = pages; untrack(() => onfilled?.(items.length > 0, items)); } });
   $effect(() => known?.show(pages.items.map(({ id }) => id)));
   /** An album is square, and so is what waits for one. */
   const shape = $derived(/^(?:later )?music/.test(list.id) ? 'square' as const : 'poster' as const);
