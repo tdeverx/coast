@@ -14,7 +14,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
-| `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. |
+| `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. |
 | `steps` | `boolean` | `false` | Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. |
 | `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. |
 | `mark` | `string` |  | A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. |
@@ -80,7 +80,7 @@ The cards of a section belong together: while one is pointed at, the others step
 
 One that opens under a pointer, like a [Deck](Deck.md), lies over its neighbours on both sides until it has closed. The row does that for every piece that says how open it is in `--near`.
 
-A row never has a progress line under it: that is only for the page of a title.
+A row never has a progress line under it: a [Tracker](Tracker.md) is only for the page of a title.
 
 These rows are approved as they stand here. What stands under a card is its name and why it is in this row, unless its picture and the title of the row say that:
 
