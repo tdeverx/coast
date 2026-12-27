@@ -31,7 +31,7 @@
   let wide = $state(0), over = $state(false), controls = $state(false), stands = $state(0);
 
   const numberIn = () => { const asked = Number(location.hash.slice(1)); return ideas.some(({ number }) => number === asked) ? asked : 1; };
-  let number = $state(numberIn()), which = $state<string>('hbo'), whose = $state('yours'), opened = $state<string>(), asked = $state<{ name: string; art?: string; line?: string }>();
+  let number = $state(numberIn()), which = $state<string>(houses[0].id), whose = $state('yours'), opened = $state<string>(), asked = $state<{ name: string; art?: string; line?: string }>();
   const idea = $derived(ideas.find((one) => one.number === number)!), house = $derived(houses.find(({ id }) => id === which)!);
   /** The page of a title that was opened from one of them, or the one idea 2 starts on. */
   const at = $derived(opened ?? (number === 2 ? person.lead.id : undefined)), found = $derived(at ? title(at) : undefined);
