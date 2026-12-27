@@ -15,12 +15,17 @@ export type TileContent = {
   /** The shape of the picture. `behind` fills the tile with it, dark enough to read on. */
   shape?: 'poster' | 'square' | 'circle' | 'behind';
   /**
-   * How the name keeps readable with a picture `behind`. Without it that only darkens towards the name. `dark` darkens all of it, `soft` goes out of focus under the name,
-   * `end` lets it run out before it gets there, `glass` puts the name on glass like a badge, and `below` puts it under the picture.
+   * How the name keeps readable with a picture `behind`. Without it that only darkens towards the name. `soft` goes out of focus under the name.
+   * `side` is how a row in the side has its artwork: whole at the end, and nothing left of it under the name.
    */
-  reads?: 'dark' | 'soft' | 'end' | 'glass' | 'below';
-  /** Up to three pictures at its end, one over the other, for what is in it. In place of `art`, and each in the `shape`. */
+  reads?: 'soft' | 'side';
+  /** A few pictures beside each other, for what is in it, in place of `art` and like `reads="side"`. Each is as high as the tile, in the `shape`, and the first stands at the end. */
   covers?: string[];
+  /**
+   * How a `row` stands its icon, its name and its line. Without it the icon stands beside the two. `line` has all three on one line, `round` puts the icon on a round body like a row in the side,
+   * `large` leaves the icon out and has the name as large as a title, and `over` has the icon and the line small above that.
+   */
+  lays?: 'line' | 'round' | 'large' | 'over';
   /** Someone, drawn as an `Avatar`, with how they are. */
   person?: Pick<ComponentProps<typeof Avatar>, 'name' | 'status'>;
   /** How far along it is, 0 to 1. */

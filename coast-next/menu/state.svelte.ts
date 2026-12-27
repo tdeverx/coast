@@ -21,15 +21,18 @@ export const forms: { id: Form; name: string; idea: string; good: string; bad: s
   { id: 'strip', name: 'Along the top', idea: 'Always in sight.',
     good: 'No menu to open for the types.', bad: 'Seven words take most of the top. On a phone they stand on the page and scroll sideways, and an eighth type won’t fit.' },
 ];
-/** Ways to draw the picture of a type, each with its own answer to a name on a busy one. By number, as people talk about them. */
-export const looks: { name: string; line: string; reads?: 'dark' | 'soft' | 'end' | 'glass' | 'below' }[] = [
-  { name: 'Out of focus', line: 'The picture blurs under the name, like the hero. The one I would take', reads: 'soft' },
-  { name: 'Darker', line: 'All of it, so it says less', reads: 'dark' },
-  { name: 'Running out', line: 'Nothing is behind the name, half the picture is gone', reads: 'end' },
-  { name: 'Name on glass', line: 'The picture stays clear, seven more pieces of glass', reads: 'glass' },
-  { name: 'Name below', line: 'Two beside each other, without the number', reads: 'below' },
-  { name: 'Covers', line: 'Three of what is in it, no picture behind' },
-];
+/** What artwork a type has in the menu, by letter, and how its icon, name and number stand, by number. People name the two together, like B2. */
+export const arts = [
+  { id: 'side', name: 'One picture', line: 'It fades the way the sidebar’s does' },
+  { id: 'covers', name: 'Several covers', line: 'What is in it, with the same fade' },
+  { id: 'soft', name: 'Out of focus', line: 'The picture blurs under the name' },
+] as const;
+export const lays = [
+  { id: 'line', name: 'One line', line: 'Icon, name and number beside each other' },
+  { id: 'round', name: 'Round icon', line: 'Like the rows in the sidebar' },
+  { id: 'large', name: 'Large name', line: 'No icon' },
+  { id: 'over', name: 'Large name, small icon', line: 'Icon and number above it. The one I would take, with A' },
+] as const;
 const asked = new URLSearchParams(location.search);
 
 export class Menus {
@@ -39,11 +42,12 @@ export class Menus {
   picked = $state(picked);
   at = $state.raw<At>({});
   trail = $state.raw<At[]>([]);
-  /** Which of the `looks`, from 0. */
-  look = $state(Math.min(looks.length, Math.max(1, Number(asked.get('picture')) || 1)) - 1);
+  /** Which of the `arts` and of the `lays`. `?cell=B2` opens one. */
+  art = $state<string>(arts['ABC'.indexOf((asked.get('cell') ?? '')[0] || '-')]?.id ?? 'side');
+  lay = $state<string>(lays[Number((asked.get('cell') ?? '')[1]) - 1]?.id ?? 'over');
   /** Another look is being picked while the menu is open, so that press does not close it. */
   held = $state(false);
-  draw = (look: number) => { this.look = look; if (this.form !== 'mixed') void this.change('mixed'); else this.open = true; };
+  draw = ({ art = this.art, lay = this.lay }: { art?: string; lay?: string }) => { this.art = art; this.lay = lay; if (this.form !== 'mixed') void this.change('mixed'); else this.open = true; };
   /** The menu is open. */
   open = $state(false);
   options = $state(false);
