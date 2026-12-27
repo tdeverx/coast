@@ -109,6 +109,7 @@ export function stopProviderMaintenance() {
   }
   void stopAvatarSweep();
   void import('#lib/media/artwork-copies.server.js').then(({ stopArtworkRound }) => stopArtworkRound()).catch(() => {});
+  void import('#lib/universes/round.server.js').then(({ stopUniverseRound }) => stopUniverseRound()).catch(() => {});
   process.off('SIGTERM',stopProviderMaintenance);
   process.off('SIGINT',stopProviderMaintenance);
 }
@@ -331,6 +332,15 @@ function runArtworkCopies() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'artwork-copies',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { copying = null; });
 }
+/** Coast's own copy of the universes. It takes its time, so as not to ask too much of a small service. */
+let charting: Promise<void> | null = null;
+function runUniverses() {
+  charting ??= import('#lib/universes/round.server.js').then(({ universeRound }) => universeRound()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {stage:'watch-order',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'watch-order',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { charting = null; });
+}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -341,6 +351,7 @@ async function maintenanceTick() {
   if((await getConfig()).developerMode)return;
   runAvatarCleanup();
   runArtworkCopies();
+  runUniverses();
   await expireMemberships();
   await scheduleProviderMaintenance();
   await (await import('#lib/server/automations/engine.server.js')).round();

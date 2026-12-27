@@ -91,6 +91,7 @@ import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHomeProfiles } from './home-profiles.server';
+import { handleUniverses } from './universes.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -181,6 +182,7 @@ export const handler: RequestHandler = async (event) => {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
+    if(path[0]==='universes'&&path.length<=2&&method==='GET')return Response.json(await handleUniverses(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
