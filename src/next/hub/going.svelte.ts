@@ -172,11 +172,11 @@ export class Going {
     const { name, wide } = shownOf(item), state = item.captionStatus?.label ?? '', id = item.entryId!;
     return { id: `mine-${id}`, title: name, line: this.#refused[id] ?? states[state] ?? 'On its way', art: wide, actions: state === 'Pending' ? [{ text: `Cancel ${name}`, icon: 'close', tone: 'danger', run: this.#answer(id, 'cancel') }] : undefined };
   }
-  #server(news: number): NoteContent {
-    return { id: 'server', icon: 'server', title: 'Backstage', line: this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, open: this.leads.backstage };
+  #server(news: number, needs?: NoteContent): NoteContent {
+    return { id: 'server', icon: 'server', title: 'Backstage', line: needs ? needs.title : this.watching === undefined || this.watching === null ? undefined : this.watching ? `${this.watching} watching now` : 'Nobody’s watching', news: news || undefined, actions: needs?.actions, open: this.leads.backstage };
   }
-  /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. */
-  pinned = (news = 0): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news)] : [])];
+  /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. `needs` is what cannot wait there, and `news` how much else came. */
+  pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news, needs)] : [])];
   /** Whoever looks after the server answers requests, everyone else sees what became of their own. Both get the way to the rest. */
   notes = (): NoteContent[] => {
     const { requests, admin } = this.can(), { total, items } = this.asked;

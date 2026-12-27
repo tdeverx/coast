@@ -71,7 +71,9 @@ test('what needs something is off without it, however far up', () => {
   expect(needs(sets(after('weather', false, after('mix', true))), mine, rain)).toBe(true);
 });
 test('every setting of your own reads what it just saved, and starts as Coast starts', () => {
-  const mine = all.filter(({ path, in: tab }) => path[0] === 'you' && path[1] !== 'services' && tab);
+  const mine = all.filter(({ path, in: tab }) => path[0] === 'you' && path[1] !== 'services' && tab)
+    // What is in it is all there is to choose, so there has to be something first. It has a test of its own.
+    .filter(({ id }) => id !== 'fewer');
   for (const setting of mine) {
     const first = start(setting, account());
     // What Coast starts as is what the classic settings start as, whatever the drawing said.
@@ -91,7 +93,13 @@ test('settings that Coast keeps in another shape save the shape the classic inte
   expect(read(one('subtitles'), account({}, { policy: { ...account().policy, subtitlesAlways: true } }))).toBe('always');
   expect(write(one('notes-stay'), 'server', account({ notificationLevel: 'persistent' })).patch).toEqual({ notificationLevel: null });
   expect(read(one('notes-stay'), account({ notificationLevel: 'silent' }))).toBe('server');
-  expect(write(one('notify'), ['reaction'], account()).patch).toEqual({ socialNotifications: { 'friend-accepted': false, recommendation: false, reaction: true, 'synced-invite': false } });
+  // The classic interface has a switch for some kinds, so what is off here is off there.
+  expect(write(one('hear-reactions'), 'off', account()).patch).toEqual({ notices: { how: { reactions: 'off' } }, socialNotifications: { reaction: false } });
+  expect(write(one('hear-requests'), 'keep', account()).patch).toEqual({ notices: { how: { requests: 'keep' } } });
+  expect(read(one('hear-tips'), account({ social: { notifications: { recommendation: false } } }))).toBe('off');
+  expect(read(one('hear'), account(after('hear-tips', 'off')))).toBe('custom');
+  expect(read(one('hear'), account(after('hear', 'calm', after('hear-tips', 'off'))))).toBe('calm');
+  expect(write(one('hear-invites'), false, account()).patch).toEqual({ socialNotifications: { 'synced-invite': false } });
   // Who sees what goes as a whole, so nothing that was set is lost by setting another part.
   const social = { audience: 'public' as const, sections: { ratings: 'private' as const }, categories: { music: 'friends' as const } };
   expect(write(one('sees-activity'), 'friends', account({ social })).patch).toEqual({ social: { audience: 'public', sections: { ratings: 'private', activity: 'friends' }, categories: { music: 'friends' } } });
@@ -114,6 +122,13 @@ test('settings that Coast keeps in another shape save the shape the classic inte
   expect(after('mix-material', 'leaves', { seasonalEffects: { ...defaultSeasonalPreferences(), mix: { ...defaultSeasonalPreferences().mix, materialPalette: 'autumn' } } }).seasonalEffects!.mix).toMatchObject({ material: 'leaves', materialPalette: 'auto' });
   expect(after('joins-screen', ['rating']).collection!.screen).toEqual({ watchlist: false, favourite: false, rating: true, list: false, queue: false, active: false, history: false, dropped: false });
   expect(after('joins-screen', ['rating']).collection!.music.watchlist).toBe(true);
+});
+test('whoever is heard less of can be taken off again', () => {
+  const fewer = [{ kind: 'tips' as const, id: 'a', name: 'Theo' }, { kind: 'reactions' as const, id: 'a', name: 'Theo' }], settings: UserSettings = { notices: { how: { sync: 'keep' }, fewer } };
+  expect(there(one('fewer'), account())).toBe(false);
+  expect(there(one('fewer'), account(settings))).toBe(true);
+  expect(options(one('fewer'), account(settings))).toEqual([{ value: 'tips a', label: 'Theo', line: 'What Theo recommends' }, { value: 'reactions a', label: 'Theo', line: 'What Theo reacts to' }]);
+  expect(after('fewer', ['tips a'], settings).notices).toEqual({ how: { sync: 'keep' }, fewer: [fewer[0]!] });
 });
 test('a profile in a home has fewer, and keeps the two that are its own to give', () => {
   const managed = account({}, { managed: true }), shown = all.filter(({ path }) => path[0] === 'you').filter((setting) => there(setting, managed));

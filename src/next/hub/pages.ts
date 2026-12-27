@@ -12,6 +12,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'person': return hub.someone && { id: `person/${hub.someone.id}`, title: hub.someone.name, href: personHref(hub.someone.id), named: true };
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'activity': return { id: 'activity', title: 'Activity' };
+    case 'backstage': return { id: 'backstage', title: 'Backstage', href: '/backstage' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };
   }
 }

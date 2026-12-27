@@ -8,7 +8,7 @@ The living corner at the top right. At rest it is one button, as big as what is 
 | --- | --- | --- | --- |
 | `notes` | `NoteContent[]` | `[]` | Everything there is to say, the newest first. Up to three at once, one below the other. |
 | `activity` | `NoteContent` |  | What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. |
-| `onleave` | `(note: NoteContent) => void` |  | This one has been said, or was sent away. Take it out of `notes`. |
+| `onleave` | `(note: NoteContent, sent: boolean) => void` |  | This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `notes`. |
 | `you` | `Pick<ComponentProps<typeof Avatar>, 'name' \| 'art' \| 'status'>` |  | Whose it is, first in it at rest. When it opens a side, this picture goes over into the header there, and comes back when that closes. |
 | `label` | `string` | required | What the button does, for a screen reader. |
 | `pressed` | `boolean` |  | Whether the side it opens is open. With `you` nothing of it stays then: it flows into what is `beside` it, which takes its place. Without, it stays, to close it again. |

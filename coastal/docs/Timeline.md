@@ -29,7 +29,7 @@ The history of everything the app told someone, in a `Side` or anything else tha
 </Side>
 ```
 
-A `Moment` is a `note`, `at` when it happened, and `waits` while it needs an answer.
+A `Moment` is a `note`, `at` when it happened, and `waits` while it needs an answer. With `quiet` it has no glass of its own and is one line of text beside its time, for what is only good to know. A note that is `big` is two rows high, on its picture, as in [Rows](Rows.md).
 
 Time runs down. Nothing new since `looked`: it opens at now, at the very end, with the past above it. Something new: it opens at a line that says when you last looked, and from there down to now the line is lit. Once now has been in sight, `looked` moves up to now, and the app saves it. The line itself stays where it was until the next time it opens.
 

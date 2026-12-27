@@ -155,9 +155,10 @@
     {:else if line.kind === 'moment'}
       {@const { note, at } = line.moment}
       {@render when(at, line.moment.waits ? short(at, minute) : undefined)}<Dot full={line.fresh} />
-      <Surface material="glass" size="panel" nest interactive art={note.art} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
-        <Swap id={reads(note)} what={note}>{#snippet children(said)}<Note note={plain(said)} />{/snippet}</Swap>
-      </Surface>
+      {#if line.moment.quiet}<div class="quiet" data-ends="all"><Text as="p" role="small" quiet>{[note.title, note.line].filter(Boolean).join(', ')}</Text></div>
+      {:else}<Surface material="glass" size={note.big === undefined ? 'panel' : 'row'} nest interactive art={note.art} whole={note.big === undefined ? undefined : !!note.big} holds={!!note.open} label={note.open && [note.title, note.line].filter(Boolean).join(', ')} onclick={note.open}>
+        <Swap id={reads(note)} what={note}>{#snippet children(said)}<Note big={said.big} note={plain(said)} />{/snippet}</Swap>
+      </Surface>{/if}
     {:else}{@render when(line.at)}<Dot full /><Text as="h2" role="title">{line.kind === 'now' ? 'Now' : 'Last looked'}</Text>{/if}
   </div>
 {/snippet}</Lazy>
@@ -166,6 +167,8 @@
   .line { --time: calc(var(--size-control) - var(--space-nest)); position: relative; display: grid; grid-template-columns: var(--time) var(--space-nest) minmax(0, 1fr); align-items: center; gap: var(--space-nest); }
   time { text-align: end; }
   .says { grid-column: 3; }
+  /* It starts where the words of any title do. */
+  .quiet { --outer-ink: var(--space-gap); }
   /* The line itself, in two halves that leave the dot free and meet the next ones halfway. */
   .line::before, .line::after {
     content: '';

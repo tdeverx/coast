@@ -1,3 +1,4 @@
+import { noteNear } from '#lib/social/near.server.js';
 import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from './credits';
 import {providerCache} from '#lib/server/utils/provider-cache.js';
 import { homePlaybackBudget } from '#lib/sharing/home-budget.server.js';
@@ -820,7 +821,8 @@ export async function progressPlayback(userId: string, sessionId: string, input:
   v.parse(uuid, sessionId);
   // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
   const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,true).catch(()=>undefined);
-  return getDb().transaction(async (tx) => {
+  let began: string | undefined;
+  const result = await getDb().transaction(async (tx) => {
     await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     const [session] = await tx
@@ -834,8 +836,11 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         )
       );
     if (!session || session.shareId) throw new Error('This playback session has expired.');
-    return applyPlaybackReport(tx, session, {data, markers});
+    return applyPlaybackReport(tx, session, {data, markers, onbegan: () => { began = session.mediaId; }});
   });
+  // Friends at the same episode hear of it. Nothing of playing waits for that, or fails with it.
+  if (began) void noteNear(userId, began).catch(cause => logDiagnostic('warn', 'job.failed', {stage:'friend-near',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)}));
+  return result;
 }
 
 // Both callers hold the feature and user locks. Supersession uses only
@@ -843,7 +848,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
 async function applyPlaybackReport(
   tx: Parameters<Parameters<Database['transaction']>[0]>[0],
   session: typeof playbackSessions.$inferSelect,
-  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>}
+  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>; /** They watched long enough to count as having begun. */ onbegan?: () => void}
 ) {
     const {id: sessionId, userId} = session;
     const data: v.InferOutput<typeof playbackReport> = report === 'superseded'
@@ -912,6 +917,7 @@ async function applyPlaybackReport(
     const minimumPlayedSeconds=videoPlaybackMinimum(duration);
     const qualified = playedSeconds >= minimumPlayedSeconds;
     const firstQualifiedReport = qualified && session.playedSeconds < minimumPlayedSeconds;
+    if (firstQualifiedReport && !stop && report !== 'superseded') report.onbegan?.();
     const sourceEventId = `playback:${session.viewingId ?? session.id}`;
     const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
       eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)

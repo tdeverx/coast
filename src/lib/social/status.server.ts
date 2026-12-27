@@ -2,7 +2,7 @@ import { requireFeature } from '#lib/server/features.js';
 import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { audiences } from './model';
-import { activityStatus, storedStatusPreferences, type StatusPreference } from './status';
+import { activityStatus, storedStatusPreferences, type Busy, type StatusPreference } from './status';
 
 // social_visible also checks presence capability for both accounts.
 function friendPresenceVisibleSql(viewerId: string) {
@@ -28,23 +28,36 @@ export function friendLastActiveSql(viewerId: string) {
  then up.active_at end`;
 }
 
+/** Busy that had an end and is past it: they are what they were before. For one account, or all of them. */
+export async function endBusy(userId?: string) {
+ const db=getSql();
+ await db`update users set settings=settings||jsonb_build_object('activityStatus',coalesce(settings#>>'{busy,was}','automatic'))
+ where settings->>'activityStatus'='busy' and (settings#>>'{busy,until}')::timestamptz<=now() ${userId?db`and id=${userId}`:db``}`;
+}
 async function ownStatus(userId: string) {
  const [row] = await getSql()`select coalesce(u.settings->>'activityStatus','automatic') as preference,coast_feature_enabled(u.id,'presence') as enabled,u.settings,up.heartbeat_at,up.active_at
  from users u left join user_presence up on up.user_id=u.id where u.id=${userId}`;
  const preference = row.preference as StatusPreference;
- return { preference, sharePresence:(row.settings?.social?.sections?.presence??row.settings?.social?.audience??'friends')!=='private', status: row.enabled ? activityStatus(preference,row.heartbeat_at ? new Date(row.heartbeat_at).getTime() : null,row.active_at ? new Date(row.active_at).getTime() : null,Date.now()) : 'offline' as const };
+ return { preference, quiet:(row.settings?.busy??null) as Busy|null, sharePresence:(row.settings?.social?.sections?.presence??row.settings?.social?.audience??'friends')!=='private', status: row.enabled ? activityStatus(preference,row.heartbeat_at ? new Date(row.heartbeat_at).getTime() : null,row.active_at ? new Date(row.active_at).getTime() : null,Date.now()) : 'offline' as const };
 }
 export async function heartbeat(userId: string, raw: unknown) {
  await requireFeature(userId,'presence');
  const {active} = v.parse(v.object({active:v.boolean()}),raw);
+ await endBusy(userId);
  await getSql()`insert into user_presence(user_id,heartbeat_at,active_at) select ${userId}::uuid,now(),case when ${active} then now() end where coast_feature_enabled(${userId}::uuid,'presence')
  on conflict(user_id) do update set heartbeat_at=now(),active_at=case when ${active} then now() else user_presence.active_at end
  where coast_feature_enabled(${userId}::uuid,'presence') and (user_presence.heartbeat_at<now()-interval '10 seconds' or (${active} and (user_presence.active_at is null or user_presence.active_at<now()-interval '10 seconds')))`;
  return ownStatus(userId);
 }
 export async function setStatus(userId: string, raw: unknown) {
- const {preference} = v.parse(v.object({preference:v.picklist(storedStatusPreferences)}),raw);
- await getSql()`update users set settings=jsonb_set(settings,'{activityStatus}',to_jsonb(${preference}::text)) where id=${userId}`;
+ const {preference,until=null} = v.parse(v.object({preference:v.picklist(storedStatusPreferences),until:v.optional(v.nullable(v.pipe(v.string(),v.isoTimestamp())))}),raw);
+ // Another end for the same time keeps when it began. Whoever leaves it early has it end now.
+ await getSql()`update users set settings=settings||jsonb_build_object('activityStatus',${preference}::text)||case
+  when ${preference}='busy' then jsonb_build_object('busy',jsonb_build_object('until',${until}::text)||case when settings->>'activityStatus'='busy' and settings#>>'{busy,since}' is not null
+   then jsonb_build_object('since',settings#>'{busy,since}','was',settings#>'{busy,was}')
+   else jsonb_build_object('since',${new Date().toISOString()}::text,'was',case when settings->>'activityStatus' in ('open','away','invisible') then settings->>'activityStatus' else 'automatic' end) end)
+  when settings->>'activityStatus'='busy' and settings ? 'busy' then jsonb_build_object('busy',(settings->'busy')||jsonb_build_object('until',${new Date().toISOString()}::text))
+  else '{}'::jsonb end where id=${userId}`;
  return ownStatus(userId);
 }
 

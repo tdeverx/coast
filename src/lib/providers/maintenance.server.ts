@@ -342,6 +342,9 @@ async function maintenanceTick() {
   runAvatarCleanup();
   runArtworkCopies();
   await expireMemberships();
+  await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
   await scheduleProviderMaintenance();
   await (await import('#lib/server/automations/engine.server.js')).round();
   if (Date.now() < retentionDue) return;

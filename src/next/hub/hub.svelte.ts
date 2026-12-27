@@ -9,7 +9,7 @@ import type { Themes } from '../settings/themes.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -69,7 +69,7 @@ export class Hub {
   /** What came since Activity was last seen. */
   get news() { return this.told()?.news.activity ?? 0; }
   /** What always stands first, and the rest of what is going on. */
-  get pinned() { return this.going.pinned(); }
+  get pinned() { const told = this.told(); return this.going.pinned(told?.news.backstage, told?.needs); }
   get rows() { return this.going.notes(); }
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
@@ -79,9 +79,11 @@ export class Hub {
   press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
   close = () => { this.open = false; this.#shut(); };
   #shut() { this.who = false; this.place = undefined; this.at = []; }
-  go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity') void this.told()?.refresh(); };
+  go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
+  /** What Coast told them, or whoever runs it, in the open hub. */
+  hear = (side: 'activity' | 'backstage') => { this.open = true; this.who = false; this.place = side; this.at = []; };
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */

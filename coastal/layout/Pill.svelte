@@ -30,8 +30,8 @@
     notes?: NoteContent[];
     /** What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. */
     activity?: NoteContent;
-    /** This one has been said, or was sent away. Take it out of `notes`. */
-    onleave?: (note: NoteContent) => void;
+    /** This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `notes`. */
+    onleave?: (note: NoteContent, sent: boolean) => void;
     /** Whose it is, first in it at rest. When it opens a side, this picture goes over into the header there, and comes back when that closes. */
     you?: Pick<ComponentProps<typeof Avatar>, 'name' | 'art' | 'status'>;
     /** What the button does, for a screen reader. */
@@ -67,9 +67,9 @@
   const lone = $derived(!news.length && activity?.id !== ongoing?.id);
   // At rest again after a while, when it had been asked for. As a note it says for itself how long it stays.
   const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: lasts.read } : activity);
-  const leave = (note: NoteContent) => {
+  const leave = (note: NoteContent, sent: boolean) => {
     if (note.id === activity?.id) asked = false;
-    if (note.id !== ongoing?.id) onleave?.(note);
+    if (note.id !== ongoing?.id) onleave?.(note, sent);
   };
   const aside = useAside();
   /** How far it is one with what is beside it, in the hand of whoever pushes the side away. */

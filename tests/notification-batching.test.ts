@@ -32,10 +32,10 @@ function fixture(count:number){
    return page.map(([key,user])=>({id:key,settings:user.settings}));
   }
   if(text.includes('INSERT INTO notifications')){
-   counts.writes++;counts.maxWrite=Math.max(counts.maxWrite,params.length/8);
+   counts.writes++;counts.maxWrite=Math.max(counts.maxWrite,params.length/9);
    const result=[];
-   for(let i=0;i<params.length;i+=8){
-    const [userId,kind,title,body,level,locked,sourceKey,data]=params.slice(i,i+8),key=sourceKey?JSON.stringify([userId,sourceKey]):crypto.randomUUID();
+   for(let i=0;i<params.length;i+=9){
+    const [userId,kind,title,body,level,locked,sourceKey,data]=params.slice(i,i+9),key=sourceKey?JSON.stringify([userId,sourceKey]):crypto.randomUUID();
     if (typeof data === 'string') throw new Error('Bun SQL JSONB must receive native data, not pre-encoded strings');
     const row={id:rows.get(key)?.id??crypto.randomUUID(),userId:String(userId),kind:String(kind),title:String(title),body,level,locked,data:structuredClone(data)};
     rows.set(key,row);result.push({id:row.id});
