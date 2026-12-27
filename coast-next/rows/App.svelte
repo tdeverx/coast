@@ -6,6 +6,16 @@
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
   import Scene from '../places/Scene.svelte';
+  import { cards, days, everyone, hearts, homes, kept, leaves, less, loved, mentions, nights, reviews, saltglass, seats, standing, stills, stops, weeks } from './said';
+  import Links from '../places/Links.svelte';
+  import Mentions from '../places/Mentions.svelte';
+  import Post from '../places/Post.svelte';
+  import Quote from '../places/Quote.svelte';
+  import Runs from '../places/Runs.svelte';
+  import Spread from '../places/Spread.svelte';
+  import Standing from '../places/Standing.svelte';
+  import Subtitles from '../places/Subtitles.svelte';
+  import Versus from '../places/Versus.svelte';
   import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, placed, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
@@ -21,6 +31,7 @@
 
   // As long as it takes: what does not fit steps back.
   let room = $state(120), slice = $state(places[3]!.id), seen = $state(places.slice(0, 3).map(({ id }) => id)), hue = $state(colours[3]!.id);
+  let quote = $state('');
   // Someone's row.
   let whose = $state(people[4]!.id);
   const who = $derived(people.find(({ id }) => id === whose)!);
@@ -113,6 +124,26 @@
   <Section title="Zero gravity" mark={markOf(76)}><Scene as="floating" all={placed.floating} onopen={does.open} /></Section>
   <Section title="Written in your stars" mark={markOf(77)}><Scene as="sky" all={placed.sky} onopen={does.open} /></Section>
   <Section title="Let it decide" mark={markOf(78)}><Scene as="reels" all={placed.reels} onopen={does.open} hint="Let’s see" action="Decide for me" /></Section>
+
+  <!-- For the page of a title: what people said, and where friends are with it. -->
+  <Section title="What people say" mark={markOf(79)} steps>{#each reviews as one (one.name)}<Quote {one} open={quote === one.name} onclick={() => (quote = quote === one.name ? '' : one.name)} />{/each}</Section>
+  <Section title="Reviews" mark={markOf(80)}><Spread all={everyone} art={saltglass} /></Section>
+  <Section title="In their words" mark={markOf(81)}><Subtitles all={reviews.filter((one) => !one.spoils)} {stills} /></Section>
+  <Section title="What they all mention" mark={markOf(82)}><Mentions all={mentions} art={saltglass} /></Section>
+  <Section title="For and against" mark={markOf(83)}><Versus {loved} {less} /></Section>
+
+  <Section title="Where your friends are" mark={markOf(84)}><Standing all={stops} who={standing} you={10} onopen={none} /></Section>
+  <Section title="Friends who know it" mark={markOf(85)}><Scene as="drift" all={hearts} onopen={none} /></Section>
+  <Section title="Who’s in?" mark={markOf(86)}><Scene as="sofa" all={seats} onopen={none} action="Ask everyone" /></Section>
+  <Section title="Postcards" mark={markOf(87)} steps>{#each cards as one (one.place)}<Post {...one} />{/each}</Section>
+  <Section title="Still up" mark={markOf(88)}><Scene as="house" all={homes} onopen={none} /></Section>
+
+  <!-- Days in a row. None of them takes anything away for a day off. -->
+  <Section title="Your year in rings" mark={markOf(89)}><Scene as="rings" all={weeks} onopen={does.open} /></Section>
+  <Section title="Every night a light" mark={markOf(90)}><Scene as="lights" all={nights} onopen={does.open} /></Section>
+  <Section title="Day after day" mark={markOf(91)}><Links {days} onopen={does.open} /></Section>
+  <Section title="What you grew this month" mark={markOf(92)}><Scene as="vine" all={leaves} onopen={does.open} /></Section>
+  <Section title="What you keep up" mark={markOf(93)} foot steps>{#each kept as one (one.name)}<Runs {...one} />{/each}</Section>
 
   {#snippet tideSays()}<Cutout text="Tidewater" art={titleOf('hollow-tide').wide ?? undefined} onclick={none} />{/snippet}
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}

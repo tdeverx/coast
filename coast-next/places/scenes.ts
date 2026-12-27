@@ -1,28 +1,10 @@
 // Rows that are a place instead of cards, drawn on one canvas. Ideas only: what gets approved moves into the kit, with its numbers explained there.
 import { cornered, pin } from '../../coastal/elements/leaning';
 
-export type Film = { id: string; name: string; line: string; wide: string; tall: string };
-type Loaded = Film & { full?: HTMLImageElement; poster?: HTMLImageElement; soft?: HTMLCanvasElement; tone: [number, number, number] };
-export type View = { pen: CanvasRenderingContext2D; w: number; h: number; films: Loaded[]; corner: number; at: number; /** What the sidebar covers at the end. */ end: number };
-/** `x` and `y` are where the pointer is, `near` how much someone is there, from 0 to 1. */
-export type Hand = { x: number; y: number; near: number; down: boolean };
-export type Scene = {
-  /** A moment later. Gives back which film counts now. */
-  step: (view: View, hand: Hand, dt: number) => number | undefined;
-  draw: (view: View, hand: Hand) => void;
-  /** Which film is there, for a press. `true` when the press was for the scene itself. */
-  press?: (view: View, x: number, y: number) => number | true | undefined;
-  drop?: (view: View, moved: boolean) => void;
-  /** What its button does. */
-  go?: (view: View) => void;
-  /** It still moves although nobody is there. */
-  busy?: () => boolean;
-};
-const TURN = Math.PI * 2, mix = (a: number, b: number, much: number) => a + (b - a) * much, clamp = (n: number, low = 0, high = 1) => Math.max(low, Math.min(high, n)), soft = (n: number) => { const t = clamp(n); return t * t * (3 - 2 * t); };
-const rgb = ([r, g, b]: number[], alpha = 1, much = 1) => `rgba(${r! * much},${g! * much},${b! * much},${alpha})`;
-const seed = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
-const cover = (pen: CanvasRenderingContext2D, one: CanvasImageSource & { width: number; height: number }, x: number, y: number, w: number, h: number) => { const much = Math.max(w / one.width, h / one.height), cw = w / much, ch = h / much; pen.drawImage(one, (one.width - cw) / 2, (one.height - ch) / 2, cw, ch, x, y, w, h); };
-const wrap = (n: number, all: number) => ((n % all) + all) % all;
+import { TURN, clamp, cover, mix, rgb, seed, soft, wrap, type Film, type Loaded, type Scene, type View } from './pens';
+import { drift, house, sofa } from './friends';
+import { lights, rings, vine } from './streaks';
+export type { Film, Hand, Scene, View } from './pens';
 
 /** A dark room with one screen. Going along it changes what is on, and the light of it falls on everyone. */
 const cinema = (): Scene => {
@@ -282,7 +264,7 @@ const reels = (): Scene => {
   function spin({ films }: View) { const to = on + films.length * 2 + 1 + Math.floor(Math.random() * (films.length - 1)); ends = [0, 1, 2].map((i) => ({ from: places[i]!, to: to + i * films.length, time: 0, long: 1.5 + i * 0.75 })); }
 };
 
-export const scenes = { cinema, road, torch, scratch, train, floating, sky, reels };
+export const scenes = { cinema, road, torch, scratch, train, floating, sky, reels, drift, sofa, house, rings, lights, vine };
 export type SceneName = keyof typeof scenes;
 
 /** Loads what it shows, once: the picture, a small blur of it for its light, and its colour. */

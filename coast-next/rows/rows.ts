@@ -147,11 +147,14 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Directors', from: 65, all: ['Clapperboards*', 'In their colours*'] },
   { name: 'Awards', from: 67, all: ['The envelope*', 'On the stage*', 'What it won', 'It should have won*'] },
   { name: 'Places', from: 71, all: ['A night at the movies*', 'Billboards on a night road*', 'By torchlight*', 'Scratch to see', 'From the train*', 'Weightless', 'Your stars in the sky*', 'Let it decide*'] },
+  { name: 'Reviews', from: 79, all: ['The line that says it all*', 'Where everyone stands*', 'As subtitles*', 'What they all mention*', 'For and against'] },
+  { name: 'Friends, on a page', from: 84, all: ['Along the show*', 'Drifting by', 'The sofa*', 'Postcards*', 'Windows at night*'] },
+  { name: 'Streaks', from: 89, all: ['Tree rings*', 'A string of lights*', 'One long pill*', 'A vine', 'What you keep up*'] },
 ];
 /** Two ideas that became the same row go by the first number. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
 /** Approved by Taylor, so no idea any more. The others keep their numbers. */
-const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63, 20];
+const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63, 20, 52];
 export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number) && !shares[number]) }));
 export const rowOf = (number: number) => String(shares[number] ?? number);
 export const markOf = (number: number) => String(number);

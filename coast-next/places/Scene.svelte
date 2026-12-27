@@ -11,8 +11,8 @@
   import { films, scenes, type Film, type Hand, type SceneName, type View } from './scenes';
   let { as, all, onopen, hint = '', action }: { as: SceneName; all: Film[]; onopen: (id: string) => void; /** Said while nothing counts yet. */ hint?: string; /** The button of a scene that does something. */ action?: string } = $props();
   const link = useLink();
-  let at = $state(0), hands = $state(false), go = () => {};
-  const now = $derived(all[at]);
+  let at = $state(0), did = $state(false), hands = $state(false), go = () => {};
+  const now = $derived(all[at] && { ...all[at], line: (did && all[at].then) || all[at].line });
   const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
     const pen = canvas.getContext('2d')!, scene = scenes[as](), hand: Hand = { x: 0, y: 0, near: 0, down: false }, off = new AbortController(), { signal } = off, corner = parseFloat(getComputedStyle(canvas).getPropertyValue('--radius')) / 2;
     let there = false, runs = false, stop = () => {}, view: View | undefined, sized = () => {}, start = { x: 0, y: 0, of: undefined as number | true | undefined }, inside = true;
@@ -24,7 +24,7 @@
     };
     const run = () => {
       if (runs || !view) return; runs = true;
-      stop = link.glide((passed) => { if (!inside) { hand.near = 0; return (runs = false); } const dt = Math.min(0.05, Math.max(0.001, passed)); hand.near += ((there ? 1 : 0) - hand.near) * Math.min(1, dt * 6); if (!there && hand.near < 0.01) hand.near = 0; const next = scene.step(view!, hand, dt); if (next !== undefined && next !== at) { at = next; view!.at = next; } draw(); return (runs = there || hand.near > 0 || !!scene.busy?.()); });
+      stop = link.glide((passed) => { if (!inside) { hand.near = 0; return (runs = false); } const dt = Math.min(0.05, Math.max(0.001, passed)); hand.near += ((there ? 1 : 0) - hand.near) * Math.min(1, dt * 6); if (!there && hand.near < 0.01) hand.near = 0; const next = scene.step(view!, hand, dt); if (next !== undefined && next !== at) { at = next; view!.at = next; } did = !!scene.did?.(at); draw(); return (runs = there || hand.near > 0 || !!scene.busy?.()); });
     };
     const put = (event: PointerEvent) => { const box = canvas.getBoundingClientRect(); hand.x = event.clientX - box.left; hand.y = event.clientY - box.top; };
     canvas.addEventListener('pointerenter', (event) => { put(event); there = true; run(); }, { signal });
@@ -40,14 +40,15 @@
 
 <div class="scene" data-as={as}>
   <canvas {@attach drawn} class:hands aria-hidden="true"></canvas>
-  <div class="words"><Swap id={now ? now.id : 'hint'} what={now ? { name: now.name, line: now.line } : { name: hint, line: '' }} fit>{#snippet children({ name, line })}<Text lines={1}>{name}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}{/snippet}</Swap>{#if action}<Button label={action} onclick={() => go()} />{/if}</div>
-  {#each all as { id, name } (id)}<button class="for-keys" onclick={() => onopen(id)}>{name}</button>{/each}
+  <div class="words"><Swap id={now ? `${now.id} ${did}` : 'hint'} what={now ? { name: now.name, line: now.line } : { name: hint, line: '' }} fit>{#snippet children({ name, line })}<Text lines={1}>{name}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}{/snippet}</Swap>{#if action}<Button label={action} onclick={() => go()} />{/if}</div>
+  {#each all as { id, name }, i (i)}<button class="for-keys" onclick={() => onopen(id)}>{name}</button>{/each}
 </div>
 
 <style>
   .scene { position: relative; width: 100vw; margin-inline: calc(-1 * var(--space-edge)) calc(-1 * var(--end, var(--space-edge))); display: grid; gap: var(--space-nest); }
   canvas { display: block; width: 100%; height: var(--size-panel); touch-action: pan-y; scroll-padding-inline-end: var(--end, 0px); cursor: pointer; }
-  [data-as='cinema'] > canvas, [data-as='road'] > canvas, [data-as='train'] > canvas, [data-as='floating'] > canvas, [data-as='sky'] > canvas, [data-as='reels'] > canvas { height: clamp(320px, 36vw, 560px); }
+  [data-as='cinema'] > canvas, [data-as='road'] > canvas, [data-as='train'] > canvas, [data-as='floating'] > canvas, [data-as='sky'] > canvas, [data-as='reels'] > canvas, [data-as='sofa'] > canvas, [data-as='house'] > canvas, [data-as='rings'] > canvas { height: clamp(320px, 36vw, 560px); }
+  [data-as='drift'] > canvas, [data-as='lights'] > canvas, [data-as='vine'] > canvas { height: clamp(280px, 29vw, 460px); }
   .hands { cursor: grabbing; }
   .words { display: flex; align-items: center; justify-content: space-between; margin-inline-end: var(--end, 0px); padding-inline: var(--space-edge); min-height: calc(2 * var(--space-section) / 1.5); }
   .for-keys { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
