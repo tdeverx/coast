@@ -17,6 +17,7 @@ import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recomme
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
 import { cardFacts, cardParents } from '#lib/card-facts.server.js';
+import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
 import { keptUp } from '#lib/profile/kept.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
@@ -189,6 +190,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===3&&path[2]==='parents')return Response.json(await cardParents(uuid(path[1])));
     }
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
+    if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
         const rooms=await synced.listRooms(uid),hosts=await social.friends(uid,1,'accepted',[...new Set(rooms.filter(room=>room.hostId!==uid).map(room=>room.hostId))]);

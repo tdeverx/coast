@@ -24,6 +24,7 @@ export const GET = async ({ locals, params, url }) => {
       department,
       scope,
       available: url.searchParams.get('available') === 'true',
+      roles: url.searchParams.get('roles') === 'true',
     })
   ); } catch(cause) {
     if(cause instanceof AppError)return Response.json({error:cause.message,code:cause.code},{status:cause.status});

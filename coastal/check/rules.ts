@@ -111,7 +111,7 @@ const isNode = (value: unknown): value is Node => typeof (value as Node | null)?
 /** Nothing but an `<img>`, a `Shade` or a `Sky` in what a `Swap` draws: neither has anything to come into focus on. */
 const onlyPicture = (swap: Node) => {
   const drawn = JSON.stringify(swap.fragment);
-  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky|Wall))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky|Wall)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
 /** Nothing but a `Swap` or `Changing`: which of the two is a choice someone made, and each changes what it holds by itself. */

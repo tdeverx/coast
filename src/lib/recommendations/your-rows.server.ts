@@ -14,6 +14,7 @@ import { progressExperimentData } from '#lib/server/queries/progress-experiment.
 import { showNext } from '#lib/server/queries/show-next.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
+import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WeekAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
@@ -243,14 +244,14 @@ async function beforeNext(userId: string): Promise<BeforeAnswer> {
   }) };
 }
 
-type Makers = 'networks' | 'studios';
+type Makers = MakerKind;
 /** The first one that whoever knows the title best names. */
 const makerOf = (media: Id, of: Makers) => sql`(
   select nullif(btrim(snapshot.raw->'facts'->${of}::text->0->>'name'),'') from metadata_snapshots snapshot
   where snapshot.media_id=${media} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->${of}::text)='array' then snapshot.raw->'facts'->${of}::text else '[]'::jsonb end)>0
   order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
 )`;
-const networkOf = (show: Id) => sql`coalesce(${makerOf(show, 'networks')},(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
+export const networkOf = (show: Id) => sql`coalesce(${makerOf(show, 'networks')},(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
 /** A show has a network, a movie has a studio. */
 const madeBy = (of: Makers) => (of === 'networks' ? networkOf(sql`${s.media.id}`) : makerOf(sql`${s.media.id}`, of));
 const playable = (userId: string, of: Makers) => and(eq(s.media.kind, of === 'networks' ? 'show' : 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId));
@@ -261,7 +262,7 @@ async function makersOf(userId: string, of: Makers) {
     ), ordered as (select id,name,row_number() over(partition by name order by md5(name||id::text),id) as place from owned where name is not null)
     select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${MAKERS}`);
 }
-const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
+export const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
 async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
   const rows = Array.from(await makersOf(userId, of));
   const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
@@ -285,7 +286,7 @@ async function inTime(userId: string, minutes: number, seed: string): Promise<It
 }
 
 /** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. */
-async function tonight(userId: string, from: string, to: string): Promise<TonightAnswer> {
+export async function tonight(userId: string, from: string, to: string, network?: string): Promise<TonightAnswer> {
   const rows = Array.from(await getDb().execute<{ id: string; at: Date | string; network: string }>(sql`
     with airing as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
@@ -294,7 +295,7 @@ async function tonight(userId: string, from: string, to: string): Promise<Tonigh
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
       where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
-    ) select * from named where network is not null order by at,network,id limit ${AIRING}`));
+    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
 }

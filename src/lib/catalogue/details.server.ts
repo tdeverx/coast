@@ -8,13 +8,15 @@ import { getDb } from '../server/db/index';
 import * as s from '../server/db/schema';
 import { ingestMetadata } from '#lib/catalogue/service.server.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
-import { permittedMediaSources, mediaViewsForIds } from '../server/queries/media';
+import { permittedMediaSources, mediaViewsForIds, savedCast } from '../server/queries/media';
 import { getTraktCommunity } from '#lib/providers/trakt/connection.server.js';
 import { providerCache } from '../server/utils/provider-cache';
 import { mapConcurrent } from '../server/utils/async';
-import type { MediaInsights, PersonDetails } from '#lib/media/details.js';
+import type { CreditedPeople, MediaInsights, PersonDetails } from '#lib/media/details.js';
 import { error } from '@sveltejs/kit';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
+import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
+import { getConfig } from '#lib/server/config.js';
 import { anthologySource } from './anthology.server.js';
 const insightsCache = providerCache<MediaInsights|null>(100, 15 * 60_000, (value) => !!value&&!value.incomplete);
 const missingInsights=providerCache<null>(100,5*60_000);
@@ -31,7 +33,7 @@ function optionalInsights(key:string,load:()=>Promise<MediaInsights|null>) {
     }
   });
 }
-const peopleCache = providerCache<PersonDetails>();
+const peopleCache = providerCache<PersonDetails>(), creditsCache = providerCache<CreditedPeople>();
 export async function personDetailData(userId:string,id:number){
  if(!Number.isSafeInteger(id)||id<1)throw new AppError(404,'This person was not found.');
  const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'People are unavailable.','feature_disabled');
@@ -46,8 +48,8 @@ async function viewerRegion(userId: string) {
     .where(eq(s.users.id, userId));
   return user?.settings.region ?? 'GB';
 }
-export async function titleInsights(userId: string, id: string, source: string, page = 1) {
-  await requireFeature(userId,'screen');
+/** Where a title is on TMDB: itself, or for a season and an episode in its show. */
+async function titleSource(id: string) {
   const db = getDb();
   const [media] = await db.select().from(s.media).where(eq(s.media.id, id));
   if (!media) error(404, 'This title was not found.');
@@ -70,6 +72,25 @@ export async function titleInsights(userId: string, id: string, source: string, 
     .where(and(eq(s.externalIds.mediaId, child?.showId ?? id), eq(s.externalIds.provider, 'tmdb')));
   const externalId = story ?? identity?.externalId;
   if (!externalId) return null;
+  const path = `${media.kind === 'movie' ? 'movie' : 'tv'}/${encodeURIComponent(externalId)}${child ? `/season/${seasonNumber}` : ''}${episode ? `/episode/${episode.episodeNumber}` : ''}`;
+  return { media, child, episode, seasonNumber, externalId, path };
+}
+/** Everyone in it and everyone who made it. Without TMDB, whoever was saved with it. */
+export async function titlePeople(userId: string, id: string, signal: AbortSignal) {
+  await requireFeature(userId, 'screen');
+  const [[item], found, adapter, { cacheTmdbArtwork }] = await Promise.all([mediaViewsForIds(userId, [id]), titleSource(id), getTmdb(), getConfig()]);
+  if (!item) throw new AppError(404, 'This title was not found.');
+  let people: CreditedPeople | undefined;
+  if (found && adapter) try { people = await creditsCache(`${adapter.cacheScope}:${found.path}`, () => adapter.people(found.path)); } catch { signal.throwIfAborted(); }
+  if (!people?.cast.length && !people?.crew.length) people = { cast: await savedCast([id, found?.child?.showId ?? id]), crew: [] };
+  const seen = (all: CreditedPeople['cast']) => all.map(person => ({ ...person, portrait: tmdbArtworkUrl(person.portrait, cacheTmdbArtwork) ?? undefined }));
+  return { item, cast: seen(people.cast), crew: seen(people.crew) };
+}
+export async function titleInsights(userId: string, id: string, source: string, page = 1) {
+  await requireFeature(userId,'screen');
+  const found = await titleSource(id);
+  if (!found) return null;
+  const { media, child, episode, seasonNumber, externalId, path } = found;
   if (source === 'trakt') {
     const community = await getTraktCommunity();
     if (!community) return null;
@@ -87,7 +108,6 @@ export async function titleInsights(userId: string, id: string, source: string, 
   const region = await viewerRegion(userId),
     adapter = await getTmdb('en-US', region);
   if (!adapter) return null;
-  const path = `${media.kind === 'movie' ? 'movie' : 'tv'}/${encodeURIComponent(externalId)}${child ? `/season/${seasonNumber}` : ''}${episode ? `/episode/${episode.episodeNumber}` : ''}`;
   return optionalInsights(`tmdb:${adapter.cacheScope}:${region}:${path}:${page}`, () => adapter.insights(path, page));
 }
 export async function personDetails(id: number) {
@@ -96,6 +116,9 @@ export async function personDetails(id: number) {
   if (!adapter) error(503, 'Configure TMDB to view people and their credits.');
   return peopleCache(`${adapter.cacheScope}:${id}`, () => adapter.person(id));
 }
+/** A talk show, the news, or a role that is the person. */
+const asThemselves = ({ role, department, metadata }: PersonDetails['credits'][number]) => department === 'acting'
+  && (/^(?:self|himself|herself|themselves)\b/i.test(role.trim()) || !!metadata.genres?.some(genre => genre === 'Talk' || genre === 'News'));
 export async function personCredits(
   userId: string,
   id: number,
@@ -105,11 +128,13 @@ export async function personCredits(
     page?: number;
     scope?: string;
     available?: boolean;
+    /** Only what they played or made: not where they were a guest as themselves, unless that is all there is. */
+    roles?: boolean;
   } = {}
 ) {
   const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'Credits are unavailable.','feature_disabled');
   const person = features.features.screen&&options.type!=='game'?await personDetails(id):{credits:[] as PersonDetails['credits']};
-  const matches = person.credits.filter(
+  const all = person.credits.filter(
     (c) =>
       (!options.type || options.type === 'all' || c.metadata.kind === options.type) &&
       (!options.department ||
@@ -117,6 +142,7 @@ export async function personCredits(
         c.department === options.department ||
         c.creditDepartment === options.department)
   );
+  const parts = options.roles ? all.filter(c => !asThemselves(c)) : all, matches = parts.length ? parts : all;
   const merged = new Map<string, (typeof matches)[number]>();
   for (const c of matches) {
     const key = `${c.metadata.kind}:${c.metadata.externalId}`,

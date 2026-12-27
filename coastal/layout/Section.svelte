@@ -60,7 +60,7 @@
     instead?: Snippet;
     /** It is about to be on the screen, said once. The moment to ask for what is in it, with a `Waiting` in its place until then. */
     onnear?: () => void;
-    /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. For a `list`. */
+    /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. */
     onend?: () => void;
     children: Snippet<[shown: string]>;
   } = $props();
@@ -141,7 +141,7 @@
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
 {#snippet across(shown: string)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}</div>
+  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i {@attach last(onend)}></i>{/if}</div>
 {/snippet}
 
 <section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
@@ -197,6 +197,8 @@
   [data-high='4'] { grid-template-rows: repeat(4, auto); row-gap: var(--space-tight); }
   /* The one that opens lies over its neighbours on both sides, until it has closed again. by hand: only that a little open counts as open */
   .row > :global(*) { flex: none; scroll-snap-align: start; z-index: calc(var(--near, 0) * 100); }
+  /* What only watches for the end takes no room and stops nothing. */
+  .row > i { width: 0; margin-inline-start: calc(-1 * var(--space-gap)); scroll-snap-align: none; }
   /* In a side it goes on past that, and what runs out takes the room for the glass along. */
   .leads { position: relative; min-width: 0; margin-block: calc(-1 * var(--space-gap)); margin-inline-start: calc(-1 * var(--lead, 0px)); }
   .leads .row { margin-block: 0; }

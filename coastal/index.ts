@@ -113,6 +113,7 @@ export { default as Look } from './elements/Look.svelte';
 export { default as Cutout } from './elements/Cutout.svelte';
 export { default as Rank } from './elements/Rank.svelte';
 export { default as Deck } from './elements/Deck.svelte';
+export { default as Wall } from './elements/Wall.svelte';
 export { default as World } from './elements/World.svelte';
 export { default as Guide } from './elements/Guide.svelte';
 export { default as Stub } from './elements/Stub.svelte';
