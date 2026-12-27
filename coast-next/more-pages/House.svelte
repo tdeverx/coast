@@ -1,4 +1,4 @@
-<!-- A network or a studio. `wall`: what it made stands behind its name. `time`: this week, what is coming and every decade. `all`: everything at once. `one`: the three of them on one page. -->
+<!-- A network or a studio. `wall`: what it made stands behind its name. `time`: this week, what is coming and every decade. `all`: everything at once. `one`: the three of them on one page, approved (Taylor, 27 December), with everything last, as it goes on for as long as there is more. -->
 <script lang="ts">
   import { Button, Card, Cell, Cutout, Guide, Hero, Page, Rank, Section, Segmented, Text, World } from '../../coastal';
   import { decadesOf, houses, says as clock, wallOf, weekOf, wide, type House } from './data';
@@ -39,7 +39,6 @@
     {@render best()}
     {@render through()}
     {@render whole()}
-    {@render others()}
   </Page>
 {:else if as === 'time'}
   <Page {hero}>
