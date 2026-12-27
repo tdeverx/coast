@@ -30,7 +30,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onnext` | `() => void` |  | On to the next one now. |
 | `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
-| `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
+| `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. |
 
 <!-- /options -->
 

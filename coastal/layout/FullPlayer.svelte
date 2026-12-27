@@ -73,7 +73,7 @@
     onstay?: () => void;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
     controls?: boolean;
-    /** How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. */
+    /** How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. */
     stands?: number;
   } = $props();
   const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
@@ -114,7 +114,9 @@
   let awake = $state(true), keys = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
   const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds || keys);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
-  $effect(() => { controls = there; stands = there ? foot : 0; });
+  /** How high the pill is, also when it is only out for the way past an intro. */
+  const rise = $derived(there || (up && !covered && pulled === 0 && hands.offers) ? foot : 0);
+  $effect(() => { controls = there; stands = rise; });
   $effect(() => { const to = hands; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, lasts.glance * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
@@ -191,7 +193,7 @@
   <Edge at="bottom" by="focus" shade shown={there && song} stands={high} />
   <Plane>
     {#each [false, true] as top (top)}
-      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
+      <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>

@@ -28,6 +28,8 @@ export class Hands {
   pointing = $state<number>();
   /** What comes out over that place is there, right where a `Caption` stands. Hand it to that as `waits`. */
   shows = $state(false);
+  /** The pill is out by itself, for the way past an intro and the like. What stands at the foot makes room for it, as for all of the controls. */
+  offers = $state(false);
   /** A hand is down on something in it that is dragged, like the volume. The controls stay for as long as it is. */
   holds = $state(false);
   /** The line itself, for what comes out over the place someone goes to on it. */

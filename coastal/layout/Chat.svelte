@@ -110,6 +110,7 @@
   // It brings the pill along at first. After that the two come and go together.
   $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, lasts.read * 1000); return () => { clearTimeout(waits); offering = false; }; });
   const up = $derived(shown || open || offering);
+  $effect(() => { const to = hands; if (!to) return; to.offers = offering && held; return () => { to.offers = false; }; });
   const beside = $derived.by(() => {
     if (screen.narrow || !root) return false;
     const size = (name: string) => parseFloat(getComputedStyle(root!).getPropertyValue(name)), room = (innerWidth.current ?? 0) - 2 * size('--space-edge');
