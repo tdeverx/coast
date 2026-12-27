@@ -55,8 +55,8 @@ export class Requests {
     const clock = setInterval(() => {
       if (document.hidden || Date.now() - last < (near() ? CLOSE : FAR)) return;
       last = Date.now();
-      // Whether it was answered is news too, and that comes with the list.
-      void (near() ? this.read() : this.look());
+      // Whether it was answered or is there is news too, for the pill as well, and that comes with the list.
+      void this.read();
     }, CLOSE);
     return () => { clearInterval(clock); clearTimeout(this.#timer); clearTimeout(this.#late); };
   };

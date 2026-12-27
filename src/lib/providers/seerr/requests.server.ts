@@ -702,8 +702,8 @@ const manageInput = v.object({
   action: v.picklist(['cancel', 'approve', 'decline', 'change', 'take-back']),
   /** Said with a no. */
   reason: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
-  /** Other seasons than were asked for, with a change or a yes. */
-  seasons: v.optional(v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.minLength(1), v.maxLength(200))),
+  /** Other seasons than were asked for, with a change or a yes. A movie has none, and a show without any is refused where it is known to be one. */
+  seasons: v.optional(v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.maxLength(200))),
   is4k: v.optional(v.boolean()),
   /** It leaves a little later, so it can be taken back. */
   undo: v.optional(v.boolean(), false),

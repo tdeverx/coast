@@ -7,7 +7,7 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapter.server';
 import type { getSeerr, SeerrAccountScope } from '../src/lib/providers/seerr/connection.server';
 import { askNewSeasons, followShow } from '../src/lib/providers/seerr/follows.server';
-import { executeSeerrManagement, manageRequest } from '../src/lib/providers/seerr/requests.server';
+import { executeSeerrManagement, manageRequest, parseManageInput } from '../src/lib/providers/seerr/requests.server';
 import { oneRequest, ownRequests, requestAbout, sizeOf, waitingRequests } from '../src/lib/server/queries/request-pages';
 import type { SessionUser } from '../src/lib/server/auth';
 import { jobExecution } from '../src/lib/server/queue/execution';
@@ -125,6 +125,16 @@ run('other seasons reach Seerr with everything it had, and a yes to fewer change
   expect((await carry(boss, request.id)).map(({ method, path }) => `${method} ${path}`)).toEqual([`PUT /request/${request.externalId}`, `POST /request/${request.externalId}/approve`]);
   expect(await row(request.id)).toMatchObject({ state: 'approved', answeredBy: boss.user.id });
   expect([...(await row(request.id)).seasons]).toEqual([1]);
+});
+
+run('a movie can be changed without seasons, and a show cannot lose all of them', async () => {
+  await clear();
+  const film = await ask({ mediaId: movie, seasons: [] }), show = await ask({ seasons: [1, 2] });
+  const { action, ...more } = parseManageInput({ action: 'change', seasons: [], is4k: false });
+  await manageRequest(ann.user.id, film.id, action, ann.user, more);
+  expect((await row(film.id)).state).toBe('pending');
+  await expect(manageRequest(ann.user.id, show.id, action, ann.user, more)).rejects.toMatchObject({ status: 409 });
+  expect([...(await row(show.id)).seasons]).toEqual([1, 2]);
 });
 
 run('a change after someone answered leaves the answer, and another quality is a new request before the old one goes', async () => {
