@@ -116,3 +116,6 @@ export { default as Rank } from './elements/Rank.svelte';
 export { default as Strip } from './elements/Strip.svelte';
 export { default as Deck } from './elements/Deck.svelte';
 export { default as Pad } from './elements/Pad.svelte';
+export { default as Veil } from './elements/Veil.svelte';
+export { default as Stub } from './elements/Stub.svelte';
+export { default as Spine } from './elements/Spine.svelte';

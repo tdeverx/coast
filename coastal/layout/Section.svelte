@@ -86,7 +86,8 @@
     if (!untrack(() => steps)) return;
     const past = pointed(node, (is) => { over = is; }), off = new AbortController(), { signal } = off;
     node.addEventListener('focusin', (event) => { keyed = (event.target as Element).matches(':focus-visible'); }, { signal });
-    node.addEventListener('focusout', (event) => { if (!node.contains(event.relatedTarget as Node | null)) keyed = false; }, { signal });
+    // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
+    node.addEventListener('focusout', (event) => { if (!node.contains(event.relatedTarget as Node | null)) queueMicrotask(() => { if (!signal.aborted && !node.contains(document.activeElement)) keyed = false; }); }, { signal });
     return () => { past(); off.abort(); };
   };
   const move = (to: number) => { stop(); if (row && Math.abs(to - row.scrollLeft) >= 1) stop = scroll(row, to - row.scrollLeft, () => {}); }; // by hand: the same

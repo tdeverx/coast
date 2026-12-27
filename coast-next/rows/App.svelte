@@ -1,11 +1,11 @@
 <!-- For You with every idea for a row that is not approved yet on it, among the rows it has today, as if all of them were in. Each has its number after its title, and the button at the foot of the left side goes to any of them. -->
 <script lang="ts">
   import { onDestroy, onMount, type ComponentProps, type Snippet } from 'svelte';
-  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Heads, Pad, Rank, Section, Segmented, Sign, Slider, Stack, Strip, Swap, Text, type Corners } from '../../coastal';
+  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Heads, Pad, Rank, Section, Segmented, Sign, Slider, Spine, Stack, Strip, Stub, Swap, Text, Veil, type Corners } from '../../coastal';
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { begun, cast, chart, clock, colours, evenings, faceOf, fits, ideas, lasts, lefts, markOf, movies, numberOf, pages, pairs, people, rated, reword, rowOf, shows, titleOf, twins, type Made, type Said, type Title } from './rows';
+  import { begun, books, cast, chain, chart, dates, clock, colours, evenings, faceOf, fits, ideas, lasts, lefts, markOf, movies, numberOf, night, pages, pairs, people, places, quotes, rated, riddles, reword, rowOf, shows, songs, stubs, titleOf, twice, twins, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -64,8 +64,14 @@
   // A sentence someone finishes.
   let said = $state<Said>({ kind: 'mystery', who: 'June', under: 120 });
 
+  // The newest: one of a shelf is out, what was opened stays open, and all of a row turn over together.
+  let book = $state(books[3]!.id), read = $state('movie'), opened = $state<string[]>([]), split = $state(false), heard = $state('');
+  const reveal = (id: string, then: () => void) => { if (opened.includes(id)) then(); else opened = [...opened, id]; };
+
   /** Without badges, for a card with no room for them. */
   const bare: Corners = { 'top-left': [], 'top-right': [], 'bottom-left': [], 'bottom-right': [] };
+  /** Nothing on it gives away what it is. The menu stays away, since its name is in there. */
+  const shut = (out: boolean): Partial<Extra> => ({ menu: undefined, ...(!out && { action: undefined }) });
   const numbered = (one: { place: number }): Partial<Extra> => ({ badges: numberOf(one), corners: { 'top-left': ['place'] } });
   /** Only the number, for a card that is small or half covered. */
   const only = (one: { place: number }): Partial<Extra> => ({ badges: numberOf(one), corners: { ...bare, 'top-left': ['place'] } });
@@ -87,6 +93,28 @@
   <!-- What the title of the row says is not said again on every card. -->
   <!-- With `line` each has its name under it and why it is in this row, for what neither its picture nor the title of the row says. -->
   {#snippet posters(all: Made[], row = '', corners: Corners = {}, line?: (one: Made) => string)}{#each all as one (one.id)}{@render card(one.title, { corners, onpoint: point(row, one), ...(line && { caption: true, line: line(one) }) })}{/each}{/snippet}
+
+  <Section title="One long night" mark={markOf(41)} steps>{#each night as one (one.id)}{#snippet picture()}<Veil as="melt" shape="wide" art={one.art} open={split} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.hour, corners: bare, onpoint: (is) => { split = is; } })}{/each}</Section>
+
+  <Section title="Your ticket stubs" mark={markOf(42)} steps>{#each stubs as { id, title, ...one } (id)}<Stub {...one}>{@render card(title, { corners: bare })}</Stub>{/each}</Section>
+
+  <Section title="Read next" mark={markOf(43)} foot steps>{#each books as { id, ...one } (id)}<Spine {...one} open={book === id} onpoint={(is) => { if (is) book = id; }} onclick={() => { if (book !== id) book = id; }} />{/each}</Section>
+
+  <Section title="Blind date" mark={markOf(44)} steps>{#each dates as one (one.id)}{@const out = opened.includes(`date-${one.id}`)}{#snippet picture()}<Veil as="sleeve" art={one.art} text={one.text} open={out} />{/snippet}{@render card(one.title, { picture, caption: true, name: out ? one.name : 'Who is it?', line: lasts(one.minutes), corners: bare, ...shut(out), onclick: () => reveal(`date-${one.id}`, () => does.open(one.id)) })}{/each}</Section>
+
+  {#snippet placeSays()}{@render words('Where everyone is in')}<Cutout text="Saltglass" art={titleOf('saltglass').wide ?? undefined} onclick={() => does.open('saltglass')} />{/snippet}
+  <Section title="Where everyone is in Saltglass" mark={markOf(45)} says={placeSays} foot steps>{#each places as { faces, ...one } (one.id)}<Rank as="votes" {faces}><Card {...one} shape="wide" caption onclick={() => does.open('saltglass')} /></Rank>{/each}</Section>
+
+  <Section title="One leads to the next" mark={markOf(46)} steps>{#each chain as one (one.id)}<Rank as="joined" faces={one.faces} label={one.who}>{@render card(one.title, { corners: bare, caption: true })}</Rank>{/each}</Section>
+
+  <Section title="Lines that stay with you" mark={markOf(47)} steps>{#each quotes as one (one.id)}{#snippet picture()}<Veil as="words" shape="wide" art={one.art} text={one.text} open={heard === one.id} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.line, corners: bare, onpoint: (is) => { heard = is ? one.id : ''; } })}{/each}</Section>
+
+  <Section title="What it sounds like" mark={markOf(48)} steps>{#each songs as one (one.id)}{#snippet picture()}<Veil as="sound" shape="wide" art={one.art} peaks={one.peaks} open={heard === one.id} />{/snippet}<Card name={one.name} line={one.line} {picture} shape="wide" caption action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => does.play(one.id) }} onclick={() => does.open(one.id)} onpoint={(is) => { heard = is ? one.id : ''; }} />{/each}</Section>
+
+  {#snippet readEnd()}<Segmented label="Which one" options={[{ value: 'movie', label: 'Movie' }, { value: 'book', label: 'Book' }]} bind:value={read} />{/snippet}
+  <Section title="The book and the movie" mark={markOf(49)} end={readEnd} steps>{#each twice as one (one.id)}{#snippet picture()}<Veil as="turn" art={one.art} back={one.back} text={one.name} open={read === 'book'} />{/snippet}{@render card(one.title, { picture, caption: true, line: read === 'book' ? one.book : one.movie, corners: bare })}{/each}</Section>
+
+  <Section title="Guess the movie" mark={markOf(50)} steps>{#each riddles as one (one.id)}{@const out = opened.includes(`guess-${one.id}`)}{#snippet picture()}<Veil as="close" shape="wide" art={one.art} at={one.at} open={out} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, name: out ? one.name : 'Which one is it?', line: out ? 'Movie' : 'Press to see', corners: bare, ...shut(out), onclick: () => reveal(`guess-${one.id}`, () => does.open(one.id)) })}{/each}</Section>
 
   {#snippet matchSays()}<Sign as="fill" icon="heart" size="large" value={match / 100} />{@render words('For you')}<Swap what={`${match}%`} fit>{#snippet children(much)}<Text role="title" counts quiet>{much}</Text>{/snippet}</Swap>{/snippet}
   <Section title="For you" mark={markOf(16)} says={matchSays} steps>{@render posters(chart, 'match', { 'bottom-left': ['rating'] }, (one) => `${one.match}% match`)}</Section>

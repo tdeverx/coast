@@ -13,11 +13,11 @@
   let { place, as = 'window', art, label, size = 1, faces = [], spans = false, children }: {
     /** Which one it is, a day of the month, or a decade. Without it the card only takes its size or its room from here. */
     place?: number | string;
-    /** `window`: a number nearly as large as the card, with a picture showing through it. `step`: the card is as large as its `size`. `tuck`: each card lies over the one before. `votes`: whoever chose it stands on top. `line`: the number before a card that is a line. */
-    as?: 'window' | 'step' | 'tuck' | 'votes' | 'line';
+    /** `window`: a number nearly as large as the card, with a picture showing through it. `step`: the card is as large as its `size`. `tuck`: each card lies over the one before. `votes`: whoever chose it stands on top. `line`: the number before a card that is a line. `joined`: whoever is in this one and in the next stands between the two. */
+    as?: 'window' | 'step' | 'tuck' | 'votes' | 'line' | 'joined';
     /** What shows through the number. */
     art?: string;
-    /** A few words over a `window`, like which month. */
+    /** A few words over a `window`, like which month, or under who is `joined`. */
     label?: string;
     /** How large the card is, where 1 is as large as any in this row. Only for `step`. */
     size?: number;
@@ -36,6 +36,7 @@
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
   <div class="card">{@render children()}</div>
+  {#if as === 'joined' && faces.length}<div class="between"><span class="thread"></span><Heads {faces} />{#if label}<span class="who"><Text role="small" lines={2}>{label}</Text></span>{/if}</div>{/if}
 </div>
 
 <style>
@@ -57,6 +58,11 @@
 
   [data-as='votes'] { display: grid; justify-items: center; gap: var(--space-nest); }
 
+  /* A thread runs from one card to the next, through whoever joins them. It takes the place of the gap after it. */
+  [data-as='joined'] { display: flex; margin-inline-end: calc(-1 * var(--space-gap)); }
+  .between { position: relative; display: grid; align-content: center; justify-items: center; height: var(--tall); width: var(--width-least); }
+  .thread { position: absolute; inset: calc((100% - var(--size-line)) / 2) 0 auto; height: var(--size-line); background: linear-gradient(to right, var(--ink), var(--fill-quiet) calc(100% * 0.25), var(--fill-quiet) calc(100% * 0.75), var(--ink)); } /* by hand: brightest where it leaves a card */
+  .who { position: absolute; top: calc((100% + var(--size-control)) / 2 + var(--space-nest)); inset-inline: var(--space-tight); text-align: center; }
   [data-as='line'] { display: flex; align-items: center; gap: var(--space-nest); width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
   [data-as='line'] > .card { flex: 1; }
   .first { flex: none; min-width: var(--size-icon-large); text-align: end; }
