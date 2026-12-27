@@ -81,7 +81,7 @@ const requestActions = [
 ] as const;
 export type DiagnosticRequestAction = typeof requestActions[number];
 export const diagnosticOperations = new Set([
-  'application', 'artwork', 'auth', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
+  'application', 'artwork', 'auth', 'mail', 'sign-in', 'security', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
   'for-you', 'games', 'library', 'lists', 'media', 'music', 'notifications', 'people', 'planning',
   'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'requests',
   'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'up-next', 'webhooks', 'other',
@@ -197,7 +197,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
       'runtime', 'reserve', 'reservation', 'queue', 'heartbeat', 'maintenance',
       'connection', 'database-sample', 'after-change-refresh',
       'avatar-cleanup', 'share-cleanup', 'share-progress', 'reader-manifest',
-      'backup-capture', 'backup-retention', 'backup-schedule', 'request-options', 'provider-queue',
+      'backup-capture', 'backup-retention', 'backup-copy', 'backup-schedule', 'request-options', 'provider-queue',
       'identity',
       'checkpoint-read', 'reading-access', 'openlibrary-metadata', 'comic-vine-metadata',
       'library-page',

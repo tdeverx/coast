@@ -36,14 +36,14 @@
   const signs = $derived(line.signs ?? []), count = $derived(signs.reduce((sum, one) => sum + one.count, 0));
   /** The heads of who felt it, each once. More than three, or some without a head, and there is a number too. */
   const heads = $derived([...new Map(signs.flatMap(({ by }) => by ?? []).map((one) => one ?? you).filter((one) => !!one).map((one) => [one.name, one])).values()].slice(0, 3));
-  const felt = $derived({ signs: signs.slice(0, 3).map(({ sign }) => sign).join(''), heads, count: count > Math.max(1, heads.length) ? count : undefined });
-  const label = $derived(line.writing ? `${line.from?.name ?? 'You'}: writing` : [line.from?.name ?? 'You', line.text].join(': ') + (count ? `. Reactions: ${[felt.signs, count > 1 && count, heads.map(({ name }) => name).join(', ')].filter(Boolean).join(' ')}` : ''));
-  /** What others feel takes its room from the words. */
-  const taken: Attachment<HTMLElement> = (node) => resized(() => { node.parentElement!.style.setProperty('--taken', `${node.offsetWidth}px`); }, node);
+  const felt = $derived({ signs: signs.slice(0, 3).map(({ sign }) => sign), heads, count: count > Math.max(1, heads.length) ? count : undefined });
+  const label = $derived(line.writing ? `${line.from?.name ?? 'You'}: writing` : [line.from?.name ?? 'You', line.text].join(': ') + (count ? `. Reactions: ${[felt.signs.join(''), count > 1 && count, heads.map(({ name }) => name).join(', ')].filter(Boolean).join(' ')}` : ''));
+  /** What others feel takes its room from the words, to the part of a px: a rounded one takes it from the space between the two. */
+  const taken: Attachment<HTMLElement> = (node) => resized(() => { node.parentElement!.style.setProperty('--taken', getComputedStyle(node).width); }, node);
 </script>
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
-{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs, count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" fit><Text role="small">{what.signs}</Text>{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
+{#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs.join(''), count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" nest="tight" fit>{#each what.signs as sign, i (i)}<Text role="small">{sign}</Text>{/each}{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
 {#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
@@ -55,14 +55,15 @@
 </Surface>
 
 <style>
-  /* As large as fits in the glass as it is, so that it only gets wider. */
+  /* As large as fits in the glass as it is, so that it only gets wider. Each reaches half a gap past its own place, so the first and the last do too. */
   .pick { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); display: flex; margin-block: calc(-1 * var(--space-tight)); }
   .all { display: flex; align-items: center; gap: var(--space-nest); min-width: 0; }
   /* It is there to be read, so all of the ink stays although it can be pressed. */
   .words, .felt { --share: 100%; }
   /* What is in it says how wide it gets, so the words have to know what there is: as wide as what it stands in, without the space round them, the head and what others feel. */
   .all { --taken: 0px; --head: 0px; }
-  .headed { --head: calc(var(--outer-height) + var(--space-nest)); }
+  /* A head stands nearer to its side than words do. */
+  .headed { --head: calc(var(--outer-height) + var(--space-nest) - var(--outer-ink)); }
   .words { display: block; max-width: calc(min(100vw - 2 * var(--space-edge), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
@@ -73,4 +74,7 @@
   [data-at='left'] .felt { margin-inline: var(--space-nest) calc(-1 * var(--outer-ink)); }
   [data-at='right'] > .signs { margin-inline: var(--outer-ink) calc(-1 * var(--space-nest)); }
   [data-at='right'] .felt { margin-inline: calc(-1 * var(--outer-ink)) var(--space-nest); }
+  /* It has a body, so it takes back what the words kept at their end. */
+  [data-at='left'] .pick { margin-inline: calc(-1 * var(--space-tight)) calc(-1 * var(--outer-ink) - var(--space-tight)); }
+  [data-at='right'] .pick { margin-inline: calc(-1 * var(--outer-ink) - var(--space-tight)) calc(-1 * var(--space-tight)); }
 </style>

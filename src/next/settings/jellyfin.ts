@@ -9,7 +9,7 @@ const prefer = (id: string, label: string, icon: Setting['icon'], start = false)
 
 export const jellyfin: Group[] = [
   { id: 'jf-see', name: 'What they see', settings: [
-    several('BlockUnratedItems', 'Hide without an age', 'shield', choices({ Movie: 'Films', Trailer: 'Trailers', Series: 'Series', Music: 'Music', Book: 'Books', LiveTvChannel: 'TV channels', LiveTvProgram: 'TV programmes', ChannelContent: 'Channel content', Other: 'The rest' }), { keeps: 'policy.BlockUnratedItems', start: [] }),
+    several('BlockUnratedItems', 'Hide without an age', 'shield', choices({ Movie: 'Movies', Trailer: 'Trailers', Series: 'Shows', Music: 'Music', Book: 'Books', LiveTvChannel: 'TV channels', LiveTvProgram: 'TV programmes', ChannelContent: 'Channel content', Other: 'The rest' }), { keeps: 'policy.BlockUnratedItems', start: [] }),
     list('AllowedTags', 'Only with these tags', 'check', 'Any'), list('BlockedTags', 'Never with these tags', 'close', 'None'),
     limit('MaxParentalSubRating', 'Finer age score', 'shield', 0, 'at most'),
   ] },

@@ -9,8 +9,15 @@
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { PageData } from '../routes/(next)/next/for-you/$types';
+  import type { RowPlan } from '#lib/recommendations/your-rows.js';
   import { Known } from './card/known.svelte';
   import Title from './card/Title.svelte';
+  import { Asks } from './for-you/asks';
+  import Own from './for-you/Own.svelte';
+  import { keyOf, spread } from './for-you/spread';
+  import { growing } from './card/growing.svelte';
+  import type { Film } from './card/film';
+  import { trailerOf } from './card/trailers';
   import Marks from './title/Marks.svelte';
   import Progress from './progress/Progress.svelte';
   import { Row } from './rows.svelte';
@@ -27,28 +34,28 @@
   $effect(() => { const { heroes, featured } = data; untrack(() => { if (featured || chosen || !picked.length) picked = heroes; chosen = featured; }); });
   let lead = $state(0);
   /** Where each trailer is, once it was asked for. `null`: it has none. */
-  let trailers = $state.raw<Record<string, string | null>>({});
+  let trailers = $state.raw<Record<string, Film | null>>({});
   $effect(() => {
     const id = picked[lead]?.id;
     if (!id || !may.playback || untrack(() => id in trailers)) return;
-    const going = new AbortController();
-    void api<{ url: string | null }>(`media/${id}/trailer`, undefined, 'GET', { signal: going.signal }).then(({ url }) => { trailers = { ...trailers, [id]: url }; }, () => { if (!going.signal.aborted) trailers = { ...trailers, [id]: null }; });
-    return () => going.abort();
+    void trailerOf(id).then((film) => { trailers = { ...trailers, [id]: film ?? null }; }, () => { trailers = { ...trailers, [id]: null }; });
   });
-  const trailerOf = (id: string): Featured['trailer'] => (!may.playback || trailers[id] === null ? undefined : trailers[id] ? { src: trailers[id]! } : { wait: true });
-  const leads = $derived(picked.map((item) => heroOf(item, { trailer: trailerOf(item.id) })));
+  const filmOf = (id: string): Featured['trailer'] => (!may.playback || trailers[id] === null ? undefined : trailers[id] ?? { wait: true });
+  const leads = $derived(picked.map((item) => heroOf(item, { trailer: filmOf(item.id) })));
 
   // Each row is asked for once, with one order for the whole visit.
   const seed = Math.random().toString(36).slice(2);
   type Answer = { items: ShelfItem[] };
-  const fresh = new Row<Answer>(), friends = new Row<Answer>(), universes = new Row<Answer>();
+  const fresh = new Row<Answer>(), friends = new Row<Answer>();
+  /** What there is for the rows that are about you. Without an answer the page has the others. */
+  let plan = $state.raw<RowPlan>(), planned = $state(false);
+  const visit = new AbortController(), asks = new Asks(seed, visit.signal);
+  $effect(() => { if (data.screen) void api<RowPlan>('for-you/plan', undefined, 'GET', { signal: visit.signal }).then((answer) => { plan = answer; }, () => {}).finally(() => { planned = true; }); });
+  const rows = $derived(planned ? spread(plan) : []);
   $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed })}`); });
   $effect(() => { revision; if (data.screen && may.social) void friends.load('social/popular?category=screen', true); });
-  $effect(() => { if (data.screen) void universes.load(`library?${new URLSearchParams({ surface: 'watch', selection: 'all', kind: 'collection', scope: 'all', page: '1' })}`); });
-  $effect(() => () => { fresh.stop(); friends.stop(); universes.stop(); });
+  $effect(() => () => { fresh.stop(); friends.stop(); visit.abort(); });
   const news = $derived(fresh.answer?.items ?? []), shared = $derived(friends.answer?.items ?? []);
-  /** A universe is worth a row from two titles on. */
-  const worlds = $derived((universes.answer?.items ?? []).filter((item) => item.kind === 'collection'));
   $effect(() => known.show([...news, ...shared].map(({ id }) => id)));
 
   /** Between the rows: what is worth finding out about and does not already stand on top. */
@@ -59,7 +66,7 @@
   /** Whether the progress row has anything in it. Not known at first. */
   let going: boolean | undefined = $state();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
-  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && !universes.busy && !news.length && !shared.length && !worlds.length);
+  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && planned && !news.length && !shared.length && !plan?.collections);
 </script>
 
 {#snippet actions(it: Featured)}
@@ -69,8 +76,8 @@
 {/snippet}
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
 {#snippet waiting()}<Waiting />{/snippet}
-{#snippet between(item: MediaView, place: 'across' | 'card')}
-  <Hero {place} titles={[heroOf(item)]} onopen={() => open(item.id)}>
+{#snippet between(item: MediaView)}
+  <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)}>
     {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
   </Hero>
 {/snippet}
@@ -80,27 +87,20 @@
     <Hero full titles={[{ id: 'empty', name: 'Nothing here yet', story: 'Play, save or rate something and this page starts to fill.', sky: 'clear' }]}>
       {#snippet actions()}<Button material="clear" icon="search" label="Find something" href="/discover" />{/snippet}
     </Hero>
-  {:else if leads.length}<Hero titles={leads} bind:shown={lead} {actions} />{/if}
+  {:else if leads.length}<Hero titles={leads} bind:shown={lead} covered={growing.busy} {actions} />{/if}
 {/snippet}
 
 {#key me}
   <Page hero={bare || leads.length ? hero : undefined}>
     {#if !bare && data.screen}
       <Progress {known} {revision} onfilled={(filled) => (going = filled)} />
-      {#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
-      {#if worth[0]}{@render between(worth[0], 'across')}{/if}
-      {#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
-      {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}{@render between(item, 'card')}{/each}</Section>{/if}
-      {#if worlds.length}
-        <Section title="Universes">
-          {#each worlds as item (item.id)}
-            {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: item.title, art: item.backdrop ?? item.poster ?? undefined, facts: ['Universe', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
-              {#snippet actions()}<Button material="clear" icon="orbit" label="See all" {href} />{/snippet}
-            </Hero>
-          {/each}
-        </Section>
-      {/if}
+      {#each rows as one (keyOf(one))}
+        {#if one.row === 'new'}{#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
+        {:else if one.row === 'across'}{#if worth[0]}{@render between(worth[0])}{/if}
+        {:else if one.row === 'friends'}{#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
+        {:else if one.row === 'worth'}{#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+        {:else}<Own own={one} {asks} {known} rated={plan?.stars} />{/if}
+      {/each}
     {/if}
   </Page>
 {/key}

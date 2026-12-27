@@ -7,8 +7,8 @@
   import { sourceOf, type Item } from './found';
   import Links from './Links.svelte';
   let { small = false, back = true, room, nothing }: {
-    /** Only the magnifying glass, until it opens. */
-    small?: boolean;
+    /** Only the magnifying glass, until it opens. `beside`: the menu keeps its place next to it. */
+    small?: boolean | 'beside';
     /** The way back stands before the pages, once there is one. */
     back?: boolean;
     /** How wide it can be, from its `Dock`. */
@@ -25,7 +25,7 @@
   const picture = ({ fit, kind, person, title }: Item): Pick<TileContent, 'art' | 'shape'> => {
     if (person) return { art: person.art };
     const wide = title?.wide || title?.tall || undefined;
-    if (fit === 'banner' || kind === 'universe') return { art: wide, shape: 'behind' };
+    if (fit === 'banner' || kind === 'collection') return { art: wide, shape: 'behind' };
     if (fit !== 'row') return {};
     return { art: title?.tall || undefined, shape: title?.kind === 'artist' ? 'circle' : title?.medium === 'listen' ? 'square' : 'poster' };
   };
@@ -36,8 +36,8 @@
     bare: item.kind === 'outside', here: bar.isHere(item), opens: !!item.next && !item.to && !item.control,
     says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
-  /** A title or a person is the card it is everywhere, as a line. What stands in Coast, a universe and what is not here are not. */
-  const carded = ({ item }: Found) => item.fit === 'row' && (item.kind === 'title' || item.kind === 'person');
+  /** A title is the card it is everywhere, as a line. A person keeps the picture that says how they are, and what stands in Coast, a collection and what is not here are no cards. */
+  const carded = ({ item }: Found) => item.fit === 'row' && item.kind === 'title';
   /** How far in, for what does not say how much is left. */
   const knows = ({ title }: Item): CardBadge[] => (title?.done && !title.left ? [{ id: 'done', label: `${Math.round(title.done * 100)}%` }] : []);
   const instead = $derived(nothing ?? (bar.failed && !bar.step ? away : undefined));

@@ -1,7 +1,6 @@
 import type { Snippet } from 'svelte';
 import type { Face } from './note';
 import type { IconName } from './Icon.svelte';
-import type { SignOf } from './sign-of';
 
 export const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof corners)[number];
@@ -17,8 +16,6 @@ export type CardBadge = {
   /** What it says. With only an icon or faces to show, a screen reader still says it. */
   label: string;
   icon?: IconName;
-  /** An icon that shows how much, how far or when, in place of the plain one. See `Sign`. */
-  sign?: SignOf;
   /** The icon says enough: never the words, or only when there is no room for them. */
   bare?: boolean | 'tight';
   /** Fills the icon in, where it can be, like a star. */
@@ -49,8 +46,8 @@ export function placed(badges: readonly CardBadge[], where: Corners): Partial<Re
   return shown;
 }
 
-/** A circle has no corners, so it has two places: what stands left and right becomes one list, in the middle on top and in the middle of its foot. */
-export const poles = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['top-right'] ?? [])], 'bottom-left': [...(where['bottom-left'] ?? []), ...(where['bottom-right'] ?? [])] });
+/** The same without the corners at the foot, where the name stands. What was there comes after what is above it. */
+export const raised = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['bottom-left'] ?? [])], 'top-right': [...(where['top-right'] ?? []), ...(where['bottom-right'] ?? [])] });
 
 /** Gives a corner these badges. A badge stands in one corner, so it leaves the one it was in. */
 export function moved(where: Corners, corner: Corner, ids: readonly string[]): Corners {

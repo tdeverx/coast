@@ -1,14 +1,18 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
 import type { Face, Featured } from 'coastal';
+import { picturesOf } from './pictures';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Thing } from './card/menu/catalogue-offers';
 import { thingOf } from './card/menu/catalogue-shape';
 import type { MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
+import { seasonName } from './title/pages';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
+  /** Every picture to try for each shape, best first, see `picturesOf`. `tall` and `wide` are the first of them. */
+  talls: string[]; wides: string[];
   /** Which episode, or who made it. */
   line?: string;
   kind: Made; href: string; facts: Facts;
@@ -39,26 +43,42 @@ export function factsOf(item: ShelfItem, now = new Date()): Facts {
   };
 }
 
+/**
+ * A collection by the name people call it: the word at the end that only says what it is goes, here and nowhere in what is
+ * kept, so the search still finds it by all of it. Only that one word, at the end, and never when nothing would be left.
+ */
+export const nameOf = (item: { kind: string; title: string }): string => {
+  if (item.kind !== 'collection') return item.title;
+  return item.title.replace(/\s*(?:[-–—:]\s*)?(?:\(collection\)|\[collection\]|collection)\s*$/i, '').trim() || item.title;
+};
+
 /** `episode`: it stands for one episode, so the series names it and the episode is the line under it. */
 export function shownOf(item: ShelfItem, episode = false): Shown {
   const view = whole(item) ? item : undefined;
   const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
+  const talls = picturesOf(item, false), wides = picturesOf(item, true);
   const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
   return {
-    id: item.id, name: series ?? item.captionTitle ?? item.title,
-    tall: item.poster ?? item.backdrop ?? '', wide: item.backdrop ?? item.poster ?? '',
+    id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
+    tall: talls[0] ?? '', wide: wides[0] ?? '', talls, wides,
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
     facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),
   };
 }
 
-const kinds: Record<string, string> = { movie: 'Film', show: 'Series' };
+const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
 /** What the hero shows of it. Only what there is. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
-  id: item.id, name: item.title, logo: item.logo ?? undefined, art: item.backdrop ?? undefined, story: item.overview ?? undefined,
+  id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
   facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
   ...more,
+});
+
+/** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
+export const upNextOf = (next: MediaView, left?: number): Featured => ({
+  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'second' : 'seconds'}` }),
+  ...(next.kind === 'episode' && { path: next.showTitle, facts: [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean) }),
 });
 
 export const facesOf = (social: WorkSocial | undefined): Face[] | undefined => social?.friends.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined }));

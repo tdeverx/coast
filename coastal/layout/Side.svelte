@@ -37,6 +37,7 @@
   import Plane from '../materials/Plane.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { useAside } from './aside.svelte';
+  import { provideSided } from './sided';
   import { resized } from '../materials/resized';
   import Edge from './Edge.svelte';
   import Goes from './Goes.svelte';
@@ -68,6 +69,7 @@
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
+  provideSided();
   const runs = $derived(Number(!runsOutBlurred()));
   let element = $state<HTMLElement>(), before = untrack(() => open);
   $effect(() => { const over = open && !!onclose; aside.over = over; if (over) aside.near = true; return () => { aside.over = false; }; });
@@ -105,11 +107,13 @@
   givesBack(() => open);
   givesBack(() => page?.id);
   givesBack(() => deeper?.id);
+  /** A row of cards runs on over what is beside the side. A press there that is not on a card is one outside. */
+  const beside = (event: MouseEvent) => { if (onclose && element && event.clientX < element.getBoundingClientRect().left && !(event.target as Element).closest('a, button')) onclose(); };
 </script>
 
 {#snippet column(page: SidePage, here: boolean)}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-  <div class="column page" data-page={page.id} role="region" aria-label={page.title} tabindex="0">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
+  <div class="column page" onclick={beside} data-page={page.id} role="region" aria-label={page.title} tabindex="0">
     {#if !page.named}<div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/if}
     {@render page.content(here && !covered, page)}
   </div>
@@ -123,17 +127,17 @@
     <!-- Not in sight and no stop for Tab, which has Escape. It is here too, since the one in sight stands in another layer. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     {#if over?.art}{#key over.id}<Scene art={over.art} out={away} from={() => inRow('.art')} onback={isBack} />{/key}{/if}
-    <Plane past><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
+    <Plane past><div class="wide"><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
       <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
         <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
-          <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-          <div class="column" role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
+          <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
+          <div class="column" onclick={beside} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
           <Swap id={page?.id} what={page}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
         </div>
         <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
       </div>
-    </Fade></Fade></Plane>
+    </Fade></Fade></div></Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     {#if !runs}<Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" />{/if}
     {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
@@ -171,7 +175,10 @@
   /* Nothing shows through round the preview. It ends on the same curve as every blur. */
   .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
   .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
+  /* As far to the side as the blur behind it runs out, for the rows that go on there. */
+  .wide { position: absolute; inset: 0 0 0 calc(-1 * var(--reach-blur)); pointer-events: none; }
   .all, .level { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .all { inset: 0 0 0 var(--reach-blur); }
   .column {
     position: absolute;
     /* The sheet goes on past the screen, and so does the column, up and down. */
@@ -196,5 +203,8 @@
   .column > :global(.swap) { width: auto; }
   /* A row of cards in here is three controls high, so there is more than one to see in this little room. */
   .column { --outer-card: var(--size-dial); }
-  .column > :global(section) { margin-block: var(--space-gap); }
+  /* A `Rail` stands beside a page, and never in here. */
+  .column > :global(section) { --clear: 0px; margin-block: var(--space-gap); }
+  /* What scrolls cuts off what is outside of it. So with rows in it, it reaches as far as the blur behind the side does, and they run out along with that. On a phone the screen ends there. */
+  .column:has(> :global(section)) { --lead: clamp(0px, (100vw - var(--width-side)) * 1000, var(--reach-blur)); left: calc(var(--space-section) - var(--lead)); padding-inline-start: var(--lead); }
 </style>

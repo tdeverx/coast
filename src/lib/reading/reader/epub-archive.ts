@@ -1,4 +1,4 @@
-import { ZipReader, ZipWriter, BlobReader, BlobWriter, type FileEntry } from '@zip.js/zip.js';
+import { ZipReader, BlobReader, type FileEntry } from '@zip.js/zip.js';
 
 const MiB=1024**2;
 const maximumExpanded=256*MiB;
@@ -16,13 +16,13 @@ export async function extractEpubEntry(entry:Pick<FileEntry,'getData'>,signal:Ab
   return new Blob(chunks);
 }
 
-/** EPUB.js receives a stored archive built only from bounded, verified extraction output. */
-export async function prepareEpubArchive(blob:Blob,signal:AbortSignal,inspect:(readDocument:(path:string)=>Promise<string>)=>Promise<void>) {
+export type EpubArchive={has(path:string):boolean;size(path:string):number;read(path:string):Promise<Blob>;close():Promise<void>};
+/** What is in the file, each part only taken out once it is asked for, inside the same bounds for all of them together. */
+export async function openEpubArchive(blob:Blob,signal:AbortSignal):Promise<EpubArchive> {
   signal.throwIfAborted();
   const archive=new ZipReader(new BlobReader(blob));
-  let writer:ZipWriter<Blob>|undefined;
   try {
-    const entries=new Map<string,FileEntry>(),metadata=new Map<string,Blob>(),budget={used:0};
+    const entries=new Map<string,FileEntry>(),out=new Map<string,Promise<Blob>>(),budget={used:0};
     let count=0,declared=0;
     for await(const entry of archive.getEntriesGenerator()){
       signal.throwIfAborted();declared+=entry.uncompressedSize;
@@ -33,24 +33,22 @@ export async function prepareEpubArchive(blob:Blob,signal:AbortSignal,inspect:(r
       if(entries.has(name))throw new Error('This EPUB has duplicate archive entries.');
       entries.set(name,entry);
     }
-    await inspect(async path=>{
-      const entry=entries.get(path);
-      if(!entry||entry.uncompressedSize>2*MiB)throw new Error('This EPUB has an invalid package.');
-      const file=metadata.get(path)??await extractEpubEntry(entry,signal,budget,2*MiB);
-      metadata.set(path,file);
-      return file.text();
-    });
-    writer=new ZipWriter(new BlobWriter(),{level:0,useWebWorkers:false});
-    for(const [name,entry] of entries){
-      signal.throwIfAborted();
-      const file=metadata.get(name)??await extractEpubEntry(entry,signal,budget);
-      await writer.add(name,new BlobReader(file),{level:0,signal});
-    }
-    const verified=await writer.close();writer=undefined;
-    signal.throwIfAborted();
-    return verified.arrayBuffer();
-  } finally {
-    await writer?.close().catch(()=>{});
-    await archive.close();
+    return {
+      has:path=>entries.has(path),
+      size:path=>entries.get(path)?.uncompressedSize??0,
+      read(path){
+        let file=out.get(path);
+        if(!file){
+          const entry=entries.get(path);
+          if(!entry)return Promise.reject(new Error('This EPUB has an invalid package.'));
+          out.set(path,file=extractEpubEntry(entry,signal,budget));
+        }
+        return file;
+      },
+      close:()=>archive.close(),
+    };
+  } catch(cause) {
+    await archive.close().catch(()=>{});
+    throw cause;
   }
 }

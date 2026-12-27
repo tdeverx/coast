@@ -1,4 +1,4 @@
-// The subtitles of what is about to play: which are there, which one is chosen, and what more can be found. The menu of a title and its dialog read the same one.
+// The subtitles of what is about to play, or of what plays: which are there, which one is chosen, and what more can be found. The menu of a title or of the player and the dialog read the same one.
 import { page } from '$app/state';
 import { rememberSubtitle, pendingSubtitle } from '#lib/playback/subtitle-selection.svelte.js';
 import { subtitleLanguages, type AddedSubtitle, type SubtitleOptions, type SubtitleResult } from '#lib/playback/subtitles.js';
@@ -25,9 +25,11 @@ export class Subtitles {
   #coming?: Promise<void>;
 
   /** `id` is what plays: the film or the episode, not its series. `said` hears what happened, and whether it went wrong. */
-  constructor(private of: { id: () => string | undefined; edition: () => Edition; said?: (text: string, wrong?: boolean) => void }) {}
+  constructor(private of: { id: () => string | undefined; edition: () => Edition; said?: (text: string, wrong?: boolean) => void;
+    /** It plays already: where the server keeps those, which one is on, and how one gets there. Without it a choice waits until it plays. */
+    now?: { path: () => string | undefined; index: () => number; choose: (index: number) => void; added: (added: AddedSubtitle) => void | Promise<void> } }) {}
 
-  readonly #path = $derived.by(() => { const id = this.of.id(); return id && subtitlesPath(id, this.of.edition()); });
+  readonly #path = $derived.by(() => { if (this.of.now) return this.of.now.path(); const id = this.of.id(); return id && subtitlesPath(id, this.of.edition()); });
   readonly #key = $derived(`${page.data.user?.id ?? ''}:${this.#path ?? ''}`);
   readonly #has = $derived(this.#options?.key === this.#key ? this.#options : undefined);
   /** What the server said about them. */
@@ -41,7 +43,7 @@ export class Subtitles {
   readonly searchable = $derived(!!this.options?.scope);
   readonly unavailable = $derived(this.options?.unavailable);
   /** One of them can be chosen before it plays. */
-  readonly selectable = $derived(!!this.options?.source);
+  readonly selectable = $derived.by(() => !!this.options?.source || !!this.of.now);
   readonly languages = $derived(ordered(subtitleLanguages, this.preferred));
 
   /** The language that is looked in now. */
@@ -52,7 +54,7 @@ export class Subtitles {
   readonly searchFailed = $derived(this.#results?.failed || (this.language ? this.failed : ''));
 
   /** -1 is off, and without a choice there is none. */
-  readonly selected = $derived.by(() => { const id = this.of.id(); return id ? pendingSubtitle(id, this.of.edition())?.index : undefined; });
+  readonly selected = $derived.by(() => { if (this.of.now) return this.of.now.index(); const id = this.of.id(); return id ? pendingSubtitle(id, this.of.edition())?.index : undefined; });
   readonly chosen = $derived(this.#chosen?.key === this.#key ? this.#chosen : undefined);
   /** Why the last one could not be fetched. */
   readonly refused = $derived(this.#refused?.key === this.#key ? this.#refused.text : undefined);
@@ -117,7 +119,7 @@ export class Subtitles {
     const id = this.of.id();
     if (id && source) rememberSubtitle(id, this.of.edition(), { ...source, index });
   }
-  select = (index: number) => this.#remember(this.options?.source, index);
+  select = (index: number) => (this.of.now ? this.of.now.choose(index) : this.#remember(this.options?.source, index));
   /** Found, fetched and chosen. */
   has = ({ id }: SubtitleResult) => this.chosen?.id === id && this.chosen.index === this.selected;
   /** Fetches one and chooses it. One that was fetched before and is still there is only chosen again. It goes on when the menu closes. */
@@ -131,7 +133,7 @@ export class Subtitles {
       const added = await api<AddedSubtitle>(path, { ticket: result.ticket });
       if (this.#key !== key) return;
       if (this.options) this.#options = { key, data: { ...this.options, tracks: added.tracks }, busy: false, failed: '' };
-      this.#remember(added.source, added.index);
+      if (this.of.now) await this.of.now.added(added); else this.#remember(added.source, added.index);
       this.#chosen = { key, id: result.id, index: added.index };
       this.of.said?.('Subtitle added and selected.');
     } catch (cause) {

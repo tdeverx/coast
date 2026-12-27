@@ -8,12 +8,12 @@ import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { meets, rebound } from './press-surface';
 import { handSpeed } from '../hand';
-import { morphPose, morphScale, placeOf } from './surface-context';
+import { morphPose, morphScale, placeOf, thread } from './surface-context';
 import { resized } from '../resized';
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
-/** It is small while it touches what it leaves or flows into, so that never bulges: at half the way it has a quarter of its size. Most of it grows and shrinks clear of that. */
-const grown = (apart: number) => within(apart) ** 2;
+/** It is small while it touches what it leaves or flows into, so that never bulges: at half the way it has a third of its size. Most of it grows and shrinks clear of that. A quarter there was a little too small at the moment they meet. */
+const grown = (apart: number) => within(apart) ** 1.6;
 const smooth = (value: number) => value * value * (3 - 2 * value);
 /** What is in it is there only while it stands clear: gone before it runs into something, and not there yet when it comes out. */
 const there = (apart: number) => smooth(within((apart - 0.5) / 0.45));
@@ -78,17 +78,22 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
       // Only what is in it blurs, the glass takes its shape.
-      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) inside.style.filter = apart === 1 ? '' : outOfFocus(there(apart));
+      // Glass is drawn by its group and stays whole while its content goes. A body that is no glass stands in the piece itself, so there only the content is let through.
+      const flat = !!node.querySelector('[data-plain]');
+      for (const inside of node.querySelectorAll<HTMLElement>('[data-lg-member] > :not(canvas)')) {
+        const share = there(apart), soft = outOfFocus(share);
+        inside.style.filter = apart === 1 ? '' : flat ? `${soft === 'none' ? '' : soft} opacity(${share.toFixed(4)})` : soft;
+      }
       const poseAt = (value: number) => {
         const scale = grown(value);
         return { x: way.x * (1 - value) + lean.x * (1 - scale), y: way.y * (1 - value) + lean.y * (1 - scale), scale };
       };
       const styleAt = (value: number) => {
         const { x, y, scale } = poseAt(value);
-        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: String(there(value)) };
+        return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: flat ? '1' : String(there(value)) };
       };
       // Longer threads on the way, and none left once it stands in its place.
-      morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));
+      morphScale.set(node, grown(apart) * thread(1 - apart));
       if (glass?.controllers) {
         // At rest nothing is told in advance, so a press on it is seen as it is.
         if (apart === 1 && !moving) morphPose.delete(node);

@@ -80,7 +80,7 @@ export interface CaptureHost {
    */
   surfaceOf(
     element: Element,
-  ): { id: number; labelsInGlass: boolean; body: boolean; rank?: number; clear?: boolean } | null;
+  ): { id: number; labelsInGlass: boolean; body: boolean; unshown?: boolean; rank?: number; clear?: boolean } | null;
   /**
    * Every glass surface's element, walked or not: one inside a subtree that was hidden when it
    * was captured (a header fading in from opacity 0) still has content moving under it.
@@ -188,7 +188,7 @@ const parentOf = (element: Element): Element | null => {
 export function createCapture(
   root: HTMLElement,
   host: CaptureHost,
-  options: { backdrop: Rgba; hoverStyles?: false },
+  options: { backdrop: Rgba; hoverStyles?: false; onCard?: boolean },
 ): Capture {
   const telemetry = host.telemetry;
   const backdrop = options.backdrop;
@@ -205,6 +205,7 @@ export function createCapture(
     store,
     () => host.requestFrame(),
     (element) => invalidate(element),
+    options.onCard,
   );
 
   /** Elements to capture again: deep (with every descendant) or shallow (own drafts, text, layout). */

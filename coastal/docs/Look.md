@@ -8,13 +8,19 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | --- | --- | --- | --- |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` |  |
 | `small` | `boolean` | `false` | It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. |
+| `large` | `boolean` | `false` | As large as a panel. The name in its foot is a title there, and the line under it always stays. |
 | `near` | `boolean` | `false` | Pointed at, or reached by keyboard. |
 | `held` | `boolean` | `false` |  |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at, so this one steps back. |
 | `inside` | `boolean` | `false` | Its name stands in the foot of the picture, over any glass. The line under it comes up when it is pointed at. |
 | `name` | `string` |  |  |
+| `logo` | `string` |  | Its name as a picture, for a large one. |
 | `line` | `string` |  |  |
+| `raised` | `boolean` | `false` | What is in the foot of a large one stands above a button there. |
+| `clears` | `boolean` | `false` | Something comes up in its middle once it is pointed at, so the letter, name or icon that stands there without a picture makes way. |
+| `hushed` | `boolean` |  | What is in the foot steps aside, with its dark. Leave it out for one that never does. |
+| `onroom` | `(px: number) => void` |  | How much of a large one is free above what is in its foot, in px. |
 | `children` | `Snippet` | required | The picture: a `Media`. |
 
 <!-- /options -->
@@ -27,5 +33,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 <Look shape="circle" near={over} {picked}><Media name="June" art={june.face} shape="circle" /></Look>
 ```
 
+- `large` makes the name in its foot a title, or its `logo`, and keeps the line under it. A large [Card](Card.md) uses it.
+- `hushed` takes the words in its foot and the shade behind them away, for a trailer that plays in it.
 - Give it the shape of the `Media` in it, so the glass follows the picture.
 - `picked` is only there while someone picks several: with `false` it steps back, with `true` it frosts over.

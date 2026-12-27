@@ -70,6 +70,7 @@ export const internalReferenceOwners: Record<string, InternalOwner> = {
   'src/lib/settings/SettingsPanel.svelte': {owner:'src/routes/(classic)/+layout.svelte',reason:'Shallow navigation opens the current Settings route over the application.'},
   'src/lib/settings/SettingsSidebar.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings owns the shared sidebar motion and progressive backdrop.'},
   'src/lib/ui/panels/BrowseSidebar.svelte': {owner:'src/lib/ui/components/Header.svelte',reason:'The Header opens the shared browse and medium navigation drawer.'},
+  'src/lib/ui/NewCoast.svelte': {owner:'src/lib/ui/components/Header.svelte',reason:'The Header owns the way into the new interface for accounts that were let into it.'},
   'src/lib/settings/SettingsChoice.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates the shared field picker with persisted choices.'},
   'src/lib/settings/SettingsField.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates form fields with help text below each control.'},
   'src/lib/settings/SettingsSwitch.svelte': {owner:'src/lib/settings/redesign/SettingsEditor.svelte',reason:'Settings demonstrates toggle rows bound to form values.'},
@@ -212,7 +213,7 @@ export function validateReferenceCoverage(options: {
     if (!represented.has(owner)) throw new Error(`Dynamic reference owner is not represented: ${owner}`);
     for (const target of targets) if (!represented.has(target)) throw new Error(`Dynamic reference target is not represented: ${target}`);
   }
-  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
+  const unaccounted = options.sources.filter(path => path.endsWith('.svelte') && !path.startsWith('src/routes/(classic)/ui-preview/') && !path.startsWith('src/routes/(next)/') && !path.startsWith('src/routes/(door)/') && !path.startsWith('src/next/') && path !== emptyErrorRoute && !represented.has(path));
   if (unaccounted.length) throw new Error(`User-facing Svelte owners missing reference coverage:\n${unaccounted.sort().join('\n')}`);
   return { recipes: options.recipes.length, owners: represented.size, internal: Object.keys(internalReferenceOwners).length, delegated: Object.keys(delegatedReferenceRoutes).length };
 }

@@ -16,6 +16,7 @@ import { planningData,createPlan,cancelPlan,completePlan } from '#lib/planning/s
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { yourRows } from '#lib/recommendations/your-rows.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
 import * as synced from '#lib/playback/synced/service.server.js';
@@ -50,6 +51,7 @@ import { progressData, tabbedProgressData } from '#lib/server/queries/progress.j
 import { progressParameters } from '#lib/progress.js';
 import { listsData } from '#lib/server/queries/lists.js';
 import { profileSectionData, profileInsightsData } from '#lib/server/queries/profile.js';
+import { artworkSize } from '#lib/media/artwork-sizes.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
@@ -89,6 +91,8 @@ import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHomeProfiles } from './home-profiles.server';
+import { handleSecurity } from './security.server';
+import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
 export const handler: RequestHandler = async (event) => {
   const { request, url, locals } = event;
@@ -99,6 +103,7 @@ export const handler: RequestHandler = async (event) => {
       const ready=await databaseReady();
       return Response.json({status:ready?'healthy':'unavailable'}, {status:ready?200:503, headers:{'Cache-Control':'no-store'}});
     }
+    if (path[0] === 'sign-in') return await handleSignIn(event, path.slice(1));
     if(path[0]==='profile'&&path[1]==='avatar'&&path.length===4&&method==='GET')
       return await streamAvatar(uuid(path[2]),path[3],locals.user?.id??null,locals.user?locals.home:undefined);
     if (method === 'GET' && path[0] === 'discover' && (path.length === 1 || path.length === 2 &&
@@ -126,6 +131,7 @@ export const handler: RequestHandler = async (event) => {
     }
     const user = requireUser(locals.user),
       uid = user.id;
+    if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
     const subjectId =
       method === 'GET' &&
       (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section'].includes(path[1]))) &&
@@ -175,6 +181,7 @@ export const handler: RequestHandler = async (event) => {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
+    if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
         const rooms=await synced.listRooms(uid),hosts=await social.friends(uid,1,'accepted',[...new Set(rooms.filter(room=>room.hostId!==uid).map(room=>room.hostId))]);
@@ -295,6 +302,8 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await (await import('#lib/server/queries/search-content.js')).searchContent(uid, url, request.signal));
     if (path[0] === 'library' && path.length === 1 && method === 'GET')
       return Response.json(await libraryContent(uid, url,request.signal));
+    if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
+      return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
@@ -327,7 +336,7 @@ export const handler: RequestHandler = async (event) => {
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');
-      return fallbackArtwork(uuid(path[2]), text(path[3]));
+      return fallbackArtwork(uuid(path[2]), text(path[3]), artworkSize(url.searchParams.get('size')));
     }
     if (path[0] === 'artwork' && method === 'GET')
       return streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);

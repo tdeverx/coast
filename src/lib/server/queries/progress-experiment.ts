@@ -58,12 +58,15 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   if(!candidates.length)return {...options,...segmentSummary,items:[],total:0,page:1,pages:1};
   const available=hasPermittedWorkSource(viewerId,options.category);
   const section=saved?options.view==='favourites'?'favourites':'collection':'progress';
+  // The answer is the same for every title of a category, so ask once per category instead of once per title.
+  const sharedCategory=(shared:string)=>sql`${s.works.category} in (select category from unnest(array['screen','music','game','book','comic']) category
+    where social_visible(${userId}::uuid,${viewerId}::uuid,${shared},category))`;
   const where=and(
     sql`${s.works.id}=any(${`{${candidates.join(',')}}`}::uuid[])`,enabledCategories(sql`${s.works.category}`,config),
     ne(s.works.category,'music'),
     options.category===undefined?undefined:options.category==='reading'?inArray(s.works.kind,['book','comic']):eq(s.works.category,options.category),
-    sql`social_visible(${userId}::uuid,${viewerId}::uuid,${section},${s.works.category})`,
-    options.view==='next'?sql`social_visible(${userId}::uuid,${viewerId}::uuid,'collection',${s.works.category})`:undefined,
+    sharedCategory(section),
+    options.view==='next'?sharedCategory('collection'):undefined,
     options.kind==='all'?undefined:options.kind==='show'?inArray(s.works.kind,['show','season','episode']):eq(s.works.kind,options.kind),
     options.scope==='available'?available:undefined,
   );

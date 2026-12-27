@@ -2,17 +2,6 @@
 <script module lang="ts">
   import {
     Alert02Icon,
-    AudioBook01Icon,
-    AudioWave01Icon,
-    FourKIcon,
-    HourglassIcon,
-    FireIcon,
-    Flag02Icon,
-    BubbleChatTranslateIcon,
-    PuzzleIcon,
-    DashboardSpeed01Icon,
-    TrendingUpIcon,
-    ChampionIcon,
     ArrowDown01Icon,
     Delete02Icon,
     File01Icon,
@@ -31,6 +20,8 @@
     ArrowUpRight01Icon,
     BubbleChatIcon,
     AtSignIcon,
+    AudioBook01Icon,
+    BookImageIcon,
     BookOpen01Icon,
     Bookmark01Icon,
     Calendar03Icon,
@@ -48,6 +39,8 @@
     Download01Icon,
     FavouriteIcon,
     Film01Icon,
+    FingerPrintIcon,
+    Tv02Icon,
     FilterHorizontalIcon,
     FolderLibraryIcon,
     ForwardIcon,
@@ -63,6 +56,7 @@
     InformationCircleIcon,
     InternetAntenna03Icon,
     Key01Icon,
+    LaptopIcon,
     Layers01Icon,
     LeftToRightListBulletIcon,
     LibraryIcon,
@@ -74,6 +68,7 @@
     MinusSignCircleIcon,
     Moon02Icon,
     MoreHorizontalIcon,
+    MusicNote01Icon,
     NextIcon,
     Notification01Icon,
     OrbitIcon,
@@ -96,6 +91,7 @@
     ShuffleIcon,
     SkipBackIcon,
     SlidersHorizontalIcon,
+    SmartPhone01Icon,
     SmileIcon,
     SparkleIcon,
     StarIcon,
@@ -170,6 +166,7 @@
     broadcast: InternetAntenna03Icon,
     clock: Clock01Icon,
     film: Film01Icon,
+    tv: Tv02Icon,
     gamepad: GameController01Icon,
     arrow: ArrowRight02Icon,
     download: Download01Icon,
@@ -193,6 +190,9 @@
 
     headphones: HeadphonesIcon,
     book: BookOpen01Icon,
+    audiobook: AudioBook01Icon,
+    comic: BookImageIcon,
+    music: MusicNote01Icon,
     orbit: OrbitIcon,
     external: ArrowUpRight01Icon,
     chat: BubbleChatIcon,
@@ -206,6 +206,7 @@
     warning: Alert02Icon,
     down: ArrowDown01Icon,
     choose: UnfoldMoreIcon,
+    fingerprint: FingerPrintIcon,
     eye: ViewIcon,
     eyeOff: ViewOffIcon,
     mail: Mail01Icon,
@@ -214,17 +215,8 @@
     undo: Undo02Icon,
     file: File01Icon,
     globe: GlobeIcon,
-    audiobook: AudioBook01Icon,
-    trophy: ChampionIcon,
-    uhd: FourKIcon,
-    wave: AudioWave01Icon,
-    hourglass: HourglassIcon,
-    fire: FireIcon,
-    flag: Flag02Icon,
-    translate: BubbleChatTranslateIcon,
-    puzzle: PuzzleIcon,
-    speed: DashboardSpeed01Icon,
-    rising: TrendingUpIcon,
+    laptop: LaptopIcon,
+    phone: SmartPhone01Icon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */
@@ -262,9 +254,9 @@
 <svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
 
 <style>
-  /* Alone in a circle, or in the round end of a badge, it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */
+  /* Alone in a circle it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */
   :global(:where(.coastal-surface)) { --round: 0; }
-  :global(.coastal-surface:is([data-shape='circle'], [data-leads])) { --round: 1; }
+  :global(.coastal-surface[data-shape='circle']) { --round: 1; }
   /* A number stands in this one, in the middle of the picture. */
   :global(.badge) g { --round: 0; }
   g { --across: 0px; --down: 0px; transform: translate(calc(var(--round, 0) * var(--across)), calc(var(--round, 0) * var(--down))); }

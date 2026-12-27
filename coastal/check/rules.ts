@@ -65,6 +65,14 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
+    // The one blur the browser draws.
+    if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
+    // And the one picture it blurs, as strong as that.
+    if (value === 'blur(var(--soft))' && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
+    // How large subtitles are, their font and what they stand on is up to who reads them.
+    if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
+    // In a row the one that opens lies over its neighbours. That stays inside the row, and is worked out in this one place.
+    if (prop === 'z-index' && value === 'calc(var(--near, 0) * 100)' && file.endsWith('layout/Section.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -106,12 +114,9 @@ const onlyPicture = (swap: Node) => {
   return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
-/** Nothing but a `Swap` or `Words`: which of the two is a choice someone made, and each changes what it holds by itself. */
-const changesItself = (branch: unknown): boolean => isNode(branch) && ((branch.nodes ?? []) as Node[]).every((node) => (node.type === 'Text' ? !String(node.data).trim() : node.type === 'IfBlock' ? changesItself(node.consequent) && !node.alternate : node.type === 'Component' && /^(Swap|Words)$/.test(node.name!)));
-
 /**
  * What stands in glass changes in one way: the old goes out of focus, the new comes into it, and the glass only takes
- * the next shape. `Swap` does that, and `Words` for a few words. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
+ * the next shape. `Swap` does that. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
  */
 export function swapsByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
@@ -129,7 +134,7 @@ export function swapsByHand(text: string): [at: number, what: string][] {
       return;
     }
     if (glass && node.type === 'KeyBlock') found.push([node.start, '{#key}']);
-    if (glass && node.type === 'IfBlock' && node.alternate && ![node.consequent, node.alternate].every(changesItself)) found.push([node.start, '{#if} with {:else}']);
+    if (glass && node.type === 'IfBlock' && node.alternate) found.push([node.start, '{#if} with {:else}']);
     if (glass && node.type === 'ExpressionTag' && (node.expression as Node).type === 'ConditionalExpression') found.push([node.start, 'one text or another']);
     const name = glass && node.type === 'Component' && node.name === 'Icon' && attribute('name');
     if (name && /\?.*:/s.test(text.slice(name.start, name.end as number))) found.push([name.start, 'one icon or another']);
@@ -235,12 +240,13 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 
   if (where === 'page') {
     // The kit has a few doors, and what is behind them can move.
-    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools or coastal/plain`);
+    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|apart|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools, coastal/apart or coastal/plain`);
     const style = text.search(/<style[\s>]/);
     if (style >= 0) add(style, 'a page has no styling of its own, use or extend a piece');
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
     for (const match of markup.matchAll(/\s(class|style)(=|:[\w-]+)/g)) add(match.index, `a page only arranges pieces, it never sets ${match[1]}`);
-    if (file.endsWith('.svelte')) for (const match of markup.matchAll(/<([a-z][\w-]*)[\s>/]/g)) {
+    // In a script `<string>` is a type.
+    if (file.endsWith('.svelte')) for (const match of markup.replace(/<script[\s\S]*?<\/script>/g, (part) => part.replace(/[^\n]/g, ' ')).matchAll(/<([a-z][\w-]*)[\s>/]/g)) {
       if (!['script', 'svelte', 'typeof'].includes(match[1])) add(match.index, `<${match[1]}> has no piece behind it`);
     }
   } else {
@@ -257,10 +263,15 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
+      // Someone picks these for their subtitles, from tokens/words.ts and tokens/tints.ts.
+      if (/^(--much|--face|color)$/.test(match[2]) && file.endsWith('elements/Words.svelte')) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
+      // The plain blur is as strong as the glass's, which is set in tokens/materials.ts, and fades on that curve.
+      if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
+      if (match[2] === '--soft' && file.endsWith('materials/Blurred.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.
@@ -278,7 +289,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
   if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
-  if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
+  if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.
@@ -307,7 +318,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
-const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
+const shared = ['share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'lead', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

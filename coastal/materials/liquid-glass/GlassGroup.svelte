@@ -8,8 +8,10 @@
   import { easedOptions } from './eased-options.svelte';
   import { computedRadii } from './vendor/scene/surface';
   import { sameShapes } from './vendor/motion/shape';
-  import { useMaterialScene } from './scene-context';
-  import { groupRect, morphScale, provideMaterialGroup, provideSurface, shapeWithin } from './surface-context';
+  import { useMaterialScene, useRunning } from './scene-context';
+  import { ANY_MATERIAL, CLEAR_SHEET } from './plain';
+  import type { Made } from '../materials';
+  import { groupRect, joinedTo, morphScale, provideMaterialGroup, provideSurface, shapeWithin, thread } from './surface-context';
   import { resized } from '../resized';
 
   /** How much further a piece on its way stays attached than two that only stand close. */
@@ -17,7 +19,8 @@
 
   type GroupLook = Pick<SurfaceOptions, 'material' | 'tint' | 'appearance' | 'floating' | 'labelsInGlass' | 'liftable' | 'adaptive'>;
   type Props = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & GroupLook & {
-    options?: SurfaceOptions;
+    /** With `plain` nothing flows together: each member draws the body it says, in its own place. */
+    options?: Made;
     spacing?: number;
     children: Snippet;
     element?: HTMLDivElement;
@@ -29,7 +32,7 @@
   }: Props = $props();
   const appearanceOptions = $derived({ material, tint, appearance, floating, labelsInGlass, liftable, adaptive, ...options });
   const shown = easedOptions(() => appearanceOptions, () => element, useLink());
-  const readScene = useMaterialScene();
+  const readScene = useMaterialScene(), running = useRunning(), flat = $derived(!!options?.plain);
   type Member = {
     options: SurfaceOptions;
     layers: Map<string, readonly Shape[]>;
@@ -100,6 +103,7 @@
   };
   provideSurface(() => parent);
   provideMaterialGroup({
+    get plain() { return options?.plain; },
     addSurface(node, initial = {}) {
       const member: Member = { options: initial, layers: new Map(), size: { width: 0, height: 0 } };
       members.set(node, member);
@@ -125,6 +129,12 @@
     const scene = readScene?.();
     if (!scene || !element) return;
     const host = element;
+    if (flat) {
+      if (!running() || host.parentElement?.closest(ANY_MATERIAL)) return;
+      const sheet = scene.addSurface(host, CLEAR_SHEET);
+      parent = sheet;
+      return () => { sheet.remove(); parent = undefined; };
+    }
     const handle = scene.addSurface(host, untrack(readOptions));
     parent = handle;
     let live = true;
@@ -153,7 +163,7 @@
         if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
         const box = groupRect(node, host);
         const piece = node.closest<HTMLElement>('[data-lg-piece]');
-        const merge = connects ? near * (piece ? morphScale.get(piece) ?? 1 : REACH) : near;
+        const merge = connects ? near * (piece ? (morphScale.get(piece) ?? 1) * thread(joinedTo.get(piece) ?? 0) : REACH) : near;
         const size = sizeOf(node, member);
         if (!box.width || !box.height || box.width <= size.width * 0.001) continue;
         const local = [...member.layers.values()].flat();

@@ -1,13 +1,12 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { by: 'mix', role: 'title' } };
+  export const about: About = { base: { words: 'You said it only lit when someone was coming home.' }, range: { size: [50, 200, 5] } };
 </script>
 <script lang="ts">
-  import { Button, Stack, Words } from '../../index';
+  import { Words } from '../../index';
   import type { Shown } from '../examples';
   let { options }: Shown = $props();
-  const all = ['38 min', '37 min', '9 min', 'Watched'];
-  let at = $state(0);
+  const { words, ...rest } = $derived(options);
 </script>
 
-<Stack><Words {...options} text={all[at]!} /><Button label="Change it" onclick={() => (at = (at + 1) % all.length)} /></Stack>
+<Words {...rest}>{words}</Words>

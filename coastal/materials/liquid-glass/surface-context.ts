@@ -1,10 +1,13 @@
 import { getContext, setContext } from 'svelte';
+import type { Plain } from '../materials';
 import type { Appearance, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 
 const surfaceKey = Symbol('coast-glass-surface');
 const groupKey = Symbol('coast-glass-group');
 const fallbackKey = Symbol('coast-glass-fallback');
 export type MaterialGroup = {
+  /** The finish all of it shares, when that is no glass. */
+  readonly plain?: Plain;
   addSurface(node: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
 };
 
@@ -26,6 +29,10 @@ export function rectWithin(node: Element, host: HTMLElement): Rect {
 /** The predicted transform for a morph piece while iOS plays it in the compositor. */
 export const morphPose = new WeakMap<HTMLElement, { x: number; y: number; scale: number }>();
 export const morphScale = new WeakMap<HTMLElement, number>();
+/** How much longer the thread of glass is that hangs between two that are `joined`, from 0, apart, to 1, one. The same for all that splits and joins. */
+export const thread = (joined: number) => 1 + Math.min(1, Math.max(0, joined)) * 0.64;
+/** How far a piece that comes apart from others all at once is still one with them. */
+export const joinedTo = new WeakMap<HTMLElement, number>();
 
 export function groupRect(node: HTMLElement, host: HTMLElement): Rect {
   const piece = node.closest<HTMLElement>('[data-lg-piece]');

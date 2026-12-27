@@ -1,0 +1,14 @@
+{
+  "epoch": "party-transcode-clock-2026-12-27",
+  "baseline": "9ffec5f509eda898f267a4eb713f8627c69d3e96",
+  "blanketAcceptance": false,
+  "review": [
+    "People joining near the start of a converted film could freeze a party in Chromium with a shared transcode: on a Mac mini with real films in 5 of 7 runs, in none of 3 with sharing off, and in a container with Jellyfin 12.4 in 2 of 2. Jellyfin's encoder starts a transcode that begins with the film about 45 ms later than one that begins further in, and a player that read on from its own first transcode into the shared one went back in time, which Chromium refuses for good. The mini then showed the same without any party, so it is older than sharing: someone who starts a converted film, pauses within the first pieces for more than a minute and plays on lost the film about 11 seconds later in 2 of 2 runs, because Jellyfin ends the transcode in the pause and starts another one further in. Each MPEG-TS segment of a signed-in person's converted video is now read whole, and moved by what is missing when it would overlap the segment that player was given before it. Tests read through each of these ways and fail without the change. Reading a 1.3 MB segment's clock and moving it takes about 2 ms; a segment over 64 MB passes through as before. What each player was given last is kept in memory for at most a day, 1000 players and 200 segments each. No request, query or stored data is added. Website and VRChat share links, other formats and files that are not converted are untouched."
+  ],
+  "files": {
+    "src/lib/playback/service.server.ts": {
+      "previous": "8a74c2ebb2712c287431a8756de417ff504e0529e4833a2877fb1f703a6bb384",
+      "current": "fbcc993464ea89d7b12539a2875167ccfbc3e4b10a9342e5f526f5bc30bdec11"
+    }
+  }
+}

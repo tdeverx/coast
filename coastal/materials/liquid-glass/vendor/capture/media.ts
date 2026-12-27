@@ -12,6 +12,7 @@
 import type { Rect } from "../protocol";
 import { lengthOf, splitTop } from "./css";
 import { snapshot } from "./snapshot";
+import { wipe } from "../render/sheet";
 
 const readable = new Map<string, boolean>();
 let probeContext: OffscreenCanvasRenderingContext2D | null | undefined;
@@ -228,6 +229,62 @@ export function naturalSize(
   return { width: Math.max(1, content.width), height: Math.max(1, content.height), vector: true };
 }
 
+/** Coast: where a frame of a film is drawn to be copied. One for all, as only one frame is copied at a time. */
+let frameCanvas: OffscreenCanvas | undefined;
+
+/**
+ * Coast: a frame of a film, drawn to a canvas and handed on as that. `createImageBitmap` on a video waits in
+ * Safari's engine for the next frame the film shows, up to a whole second when it has just paused or resumed, and
+ * the page stands still for it. It also takes several times as long for each frame there. A drawing takes the frame
+ * the film has now.
+ */
+function frameOf(video: HTMLVideoElement, width: number, height: number): ImageBitmap | null {
+  try {
+    frameCanvas ??= new OffscreenCanvas(width, height);
+    if (frameCanvas.width !== width || frameCanvas.height !== height) {
+      frameCanvas.width = width;
+      frameCanvas.height = height;
+    }
+    const context = frameCanvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(video, 0, 0, width, height);
+    const bitmap = snapshot(frameCanvas);
+    if (proven(video) || pixelsReadable(bitmap)) {
+      provenVideos.set(video, video.currentSrc);
+      return bitmap;
+    }
+    bitmap.close();
+  } catch {
+    // Refused below.
+  }
+  // What could not be read has spoiled the canvas for every film after it.
+  frameCanvas = undefined;
+  refusedVideos.set(video, video.currentSrc);
+  return null;
+}
+
+/** Coast: canvases no frame is in any more. */
+const spare: (HTMLCanvasElement & { close(): void })[] = [];
+
+/**
+ * Coast: a frame of a film or a canvas in a 2D canvas of its own, which goes to the glass as it is. Firefox
+ * copies every `ImageBitmap` into memory and waits for the card to do it, but hands a canvas from one to the other on
+ * the card. Null until `bitmapOf` has found that this source can be read. Closing it makes room for another frame.
+ */
+export function frameOnCard(source: HTMLVideoElement | HTMLCanvasElement, width: number, height: number): ImageBitmap | null {
+  if (!proven(source)) return null;
+  const canvas = spare.pop() ?? Object.assign(document.createElement("canvas"), {
+    close() { if (spare.length < 4 && !spare.includes(canvas)) spare.push(canvas); },
+  });
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
+  wipe(context, 0, 0, width, height);
+  context.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
 /** Decode an element into a premultiplied bitmap of the given size. */
 export async function bitmapOf(
   source: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,
@@ -237,6 +294,7 @@ export async function bitmapOf(
   // Coast: WebKit copies an image that is loaded but not yet decoded as an empty bitmap, without
   // an error, when the machine is busy. A refused decode is left to the copy below.
   if (source instanceof HTMLImageElement) await source.decode().catch(() => {});
+  if (source instanceof HTMLVideoElement) return frameOf(source, width, height);
   try {
     const bitmap = await createImageBitmap(source, {
       resizeWidth: width,

@@ -1,10 +1,13 @@
 import { createSubscriber } from 'svelte/reactivity';
 import type { SurfaceOptions } from './liquid-glass/vendor';
 import { progressiveRamp } from './liquid-glass/vendor/render/progressive';
-import { blur, clear, curve, glass, onPicture, pressed } from '../tokens/materials';
+import { blur, clear, curve, drawnLight, extras, glass, onPicture, pressed } from '../tokens/materials';
 import { mixOptics } from './liquid-glass/optics-motion';
 import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
+import { tintOf } from './answer.svelte';
+import { colourOf, heldBy, layered, theme, type Finish, type Theme } from './theme';
+import { black, inkFor, leastInk, parseColour } from './readable';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
 export type MaterialName = 'glass' | 'clear' | 'blur' | 'fill';
@@ -21,14 +24,17 @@ export const across = (to: Edge | Corner) => to.split(' ').map((edge) => opposit
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-let plain = false, away = false, tell = () => {};
+let plain = false, none = false, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
- * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, and what scrolls away only fades. The app keeps what someone chose.
+ * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, drawn by the browser (`Soft`), and what scrolls away only fades. The app keeps what someone chose.
  */
 export const blurs = {
   get progressive() { watched(); return !plain; },
   set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
+  /** No blur at all, for a device that even that is too much for: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
+  get none() { watched(); return none; },
+  set none(on: boolean) { if (none !== on) { none = on; tell(); } },
   /** Whether what scrolls away in a side, its `Rail` and a chat runs out in a blur. Off for now, to save work: it fades on the curve of the blur. */
   get away() { watched(); return away; },
   set away(on: boolean) { if (away !== on) { away = on; tell(); } },
@@ -48,18 +54,86 @@ function coming(whole: OpticalTuning, share: number): OpticalTuning {
   return { ...mix, reflectionFrost: whole.reflectionFrost, reflectionEdges: Object.fromEntries(edges), outline: (mix.outline ?? 0) * share };
 }
 
-/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. */
-export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1, frosts = 0, gives = 0, lit = false }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number; frosts?: number; gives?: number; lit?: boolean } = {}): SurfaceOptions {
+/**
+ * A finish that is no glass, as the page draws it. `blur` is in px, 0 for none. `opacity` is how much of `colour` there is and `least` how much of the ink words in it get at the least, both in percent.
+ * `tint` lies on that. `here` is how much of all of it there is while it comes and goes.
+ */
+export type Plain = { blur: number; colour: string; opacity: number; tint?: string; least: number; here: number; light: Light };
+/** The light on it and its shadow, as the glass it stands in for has them. All from 0 to 1. */
+export type Light = { shine: number; sheen: number; outline: number; shadow: number };
+/** What a piece hands to `Material`. With `plain` nothing is drawn by the renderer. `ink` is which of the two can be read on its colour, when that much is sure. */
+export type Made = SurfaceOptions & { plain?: Plain; ink?: 'light' | 'dark' };
+/** The same for what comes up under a hand. `lens` is the tint of the glass itself. */
+export type Lifted = Pick<Made, 'material' | 'optics' | 'plain'> & { lens?: string };
+
+/** A finish with as much of an edge, a light in it and a shadow as someone wants. Untouched it is the finish itself. */
+function dressed(still: OpticalTuning, { border, gradient, shadow }: Finish): OpticalTuning {
+  if ([border, gradient, shadow].every((much) => much === extras.start)) return still;
+  const of = (much: number) => much / extras.start;
+  return { ...still, shine: (still.shine ?? 1) * of(border), outline: (still.outline ?? drawnLight.outline.much) * of(border), sheen: (still.sheen ?? 1) * of(gradient), shadow: (still.shadow ?? 1) * of(shadow) };
+}
+/** That same light, for the page to draw. */
+function lightOf(still: OpticalTuning, own: Finish): Light {
+  const { shine = 1, sheen = 1, outline = drawnLight.outline.much, shadow = 1 } = dressed(still, own);
+  // The glass takes no more than twice of either.
+  return { shine: Math.min(2, shine) * drawnLight.shine.much, sheen: Math.min(2, sheen) * drawnLight.sheen.much, outline: Math.min(1, outline), shadow: shadow * drawnLight.shadow.much };
+}
+/** A body the page draws, as the glass above it has to see it: nothing in it bends, and it has the same blur, colour, light and shadow. `share` is how much of it there is now. */
+export const seen = ({ blur: soft, light }: Plain, cover: OpticalTuning['cover'], share: () => number): SurfaceOptions => ({
+  material: 'clear', body: true, adaptive: false, specular: false, unshown: share,
+  optics: {
+    ...bare, cover, frost: soft, blurBlend: 0, lightAngle: 0, shadowBlur: drawnLight.shadow.wide, shadowY: drawnLight.shadow.down,
+    shine: light.shine / drawnLight.shine.much, sheen: light.sheen / drawnLight.sheen.much, outline: light.outline, shadow: light.shadow / drawnLight.shadow.much,
+  },
+});
+
+/** Two steps of an answer on top, as for something that is on and pointed at. by hand: steps, see tokens/ink.css */
+const ANSWERS = 2;
+type Inks = { ink?: 'light' | 'dark'; least: number };
+const inks = new Map<string, Inks>();
+/** Which ink words on so much of a colour have, and how much of it at the least. Worked out once for each finish: it is asked for by every piece. */
+function inkOn(opacity: number, colour: string): Inks {
+  if (typeof document === 'undefined') return { least: 0 };
+  const root = document.documentElement, style = getComputedStyle(root), ink = style.getPropertyValue('--ink').trim(), canvas = style.getPropertyValue('--canvas').trim(), key = [opacity, colour, ink, canvas].join();
+  let known = inks.get(key);
+  if (!known) {
+    const whole = parseColour(ink), page = parseColour(canvas), body = parseColour(colour), as = whole && page && body ? inkFor(whole, page, body, opacity) : undefined, own = as === 'dark' ? page : whole, answer = tintOf(ANSWERS, root, as === 'dark' ? canvas : undefined);
+    inks.set(key, (known = { ink: as, least: own && body ? leastInk(own, body, opacity, [answer ? parseColour(answer) : null], as === 'dark' ? black : undefined) : 0 }));
+  }
+  return known;
+}
+/** `own` is what it is made of, `next` what it is on its way to while it frosts over. Over a whole picture (`lit`) nothing has to be read until it has, so until then it only answers. */
+function flat(still: OpticalTuning, own: Finish, next: Finish, share: number, on: number, hand: number, lit: boolean): Pick<Made, 'plain' | 'ink'> {
+  const here = typeof document !== 'undefined', body = own.opacity + (next.opacity - own.opacity) * on, much = lit ? on : 1, from = here ? colourOf(own.tint) : '', to = here ? colourOf(next.tint) : '';
+  const colour = on === 1 || from === to ? to : on ? `color-mix(in srgb, ${to} ${(on * 100).toFixed(1)}%, ${from})` : from, { ink, least } = inkOn(body, on === 1 ? to : from);
+  return { ink: much === 1 ? ink : undefined, plain: { blur: own.blur * much, colour, opacity: body * much, tint: lit && here ? tintOf(1 + ANSWERS * hand, document.documentElement) : undefined, least, here: share, light: lightOf(still, own) } };
+}
+/** The ink on glass that holds a tint. Without one the glass sees to that itself. */
+const inkIn = (own: Finish) => { const { ink } = own.amount && typeof document !== 'undefined' ? inkOn(own.amount, colourOf(own.tint)) : { ink: undefined }; return ink && { ink, adaptive: false }; };
+
+/** The one place a material's name turns into what the renderer draws. `tint` lies in the glass, under its light. `share` is how much of the blur or the glass there is while it comes and goes. `words`: words stand on a picture there, see `onPicture`. `over`: how many px of it are past the edge of the screen. The curve is complete at the edge, so every blur follows all of it in sight, whatever its size. `sliver`: how many px at the edge there is some of it before the rest comes, and how much of that. `fall`: how long the `falloff` is, as a part of how deep the blur is. `frosts`: how far clear glass is on its way to `glass`. `gives`: how far it is held down, see `pressed`. `lit`: clear glass leaves something bright as bright as it is. `of`: what the materials are made of there, see `useTheme`. */
+export function drawn(material: Exclude<MaterialName, 'fill'>, edge: Edge = 'bottom', falloff?: Edge, tint?: string, share = 1, { words = false, over = 0, sliver, fall = 1, frosts = 0, gives = 0, lit = false, of = theme }: { words?: boolean; over?: number; sliver?: readonly [deep: number, much: number]; fall?: number; frosts?: number; gives?: number; lit?: boolean; of?: Theme } = {}): Made {
   const most = words ? onPicture.blur : blur.progressiveBlur!;
   // As in the lab, every finish starts from the sharp glass and the settings do the rest.
   if (material !== 'blur') {
-    const on = Math.min(1, Math.max(0, frosts)), hand = Math.min(1, Math.max(0, gives)), through = lit ? sheet : clear, still = material === 'glass' || on === 1 ? glass : on ? mixOptics(through, glass, on) : through;
+    // Someone may have made it of something else, see `theme`. Untouched, none of this does anything.
+    const own = material === 'clear' ? of.primary : of.secondary, held = own.kind === 'glass' ? heldBy(own) : undefined;
+    if (own.kind !== 'glass') return { material: 'clear', optics: material === 'clear' ? clear : glass, tint: material === 'glass' ? tint : undefined, ...flat(material === 'clear' ? clear : glass, own, of.secondary, Math.min(1, Math.max(0, share)), Math.min(1, Math.max(0, frosts)), Math.min(1, Math.max(0, gives)), lit) };
+    if (held) tint = layered(held, material === 'glass' ? tint : undefined, Math.min(1, Math.max(0, share)));
+    const on = Math.min(1, Math.max(0, frosts)), hand = Math.min(1, Math.max(0, gives)), through = dressed(lit ? sheet : clear, own), full = dressed(glass, of.secondary), still = material === 'glass' || on === 1 ? full : on ? mixOptics(through, full, on) : through;
     const whole = hand ? mixOptics(still, { ...still, ...pressed }, hand) : still;
-    if (share < 1 || hand || (on && on < 1)) return onItsWay({ material: 'clear', optics: share < 1 ? coming(whole, share) : whole, tint: material === 'glass' ? tint : undefined }, glass);
-    if (material === 'clear') return { material: 'clear', optics: whole };
+    if (share < 1 || hand || (on && on < 1)) return onItsWay({ material: 'clear', ...inkIn(on === 1 ? of.secondary : own), optics: share < 1 ? coming(whole, share) : whole, tint: material === 'glass' || held ? tint : undefined }, full);
+    if (material === 'clear') return { material: 'clear', optics: whole, ...(held && { tint, ...inkIn(own) }) };
   }
-  if (material === 'glass') return { material: 'clear', optics: glass, tint };
-  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(!blurs.progressive && { progressivePlain: true }), ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
+  if (material === 'glass') return { material: 'clear', optics: dressed(glass, of.secondary), tint, ...inkIn(of.secondary) };
+  return { material: 'clear', smoothing: 0, specular: false, adaptive: false, optics: { ...blur, progressiveBlur: sliver ? most : most * share, progressiveOver: over, ...(sliver && { progressiveSliver: [...sliver, share] as const }), progressiveAngle: angles[edge], ...(falloff && { progressiveFalloff: sides.map((side) => (side === falloff ? fall : 0)) as [number, number, number, number] }) } };
+}
+
+/** What comes up under a hand in a segment, a switch or a slider, see `theme.controls`. */
+export function lifted(of: Theme = theme): Lifted {
+  const own = of.controls, held = heldBy(own);
+  if (own.kind === 'glass') return { material: 'clear', optics: dressed(clear, own), lens: held };
+  return { material: 'clear', optics: clear, plain: flat(clear, own, own, 1, 0, 0, false).plain };
 }
 
 // Sixteen is the most the glass can read out of a mask.
@@ -74,7 +148,7 @@ export const late = (edge: Edge, much = 1) =>
   `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
 
 /** Whether what scrolls away runs out in a blur. Otherwise it fades, on the curve of the blur. */
-export const runsOutBlurred = () => blurs.away && blurs.progressive;
+export const runsOutBlurred = () => blurs.away && blurs.progressive && !blurs.none;
 
 /** The same curve as a number: how much of it there is at a place between 0 and 1. */
 export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at)), curve);

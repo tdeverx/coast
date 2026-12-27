@@ -22,6 +22,8 @@ export type Title = {
   id: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
   /** In the library, or only known. */
   here: boolean;
+  /** Opens in Coast's reader. */
+  reads?: string;
   /** How far in you are, 0 to 1, and the minutes that are left. */
   done?: number; left?: number;
   tall: string; wide: string;
@@ -38,7 +40,7 @@ export type Person = { id: string; name: string; art?: string; on: string; statu
 
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
-  kind: 'title' | 'page' | 'universe' | 'person' | 'action' | 'setting' | 'outside';
+  kind: 'title' | 'page' | 'collection' | 'person' | 'action' | 'setting' | 'outside';
   /** How much room it takes: a quarter of the line, half of it, one line, a row with a picture, or the big one. */
   fit?: 'tile' | 'half' | 'line' | 'row' | 'banner';
   title?: Title; person?: Person;
@@ -63,19 +65,19 @@ export type Item = {
 };
 
 export const iconOf: Record<SearchSurface, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
-const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Universe', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
+const kindNames: Record<string, string> = { show: 'Show', movie: 'Movie', collection: 'Collection', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
 export const about = (title: Title) => [title.by ?? kindNames[title.kind], title.year].filter(Boolean).join(', ');
 export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left` : about(title));
 
 const whole = (item: ShelfItem): item is MediaView => !('href' in item);
 /** An answer of the server as the search knows it. */
 export function titleOf(item: ShelfItem): Title {
-  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts } = shownOf(item);
+  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts, thing } = shownOf(item);
   const part = view && !view.watched && view.progress > 0 && view.duration > view.progress ? view.progress / view.duration : undefined;
   return {
-    id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? undefined,
+    id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
     by: view ? undefined : item.captionCredits?.map((one) => one.name).join(', ') || item.captionSubtitle, year: item.year ?? undefined,
-    here: item.available === true, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
+    here: item.available === true, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
     saved: view && view.kind !== 'collection' ? view.watchlist : undefined, tmdb: view?.tmdbId,
     asks: !!view?.tmdbId && !view.available && (view.kind === 'movie' || view.kind === 'show'),
   };
@@ -100,7 +102,7 @@ export const sourceOf = (medium: SearchSurface) => sources[medium];
 export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watch' && tmdb && at[kind] ? `https://www.themoviedb.org/${at[kind]}/${ask(tmdb)}` : sources[medium].find(name));
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
-const types: Record<string, string> = { movie: 'Films', show: 'Series', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Universes' };
+const types: Record<string, string> = { movie: 'Movies', show: 'Shows', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
 const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
 /** How many of one part before the next has its turn. */
 const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);
@@ -168,10 +170,10 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
 /** A page someone was on, and how far down. */
 export type Step = { href: string; name: string; top: number };
 const pathOf = (href: string) => href.split(/[?#]/)[0];
-/** The way here after going on. Going to where you came from is going back, and the page Coast opens with is where every way starts. */
-export function trailed(trail: readonly Step[], from: Step, to: string, home: string): Step[] {
+/** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */
+export function trailed(trail: readonly Step[], from: Step, to: string, core: readonly string[]): Step[] {
   if (pathOf(from.href) === pathOf(to)) return [...trail];
-  if (pathOf(to) === home) return [];
+  if (core.includes(pathOf(to))) return [];
   const last = trail.at(-1);
   return last && pathOf(last.href) === pathOf(to) ? trail.slice(0, -1) : [...trail, from];
 }

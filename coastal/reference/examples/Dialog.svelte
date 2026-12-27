@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  const lose = { title: 'Remove from history?', message: 'Night Ferry goes from your history. Your place in the film is kept.' };
+  const lose = { title: 'Remove from history?', message: 'Night Ferry goes from your history. Your place in the movie is kept.' };
   export const about: About = {
     screen: true, base: { open: true, ...lose },
     more: [{ title: 'inside', all: {

@@ -47,7 +47,7 @@ export type Lock = { locked: true; pin: string } | { locked: false };
 export const fresh = (name: string, pin: string) => ({ name: name.trim(), locked: !!pin, ...(pin && { pin }), libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess() });
 
 type Use = (typeof homeProfileFeatures)[number];
-const uses: Record<Use, string> = { screen: 'Films and series', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests' };
+const uses: Record<Use, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests' };
 /** What they may use. Coast keeps apart what they may and what is on: here it is one thing. */
 export const usesOf = ({ permissions, preferences }: Pick<ManagedProfileAccess, 'permissions' | 'preferences'>, scope: HomeAccessScope | null) =>
   homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && scope?.features[key] !== false; });

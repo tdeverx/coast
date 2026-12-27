@@ -2,30 +2,27 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A few words that change where they stand, like how much is left. Only for something short: a badge, a number, a state. What it stands in takes the next size along with it, the way glass does.
+What is being said in a film, as subtitles. Someone picks how large it is, its colour, and what it stands on. What it stands on is drawn line by line, each as wide as its words.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `text` | `string` | required |  |
-| `by` | `WordsBy` | `'mix'` | How they give way. See `elements/words.ts`. |
-| `role` | `'title' \| 'body' \| 'small'` | `'body'` |  |
+| `size` | `number` | `wording.start` | In percent of what they are by themselves. |
+| `tint` | `Tint` | `'light'` | The colour of the words. `light` is the ink. |
+| `on` | `'none' \| 'shadow' \| 'dark' \| 'clear' \| 'glass'` | `'none'` | What they stand on: nothing, a shadow round the letters, a dark the picture comes through, or one of the materials. |
+| `children` | `Snippet` | required |  |
 
 <!-- /options -->
 
-# Words
-
 ## Use
 
-A concept, not approved. A few words that change where they stand: how much is left, which episode, whether it is in yet. Never for a sentence, and never for something that changes many times a second.
+For what is being said in a film. `FullPlayer` has it, so give that its `look`. By itself it is for showing someone what they picked.
 
 ```svelte
-<Words text={`${left} min`} role="small" />
-<Words text={state} by="focus" />
-<Button size="small" material="clear" icon="download" label={state} changes="mix" />
+<Words size={120} tint="amber" on="shadow">Then someone is.</Words>
 ```
 
-- `mix` is the one to start with. When only a number changed, its digits roll, up for more and down for less. When a part of the words is the same, that part stays or glides to its place and the rest comes into focus. When all of it is new, all of it comes into focus, one letter after the other.
-- What it stands in takes the next size along with it, as with [Swap](Swap.md).
-- One change at a time. What comes in while it moves waits, and only the last one is shown.
-- Someone who asked for no movement gets the next words at once, and a screen reader always finds whole words.
-- A [Button](Button.md) and a [Card](Card.md) take the same names as `changes`.
+- A line break in it stays one, as in the subtitles themselves.
+- `clear` and `glass` follow the theme, plain materials too. Over a film such a piece is drawn again with every picture for as long as the words are there. `shadow` and `dark` cost nothing.
+- `light` turns dark by itself on a light material. The other colours stay what someone picked.
+- How large and which colour is up to who is watching, so keep it with them, and apart from a theme.
+- It can only be used on subtitles that come as text. What a server draws into the picture stays as it is.

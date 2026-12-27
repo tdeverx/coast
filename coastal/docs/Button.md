@@ -28,8 +28,8 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
 | `ends` | `Ends` |  | When it goes by itself: a tint in it runs out until then. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
-| `changes` | `WordsBy` |  | How its words give way to others, for a badge that counts. Without it they go out of focus, like everything in glass. See `Words`. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
+| `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
 | `submit` | `boolean` |  | Sends the form it stands in. |
@@ -62,7 +62,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 - Its icon and its words change through [Swap](Swap.md) by themselves, also when `label` or `icon` is simply another one. The glass takes the new size.
 - `whenOn` and `whenBusy` say what it shows then. Where the words tell that it is on, a screen reader hears only the words.
 - `menu` holds the `Cell`s of a [Menu](Menu.md). `opens` and `open` are for something else it opens.
-- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour and it holds two, without one they stay white. It works on glass and on clear glass. Without glass only the colour is left.
+- `tinted` is for the one or two actions something is about, like the Join of a note. It holds three steps of tint and answers on top of them. With a `tone` the tint and the words are in that colour and it holds two, without one they stay white. It works on glass and on clear glass. Without glass only the colour is left. In a light theme that is not glass the button is in the colour and the words are dark.
 - `danger` is for what takes something away. Without anything to do it is a badge.
 
 ## Without glass

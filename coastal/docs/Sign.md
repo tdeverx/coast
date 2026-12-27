@@ -10,7 +10,7 @@ An icon that shows how much, how far or when, and not only what it is about. It 
 | `value` | `number` | `0` | From 0 to 1. For `parts` and `count` how many, for `clock` the hour, like 22.5. |
 | `of` | `number` | `1` | For `parts`: out of how many. Above eight they run together into one ring. |
 | `icon` | `IconName` | `'star'` | For `fill` and `along`: which icon. |
-| `size` | `'small' \| 'normal' \| 'large'` | `'normal'` |  |
+| `size` | `'small' \| 'normal' \| 'large' \| 'title'` | `'normal'` | `title`: as high as the capitals and figures of a title beside it, and a little lighter. |
 
 <!-- /options -->
 
@@ -28,5 +28,5 @@ A concept, not approved. An icon that shows how much, how far or when, in a badg
 ```
 
 - `fill` is for what gets full, like a score. `along` is for what runs from left to right, like the pages of a book.
-- In a badge it stands in the middle of the round end, like every icon there.
-- `sound` grows from its middle, so it stays centred. It moves for as long as it is there, so only show it while something plays. It stands still for someone who asked for no movement.
+- `size="title"` is for one among the words of a title, like a clock before its time.
+- `sound` moves for as long as it is there, so only show it while something plays. It stands still for someone who asked for no movement.

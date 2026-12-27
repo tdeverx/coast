@@ -40,8 +40,8 @@ export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[
   { id: 'watched', label: 'Watched', icon: 'check', on: ['film', 'series', 'episode'] },
   { id: 'saved', label: 'Kept for later', icon: 'bookmark', on: ['film', 'series', 'album'] },
 ];
-export const kinds: { id: Kind; label: string }[] = [{ id: 'film', label: 'Films' }, { id: 'series', label: 'Series' }, { id: 'episode', label: 'Episodes' }, { id: 'album', label: 'Albums' }];
-export const signs: Record<Kind, IconName> = { film: 'film', series: 'party', episode: 'play', album: 'headphones' };
+export const kinds: { id: Kind; label: string }[] = [{ id: 'film', label: 'Movies' }, { id: 'series', label: 'Shows' }, { id: 'episode', label: 'Episodes' }, { id: 'album', label: 'Albums' }];
+export const signs: Record<Kind, IconName> = { film: 'film', series: 'tv', episode: 'play', album: 'headphones' };
 
 /** Where they stand until someone moves them. What is off is still there to pick. */
 export const standard: Record<Kind, Corners> = {

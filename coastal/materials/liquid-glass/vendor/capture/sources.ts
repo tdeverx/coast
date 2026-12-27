@@ -10,7 +10,7 @@
  */
 
 import type { BitmapStore } from "./bitmaps";
-import { bitmapOf, canvasReadable, videoReadable } from "./media";
+import { bitmapOf, canvasReadable, frameOnCard, videoReadable } from "./media";
 import type { Resource } from "./types";
 
 interface Binding {
@@ -32,6 +32,8 @@ export class Sources {
     private readonly onFrame: () => void,
     /** The element's capture must be redone (added, removed, resized). */
     private readonly invalidate: (element: Element) => void,
+    /** Coast: whether frames can stay on the card (see `frameOnCard`). */
+    private readonly onCard = false,
   ) {}
 
   /** The live resource of an element, telling the source what size to grab at. */
@@ -77,7 +79,8 @@ export class Sources {
         return;
       const size = binding.size ?? natural;
       binding.busy = true;
-      bitmapOf(element, size.width, size.height).then(
+      const kept = this.onCard ? frameOnCard(element, size.width, size.height) : null;
+      (kept ? Promise.resolve(kept) : bitmapOf(element, size.width, size.height)).then(
         (image) => {
           binding.busy = false;
           if (!image) return;

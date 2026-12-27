@@ -85,9 +85,6 @@ test('what stands in glass changes in one way', () => {
   for (const text of bad.filter((text) => !/^<Surface|by="fade"/.test(text))) expect(inside(text, '')).toBe(0);
   expect(inside("<Swap what={on ? 'close' : 'left'}>{#snippet children(name)}<Icon {name} />{/snippet}</Swap>")).toBe(0);
   expect(inside('{#if note}<Text>{note}</Text>{/if}')).toBe(0);
-  expect(inside('{#if by}<Words text={note} {by} />{:else}<Swap what={note}>{#snippet children(note)}<Text>{note}</Text>{/snippet}</Swap>{/if}')).toBe(0);
-  expect(inside('{#if by}<Words text={note} {by} />{:else}<Text>{note}</Text>{/if}')).toBe(1);
-  expect(inside('{#if by}<Words text={note} {by} />{:else}Off{/if}')).toBe(1);
 });
 test('text and icons let their ink through in one way', () => {
   for (const css of ['a { color: color-mix(in srgb, currentColor var(--opacity-hover), transparent) }', 'a { opacity: var(--opacity-shade) }']) expect(styles(css)).toBe(1);
@@ -99,7 +96,7 @@ test('text and icons let their ink through in one way', () => {
 });
 test('every level of ink is a token', () => {
   const css = readFileSync(join(import.meta.dir, '../tokens/ink.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => found !== '100%')).toEqual([]);
+  expect([...css.matchAll(/[\d.]+(%|px|m?s)/g)].map(([found]) => found).filter((found) => !/^(0|100)%$/.test(found))).toEqual([]);
 });
 test('no piece picks the space at its own ends', () => {
   const piece = (css: string, name = 'elements/x.svelte') => checkFile(name, `<style>a { ${css} }</style>`, 'kit', new Set(['space-gap', 'space-tight'])).length;
@@ -219,7 +216,7 @@ test('a piece gives itself no name that is never read, and no other value to a t
   expect(idle(css('--ink: var(--danger); color: var(--ink)'), ['ink'])).toHaveLength(0);
 });
 test('a page comes in through a door', () => {
-  expect(file("<script>import { a } from '../../coastal';import { b } from '../../coastal/tools';</script>", 'page')).toBe(0);
+  expect(file("<script>import { a } from '../../coastal';import { b } from '../../coastal/tools';import { c } from '../../coastal/apart';</script>", 'page')).toBe(0);
   expect(file("<script>import a from '../../coastal/layout/Bar.svelte';</script>", 'page')).toBe(1);
   expect(file('const note = { stays: 4 };', 'page', 'x.ts')).toBe(1);
 });

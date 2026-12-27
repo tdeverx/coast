@@ -12,13 +12,15 @@
   import Dock from './Dock.svelte';
   import { resized } from '../materials/resized';
 
-  let { notes, above = false, aside = false, onleave, saying = $bindable(), stands = $bindable(0) }: {
+  let { notes, above = false, aside = false, waits = false, onleave, saying = $bindable(), stands = $bindable(0) }: {
     /** Everything there is to say, the newest first. */
     notes: NoteContent[];
     /** Leaves the strip along the bottom free, for the player. Or this much of it, in px, like what the controls of a `FullPlayer` take. */
     above?: boolean | number;
     /** Leaves the right side free while it is open. Where that leaves no room at all, it waits. */
     aside?: boolean;
+    /** Something else stands in its place for a moment, like the time over the line of a player (`shows` of its `Hands`). It says nothing until that is gone. */
+    waits?: boolean;
     /** This one has been said, or was sent away. Take it out of `notes`. */
     onleave: (note: NoteContent) => void;
     /** The one on screen right now, to pass on to the `Edge` it stands on. */
@@ -28,7 +30,7 @@
   } = $props();
   const { slide, pull } = useMotion();
   let room = $state<number>();
-  const said = useSaying(() => notes, () => room !== 0, (note) => onleave(note));
+  const said = useSaying(() => notes, () => room !== 0 && !waits, (note) => onleave(note));
   /** Only the one that is there counts, not the one that is leaving. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!here()) return;

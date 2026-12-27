@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { hintsNext, nextPath } from '../src/lib/interface';
+import { arrivalPath, hintsArrival, hintsNext, INVITE_DOOR, landing, nextPath } from '../src/lib/interface';
 import { featureGranted, featurePreferenceEnabled, hasWithdrawnFeatures, featureValues } from '../src/lib/features';
 
 test('pages keep their address and move under the new shell', () => {
@@ -18,6 +18,14 @@ test('signing in, setup, invitations, shared links, the API and the way back sta
   // Only whole segments count.
   expect(nextPath('/sharelock')).toBe('/next/sharelock');
   expect(nextPath('/nextdoor')).toBe('/next/nextdoor');
+});
+
+test('the ways in have a page in both interfaces, and a cookie of their own', () => {
+  for (const path of ['/login', '/register', '/setup', '/invite', '/onboarding']) expect(arrivalPath(path)).toBe('/next' + path);
+  for (const path of ['/logout', '/home-profiles', '/login/more', '/for-you', '/', INVITE_DOOR]) expect(arrivalPath(path)).toBeUndefined();
+  expect(hintsArrival('coast_ui=next')).toBe(false);
+  expect(hintsArrival('coast_ui=next; coast_door=next')).toBe(true);
+  expect(hintsNext('coast_door=next')).toBe(false);
 });
 
 test('only the exact cookie value is a hint', () => {
@@ -40,4 +48,18 @@ test('the new interface is off until it is granted and then chosen', () => {
   // Switching back stops nothing that is running on the server.
   const on = featureValues(config, { newInterface: true }, { newInterface: true });
   expect(hasWithdrawnFeatures(on, { ...on, newInterface: false })).toBe(false);
+});
+
+test('the way back lands on the page someone came from, and nowhere outside Coast', () => {
+  expect(landing('/games/42?tab=history')).toBe('/games/42?tab=history');
+  expect(landing('/media/album/7')).toBe('/media/album/7');
+  expect(landing(null)).toBe('/');
+  expect(landing('')).toBe('/');
+  // Another site, however it is written, is never a landing.
+  for (const to of ['//elsewhere.example', '/\\elsewhere.example', 'https://elsewhere.example', 'javascript:alert(1)', '/a b', '/a\\b'])
+    expect(landing(to)).toBe('/');
+  // The way back itself and the pages everyone shares would only turn in a circle.
+  expect(landing('/classic')).toBe('/');
+  expect(landing('/next/for-you')).toBe('/');
+  expect(landing('/api/v1/interface')).toBe('/');
 });

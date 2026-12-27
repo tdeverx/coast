@@ -3,16 +3,20 @@
   Nesting works itself out: inside a surface, the corner is the outer one minus the gap, and so is the height.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import type { Snippet } from 'svelte';
   import Fade from '../materials/Fade.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Swap from '../materials/Swap.svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
-  import { drawn } from '../materials/materials';
+  import { blurs, drawn } from '../materials/materials';
+  import { light } from '../materials/light.svelte';
+  import { useTheme } from '../materials/theme';
   import { deepOf, inkOf, tintOf, useAnswer } from '../materials/answer.svelte';
   import { provideRoom } from '../materials/room';
 
-  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, leads = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, connected, from, onjoin, much = 1, frosts = 0, gives = 0, lit = false, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
+  let { material = 'fill', edge = 'bottom', shape = 'corner', size = 'control', nest = false, fit = false, holds = false, label, hint, pressed, passed = false, expanded, disabled = false, busy = false, danger = false, tinted, answers = false, pointed = false, interactive, anchored = false, connected, from, onjoin, much = 1, frosts = 0, gives = 0, lit = false, href, submit = false, form, tells = {}, element = $bindable(), art, whole, onclick, children }: {
     /** Liquid glass, the same glass without frost, progressive blur, a plain tint, a line in a list that is only tinted while it answers, or nothing. A button is glass or nothing: without glass only what it says answers. */
     material?: 'glass' | 'clear' | 'blur' | 'fill' | 'line' | 'none';
     /** Where the blur is strongest. Only for blur. */
@@ -25,8 +29,6 @@
     nest?: boolean | 'tight';
     /** As wide as what is inside. Without it, as wide as there is room. */
     fit?: boolean;
-    /** An icon stands first in it, with words after it. In a small round one it goes in the middle of the round end. */
-    leads?: boolean;
     /** For a screen reader, when there is no text inside. */
     label?: string;
     /** A few words more, shown when a pointer rests on it. */
@@ -51,6 +53,8 @@
     pointed?: boolean;
     /** Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. */
     interactive?: boolean;
+    /** Other glass never moves it: what splits off it or flows into it bounces as ever, and it stays where it is, also when it grows or shrinks. It still answers a hand. The one approved exception to how glass bounces, for the bar of a `FullPlayer`. Only for glass. */
+    anchored?: boolean;
     /** On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. */
     connected?: boolean | number;
     /** The glass in its `Group` it is one with while `connected`, when that is not the nearest. */
@@ -86,9 +90,12 @@
     children?: Snippet;
   } = $props();
   let under = $state<HTMLElement>();
+  const here = useTheme();
   const does = $derived(!!onclick || !!href || submit), button = $derived(does && !holds);
   // Without glass a button never has a background, whatever it was given.
   const made = $derived(does && material === 'fill' ? 'none' : material);
+  // Someone may want a plain blur in its place, or none at all and only the dark. Neither is for the glass to draw.
+  const plain = $derived(made === 'blur' && (blurs.none || !blurs.progressive));
   const on = $derived(!!(pressed ?? tells.checked ?? tells.open));
   const answer = useAnswer(() => (does || answers) && !disabled && !busy, () => on && !tells.ticked);
   // A line that only hands a press on is pointed at or not. What is in it answers for itself.
@@ -99,7 +106,9 @@
   const ink = $derived(does || answers || disabled || busy ? inkOf(Math.max(steps, Number(on)), disabled || busy || (passed && !steps && !on), !!tone) : undefined);
   // Clear glass has no answer of its own: a tint would take its clearness away, unless a tint is what it is there for.
   // A colour stands on a little shade, so that red still reads on something red and what is behind it still comes through.
-  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep, element, tone && `var(--${tone})`, tone && 'color-mix(in srgb, var(--fill-shade), transparent)') : undefined);
+  // Over something as light as paper all glass has that shade.
+  const shade = $derived(light.on && material === 'glass' && element ? getComputedStyle(element).getPropertyValue('--fill-shade').trim() : undefined);
+  const tint = $derived(material === 'glass' || (material === 'clear' && tinted) ? tintOf(deep, element, tone && `var(--${tone})`, tone || shade ? 'color-mix(in srgb, var(--fill-shade), transparent)' : undefined) ?? shade : undefined);
   $effect(() => { const pressed = holds ? under : element; return pressed && (does || answers) ? answer.watch(pressed) : undefined; });
   const link = $derived(href && !disabled && !busy ? href : undefined);
   const as = $derived(!button ? 'div' as const : href ? 'a' as const : 'button' as const);
@@ -108,18 +117,20 @@
   const nested = $derived(nest === true ? '' : nest || undefined);
   const type = $derived(as === 'button' ? (submit ? 'submit' as const : 'button' as const) : undefined);
   const off = $derived(busy || (href && disabled) || undefined);
+  // Under a whole picture there is nothing left of what the glass is made of, so the words have the ink every picture has.
+  const looks = $derived.by(() => { const it = drawn(made as Parameters<typeof drawn>[0], edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit, of: here() }); return art && whole && it.ink ? { ...it, ink: 'light' as const } : it; });
   // Spelled out twice on purpose: spreading an object into Material resets the element it holds, and the glass goes with it.
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
-{#if made !== 'fill' && made !== 'line' && made !== 'none'}
-  <Material {as} bind:element class="coastal-surface" data-body data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={drawn(made, edge, undefined, tint, made === 'blur' ? 1 : much, { frosts, gives, lit })}>{@render inside()}</Material>
+{#if made !== 'fill' && made !== 'line' && made !== 'none' && !plain}
+  <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined} press={interactive ?? does} {connected} {from} {onjoin} data-answer={steps || undefined} options={looks}>{@render inside()}</Material>
 {:else}
-  <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}
-    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{@render inside()}</svelte:element>
+  <svelte:element this={as} bind:this={element} data-answer={steps || undefined} class="coastal-surface" data-body data-corner data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined}
+    data-holds={holds ? '' : undefined} data-press={button ? '' : undefined} data-danger={danger ? '' : undefined} data-tinted={tinted ? tone ?? '' : undefined} title={hint} href={link} {type} {form} role={tells.role} aria-checked={tells.checked} aria-haspopup={tells.opens} aria-expanded={holds ? undefined : expanded ?? tells.open} aria-controls={tells.controls} aria-describedby={tells.about} aria-label={holds ? undefined : label} aria-pressed={!button || tells.named || tells.opens ? undefined : pressed} aria-busy={busy || undefined} aria-disabled={off} disabled={(as === 'button' && disabled) || undefined} onclick={button ? press : undefined}>{#if plain}{#if blurs.none}<Shade edge={edge ?? 'bottom'} />{:else}<Soft edge={edge ?? 'bottom'} />{/if}{/if}{@render inside()}</svelte:element>
 {/if}
 
 <style>
@@ -134,7 +145,6 @@
     /* How far in from its side text and icons stand. See tokens/ends.css. */
     --gone: 0px;
     --ink-in: calc(var(--space-gap) - var(--gone));
-    --ink-first: var(--ink-in);
     position: relative;
     display: block;
     pointer-events: auto;
@@ -160,8 +170,6 @@
   :global(.coastal-surface[data-shape='round']) { --ink-in: calc(var(--space-gap) - var(--gone) + max(0px, (var(--height) - var(--size-control)) / 2)); }
   /* Lower than a control, so its ends are nearer too. */
   :global(.coastal-surface[data-size='small']) { --ink-in: var(--space-nest); }
-  /* An icon stands in the middle of the round end, as far from the curve as from above and below. */
-  :global(.coastal-surface[data-size='small'][data-leads]) { --ink-first: calc((var(--height) - var(--size-icon-small)) / 2); }
   /* As long as what it says, so it can be as short as it is high. Then it is a circle too, unless it is nested and follows what it stands in. */
   :global(.coastal-surface[data-fit]) { --corner: var(--outer-corner, max(var(--radius), calc(var(--height) / 2))); }
   :global(.coastal-surface[data-size='panel']) { --height: 0px; --side: var(--size-panel); }
@@ -169,6 +177,8 @@
   :global(.coastal-surface[data-shape='pill']) { --corner: min(var(--outer-corner, var(--radius-round)), calc(var(--height-row) / 2)); --ink-in: calc(var(--space-gap) + (var(--height-row) - var(--size-control)) / 2); }
   /* As high as it is wide, whatever stands in it and however little room there is. */
   :global(.coastal-surface[data-shape='circle']) { flex: none; width: var(--side); height: var(--side); max-width: none; }
+  /* What stands in for a blur has its corners. */
+  :global(.coastal-surface[data-material='blur'] > :is(.shade, .soft)) { border-radius: inherit; corner-shape: inherit; }
   :global(.coastal-surface[data-material='fill']) { background: var(--fill-quiet); }
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
@@ -190,7 +200,7 @@
     /* Never narrower than it is high, however little it says. There a round end is a half circle, so it is a circle. */
     min-width: var(--height);
     min-height: var(--height);
-    padding-inline: var(--ink-first) var(--ink-in);
+    padding-inline: var(--ink-in);
     --outer-gap: 0px;
     --outer-ink: 0px;
     border-radius: inherit;
@@ -234,7 +244,11 @@
   :global(.coastal-surface[data-nest][data-shape='circle']) > .inside { --outer-ink: 0px; }
   :global(.coastal-surface[data-nest][data-size='panel']) > .inside { --outer-height: var(--size-control); }
   /* Glass is tinted in the glass itself. A fill and a line are tinted here, by the same steps. */
-  :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass'][data-lg-fallback]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface:is([data-material='fill'], [data-material='line'], [data-material='glass']:is([data-lg-fallback], [data-plain]), [data-plain][data-tinted]):is([data-answer], [data-tinted])) > .inside { background: color-mix(in srgb, var(--ink) calc((var(--deep) + var(--steps)) * var(--opacity-hover)), transparent); }
+  /* No colour can be read on a body as light as paper. There the colour is the button, and what it says has the dark ink all else there has. */
+  :global(.coastal-surface[data-plain][data-inked='dark'][data-tinted]:not([data-tinted='']):not(:disabled):not([aria-disabled='true']):not([aria-busy='true']) > .inside) { background: color-mix(in srgb, var(--ink) calc(var(--opacity-rest) + var(--steps) * var(--opacity-hover)), transparent); }
+  :global(.coastal-surface[data-plain][data-inked='dark'][data-tinted]:not([data-tinted='']) > .inside), :global(.coastal-surface[data-plain][data-inked='dark'][data-tinted]:not([data-tinted='']) > .inside [data-tone]) { color: var(--canvas); }
+  :global(.coastal-surface[data-plain][data-inked='dark'][data-tinted]:not([data-tinted='']) > .inside > *) { --ink: var(--canvas); }
   /* by hand: as many steps as being held down, see tokens/ink.css */
   :global(.coastal-surface[data-tinted]) { --deep: 3; }
   /* by hand: one step less, as its colour adds to it */
