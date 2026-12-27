@@ -188,7 +188,8 @@ export class Playback {
   readonly upNext = $derived.by((): Featured | undefined => {
     const now = this.#now ?? this.#last, next = this.next;
     if (this.#going && this.#going.from === now?.id && this.whole) return this.#going.to;
-    if (!this.#offers || !next || !now || !(this.engine.outro || (this.#over && (!this.#goes || this.engine.credits.reason === 'terminal')))) return;
+    // In a party it stays a note: the others are still at the credits, and the chat is over the film.
+    if (this.engine.partyRoom || this.engine.sharedMode || !this.#offers || !next || !now || !(this.engine.outro || (this.#over && (!this.#goes || this.engine.credits.reason === 'terminal')))) return;
     return upNextOf(next, this.#goes && !this.#over ? this.#until - now.at : undefined);
   });
 
