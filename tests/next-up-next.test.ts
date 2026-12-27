@@ -11,7 +11,7 @@ test('an episode is named by itself, over its series, with where it is in it', (
 test('a film keeps what the hero says of it anywhere', () => {
   const film = upNextOf(view({ kind: 'movie', title: 'Night Ferry', showTitle: undefined }));
   expect(film.path).toBeUndefined();
-  expect(film.facts).toEqual(['Film', '2026', '47 min']);
+  expect(film.facts).toEqual(['Movie', '2026', '47 min']);
 });
 test('it only says when it starts if it starts by itself', () => {
   expect([undefined, 11.2, 1, 0.4, -1].map((left) => upNextOf(view({}), left).note)).toEqual([undefined, 'Starts in 12 seconds', 'Starts in 1 second', 'Starts now', 'Starts now']);

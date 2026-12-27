@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, base: { label: 'Subtitles', icon: 'subtitles', value: 'en' }, more: [{ title: 'value', all: { 'Nothing yet': { value: '' }, Several: { value: ['en', 'nl'] }, 'With a line': { line: 'For this film' }, 'In groups': { groups: true }, 'Not the default': { value: 'nl', back: true } } }] };
+  export const about: About = { wide: true, base: { label: 'Subtitles', icon: 'subtitles', value: 'en' }, more: [{ title: 'value', all: { 'Nothing yet': { value: '' }, Several: { value: ['en', 'nl'] }, 'With a line': { line: 'For this movie' }, 'In groups': { groups: true }, 'Not the default': { value: 'nl', back: true } } }] };
 </script>
 <script lang="ts">
   import { Cells, Picker } from '../../index';

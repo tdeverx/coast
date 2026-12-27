@@ -23,7 +23,7 @@ export const groups: { title: string; message?: string; from: Credit[] }[] = [
     { name: 'three.js', icon: 'orbit', href: 'https://threejs.org' },
   ] },
   { title: 'Works with', message: 'This product uses the TMDB API but is not endorsed or certified by TMDB. The others have no part in Coast either. Their names, marks and pictures belong to them.', from: [
-    { name: 'TMDB', icon: 'film', line: 'Films and series', href: 'https://www.themoviedb.org' },
+    { name: 'TMDB', icon: 'film', line: 'Movies and shows', href: 'https://www.themoviedb.org' },
     { name: 'Jellyfin', icon: 'server', line: 'Your library', href: 'https://jellyfin.org' },
     { name: 'Seerr', icon: 'ticket', line: 'Requests', href: 'https://github.com/seerr-team/seerr' },
     { name: 'Trakt', icon: 'history', line: 'History, ratings and lists', href: 'https://trakt.tv' },

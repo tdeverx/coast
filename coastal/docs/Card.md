@@ -20,7 +20,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
-| `kind` | `string` |  | What it is, like Film. A search finds all sorts, so there it says so. |
+| `kind` | `string` |  | What it is, like Movie. A search finds all sorts, so there it says so. |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` |  | Another one beside it is pointed at. Cards in a `Section` know that by themselves. |
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
