@@ -1,4 +1,4 @@
-<!-- Titles as the cards they are everywhere, with a line under each when there is something to say. A large one says its name itself, so its picture is the one without lettering. -->
+<!-- Titles as the cards they are everywhere, with a line under each when there is something to say. A large one says its name itself, so its picture is the one without lettering, where there is one. -->
 <script lang="ts">
   import type { Corners } from '../../coastal';
   import type { Title } from '../search/brain/library';

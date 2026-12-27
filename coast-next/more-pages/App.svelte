@@ -40,7 +40,7 @@
   const keep = (id: string) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; };
   const does: Does = {
     saved: (id) => search.later.includes(id), keep, open, play: (one, start) => begin(playback, one, undefined, start), go,
-    person: () => go(1), house: (id) => { which = id; if (idea.of !== 'house') go(4); else scrollTo(0, 0); },
+    person: () => go(1), house: (id) => { which = id; if (idea.of !== 'house') go(16); else scrollTo(0, 0); },
   };
   const meet = (name: string) => { const one = castOf.find((person) => person.name === name); asked = { name, art: one?.art, line: one?.as }; hub.beside = { id: name, title: 'Cast and crew', content: about, gone: () => { asked = undefined; } }; };
   $effect(() => { const hear = () => go(numberIn()); addEventListener('hashchange', hear); return () => removeEventListener('hashchange', hear); });
@@ -56,6 +56,7 @@
       {@const covered = search.open || playback.there || !here}
       {#if found}<TitlePage title={found} page={page!} alike={alike(found)} saved={does.saved} owner {covered} onplace={() => {}} onsave={keep} onplay={(...what) => begin(playback, ...what)} onopen={open} onperson={meet} />
       {:else if number === 1 || number === 3}<Person as={number === 1 ? 'known' : 'roles'} {does} {covered} />
+      {:else if number === 16}<House as="one" it={house} {does} {covered} />
       {:else if number < 7}<House as={number === 4 ? 'wall' : number === 5 ? 'time' : 'all'} it={house} {does} {covered} />
       {:else if number < 11}<Discover as={number === 7 ? 'front' : number === 8 ? 'doors' : number === 9 ? 'one' : 'sentence'} {does} {covered} />
       {:else if number < 14}<Profile as={number === 11 ? 'cover' : number === 12 ? 'shelf' : 'two'} yours={who === 'yours'} {does} {covered} onfriend={() => { whose = 'mira'; scrollTo(0, 0); }} />

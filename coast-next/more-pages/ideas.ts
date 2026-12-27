@@ -13,4 +13,6 @@ export const ideas: Idea[] = [
   { number: 7, page: 'Discover', name: 'Front page' }, { number: 8, page: 'Discover', name: 'Ways in' }, { number: 9, page: 'Discover', name: 'One at a time' }, { number: 10, page: 'Discover', name: 'A sentence' },
   { number: 11, page: 'Profile', name: 'Cover', of: 'who' }, { number: 12, page: 'Profile', name: 'Shelf', of: 'who' }, { number: 13, page: 'Profile', name: 'The two of you', of: 'who' },
   { number: 14, page: 'From a title', name: 'Full cast' }, { number: 15, page: 'From a title', name: 'More like this' },
+  // 4, 5 and 6 on one page (Taylor, 27 December: "combine 4, 5, 6").
+  { number: 16, page: 'Network and studio', name: '4, 5 and 6 together', of: 'house' },
 ];
