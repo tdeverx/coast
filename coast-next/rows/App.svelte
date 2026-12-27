@@ -20,7 +20,7 @@
   onMount(() => { const timer = setTimeout(linked, 300); return () => clearTimeout(timer); }); // by hand: once every row has its height
 
   // As long as it takes: what does not fit steps back.
-  let room = $state(120), slice = $state(places[3]!.id), hue = $state(colours[3]!.id);
+  let room = $state(120), slice = $state(places[3]!.id), seen = $state(places.slice(0, 3).map(({ id }) => id)), hue = $state(colours[3]!.id);
   // Someone's row.
   let whose = $state(people[4]!.id);
   const who = $derived(people.find(({ id }) => id === whose)!);
@@ -118,8 +118,6 @@
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
   <Section title="Tidewater" mark={markOf(51)} says={tideSays} end={orderEnd} steps>{#each tale as one (one.id)}<Way by={order === 'set' ? one.by : 0}>{@render card(one.title, { corners: bare, caption: true, line: order === 'set' ? `Set in ${one.set}` : String(one.out) })}</Way>{/each}</Section>
 
-  <Section title="Worlds" mark="52b" steps>{#each worlds as one (one.name)}<World as="circle" {...one} onclick={none} />{/each}</Section>
-  <Section title="Worlds" mark="52c" steps>{#each worlds as one (one.name)}<World as="wheels" {...one} onclick={none} />{/each}</Section>
 
   <Section title={forked} mark={markOf(53)} size="large" high={2} steps>{#each forks as { id, title, line, ...one } (id)}<Way {...one}>{@render card(title, { corners: bare, caption: true, line }, !one.spans)}</Way>{/each}</Section>
 
@@ -185,7 +183,7 @@
   {#snippet likeSays()}{@render words('More like')}{@render named(ferry)}{/snippet}
   <!-- 7 is approved. It stays until it has been seen with episodes, which is what it is for. -->
   {#snippet nextSays()}{@render words('Next in')}{@render named(chart.find(({ id }) => id === 'saltglass')!)}{/snippet}
-  <Section title="Next in Saltglass" mark={markOf(7)} says={nextSays} steps>{#each places as { id, name, art }, i (id)}<Strip {name} line={`Episode ${i + 1}, ${lasts(42 + ((i * 5) % 13))}`} short={String(i + 1)} {art} open={slice === id}>{#snippet children(picture)}<Card shape="wide" {name} {picture} onpoint={(is) => { if (is) slice = id; }} onclick={() => { if (slice === id) does.open('saltglass'); else slice = id; }} />{/snippet}</Strip>{/each}</Section>
+  <Section title="Next in Saltglass" mark={markOf(7)} says={nextSays} steps>{#each places as { id, name, art }, i (id)}<Strip {name} line={`Episode ${i + 1}, ${lasts(42 + ((i * 5) % 13))}`} short={String(i + 1)} {art} open={slice === id} sealed={i !== 3 && !seen.includes(id)}>{#snippet children(picture)}{@const done = seen.includes(id)}<Card shape="wide" {name} {picture} slim={slice !== id} badges={[{ id: 'seen', icon: done ? 'checkCircle' : 'check', on: done, bare: true, large: true, asks: !done, label: done ? 'Watched' : 'Mark as watched', onclick: () => { seen = done ? seen.filter((one) => one !== id) : [...seen, id]; } }]} corners={{ 'top-left': ['seen'] }} onpoint={(is) => { if (is && (done || i === 3)) slice = id; }} onclick={() => { if (slice === id) does.open('saltglass'); else slice = id; }} />{/snippet}</Strip>{/each}</Section>
 
 
   {#snippet awayEnd()}<Button label="Miss three days" onclick={away} />{/snippet}

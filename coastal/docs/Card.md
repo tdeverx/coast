@@ -22,6 +22,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `hushed` | `boolean` |  | Everything on the picture steps aside, so there is only the picture or its trailer. Taken away again, it comes back into focus. Leave it out for one that never does. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
+| `slim` | `boolean` | `false` | It is as narrow as one button now, like a closed `Strip`: nothing comes up in its middle or beside its badge. A right click and a long press still open its menu. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |

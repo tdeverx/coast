@@ -4,13 +4,14 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import Blurred from '../materials/Blurred.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { gone } from './gone';
   import Heads from './Heads.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
   import Text from './Text.svelte';
-  let { name, line, short, art, as = 'slice', part = 1, done, open = false, count, faces = [], children }: {
+  let { name, line, short, art, as = 'slice', part = 1, done, open = false, sealed = false, count, faces = [], children }: {
     /** Stands under it, as under a wide card, where it is wide enough for words. A `bar` opens to a poster, which says its own. */
     name: string;
     line?: string;
@@ -26,6 +27,8 @@
     done?: number;
     /** For a `slice`: this is the one that is open. */
     open?: boolean;
+    /** For a `slice`: its picture would give something away, like an episode someone has not seen. It is out of focus until it is open. */
+    sealed?: boolean;
     /** For a `bar`: what its height stands for, on top of it. */
     count?: string;
     /** For a `bar`: who they are, in place of the count. */
@@ -33,11 +36,11 @@
     /** The `Card`, wide and without a caption. It takes this as its `picture`. */
     children: Snippet<[picture: Snippet]>;
   } = $props();
-  const { share, follow, focus } = useMotion(), here = useNearby(undefined, true);
+  const { share, follow, focus, fade } = useMotion(), here = useNearby(undefined, true);
   const wide = $derived(as === 'length' || (as === 'slice' ? open : here.near));
 </script>
 
-{#snippet picture()}<span class="picture" data-corner>{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{#if done !== undefined}<span class="ahead" {@attach follow('--done', () => done, 'push', '')}></span>{/if}</span>{/snippet}
+{#snippet picture()}<span class="picture" data-corner>{#if art}{#if as === 'slice'}{#if sealed}<span class="seal"><Blurred {art} hides /></span>{/if}<img class="sharp" src={art} alt="" draggable="false" onerror={gone} {@attach fade(() => !sealed || open, 'push')} />{:else}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/if}{#if done !== undefined}<span class="ahead" {@attach follow('--done', () => done, 'push', '')}></span>{/if}</span>{/snippet}
 
 <div class="strip" data-as={as} {@attach here.watch} {@attach share('--open', () => wide, 'push')} {@attach follow('--part', () => part, 'push', '')}>
   {#if as === 'bar'}<span class="top">{#if faces.length}<Heads {faces} small />{:else if count}<Text counts>{count}</Text>{/if}</span>{/if}
@@ -51,9 +54,12 @@
   [data-as='length'] { --across: min(calc(var(--long) * var(--part)), var(--room)); --whole: 100%; }
   [data-as='bar'] { --high: calc(var(--tall) * var(--part)); --long: max(var(--width-least), var(--high) * 2 / 3); --across: calc(var(--width-least) + var(--open) * (var(--long) - var(--width-least))); } /* by hand: a poster, as in tokens.css */
   .card { --outer-card: var(--high); }
-  .picture { --corner: var(--radius); --side: min(var(--high), var(--across)); position: relative; display: block; width: var(--across); height: var(--high); overflow: hidden; background: var(--fill-quiet); }
+  /* Closed it is as wide as a button with the nested gap round it, so its ends are round and run along with that button. Open it has the corner of every card. */
+  [data-as='slice'] > .card { --outer-corner: calc(var(--height-row) / 2 + var(--open) * (var(--radius) - var(--height-row) / 2)); }
+  .picture { --corner: var(--outer-corner, var(--radius)); --side: min(var(--high), var(--across)); position: relative; display: block; width: var(--across); height: var(--high); overflow: hidden; background: var(--fill-quiet); }
   /* It never grows or shrinks along, the strip only shows more of it. */
-  img { position: absolute; top: 0; left: calc(100% / 2); translate: calc(-100% / 2); display: block; width: var(--whole); height: 100%; object-fit: cover; }
+  img, .seal { position: absolute; top: 0; left: calc(100% / 2); translate: calc(-100% / 2); display: block; width: var(--whole); height: 100%; object-fit: cover; }
+  .sharp { opacity: 0; visibility: hidden; }
   .ahead { --done: 0; position: absolute; inset: 0 0 0 calc(100% * var(--done)); background: linear-gradient(var(--ink), var(--ink)) left / var(--size-line) 100% no-repeat, var(--fill-shade); }
   /* As wide as the picture, however long the name is. Its room is there while it is closed, so nothing under the row moves. */
   .under { display: grid; width: 0; min-width: 100%; }

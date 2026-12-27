@@ -23,6 +23,10 @@ export type CardBadge = {
   tone?: 'success' | 'warning' | 'info' | 'danger';
   /** Who it is about, in place of the icon and the words. The first two are shown, the rest are counted. */
   faces?: Face[];
+  /** As large as anything else to press, for the one that is a button before it is a badge, like whether you have seen this episode. */
+  large?: boolean;
+  /** Only there while the card is pointed at: what could be done, and says nothing about it now. */
+  asks?: boolean;
   /** Light keeps passing through it, for the few that stand out. */
   lit?: boolean;
   /** The colour of that light, like one out of the picture. */

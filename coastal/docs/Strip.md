@@ -14,6 +14,7 @@ A strip of a picture round the one `Card`, for a row where the size of each says
 | `part` | `number` | `1` | How long or how high, where 1 is as wide as a wide card or as high as any card. |
 | `done` | `number` |  | How far someone is in it, from 0 to 1. What is still to come is dark. |
 | `open` | `boolean` | `false` | For a `slice`: this is the one that is open. |
+| `sealed` | `boolean` | `false` | For a `slice`: its picture would give something away, like an episode someone has not seen. It is out of focus until it is open. |
 | `count` | `string` |  | For a `bar`: what its height stands for, on top of it. |
 | `faces` | `Face[]` | `[]` | For a `bar`: who they are, in place of the count. |
 | `children` | `Snippet<[picture: Snippet]>` | required | The `Card`, wide and without a caption. It takes this as its `picture`. |
@@ -33,8 +34,10 @@ A `slice` is approved (idea 7, for episodes above all), `length` and `bar` are c
 ```
 
 - Its name stands under it, as under any wide picture. What is too narrow for words opens when it is pointed at, and says its name then. A `bar` opens to a poster, which says its own.
-- For episodes `short` is the number, so every slice says which one it is. The one to watch next is open at first.
-- Of a row of slices one is always `open`. A finger opens one with a tap, so go to the title only when it is open already.
-- What is closed or low has no room for badges, so leave them out there.
+- For episodes `short` is the number, so every slice says which one it is. The one someone is in the middle of is open at first.
+- One nobody has seen yet is `sealed`: only its colours show, also in the glass over it, and it opens by a press alone, never because it is pointed at.
+- Closed it is as wide as a button with the nested gap round it, and its ends are round. So a badge that is `large` fits in its end, and the card is `slim` until it is open.
+- At most one of a row of slices is `open`. A press opens a closed one, so go to the title only when it is open already.
+- What is closed has room for one `large` badge, what is low for none.
 - Bars start at nothing: `part` is the count over the highest count, or the picture lies. Their `Section` is `foot`.
 - `done` is for one title in a row of many. For one thing with parts, like a series, use a [Tracker](Tracker.md).
