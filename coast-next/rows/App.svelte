@@ -20,7 +20,7 @@
   onMount(() => { const timer = setTimeout(linked, 300); return () => clearTimeout(timer); }); // by hand: once every row has its height
 
   // As long as it takes: what does not fit steps back.
-  let room = $state(120), slice = $state(chart[0]!.id), hue = $state(colours[3]!.id);
+  let room = $state(120), slice = $state(places[3]!.id), hue = $state(colours[3]!.id);
   // Someone's row.
   let whose = $state(people[4]!.id);
   const who = $derived(people.find(({ id }) => id === whose)!);
@@ -48,7 +48,8 @@
   const ferry = chart[0]!;
 
   // A page a day: what is torn off joins the row.
-  let day = $state(2);
+  let day = $state(2), today = $state(2);
+  const away = () => { if (today + 3 >= pages.length) day = today = 1; today = Math.max(today, day) + 3; };
   // This or that: the one you press stays, and another one takes the place of the other.
   let pair = $state([0, 1]), asked = $state(2);
   const choose = (side: number) => {
@@ -183,10 +184,13 @@
   <!-- A title named in the title of a row is cut out of its own artwork, and opens it. -->
   {#snippet named(one: { id: string; name: string; wide?: string | null })}<Cutout text={one.name} art={one.wide ?? undefined} onclick={() => does.open(one.id)} />{/snippet}
   {#snippet likeSays()}{@render words('More like')}{@render named(ferry)}{/snippet}
-  <Section title="Quiet and strange" mark={markOf(7)} steps>{#each chart as one (one.id)}<Strip name={one.name} line={lasts(one.minutes)} art={one.wide!} open={slice === one.id}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: slice === one.id ? {} : bare, onpoint: (is) => { if (is) slice = one.id; }, onclick: () => { if (slice === one.id) does.open(one.id); else slice = one.id; } })}{/snippet}</Strip>{/each}</Section>
+  <!-- 7 is approved. It stays until it has been seen with episodes, which is what it is for. -->
+  {#snippet nextSays()}{@render words('Next in')}{@render named(chart.find(({ id }) => id === 'saltglass')!)}{/snippet}
+  <Section title="Next in Saltglass" mark={markOf(7)} says={nextSays} steps>{#each places as { id, name, art }, i (id)}<Strip {name} line={`Episode ${i + 1}, ${lasts(42 + ((i * 5) % 13))}`} short={String(i + 1)} {art} open={slice === id}>{#snippet children(picture)}<Card shape="wide" {name} {picture} onpoint={(is) => { if (is) slice = id; }} onclick={() => { if (slice === id) does.open('saltglass'); else slice = id; }} />{/snippet}</Strip>{/each}</Section>
 
 
-  <Section title="One for every day" mark={markOf(30)} steps><Pad {pages} bind:at={day} onclick={({ id }) => does.open(id)} />{#each pages.slice(0, day).toReversed() as one (one.id)}{@render card(titleOf(one.id), { badges: [{ id: 'day', label: `${one.when} ${one.day}` }], corners: { 'top-left': ['day'] } })}{/each}</Section>
+  {#snippet awayEnd()}<Button label="Miss three days" onclick={away} />{/snippet}
+  <Section title="One for every day" mark={markOf(30)} end={awayEnd} steps><Pad {pages} bind:at={day} {today} onclick={({ id }) => does.open(id)} />{#each pages.slice(0, day).toReversed() as one (one.id)}{@render card(titleOf(one.id), { badges: [{ id: 'day', label: `${one.when} ${one.day}` }], corners: { 'top-left': ['day'] } })}{/each}</Section>
 
   {@render across()}
 

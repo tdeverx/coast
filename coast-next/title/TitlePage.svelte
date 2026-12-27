@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, screen, type Featured } from '../../coastal';
+  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Strip, Swap, Text, screen, type Corners, type Featured } from '../../coastal';
   import { long } from '../card/badges';
   import Titled from '../card/Title.svelte';
   import Poster from './Poster.svelte';
@@ -38,6 +38,9 @@
   let season = $state(untrack(() => next?.season.id ?? seasons.at(-1)?.id ?? ''));
   /** What was chosen further down: an episode or a clip. Without one the top is about the title itself. */
   let chosen: string | undefined = $state(), whole = $state<Page>();
+  /** The episode that is wide: where you go on, else the first of its season, until you point at another. */
+  let open = $derived((next?.season.id === season ? next.episode : seasons.find(({ id }) => id === season)?.episodes[0])?.id);
+  const only: Corners = { 'top-left': ['watched'], 'top-right': [], 'bottom-left': [], 'bottom-right': [] };
   const episode = $derived(seasons.flatMap((one) => one.episodes.map((episode, at) => ({ season: one, at, episode }))).find(({ episode }) => episode.id === chosen));
   const clip = $derived(page.clips?.find(({ id }) => id === chosen));
   const choose = (id: string) => { chosen = chosen === id ? undefined : id; whole?.top(); };
@@ -95,7 +98,9 @@
     <Section title="Episodes" shown={season} at={next?.season.id === season ? next.at : 0} end={seasons.length > 1 ? choices : undefined}>
       {#snippet children(which)}
         {#each seasons.find(({ id }) => id === which)?.episodes ?? [] as one, at (one.id)}
-          <Titled guide here={chosen === one.id} kind="episode" caption {owner} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => choose(one.id)} onplay={(start) => onplay(title, { season: seasons.find(({ id }) => id === which)!, at }, start)} />
+          {@const wide = open === one.id}
+          <!-- All of a season side by side, and the one to go on with is wide. What is narrow says its number, and whether you have seen it. -->
+          <Strip name={one.name} line={`Episode ${at + 1}`} short={String(at + 1)} art={one.art} open={wide}>{#snippet children(picture)}<Titled guide wide here={wide && chosen === one.id} kind="episode" {owner} more={{ picture, onpoint: (is) => { if (is) open = one.id; }, ...(!wide && { corners: only }) }} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', out: one.out, facts: one.facts }} onopen={() => { if (wide) choose(one.id); else open = one.id; }} onplay={(start) => onplay(title, { season: seasons.find(({ id }) => id === which)!, at }, start)} />{/snippet}</Strip>
         {/each}
       {/snippet}
     </Section>

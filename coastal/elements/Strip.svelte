@@ -5,16 +5,19 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { gone } from './gone';
   import Heads from './Heads.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
   import Text from './Text.svelte';
-  let { name, line, art, as = 'slice', part = 1, done, open = false, count, faces = [], children }: {
+  let { name, line, short, art, as = 'slice', part = 1, done, open = false, count, faces = [], children }: {
     /** Stands under it, as under a wide card, where it is wide enough for words. A `bar` opens to a poster, which says its own. */
     name: string;
     line?: string;
+    /** For a `slice`: what stands under it while it is closed and too narrow for its name, like the number of an episode. */
+    short?: string;
     /** A wide picture. For a `bar` a tall one. */
-    art: string;
+    art?: string;
     /** `slice`: narrow, and as wide as a wide card once it is `open`. `length`: as wide as it is long. `bar`: as high as it was chosen, and as wide as a poster while it is pointed at. */
     as?: 'slice' | 'length' | 'bar';
     /** How long or how high, where 1 is as wide as a wide card or as high as any card. */
@@ -34,12 +37,12 @@
   const wide = $derived(as === 'length' || (as === 'slice' ? open : here.near));
 </script>
 
-{#snippet picture()}<span class="picture" data-corner><img src={art} alt="" draggable="false" />{#if done !== undefined}<span class="ahead" {@attach follow('--done', () => done, 'push', '')}></span>{/if}</span>{/snippet}
+{#snippet picture()}<span class="picture" data-corner>{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{#if done !== undefined}<span class="ahead" {@attach follow('--done', () => done, 'push', '')}></span>{/if}</span>{/snippet}
 
 <div class="strip" data-as={as} {@attach here.watch} {@attach share('--open', () => wide, 'push')} {@attach follow('--part', () => part, 'push', '')}>
   {#if as === 'bar'}<span class="top">{#if faces.length}<Heads {faces} small />{:else if count}<Text counts>{count}</Text>{/if}</span>{/if}
   <div class="card">{@render children(picture)}</div>
-  {#if as !== 'bar'}<div class="words" {@attach focus(() => wide, 'push')}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
+  {#if as !== 'bar'}<div class="under">{#if short}<div class="words short" {@attach focus(() => !wide, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => wide, 'push')}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div></div>{/if}
 </div>
 
 <style>
@@ -53,6 +56,9 @@
   img { position: absolute; top: 0; left: calc(100% / 2); translate: calc(-100% / 2); display: block; width: var(--whole); height: 100%; object-fit: cover; }
   .ahead { --done: 0; position: absolute; inset: 0 0 0 calc(100% * var(--done)); background: linear-gradient(var(--ink), var(--ink)) left / var(--size-line) 100% no-repeat, var(--fill-shade); }
   /* As wide as the picture, however long the name is. Its room is there while it is closed, so nothing under the row moves. */
+  .under { display: grid; width: 0; min-width: 100%; }
+  .under > :global(*) { grid-area: 1 / 1; }
+  .short { text-align: center; }
   .words { width: 0; min-width: 100%; opacity: 0; visibility: hidden; }
   .top { display: grid; align-items: center; min-height: var(--size-icon); }
 </style>

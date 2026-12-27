@@ -3,6 +3,7 @@
   It answers like a `Card`, and the rest of its row steps back.
 -->
 <script lang="ts">
+  import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
@@ -13,11 +14,13 @@
   import { useNearby } from './nearby.svelte';
   import Text from './Text.svelte';
   type Page = { id: string; name: string; art: string; day: number; when: string };
-  let { pages, at = $bindable(0), onclick, ontear }: {
+  let { pages, at = $bindable(0), today, onclick, ontear }: {
     /** One for each day, in order. */
     pages: Page[];
     /** Which page is on top, counted from 0. */
     at?: number;
+    /** Which page is today's. Pages before it come off by themselves, one after another, once someone sees it, so days away catch up without a word. */
+    today?: number;
     /** Opens what is on the page. */
     onclick?: (page: Page) => void;
     /** Hears which page has come off. */
@@ -27,10 +30,18 @@
   let off = $state(false);
   // by hand: more pages than that under it only make it look like a book
   const left = $derived(pages.slice(at, at + 4)), top = $derived(left[0]), more = $derived(left.length > 1);
+  // What was missed comes off on its own, but only while it can be seen.
+  let seen = $state(false);
+  const sight: Attachment<HTMLElement> = (node) => {
+    const eye = new IntersectionObserver(([one]) => { seen = !!one?.isIntersecting; }, { threshold: 1 });
+    eye.observe(node);
+    return () => eye.disconnect();
+  };
+  $effect(() => { if (seen && !off && more && today !== undefined && at < today) off = true; });
   const gone = () => { const page = top; at += 1; off = false; if (page) ontear?.(page); };
 </script>
 
-<div class="pad" {@attach here.watch}>
+<div class="pad" {@attach here.watch} {@attach sight}>
   {#each left.toReversed() as page (page.id)}
     {@const first = page.id === top?.id}
     <div class="page" data-under={left.indexOf(page)} inert={!first} {@attach share('--off', () => first && off, 'carry')} {@attach fade(() => !(first && off), 'carry', { gone })}>
