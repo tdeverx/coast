@@ -8,7 +8,7 @@ import { outOfFocus, type Link } from '../linked.svelte';
 import type { GlassScene } from './vendor';
 import { meets, rebound } from './press-surface';
 import { handSpeed } from '../hand';
-import { morphPose, morphScale, placeOf } from './surface-context';
+import { morphPose, morphScale, placeOf, thread } from './surface-context';
 import { resized } from '../resized';
 
 const within = (value: number) => Math.min(1, Math.max(0, value));
@@ -93,7 +93,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
         return { transform: `translate(${x}px,${y}px) scale(${scale})`, opacity: flat ? '1' : String(there(value)) };
       };
       // Longer threads on the way, and none left once it stands in its place.
-      morphScale.set(node, grown(apart) * (1 + within(1 - apart) * 0.64));
+      morphScale.set(node, grown(apart) * thread(1 - apart));
       if (glass?.controllers) {
         // At rest nothing is told in advance, so a press on it is seen as it is.
         if (apart === 1 && !moving) morphPose.delete(node);

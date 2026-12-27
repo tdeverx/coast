@@ -25,7 +25,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 The first thing on a page, for one title or for a few that take turns. Hand it what there is of a title and it finds the place: what belongs to it, its logo or name, facts, story and a few words beside the buttons. What is left out leaves no gap.
 
 ```svelte
-<Hero titles={[{ id: 'saltglass', name: 'Saltglass', art, tint, facts: ['Film', '2026'], story, note: 'On your watchlist' }]} bind:shown {covered}>
+<Hero titles={[{ id: 'saltglass', name: 'Saltglass', art, tint, facts: ['Movie', '2026'], story, note: 'On your watchlist' }]} bind:shown {covered}>
   {#snippet actions(title)}
     <Button material="clear" icon="info" label="Learn more" href={pageOf(title.id)} />
     <Button bare material="none" icon="bookmark" label="Keep for later" onclick={() => keep(title.id)} />

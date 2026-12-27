@@ -44,7 +44,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (at === 'groups' && path.length === 2 && method === 'POST') result = await people.saveGroup(user, body);
       else if (at === 'groups' && path.length === 3 && method === 'DELETE') result = await people.deleteGroup(user, id);
       else if (at === 'areas' && path.length === 2 && method === 'POST') result = await people.saveAdminAreas(user, body);
-      else if (at === 'owner' && path.length === 2 && method === 'POST') result = await people.handOver(user, body);
+      else if (at === 'owner' && path.length === 2 && method === 'POST') result = await people.handOver(user, body, context.locals.home?.sessionId);
       else if (at === 'asks' && path.length === 3 && method === 'POST') result = await people.settleAsk(user, id, body);
       else throw new AppError(404, 'Action not found.');
  } else if (path[0] === 'admin') {
@@ -64,6 +64,12 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       }
       else if (path[1] === 'users' && path.length === 4 && path[3] === 'features' && method === 'PATCH')
         result = await updateMemberFeatures(user, uuid(path[2]), body);
+      else if (path[1] === 'users' && path.length === 4 && path[3] === 'second-step' && method === 'DELETE')
+        result = await (await import('#lib/server/auth/security.server.js')).clearSecondStep(user, uuid(path[2]));
+      else if (path[1] === 'mail' && path.length === 2 && ['GET', 'POST', 'DELETE'].includes(method)) {
+        const mail = await import('#lib/server/mail/index.server.js');
+        result = method === 'GET' ? await mail.mailSettings(user) : method === 'POST' ? await mail.saveMailSettings(user, body) : await mail.removeMailSettings(user);
+      }
       else if (path[1] === 'users' && path.length === 3 && method === 'DELETE')
         result = await deleteUser(user, uuid(path[2]));
       else if (path[1] === 'users' && path.length === 3 && method === 'PATCH')

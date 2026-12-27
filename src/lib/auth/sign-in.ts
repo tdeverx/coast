@@ -1,0 +1,33 @@
+import * as v from 'valibot';
+
+/** How someone got in. */
+export const signInMethods = ['password', 'email', 'passkey', 'invite'] as const;
+export type SignInMethod = (typeof signInMethods)[number];
+/** What is asked for after a password. */
+export const secondSteps = ['app', 'email', 'recovery'] as const;
+export type SecondStep = (typeof secondSteps)[number];
+export const deviceKinds = ['computer', 'phone', 'tablet', 'tv', 'unknown'] as const;
+export type DeviceKind = (typeof deviceKinds)[number];
+
+export const emailSchema = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email('Enter an email address.'), v.maxLength(254));
+/** Six digits. People copy them with a space or a dash in the middle. */
+export const digitsSchema = v.pipe(v.string(), v.maxLength(20), v.transform((typed) => typed.replace(/[\s-]/g, '')), v.regex(/^\d{6}$/, 'Enter the six digits.'));
+/** Letters that are not mixed up when someone writes them down. */
+export const recoveryLetters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const recoverySchema = v.pipe(v.string(), v.maxLength(40), v.transform((typed) => typed.toUpperCase().replace(/[^A-Z0-9]/g, '')),
+  v.regex(new RegExp(`^[${recoveryLetters}]{10}$`), 'That is not a recovery code.'));
+
+/** What a browser calls itself, in words for a list of devices. It is only ever shown, never trusted. */
+export function describeDevice(agent: string | null | undefined): { name: string; kind: DeviceKind } {
+  const says = (agent ?? '').slice(0, 1000);
+  const [, browser] = ([
+    [/\b(?:Edg|EdgA|EdgiOS)\//, 'Edge'], [/\b(?:OPR|OPiOS)\//, 'Opera'], [/\bSamsungBrowser\//, 'Samsung Internet'], [/\b(?:Firefox|FxiOS)\//, 'Firefox'],
+    [/\b(?:Chrome|CriOS|Chromium)\//, 'Chrome'], [/\bVersion\/[\d.]+.*Safari\//, 'Safari'],
+  ] as const).find(([looks]) => looks.test(says)) ?? [];
+  const [, system, kind] = ([
+    [/\b(?:Apple ?TV|tvOS)\b/, 'Apple TV', 'tv'], [/\b(?:SMART-TV|SmartTV|Tizen|Web0S|webOS|Android TV|GoogleTV|BRAVIA|AFT[A-Z])/, 'TV', 'tv'],
+    [/\biPhone\b/, 'iPhone', 'phone'], [/\biPad\b/, 'iPad', 'tablet'], [/\bAndroid\b.*\bMobile\b/, 'Android', 'phone'], [/\bAndroid\b/, 'Android', 'tablet'],
+    [/\bCrOS\b/, 'ChromeOS', 'computer'], [/\bWindows\b/, 'Windows', 'computer'], [/\bMac(?:intosh| OS X)\b/, 'Mac', 'computer'], [/\bLinux\b/, 'Linux', 'computer'],
+  ] as const).find(([looks]) => looks.test(says)) ?? [];
+  return { name: browser && system ? `${browser} on ${system}` : browser ?? system ?? 'Unknown device', kind: kind ?? 'unknown' };
+}

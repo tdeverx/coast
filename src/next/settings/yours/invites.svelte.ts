@@ -26,7 +26,7 @@ export class Invites {
     finally { if (turn === this.#turn) this.busy = false; }
   };
   /** Hands back the link. This and `ask` throw, so the form that asked can say it. */
-  make = async (label: string) => { const { code } = await api<{ code: string }>('member-invites', { label }); void this.read(); return location.origin + invitePath(code); };
+  make = async (label: string) => { const { code } = await api<{ code: string }>('member-invites', { label }); void this.read(); return location.origin + invitePath(code, true); };
   ask = async (note: string) => { await api('member-invites/request', { note }); await this.read(); };
   back = async ({ id }: Mine) => {
     const send = async () => { await api(`member-invites/${id}`, undefined, 'DELETE'); await this.read(); };

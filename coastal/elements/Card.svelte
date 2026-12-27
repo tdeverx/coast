@@ -54,7 +54,7 @@
     menu?: Snippet;
     /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. */
     place?: 'page' | 'side' | 'search';
-    /** What it is, like Film. A search finds all sorts, so there it says so. */
+    /** What it is, like Movie. A search finds all sorts, so there it says so. */
     kind?: string;
     /** Whether it is one of those picked. Leave it out while nothing is being picked. */
     picked?: boolean;

@@ -4,6 +4,7 @@ import { amber, ferry, rowan, saltglass } from './made-up';
 /** One of each size, and of each start a tile can have. */
 export const tiles = {
   banner: { id: 'made-up-banner', label: saltglass.name, line: 'Drama, 2 seasons', icon: 'film', fit: 'banner', art: saltglass.wide, shape: 'behind', done: 0.4 },
+  fades: { id: 'made-up-fades', label: saltglass.name, line: '4', icon: 'film', fit: 'row', art: saltglass.wide, shape: 'behind', fades: true, inline: true },
   tile: { id: 'made-up-tile', label: 'Watch', icon: 'film', fit: 'tile', here: true },
   person: { id: 'made-up-person', label: 'Rowan', icon: 'user', fit: 'tile', person: { name: 'Rowan', status: { label: 'Online', tone: 'success' } } },
   half: { id: 'made-up-half', label: 'Your list', line: '12', icon: 'bookmark', fit: 'half' },

@@ -1,0 +1,162 @@
+{
+  "epoch": "sign-in-2026-12-27",
+  "baseline": "862e484695700b5fcc3e5f6765ef25306bad022a",
+  "blanketAcceptance": false,
+  "review": [
+    "Coast gets its own ways in: a password, a code or link by email, or a passkey, with a second step after a password, a list of browsers, and letters. Sessions, accounts and passwords from before go on working: migration 0126 only adds tables and columns, a session without a browser is named the next time a page is opened there, and an account without a security row has the defaults. Signing in with a password reads the account's security in one more query and writes one row for the browser; a session read by the gate has one column more and no further query. The hourly renewal of a session also notes when its browser was last seen. Every place that takes a password refuses an account with a second step unless it can ask for it: the classic sign-in asks, and linking someone to a home refuses. Codes are kept as keyed hashes, their tokens and links as hashes, the authenticator secret and the mail password encrypted. A question takes five wrong answers, each counted before it is looked at. Questions nobody answered are pruned with the other transient records. A note about a new sign-in reaches library-only accounts too. An admin's own confirmed address no longer changes from the account list. An invite may go to an address, and its letter carries a link of its own. Tests run these ways against PostgreSQL with a made-up mail server and passkey."
+  ],
+  "files": {
+    "THIRD_PARTY_NOTICES.md": {
+      "previous": "0dfbc444c5141b1a0d6dd96979f8340375462fd62576ea7e19d0ac89fd6ccbd6",
+      "current": "e98dc6f2052f9b6f1bc43f93437604a63ef8d8dfaf63d670dd458cc10ccbccc3"
+    },
+    "bun.lock": {
+      "previous": "f96dcfddc0e74c23b2373739599cefae65f5e73eb8f7bf916a6f5b2e0ca9ec7d",
+      "current": "e4a47b16a1077e81149dd481dcd070033129e2f3a017851e9cedc212afca148c"
+    },
+    "docs/README.md": {
+      "previous": "1a916545393783b90a7a3fc59821ece54ec2e633bea898fe84079dc61699dd43",
+      "current": "b41998f3f80f087b95c530ca94b48ad12ad2967620772ef038ec21c6b4f1e4d2"
+    },
+    "docs/deployment.md": {
+      "previous": "acd7a013d0aa9af69c294fe1aa20e589200f49edad01e334aa777b17a6975361",
+      "current": "8d50618383eef7c6094aa605990be1c7e5411b776db720e73d2b1b39659cef77"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "93a8243397bbd01eca05acf67891b648dd18d12f9b650c353c813a5f8912ab84",
+      "current": "14ed61896e12cff095e7f8232297971228d5541fbbd168491df274ca07d45df2"
+    },
+    "package.json": {
+      "previous": "10a8c57dc0ff150ebfc9264c17f2dcc9b686bbb64e1808bfb6673244f06d7788",
+      "current": "5147891d713ada930b5bcf51f1fd97d7be00f2c40da432ccb8a23c71950ff894"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "fe5983ed296e135cccc20b1d34489b53d958fe7c9fd032b5d3a5857e8484b029",
+      "current": "6a3cb994581b314c428cb4de9d06a3c80e38349466346913b354916f291b583a"
+    },
+    "src/hooks.server.ts": {
+      "previous": "b14ed85762584f03765f233fca941d18849cd242972d33444473b2a89ac34ed1",
+      "current": "77243178a6aab8a0396cf5a1a1a1a23ca9467f3340ce0aedbc3eed2cc1a539e5"
+    },
+    "src/lib/auth/invites.ts": {
+      "previous": "e677a8b7d3e100cc644ed9c4fdecbefc9e6ca1e7dc9567636a911de2cd377c0d",
+      "current": "79b8fdecbaf6c618314bcd3621f5d2b01e3c58a3340805ab52af6ebe5928486b"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "8560a1f24cfe3bc848837d525012765888f57a013d08528c42df74d54787af14",
+      "current": "b970d5c376140ae989c6a086fab1d96260d8998327677945bed830f36ccbe960"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "05d9f47e2a125cde35e8e7d2d406eed01f1e6a39965fd74aa00a9ec8ac20a038",
+      "current": "b7158a352c1d13b87fcf56f9619b8fa1a122437caa7da4e2ba0d2274b5ffdc15"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "992194e182abbae3febd23d049e0b183eb0681049de088592d761508cb7d368f",
+      "current": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "95f30355c930b9d774b900cd9f79ffe16c072ccf220ff7eb57f6d9bbbf7270fd",
+      "current": "8e5f49908b052914e252d509da4cf3c5eaf01a4656bc65cb74a40d3b17db21b6"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "d31ff39923e11f3c0088eb02f9ff73df766f21f9c209e4a1f62958c6212f9fc1",
+      "current": "66cee2903c17837d156f0df0e4b31454501c2e266facfb56900d468bd19c1baf"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "a31ad719fb1e1f826ce878309b4ffc04fca847c8aa23b5d1842c1beb8ac8cd9e",
+      "current": "374a9237423fdd0e6c53461eb15d63ecda8278ccd0bed81629ad57c8e2290ab9"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "81a80ce9bdbdfbae534eb593aecda688e95bc103e4019bfdce446be02af2d9c8",
+      "current": "318dff2dae433eafa4a6d41bde1ca349f730b8d3433ea27522dfcb59b5744a0a"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "26b5c1cd9acd2015e4151990a8eb4fbc680400ad82361e441da81b444645e01c",
+      "current": "c3244829287816f7b89e1b65de662bf352cae2544a726d8de9ca4152ecb1459a"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "0277f68fef2b05bf1ec27086cd73c4c23a26c1b7b320a6836e3eb80c4b683e2f",
+      "current": "65aef33db9694722bb5ec29ec0134861bf8fdeaccb4b3a2c4ab9e6a421465258"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "b6312300bb8cb7ad478218d634c1e5d12c000f6e21a3e1c1916d00da891f26b0",
+      "current": "6335380a604eb2a0a1231412054499445976527c487807c4b0421a58bb28b959"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "f9cc47a8985536e592cc658abfbdf62088bbc2b12394a27156e2b22fb508a564",
+      "current": "f0932e9c05bdb9ab575d7f60bf03b77875af3c3a53b11dbd891e227f493f34e2"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "baa9af122111a048c273b4eb15230c5d757df955cbcfd2d8f87b37c05486ab6a",
+      "current": "0892c506b5886d3000661ca73bbe76ba272d145eb7c0f73208ca18d4bd2ef16f"
+    },
+    "src/lib/server/security/credentials.ts": {
+      "previous": "237630e6a4b83529458c8479afbbd4024be850e5d3fbb74c4fe00e84981326ac",
+      "current": "7f19576123dc62b58c1ea248ed5ee1e5eb22acfc65802ee9169810865acbab50"
+    },
+    "src/lib/server/storage/retention.server.ts": {
+      "previous": "91da87aa1631c1335808cae821e01f3e88636ebac490fd0c0074f66c33292c11",
+      "current": "a4cc4a4c8db1206d93e6b739379126a015ff43bd6aeb844aa36cea1fd7a5db44"
+    },
+    "src/lib/ui/component-manifest.json": {
+      "previous": "84bf109315f29fcc34894a126cfd4a16d307bfa5a93bf12ea6d97c6dbc905eb4",
+      "current": "68ef448b3be79402fc034fc02715608c4629249767d5af82879fcdb1ee52afba"
+    },
+    "src/lib/ui/components/AccountFields.svelte": {
+      "previous": "6a45a85364b5ec8f41afd7e975c943d8acd66f618a21726e340b4f5e8182d41b",
+      "current": "5a6e736997a19b4b00b12bf95bda13a48ef522c21a0519891daea7ea5148dc2f"
+    },
+    "src/routes/(classic)/home-profiles/+page.server.ts": {
+      "previous": "16e666597d3f668d61e8bffbb776651b060cc1af18fe19b47cbe4149d510ed3e",
+      "current": "b0e88dfb306362fe3b9194eefdb9c393dc8db116b69d2f55a9608af6e6916618"
+    },
+    "src/routes/(classic)/home-profiles/claim/+page.server.ts": {
+      "previous": "d2ef6839724167a91ce8d24b3ac0ee52e8346d23e0d631181d4591cde0920cc9",
+      "current": "9afc66d5ec9abeee08fde141631a5e7f70807346a7c3ecf403254ee16355510b"
+    },
+    "src/routes/(classic)/invite/+page.server.ts": {
+      "previous": "6895362ea7a08ec7229c677104ff8a35c38e26f5fe04cbe76ded22bc70d1a1fb",
+      "current": "c5829099a8027b0573696a2e4ac342cbef8166494f041ba3ef3f187df8da47de"
+    },
+    "src/routes/(classic)/login/+page.server.ts": {
+      "previous": "54f7477fdb94f8fa7f2eed85072fad941ad8f2bcb9f7bbd003cb802b4129abb1",
+      "current": "a1760d9c8499fc53937f3ecbde42192b56c2d1dbf572ae117f112f126bcff6d6"
+    },
+    "src/routes/(classic)/login/+page.svelte": {
+      "previous": "d5fabe2defadfee540afb18a09c51c35da47cd669e878009b9a97458c276501c",
+      "current": "6825f1ee103a10ae4d82a6f0032d2b26e00159fc51998f20004d9779a7b30ec1"
+    },
+    "src/routes/(classic)/register/+page.server.ts": {
+      "previous": "415af7cfdaf02e861474524c8c976466fa5610cb11b114755db08fd6496cf8a7",
+      "current": "6b3dad7e5fc7ee0445be2be8d79c7f367ccc96e55743b63cf70f68497d5176ba"
+    },
+    "src/routes/(classic)/setup/+page.server.ts": {
+      "previous": "ac4eeb7b95cf04cb35190f4648d71e14e59d73555c0c2d1163c062725f4c7de8",
+      "current": "1bed1edd5e6f955c4fb4b05c8310ebef46574f457380d3b161ed41c959db280b"
+    },
+    "src/routes/(classic)/ui-preview/AdminExamples.svelte": {
+      "previous": "508a3081e0dd3b618676d9cecb47bb818a9396512c50e61ce152caa3993de49c",
+      "current": "0a7f62e55ac05aa3e704f8828372d002501e69993ddea7c67d9a21ccbd3f9695"
+    },
+    "src/routes/(classic)/ui-preview/reference.ts": {
+      "previous": "212346e6fe57844d8ce39297e4e541b77687f2bc547abe6192a068419ada534a",
+      "current": "52c155f4c9e2ea2e6a290ee4e2802b7fecd9920bd9e3dd1f2f048e2dc01489a9"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f396a41cb8e158724bb103acddd2daf079469483d2abe0aea7b75a87bd7c33a5",
+      "current": "62cefd32513f9e1bd08b44b9f49ae4df680f357b54b58848d6047b905309e16a"
+    },
+    "tests/audit-auth-discovery-db.test.ts": {
+      "previous": "da1416bf3e9b95fbf057989df6689a321707b9f2b7de33cbf0a9d6935371f398",
+      "current": "68b7b4e33a21fb73c6fc50621dd54ecb19e767935c4d1bd814c4a6da375a72ef"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",
+      "current": "26d5fa7577db463c6d86d4a81aabb9fd488b2302e52d3a7ae0300ccb0c8c986b"
+    },
+    "tests/setup-action.test.ts": {
+      "previous": "bcdaf88bc802b6b260c27684eaff500757e80ba5655eaedb4c07124a302b06fc",
+      "current": "0cd55a9c4ea0765685a5bbc7dcb610ebc115f41827564290d8a8ba9cb1a37374"
+    }
+  }
+}

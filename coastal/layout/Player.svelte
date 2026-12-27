@@ -27,7 +27,7 @@
   import { screen } from '../tokens/screen';
   import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, reel, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), lasting = false, width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -36,8 +36,10 @@
     aside?: boolean;
     /** Opened out. It does so by itself, under a pointer, a finger or the keyboard. */
     open?: boolean;
-    /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. */
+    /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it only stays with `lasting`. */
     pinned?: boolean;
+    /** On a small screen too it stays opened out while it is pinned, for as long as this is on, like during the credits. */
+    lasting?: boolean;
     /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** On a small screen, opened out it takes the whole width: let what else is up there step aside. */
@@ -80,12 +82,15 @@
   // What went wrong is not left for someone to find: it opens out and says so, also where it is only a frame round the pill.
   const amiss = $derived(here && !!playing?.wrong && sizes.panel > 0);
   $effect(() => { if (amiss) open = true; });
-  const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
+  /** Only a tap opens it, for as long as someone is at it. */
+  const loose = $derived(small && !lasting);
+  const stays = $derived(here && (pinned || beside) && !loose && sizes.panel > 0);
   // by hand: a film is 16 by 9, like --shape-wide
   $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
-  const opened = $derived(open && grown), pin = $derived(opened && !small && !beside && !corner.saying);
+  const opened = $derived(open && grown), pin = $derived(opened && !loose && !beside && !corner.saying);
   $effect(() => { over = small && open; });
+  $effect(() => { if (loose) open = false; });
 
   // Glass, picture, buttons and pill lift and give as one.
   // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer. by hand: a film is 16 by 9
@@ -116,7 +121,7 @@
     if (!sizes.panel) return;
     const place = (back: boolean) => {
       if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
-      const { panel, row, nest, gap, edge, tight, screen } = sizes, stands = (pinned || besides) && !small, wide = stands ? panel : corner.width + 2 * nest;
+      const { panel, row, nest, gap, edge, tight, screen } = sizes, stands = (pinned || besides) && !loose, wide = stands ? panel : corner.width + 2 * nest;
       // by hand: a film is 16 by 9
       const high = !stands ? row : song ? 2 * row + gap : (panel * 9) / 16;
       return { left: screen - edge - (besides ? panel + edge : 0) - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };

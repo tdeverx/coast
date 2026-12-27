@@ -1,0 +1,18 @@
+import { expect, test } from 'bun:test';
+import type { MediaView } from '../src/lib/ui/types';
+import { upNextOf } from '../src/next/titles';
+
+const view = (more: Partial<MediaView>) => ({ id: 'a', title: 'Low Water', kind: 'episode', showTitle: 'Kestrel Station', seasonNumber: 2, episodeNumber: 1, runtimeMinutes: 47, year: 2026, ...more }) as MediaView;
+
+test('an episode is named by itself, over its series, with where it is in it', () => {
+  expect(upNextOf(view({}))).toMatchObject({ name: 'Low Water', path: 'Kestrel Station', facts: ['Season 2', 'Episode 1', '47 min'], note: undefined });
+  expect(upNextOf(view({ seasonNumber: 0, runtimeMinutes: undefined })).facts).toEqual(['Specials', 'Episode 1']);
+});
+test('a film keeps what the hero says of it anywhere', () => {
+  const film = upNextOf(view({ kind: 'movie', title: 'Night Ferry', showTitle: undefined }));
+  expect(film.path).toBeUndefined();
+  expect(film.facts).toEqual(['Movie', '2026', '47 min']);
+});
+test('it only says when it starts if it starts by itself', () => {
+  expect([undefined, 11.2, 1, 0.4, -1].map((left) => upNextOf(view({}), left).note)).toEqual([undefined, 'Starts in 12 seconds', 'Starts in 1 second', 'Starts now', 'Starts now']);
+});
