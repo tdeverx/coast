@@ -1,4 +1,3 @@
-import type { Face } from '../elements/note';
 import type { Part } from '../elements/crop';
 import type { SkyName } from '../tokens/sky';
 
@@ -8,10 +7,6 @@ export type Featured = {
   name: string;
   /** Its name as a picture, see-through round it. */
   logo?: string;
-  /** Someone: their picture in a circle over the name, with how they are. */
-  face?: Face;
-  /** Posters as a leaning wall in place of a picture, for a place that is what it has made. It scrolls while it is pointed at. */
-  wall?: string[];
   /** A wide picture, or several to try in turn: the next is only asked for when the one before did not load. Without one there is a glow in its `tint`. */
   art?: string | string[];
   /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */

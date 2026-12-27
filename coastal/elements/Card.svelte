@@ -27,12 +27,12 @@
   import Text from './Text.svelte';
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
     art?: string | string[];
-    /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip`. A concept. */
+    /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Guide`. */
     picture?: Snippet;
     /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
     icon?: IconName;
@@ -60,8 +60,6 @@
     badges?: CardBadge[];
     /** Which of those stand where. This is what a person sets, once for all cards of a kind. */
     corners?: Corners;
-    /** It is as narrow as one button now, like a closed `Strip`: nothing comes up in its middle or beside its badge. A right click and a long press still open its menu. */
-    slim?: boolean;
     /** The one thing to do with it right here, in the middle. A finger finds it in the menu. */
     action?: { icon: IconName; label: string; onclick: () => void };
     /** `Cell`s, behind a button in the corner, a right click or a long press. */
@@ -150,7 +148,7 @@
   const src = $derived(large ? trailer?.src : undefined), part = $derived(trailer?.part), quiets = $derived(hushed !== undefined);
   const quietly = $derived(quiets ? focus(() => !hushed) : undefined);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
-  const shown = $derived(placed(badges.filter(({ asks }) => !asks || used), caption === 'inside' ? raised(corners) : corners));
+  const shown = $derived(placed(badges, caption === 'inside' ? raised(corners) : corners));
   const says = $derived([name, picked && 'Selected', caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
 
   /** Two badges beside each other that do not fit: those with an icon that says enough drop their words. */
@@ -179,7 +177,7 @@
       {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
     </Surface>
   {:else}
-    <Button size={it.large && slim ? 'normal' : 'small'} material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
+    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
   {/if}
 {/snippet}
 
@@ -187,13 +185,13 @@
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
       <div class="top" class:quiets {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" bind:this={spots['top-left']}>{@render corner('top-left', tight.top)}</div>
-        <div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu && !slim, 'carry')}>{@render corner('top-right', tight.top)}</div>
+        <div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right', tight.top)}</div>
       </div>
       <div class="bottom" class:quiets {@attach quietly} {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
         <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left', tight.bottom)}</div>
@@ -202,7 +200,7 @@
     {/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}
-      <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
+      <div class="controls" inert={!here || hushed} {@attach focus(() => here && !hushed, 'carry', { gone })} {@attach still}>
         {#if action && !does}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
@@ -242,7 +240,7 @@
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
   /* Where the round edge is as far away as a side is elsewhere. by hand: (1 - √½) / 2 of the width */
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
-  .open { --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
+  .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }

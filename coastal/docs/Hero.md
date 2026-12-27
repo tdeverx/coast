@@ -66,10 +66,3 @@ The same piece further down a page, for something worth stopping at. It shows pi
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
 
 While there is a [Rail](Rail.md), its words and buttons keep clear of it, and its picture goes on under it.
-
-### Someone, or a place
-
-Concepts, not approved.
-
-- **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
-- **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.

@@ -7,7 +7,6 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
-  import Avatar from '../elements/Avatar.svelte';
   import Button from '../elements/Button.svelte';
   import { firstOf, missed } from '../elements/missing';
   import Options from '../elements/Options.svelte';
@@ -15,7 +14,6 @@
   import Title from '../elements/Title.svelte';
   import Trailer from '../elements/Trailer.svelte';
   import Waiting from '../elements/Waiting.svelte';
-  import Wall from '../elements/Wall.svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
@@ -75,8 +73,6 @@
   const { dark } = onPicture;
   const attend: Attachment<HTMLElement> = (node) => { const past = pointed(node, (is) => { over = is; }), gone = nearScreen(node, (is) => { near = is; }); return () => { past(); gone(); }; };
 
-  /** The pointer is on it, for a wall that scrolls meanwhile. */
-  let at = $state(false);
   let narrow = $state(false), insight = $state(false), front = $state(true), keyed = $state(false), still = $state(link.still);
   /** Stopped by hand, or let go by hand although the person asked for less movement. */
   let stopped = $state(false), asked = $state(false), sound = $state(false);
@@ -86,11 +82,11 @@
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const artsOf = (one?: Featured) => (typeof one?.art === 'string' ? [one.art] : one?.art ?? []);
   /** The first of its pictures that is not known to be missing. `broken` is read so that one that fails here moves it on. */
-  const art = $derived.by(() => { void broken.length; const all = title?.sky || title?.wall ? [] : artsOf(title); return all[firstOf(all)]; });
+  const art = $derived.by(() => { void broken.length; const all = title?.sky ? [] : artsOf(title); return all[firstOf(all)]; });
   /** The title with the one picture that is shown of it. */
   const pictured = $derived(title && { ...title, art });
   const trailer = $derived(top && title && !failed.includes(title.id) ? title.trailer : undefined);
-  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky || one.wall));
+  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
   const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
 
@@ -202,8 +198,8 @@
   <div class="scene">
   <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art || title.sky || title.wall ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall ? title.id : art} what={art || title.sky || title.wall ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
+    <Swap id={title.id} what={art || title.sky ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <div class="sky"><Swap id={title.sky ? 'sky' : art} what={art || title.sky ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={() => { missed(one.art!); broken = [...broken, one.art!]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
@@ -216,7 +212,7 @@
 {/snippet}
 
 {#snippet body()}
-<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
+<header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
   {@render scene()}
   <Plane>
   {#if pressed}<button class="open" type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
@@ -224,7 +220,6 @@
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
         {#if one.loading}<Waiting as="words" label={one.name} />{:else}
-        {#if one.face}<div class="face"><Avatar size="fill" {...one.face} /></div>{/if}
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
@@ -273,7 +268,6 @@
   /* What is under the words and between the buttons is pressed. */
   .open ~ .on :is(.words, .does) { pointer-events: none; }
   .open ~ .on .can > :global(*) { pointer-events: auto; }
-  .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
   /* One line, and whatever would start a second one is not there. */
   .facts { display: flex; flex-wrap: wrap; column-gap: var(--space-gap); font: var(--text-body); height: 1lh; overflow: hidden; }

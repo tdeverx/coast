@@ -8,7 +8,7 @@
   import { resized } from '../materials/resized';
   import { hops, partsOf, place, type Chapter, type Playing, type Segment } from './playing';
 
-  let { label, kind = 'film', at, length, onseek, chapters = [], segments = [], disabled = false, tall = false, look, step, says, moving = $bindable(), pointing = $bindable() }: {
+  let { label, kind = 'film', at, length, onseek, chapters = [], segments = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
     /** What it is a line of. For a book it counts in pages, and the keys go one at a time. */
@@ -27,21 +27,12 @@
     disabled?: boolean;
     /** All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. */
     tall?: boolean;
-    /** What someone looks at, when that is not where it is: all of the ink goes up to the nearer of the two, and less of it on to the other. A drag and the keys then move this one, and `at` stays. */
-    look?: number;
-    /** How far an arrow key goes, for a line that does not count in seconds. */
-    step?: number;
-    /** A place on it in words, for a screen reader, when it is no time. */
-    says?: (at: number) => string;
     /** Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. */
     moving?: number;
     /** What a mouse points at, in seconds, to say what is there. Nothing while none does. */
     pointing?: number;
   } = $props();
-  /** What is looked at, or without that where it is. */
-  const seen = $derived(Math.min(length, Math.max(0, moving ?? look ?? at)));
-  /** Lit up to the nearer of the two, and less so on to the other. */
-  const now = $derived(look === undefined ? seen : Math.min(seen, at)), on = $derived(look === undefined ? 0 : Math.max(seen, at));
+  const now = $derived(Math.min(length, Math.max(0, moving ?? at)));
 
   // The line answers as an icon does, by how much of its ink there is. Held, it stays as clear as pointed at: someone is looking at where it goes.
   const answer = useAnswer(() => !disabled, () => false);
@@ -56,9 +47,7 @@
   const parts = $derived(partsOf({ length, chapters, segments }, wide ? (short / wide) * length : 0));
   const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
     node.style.setProperty('--long', String(length ? (to - from) / length : 1));
-    const share = (at: number) => String(to > from ? Math.min(1, Math.max(0, (at - from) / (to - from))) : 0);
-    node.style.setProperty('--done', share(now));
-    node.style.setProperty('--on', share(on));
+    node.style.setProperty('--done', String(to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 0));
   };
   const drag: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -74,24 +63,23 @@
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
     return () => { stop.abort(); off(); pointing = undefined; };
   };
-  const hop = $derived(step ?? (kind === 'book' ? 1 : hops.back)), far = $derived(step ? step * hops.back : hops.page);
-  const steps: Record<string, number> = $derived({ ArrowLeft: -hop, ArrowDown: -hop, ArrowRight: hop, ArrowUp: hop, PageDown: -far, PageUp: far, Home: -Infinity, End: Infinity });
+  const hop = $derived(kind === 'book' ? 1 : hops.back);
+  const steps: Record<string, number> = $derived({ ArrowLeft: -hop, ArrowDown: -hop, ArrowRight: hop, ArrowUp: hop, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity });
   function key(event: KeyboardEvent) {
     const by = steps[event.key];
     if (by === undefined || disabled) return;
     event.preventDefault();
-    onseek(Math.min(length, Math.max(0, (look ?? at) + by)));
+    onseek(Math.min(length, Math.max(0, at + by)));
   }
 </script>
 
-<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(seen)} aria-valuetext={says ? says(seen) : kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}>{#if look !== undefined}<i class="on"></i>{/if}<i></i></span>{/each}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
   .scrubber { display: flex; align-items: center; gap: var(--space-tight); height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
   .tall::before { content: ''; position: absolute; inset: 0; }
   .scrubber[aria-disabled] { cursor: default; }
-  .part { --done: 0; --on: 0; --long: 1; position: relative; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
-  i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
-  .on { width: calc(100% * var(--on)); background: color-mix(in srgb, currentColor var(--opacity-off), transparent); }
+  .part { --done: 0; --long: 1; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
+  i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
 </style>
