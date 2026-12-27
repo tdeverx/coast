@@ -29,7 +29,7 @@ const CLEAR: Rgba = [0, 0, 0, 0];
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, pictures = false, at, pick, flow }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
@@ -37,6 +37,8 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   lists?: () => number;
   /** A colour of its own per choice, for while it is chosen. Without one it is `--highlight`. */
   colours?: () => (string | undefined)[];
+  /** They are pictures, which keep their own colours. Only words and icons take the ink of what passes over them. */
+  pictures?: boolean;
   /** Which one is chosen, or -1. */
   at: () => number;
   pick: (index: number) => void;
@@ -86,7 +88,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const own = tones(node), lead = middle(frame.lens);
       const colour = own[0]?.colour, rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
-      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
+      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, ...(!pictures && { selectionColor: chosenInk, selectionInks: inksOf(own) }), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
       // What lies on it, like snow, goes along when it grows or is pulled.
       reaches(node, shapes[0]!.rect, layout.bar);
       // The same steps as everything else: on is one, pointed at is one more, held is three. by hand: steps, see tokens/ink.css
@@ -96,7 +98,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const isOver = (shape: (typeof shapes)[number]) => frame.hoverPill && shape === pills[0];
       const all = shapes.map((shape) => shape.role === 'pill' ? isOver(shape) ? { ...shape, alpha: frame.hoverAlpha, tint: pointed } : { ...shape, tint: chosen }
         // On a bar of glass what is no glass is a tint in it, under the words.
-        : shape.role === 'lens' && up.plain && !flat ? { ...shape, role: 'pill' as const, tint: solid(up.plain), lift: 0, magnify: 1 } : shape);
+        : shape.role === 'lens' && up.plain && !flat ? { ...shape, role: 'pill' as const, tint: solid(up.plain), lift: 0, magnify: 1 } : pictures && shape.role === 'body' ? { ...shape, stretchLabels: true } : shape);
       if (flat && !up.plain) pane.setShapes(all.filter(({ role }) => role === 'lens').map((shape) => ({ ...shape, selectionLens: undefined, selectionInks: undefined })), 'jelly');
       if (flat) sight?.setShapes(all.filter(({ role }) => role === 'body'), 'jelly');
       if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? (up.plain ? 'lens' : undefined) : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));

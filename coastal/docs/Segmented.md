@@ -10,6 +10,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | `options` | `Choice[]` | required | With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. |
 | `value` | `string` | required |  |
 | `arrows` | `boolean` | `false` | A button at either end, for the one before and the one after. |
+| `large` | `boolean` | `false` | Two controls high, for the one thing a screen is about. Made for pictures: with `item` each choice hugs the round picture in it. |
 | `item` | `Snippet<[option: Choice]>` |  | Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. |
 | `onchange` | `(value: string, direction: -1 \| 1) => void` |  | Hears which, and whether that was back (-1) or on (1). |
 
@@ -38,3 +39,5 @@ The switch has the timing of the reference's segmented control, the slower of it
 That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. The words seen in the clear glass stretch with it. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
 
 The bar is the secondary material and what travels in it is the one for controls (`theme`, see the README). Either can be plain: it moves and gives in the same way. On a plain bar the chosen words take their colour as a whole, and a plain one that travels lies under the words.
+
+`large` is two controls high, for a screen that is about this one choice. It is made for round pictures: draw an `Avatar` in `item`, and the clear glass is a circle that goes from one to the next.

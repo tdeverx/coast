@@ -152,7 +152,7 @@
     return nodes.length ? resized(() => { ends = undefined; if (aside.away) go(); }, ...nodes) : undefined;
   });
   function go() {
-    const share = way.value, to = aside.face;
+    const share = way.value, to = aside.whole ?? aside.face;
     if (you && to && traveller && !ends) ends = read(to, traveller);
     root?.style.setProperty('--over', share.toFixed(4));
     if (share === Number(left) && !aside.held) return void (aside.away = false);
@@ -166,7 +166,8 @@
   }
   $effect(() => {
     const to = left ? 1 - aside.held : 0;
-    untrack(() => { if (aside.held) way.at(to); else if (way.value !== to) { go(); way.to(to); } else go(); });
+    // Already there it stays there, also when it was about to leave: the side made way for a `Stage`, and the picture is in use again.
+    untrack(() => { if (aside.held || way.value === to) { way.at(to); go(); } else { go(); way.to(to); } });
   });
   $effect(() => () => way.stop());
 </script>
