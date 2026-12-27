@@ -12,7 +12,7 @@ An account needs at least one way in. The last one cannot be turned off.
 
 A **second step** is only asked after a password: a code from an authenticator app, or by email. A passkey or an emailed code is enough by itself. The first second step brings ten recovery codes, which are shown once and work once each. The classic interface asks for the second step too. Places that take a password but have no room for a second step refuse such an account.
 
-If someone loses everything, an admin who may change that account clears its second step with `DELETE /api/v1/admin/users/{id}/second-step`, after checking who is asking some other way. Nobody else can clear the owner's.
+If someone loses everything, an admin who may change that account turns its second step off in Backstage, under People on that person’s page (`DELETE /api/v1/admin/users/{id}/second-step`), after checking who is asking some other way. Nobody else can clear the owner's.
 
 ## Confirm it's you
 

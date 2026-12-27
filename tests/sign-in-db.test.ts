@@ -5,6 +5,7 @@ import { authenticateSession, createFirstAdmin, hashPassword, hashToken, login, 
 import { updateConfig } from '../src/lib/application/configuration.server';
 import { handleSignIn } from '../src/lib/server/auth/sign-in.server';
 import { handleSecurity } from '../src/lib/server/api/security.server';
+import { person } from '../src/lib/server/auth/people.server';
 import { clearSecondStep, facesOf } from '../src/lib/server/auth/security.server';
 import { createInvite, previewInvite } from '../src/lib/server/auth/invites.server';
 import { codeAt, stepAt } from '../src/lib/server/auth/totp';
@@ -372,7 +373,9 @@ run('an admin takes away a second step someone lost, but not the owner’s', asy
   await at.own('switches', { mailStep: true });
   await expect(clearSecondStep({ id: crypto.randomUUID(), username: 'x', email: null, role: 'user', settings: {} }, id)).rejects.toMatchObject({ status: 403 });
   await expect(clearSecondStep({ ...admin, id: crypto.randomUUID(), owner: false }, admin.id)).rejects.toMatchObject({ code: 'coast_owner_required' });
+  expect((await person(admin, id)).account).toMatchObject({ password: true, twice: true });
   await clearSecondStep(admin, id);
+  expect((await person(admin, id)).account.twice).toBe(false);
   expect((await letter(email)).text).toContain('turned off the second step');
   expect((await at.own('')).security).toMatchObject({ mailStep: false, twice: false, codes: 0 });
 });
