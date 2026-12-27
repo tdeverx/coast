@@ -35,8 +35,9 @@
     const glass = node.firstElementChild as HTMLElement;
     return resized(() => pin?.style.setProperty('--across', `${glass.offsetWidth}px`), glass);
   };
+  const glassOf = (part: string) => [...(pin?.querySelectorAll<HTMLElement>(`${part} [data-lg-member]`) ?? [])];
   /** The pieces take over from the button while they still cover it, so all of them come apart alike. Left there, it would hold the ones in the middle together. by hand: from where they have all of their size */
-  const take = (whole: number) => pin?.querySelector('.button [data-lg-member]')?.toggleAttribute('data-lg-hidden', whole < 0.8);
+  const take = (whole: number) => glassOf('.button')[0]?.toggleAttribute('data-lg-hidden', whole < 0.8);
   /** How many places it stands from the middle, and how many share the button. */
   const stand = (place: number) => (node: HTMLElement) => {
     node.style.setProperty('--off', String(place - (many - 1) / 2));
@@ -72,7 +73,7 @@
 {#snippet shares()}{#each [0, 1, 2, 3, 4, 5].slice(0, many) as place (place)}<div class="place"><div class="share" {@attach stand(place)}><Surface material="glass" connected={false} tinted={!asks} pointed={asks && typing && digits.length === place}>{@render digit(place)}</Surface></div></div>{/each}{/snippet}
 
 <div class="pin" class:wide data-size={size} bind:this={pin}>
-  {#if button}<div class="both" {@attach share('--whole', () => !asks, 'push', { hear: take })}><Group>{@render shares()}<div class="button" {@attach measure}>{@render button(asks, pin)}</div></Group></div>{:else}{@render places()}{/if}
+  {#if button}<div class="both" {@attach share('--whole', () => !asks, 'push', { hear: take, parts: () => ({ one: glassOf('.button')[0], of: glassOf('.share') }) })}><Group>{@render shares()}<div class="button" {@attach measure}>{@render button(asks, pin)}</div></Group></div>{:else}{@render places()}{/if}
   <input bind:this={field} inert={!asks} type={sent ? 'text' : 'password'} inputmode="numeric" autocomplete={sent ? 'one-time-code' : 'off'} aria-label={label} oninput={type} onfocus={() => (typing = true)} onblur={() => (typing = false)} />
 </div>
 
