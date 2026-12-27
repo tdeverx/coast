@@ -96,6 +96,7 @@ export { blurs } from './materials/materials';
 export { swatchOf, theme, untouched, type Finish, type Slot, type Theme, type Tint } from './materials/theme';
 export { extras, plain as plainFinish, tinting } from './tokens/materials';
 export { lasts, waits } from './tokens/hands';
+export { useDialogs } from './layout/dialogs.svelte';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';

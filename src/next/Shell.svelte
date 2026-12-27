@@ -5,6 +5,9 @@
   import { page } from '$app/state';
   import { Caption, Dock, Edge, Frame, Player, Reel, Stage, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
+  import Grown from './card/Grown.svelte';
+  import { growing } from './card/growing.svelte';
+  import { forgetAll } from './card/trailers';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
@@ -111,6 +114,9 @@
   const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
   /** Something has the whole screen. */
   const full = $derived(playback.whole || reading.open || picking.open);
+  // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
+  $effect(() => { growing.covered = full || hub.open || search.open; });
+  $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest.
   const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : []);
   const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note); };
@@ -197,7 +203,7 @@
 <svelte:window onpagehide={() => void flushObservations()} onkeydown={(event) => { if (!picking.open) return search.shortcut(event); if (event.key === 'Escape') { event.preventDefault(); picking.leave(); } }} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
-{#snippet content()}{@render children()}{/snippet}
+{#snippet content()}{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>

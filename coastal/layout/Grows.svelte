@@ -35,8 +35,9 @@
     const left = within(at.left + (at.width - width) / 2, free.left, free.right - width), top = within(at.top + (at.height - height) / 2, free.top, free.bottom - height);
     start = { left: at.left - page.left, top: at.top - page.top, width: at.width, height: at.height };
     end = { left: left - page.left, top: top - page.top, width, height };
-    const row = from.closest('[role="group"]'), all = [...(row?.children ?? [])] as HTMLElement[], mine = all.findIndex((node) => node.contains(from));
-    beside = all.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - at.left : left + width - at.right }]));
+    // Only its own line, where cards stand in several.
+    const row = from.closest('[role="group"], [data-cards]'), line = ([...(row?.children ?? [])] as HTMLElement[]).filter((node) => { const { top, bottom } = node.getBoundingClientRect(); return node.contains(from) || (top < at.bottom && bottom > at.top); }), mine = line.findIndex((node) => node.contains(from));
+    beside = line.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - at.left : left + width - at.right }]));
     place(0);
     queueMicrotask(() => { set = true; });
     return () => { for (const { node } of beside) node.style.translate = ''; };
@@ -77,7 +78,7 @@
   /* As far as it may go: under the strip along the top, and an edge from the other sides. */
   .room { position: fixed; inset: var(--reach-blur) var(--space-edge) var(--space-edge); visibility: hidden; pointer-events: none; }
   .grows { position: absolute; inset: 0; pointer-events: none; }
-  .body { --out: 0; --corner: var(--radius); --side: var(--size-card); position: absolute; overflow: clip; pointer-events: auto; }
+  .body { --out: 0; --corner: var(--radius); --side: var(--size-card); position: absolute; background: var(--canvas); overflow: clip; pointer-events: auto; }
   .still { overflow: visible; }
   .inner { position: absolute; left: calc(100% / 2); top: calc(100% / 2); translate: calc(-100% / 2) calc(-100% / 2); }
   .small { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
