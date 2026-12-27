@@ -9,7 +9,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `label` | `string` | required | What it says. With `bare`, only a screen reader says it. |
 | `icon` | `IconName` |  |  |
 | `sign` | `string` |  | An emoji in place of the icon, for a reaction. |
-| `logo` | `string` |  | What it says as a picture, see-through round it, like the logo of a franchise. Without one, or `bare`, it is said in words. |
+| `logo` | `string` |  | What it says as a picture, see-through round it, like the logo of a franchise. It takes the place of the icon too. Without one, or `bare`, it is said in words. |
 | `bare` | `boolean` | `false` | The icon alone, in a circle that never changes shape, whatever its size and however little room there is. |
 | `news` | `boolean` | `false` | A dot at the icon: there is something new behind it. Say so in the label too. |
 | `count` | `number` | `0` | How many are new, in the icon itself. Only for one with room in it, like `chat`. Say it in the label too. |

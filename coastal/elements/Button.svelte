@@ -22,7 +22,7 @@
     icon?: IconName;
     /** An emoji in place of the icon, for a reaction. */
     sign?: string;
-    /** What it says as a picture, see-through round it, like the logo of a franchise. Without one, or `bare`, it is said in words. */
+    /** What it says as a picture, see-through round it, like the logo of a franchise. It takes the place of the icon too. Without one, or `bare`, it is said in words. */
     logo?: string;
     /** The icon alone, in a circle that never changes shape, whatever its size and however little room there is. */
     bare?: boolean;
@@ -102,7 +102,7 @@
   {#if ends}<Ring {ends} />{/if}
   <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign" class:own={!disabled && !passed}><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
-    {#if picture}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
+    {#if picture && (bare || !logo)}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare}<Swap id={logo ?? says} what={{ logo, says }}>{#snippet children({ logo, says })}{#if logo}<img class="logo" src={logo} alt={says} draggable="false" />{:else}<Text role={size === 'small' ? 'small' : 'body'}>{says}</Text>{/if}{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
@@ -110,7 +110,8 @@
 <style>
   /* It has colours of its own, like a picture, so it is not ink that steps back, unless it cannot be used or another one is picked. */
   .sign.own { --share: 100%; }
-  .logo { display: block; height: var(--size-icon); }
+  /* As high as the button lets it, so a small word in it can be read. */
+  .logo { display: block; height: calc(var(--size-control) - 2 * var(--space-nest)); }
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
   .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>

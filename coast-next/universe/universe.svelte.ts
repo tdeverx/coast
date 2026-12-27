@@ -9,7 +9,7 @@ export { hours, reason, spell };
 export type Title = { id: string; name: string; kind: 'film' | 'series' | 'special'; out: string; strand: string; part: string; story: number; set: string; weight: 'essential' | 'recommended' | 'optional' | 'skippable'; colours: string[]; touches: string[] };
 /** A part of the universe with its own story, like the X-Men films. */
 export type Strand = { id: string; name: string; hue: string };
-export type Universe = { id: string; name: string; tint: string; star: string; story: string; partWord: string; titles: Title[]; strands: Strand[]; parts: [string, string][]; routes: [string, string][]; until: string; unseen: string; plus: string; missing: string };
+export type Universe = { id: string; name: string; tint: string; /** The main colour of its logo, as it is in the logo's own file. */ colour: string; star: string; story: string; partWord: string; titles: Title[]; strands: Strand[]; parts: [string, string][]; routes: [string, string][]; until: string; unseen: string; plus: string; missing: string };
 export const universes = all as unknown as Universe[];
 /** The data ends here. */
 export const today = '2026-12-24';
@@ -19,8 +19,12 @@ export const daysTo = (date: string) => Math.round((+new Date(date) - +new Date(
 const find = (u: Universe, ref: string) => { const [name, year] = ref.split('@'); return u.titles.find((title) => title.name === name && (!year || title.out.startsWith(year)))!; };
 const posters = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const tall = (title: Title) => posters[`./art/${title.id}.webp`]!, wide = (title: Title) => posters[`./art/${title.id}-w.webp`]!;
-/** A drawn stand-in. In the app it is the logo picture of the Jellyfin collection, or else the company's from TMDB. */
-export const logoOf = (u: Universe) => posters[`./art/logo-${u.id}.webp`]!;
+const brands = import.meta.glob('./brand/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+/**
+ * The franchise's own logo. This repository is public, so the files are not in it: git leaves `brand/` out, and without them it is a drawn stand-in.
+ * The app ships none either. It loads the logo picture of the Jellyfin collection when it is needed, or else the company's from TMDB.
+ */
+export const logoOf = (u: Universe) => brands[`./brand/${u.id}.svg`] ?? posters[`./art/logo-${u.id}.webp`]!;
 /** A stretch of the line that belongs together, like a phase, an era or a decade. */
 export type Part = { id: string; name: string; list: Title[] };
 /** Another part of the universe that runs into a title, and what is in it by then. */

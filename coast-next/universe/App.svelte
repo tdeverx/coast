@@ -40,10 +40,10 @@
   // `#marvel-9` was every line, which is now an option of the first idea.
   read();
   if (location.search.includes('every')) verse.every = true;
-  // How much of the universe's own logo and colour there is. `?look=soft` opens with some.
+  // How much of the universe's own logo and colour there is. It opens with some, `?look=plain` with none.
   const looks = [{ id: 'plain', name: 'Plain' }, { id: 'soft', name: 'Logo and soft colour' }, { id: 'strong', name: 'Logo and strong colour' }] as const;
-  let look = $state(looks.find(({ id }) => location.search.includes(`look=${id}`))?.id ?? 'plain');
-  const page = $derived(look === 'plain' || idea.id === 'elsewhere' ? undefined : { colour: verse.u.tint, much: look });
+  let look = $state(looks.find(({ id }) => location.search.includes(`look=${id}`))?.id ?? 'soft');
+  const page = $derived(look === 'plain' || idea.id === 'elsewhere' ? undefined : { colour: verse.u.colour, much: look });
   const go = (id: string, to: number) => { if (id !== verse.u.id) verse.go(id); at = (to + ideas.length) % ideas.length; verse.clear(); scrollTo({ top: 0, behavior: 'instant' }); history.replaceState(null, '', `#${id}-${at + 1}`); };
   /** The third idea keeps the side open, with the whole order in it. */
   const beside = $derived(idea.id === 'beside' && !screen.narrow);
