@@ -124,7 +124,7 @@ export const votes = ([['night-ferry', [1, 3]], ['low-sun', [4]], ['parallax-mot
 
 /** Made-up studios, people and prizes. */
 export const reel = ([['understory', 1974], ['night-ferry', 1981], ['amber-route', 1988], ['saltglass', 1996], ['winterkeep', 2003], ['emberline', 2011], ['low-sun', 2019], ['kestrel-station', 2025]] as const).map(([id, year]) => ({ id, title: titleOf(id), art: of(id).wide!, year: String(year) }));
-export const directors = ([['Ada Finch', '7 movies, 5 you’ve seen', 'night-ferry', 0], ['Theo Marsh', '4 movies, 4 you’ve seen', 'parallax-motel', 4], ['Ines Calder', '9 movies, 2 you’ve seen', 'low-sun', 3], ['Wren Okoro', '3 movies, 1 you’ve seen', 'emberline', 1], ['Nils Aker', '11 movies, 6 you’ve seen', 'kestrel-station', 2]] as const).map(([name, line, id, face]) => ({ who: { name, art: people[face]!.face }, line, art: of(id).wide! }));
+export const directors = ([['Ada Finch', '7 movies, 5 you’ve seen', 'night-ferry', 0, ['night-ferry', 'amber-route', 'winterkeep']], ['Theo Marsh', '4 movies, 4 you’ve seen', 'parallax-motel', 4, ['parallax-motel', 'emberline', 'glasshouse-nine']], ['Ines Calder', '9 movies, 2 you’ve seen', 'low-sun', 3, ['low-sun', 'saltglass', 'understory']], ['Wren Okoro', '3 movies, 1 you’ve seen', 'emberline', 1, ['emberline', 'hollow-tide', 'night-ferry']], ['Nils Aker', '11 movies, 6 you’ve seen', 'kestrel-station', 2, ['kestrel-station', 'paper-astronomers', 'low-sun']]] as const).map(([name, line, id, face, ids]) => ({ who: { name, art: people[face]!.face }, line, ids, art: of(id).wide! }));
 export const palette = ['low-sun', 'saltglass', 'parallax-motel', 'glasshouse-nine', 'winterkeep', 'emberline', 'understory'].map((id) => ({ id, title: titleOf(id), art: of(id).wide! }));
 export const letters = ([['night-ferry', 'Best picture'], ['low-sun', 'Best director'], ['kestrel-station', 'Best actress'], ['winterkeep', 'Best actor'], ['glasshouse-nine', 'Best animation'], ['hollow-tide', 'Best song']] as const).map(([id, prize]) => ({ id, title: titleOf(id), name: of(id).name, prize, art: of(id).tall! }));
 /** Who was up for it each year, the winner in the middle. */
@@ -147,10 +147,10 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Directors', from: 65, all: ['Clapperboards*', 'In their colours*'] },
   { name: 'Awards', from: 67, all: ['The envelope*', 'On the stage*', 'What it won', 'It should have won*'] },
 ];
-/** Approved by Taylor, so no idea any more. The others keep their numbers. */
-const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63];
-export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number)) }));
-/** Two ideas that are the same row. */
+/** Two ideas that became the same row go by the first number. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
+/** Approved by Taylor, so no idea any more. The others keep their numbers. */
+const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63, 20];
+export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number) && !shares[number]) }));
 export const rowOf = (number: number) => String(shares[number] ?? number);
-export const markOf = (number: number) => [number, ...Object.entries(shares).filter(([, row]) => row === number).map(([one]) => one)].join(', ');
+export const markOf = (number: number) => String(number);

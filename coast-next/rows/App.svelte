@@ -10,7 +10,7 @@
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
   /** The one pointed at, for the titles that go along. Every row lets the rest step back by itself. */
-  let over = $state<Made>(), where = $state('');
+  let over = $state.raw<Made>(), where = $state('');
   const point = (row: string, one: Made) => (is: boolean) => { if (is) { over = one; where = row; } else if (over === one && where === row) over = undefined; };
   const at = (row: string) => (where === row ? over : undefined);
   const none = () => {};
@@ -107,7 +107,9 @@
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
   <Section title="Tidewater" mark={markOf(51)} says={tideSays} end={orderEnd} steps>{#each tale as one (one.id)}<Way by={order === 'set' ? one.by : 0}>{@render card(one.title, { corners: bare, caption: true, line: order === 'set' ? `Set in ${one.set}` : String(one.out) })}</Way>{/each}</Section>
 
-  <Section title="Worlds" mark={markOf(52)} size="large" steps>{#each worlds as one (one.name)}<World {...one} onclick={none} />{/each}</Section>
+  <Section title="Worlds" mark="52a" size="large" steps>{#each worlds as one (one.name)}<World {...one} onclick={none} />{/each}</Section>
+  <Section title="Worlds" mark="52b" steps>{#each worlds as one (one.name)}<World as="circle" {...one} onclick={none} />{/each}</Section>
+  <Section title="Worlds" mark="52c" steps>{#each worlds as one (one.name)}<World as="wheels" {...one} onclick={none} />{/each}</Section>
 
   <Section title={forked} mark={markOf(53)} size="large" high={2} steps>{#each forks as { id, title, line, ...one } (id)}<Way {...one}>{@render card(title, { corners: bare, caption: true, line }, !one.spans)}</Way>{/each}</Section>
 
@@ -131,7 +133,7 @@
   {#snippet reelSays()}{@render words('Fifty years of')}<Cutout text="Oak Street" art={titleOf('understory').wide ?? undefined} onclick={none} />{/snippet}
   <Section title="Fifty years of Oak Street" mark={markOf(64)} says={reelSays} steps>{#each reel as one (one.id)}<Film art={one.art} edge={one.year}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: bare })}{/snippet}</Film>{/each}</Section>
 
-  <Section title="Directors you come back to" mark={markOf(65)} steps>{#each directors as one (one.who.name)}<Slate {...one} onclick={none} />{/each}</Section>
+  <Section title="Directors you come back to" mark={markOf(65)} steps>{#each directors as one (one.who.name)}{@const { ids, ...slate } = one}<Slate {...slate} onclick={none}>{#each ids as id (id)}{@render card(titleOf(id), { corners: bare })}{/each}</Slate>{/each}</Section>
 
   {#snippet paletteSays()}{@render words('In the colours of')}<Heads faces={[{ name: 'Ines Calder', art: people[3]!.face }]} />{@render words('Ines Calder')}{/snippet}
   <Section title="In the colours of Ines Calder" mark={markOf(66)} says={paletteSays} steps>{#each palette as one (one.id)}{#snippet picture()}<Veil as="stripes" shape="wide" art={one.art} open={heard === one.id} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, corners: bare, onpoint: (is) => { heard = is ? one.id : ''; } })}{/each}</Section>
