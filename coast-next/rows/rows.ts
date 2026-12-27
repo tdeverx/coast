@@ -146,6 +146,7 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Studios', from: 63, all: ['Through the name*', 'One long reel*'] },
   { name: 'Directors', from: 65, all: ['Clapperboards*', 'In their colours*'] },
   { name: 'Awards', from: 67, all: ['The envelope*', 'On the stage*', 'What it won', 'It should have won*'] },
+  { name: 'Places', from: 71, all: ['A night at the movies*', 'Billboards on a night road*', 'By torchlight*', 'Scratch to see', 'From the train*', 'Weightless', 'Your stars in the sky*', 'Let it decide*'] },
 ];
 /** Two ideas that became the same row go by the first number. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
@@ -154,3 +155,16 @@ const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 5
 export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number) && !shares[number]) }));
 export const rowOf = (number: number) => String(shares[number] ?? number);
 export const markOf = (number: number) => String(number);
+
+/** What a row that is a place shows. `line` says why it is in there. */
+const filmed = (line: (one: Made, i: number) => string, ...ids: string[]) => (ids.length ? ids.map((id) => chart.find((one) => one.id === id)!) : chart).map((one, i) => ({ id: one.id, name: one.name, line: line(one, i), wide: one.wide!, tall: one.tall! }));
+export const placed = {
+  cinema: filmed((_, i) => ['19:30, June and 4 others are going', '20:00', '20:15, Rowan is going', '21:00', '21:45', '22:10', '22:30'][i] ?? '23:00', 'night-ferry', 'low-sun', 'emberline', 'kestrel-station', 'saltglass', 'parallax-motel', 'winterkeep'),
+  road: filmed(({ minutes }) => `On the way somewhere, ${lasts(minutes)}`, 'parallax-motel', 'amber-route', 'low-sun', 'night-ferry', 'emberline', 'winterkeep', 'saltglass'),
+  torch: filmed(({ who }) => `${who[0]!.name} could not sleep`),
+  scratch: filmed(({ minutes }) => lasts(minutes), 'hollow-tide', 'understory', 'emberline', 'low-sun', 'kestrel-station', 'saltglass', 'winterkeep', 'parallax-motel'),
+  train: filmed((_, i) => ['The coast at dusk', 'A field in late summer', 'The dunes', 'The far north', 'Deep in the woods', 'Open water', 'The volcano'][i]!, 'saltglass', 'low-sun', 'amber-route', 'winterkeep', 'understory', 'night-ferry', 'emberline'),
+  floating: filmed(({ minutes }) => lasts(minutes)),
+  sky: filmed((_, i) => (i < 4 ? 'The Sailor, what you watch by the sea' : i < 7 ? 'The Fox, what keeps you up late' : 'The Lantern, what you watch again'), 'night-ferry', 'saltglass', 'hollow-tide', 'low-sun', 'emberline', 'parallax-motel', 'kestrel-station', 'winterkeep', 'understory', 'amber-route'),
+  reels: filmed(({ minutes, match }) => `${lasts(minutes)}, ${match}% match`),
+};

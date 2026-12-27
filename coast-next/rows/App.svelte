@@ -5,7 +5,8 @@
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
+  import Scene from './Scene.svelte';
+  import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, placed, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -43,7 +44,6 @@
   // What they share.
   const shared = ['At sea', 'Slow', 'One night', 'Lonely places'];
   let trait = $state('At sea');
-  const lovers = ({ who: all }: Made) => (all.length > 2 ? `${all.length} friends` : all.map(({ name }) => name).join(' and '));
   const match = $derived(at('match')?.match ?? 92);
   const ferry = chart[0]!;
 
@@ -102,6 +102,16 @@
   <!-- What the title of the row says is not said again on every card. -->
   <!-- With `line` each has its name under it and why it is in this row, for what neither its picture nor the title of the row says. -->
   {#snippet posters(all: Made[], row = '', corners: Corners = {}, line?: (one: Made) => string)}{#each all as one (one.id)}{@render card(one.title, { corners, onpoint: point(row, one), ...(line && { caption: true, line: line(one) }) })}{/each}{/snippet}
+
+  <!-- Rows that are a place instead of cards. -->
+  <Section title="Tonight at the movies" mark={markOf(71)}><Scene as="cinema" all={placed.cinema} onopen={does.open} /></Section>
+  <Section title="The long way home" mark={markOf(72)}><Scene as="road" all={placed.road} onopen={does.open} /></Section>
+  <Section title="Not before bed" mark={markOf(73)}><Scene as="torch" all={placed.torch} onopen={does.open} hint="Something is in here" /></Section>
+  <Section title="Scratch one" mark={markOf(74)}><Scene as="scratch" all={placed.scratch} onopen={does.open} hint="Rub it off to see" /></Section>
+  <Section title="From the window seat" mark={markOf(75)}><Scene as="train" all={placed.train} onopen={does.open} /></Section>
+  <Section title="Zero gravity" mark={markOf(76)}><Scene as="floating" all={placed.floating} onopen={does.open} /></Section>
+  <Section title="Written in your stars" mark={markOf(77)}><Scene as="sky" all={placed.sky} onopen={does.open} /></Section>
+  <Section title="Let it decide" mark={markOf(78)}><Scene as="reels" all={placed.reels} onopen={does.open} hint="Let’s see" action="Decide for me" /></Section>
 
   {#snippet tideSays()}<Cutout text="Tidewater" art={titleOf('hollow-tide').wide ?? undefined} onclick={none} />{/snippet}
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
@@ -175,8 +185,6 @@
   {#snippet likeSays()}{@render words('More like')}{@render named(ferry)}{/snippet}
   <Section title="Quiet and strange" mark={markOf(7)} steps>{#each chart as one (one.id)}<Strip name={one.name} line={lasts(one.minutes)} art={one.wide!} open={slice === one.id}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: slice === one.id ? {} : bare, onpoint: (is) => { if (is) slice = one.id; }, onclick: () => { if (slice === one.id) does.open(one.id); else slice = one.id; } })}{/snippet}</Strip>{/each}</Section>
 
-  {#snippet friendSays()}{@const all = at('friend')?.who ?? people}<Swap id={all.map(({ id }) => id).join()} what={all} fit>{#snippet children(some)}<Stack across gap="nest"><Heads faces={some.map(faceOf)} /><Text role="title">{some.length === people.length ? 'Friends love these' : some.length > 2 ? `${some.length} friends loved this` : some.length === 2 ? `${some[0]!.name} and ${some[1]!.name} loved this` : `${some[0]!.name} loved this`}</Text></Stack>{/snippet}</Swap>{/snippet}
-  <Section title="Friends love these" mark={markOf(20)} says={friendSays} steps>{@render posters(chart.toReversed(), 'friend', { 'bottom-right': [] }, lovers)}</Section>
 
   <Section title="One for every day" mark={markOf(30)} steps><Pad {pages} bind:at={day} onclick={({ id }) => does.open(id)} />{#each pages.slice(0, day).toReversed() as one (one.id)}{@render card(titleOf(one.id), { badges: [{ id: 'day', label: `${one.when} ${one.day}` }], corners: { 'top-left': ['day'] } })}{/each}</Section>
 
