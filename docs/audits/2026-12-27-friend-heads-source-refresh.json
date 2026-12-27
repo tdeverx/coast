@@ -5,7 +5,7 @@
  "review": [
   "The friends' heads on cards asked the sharing rules for every tracked film and episode under every title in sight, and read the rows of everyone on the server before keeping those of friends. The question now starts from the person's friends and asks once per friend, section and category.",
   "Measured on 27 December 2026 with made-up data only (520 series, 36,400 episodes, four people, everything collected), PostgreSQL 19: 22 series 658 to 728 ms before and 97 to 107 ms after; 60 series 1,397 to 1,991 ms before and 204 to 322 ms after; 60 films, episodes or seasons 111 to 283 ms before and 96 to 154 ms after. All seven answers were the same, character for character. The database tests of social, read projections, reading sessions, benchmarks and Trakt activity pass.",
-  "Not measured or proven: a real library. The reason to look was a live installation where this question was cancelled about once a minute while the database's disk use grew; that it causes the growth is likely but not proven."
+  "Not measured or proven: a real library. The reason to look was a live installation where this question took up to about 5 seconds and was cancelled about once a minute. It was suspected of filling the database's disk with temporary files, but the growth went on without it."
  ],
  "files": {
   "src/lib/social/queries.server.ts": {
