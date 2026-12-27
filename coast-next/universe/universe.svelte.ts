@@ -48,7 +48,12 @@ export class Verse {
   strand = $state<string>();
   /** Only what is still to be seen. */
   left = $state(false);
+  /** Every part of the universe has a line of its own down the timeline. */
+  every = $state(false);
+  /** One line or every one, and it stays that way for the next visit. */
+  lines(every: boolean) { this.every = every; try { localStorage.setItem('universe-lines', every ? 'every' : 'one'); } catch { /* Nothing is kept there, so it is one line again next time. */ } }
   constructor() {
+    try { this.every = localStorage.getItem('universe-lines') === 'every'; } catch { /* One line. */ }
     for (const u of universes) {
       const not = new Set(many(u, u.unseen));
       for (const title of [...u.titles.filter((one) => one.out < u.until && !not.has(one)), ...many(u, u.plus)]) this.seen.add(title.id);

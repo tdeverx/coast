@@ -27,7 +27,7 @@
     disabled?: boolean;
     /** All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. */
     tall?: boolean;
-    /** What someone looks at, when that is not where it is: a dot on the line. A drag and the keys then move the dot, and the line stays lit up to `at`. */
+    /** What someone looks at, when that is not where it is: all of the ink goes up to the nearer of the two, and less of it on to the other. A drag and the keys then move this one, and `at` stays. */
     look?: number;
     /** How far an arrow key goes, for a line that does not count in seconds. */
     step?: number;
@@ -38,9 +38,10 @@
     /** What a mouse points at, in seconds, to say what is there. Nothing while none does. */
     pointing?: number;
   } = $props();
-  const now = $derived(Math.min(length, Math.max(0, (look === undefined ? moving : undefined) ?? at)));
-  /** The dot, or without one where the line is lit up to. */
-  const seen = $derived(look === undefined ? now : Math.min(length, Math.max(0, moving ?? look)));
+  /** What is looked at, or without that where it is. */
+  const seen = $derived(Math.min(length, Math.max(0, moving ?? look ?? at)));
+  /** Lit up to the nearer of the two, and less so on to the other. */
+  const now = $derived(look === undefined ? seen : Math.min(seen, at)), on = $derived(look === undefined ? 0 : Math.max(seen, at));
 
   // The line answers as an icon does, by how much of its ink there is. Held, it stays as clear as pointed at: someone is looking at where it goes.
   const answer = useAnswer(() => !disabled, () => false);
@@ -55,13 +56,9 @@
   const parts = $derived(partsOf({ length, chapters, segments }, wide ? (short / wide) * length : 0));
   const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
     node.style.setProperty('--long', String(length ? (to - from) / length : 1));
-    node.style.setProperty('--done', String(to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 0));
-  };
-  /** The cuts take room too, so it stands past those before it. */
-  const dotted: Attachment<HTMLElement> = (node) => {
-    node.style.setProperty('--seen', String(length ? seen / length : 0));
-    node.style.setProperty('--cuts', String(Math.max(0, parts.findLastIndex(({ from }) => from <= seen))));
-    node.style.setProperty('--all', String(parts.length - 1));
+    const share = (at: number) => String(to > from ? Math.min(1, Math.max(0, (at - from) / (to - from))) : 0);
+    node.style.setProperty('--done', share(now));
+    node.style.setProperty('--on', share(on));
   };
   const drag: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -87,15 +84,14 @@
   }
 </script>
 
-<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(seen)} aria-valuetext={says ? says(seen) : kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}{#if look !== undefined}<span class="dot" {@attach dotted}></span>{/if}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(seen)} aria-valuetext={says ? says(seen) : kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}>{#if look !== undefined}<i class="on"></i>{/if}<i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
   .scrubber { display: flex; align-items: center; gap: var(--space-tight); height: var(--space-gap); border-radius: var(--radius-round); touch-action: none; cursor: pointer; pointer-events: auto; }
   .tall::before { content: ''; position: absolute; inset: 0; }
   .scrubber[aria-disabled] { cursor: default; }
-  .part { --done: 0; --long: 1; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
-  /* It takes no room, so the line under it is as long as ever. It stands at the end of it and goes back from there. */
-  .dot { --seen: 0; --cuts: 0; --all: 0; position: relative; flex: none; width: var(--space-gap); height: var(--space-gap); margin-inline-start: calc(-1 * (var(--space-gap) + var(--space-tight))); left: calc((100% - var(--all) * var(--space-tight)) * var(--seen) + var(--cuts) * var(--space-tight) - 100% + var(--space-nest)); border-radius: var(--radius-round); background: currentColor; }
-  i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
+  .part { --done: 0; --on: 0; --long: 1; position: relative; flex: var(--long) 1 0; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: hidden; background: var(--fill-quiet); }
+  i { position: absolute; inset: 0 auto 0 0; width: calc(100% * var(--done)); border-radius: var(--radius-round); background: color-mix(in srgb, currentColor var(--share), transparent); transition: background var(--motion); }
+  .on { width: calc(100% * var(--on)); background: color-mix(in srgb, currentColor var(--opacity-off), transparent); }
 </style>

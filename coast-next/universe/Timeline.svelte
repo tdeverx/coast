@@ -1,12 +1,9 @@
 <!-- 1. One line through the universe. Above you is what you have seen, you stand in the middle of it, and below you is what is ahead. -->
-<script module lang="ts">
-  import { Stops } from '../../coastal';
-  /** The page and its foot stand in two layers, and the button at the foot leads back up the page. */
-  export const trip = $state<{ away?: 'up' | 'down'; look?: number; line?: Stops }>({});
-</script>
 <script lang="ts">
-  import { Hero, Page, Stack, Stop, Text, screen, type Featured } from '../../coastal';
+  import { Hero, Page, Stack, Stop, Stops, Text, screen, type Featured } from '../../coastal';
+  import { trip } from './trip.svelte';
   import Does from './Does.svelte';
+  import TimelineAll from './TimelineAll.svelte';
   import Titled from './Titled.svelte';
   import { daysTo, hours, plural, reason, type Title, type Verse } from './universe.svelte';
   let { verse }: { verse: Verse } = $props();
@@ -33,7 +30,7 @@
 
 {#snippet actions(_: Featured)}<Does {verse} title={verse.next} />{/snippet}
 
-<Page>{#key verse.order}<Stops bind:this={trip.line} label={`${verse.u.name}, from start to end`} at={verse.next.id} bind:away={trip.away} bind:look={trip.look}>
+{#if verse.every}<TimelineAll {verse} />{:else}<Page>{#key verse.order}<Stops bind:this={trip.line} label={`${verse.u.name}, from start to end`} at={verse.next.id} bind:away={trip.away} bind:look={trip.look}>
   {#each stretches as { id, kind, name, line, when, list, hue, passed } (id)}
     {@const title = list[0]!}
     {#if kind === 'part'}<Stop {id} says={when} {passed} {...passed ? long(list) : {}} by="top" close={!passed}><Stack><Stack gap="tight"><Text as="h2" role="title">{name}</Text><Text quiet>{line}</Text></Stack>{#if passed}<Stack across="wrap" gap="nest">{#each list as one (one.id)}<Titled {verse} title={one} size="small" aside={!verse.seen.has(one.id)} />{/each}</Stack>{/if}</Stack></Stop>
@@ -41,4 +38,4 @@
     {:else if kind === 'joins'}<Stop {id} joins={hue} by="top" close><Stack gap="nest"><Text>{name}</Text><Stack across="wrap" gap="nest">{#each list.slice(screen.phone ? -3 : -8) as one (one.id)}<Titled {verse} title={one} size="small" />{/each}</Stack></Stack></Stop>
     {:else}<Stop {id} says={verse.when(title)} {...long(list)}><Stack across="wrap" gap="gap"><Titled {verse} {title} shape="wide" /><Stack gap="tight"><Text quiet>{wait(title) ?? verse.facts(title).slice(0, 1).concat(verse.facts(title)[2]!).join(', ')}</Text><Text as="p" role="read" long>{reason(title)}</Text></Stack></Stack></Stop>{/if}
   {/each}
-</Stops>{/key}</Page>
+</Stops>{/key}</Page>{/if}

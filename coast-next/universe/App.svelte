@@ -14,7 +14,6 @@
   import Order from './Order.svelte';
   import Orders from './Orders.svelte';
   import Timeline from './Timeline.svelte';
-  import TimelineAll from './TimelineAll.svelte';
   import TimelineFoot from './TimelineFoot.svelte';
   import Wall from './Wall.svelte';
   import Worlds from './Worlds.svelte';
@@ -33,13 +32,14 @@
     { id: 'worlds', name: 'Worlds', page: Worlds, foot: WorldsFoot },
     { id: 'countdown', name: 'Countdown', page: Countdown },
     { id: 'elsewhere', name: 'Tracker elsewhere', page: Elsewhere, foot: ElsewhereFoot },
-    { id: 'timeline-all', name: 'Timeline, every line', page: TimelineAll, foot: TimelineFoot },
   ];
   let at = $state(0);
   const idea = $derived(ideas[at]!), clean = location.search.includes('clean');
   // `#marvel-3` is the third idea about Marvel.
-  const read = () => { const [, id, number] = /^#(.+)-(\d+)$/.exec(location.hash) ?? []; if (id) { if (verse.u.id !== id) verse.go(id); at = Math.min(ideas.length, Math.max(1, Number(number))) - 1; } };
+  const read = () => { const [, id, number] = /^#(.+)-(\d+)$/.exec(location.hash) ?? []; if (id) { if (number === '9') { verse.every = true; at = 0; if (verse.u.id !== id) verse.go(id); return; } if (verse.u.id !== id) verse.go(id); at = Math.min(ideas.length, Math.max(1, Number(number))) - 1; } };
+  // `#marvel-9` was every line, which is now an option of the first idea.
   read();
+  if (location.search.includes('every')) verse.every = true;
   // How much of the universe's own logo and colour there is. `?look=soft` opens with some.
   const looks = [{ id: 'plain', name: 'Plain' }, { id: 'soft', name: 'Logo and soft colour' }, { id: 'strong', name: 'Logo and strong colour' }] as const;
   let look = $state(looks.find(({ id }) => location.search.includes(`look=${id}`))?.id ?? 'plain');

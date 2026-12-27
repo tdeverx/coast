@@ -16,8 +16,9 @@
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
+  import Along from './Along.svelte';
   import { Drop, type Held } from './hands.svelte';
-  import Swap from '../materials/Swap.svelte';
+  import Jump from './Jump.svelte';
   import { waits } from '../tokens/hands';
   import { screen } from '../tokens/screen';
 
@@ -80,15 +81,11 @@
   {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
-{#snippet jump(back: boolean)}<div class="jump" inert={!jumps} {@attach share('--near', () => jumps, 'push')}><div class="in" {@attach focus(() => jumps, 'push')}>{@render step(back)}</div></div>{/snippet}
-{#snippet where()}<div class="line">
-  <div class="lead">
-    <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
-    <Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text>
-  </div>
+{#snippet jump(back: boolean)}<Jump shown={jumps}>{@render step(back)}</Jump>{/snippet}
+{#snippet where()}<Along id={playing.id} name={playing.title} {line} at={place(playing.kind, playing.at)} {rest} over={screen.narrow}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
   {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
-</div>{/snippet}
+</Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
 {#if all}<div class="all" data-at={at}>
@@ -147,22 +144,6 @@
   [data-at='left'] > .first { flex-direction: row-reverse; }
   /* The line with a jump at each of its ends, back before it and on after it, whichever side play stands on. */
   .mid { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
-  /* Nothing at rest, so the line has their room. As high as the pill, so a pointer gets there from the line whichever way it goes. */
-  .jump { --near: 0; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-self: stretch; width: calc(max(0, var(--near)) * var(--size-control)); margin-block: calc(-1 * var(--space-nest)); pointer-events: auto; }
-  .jump > .in { opacity: 0; visibility: hidden; }
-  /* The line keeps its own room beside a jump too, so what is seen of the row stands equally far apart all along it: a sign has as much round it in its button. */
-  /* It is there to be read, so all of the ink stays although the glass can be pressed. */
-  /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
-  .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); overflow-x: clip; }
-  /* As high as the pill, so the line is easy to hit. */
-  .first .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
-  .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block-start: var(--space-nest); }
-  /* What is left of it goes out of sight where its name would have too little room. */
-  .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .names { flex: 1 1 var(--width-least); min-width: 0; }
-  /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
-  .name > :global(:last-child:not(:first-child)) { flex: 1 1 var(--width-least); }
   /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. `--past` is how far it comes out at each side. */
   .volume { --loud: 0; --past: calc(var(--width-least) / 2 + var(--space-gap)); --out: max(0, var(--loud)); position: relative; }
   .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--past)); pointer-events: auto; opacity: 0; visibility: hidden; }

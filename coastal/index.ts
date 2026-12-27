@@ -7,6 +7,8 @@ export { default as Section } from './layout/Section.svelte';
 export { default as Stops } from './layout/Stops.svelte';
 export { default as Stop } from './layout/Stop.svelte';
 export type { StopLine } from './layout/rails';
+export { default as Along } from './layout/Along.svelte';
+export { default as Jump } from './layout/Jump.svelte';
 export { default as Tracker } from './layout/Tracker.svelte';
 export { default as Frames } from './layout/Frames.svelte';
 export { default as Wall } from './layout/Wall.svelte';

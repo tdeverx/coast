@@ -1,8 +1,8 @@
-<!-- 9. The timeline of the first idea with every part of the universe on a line of its own down the side. Where two of them meet, one line runs into the other. -->
+<!-- The timeline with every part of the universe on a line of its own down the side. Where two of them meet, one line runs into the other. -->
 <script lang="ts">
   import { Hero, Page, Stack, Stop, Stops, Text, screen, type Featured, type StopLine } from '../../coastal';
   import Does from './Does.svelte';
-  import { trip } from './Timeline.svelte';
+  import { trip } from './trip.svelte';
   import Titled from './Titled.svelte';
   import { daysTo, hours, plural, reason, type Title, type Verse } from './universe.svelte';
   let { verse }: { verse: Verse } = $props();
