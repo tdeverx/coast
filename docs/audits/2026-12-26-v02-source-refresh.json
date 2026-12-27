@@ -9,7 +9,7 @@
   "files": {
     "tests/performance-audit-register.test.ts": {
       "previous": "e4468aeacc9c77ba44758f29fab4cf8781bda000f67129550dfeda1678874e78",
-      "current": "9d8183476e346d1274090243d1b58c79cdee224eafac1549404c6964e5a778bb"
+      "current": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792"
     },
     "scripts/ui-inventory.ts": {
       "previous": "94574f3e63655ffc63649b0f0453de7b33a1d87b01689bcccf8f5003f45645c5",

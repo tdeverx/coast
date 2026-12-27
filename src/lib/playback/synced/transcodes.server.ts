@@ -1,13 +1,15 @@
 import { withoutRequestConfig } from '#lib/server/config.js';
 import { sharedResourcePath } from '#lib/sharing/policy.js';
 import { timelinePosition, type RoomState } from './model';
+import { laterPiece, leadAfter, pieceTiming } from './timing';
 
 /**
  * People in a party whose streams would be converted the same way read one Jellyfin transcode instead of starting one each.
  * Jellyfin finds a transcode by its play session and device, so Coast gives a party's one its own names and asks for each
  * piece either there or in the person's own. Asking a transcode for a piece it isn't near makes Jellyfin start it again
  * somewhere else, for everyone who reads it: only pieces around the party's place go to the shared one, and everything
- * else, and everything that fails, stays with the person's own transcode, as outside a party.
+ * else, and everything that fails, stays with the person's own transcode, as outside a party. Two transcodes don't always
+ * agree on the time to the millisecond, so each piece is checked against the one before it on its way out.
  */
 type Place = Pick<RoomState, 'id' | 'revision' | 'mediaId' | 'mediaType' | 'positionSeconds' | 'paused' | 'bufferingPaused' | 'updatedAt' | 'durationSeconds' | 'ended'>;
 type Piece = { number: number; start: number; length: number; path: string; key: string };
@@ -19,7 +21,6 @@ export type PartyReader = {
   /** The piece as this person's own transcode names it. */
   path: string;
   signal: AbortSignal;
-  /** Reads one piece completely, so a slow line never holds up the transcode. */
   read: (path: string, signal: AbortSignal) => Promise<Response>;
   stop: (deviceId: string, playSessionId: string) => Promise<void>;
   /** Ends this person's own transcode, which would otherwise go on to the end of the film. */
@@ -42,7 +43,9 @@ type Run = {
 };
 type Viewer = { reader: PartyReader; inARow: number; own: boolean };
 type Group = { roomId: string; key: string; viewers: Map<string, Viewer>; run: Run | null; strikes: number; restUntil: number };
-type Room = { place: Place; people: Map<string, { at: number; joined: boolean }>; changed: Set<() => void> };
+/** The end of a piece someone was given, and how much later than its transcode made it. */
+type Given = { last: number; lead: number };
+type Room = { place: Place; people: Map<string, { at: number; joined: boolean }>; given: Map<string, { mediaId: string; pieces: Map<number, Given> }>; changed: Set<() => void> };
 
 /** Heartbeats come every two seconds, but a browser holds back a hidden page to one a minute. */
 const presentMs = 75_000;
@@ -106,7 +109,7 @@ export function seenInParty(userId: string, place: Place, joined = true) {
   let room = state.rooms.get(place.id);
   if (!room) {
     if (process.env.COAST_PARTY_TRANSCODES === 'own') return;
-    state.rooms.set(place.id, room = { place, people: new Map(), changed: new Set() });
+    state.rooms.set(place.id, room = { place, people: new Map(), given: new Map(), changed: new Set() });
     // The timer outlives the request that started it and must not keep that request's settings.
     state.sweep ??= withoutRequestConfig(() => { const timer = setInterval(sweep, 10_000); timer.unref(); return timer; });
   }
@@ -119,6 +122,7 @@ export function seenInParty(userId: string, place: Place, joined = true) {
 }
 export function leftParty(userId: string, roomId: string) {
   state.rooms.get(roomId)?.people.delete(userId);
+  state.rooms.get(roomId)?.given.delete(userId);
   tidy(roomId);
 }
 /** Joining a party leaves every other one. */
@@ -131,7 +135,7 @@ export function forgetRoom(roomId: string) {
 }
 function sweep() {
   for (const [id, room] of [...state.rooms]) {
-    for (const [userId, person] of [...room.people]) if (Date.now() - person.at >= presentMs) room.people.delete(userId);
+    for (const [userId, person] of [...room.people]) if (Date.now() - person.at >= presentMs) { room.people.delete(userId); room.given.delete(userId); }
     if (!room.people.size) state.rooms.delete(id);
     tidy(id);
   }
@@ -194,10 +198,34 @@ function strike(group: Group, run: Run) {
   if (group.run === run) endRun(group);
 }
 
-/** The piece from the party's transcode, or nothing when this person should use their own. */
+/** A piece for someone in a party, or nothing when this isn't one. */
 export async function partySegment(reader: PartyReader): Promise<Response | null> {
   const room = roomOf(reader.userId, reader.mediaId), piece = room && partyPiece(reader.path);
   if (!room || !piece) return null;
+  return await fromParty(reader, room, piece) ?? inTime(reader, room, piece, await reader.read(reader.path, reader.signal));
+}
+/** The piece as the player can put it behind the last one, whichever transcode that came from. */
+async function inTime(reader: PartyReader, room: Room, piece: Piece, response: Response, shared = false) {
+  // Some players ask for "everything from the first byte", which is answered as a part that is the whole.
+  const [, end, size] = /^bytes 0-(\d+)\/(\d+)$/.exec(response.headers.get('content-range') ?? '') ?? [];
+  const whole = response.status === 200 || response.status === 206 && size !== undefined && Number(end) + 1 === Number(size);
+  if (!whole || Number(response.headers.get('content-length') ?? 0) > maximumBytes) {
+    if (!shared) return response;
+    await response.body?.cancel();
+    throw new Error('The shared transcode has no such piece.');
+  }
+  // To its end before it goes on, so a slow line never holds up the transcode.
+  const bytes = new Uint8Array(await response.arrayBuffer()), timing = pieceTiming(bytes);
+  if (shared && !timing) throw new Error('This piece has no clock to go by.');
+  let given = room.given.get(reader.userId);
+  if (given?.mediaId !== reader.mediaId) room.given.set(reader.userId, given = { mediaId: reader.mediaId, pieces: new Map() });
+  given.pieces.delete(piece.number);
+  const lead = timing ? leadAfter(given.pieces.get(piece.number - 1), timing) : 0;
+  if (timing) given.pieces.set(piece.number, { last: timing.last + lead, lead });
+  return new Response(lead ? laterPiece(bytes, lead) : bytes, { status: response.status, headers: response.headers });
+}
+/** The piece from the party's transcode, or nothing when this person should use their own. */
+async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
   const id = `${room.place.id} ${reader.instanceId} ${piece.key}`;
   let group = state.groups.get(id);
   if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, strikes: 0, restUntil: 0 });
@@ -228,10 +256,9 @@ export async function partySegment(reader: PartyReader): Promise<Response | null
   const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const response = await reader.read(sharedResourcePath(reader.path, {
+    const response = await inTime(reader, room, piece, await reader.read(sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), AbortSignal.timeout(opening ? firstMs : nextMs));
-    if (response.status !== 200 && response.status !== 206) throw new Error('The shared transcode has no such piece.');
+    }), AbortSignal.timeout(opening ? firstMs : nextMs)), true);
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
     if (known && performance.now() - started > madeAgainMs) strike(group, run);
@@ -254,13 +281,4 @@ export async function partySegment(reader: PartyReader): Promise<Response | null
 }
 function tidyEmpty(except: Group) {
   for (const [id, group] of [...state.groups]) if (group !== except && !group.viewers.size) { endRun(group, [...except.viewers.values()].at(-1)?.reader); state.groups.delete(id); }
-}
-
-/** Reads a piece to its end before it is passed on. */
-export async function wholePiece(response: Response) {
-  if (Number(response.headers.get('content-length') ?? 0) > maximumBytes) {
-    await response.body?.cancel();
-    throw new Error('This piece is too large to share.');
-  }
-  return new Response(await response.arrayBuffer(), { status: response.status, headers: response.headers });
 }

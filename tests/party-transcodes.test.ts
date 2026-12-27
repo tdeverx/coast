@@ -1,5 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { forgetRoom, leftParty, partyPiece, partySegment, seenInParty, wholePiece, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
+import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/synced/timing.js';
+import { forgetRoom, leftParty, partyPiece, partySegment, seenInParty, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
 
 const start = Date.parse('2026-12-26T12:00:00Z');
 let revision = 0, clock = start;
@@ -9,26 +10,44 @@ const place = (positionSeconds: number, extra = {}) => ({ id: 'room', revision: 
 /** The piece as the transcode of one person names it. */
 const piece = (user: string, number: number, extra = '') =>
   `/videos/item/hls1/main/${number}.ts?DeviceId=device-${user}&PlaySessionId=session-${user}&ApiKey=key-${user}&VideoBitrate=2872000&runtimeTicks=${number * 30_000_000}&actualSegmentLengthTicks=30000000${extra}`;
+/** Three seconds of MPEG-TS as Jellyfin makes it: a clock reference, 72 pictures and some sound. `late` is what beginning with the film adds. */
+const late = 4180, frame = 3754;
+function film(number: number, delay = 0) {
+  const packets: number[] = [], start = 900_000 + number * 270_000 + delay;
+  const stamp = (mark: number, time: number) => [mark | Math.floor(time / 2 ** 30) << 1 | 1, time >> 22 & 0xff, (time >> 15 & 0x7f) << 1 | 1, time >> 7 & 0xff, (time & 0x7f) << 1 | 1];
+  const add = (stream: number, time: number, reference: boolean) => {
+    const adaptation = reference ? [7, 0x10, Math.floor(time / 2 ** 25), time >> 17 & 0xff, time >> 9 & 0xff, time >> 1 & 0xff, (time & 1) << 7 | 0x7e, 0] : [];
+    const head = [0x47, 0x41, 0, reference ? 0x30 : 0x10, ...adaptation, 0, 0, 1, stream, 0, 0, 0x80, 0xc0, 10, ...stamp(0x30, time + 7508), ...stamp(0x10, time)];
+    packets.push(...head, ...new Array(188 - head.length).fill(0xff));
+  };
+  for (let at = 0; at < 72; at++) { add(0xe0, start + at * frame, at === 0); if (at % 8 === 0) add(0xc0, start + at * frame - 2000, false); }
+  return new Uint8Array(packets);
+}
+const timeOf = async (response: Response | null) => pieceTiming(new Uint8Array(await response!.arrayBuffer()))!;
 const sessionOf = (path: string) => new URL(path, 'http://x').searchParams.get('PlaySessionId')!;
 
 function jellyfin() {
-  const read: { user: string; session: string; path: string }[] = [], stopped: string[] = [], own: string[] = [], pinged: string[] = [];
-  let answer = async () => new Response('piece');
+  const asked: { user: string; session: string; path: string }[] = [], stopped: string[] = [], own: string[] = [], pinged: string[] = [];
+  let answer: (number: number, session: string) => Promise<Response> = async number => new Response(film(number));
+  /** What came from the party's transcode. */
+  const shared = () => asked.filter(({ session }) => !session.startsWith('session-'));
   const ask = (user: string, number: number, extra = '', signal = new AbortController().signal) => partySegment({
     userId: user, mediaId: 'film', instanceId: 'jellyfin', path: piece(user, number, extra), signal,
-    read: async path => { read.push({ user, session: sessionOf(path), path }); return answer(); },
+    read: async path => { asked.push({ user, session: sessionOf(path), path }); return answer(partyPiece(path)!.number, sessionOf(path)); },
     stop: async (_device, session) => { stopped.push(session); }, stopOwn: async () => { own.push(user); }, ping: async session => { pinged.push(session); },
   } satisfies PartyReader);
-  return { read, stopped, own, pinged, ask, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(read.map(({ session }) => session))] };
+  /** Whether that person's piece came from the party's transcode. */
+  const shares = async (...what: Parameters<typeof ask>) => { const before = shared().length, response = await ask(...what); return response?.ok === true && shared().length > before && !asked.at(-1)!.session.startsWith('session-'); };
+  return { asked, shared, stopped, own, pinged, ask, shares, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(shared().map(({ session }) => session))] };
 }
 /** Two people who share, with the party at five minutes. */
 async function pair() {
   at(start);
   const server = jellyfin(), party = place(300);
   seenInParty('ann', party); seenInParty('ben', party);
-  expect(await server.ask('ann', 100)).toBeNull();
-  expect(await server.ask('ben', 100)).not.toBeNull();
-  expect(await server.ask('ann', 101)).not.toBeNull();
+  expect(await server.shares('ann', 100)).toBe(false);
+  expect(await server.shares('ben', 100)).toBe(true);
+  expect(await server.shares('ann', 101)).toBe(true);
   return server;
 }
 afterEach(() => { forgetRoom('room'); delete process.env.COAST_PARTY_TRANSCODES; setSystemTime(); });
@@ -47,38 +66,38 @@ test('two people at one quality read one transcode, and their own ones end', asy
   const server = await pair();
   await server.ask('ben', 101); await server.ask('ann', 102);
   expect(server.sessions()).toHaveLength(1);
-  expect(server.read[0].path).not.toContain('session-');
-  expect(server.read[0].path).toContain('ApiKey=key-ben');
+  expect(server.shared()[0].path).not.toContain('session-');
+  expect(server.shared()[0].path).toContain('ApiKey=key-ben');
   expect(server.own.sort()).toEqual(['ann', 'ben']);
 });
 
 test('nobody shares alone, outside a party, or once it is switched off', async () => {
   at(start);
   const server = jellyfin();
-  expect(await server.ask('ann', 100)).toBeNull();
+  expect(await server.shares('ann', 100)).toBe(false);
   seenInParty('ann', place(300));
-  expect(await server.ask('ann', 100)).toBeNull();
+  expect(await server.shares('ann', 100)).toBe(false);
   forgetRoom('room');
   process.env.COAST_PARTY_TRANSCODES = 'own';
   const party = place(300);
   seenInParty('ann', party); seenInParty('ben', party);
-  expect(await server.ask('ann', 100)).toBeNull();
-  expect(await server.ask('ben', 100)).toBeNull();
-  expect(server.read).toHaveLength(0);
+  expect(await server.shares('ann', 100)).toBe(false);
+  expect(await server.shares('ben', 100)).toBe(false);
+  expect(server.shared()).toHaveLength(0);
 });
 
 test('another quality or sound track is never mixed in', async () => {
   const server = await pair();
   seenInParty('eve', place(301));
-  expect(await server.ask('eve', 102, '&AudioStreamIndex=3')).toBeNull();
+  expect(await server.shares('eve', 102, '&AudioStreamIndex=3')).toBe(false);
   expect(server.sessions()).toHaveLength(1);
 });
 
 test('a piece the transcode is not near stays with the person who asks', async () => {
   const server = await pair();
   // The start of the film, which a player that opens it reads first, and one far ahead.
-  expect(await server.ask('ben', 0)).toBeNull();
-  expect(await server.ask('ben', 140)).toBeNull();
+  expect(await server.shares('ben', 0)).toBe(false);
+  expect(await server.shares('ben', 140)).toBe(false);
   expect(server.sessions()).toHaveLength(1);
   expect(server.stopped).toHaveLength(0);
 });
@@ -88,10 +107,10 @@ test('a jump of the party starts one new transcode and ends the old one', async 
   at(start + 10_000);
   const jump = place(900);
   // One of them asks before their party has said that it jumped.
-  const early = server.ask('ann', 300);
+  const early = server.shares('ann', 300);
   seenInParty('ann', jump);
-  expect(await early).not.toBeNull();
-  expect(await server.ask('ben', 300)).not.toBeNull();
+  expect(await early).toBe(true);
+  expect(await server.shares('ben', 300)).toBe(true);
   expect(server.sessions()).toHaveLength(2);
   expect(server.stopped).toEqual([first]);
 });
@@ -102,43 +121,43 @@ test('requests that arrive together wait for the piece that starts the transcode
   for (const user of ['ann', 'ben', 'cat']) seenInParty(user, party);
   await server.ask('ann', 100);
   let arrive!: () => void;
-  server.answers(() => new Promise(resolve => { arrive = () => resolve(new Response('piece')); }));
-  const opening = server.ask('ben', 100), behind = server.ask('cat', 101);
+  server.answers(() => new Promise(resolve => { arrive = () => resolve(new Response(film(100))); }));
+  const opening = server.shares('ben', 100), behind = server.shares('cat', 101);
   await Bun.sleep(5);
-  expect(server.read).toHaveLength(1);
-  server.answers(async () => new Response('piece'));
+  expect(server.shared()).toHaveLength(1);
+  server.answers(async number => new Response(film(number)));
   arrive();
-  expect(await opening).not.toBeNull(); expect(await behind).not.toBeNull();
+  expect(await opening).toBe(true); expect(await behind).toBe(true);
   expect(server.sessions()).toHaveLength(1);
 });
 
 test('a failing transcode gives everyone their own, and rests after the second time', async () => {
   const server = await pair();
-  server.answers(async () => { throw new Error('gone'); });
-  expect(await server.ask('ann', 102)).toBeNull();
-  expect(await server.ask('ben', 102)).toBeNull();
+  server.answers(async (number, session) => { if (!session.startsWith('session-')) throw new Error('gone'); return new Response(film(number)); });
+  expect(await server.shares('ann', 102)).toBe(false);
+  expect(await server.shares('ben', 102)).toBe(false);
   expect(server.stopped).toHaveLength(1);
-  server.answers(async () => new Response('piece'));
-  const asked = server.read.length;
-  expect(await server.ask('ann', 103)).toBeNull();
-  expect(server.read).toHaveLength(asked);
+  server.answers(async number => new Response(film(number)));
+  const asked = server.shared().length;
+  expect(await server.shares('ann', 103)).toBe(false);
+  expect(server.shared()).toHaveLength(asked);
   at(start + 125_000);
   const later = place(425);
   seenInParty('ann', later); seenInParty('ben', later);
-  expect(await server.ask('ann', 142)).not.toBeNull();
+  expect(await server.shares('ann', 142)).toBe(true);
 });
 
 test('someone who jumps away does not cancel the piece for the transcode', async () => {
   const server = await pair(), gone = new AbortController();
   gone.abort();
-  expect(await server.ask('ann', 102, '', gone.signal)).not.toBeNull();
+  expect(await server.shares('ann', 102, '', gone.signal)).toBe(true);
 });
 
 test('a long pause keeps the transcode, and the last one to leave ends it', async () => {
   const server = await pair(), [session] = server.sessions(), paused = place(303, { paused: true });
   for (let seconds = 2; seconds <= 90; seconds += 2) { at(start + seconds * 1000); seenInParty('ann', paused); seenInParty('ben', paused); await Bun.sleep(0); }
   expect(server.pinged.length).toBeGreaterThanOrEqual(3);
-  expect(await server.ask('ann', 102)).not.toBeNull();
+  expect(await server.shares('ann', 102)).toBe(true);
   expect(server.sessions()).toEqual([session]);
   leftParty('ann', 'room');
   expect(server.stopped).toHaveLength(0);
@@ -150,11 +169,61 @@ test('the next film and the end of the party end the transcode', async () => {
   const server = await pair(), [session] = server.sessions();
   seenInParty('ann', place(0, { ended: true }));
   expect(server.stopped).toEqual([session]);
-  expect(await server.ask('ann', 102)).toBeNull();
+  expect(await server.shares('ann', 102)).toBe(false);
 });
 
-test('a piece is read to its end, and one that is far too large is refused', async () => {
-  const whole = await wholePiece(new Response('piece', { status: 206, headers: { 'content-type': 'video/mp2t' } }));
-  expect([whole.status, whole.headers.get('content-type'), await whole.text()]).toEqual([206, 'video/mp2t', 'piece']);
-  expect(wholePiece(new Response('piece', { headers: { 'content-length': String(65 * 1024 * 1024) } }))).rejects.toThrow('too large');
+test('someone who reads on from a transcode that began with the film never goes back in time', async () => {
+  at(start);
+  const server = jellyfin(), party = place(0), began = new Map<string, number>();
+  // As Jellyfin does it: whatever begins with the film is late by the sound's lead, and all else is not.
+  server.answers(async (number, session) => {
+    if (!began.has(session)) began.set(session, number);
+    return new Response(film(number, began.get(session) === 0 ? late : 0));
+  });
+  seenInParty('ann', party); seenInParty('ben', party);
+  let last = -Infinity;
+  const follows = async (number: number) => {
+    const { first, last: end } = await timeOf(await server.ask('ann', number));
+    expect(first - last).toBeGreaterThan(0); last = end;
+  };
+  await follows(0); await follows(1);
+  expect(server.shared()).toHaveLength(0);
+  await server.ask('ben', 2);
+  for (let number = 2; number < 6; number++) await follows(number);
+  expect(server.shared().filter(({ user }) => user === 'ann')).toHaveLength(4);
+  // Back to a transcode of their own, which Jellyfin starts in the middle of the film as well.
+  began.set('session-ann', 6);
+  server.answers(async (number, session) => { if (!session.startsWith('session-')) throw new Error('gone'); return new Response(film(number)); });
+  await follows(6); await follows(7);
+  // After a jump there is nothing to follow.
+  expect((await timeOf(await server.ask('ann', 200))).first).toBe(900_000 + 200 * 270_000);
+});
+
+test('the clock of a piece moves as a whole', () => {
+  const piece = film(3), later = laterPiece(piece, late), { first, last } = pieceTiming(piece)!;
+  expect(pieceTiming(later)).toEqual({ first: first + late, last: last + late, frame });
+  expect(laterPiece(later, -late)).toEqual(piece);
+  // Clock reference, sound and the two stamps of each picture; everything else stays as it was.
+  expect(later.filter((byte, index) => byte !== piece[index]).length).toBeLessThan(700);
+  expect(pieceTiming(new TextEncoder().encode('no film'))).toBeNull();
+});
+
+test('a piece only moves when it would overlap the one before it', () => {
+  const next = { first: 1000, last: 2000, frame: 100 };
+  expect(leadAfter(undefined, next)).toBe(0);
+  expect(leadAfter({ last: 900, lead: 0 }, next)).toBe(0);
+  expect(leadAfter({ last: 1400, lead: 500 }, next)).toBe(500);
+  expect(leadAfter({ last: 1400, lead: 0 }, next)).toBe(500);
+  expect(leadAfter({ last: 90_000, lead: 0 }, next)).toBe(0);
+});
+
+test('a part that is the whole piece is shared, and one without a clock or far too large is not', async () => {
+  const server = await pair(), bytes = film(102);
+  server.answers(async () => new Response(bytes, { status: 206, headers: { 'content-type': 'video/mp2t', 'content-range': `bytes 0-${bytes.length - 1}/${bytes.length}` } }));
+  const whole = (await server.ask('ann', 102))!;
+  expect([whole.status, whole.headers.get('content-type'), (await whole.arrayBuffer()).byteLength]).toEqual([206, 'video/mp2t', bytes.length]);
+  server.answers(async () => new Response('piece'));
+  expect(await server.shares('ann', 103)).toBe(false);
+  server.answers(async number => new Response(film(number), { headers: { 'content-length': String(65 * 1024 * 1024) } }));
+  expect(await server.shares('ben', 103)).toBe(false);
 });

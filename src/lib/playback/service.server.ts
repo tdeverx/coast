@@ -46,7 +46,7 @@ import {
   enqueueTraktChangeInTransaction,
   enqueuePlaybackActionsInTransaction,
 } from '#lib/sync/changes.server.js';
-import { partySegment, wholePiece } from './synced/transcodes.server';
+import { partySegment } from './synced/transcodes.server';
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
 import { subtitlePath, subtitleTrack, textSubtitle } from './subtitles';
@@ -1066,7 +1066,7 @@ export async function streamPlayback(
   const shared = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
     ? await partySegment({
         userId, mediaId: session.mediaId, instanceId: instance.id, path, signal: request.signal,
-        read: async (path, signal) => wholePiece(await secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 })),
+        read: (path, signal) => secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
         stop: (deviceId, playSessionId) => adapter.stopEncoding(deviceId, playSessionId),
         stopOwn: () => adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId!),
         ping: playSessionId => adapter.keepEncoding(playSessionId),
