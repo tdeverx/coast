@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { BeforeAnswer, ItemsAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer } from '../src/lib/recommendations/your-rows';
+import type { BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -34,7 +34,7 @@ run('an empty account gets an answer to every row, and no row is planned', async
   const nobody = crypto.randomUUID();
   await getDb().insert(s.users).values({ id: nobody, username: `rows-${nobody}` });
   const plan = await ask<RowPlan>('plan', {}, nobody);
-  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: [], studios: [], nights: false });
+  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: [], studios: [], nights: false, loved: false });
   expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ next: null, items: [], watched: {} });
   expect(await ask<MakersAnswer>('networks', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<MakersAnswer>('studios', {}, nobody)).toEqual({ makers: [] });
@@ -104,4 +104,17 @@ run('a party stays a night with friends once its room is gone, without whoever w
   expect(await ask<NightsAnswer>('nights')).toEqual(before);
   expect((await ask<NightsAnswer>('nights', {}, friend)).nights).toHaveLength(1);
   expect((await ask<NightsAnswer>('nights', {}, invited)).nights).toHaveLength(0);
+});
+run('friends love these has what they show you, liked best first, and nothing you have seen', async () => {
+  const db = getDb(), [userA, userB] = [me, friend].sort(), film = await add('movie', 'Loved', {}, false), hearted = await add('movie', 'Hearted', {}, false), fine = await add('movie', 'Only fine', {}, false), seen = await add('movie', 'Loved and seen', {}, false);
+  const [otherA, otherB] = [me, invited].sort();
+  const rate = (userId: string, mediaId: string, value: number) => db.insert(s.ratings).values({ userId, mediaId, value } as typeof s.ratings.$inferInsert);
+  await rate(friend, film, 4.5); await rate(friend, fine, 3); await rate(friend, seen, 5); await rate(invited, film, 5);
+  await db.insert(s.trackingState).values([{ userId: friend, mediaId: hearted, favourite: true }, { userId: me, mediaId: seen, watched: true }]);
+  const loved = async () => (await ask<LovedAnswer>('loved')).loved.map(({ item, by }) => [item.id, by.length]);
+  expect(await loved()).toEqual([]);
+  await db.insert(s.friendships).values([{ userA: userA!, userB: userB!, requestedBy: me, state: 'accepted' }, { userA: otherA!, userB: otherB!, requestedBy: me, state: 'accepted' }]);
+  expect(await loved()).toEqual([[film, 2], [hearted, 1]]);
+  await getSql()`update users set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{social}','{"sections":{"ratings":"private"}}'::jsonb) where id=${friend}`;
+  expect(await loved()).toEqual(expect.arrayContaining([[film, 1], [hearted, 1]]));
 });

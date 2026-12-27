@@ -28,6 +28,8 @@ export type RowPlan = {
   studios: string[];
   /** Parties you were at with someone else. */
   nights: boolean;
+  /** Friends love something you have not seen. */
+  loved: boolean;
 };
 
 export type Decade = { from: number; items: MediaView[] };
@@ -55,3 +57,5 @@ export type TonightAnswer = { airing: Airing[] };
 /** An evening with friends that is over. `with`: who else was there. */
 export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
 export type NightsAnswer = { nights: Night[] };
+/** `by`: the friends who love it, as far as they let you see. */
+export type LovedAnswer = { loved: { item: MediaView; by: { username: string; avatar: string | null }[] }[] };

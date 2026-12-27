@@ -6,7 +6,7 @@ export type Kind = 'movie' | 'show';
 
 export type Own =
   | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
-  | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' }
+  | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
   | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean }
@@ -59,6 +59,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     { row: 'worth' },
     ...(knownOne ? [knownOne] : []),
     { row: 'tonight' },
+    ...when(plan.loved, { row: 'loved' as const }),
     ...when(plan.releases, { row: 'releases' as const }),
     ...when(plan.before, { row: 'before' as const }),
     ...(one ? [one] : []),

@@ -1,12 +1,12 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { makes, type Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
@@ -94,6 +94,7 @@ export class Asks {
         const date = new Date(at);
         return { ...card(item, undefined), key: id, day: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }), hour: clock(minuteOf(date)), faces: people.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) };
       }) };
+      case 'loved': return { cards: (await this.#get<LovedAnswer>('for-you/loved')).loved.map(({ item, by }) => card(item, and(by.map(({ username }) => username)), { faces: by.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) })) };
       case 'albums': {
         const { items, plays } = await this.#get<AlbumsAnswer>('for-you/albums');
         const piles = items.map((item): Pile => { const title = shownOf(item), many = plays['workId' in item ? item.workId ?? item.id : item.id] ?? 0; return { id: item.id, name: title.name, line: `${many} ${many === 1 ? 'play' : 'plays'}`, arts: title.talls.slice(0, 1), href: title.href }; });
