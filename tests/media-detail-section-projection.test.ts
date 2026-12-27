@@ -104,7 +104,7 @@ test('guest projected detail skips child membership and preserves safe root/pare
 });
 
 test('screen routes preserve the guest read and forward signed-in section links before querying data',async()=>{
- const source=await read('src/routes/media/[id]/+page.server.ts');
+ const source=await read('src/routes/(classic)/media/[id]/+page.server.ts');
  const calls:any[]=[],id=crypto.randomUUID(),query:any={from:()=>query,where:()=>Promise.resolve([])};
  const redirect = Symbol('overlay');
  const load=compile(source,{v,error:(status:number)=>{throw Object.assign(Error('route'),{status});},eq,getDb:()=>({select:()=>query}),readingWorks:s.readingWorks,screenDetailChildren:target.screenDetailChildren,

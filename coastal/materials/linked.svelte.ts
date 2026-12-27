@@ -2,12 +2,14 @@ import { untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import type { GlassScene } from './liquid-glass/vendor';
 import { useMaterialScene } from './liquid-glass/scene-context';
+import { moves } from '../tokens/hands';
 import { createSpring, cubicBezier, springSet, springTo, stepSpring } from './liquid-glass/vendor';
 import { scrolled } from './pointed';
 import { stretched } from './liquid-glass/vendor/motion/physics';
 import { rebound, type Way } from './liquid-glass/press-surface';
 import { handSpeed } from './hand';
 import { placeOf } from './liquid-glass/surface-context';
+import { blursBehind, partly } from './liquid-glass/plain';
 import { motions, springOf, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
@@ -18,8 +20,8 @@ export type Link = ReturnType<typeof linkTo>;
 const shifts = new WeakMap<Element, number>();
 export const shifted = (scroller: Element) => shifts.get(scroller) ?? 0;
 
-/** One step for every picture the screen shows, with no glass drawn along. */
-function frames(step: Step) {
+/** One step for every picture the screen shows, with no glass drawn along. Also for what only watches, like `watchDevice`. */
+export function frames(step: Step) {
   let last = performance.now();
   const tick = (now: number) => {
     const on = step(Math.max(0, now - last) / 1000);
@@ -40,7 +42,7 @@ export function linkTo(scene: () => GlassScene | undefined) {
     /** The person asked for no movement. */
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
-    get drawn() { const glass = scene(); return !!glass && !glass.error; },
+    get drawn() { const glass = scene(); return !!glass && !glass.error && !glass.resting; },
     /**
      * Takes a step with every picture of the glass until it is done. Gives back a way to stop early.
      * `places` is false for one that changes how something looks and not where anything is, which is less work.
@@ -126,6 +128,7 @@ export function answerClock(): Clock {
       const [, time, unit] = /([\d.]+)(m?s)/.exec(token) ?? [];
       const points = /cubic-bezier\(([^)]+)\)/.exec(token)?.[1].split(',').map(Number);
       length = Number(time ?? 0) / (unit === 'ms' ? 1000 : 1);
+      // by hand: a curve has four numbers
       if (points?.length === 4) curve = points as typeof curve;
       from = value; target = next; passed = 0;
     },
@@ -153,8 +156,9 @@ const slide: Write = {
 };
 const fade: Write = {
   property: 'opacity',
-  start: () => undefined,
-  between(node, share) { node.style.opacity = within(share).toFixed(4); },
+  start: (node, _, last) => { if (last) fade.rest!(last); return blursBehind(node) ? partly(node) : undefined; },
+  between(node, share, parts) { if (isPartly(parts)) parts.at(within(share)); else node.style.opacity = within(share).toFixed(4); },
+  rest(parts) { if (isPartly(parts)) parts.clear(); },
 };
 
 /** Hands how far it is, from 0 to 1, to its CSS (`--here`) and to whoever draws it. */
@@ -181,16 +185,19 @@ function soft(node: HTMLElement): HTMLElement[] {
   return [...node.children].flatMap((part) => (part instanceof HTMLElement ? soft(part) : []));
 }
 /** Comes and goes as a whole, glass and all, and what is not glass is out of focus meanwhile. */
+type Partly = ReturnType<typeof partly>;
+const isPartly = (parts: unknown): parts is Partly => !!parts && typeof parts === 'object' && 'clear' in parts;
 const focus: Write = {
   property: 'opacity',
-  start: (node, _, last) => { if (last) focus.rest!(last); return soft(node); },
+  start: (node, _, last) => { if (last) focus.rest!(last); return blursBehind(node) ? partly(node) : soft(node); },
   between(node, share, parts) {
     const blur = outOfFocus(share);
+    if (isPartly(parts)) return parts.at(within(share), blur);
     // Text and icons ease their own blur when they are pressed. Here it is told with every picture.
     for (const part of parts as HTMLElement[]) { if (part.dataset.share !== undefined) part.style.transition = 'none'; part.style.filter = blur; }
     node.style.opacity = within(share).toFixed(4);
   },
-  rest(parts) { for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
+  rest(parts) { if (isPartly(parts)) parts.clear(); else for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
 };
 
 /**
@@ -199,24 +206,24 @@ const focus: Write = {
  */
 function inOrder(link: Link, view: HTMLElement, name: MotionName) {
   const { travel, step } = motions[name];
-  let rows: { node: HTMLElement; clock: Clock; wait: number }[] | undefined, passed = 0;
+  let rows: { node: HTMLElement; clock: Clock; wait: number; parts?: Partly }[] | undefined, passed = 0;
   const clear = (node: HTMLElement) => { for (const style of ['translate', 'opacity']) node.style.removeProperty(style); };
   const stop = link.run((dt) => {
     // Asked once it moves: until then it may still be scrolling to where it starts.
     rows ??= [...view.querySelectorAll<HTMLElement>('[data-arrives]')]
       .filter((node) => { const { top, bottom } = node.getBoundingClientRect(); return bottom > 0 && top < innerHeight && node.checkVisibility({ visibilityProperty: true }); })
-      .map((node, i) => { const clock = springClock(name); clock.to(1, node); return { node, clock, wait: (i * step) / 1000 }; });
+      .map((node, i) => { const clock = springClock(name); clock.to(1, node); return { node, clock, wait: (i * step) / 1000, parts: blursBehind(node) ? partly(node) : undefined }; });
     passed += dt;
-    rows = rows.filter(({ node, clock, wait }) => {
+    rows = rows.filter(({ node, clock, wait, parts }) => {
       const on = passed < wait || clock.step(Math.min(dt, passed - wait));
-      if (!on) { clear(node); return false; }
+      if (!on) { clear(node); parts?.clear(); return false; }
       node.style.translate = `0 ${((1 - clock.value) * travel).toFixed(2)}px`;
-      node.style.opacity = within(clock.value).toFixed(4);
+      if (parts) parts.at(within(clock.value)); else node.style.opacity = within(clock.value).toFixed(4);
       return true;
     });
     return rows.length > 0;
   });
-  return () => { stop(); rows?.forEach(({ node }) => clear(node)); };
+  return () => { stop(); rows?.forEach(({ node, parts }) => { clear(node); parts?.clear(); }); };
 }
 
 /** `came` hears when it stands in its place, `gone` when it is out of sight. `rows` lets what is in it arrive in order. */
@@ -252,7 +259,8 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
         write.between(node, target, away);
         return rest(there);
       }
-      node.style.willChange = write.property;
+      // Told so, the browser takes it for see-through already, and what blurs in it would stop.
+      if (!isPartly(away)) node.style.willChange = write.property;
       if (rows && anew) { halt(); halt = inOrder(link, node, on); }
       clock.to(target, node, hand.letGo());
       return link.run((dt) => {
@@ -274,13 +282,16 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
 function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock('push'), { over, under } = motions.push;
-    let fresh = true, halt = () => {};
+    let fresh = true, halt = () => {}, parts: Partly | undefined;
     const write = () => {
       const at = clock.value;
       node.style.translate = `${(at * (at > 0 ? over : under) * 100).toFixed(3)}%`;
-      node.style.opacity = within((1 + at) * 1.25).toFixed(4);
+      // by hand: all there a little before it lies still
+      const share = within((1 + at) * 1.25);
+      if (parts) parts.at(share); else node.style.opacity = share.toFixed(4);
     };
     const rest = (to: number) => {
+      parts?.clear(); parts = undefined;
       for (const name of ['will-change', 'translate', ...(to ? ['opacity', 'visibility'] : [])]) node.style.removeProperty(name);
       if (to && gone) { clock.set(1); gone(); }
     };
@@ -289,8 +300,9 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: (
       if (to && Math.abs(clock.value) === 1) return void (fresh = false);
       if (!to && clock.value === 1 && back?.()) clock.set(-1);
       node.style.visibility = 'visible';
+      parts?.clear(); parts = blursBehind(node) ? partly(node) : undefined;
       if (fresh || link.still) { fresh = false; clock.set(to); write(); return rest(to); }
-      node.style.willChange = 'translate, opacity';
+      node.style.willChange = parts ? 'translate' : 'translate, opacity';
       if (clock.value === 1) { halt(); halt = inOrder(link, node, 'push'); }
       clock.to(to, node);
       return link.run((dt) => { const on = clock.step(dt); write(); if (!on) rest(to); return on; });
@@ -300,19 +312,65 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: (
 }
 
 /** Something new: from the moment it is made it comes into focus where it is, on refocus. */
-const arrive = (link: Link, late: () => boolean): Attachment<HTMLElement> => (node) => untrack(() => {
+const arrive = (link: Link, late: () => boolean, grows = false): Attachment<HTMLElement> => (node) => untrack(() => {
   if (link.still || !late()) return;
   const clock = springClock('refocus');
   clock.to(1, node);
   const parts = focus.start(node, 0, undefined);
-  focus.between(node, 0, parts);
+  const write = () => { focus.between(node, clock.value, parts); if (grows) node.style.scale = within(clock.value).toFixed(4); };
+  write();
   return link.run((dt) => {
     const on = clock.step(dt);
-    if (on) focus.between(node, clock.value, parts);
-    else { focus.rest!(parts); node.style.removeProperty('opacity'); }
+    if (on) write();
+    else { focus.rest!(parts); for (const name of ['opacity', 'scale']) node.style.removeProperty(name); }
     return on;
   });
 });
+
+/** One that is gone from a list, as a picture of it that goes out of focus and small where it stood. Nobody can press it. */
+function leaves(link: Link, node: HTMLElement) {
+  if (link.still) return node.remove();
+  const clock = springClock('refocus'), parts = focus.start(node, 1, undefined);
+  clock.set(1); clock.to(0, node);
+  link.run((dt) => {
+    const on = clock.step(dt) && node.isConnected;
+    if (on) { focus.between(node, clock.value, parts); node.style.scale = within(clock.value).toFixed(4); } else node.remove();
+    return on;
+  });
+}
+
+/**
+ * Things in a list that stand elsewhere after it changed: each glides there from where it was, on push. `stood` says where each is on the screen
+ * right now, asked before the change, and `go` brings them from there. `moved` hears every step, for what stands next to one of them.
+ */
+function shifting(link: Link, moved?: () => void) {
+  const off = new Map<HTMLElement, { by: number; clock: Clock }>();
+  const top = (node: HTMLElement) => node.getBoundingClientRect().top;
+  let stop = () => {}, runs = false;
+  const place = (node: HTMLElement) => { const one = off.get(node); node.style.translate = one ? `0 ${(one.by * (1 - one.clock.value)).toFixed(2)}px` : ''; };
+  return {
+    stood: (nodes: Iterable<HTMLElement>) => new Map([...nodes].map((node) => [node, top(node)])),
+    go(stood: ReadonlyMap<HTMLElement, number>) {
+      if (link.still) return;
+      const nodes = [...stood.keys()].filter((node) => node.isConnected), now = nodes.map((node) => { const one = off.get(node); return top(node) - (one ? one.by * (1 - one.clock.value) : 0); });
+      nodes.forEach((node, i) => {
+        const by = stood.get(node)! - now[i]!;
+        if (Math.abs(by) < 0.5) { if (off.delete(node)) place(node); return; }
+        const clock = springClock('push');
+        clock.to(1, node); off.set(node, { by, clock }); place(node);
+      });
+      if (runs || !off.size) return;
+      runs = true;
+      stop = link.run((dt) => {
+        for (const [node, { clock }] of [...off]) { if (!clock.step(dt) || !node.isConnected) off.delete(node); place(node); }
+        moved?.();
+        runs = off.size > 0;
+        return runs;
+      });
+    },
+    stop: () => stop(),
+  };
+}
 
 type Follows = { there?: () => void; pushes?: () => Iterable<Element> };
 
@@ -324,6 +382,7 @@ function follow(link: Link, clock: Clock, name: `--${string}`, read: () => numbe
   return (node) => {
     let fresh = true, far = 0;
     const bounce = rebound(() => [...(pushes?.() ?? [])].map((glass) => [glass, { x: 0, y: far }] as const));
+    // by hand: decimals
     const write = () => node.style.setProperty(name, `${clock.value.toFixed(unit ? 2 : 4)}${unit}`);
     $effect(() => {
       const next = read();
@@ -381,7 +440,8 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here,
         untrack(() => step(hand.speed()));
         return link.run(() => { tell(); return false; });
       }
-      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) gone?.(); return; }
+      // What `gone` reads is no reason to come here again: it would hear that it has gone while it is about to come.
+      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) untrack(() => gone?.()); return; }
       held = undefined;
       untrack(() => go(!!target));
       clock.to(target, node, hand.letGo());
@@ -427,17 +487,17 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]')?.closest<HTMLElement>('[data-lg-flex]');
     const write = (size = { wide: wide.value, high: high.value }) => { node.style.setProperty('--wide', `${size.wide.toFixed(2)}px`); node.style.setProperty('--high', `${size.high.toFixed(2)}px`); };
     let fresh = true, ways: (readonly [Element, Way])[] = [];
-    /** What stands in it is held at the same corner as the glass, and stretches with it as it does under a hand. */
+    /** What stands in it is held at the same corner as the glass, and stretches with it as it does under a hand. What is held `beside` something keeps its place next to that. */
     const hold = (parts: readonly { node: HTMLElement; own: Size }[], on: boolean) => {
       for (const { node, own } of parts) node.style.scale = on ? `${(wide.target ? stretched(wide.value, own.wide, own.wide, own.high) : 1).toFixed(4)} ${stretched(high.value, own.high, own.wide, own.high).toFixed(4)}` : '';
     };
-    const bounce = rebound(() => ways);
+    const bounce = rebound(() => ways, { gives: true });
     $effect(() => {
       const next = read();
       if (!next) return;
       if (fresh || link.still) { fresh = false; bounce.stop(); springSet(wide, next.wide); springSet(high, next.high); return write(); }
       const more = { x: next.wide - wide.value, y: next.high - high.value }, long = Math.abs(more.x) > Math.abs(more.y) ? wide : high, from = long.value, far = long === wide ? more.x : more.y;
-      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part) => part instanceof HTMLElement).map((node) => ({ node, own: { wide: node.offsetWidth, high: node.offsetHeight } }));
+      const glass = untrack(own), parts = (node.closest('[data-coast-liquid-material]') ? [...node.children] : []).filter((part): part is HTMLElement => part instanceof HTMLElement && part.dataset.stands !== 'beside').map((node) => { const { width, height } = getComputedStyle(node); return { node, own: { wide: parseFloat(width) || node.offsetWidth, high: parseFloat(height) || node.offsetHeight } }; });
       if (glass && far) {
         // Where all of it will stand, asked before it sets off.
         const all = [glass, ...along(glass)], places = all.map(middle);
@@ -471,7 +531,7 @@ function pullAway(link: Link, here: () => boolean, away: () => void, way: 'down'
     const move = (event: PointerEvent) => {
       if (start === undefined) return;
       const far = way === 'up' ? start - event.clientY : event.clientY - start;
-      // A press that trembles is still a press.
+      // A press that trembles is still a press. by hand: a share of its own height, so small things need less
       if (!held && far > node.offsetHeight / 8) { held = true; node.setPointerCapture(event.pointerId); }
       if (held) { springSet(spring, Math.max(0, far)); write(() => false); }
     };
@@ -534,7 +594,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
       if (start?.id !== event.pointerId) return;
       const x = event.clientX - start.x, y = event.clientY - start.y;
       if (!holds) {
-        if (Math.hypot(x, y) < 10) return;
+        if (Math.hypot(x, y) < moves.swipes) return;
         if (down ? y < 2 * Math.abs(x) : x < 2 * Math.abs(y)) return void (start = undefined);
         // Whatever was being pressed under the finger no longer is.
         if (event.target !== node) event.target?.dispatchEvent(new PointerEvent('pointercancel', { pointerId: event.pointerId, bubbles: false }));
@@ -545,6 +605,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
         return;
       }
       hand.at(along(event), event.timeStamp);
+      // by hand: never quite away while it is held
       held(Math.min(0.999, Math.max(0, (along(event) - start.from) / start.far)));
     }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) node.addEventListener(name, (event) => {
@@ -553,6 +614,7 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
       start = undefined;
       if (!holds) return;
       holds = false; swiped = true;
+      // by hand: a third of the way, or a flick, in px per ms. Going back a little faster than a tremble takes it back
       if (name === 'pointerup' && speed > -0.2 && (by > size() / 3 || speed > 0.5)) away();
       held(0);
     }, { signal });
@@ -563,40 +625,12 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
 }
 
 /** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
-function sideways(link: Link, view: HTMLElement, by: number, done: () => void) {
+function sideways(link: Link, view: HTMLElement, by: number, done: () => void, speed?: number) {
   const spring = createSpring(), from = view.scrollLeft;
   const put = (far: number) => { view.scrollLeft = from + far; link.moved([view]); };
   if (link.still) { put(by); done(); return () => {}; }
-  springTo(spring, by, springOf('push'));
+  springTo(spring, by, springOf('push'), speed);
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
-}
-
-/** Between the width of what is in it and one of its own, on push. Both are asked again each time: the words may still be finding theirs. */
-function widen(link: Link, element: () => HTMLElement | undefined, open: () => boolean) {
-  let before: number | undefined, stop = () => {}, way: Way = { x: 0, y: 0 };
-  const bounce = rebound(() => [[untrack(element), way]]);
-  const width = (node: HTMLElement, value = '') => { node.style.width = value; return node.offsetWidth; };
-  // Before the page changes, so it knows where it comes from.
-  $effect.pre(() => { open(); before = untrack(element)?.offsetWidth; });
-  $effect(() => {
-    open();
-    const node = untrack(element), from = before;
-    if (!node || from === undefined || link.still) return void bounce.stop();
-    stop();
-    const more = width(node) - from, there = middle(node);
-    const clock = springClock('push');
-    clock.to(1, node);
-    node.style.width = `${from}px`;
-    way = grows(between(middle(node), there), { x: more, y: 0 });
-    bounce.go(more > 0 ? 'stops' : 'hits', 0);
-    stop = link.run((dt) => {
-      const on = clock.step(dt), to = width(node);
-      if (on) node.style.width = `${from + (to - from) * clock.value}px`;
-      bounce.step(clock.value, clock.speed);
-      return on;
-    });
-  });
-  $effect(() => () => { stop(); bounce.stop(); });
 }
 
 /**
@@ -604,18 +638,17 @@ function widen(link: Link, element: () => HTMLElement | undefined, open: () => b
  * `slide` comes from the place the piece has in its CSS (`translate`), `focus` comes into focus where it is, on refocus, or
  * in glass on push, together with the glass, and `fade` comes up from nothing, for a picture or a shade, which has nothing
  * to focus on. All on one of the three springs, by its name. `page` is a page over another one, on push. With `rows` what is in it and says `data-arrives` comes one after the other. `pull` lets a finger pull something away, down or up, `follow` keeps a length, an angle or a plain number in its CSS that something
- * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
+ * else decides, hears when it is there and lets the glass it pushes along bounce, `scroll` brings a row to a place by so many px, from the speed a hand gave it, and `size` moves its own size there the way glass splits and joins. `gone` hears when it is out of sight.
  * `deepen` hands on how far it is, on refocus, for what words come into focus on.
  * `share` hands its CSS a part of the way, from 0 to 1, for a shape that is worked out from several lengths.
- * `widen` goes between the width of what is in it and one it has in its CSS once it is open, and is called, not attached.
  * `swipe` lets a finger push a side back to where it came from, or pull down what has the whole screen: hand `slide` or `share` what it hears, as how far it still is here.
- * `arrive` is for one more in a list that is already there, like a result while someone types.
+ * `arrive` is for one more in a list that is already there, like a result while someone types. With `grows` it also comes from nothing to its size, and `leave` undoes that, for a picture of it.
+ * `shifts` brings what stands elsewhere in a list to its new place.
  * The CSS holds how it is when away: its place, and `visibility: hidden`.
  */
 export function useMotion() {
   const link = useLink();
   return {
-    widen: (element: () => HTMLElement | undefined, open: () => boolean) => widen(link, element, open),
     size: (read: () => Size | undefined) => resize(link, read),
     slide: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, slide, here, also),
     fade: (here: () => Here, on: MotionName, also?: Also) => comeAndGo(link, on, fade, here, also),
@@ -623,9 +656,11 @@ export function useMotion() {
     page: (where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean) => pageOf(link, where, gone, back),
     deepen: (here: () => boolean, hear: (share: number) => void) => comeAndGo(link, 'refocus', deepen(hear), here),
     pull: (here: () => boolean, away: () => void, way: 'down' | 'up' = 'down') => pullAway(link, here, away, way),
-    arrive: (late: () => boolean = () => true) => arrive(link, late),
+    arrive: (late: () => boolean = () => true, grows = false) => arrive(link, late, grows),
+    leave: (node: HTMLElement) => leaves(link, node),
+    shifts: (moved?: () => void) => shifting(link, moved),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
-    scroll: (view: HTMLElement, by: number, done: () => void) => sideways(link, view, by, done),
+    scroll: (view: HTMLElement, by: number, done: () => void, speed?: number) => sideways(link, view, by, done, speed),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };

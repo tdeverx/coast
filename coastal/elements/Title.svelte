@@ -25,6 +25,7 @@
     const text = body?.firstElementChild;
     if (!about || !wide || !text || size >= sizes.length - 1) return;
     const line = parseFloat(getComputedStyle(text).lineHeight);
+    // by hand: more than two lines, with room for a rounding
     if (text.scrollHeight > 2.5 * line || text.scrollWidth > text.clientWidth + 1) size++;
   });
 </script>
@@ -33,12 +34,13 @@
   <svelte:element this={as} class="logo"><img src={picture} alt={name} draggable="false" onerror={() => (broken = picture)} /></svelte:element>
 {:else}
   <!-- There is no smaller one than the last, so there it ends when it has to. -->
+  <!-- by hand: lines, when nothing smaller is left -->
   <div class="name" title={size === sizes.length - 1 ? name : undefined} bind:this={body} {@attach measure}><Text {as} role={sizes[size]} lines={size === sizes.length - 1 ? 3 : undefined}>{name}</Text></div>
 {/if}
 
 <style>
   /* As high as two lines of the name would be. */
   .logo { margin: 0; font: var(--text-hero); }
-  .logo img { display: block; max-width: min(100%, calc(var(--size-panel) * 1.25)); max-height: 2lh; }
+  .logo img { display: block; max-width: min(100%, var(--width-name)); max-height: 2lh; }
   .name { overflow-wrap: anywhere; text-wrap: balance; }
 </style>

@@ -1,4 +1,5 @@
 import type { SkyName } from '../tokens/sky';
+import { clock } from './note';
 
 /** What is playing, for anything that shows it. The app plays, this only says what there is to show. */
 export type Playing = {
@@ -8,8 +9,8 @@ export type Playing = {
   line?: string;
   /** A still, or the cover. It fills what it stands in. */
   art: string;
-  /** Something to look at, or something to listen to. What is heard can be skipped from the smallest player. */
-  kind: 'film' | 'song';
+  /** Something to look at, to listen to or to read. What is heard can be skipped from the smallest player. A book does not run by itself, and where it is counts in pages. */
+  kind: 'film' | 'song' | 'book';
   paused?: boolean;
   /** It is on its way: light passes through its name, and the button that plays it is busy. */
   loading?: boolean;
@@ -17,11 +18,64 @@ export type Playing = {
   wrong?: string;
   /** The weather in place of its picture, while it cannot play. */
   sky?: SkyName;
-  /** Where it is, in seconds. */
+  /** Where it is, in seconds, or on which page. */
   at: number;
-  /** How long it is, in seconds. */
+  /** How long it is, in seconds, or in pages. */
   length: number;
   /** Its parts, in order, and where each begins, in seconds. */
   chapters?: Chapter[];
+  /** Stretches of it that can be skipped, in seconds, by the names a Jellyfin server has for them. */
+  segments?: Segment[];
+  /** What it looks like there, in seconds, for whoever goes along its line. Nothing where there is no picture yet. */
+  still?: (seconds: number) => string | undefined;
 };
+/** How a place in it is said, and what is left of it. */
+export const place = (kind: Playing['kind'], at: number) => (kind === 'book' ? `Page ${Math.max(1, Math.round(at))}` : clock(at));
+export const left = ({ kind, at, length }: Pick<Playing, 'kind' | 'at' | 'length'>) => (kind === 'book' ? `of ${length}` : `−${clock(length - at)}`);
 export type Chapter = { at: number; title: string };
+/** `type` is one of Jellyfin's: `Intro`, `Recap`, `Preview`, `Commercial` or `Outro`. Others are left alone. */
+export type Segment = { type: string; start: number; end: number };
+
+const skips: Record<string, string> = { Intro: 'Skip intro', Recap: 'Skip recap', Preview: 'Skip preview', Commercial: 'Skip ads', Outro: 'Skip credits' };
+/** How far one press goes in a film, in seconds: back, on, and a page at a time. */
+// by hand: what people know from every other player
+export const hops = { back: 10, on: 30, page: 60 };
+/** Too short to be worth a press, and how near its end counts as the end. by hand: seconds in a film, not on the screen */
+const SHORT = 3, NEAR = 2;
+/** What can be skipped where it is now, and what a button for that says. Nothing where it would only end: what comes next is offered in its own way. */
+export function skippable({ at, length, segments = [] }: Pick<Playing, 'at' | 'length' | 'segments'>): (Segment & { label: string }) | undefined {
+  const now = segments.findLast(({ type, start, end }) => Object.hasOwn(skips, type) && end - start >= SHORT && at >= start && at < end && end < length - NEAR);
+  return now && { ...now, label: skips[now.type]! };
+}
+
+const names: Record<string, string> = { Intro: 'Intro', Recap: 'Recap', Preview: 'Preview', Commercial: 'Ads', Outro: 'Credits' };
+type Marked = Pick<Playing, 'length' | 'chapters' | 'segments'>;
+const marked = ({ length, segments = [] }: Marked) => segments.filter(({ type, start, end }) => Object.hasOwn(names, type) && end - start >= SHORT && start >= 0 && start < length);
+/** What the part at this place is called: the intro and the like by what they are, the rest by its chapter. */
+export const partAt = (playing: Marked, seconds: number): string | undefined => {
+  const mark = marked(playing).findLast(({ start, end }) => seconds >= start && seconds < end);
+  return mark ? names[mark.type] : playing.chapters?.findLast(({ at }) => at <= seconds)?.title;
+};
+/** More chapters than this say nothing on a line. by hand: about as many as an album or a long film has */
+const MANY = 40;
+/**
+ * From where to where each part of its line goes: cut where a chapter begins, and where an intro and the like begin and end.
+ * `least` is the shortest a part may be, in seconds. A shorter one joins what stands beside it, because made longer it would no
+ * longer say the time. A chapter gives way before the end of an intro does.
+ */
+export function partsOf(playing: Marked, least = 0): { from: number; to: number }[] {
+  const { length, chapters = [] } = playing, strong = new Set(marked(playing).flatMap(({ start, end }) => [start, end]));
+  // Each cut once and in order: some files carry two chapters at the same moment, and a part is told apart by where it starts.
+  const cuts = [...new Set([...(chapters.length > MANY ? [] : chapters.map(({ at }) => at)), ...strong])].filter((at) => at > 0 && at < length).sort((one, other) => one - other);
+  const from = (i: number) => (i < 0 ? 0 : cuts[i]!), to = (i: number) => (i < cuts.length ? cuts[i]! : length), long = (i: number) => to(i) - from(i - 1);
+  while (cuts.length) {
+    // `i` is the part that ends at cut `i`, and the last one ends with all of it.
+    let short = 0;
+    for (let i = 1; i <= cuts.length; i++) if (long(i) < long(short)) short = i;
+    if (long(short) >= least) break;
+    const before = short - 1, after = short, ends = after === cuts.length;
+    const goes = before < 0 ? after : ends ? before : strong.has(cuts[before]!) !== strong.has(cuts[after]!) ? (strong.has(cuts[before]!) ? after : before) : long(before) <= long(after + 1) ? before : after;
+    cuts.splice(goes, 1);
+  }
+  return [0, ...cuts].map((start, i) => ({ from: start, to: to(i) }));
+}

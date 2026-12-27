@@ -2,7 +2,7 @@
   import type { About } from '../examples';
   import { tiles } from '../tiles';
   export const about: About = {
-    wide: true, base: { of: 'line' }, same: ['now'],
+    wide: true, base: { of: 'line' },
     more: [{ title: 'tile', all: Object.fromEntries(Object.keys(tiles).map((of) => [of, { of }])) }],
   };
 </script>

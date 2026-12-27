@@ -1,6 +1,6 @@
 // All made up, and only here to have something to show: titles, people and what an app might say about them.
 import moving from './art/saltglass-trailer.mp4?url';
-import type { Featured, NoteContent, Person, Playing } from '../index';
+import { lasts, type Featured, type NoteContent, type Person, type Playing } from '../index';
 
 const pictures = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const drawings = import.meta.glob('./faces/*.svg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -19,16 +19,20 @@ const faces = (...who: Person[]) => who.map(({ name, face }) => ({ name, art: fa
 
 const none = () => {};
 export const notes = {
-  invite: { id: 'invite', title: 'June saved you a seat', line: 'Night Ferry, with Sol', faces: faces(june, sol), art: ferry.wide, left: 252, actions: [{ text: 'Join', main: true, run: none }] },
-  asked: { id: 'asked', title: 'Rowan asked for a film', line: 'The Amber Route', faces: faces(rowan), art: amber.wide, actions: [{ text: 'Approve', icon: 'check', main: true, run: none }, { text: 'Turn down', icon: 'close', run: none }] },
+  invite: { id: 'invite', title: 'June saved you a seat', line: 'Night Ferry, with Sol', faces: faces(june, sol), art: ferry.wide, left: 252, actions: [{ text: 'Join', tone: 'success', run: none }] },
+  party: { id: 'party', title: 'Kestrel Station', line: 'With June and Sol', faces: faces(june, sol), art: kestrel.wide, big: true, actions: [{ text: 'Leave', tone: 'danger', run: none }] },
+  now: { id: 'now', title: 'Night Ferry', line: 'With June and Sol', faces: faces(morgan, june, sol), art: ferry.wide, big: 'tall', actions: [{ text: 'See more', run: none }, { text: 'Leave', icon: 'logout', tone: 'danger', run: none }], open: none },
+  asked: { id: 'asked', title: 'Rowan asked for a film', line: 'The Amber Route', faces: faces(rowan), art: amber.wide, actions: [{ text: 'Approve', icon: 'check', tone: 'success', run: none }, { text: 'Turn down', icon: 'close', tone: 'danger', run: none }] },
   friend: { id: 'friend', title: 'Rowan', line: 'Saltglass', faces: [{ name: rowan.name, art: rowan.face, status: { label: 'Online', tone: 'success' } }], art: saltglass.wide, sign: 'film', open: none },
   coming: { id: 'coming', title: 'Winterkeep is coming', line: 'Downloading', art: winter.wide, done: 0.6 },
-  ready: { id: 'ready', title: 'Low Sun is ready', line: 'You asked for it on Monday', art: sun.wide, stays: 6 },
+  ready: { id: 'ready', title: 'Low Sun is ready', line: 'You asked for it on Monday', art: sun.wide, stays: lasts.read },
   wrong: { id: 'wrong', title: 'Your rating didn’t save', line: 'The server didn’t answer', icon: 'warning', tone: 'danger', actions: [{ text: 'Try again', run: none }] },
-  saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: 6 },
+  saved: { id: 'saved', title: 'Rating saved', icon: 'check', tone: 'success', stays: lasts.read },
 } satisfies Record<string, NoteContent>;
 
-export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840 };
+export const film: Playing = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: ferry.wide, at: 1710, length: 6840,
+  chapters: [{ at: 0, title: 'The last boat' }, { at: 820, title: 'Fog' }, { at: 1850, title: 'Lights on the water' }, { at: 3150, title: 'The second bell' }, { at: 4650, title: 'Open sea' }],
+  segments: [{ type: 'Recap', start: 0, end: 150 }, { type: 'Intro', start: 150, end: 290 }, { type: 'Outro', start: 6360, end: 6840 }] };
 export const song: Playing = { id: 'slow-harbour', kind: 'song', title: 'Slow Harbour', line: 'June Alder', art: sun.wide, at: 84, length: 214 };
 export const statuses = [{ value: 'open', label: 'Open', tone: 'info' as const }, { value: 'online', label: 'Online', tone: 'success' as const }, { value: 'away', label: 'Away', tone: 'warning' as const }, { value: 'busy', label: 'Busy', tone: 'danger' as const }];
 /** Any four digits will do, except four zeros, to see a wrong one. */

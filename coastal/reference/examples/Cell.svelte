@@ -3,7 +3,6 @@
   export const about: About = {
     wide: true, base: { label: 'Subtitles', icon: 'subtitles' },
     with: { pressed: { icon: undefined, label: 'Best there is', press: true }, disabled: { press: true }, busy: { press: true }, danger: { press: true, icon: 'trash', label: 'Remove' }, tone: { label: 'Backup', icon: 'server', line: 'An hour ago' }, away: { href: 'https://github.com/unzoid/liquid-glass', icon: 'external', label: 'On GitHub' }, opens: { press: true }, open: { more: true }, long: { control: 'switch', label: 'Skip the profile picker', icon: 'user', line: 'Opens your profile straight away when it’s the only one in your home.' } },
-    same: ['keeps', 'one'],
     more: [
       { title: 'What it says', all: { 'line': { line: 'English, for the hard of hearing' }, 'value': { value: 'English' }, 'art': { picture: true, icon: undefined, label: 'Saltglass', line: 'Drama' }, 'onreset': { control: 'switch', back: true, label: 'Skip the intro', icon: 'skip' }, 'menu': { menus: true, value: 'English' } } },
       { title: 'A control of its own', all: { Switch: { control: 'switch', label: 'Skip the intro', icon: 'skip' }, Slider: { control: 'slider', label: 'Volume', icon: 'volume' }, Rating: { control: 'rating', label: 'Your rating', icon: 'star' }, Field: { control: 'field', label: 'Name', icon: 'user' }, Buttons: { control: 'buttons', label: 'Rowan', line: 'Wants to join', icon: 'friends' } } },

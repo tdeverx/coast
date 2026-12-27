@@ -17,14 +17,14 @@ const [rowan, june, sol, pip] = ['rowan', 'june', 'sol', 'pip'].map(face) as [Fa
 const none = () => {};
 /** Friends are made up on every page, the real ones too. */
 const watching = (one: string, at: string, picture?: string): NoteContent[] => [
-  { id: 'june', title: 'June is watching now', line: one, faces: [june], art: picture, actions: [{ text: 'Join', main: true, run: none }] },
+  { id: 'june', title: 'June is watching now', line: one, faces: [june], art: picture, actions: [{ text: 'Join', tone: 'success', run: none }] },
   { id: 'rowan', title: 'Rowan', line: at, faces: [rowan], open: none },
   { id: 'sol', title: 'Sol', line: 'Seen all of it, 5 stars', faces: [sol], open: none },
 ];
 const seen = (): NoteContent[] => [
   { id: 'rowan', title: 'Rowan gave it 4.5', line: 'In November', faces: [rowan], open: none },
   { id: 'june', title: 'June gave it 4', line: 'Last week, for the second time', faces: [june], open: none },
-  { id: 'pip', title: 'Pip wants to see it', line: 'Watch it together?', faces: [pip], actions: [{ text: 'Invite', run: none }] },
+  { id: 'pip', title: 'Pip wants to see it', line: 'Watch it together?', faces: [pip], actions: [{ text: 'Invite', tone: 'success', run: none }] },
 ];
 const scores = [{ from: 'TMDB', value: '7.8' }, { from: 'Trakt', value: '81%' }];
 const reviews = [

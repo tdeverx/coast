@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { pinned: true, of: 'film' }, same: ['over'], more: [] };
+  export const about: About = { screen: true, base: { pinned: true, of: 'film' }, more: [] };
 </script>
 <script lang="ts">
   import { Frame, Icon, Pill, Player, type Playing } from '../../index';

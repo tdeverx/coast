@@ -5,7 +5,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { setupState } from '../src/lib/server/auth';
-import { actions as setupActions, load as loadSetup } from '../src/routes/setup/+page.server';
+import { actions as setupActions, load as loadSetup } from '../src/routes/(classic)/setup/+page.server';
 import {finishTraktAuthorization} from '../src/lib/providers/trakt/connection.server';
 import { beginOnboardingImports, onboardingStatus, startOnboardingTrakt } from '../src/lib/server/auth/onboarding';
 import { initialTraktSync } from '../src/lib/providers/trakt/access';

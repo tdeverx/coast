@@ -24,7 +24,7 @@
   const label = $derived(['Your hub', status?.label, !hub.invite && hub.going.party?.line, count && `${count} new`].filter(Boolean).join(', '));
 </script>
 
-<Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open || !!instead} onclick={hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill notes={notes ?? hub.history.notes} activity={ongoing} onleave={onleave ?? hub.history.leave} you={{ name: you.name, art: you.face, status }} {label} pressed={hub.open || !!instead} onclick={upright ? hub.press : hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
     {#if !instead}<Button bare icon="bell" label={fresh ? `Activity, ${fresh} new` : 'Activity'} news={fresh > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />{/if}
     <Button bare icon={instead?.icon ?? 'close'} label={instead?.label ?? 'Close'} {connected} onclick={instead?.onclick ?? hub.close} />

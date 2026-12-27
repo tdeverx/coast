@@ -4,7 +4,7 @@ import {getDb,closeDb} from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import {getConfig} from '../src/lib/server/config';
 import {libraryContent,libraryImportStatus} from '../src/lib/server/queries/library-content';
-import {load as loadLibraryPage} from '../src/routes/library/+page.server';
+import {load as loadLibraryPage} from '../src/routes/(classic)/library/+page.server';
 
 const target=process.env.TEST_DATABASE_URL;
 describe.skipIf(!target)('action Library container counts and pagination',()=>{

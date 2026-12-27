@@ -18,7 +18,31 @@ export type Yours = Facts & {
   reaction?: string;
   version?: string;
   subtitles?: string;
+  /** In the library, but nothing to play yet. */
+  pending?: boolean;
+  /** Everything asked for of it, by you or by others. Without it, the one the badge speaks of. */
+  requests?: Asked[];
+  /** A game: every time through it, and the one the menu is about. */
+  rounds?: Round[];
+  round?: string;
+  platform?: string;
+  edition?: string;
+  /** A book or a comic: where you are, and of how many pages. */
+  page?: number;
+  pages?: number;
+  reading?: Reading;
+  /** Music from a service that Coast has not looked up yet. */
+  unknown?: boolean;
+  /** Each time it was watched, read, listened to or played. Without it, what `pastOf` makes up. */
+  past?: Past[];
+  /** What an admin wrote over what the providers say. */
+  written?: Written;
 };
+export type Asked = { id: string; seasons: number[]; server: string; sharp: boolean; state: 'asked' | 'coming' | 'ready' | 'declined'; by: string; yours: boolean };
+export type Round = { id: string; platform: string; state: 'planned' | 'playing' | 'paused' | 'done' | 'dropped'; done: number; since: Date; again?: boolean };
+export type Reading = 'planned' | 'reading' | 'paused' | 'done' | 'dropped';
+export type Past = { id: string; what: string; when?: Date; from?: string; note?: string };
+export type Written = { name?: string; story?: string; poster?: string; backdrop?: string; locked: string[] };
 
 export class Mine {
   /** Kept for as long as the page is open. In Coast it comes from the server. */
@@ -37,6 +61,23 @@ export class Mine {
   watched = (id: string, last = new Date()) => {
     this.set(id, { watched: true, last, left: undefined, behind: undefined, queued: false, paused: false });
     if (this.checkedIn?.id === id) this.checkedIn = undefined;
+  };
+  /** Another time through a game, which the menu is then about. */
+  begun = (id: string, now: Yours, { again = false, platform = now.platform ?? 'PC', since = new Date(), state = 'playing' as Round['state'] } = {}) => {
+    const rounds = now.rounds ?? [], one: Round = { id: `round-${rounds.length + 1}`, platform, state, done: state === 'done' ? 100 : 0, since, again };
+    this.set(id, { rounds: [one, ...rounds], round: one.id, ...(again && { again: since }) });
+  };
+  /** A game played to the end: the time through it that is going on, or one made for it. */
+  played = (id: string, now: Yours, last = new Date()) => {
+    const rounds = now.rounds ?? [], going = rounds.find((one) => one.id === now.round) ?? rounds[0];
+    if (going && going.state !== 'done') this.set(id, { rounds: rounds.map((one) => (one === going ? { ...one, state: 'done', done: 100 } : one)), watched: true, last, again: undefined });
+    else { this.begun(id, now, { since: last, state: 'done', again: !!going }); this.set(id, { watched: true, last, again: undefined }); }
+  };
+  /** One request answered, or taken back with `undefined`. The badge follows the one that is furthest along. */
+  answer = (id: string, all: Asked[], request: string, state?: Asked['state']) => {
+    const requests = all.flatMap((one) => (one.id !== request ? [one] : state ? [{ ...one, state }] : []));
+    const order = ['ready', 'coming', 'asked', 'declined'] as const;
+    this.set(id, { requests, request: order.find((one) => requests.some(({ state }) => state === one)) });
   };
   /** In the list, or out of it again. */
   list = (name: string, id: string) => {

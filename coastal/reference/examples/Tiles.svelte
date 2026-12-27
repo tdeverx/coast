@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { wide: true, base: { empty: 'Nothing called that' }, same: ['now'], range: { loading: [0, 6, 1] }, more: [{ title: 'tiles', all: { 'All sizes': {}, None: { none: true } } }] };
+  export const about: About = { wide: true, base: { empty: 'Nothing called that' }, range: { loading: [0, 6, 1] }, more: [{ title: 'tiles', all: { 'All sizes': {}, None: { none: true } } }] };
 </script>
 <script lang="ts">
   import { Surface, Tiles } from '../../index';

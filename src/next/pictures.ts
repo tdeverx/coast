@@ -1,0 +1,47 @@
+import type { IconName } from 'coastal';
+import { sizedArtwork } from '#lib/media/artwork-sizes.js';
+import type { MediaView } from '#lib/ui/types.js';
+
+type Pictured = { poster?: string | null; backdrop?: string | null; artworkSources?: MediaView['artworkSources']; artwork?: MediaView['artwork'] };
+const levels = ['episode', 'season', 'show'] as const;
+/** The catalogue's largest size, at its own address or through the copies this server keeps of it. */
+const largest = /(\/\/image\.tmdb\.org\/t\/p|^\/api\/v1\/artwork\/tmdb)\/original\//;
+
+/**
+ * Every picture there is to try for a title, best first. The next one is only asked for when the one before did not load.
+ * First the one the server chose for it, which is the library's own or the one from the catalogue. Then the same sort of
+ * picture from what it belongs to, an episode's season and then its series, and only after all of those the other sort.
+ * An episode's own upright picture is a still of it, so it is a wide one. A level that has nothing is passed over.
+ * `as` says how large it is shown: a `card` gets the size the server draws for cards, `large` one for a card as wide as a
+ * hero's, and only what fills the screen gets the `whole` picture, which is up to 3840 px across.
+ */
+export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' | 'whole' = 'card'): string[] {
+  const own = wide ? item.backdrop : item.poster, other = wide ? item.poster : item.backdrop;
+  const sources = levels.flatMap((level) => { const images = item.artworkSources?.[level]; return images ? [{ level, images }] : []; });
+  const same = sources.flatMap(({ level, images }) => (wide ? [images.backdrop, images.thumb, level === 'episode' ? images.primary : undefined] : [level === 'episode' ? undefined : images.primary]));
+  const rest = sources.flatMap(({ images }) => (wide ? [images.primary] : [images.backdrop, images.thumb, images.primary]));
+  const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
+  return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (as === 'whole' ? src : as === 'large' ? wideOf(src) : cardOf(src))))];
+}
+const wideOf = (src: string) => src.replace(largest, '$1/w1280/');
+/** One picture as large as a card shows it. From a source the server keeps no copies of, it comes as wide as a card needs. */
+export const cardOf = (src: string) => sizedArtwork(wideOf(src), 'card') ?? wideOf(src);
+/** The same for one that may not be there, like what a friend is watching. */
+export const smallOf = (src: string | null | undefined) => (src ? cardOf(src) : undefined);
+/** One in a note, which over a film also lies along the whole foot of the screen. */
+export const largeOf = (src: string | null | undefined) => (src ? wideOf(src) : undefined);
+
+const size = /([?&])size=card\b/;
+/** Smaller ones of the same picture, the best first: what the kit shows until the picture itself is in. */
+export function softerOf(src: string): string[] {
+  if (size.test(src)) return [src.replace(size, '$1size=tiny')];
+  const card = sizedArtwork(wideOf(src), 'card');
+  return card ? [card, card.replace(size, '$1size=tiny')] : [];
+}
+
+const icons: Record<string, IconName> = {
+  film: 'film', series: 'tv', season: 'tv', episode: 'tv', collection: 'collection',
+  album: 'headphones', track: 'headphones', artist: 'headphones', book: 'book', comic: 'book', volume: 'book', game: 'gamepad',
+};
+/** What stands where a title has no picture: the sign of what it is. */
+export const iconOf = (kind: string): IconName => icons[kind] ?? 'film';

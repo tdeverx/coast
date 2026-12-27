@@ -25,17 +25,17 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       else if(path.length===3&&path[1]==='streams'&&path[2]==='count'&&method==='GET')result=await (await import('#lib/application/streams.server.js')).streamCount(user);
       else if(path.length===3&&path[1]==='streams'&&path[2]==='refresh'&&method==='POST')result=await (await import('#lib/application/streams.server.js')).refreshStreams(user);
       else if(path.length===3&&path[2]==='subtitle-review'&&['GET','POST'].includes(method)){
-        requireAdmin(user);
+        requireAdmin(user, 'services', method==='GET'?'view':'change');
         const {listFailedSubtitleDownloads,removeFailedSubtitleDownload}=await import('#lib/playback/subtitles.server.js');
         const instance=uuid(path[1]);
         result=method==='GET'?await listFailedSubtitleDownloads(instance):await removeFailedSubtitleDownload(instance,body);
       }
       else if (path.length === 1 && method === 'GET') result = await listProviders(uid);
       else if (path.length === 1 && method === 'POST') {
-        requireAdmin(user);
+        requireAdmin(user, 'services');
         result = await configureInstance(uid, body, request.signal);
       } else if (path.length === 2 && method === 'DELETE') {
-        requireAdmin(user);
+        requireAdmin(user, 'services');
         result = await deleteInstance(uid, uuid(path[1]), typeof body.previewId === 'string' ? uuid(body.previewId) : undefined);
       } else if (path[1] === 'jellyfin' && path[2] === 'reconnect' && path.length===3 && method==='POST') {
         const {reconnectAssignedJellyfin}=await import('#lib/providers/jellyfin/provisioning.server.js');
@@ -76,10 +76,10 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       else if (path[2] === 'scan' && method === 'GET')
         return Response.json(await libraryScanProgress(uid, uuid(path[1])));
       else if (path[2] === 'schedule' && method === 'POST') {
-        requireAdmin(user);
+        requireAdmin(user, 'services');
         result = await updateProviderSchedule(uid, uuid(path[1]), body);
       } else if (path[2] === 'run-job' && method === 'POST') {
-        requireAdmin(user);
+        requireAdmin(user, 'services');
         result = await runProviderJob(uid, uuid(path[1]), v.parse(v.optional(v.picklist(['all','library','users','tracking','lists','live','streams','catalogue','metadata']), 'all'), body.task), v.parse(v.optional(v.string()), body.kind));
       } else if (path[2] === 'playback-import' && method === 'POST')
         result = await updateJellyfinPlaybackImport(uid, uuid(path[1]), body);
@@ -90,7 +90,7 @@ export async function handleProviders(context: ApiContext): Promise<Response | u
       else if (path[2] === 'sync' && method === 'POST')
         result = await updateSyncPreferences(uid, uuid(path[1]), body);
       else if (['disable', 'enable'].includes(path[2]) && method === 'POST') {
-        requireAdmin(user);
+        requireAdmin(user, 'services');
         result = await setInstanceEnabled(uid,uuid(path[1]),path[2]==='enable',typeof body.previewId==='string'?uuid(body.previewId):undefined);
       } else throw new AppError(404, 'Action not found.');
     } else return undefined;

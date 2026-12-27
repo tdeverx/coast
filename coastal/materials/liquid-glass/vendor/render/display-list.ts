@@ -663,6 +663,26 @@ export class DisplayList {
     return floor;
   }
 
+  /**
+   * Coast: where inside `read` the page changed after version `since` (screen CSS px), null when that is not known
+   * or may be anywhere. `pageStamp` says whether it did.
+   */
+  pageDamage(read: Box, offsets: Float32Array, still: boolean, since: number): Box | null {
+    if (since < (still ? this.stillFloor : this.damageFloor)) return null;
+    const near = expand(read, EDGE);
+    let all = EMPTY;
+    for (let at = this.damage.length - 1; at >= 0; at -= 1) {
+      const entry = this.damage[at];
+      if (!entry || entry.version <= since) break;
+      if (still && entry.film) continue;
+      if (entry.global) return null;
+      const dx = offsets[entry.scrollerIdx * 4] ?? 0;
+      const dy = offsets[entry.scrollerIdx * 4 + 1] ?? 0;
+      all = union(all, intersect(expand([entry.x0 + dx, entry.y0 + dy, entry.x1 + dx, entry.y1 + dy], EDGE), near));
+    }
+    return all;
+  }
+
   /** Everything drawn inside `changed` clips, or clips nested in them. */
   private bumpClipped(changed: ReadonlySet<number>): void {
     const inside = new Map<number, boolean>();

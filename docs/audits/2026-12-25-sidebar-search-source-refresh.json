@@ -1,0 +1,33 @@
+{
+  "epoch": "sidebar-search-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "The new interface's sidebar, mini sidebar, notes and search. Server side this adds three keys to a person's own settings (miniSidebar, pinnedFriends with at most 60 unique ids, playerPillSide) and one read, GET /api/v1/search with scope library or all, which searches every enabled medium. Nothing existing is read or written differently.",
+    "Measured on the offline copy of the owner's database, one warm-up and seven loads each, one at a time. Saving a setting as the test account: fullWidth, which existed before, 4.4 ms median (4.0 to 4.9); miniSidebar 1.9 ms (1.7 to 4.0); pinnedFriends 1.7 ms (1.5 to 1.8); playerPillSide 1.6 ms (1.5 to 1.8); 10 statements each, and all four values were stored as sent.",
+    "Search, same copy and method: classic search 273 ms median (259 to 340), 335,380 bytes, 31 statements; the new read with scope library 257 ms (248 to 271), 191,592 bytes, 32 statements; with scope all 1,102 ms (1,040 to 1,104), 203,451 bytes, 51 statements. For three words the new library search and the classic search returned exactly the same 100 screen titles, 100 being the limit of both. The copy has no network, so scope all shows no time spent at outside services.",
+    "The notification list, which the sidebar now pages through, on the same build before the title assessment change: first page 1,001 ms (976 to 1,131), second page 1,095 ms (1,004 to 1,119), 33 statements each, 60 items each and none repeated. History, progress, playback and notifications were identical before and after the runs, contents included."
+  ],
+  "files": {
+    "src/lib/server/api/index.server.ts": {
+      "previous": "48fb0f09fa611ad3eddc03edfc365c7c1aaf7c33904ea80b746795b4e0b06750",
+      "current": "aff71f6ccffee3ba2d28cbee4d9609960f4aee682f746da80c478ded0f2e7a83"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "13625f902cbb0c4418107c87e87d69229602026c554a4ae643254538b9007f8b",
+      "current": "a21dd3fb947033be4b78e667c1475ce552e8e4f373be6abbb28594eb69bd832c"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "50ad090cb476702d7e7d79850bf2090b3188d47ac94980fbc6af9adf7ccf8759",
+      "current": "11fe1fbc4558787b99d97a66596fb80c6d9d465869631ca3f32b9a6d720abafa"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "b285137290b4fb03d50bc77592de511c599dcad7781720bee490886f2098d6ed",
+      "current": "f3cb62e5c8db3a9e9a5e4fb3c3188f1f3ecb4d0520ad3e6fabfcf59ddc6bd257"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "aeed42c010cd80074593c3f9b8d89714a4e4b73d8492f130a73155490ffe0782",
+      "current": "7b9547d0bcb962cafe1bf92c87f0b13724c3c33ed352756d06f39af6f2bc257d"
+    }
+  }
+}

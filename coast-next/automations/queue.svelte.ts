@@ -8,11 +8,11 @@ export class Queue {
   held = $state.raw<Held[]>([
     { id: 'low', title: film('low-sun'), who: 'june', why: 'waits for quota, about Sunday' },
     { id: 'under', title: film('understory'), who: 'pip', why: 'has 4 titles to start' },
-    { id: 'amber', title: film('amber-route'), who: 'rowan', why: 'waits for quota, about Sunday' },
+    { id: 'paper', title: film('paper-astronomers'), who: 'rowan', why: 'waits for quota, about Sunday' },
     { id: 'tide', title: film('hollow-tide'), who: 'rowan', why: 'waits for quota, about Tuesday' },
   ]);
   /** What nobody watched, and how many days there are to say something. */
-  quiet = $state.raw<{ id: string; title: Title; days: number }[]>([{ id: 'winter', title: film('winterkeep'), days: 3 }, { id: 'parallax', title: film('parallax-motel'), days: 14 }]);
+  quiet = $state.raw<{ id: string; title: Title; who: string; days: number }[]>([{ id: 'glass', title: film('glasshouse-nine'), who: 'rowan', days: 3 }, { id: 'ember', title: film('emberline'), who: 'june', days: 14 }]);
   drop(id: string) { this.held = this.held.filter((one) => one.id !== id); }
   settle(id: string) { this.quiet = this.quiet.filter((one) => one.id !== id); }
   /** Before the one its owner asked for just before it. */

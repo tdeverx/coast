@@ -121,7 +121,7 @@
   .beside.open { pointer-events: auto; }
   .place { position: absolute; inset: 0; padding: var(--space-edge); display: grid; place-items: center; pointer-events: none; }
   .come { width: min(100%, var(--size-panel)); visibility: hidden; translate: 0 var(--space-edge); }
-  .wide > .come { width: min(100%, 2 * var(--size-panel)); }
+  .wide > .come { width: min(100%, var(--width-wide)); }
   .dialog { display: flex; flex-direction: column; max-height: calc(100svh - 2 * var(--space-edge) - 2 * var(--space-nest)); outline: none; }
   .head { display: flex; flex: none; align-items: flex-start; gap: var(--space-gap); min-height: var(--size-control); }
   .title { flex: 1; align-self: center; min-width: 0; padding-block: var(--space-nest); overflow-wrap: anywhere; }

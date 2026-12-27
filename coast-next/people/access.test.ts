@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { answer, mayChange, mayChangeGroup, newAdmin, rightOf, rights, says } from './access';
+import { answer, mayChange, mayMakeAdmin, mayChangeGroup, newAdmin, rightOf, rights, says } from './access';
 
 const bitrate = rightOf('bitrate'), group = { bitrate: '20 Mbps', libraries: ['Films', 'Series'], music: 'on' };
 
@@ -26,5 +26,6 @@ test('only the owner changes an admin, and nobody but the owner themselves', () 
   expect([mayChange(owner, admin), mayChange(owner, member), mayChange(admin, member)]).toEqual([true, true, true]);
   expect([mayChange(admin, admin), mayChange(admin, owner), mayChange(admin, looks), mayChange(looks, member), mayChange(member, member)]).toEqual([false, false, false, false, false]);
   // An admin can't give themselves more by way of their own group.
+  expect([mayMakeAdmin(owner, false), mayMakeAdmin(admin, false), mayMakeAdmin(admin, true), mayMakeAdmin(looks, true), mayMakeAdmin(member, true)]).toEqual([true, false, true, false, false]);
   expect([mayChangeGroup(owner, [owner, admin]), mayChangeGroup(admin, [member]), mayChangeGroup(admin, [member, admin]), mayChangeGroup(looks, [member])]).toEqual([true, true, false, false]);
 });

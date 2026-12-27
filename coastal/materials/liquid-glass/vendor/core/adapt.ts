@@ -319,15 +319,15 @@ export function stepAdapt(
   const toward = (from: number, to: number) =>
     to > from ? Math.min(to, from + step) : Math.max(to, from - step);
   let mix = state.mix;
-  if (reducedMotion || !input.flips || !state.shown) mix = want;
+  // Coast: the first reading fades in like any other. It comes a few pictures after the glass does, so showing it at once was a jump on glass already in view.
+  if (reducedMotion || !input.flips) mix = want;
   else if (mix !== want) {
     mix = toward(mix, want);
     if (mix !== want) moving = true;
   }
-  // The first decision shows at once: there was nothing to fade from.
   const wantLabels = tone === "dark" ? 1 : 0;
   let labels = state.labels;
-  if (reducedMotion || !state.shown) labels = wantLabels;
+  if (reducedMotion) labels = wantLabels;
   else if (labels !== wantLabels) {
     labels = toward(labels, wantLabels);
     if (labels !== wantLabels) moving = true;

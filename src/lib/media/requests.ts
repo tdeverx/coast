@@ -9,6 +9,8 @@ export type RequestVariant = {
   serverId: number | null;
   requestable: boolean;
   quotaRemaining?: number;
+  /** Requests past the quota are kept and sent in their turn. */
+  queues?: boolean;
   available: boolean;
   requested: boolean;
   seasons: RequestSeason[];

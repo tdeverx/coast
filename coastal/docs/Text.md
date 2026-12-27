@@ -51,7 +51,7 @@ How much of it there is has six levels, the same for text and icons, on glass an
 
 | Level | How much | When |
 | --- | --- | --- |
-| Whole | 100% | What you read and cannot press |
+| Whole | 100% | What you read and cannot press, and what is in the colour of the tint it stands on |
 | Over | 80% | Pointed at, reached by keyboard, or on. The shimmer makes it whole where it passes |
 | Rest | 70% | Anything you can press |
 | Press | 60% | Held down, with the text and icon a little out of focus (`--blur-press`) |

@@ -1,0 +1,46 @@
+{
+  "epoch": "for-you-badges-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "The new For You reads Coast's existing endpoints: the hero from homeData, the progress row from progress/experiment, New to you from experiments/recommendations, With friends from social/popular and Universes from the library's collections. Friends and taste matches for cards are asked in the same batches of 60 and 72 as the classic rows.",
+    "homeData takes a count of random titles. Only the new For You passes one. While nothing is featured it runs one query over the titles this person may see in place of the classic fallback's one to four, and does not look up the next playable item. The classic page calls it as before.",
+    "settings.cards keeps, per kind of card, the badges of each corner in order, with shape and caption. It is one more optional key in the settings patch: the save runs the same statements, and no request reads anything new, since settings already come with the session.",
+    "Placing badges in the classic card editor is removed. Classic cards show the badges their row gives them or the defaults. A saved layout's badge places are ignored and no longer written; nobody's stored settings are rewritten.",
+    "Measured on the offline copy of the owner's database (same container size and method as the before run, 1 warm-up and 7 samples, one request at a time): For You page data with 8 featured titles 22.7 ms median and 27 SQL statements (before: 22.4 ms, 27); with one featured title 32.3 ms and 27; with none featured, the new random pick, 88.7 ms and 28. Saving the card places 3.8 ms and 10 statements, the same statement count as saving another setting (2.8 ms, 10). A whole visit of the new For You scrolled to its end is 12 data requests, 209 statements and 1.9 s of added-up server time, against 452 requests, 6,604 statements and 106.3 s for the classic page; the requests both pages share take the same time. History, progress, playback and notification tables were identical before and after."
+  ],
+  "files": {
+    "package.json": {
+      "previous": "281477dfc77f32ba7dc3933d34a2d2f4940f40d258c1635817a60ce4d91cb900",
+      "current": "824519f9c46e8947719e2022e5758a44166ae108946049c6e9140642f9aa470b"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "c658c81f4fc7cd68372e2420bb328ae24e29ccf26d28c642af0771b2c85a47d6",
+      "current": "13625f902cbb0c4418107c87e87d69229602026c554a4ae643254538b9007f8b"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "8a871f1edae3c2305e6be51d43cc62dade17e592793b50151dbff9cbd85e3145",
+      "current": "50ad090cb476702d7e7d79850bf2090b3188d47ac94980fbc6af9adf7ccf8759"
+    },
+    "src/lib/server/queries/home.ts": {
+      "previous": "95848d3b1a9da75014c098d20889bc078c9b3df505a0d92cc80bd63582846603",
+      "current": "08c8829017c80e387c87df80b8d598cbb3c1298fbfbf6d7dfadb29c648c8f731"
+    },
+    "src/lib/ui/components/MediaCard.svelte": {
+      "previous": "0f5ba853ee192e71120acc5d1f622f7c2de48f95b7ec66226e9e7543b2fe4bfa",
+      "current": "fa4a04dfe559687e3b4747627bcaca885f16b20c7f109bc6bf13878ca314d5e0"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "41f8cc85dae0c1f7af8b639a7401a2d36da5cb8d88feb369a46868b70b084326",
+      "current": "b285137290b4fb03d50bc77592de511c599dcad7781720bee490886f2098d6ed"
+    },
+    "tests/home-data-db.test.ts": {
+      "previous": "49056b0c5f1e95c11b47929649138dce03580101e9b631b5d4b09ac6ddecc1ec",
+      "current": "fee487401fd1e74b7c1d5fa240d33af526bbeddc8cec8a4fc75ae96146d7d48d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7c94a04dee3ee7f0250f1aeb3a190094681b8a4c6959e1d51774690502a5808f",
+      "current": "9d4a02c57cb29ea929b047adb36232e69a7db9f2b2984263a6b2b172f983b7c9"
+    }
+  }
+}

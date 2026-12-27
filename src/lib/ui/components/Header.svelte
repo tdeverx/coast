@@ -121,6 +121,10 @@
   const canChooseAction = $derived(!restricted && actions.length > 0 && nav.length > 0);
   const canBrowse = $derived(canChooseAction && (preview ? previewBrowse : !!user && page.data.capabilities?.browseSidebar === true));
   const canPlan = $derived(!!user && !restricted && allowed('planning', !!page.data.experiments.planning));
+  // Only for someone who was let into it, and never for a profile of a home, which has no say over its features.
+  const canGoNew = $derived(!preview && !!user && !restricted && !page.data.activeHomeProfile && page.data.settingsPolicy?.featurePermissions?.newInterface === true);
+  // The kit of the new interface comes only to someone who can go there.
+  const newCoast = $derived(canGoNew ? import('#lib/ui/NewCoast.svelte') : undefined);
   let browseOpen = $state(false);
   $effect(() => { if (!canBrowse) browseOpen = false; });
   reportFailure(() => preview ? undefined : userStatus.error);
@@ -162,6 +166,7 @@
     {/if}
     <div class="account">
       {#if user}
+      {#if newCoast}{#await newCoast then { default: NewCoast }}<div class="new-coast"><NewCoast /></div>{:catch}<!-- Settings → Features leads there too. -->{/await}{/if}
       {#if videoOpen || !preview && reader.session}<Button size="icon"
         label={mediaHomeLabel} title={mediaHomeLabel} onclick={mediaHome}>
         <Icon name={resumeMedia ? 'play' : 'home'} filled={false} />
@@ -283,6 +288,12 @@
       width: max-content;
       max-width: calc(100% - 24px);
       margin-inline: auto;
+    }
+    /* The line of icons is full on a phone, so it stands beside the navigation, on the same middle. */
+    .new-coast {
+      position: fixed;
+      inset: auto 12px calc(env(safe-area-inset-bottom) + 12px + var(--segment-height) / 2) auto;
+      transform: translateY(50%);
     }
     .nav-label {display:none;}
     .nav-icon{display:flex;}

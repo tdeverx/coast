@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { useLink } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   let { hero, aside = false, children }: {
     hero?: Snippet;
     /** Leaves the right side free, for a side that stays open next to the page. Not on a screen too small for both. */
@@ -12,21 +12,20 @@
     /** The sections. Without them the hero is all there is to the page, so make it a `full` one. */
     children?: Snippet;
   } = $props();
-  const link = useLink();
+  const link = useLink(), { share } = useMotion();
   /** Goes up to the hero, for when something further down changed what it shows. */
   export function top() { link.glideTo(document.scrollingElement as HTMLElement, () => 0); }
 </script>
 
 <main class:hero={!!hero} class:only={!children}>
   {@render hero?.()}
-  {#if children}<div class="sections" class:aside>{@render children()}</div>{/if}
+  {#if children}<div class="sections" {@attach share('--aside', () => aside, 'push')}>{@render children()}</div>{/if}
 </main>
 
 <style>
   main { pointer-events: auto; padding-block: var(--reach-blur); min-height: 100svh; }
   .hero { padding-top: 0; }
   .only { padding-bottom: 0; }
-  .sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
-  .aside { padding-inline-end: clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side)); }
+  .sections { --aside: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); padding-inline-end: calc(var(--aside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side))); }
   .hero > .sections { padding-top: var(--space-section); }
 </style>

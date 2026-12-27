@@ -38,3 +38,21 @@ test('the clear glass grows with the size of its bar, as much as in the referenc
   expect(tallest(62, 4)).toBeCloseTo(70 / 62, 2);
   for (const high of [28, 44, 60]) expect(tallest(high, 4)).toBeCloseTo(70 / 62, 2);
 });
+test('held in the middle, the glass stays there and takes the width of what flows under it', () => {
+  const many = (by: number) => ({ bar: { x: 0, y: 0, width: 200, height: 44 }, segments: [0, 1, 2].map((i) => ({ x: i * 100 - by, y: 4, width: i === 1 ? 60 : 100, height: 36 })), dpr: 2 });
+  const machine = createLensMachine(many(0), 0, { profile: 'tabBar', calm: true });
+  machine.hold(true); machine.up(true, 1000);
+  let now = 1000;
+  for (let by = 0; by <= 30; by += 1) {
+    now += 1000 / 120; machine.layout(many(by)); machine.flow(1);
+    const { lens } = machine.advance(1 / 120, now);
+    expect(lens.x + lens.width / 2).toBeCloseTo(100, 6);
+  }
+  machine.select(1, true, now); machine.up(false, now);
+  let frame = machine.advance(0, now);
+  expect(frame.lensAlpha).toBeGreaterThan(0.5);
+  for (let i = 0; i < 240; i += 1) { now += 1000 / 120; frame = machine.advance(1 / 120, now); }
+  expect(frame.lensAlpha).toBe(0);
+  expect(frame.pill.width).toBeCloseTo(60, 0);
+  expect(frame.moving).toBe(false);
+});

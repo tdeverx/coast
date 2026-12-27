@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { frameCounter } from './frames';
+import { frameCounter, pauseRecord, told } from './frames';
 
 const run = (counter: ReturnType<typeof frameCounter>, from: number, frames: number, gap: number) => {
   for (let i = 0; i < frames; i += 1) counter.frame(from + i * gap);
@@ -29,4 +29,20 @@ test('time spent on another tab is not a slow frame', () => {
   counter.restart();
   run(counter, at + 5000, 60, 1000 / 60);
   expect(counter.read()).toEqual({ fps: 60, longest: 17 });
+});
+
+test('a pause is written down with what ran in it and what the page saw', () => {
+  const record = pauseRecord(2);
+  record.frame(0);
+  record.ran(0, 5, 'tick');
+  record.frame(16);
+  record.ran(16, 900, 'draw');
+  record.ran(16, 40, 'tick');
+  record.saw('scrolled');
+  record.saw('scrolled');
+  record.frame(1216);
+  record.frame(1232);
+  record.frame(65232);
+  record.frame(65532);
+  expect(record.read().map(told)).toEqual(['64.0 s at 0:01, script 0 ms', '1.2 s at 0:00, script 940 ms in draw, scrolled']);
 });

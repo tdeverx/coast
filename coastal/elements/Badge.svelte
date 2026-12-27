@@ -12,7 +12,9 @@
 
 <!-- The number is cut out, so what it stands on shows through, whatever that is. -->
 {#snippet number(most: number)}<text x="50%" y="50%">{count > most ? `${most}${icon ? '' : '+'}` : count}</text>{/snippet}
+<!-- by hand: no more than two digits -->
 <span class="badge" data-body><svg class="round" class:long={!icon && count > 99} role="img" aria-label={String(count)}>
+  <!-- by hand: the same -->
   <mask id={cut} maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" />{@render number(99)}</mask>
   <g mask="url(#{cut})">{#if icon}<Icon name={icon} on />{:else}<rect class="shape" width="100%" height="100%" />{/if}</g>
 </svg></span>

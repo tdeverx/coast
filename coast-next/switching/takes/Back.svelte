@@ -7,7 +7,7 @@
   const says = $derived(picking.line ?? 'Who’s watching?');
   const rows = $derived(picking.all.map(({ id, name, face }): NoteContent => {
     const on = picking.doing(id);
-    return { id, title: name, faces: [{ name, art: face }], open: () => picking.pick(id), ...(on ? { line: `${on.what.title}, ${on.left}`, art: on.what.art, actions: [{ text: `Play ${on.what.title}`, icon: 'play', main: true, run: () => picking.pick(id, on.what) }] } : { line: 'Asks for a PIN', sign: 'key' }) };
+    return { id, title: name, faces: [{ name, art: face }], open: () => picking.pick(id), ...(on ? { line: `${on.what.title}, ${on.left}`, art: on.what.art, actions: [{ text: `Play ${on.what.title}`, icon: 'play', tone: 'success', run: () => picking.pick(id, on.what) }] } : { line: 'Asks for a PIN', sign: 'key' }) };
   }));
 </script>
 

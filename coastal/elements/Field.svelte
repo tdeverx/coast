@@ -3,14 +3,16 @@
   import type { Snippet } from 'svelte';
   import type { FullAutoFill } from 'svelte/elements';
   import { MediaQuery } from 'svelte/reactivity';
+  import { useLink } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
+  import { lasts } from '../tokens/hands';
   import Button from './Button.svelte';
   import Cell from './Cell.svelte';
   import { isDate, partsOf, read, say, shape, stepped, wrong, type Part } from './dates';
   import { useLine } from './line';
   import Text from './Text.svelte';
   type Rule = { label: string; line?: string; met?: boolean };
-  let { value = $bindable(''), kind = 'text', label, placeholder, note, state: how, message, rules, required = false, readonly = false, disabled = false, min, max, step, length, pattern, accept, autocomplete, name, onchange, ondone, onfiles }: {
+  let { value = $bindable(''), kind = 'text', label, placeholder, note, state: how, message, rules, required = false, readonly = false, disabled = false, min, max, step, length, pattern, accept, autocomplete, name, first = false, onchange, ondone, onfiles }: {
     /** Always words. A date is kept as `2026-12-24`, a month as `2026-12`, a time as `20:30`. */
     value?: string;
     /** `lines` grows with what is written. A date is typed in words, and up and down move the part the cursor is in. */
@@ -43,13 +45,15 @@
     autocomplete?: FullAutoFill;
     /** Sends it along with a form under this name. */
     name?: string;
+    /** What this is opened for, so writing starts at once. Not under a finger, where half the screen would go to the keyboard. */
+    first?: boolean;
     /** With every letter. */
     onchange?: (value: string) => void;
     /** Once it is finished. */
     ondone?: (value: string) => void;
     onfiles?: (files: FileList) => void;
   } = $props();
-  const line = useLine(), id = $props.id(), finger = new MediaQuery('pointer: coarse');
+  const link = useLink(), line = useLine(), id = $props.id(), finger = new MediaQuery('pointer: coarse');
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
   const time = $derived(isDate(kind) ? kind : undefined), limits = $derived({ min: min === undefined ? undefined : String(min), max: max === undefined ? undefined : String(max), step });
   let element = $state<HTMLInputElement | HTMLTextAreaElement>(), seen = $state(false), copied = $state(false), found = $state(''), files = $state('');
@@ -62,6 +66,8 @@
   const steps = $derived(!off && !readonly && (kind === 'number' || (!!time && !!value)));
 
   $effect(() => line?.holds(() => { if (kind === 'file') element?.click(); else element?.focus(); }));
+  // What it stands in may still be on its way in, and until that is seen nothing in it can be written in.
+  $effect(() => { if (first && !finger.current) { let left = 1; return link.glide((dt) => { element?.focus({ preventScroll: true }); return document.activeElement !== element && (left -= dt) > 0; }); } });
   const put = (next: string) => { value = last = next; onchange?.(next); };
   function write(text: string) {
     if (found) found = '';
@@ -103,7 +109,7 @@
     await navigator.clipboard.writeText(value);
     copied = true;
     clearTimeout(forget);
-    forget = setTimeout(() => (copied = false), 2000);
+    forget = setTimeout(() => (copied = false), lasts.brief * 1000);
   }
   $effect(() => () => clearTimeout(forget));
 
@@ -154,6 +160,7 @@
   input, textarea { flex: 1; min-width: 0; width: 100%; margin: 0; padding: var(--space-nest) 0; border: 0; border-radius: 0; outline: none; background: none; color: color-mix(in srgb, currentColor var(--share), transparent); font: var(--text-body); text-align: end; appearance: none; resize: none; field-sizing: content; }
   input { field-sizing: fixed; }
   input[type='number'] { appearance: textfield; }
+  /* by hand: lines of a longer text before it scrolls */
   textarea { max-height: calc(4 * var(--size-control)); overscroll-behavior: contain; scrollbar-width: none; }
   input::-webkit-outer-spin-button, input::-webkit-inner-spin-button, input::-webkit-search-cancel-button { display: none; }
   /* The browser paints what it filled in itself. This keeps that to the letters. */

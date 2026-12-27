@@ -16,8 +16,6 @@
   import { onDestroy, untrack } from 'svelte';
   import { page } from '$app/state';
 
-  import ProviderAutomation from './ProviderAutomation.svelte';
-  import type { ProviderSchedule } from '#lib/providers/schedule.js';
   import { tmdbCredential } from '#lib/providers/tmdb/credentials.js';
   import { catalogueReviewHref, integrationPageHref } from '#lib/settings/navigation.js';
 
@@ -35,7 +33,6 @@
     enabled: boolean;
     allowPrivateNetwork: boolean;
     linkedMediaInstanceId: string | null;
-    schedule: ProviderSchedule;
   };
   let {
     providers,
@@ -306,7 +303,6 @@
   {#if reviewInstance?.id === instance.id}
     <section class="stack" aria-label="Subtitle downloads">{@render subtitleDownloads()}</section>
   {/if}
-  <ProviderAutomation {instance} />
 {/snippet}
 
 {#snippet subtitleDownloads()}

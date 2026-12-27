@@ -24,7 +24,7 @@
   }
   function refreshProfiles(value:Profile[]) {
     onprofiles?.(value);
-    if (!onprofiles && page.route.id === '/home-profiles') void invalidate('coast:home-profiles');
+    if (!onprofiles && page.route.id === '/(classic)/home-profiles') void invalidate('coast:home-profiles');
   }
   let SettingsPage = $state<typeof import('./redesign/SettingsEditor.svelte').default>();
   type EditorProps = ComponentProps<NonNullable<typeof SettingsPage>>;

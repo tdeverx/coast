@@ -41,10 +41,17 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
   root.walkAtRules('media', (rule) => {
     if (/width|height/.test(rule.params)) add(rule.source!.start!.line, `screen sizes belong in the token file: @media ${rule.params}`);
   });
+  // What is as long as what it says stops at a circle. `Surface` sees to that, and so does the little that is round by itself.
+  root.walkRules((rule) => {
+    const said = (prop: RegExp) => rule.nodes.find((one): one is postcss.Declaration => one.type === 'decl' && prop.test(one.prop))?.value;
+    const padding = said(/^padding(-inline)?$/), long = said(/^(height|min-height|white-space)$/) !== undefined;
+    if (/^var\(--radius-round\)$/.test(said(/^border-radius$/) ?? '') && padding && long && /^(undefined|\w+-content)$/.test(String(said(/^width$/))) && sides(padding).some((side) => side !== '0') && /^(0|undefined)$/.test(String(said(/^min-width$/))))
+      add(rule.source!.start!.line, `${rule.selector} is round and as long as what it says, so its min-width is its height`);
+  });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
-    if (file.endsWith('materials/Shimmer.svelte') && unseen[prop]?.test(value)) return;
+    if (file.endsWith('effects/Shimmer.svelte') && unseen[prop]?.test(value)) return;
     if (/^elements\//.test(file) && !ownSides.test(file) && /^padding(-inline.*|-left|-right)?$/.test(prop) && (prop === 'padding' ? sides(value) : [value]).some((side) => side !== '0'))
       return add(line, `${prop} at the sides is worked out in tokens/ends.css, stand it in a Surface and put data-ends on the line: ${value}`);
     // A picture behind everything, not ink.
@@ -53,11 +60,15 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(color|fill|stroke)$/.test(prop) && value !== 'transparent' && /transparent|--muted|--opacity/.test(value) && !/elements\/(Segmented|Field)\.svelte$|tools\/FrameRate\.svelte$/.test(file)) return add(line, `${prop} lets the ink through by itself, use data-ink or a quiet Text: ${value}`);
     // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
     if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
-    if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('materials/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
+    if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('effects/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
     // Text ends in dots in one way, and what is pointed at is tinted in one way.
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
+    // The one blur the browser draws.
+    if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
+    // How large subtitles are, their font and what they stand on is up to who reads them.
+    if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -224,6 +235,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   const markup = text.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, (part) => part.replace(/[^\n]/g, ' '));
 
   if (where === 'page') {
+    // The kit has a few doors, and what is behind them can move.
+    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|apart|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools, coastal/apart or coastal/plain`);
     const style = text.search(/<style[\s>]/);
     if (style >= 0) add(style, 'a page has no styling of its own, use or extend a piece');
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
@@ -234,23 +247,29 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   } else {
     for (const match of text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)) {
       const local = new Set([...match[1].matchAll(/--([\w-]+)\s*:/g)].map(([, name]) => name));
-      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...(file.endsWith('materials/Shimmer.svelte') ? given : []), ...local]), file, lineOf(text, match.index) - 1));
+      problems.push(...checkStyles(match[1], new Set([...tokens, ...shared, ...(file.endsWith('effects/Shimmer.svelte') ? given : []), ...local]), file, lineOf(text, match.index) - 1));
     }
     for (const match of markup.matchAll(/\sstyle(=|:([\w-]+))/g)) {
       if (match[2] === 'z-index' && file.endsWith('layout/Frame.svelte')) continue;
       // Only the browser knows how wide a piece in another layer is.
-      if (match[2] === 'width' && file.endsWith('layout/Bar.svelte')) continue;
+      if (match[2] === 'width' && file.endsWith('layout/Dock.svelte')) continue;
       // The curve is one formula, in tokens/materials.ts, and CSS cannot work it out.
-      if (match[2] === 'background' && /materials\/(Shade|Veil)\.svelte$/.test(file)) continue;
-      if (match[2] === 'mask-image' && /materials\/(Fade|Veil)\.svelte$/.test(file)) continue;
+      if (match[2] === 'background' && /(materials\/Shade|layout\/Hero|elements\/Divider)\.svelte$/.test(file)) continue;
+      if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
+      // Someone picks these for their subtitles, from tokens/words.ts and tokens/tints.ts.
+      if (/^(--much|--face|color)$/.test(match[2]) && file.endsWith('elements/Words.svelte')) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
-      if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('materials/Shimmer.svelte')) continue;
+      if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
+      // The plain blur is as strong as the glass's, which is set in tokens/materials.ts, and fades on that curve.
+      if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
+      // Every icon has its own place in a circle, from `elements/centre.ts`.
+      if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');
     }
     for (const match of text.matchAll(/(?:from|import)\s*\(?['"]([^'"]+)['"]/g)) {
@@ -263,7 +282,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
     }
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
-  if (file !== 'materials/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
+  if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
   if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
@@ -284,16 +303,30 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   // Comings and goings run on one of the three approved movements, and say which.
   for (const match of markup.matchAll(/\bfade\(\(\) => /g)) if (!/^[^\n]*?, '(refocus|push|carry)'/.test(markup.slice(match.index))) add(match.index, 'a fade says which of the three movements it runs on: refocus, push or carry');
   if (file.endsWith('.svelte')) for (const at of glassLists(text)) add(at, 'a list of glass is a Lazy, so only what is on and near the screen exists');
+  // How long a note stays is a token, wherever the note is written.
+  for (const match of markup.matchAll(/\bstays: *[\d.]+|\bhold=\{[\d.]+\}/g)) add(match.index, `${match[0]} is a loose time, use lasts`);
   // One place turns a finish into settings, so a change there reaches every surface.
   if (!/materials\/materials(\.test)?\.ts$|tokens\/materials\.ts$/.test(file)) for (const match of markup.matchAll(/\boptics\b/g)) add(match.index, 'the glass is set in tokens/materials.ts, pick a finish by name');
   if (!text.startsWith('/*')) for (const match of markup.matchAll(/#[\da-f]{6}\b|\brgba?\(/gi)) add(match.index, `raw colour ${match[0]}`);
   return problems;
 }
 
-/** Names a surface hands to what stands inside it, so nesting works itself out. */
-const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-gap', 'outer-ink', 'corner', 'side'];
+/** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
+const shared = ['share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
+
+/** Names a piece gives itself: one that nothing reads, and one that is a token's, which then means something else in there. */
+export function idle(files: Map<string, string>, tokens: string[]): Problem[] {
+  const all = [...files.values()].join('\n'), read = new Set([...all.matchAll(/(?:var\(\s*|['"`])(--[\w-]+)/g)].map((match) => match[1]!));
+  return [...files].flatMap(([file, text]) => [...text.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((style) => [...style[1]!.matchAll(/(?<![\w(-])(--[\w-]+)\s*:/g)].flatMap((match): Problem[] => {
+    const name = match[1]!, line = lineOf(text, style.index + style[0].indexOf('>') + 1 + match.index);
+    // The vendored controls read theirs, and only the ink takes the colour of what is said.
+    if (!/^--_?lg-/.test(name) && !read.has(name)) return [{ file, line, text: `${name} is set and nothing reads it` }];
+    if (tokens.includes(name.slice(2)) && name !== '--ink' && !file.endsWith('effects/Shimmer.svelte')) return [{ file, line, text: `${name} is a token, a piece cannot give it another value` }];
+    return [];
+  })));
+}
 
 export const tokenNames = (css: string) => [...new Set([...css.matchAll(/^\s*--([\w-]+)\s*:|[{;]\s*--([\w-]+)\s*:/gm)].map((match) => match[1] ?? match[2]))];
 

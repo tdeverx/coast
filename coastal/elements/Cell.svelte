@@ -6,7 +6,7 @@
   import { useInside, useOpener } from '../layout/menus.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { inkOf } from '../materials/answer.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { provideLine, useLines } from './line';
   import Button from './Button.svelte';
@@ -16,7 +16,7 @@
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, details, open = $bindable(false), onreset, onclick, children }: {
+  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, only = false, details, open = $bindable(false), onreset, onclick, children }: {
     label: string;
     icon?: IconName;
     /** A small picture in front, in place of the icon. */
@@ -29,7 +29,7 @@
     value?: string;
     /** Only names the lines under it, up to the next heading. */
     heading?: boolean;
-    /** Leads to more, and says so with an arrow. */
+    /** Leads to more, and says so with an arrow. While that stands next to it, set `open` and the line stays lit. */
     opens?: boolean;
     /** The one chosen in a list. It gets a tick, and no tint. */
     pressed?: boolean;
@@ -51,9 +51,11 @@
     keeps?: boolean;
     /** The buttons at its end exclude each other: once one is on, the others step back. */
     one?: boolean;
+    /** Only what is at its end shows, spread evenly over the line: a row of stars, or of things to tick. The label is still read out. */
+    only?: boolean;
     /** More lines that open right under it, in the same glass. */
     details?: Snippet;
-    /** Whether they are open. */
+    /** Whether they are open, or what it `opens`. */
     open?: boolean;
     /** Brings back what it was set to at first. Hand it over only while it is set to something else: a button for it then comes up beside the label, or a line on top of its `menu`. */
     onreset?: () => void;
@@ -66,7 +68,7 @@
   let element = $state<HTMLElement>(), high = $state(0), control = $state.raw<() => void>(), works = $state(false), more = $state<HTMLElement>();
   const inside = useInside(), lines = useLines(), disabled = $derived(off || !!lines?.disabled);
   const opener = useOpener(() => ({ label, menu: menu && (onreset ? choices : menu), element }));
-  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
+  provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, get alone() { return only; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
 
   const does = $derived(!!onclick || !!menu || !!details);
   const press = $derived(does || (href && inside) ? (event: MouseEvent) => {
@@ -82,7 +84,7 @@
   const role = $derived(!inside || children || !(does || href) ? undefined : pressed === undefined ? 'menuitem' as const : keeps ? 'menuitemcheckbox' as const : 'menuitemradio' as const);
   const tells = $derived({
     ticked: pressed !== undefined, role, checked: role && role !== 'menuitem' ? pressed : undefined,
-    opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : undefined, controls: details ? `${id}-more` : undefined,
+    opens: menu ? 'menu' as const : undefined, open: menu ? opener.open : details ? open : (opens && open) || undefined, controls: details ? `${id}-more` : undefined,
   });
   /** On the line beside the control. What can be pressed itself does that itself. */
   const hand = (event: MouseEvent) => { if (!disabled && !busy && !(event.target as Element).closest('button, a, input, textarea, [role="slider"]')) control?.(); };
@@ -121,11 +123,11 @@
 <Surface material="line" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the control itself is there for the keyboard) -->
   <span class="cell" data-ends data-ink={ink} class:held={!!control && !disabled} onclick={control && hand}>
-    <span class="name" class:lone={!does && !href} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
-    {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={reset} />{/snippet}</Swap></span>{/if}
+    <span class="name" class:lone={!does && !href} class:heard={only} id="{id}-label">{#if does || href}<Shimmer>{@render name()}</Shimmer>{:else if busy || works}<Shimmer on>{@render name()}</Shimmer>{:else}{@render name()}{/if}</span>
+    {#if !does && !href}<span class="reset"><Swap fit id={onreset && 'reset'} what={onreset}>{#snippet children(reset)}<Button bare size="small" material="none" icon="retry" label={`${label} back to the default`} {disabled} onclick={(event) => { event.preventDefault(); reset(); }} />{/snippet}</Swap></span>{/if}
     {#if value}<span class="value"><Swap what={value}>{#snippet children(word)}<Text quiet lines={1}>{word}</Text>{/snippet}</Swap></span>{/if}
     <!-- svelte-ignore a11y_no_static_element_interactions (only moves between the buttons in it) -->
-    {#if children}<span class="end" class:one onkeydown={along}>{@render children()}</span>{/if}
+    {#if children}<span class="end" class:one class:spread={only} data-body={only || undefined} onkeydown={along}>{@render children()}</span>{/if}
     {#if sign || pressed !== undefined}<Swap what={sign}>{#snippet children(name)}<Icon {name} turned={details ? open : undefined} />{/snippet}</Swap>{/if}
   </span>
 </Surface>
@@ -146,11 +148,17 @@
   .words { min-width: 0; }
   .words.long { padding-block: var(--space-nest); overflow-wrap: anywhere; }
   .heading { padding-block: var(--space-nest) var(--space-tight); }
-  .value { flex: 0 1 auto; min-width: 0; }
-  .value :global(.slot) { max-width: calc(var(--size-panel) / 2); }
-  /* What someone fills in gets the room, the label only what it needs. */
+  /* Up to half a panel it is there whole, and so is the sign after it. The name gives way. */
+  .value, .cell > :global(.swap) { flex: none; }
+  .value :global(.slot) { max-width: var(--width-half); }
+  /* What someone fills in gets the room, the label only what it needs. by hand: the label keeps the other two thirds */
   .cell:has(:global([data-fills])) > .end { flex: 1 1 0; min-width: calc(var(--size-panel) / 3); }
-  .end { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: var(--space-nest); min-width: 0; }
+  .end { display: flex; flex: none; align-items: center; justify-content: flex-end; min-width: 0; }
+  .end:not(.spread) { gap: var(--space-nest); }
+  /* Only heard: what is at the end says it to the eye, and still takes its name from here. */
+  .heard { display: none; }
+  /* Each gets the same share of the whole line, from side to side and from top to bottom, so the line is no higher than the ones round it and there is nowhere to miss. */
+  .end.spread { flex: 1 1 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); justify-items: center; margin: calc(-1 * var(--space-tight)); }
   /* Closed, it leaves no gap behind. */
   .more { --high: 0px; margin-block-start: calc(-1 * var(--space-tight)); height: var(--high); overflow: clip; }
   /* They belong to the line above, so they start where its words do. */

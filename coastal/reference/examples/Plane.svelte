@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { same: ['past'] };
+  export const about: About = { };
 </script>
 <script lang="ts">
   import { Plane, Surface, Text } from '../../index';

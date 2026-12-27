@@ -9,7 +9,7 @@
   import TitlePage from '../title/TitlePage.svelte';
   import type { At } from './brain/bar.svelte';
   import { heroOf, title, titles, universes, wideOf, worlds, type Title } from './brain/library';
-  let { at, later, covered = false, owner = false, from, onlater, onplace, onplay = () => {}, onopen = () => {} }: {
+  let { at, later, covered = false, owner = false, featured, from, onlater, onplace, onplay = () => {}, onopen = () => {}, onfeature }: {
     at: At; later: string[];
     covered?: boolean;
     /** Looks after the server, so menus have more in them. */
@@ -19,6 +19,8 @@
     onlater: (id: string) => void; onplace: (id: string, seconds: number) => void;
     onplay?: (title: Title, pick?: Pick, start?: boolean) => void;
     onopen?: (id: string) => void;
+    /** Whether a title stands on top of For You, and what puts it there or takes it away. For whoever looks after the server. */
+    featured?: (id: string) => boolean; onfeature?: (id: string) => void;
   } = $props();
   const whole = $derived(at.title && at.world === 'watch' ? pageOf(at.title) : undefined);
   const open = $derived(at.title ? title(at.title) : undefined);
@@ -50,12 +52,12 @@
 {/snippet}
 
 {#if whole}
-<TitlePage title={whole.title} page={whole.page} alike={alike(whole.title)} saved={(id) => later.includes(id)} {owner} {covered} from={from(whole.title.id)} {onplace} onsave={onlater} {onplay} {onopen} />
+<TitlePage title={whole.title} page={whole.page} alike={alike(whole.title)} saved={(id) => later.includes(id)} {owner} {featured} {covered} from={from(whole.title.id)} {onplace} onsave={onlater} {onplay} {onopen} {onfeature} />
 {:else}
 <Page hero={shown ? hero : undefined}>
   {#each rows as row, i (row.name)}
     <Section title={i || lead ? row.name : `${worlds.find((world) => world.id === at.world)!.name}, ${row.name}`}>
-      {#each row.items as item (item.id)}<Poster title={item} saved={later.includes(item.id)} {owner} {onopen} onplay={(item, start) => onplay(item, undefined, start)} onsave={onlater} />{/each}
+      {#each row.items as item (item.id)}<Poster title={item} saved={later.includes(item.id)} {owner} featured={featured?.(item.id)} {onopen} onplay={(item, start) => onplay(item, undefined, start)} onsave={onlater} onfeature={onfeature && (() => onfeature(item.id))} />{/each}
     </Section>
   {/each}
 </Page>

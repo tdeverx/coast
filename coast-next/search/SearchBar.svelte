@@ -1,11 +1,18 @@
-<!-- Coast's search: what the brain knows, in the kit's pieces. It opens on its own glass, without a blur behind it. -->
+<!-- The way to the pages and Coast's search: what the brain knows, in the kit's pieces. It opens on its own glass, without a blur behind it. -->
 <script lang="ts">
   import { Button, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type TileContent } from '../../coastal';
   import { statuses } from '../settings/list.svelte';
   import { useBar, type Item } from './brain/bar.svelte';
   import { smallOf, sourceOf, wideOf } from './brain/library';
   import type { Snippet } from 'svelte';
-  let { loading = 0, nothing }: {
+  import Links from './Links.svelte';
+  let { small = false, back = true, room, loading = 0, nothing }: {
+    /** Only the magnifying glass, until it opens. */
+    small?: boolean;
+    /** The way back stands before the pages, once there is one. */
+    back?: boolean;
+    /** How wide it can be, from its `Dock`. */
+    room?: number;
     /** How many are still on their way from outside the library. */
     loading?: number;
     /** Said in place of what it found. */
@@ -26,7 +33,7 @@
     bare: item.kind === 'outside', here: bar.isHere(item) || item.id === `world-${bar.at.world}`, opens: !!item.next && !item.aside && !item.control,
     says: [item.name, item.note, item.href && (item.title ? `opens ${sourceOf(item.title.medium).name}` : 'opens in a new tab')].filter(Boolean).join(', '),
   });
-  const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map(tile));
+  const tiles = $derived((nothing ? [] : loading ? bar.list.filter(({ kind }) => kind !== 'outside') : bar.list).map((item) => tile(item)));
 </script>
 
 {#snippet end({ item }: Found)}
@@ -42,9 +49,10 @@
   {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
 {/snippet}
 
-<Search open={bar.open} label="Search and go" about="Places, people, settings and results" name={bar.said || bar.here.name} line={bar.here.world.name}
-  query={bar.query} hint="Search" path={bar.path} list={tiles} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
-  active={bar.current && `bar-${bar.current.id}`} before={bar.before} onreturn={bar.return} bind:input={bar.input} bind:element={bar.button}
+<Search open={bar.open} label="Search and go" about="Places, people, settings and results" said={bar.said} {small} {room} over={bar.paged}
+  query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.path.length ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
+  active={bar.current && `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
+  {#snippet start(taken, into)}<Links {back} {taken} {into} />{/snippet}
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={nothing ?? 'Nothing called that'} {loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

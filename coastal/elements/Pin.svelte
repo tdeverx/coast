@@ -12,6 +12,7 @@
     /** All four are typed. It keeps them until this is done checking, then starts over. */
     onfull: (digits: string) => Promise<unknown>;
   } = $props();
+  // by hand: a PIN has four digits
   const LENGTH = 4;
   let busy = false, typing = $state(false), digits = $state(''), field = $state<HTMLInputElement>();
   async function type() {
@@ -36,6 +37,7 @@
 </script>
 
 <label class="pin" data-size={size}>
+  <!-- by hand: the same four -->
   {#each [0, 1, 2, 3] as place (place)}<div class="place"><Surface material="glass" {size} pointed={typing && digits.length === place}><Swap fit={false} what={digits.length > place ? 'typed' : undefined}>{#snippet children()}<div class="dot"><Dot full /></div>{/snippet}</Swap></Surface></div>{/each}
   <input bind:this={field} type="password" inputmode="numeric" autocomplete="off" aria-label={label} oninput={type} onfocus={() => (typing = true)} onblur={() => (typing = false)} />
 </label>

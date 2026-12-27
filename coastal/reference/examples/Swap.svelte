@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { step: 0 }, with: { by: { picture: true } }, same: ['fit'] };
+  export const about: About = { base: { step: 0 }, with: { by: { picture: true } } };
 </script>
 <script lang="ts">
   import { Button, Media, Stack, Surface, Swap, Text } from '../../index';

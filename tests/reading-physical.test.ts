@@ -62,6 +62,10 @@ async function fixture({ controlled = true, location = null as ReadingLocation |
   };
   const create = connect(async () => ({
     count: 12,
+    total: 6,
+    chapters: [],
+    face: (page: number) => page * 2 - 2,
+    number: (face: number) => Math.floor(face / 2) + 1,
     page: async () => ({ width: 10, height: 15 }),
     location: (face: number) => ({ format: 'cbz', page: Math.floor(face / 2) + 1, total: 6 }),
     pageFor: (target: ReadingLocation | null) => target && target.format !== 'epub' ? target.page * 2 : 1,

@@ -1,0 +1,40 @@
+{
+  "epoch": "people-abilities-2026-12-26",
+  "baseline": "ffb7d26f4fbf002ac15f115aa703c7063dde1288",
+  "blanketAcceptance": false,
+  "review": [
+    "What the People pages needed from the server to do what only the classic settings could: updateUser takes null for the two speed limits, which leaves them to the server again, and an admin who is not the owner no longer changes their own limits or sharing. Reading someone's home takes an owner id and needs People to look at; changing a home follows who may change that account.",
+    "Measured on the offline copy and a stand-in with made-up people, the commit before against this work, statements and the middle of 12 runs in ms over passes with the order swapped: a member reading their own home 11 statements and 1.5 to 3.3 ms before, 11 and 1.6 to 1.9 ms after; a member saving a home profile 26 and 3.2 to 5.5 ms before, 26 and 3.1 to 4.1 ms after; an admin saving a member's email 16 and 1.5 to 2.4 ms before, 16 and 1.6 to 1.9 ms after; the sign-in read 5 and 0.7 to 1.3 ms before, 5 and 0.7 to 1.0 ms after; the classic For You data 18 and 4.3 to 6.3 ms before, 18 and 4.8 to 5.0 ms after. One pass of the newer commit was 2 to 3 times slower on every line, the sign-in read too, and did not come back; it is left out. New: an admin reading a member's home, 10 statements and 1.3 to 1.8 ms. Sixty simulated minutes queued the same 461 jobs in the same minutes.",
+    "In seerr/requests.server.ts two refusals (a title already there or already asked for) are now errors a person is shown, with the words that were already written there, instead of a failure without them. No statement changes, so no timing applies. The automations test changed with its new case."
+  ],
+  "files": {
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "37b7b176490f4b9ebe97906bdcebb1c22a1a59fe132f8de714c087cb4b73cf96",
+      "current": "04dc03953ca73fa30dfa9d27eccf954802980f70adfb19e113d383428d8a3c67"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2dd12679dbb2f43c506ffc7b83397101f9b6f903224c2c48342ba6d90baec3a1",
+      "current": "b122a2e47a49cd6aa33e12bd3766f6bb7395eea92109e45994b5c8ff2483fa8a"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "5f482110528da501c34d0040f3b1a3f74afd772451e269610a7aa500f20cc0d0",
+      "current": "d31ff39923e11f3c0088eb02f9ff73df766f21f9c209e4a1f62958c6212f9fc1"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "27a0d3aab8b53c91b4a264bada5332d10784a3cc91cfd034c95d82cd0a79f431",
+      "current": "81f6f26cb05b92dd2d96b3daeb3c413cc1aafa5e962364a0b3a93e0e0ce01be1"
+    },
+    "src/routes/(classic)/home-profiles/+page.server.ts": {
+      "previous": "52ca3c61aeac361e0c5b27cec7d22c21058f6dcedea5ebc7bf6259089fc341c9",
+      "current": "16e666597d3f668d61e8bffbb776651b060cc1af18fe19b47cbe4149d510ed3e"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d700ec8c12e41bc89a37c72432636724b2e9665401e121e1ff44982073d89694",
+      "current": "c074cf33bb97c9613eab34e63cb09bb027b98815119c04a9a4465fe3c020750a"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "7f8165109a3d50f9d6f21631d4ac5712afb7df463df238af6d4decfcf454af17",
+      "current": "cba59c65144c256eed8636c5b933eeeb37dbf58be27cbf9238c79c075f006e2a"
+    }
+  }
+}

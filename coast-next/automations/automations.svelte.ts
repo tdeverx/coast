@@ -105,6 +105,8 @@ export const starters: { id: string; name: string; icon: IconName; steps: () => 
   { id: 'asleep', name: 'Still watching?', icon: 'eye', steps: () => [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })] },
   { id: 'way', name: 'Make way for playback', icon: 'pause', steps: () => [made('busy'), made('slow', { set: { to: 'a-stop' } })] },
   { id: 'friday', name: 'Friday film night', icon: 'party', steps: () => [made('time'), made('plan')] },
+  { id: 'round-up', name: 'Weekly round-up', icon: 'mail', steps: () => [made('time'), made('round-up')] },
+  { id: 'season', name: 'Snow in December', icon: 'snow', steps: () => [made('time', { set: { often: 'month' } }), made('season')] },
   { id: 'failed', name: 'Tell me when something fails', icon: 'warning', steps: () => [made('fails'), made('note', { set: { who: 'admins' } })] },
 ];
 
@@ -115,7 +117,7 @@ export class Automations {
   /** Who paused them all. An admin’s pause leaves the locked ones going. */
   paused = $state<'' | 'owner' | 'admin'>('');
   /** What members may do with each sort of automation. The last two are never theirs. */
-  members = $state<Record<'lists' | 'notes' | 'requests', string>>({ lists: 'make', notes: 'on', requests: 'off' });
+  members = $state<Record<'lists' | 'notes' | 'requests', string>>({ lists: 'on', notes: 'on', requests: 'off' });
   /** What someone may use, to make one of their own or only to turn one on. */
   may = (who: string | undefined, how: 'make' | 'on' = 'make'): ReadonlySet<Scope> => (who === undefined ? all : new Set((['lists', 'notes', 'requests'] as const).filter((one) => this.members[one] === 'make' || this.members[one] === how)));
   /** Whether the server has the part that runs them. Without it everything can still be set, and says so. */

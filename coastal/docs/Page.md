@@ -20,7 +20,7 @@ Goes in the content layer. Put sections in it, and a `Hero` if the page opens on
 <Page hero={lead}><Section title="New to you">…</Section></Page>
 ```
 
-`aside` is for a page with a `Side` that stays open next to it, like a tool with its settings. The page then ends where the side begins. On a screen too small for both the side goes over it.
+`aside` is for a page with a `Side` that stays open next to it, like a tool with its settings. The page then ends where the side begins, and makes room for it in step with the side as that comes and goes. On a screen too small for both the side goes over it.
 
 It keeps the strips along the top and the foot free at rest, for the bar and the player. What scrolls under them stays sharp: they stand on their own glass.
 

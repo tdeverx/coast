@@ -31,6 +31,6 @@ run('retryable failures retain the event; permanent rejection requires review',a
 });
 run('subscription removal, token revocation and account disablement prevent queued deliveries',async()=>{
  const before=calls.length;await getDb().transaction(tx=>removeWebhook(tx,owner.id,subscription.id));await deliverWebhook(action);expect(calls).toHaveLength(before);
- await getSql()`update api_webhooks set enabled=true where id=${subscription.id}`;await getSql()`update users set disabled=true where id=${owner.id}`;await deliverWebhook(action);expect(calls).toHaveLength(before);
+ await getSql()`update api_webhooks set enabled=true where id=${subscription.id}`;await getSql()`update users set disabled=true,owner=false where id=${owner.id}`;await deliverWebhook(action);expect(calls).toHaveLength(before);
  await getSql()`update users set disabled=false where id=${owner.id}`;await revokeApiToken(owner,credential.id);await deliverWebhook(action);expect(calls).toHaveLength(before);
 });

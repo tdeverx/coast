@@ -33,9 +33,9 @@
  type FriendView = typeof import('#lib/ui/panels/location.js').friendViews[number];
  let {open=$bindable(false),onclose,initialView='accepted',onselectView}:{open:boolean;onclose?:()=>void;initialView?:FriendView;onselectView?:(value:FriendView)=>void}=$props();
  const restricted=$derived(page.data.user?.access?.libraryOnly===true);
- const canManageInvites=$derived(page.data.user?.role==='admin');
+ const mayInvite=$derived(page.data.user?.role!=='admin');
  let segment=$state<string>(untrack(()=>initialView)),number=$state(1),username=$state(''),busy=$state(false),failure=$state('');
- const activeSegment=$derived(restricted?'invites':segment);
+ const activeSegment=$derived(restricted?'invites':segment==='invites'&&!mayInvite?'accepted':segment);
  $effect(()=>{ segment=initialView; });
  function selectView(value: FriendView) {
   segment=value;
@@ -122,7 +122,7 @@
 {#snippet activeParty()}<SyncedControls embedded/>{/snippet}
 <Dialog bind:open title={restricted?"Invite people":"Friends"} popover={true} anchor={preview?undefined:"#friends-trigger"} {onclose} footer={activeRoom?activeParty:undefined}>
  {#snippet heading()}<Heading title={restricted?"Invite people":"Friends"}>
-  {#snippet heading()}{#if !restricted}<SegmentedControl label="Friends view" value={segment} options={[{value:'accepted',label:'Friends'},{value:'pending',label:page.data.friendRequestCount?`Requests (${page.data.friendRequestCount})`:'Requests'},...(page.data.experimentalParties?[{value:'party',label:'Parties'}]:[]),...(!preview?[{value:'invites',label:'Invite people'}]:[])]} onchange={value=>selectView(value as FriendView)}/>{/if}{/snippet}
+  {#snippet heading()}{#if !restricted}<SegmentedControl label="Friends view" value={activeSegment} options={[{value:'accepted',label:'Friends'},{value:'pending',label:page.data.friendRequestCount?`Requests (${page.data.friendRequestCount})`:'Requests'},...(page.data.experimentalParties?[{value:'party',label:'Parties'}]:[]),...(!preview&&mayInvite?[{value:'invites',label:'Invite people'}]:[])]} onchange={value=>selectView(value as FriendView)}/>{/if}{/snippet}
   {#snippet actions()}<div class="header-actions">
    {#if !restricted}<Button menu label="Friend options"><Button item icon="refresh" text="Refresh" disabled={busy||refreshing||segment==='invites'} keepOpen={false} onclick={()=>void refresh()}/><Button item icon="settings" href="/settings/privacy">Privacy & social</Button></Button>{/if}
    <Button size="icon" icon="close" label={restricted?"Close invite panel":"Close friends"} onclick={()=>{open=false;onclose?.();}}/>
@@ -130,11 +130,7 @@
  </Heading>{/snippet}
 
  {#if open&&activeSegment==='invites'}
-  {#if canManageInvites}
-   <Button href="/settings/users?view=invites" icon="user" onclick={()=>{open=false;onclose?.();}}>Manage Coast invites</Button>
-  {:else}
-   <MemberInvites />
-  {/if}
+  <MemberInvites />
  {:else if activeSegment==='party'}
   <div class="party-list">
 

@@ -79,7 +79,7 @@ import type {
 } from "./types";
 
 export interface WalkHost {
-  surfaceOf(element: Element): { id: number; labelsInGlass: boolean; body: boolean } | null;
+  surfaceOf(element: Element): { id: number; labelsInGlass: boolean; body: boolean; unshown?: boolean } | null;
   /** The live frames of an element added with addSource (grabbed at `size` px), or null. */
   sourceOf(element: Element, size: { width: number; height: number }): Resource | null;
   /** Something an element draws finished loading: capture it again. */
@@ -787,6 +787,7 @@ export class Walker {
         this.background(record, style, image, rect, borders, base, zoom, radiiNow);
     }
     const childOwner = surface ? surface.id : input.owner;
+    if (surface) this.ledger.stands(surface.id, rect.x, rect.y);
     if (display === "list-item")
       this.marker(record, style, rect, borders, { ...base, owner: childOwner }, zoom);
     const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow);
@@ -877,9 +878,10 @@ export class Walker {
     };
     if (el.shadowRoot) this.host.shadow(el.shadowRoot);
     this.children(record, style, childInput, deep);
-    if (positioned && el.classList.contains("media-surface-edge")) {
+    // Coast: a material that is no glass draws its body in a ::before too, see `plain.ts`. Where the engine draws it itself it is left out.
+    if (positioned && (el.classList.contains("media-surface-edge") || el.hasAttribute("data-plain"))) {
       const pseudo = getComputedStyle(el, "::before");
-      const fill = readPseudoFill(pseudo);
+      const fill = surface?.unshown ? null : readPseudoFill(pseudo);
       if (fill) {
         const box = insetRect(rect, borders[0], borders[1], borders[2], borders[3]);
         if (box.width > 0 && box.height > 0) {
@@ -1193,9 +1195,9 @@ export class Walker {
     return record;
   }
 
-  /** A moving selection resamples its labels twice. Retain the fine strokes on 1x displays. */
+  /** A moving selection resamples its labels twice. Retain the fine strokes on 1x and (Coast) 2x displays. */
   private labelDpr(el: Element | null, owner: number): number {
-    return owner && this.dpr < 2 && el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")
+    return owner && this.dpr <= 2 && el?.closest("[data-lg-segmented]:not([data-lg-native-labels])")
       ? this.dpr * 2
       : this.dpr;
   }
@@ -1577,7 +1579,9 @@ export class Walker {
     if (!place) return;
     const radii = rectEqual(place.dest, content) ? contentRadii(content) : ZERO_RADII;
     const key = this.key(el, partContent(0));
-    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, false);
+    // Coast: a film is copied many times a second, and what glass shows of it is bent and frosted. One pixel for
+    // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
     const live = this.host.sourceOf(el, size);
     if (live) {
       const k = live.state === "ready" ? live.width / natural.width : 0;

@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Cell, Cells, Field, Stack, Switch } from '../../../coastal';
   import { rightOf } from '../../people/access';
+  import { sum } from '../../people/hours';
   import type { Someone } from '../../people/people.svelte';
   import RightLine from '../../people/RightLine.svelte';
   import { asker } from '../ask.svelte';
@@ -22,6 +23,7 @@
   </Cells>
   <Cells title="What they can do" message="Never more than you can yourself.">
     {#each limits as right (right.id)}<RightLine {right} value={who.home!.limits[right.id] ?? group[right.id]} onreset={who.home!.limits[right.id] === undefined ? undefined : () => limit(right.id)} onchange={(value) => limit(right.id, value)} />{/each}
+    <Cell icon="clock" label="Hours" value={sum(mine.hours(who.id).windows)} opens onclick={onjellyfin} />
     <Cell icon="server" label="More in Jellyfin" opens onclick={onjellyfin} />
   </Cells>
   <Cells label="This profile">

@@ -1,5 +1,5 @@
 // Everything Coast told you, once, and what it told whoever runs it, which is kept apart. The pill and Activity read the same list, so an answer in one is an answer in both.
-import type { Moment, NoteContent } from '../../coastal';
+import { lasts, type Moment, type NoteContent } from '../../coastal';
 import { groups, type Answer, type Kind } from '../notes/kinds';
 
 /** What only whoever runs Coast hears of. */
@@ -48,12 +48,12 @@ export class History {
 
   #moment(kind: Kind, at: number): Moment {
     const waits = kind.how === 'waits';
-    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => this.leave(kind.note), actions: kind.answers?.map((answer, i) => ({ text: answer.text, main: !i, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
+    return { at, waits, note: { ...kind.note, stays: waits ? undefined : 6, open: () => this.leave(kind.note), actions: kind.answers?.map((answer) => ({ text: answer.text, tone: answer.tone, icon: answer.icon, run: () => this.#answer(kind, answer) })) } };
   }
   #change(id: string, note: NoteContent, waits?: boolean) { this.moments = this.moments.map((moment) => (moment.note.id === id ? { ...moment, note, waits } : moment)); }
   #answer(kind: Kind, { then, undo }: Answer) {
     const { note } = this.#moment(kind, 0), was = this.moments.find((moment) => moment.note.id === note.id)!;
-    this.#change(note.id, { ...note, left: undefined, stays: 4, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(note.id, was.note, was.waits) }] : undefined });
+    this.#change(note.id, { ...note, left: undefined, stays: lasts.undo, ...then, actions: undo ? [{ text: 'Undo', icon: 'undo', runs: true, run: () => this.#change(note.id, was.note, was.waits) }] : undefined });
     if (note.id === 'party') this.onjoin();
   }
 }

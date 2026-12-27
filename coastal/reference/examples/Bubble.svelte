@@ -3,7 +3,7 @@
   import { june, rowan, sol } from '../made-up';
   const from = { name: sol.name, art: sol.face };
   export const about: About = {
-    base: { line: { id: 'a', text: 'Lights off then', from } }, same: ['connected'],
+    base: { line: { id: 'a', text: 'Lights off then', from } },
     more: [{ title: 'line', all: {
       'Yours': { line: { id: 'b', text: 'Here, with snacks' } },
       'Felt by others': { line: { id: 'c', text: 'I knew it', from, signs: [{ sign: '😂', count: 2 }, { sign: '❤️', count: 1 }] } },

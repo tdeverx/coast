@@ -11,13 +11,15 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
 | `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
-| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. |
+| `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
+| `host` | `string` |  | Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. |
 | `onplay` | `() => void` | required | Plays or pauses. |
 | `onskip` | `() => void` |  | On to the next one. Only for a song. |
 | `onstop` | `() => void` | required |  |
 | `onseek` | `(seconds: number) => void` | required | Go there, in seconds. |
 | `onfull` | `() => void` |  | Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. |
+| `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves in the frame, over its still. |
 | `children` | `Snippet` | required | The `Pill`. |
 
 <!-- /options -->
@@ -32,7 +34,8 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 </Player>
 ```
 
-- `playing` is one `Playing` (`elements/playing.ts`): a `film` or a `song`. The app plays, this only shows it.
+- `playing` is one `Playing` (`elements/playing.ts`): a `film`, a `song` or a `book`. The app plays, this only shows it.
+- A book that was put away stands here too, as in a party. It has no play button, its line counts pages, and a press on its picture goes back into it.
 - Pinned is how it starts: it stays opened out, also when the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
 - When something else plays, its name, picture and buttons come into focus in place, and from a film to a song the frame goes to its new height.
 - Let go, it closes to a frame of the picture round the pill. It opens again under a pointer, also one on the pill, and for the keyboard, and closes when the pointer has been away for a moment, on a press outside, and on Escape.
@@ -50,4 +53,4 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - `shown={false}` folds it back into the pill, for when the side shows what is playing. Where the pill goes over to the side, what is left of the frame goes along.
 - The pill tells how much room it takes through `layout/corner.ts`, so nothing has to be passed from one to the other.
 - `onfull`: pressing the opened picture asks for the whole screen. The picture then goes over to a `FullPlayer`, the frame goes back into the pill, and both come back when that closes.
-- `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. With a `sky` that takes the place of the picture.
+- `loading` is for while it starts: light passes through its name and the button is busy. `wrong` says why it does not play, in place of its line, and the button then tries again. It opens out by itself to say so, on a phone too. With a `sky` that takes the place of the picture.

@@ -12,7 +12,7 @@
   import { providePreviewPlayback } from '#lib/playback/context.svelte.js';
   import { artworkCardProgress, screenCardCaption, usesScreenCardCaption } from '#lib/ui/card-caption.js';
   import {
-    cardBadgeCorners, cardBadgeFields, cardMetadataDate, cardMetadataFields, cardMetadataSizes, cardSlotValue, cardTextFields,
+    cardMetadataDate, cardMetadataFields, cardMetadataSizes, cardSlotValue, cardTextFields,
     type CardBadgeField, type CardBadgeSlots, type CardMetadataField,
   } from '#lib/ui/card-slots.js';
   import { providePreviewClient } from '#lib/ui/client-context.js';
@@ -68,7 +68,6 @@
     episode: 'film', credits: 'friends', genres: 'filter', actor: 'user', activity: 'broadcast', 'activity-date': 'calendar',
     status: 'checklist', availability: 'check', source: 'server', body: 'list', footer: 'calendar',
   };
-  const badgeOptions = cardBadgeFields.map(option => ({ ...option, icon: fieldIcons[option.id] }));
   const metadataOptions = cardMetadataFields.map(option => ({ ...option, icon: fieldIcons[option.id] }));
   const headerOptions = ([{ id: 'none', label: 'None' }, ...cardTextFields] as const)
     .map(option => ({ ...option, icon: fieldIcons[option.id] }));
@@ -102,7 +101,8 @@
   let saveStatus = $state<'saved' | 'failed'>();
   let saving = $state(false);
   let cardTypePicker: { close: () => void };
-  let badgeSlots = $state<CardBadgeSlots>({ ...defaultBadgeSlots });
+  // Which badge stands where is no longer set here: cards show their default badges.
+  const badgeSlots: CardBadgeSlots = defaultBadgeSlots;
   let metadataLayers = $state(defaultLayers());
   let metadataValues = $state<PreviewValues>({});
   let nextLayerId = 2;
@@ -320,7 +320,7 @@
   }
 
   function normalizeLayout(layout: Layout | undefined): Layout | undefined {
-    if (!layout?.settings || !layout.badgeSlots || !Array.isArray(layout.metadataLayers)) return;
+    if (!layout?.settings || !Array.isArray(layout.metadataLayers)) return;
     const { activityHeader, artworkState: _artworkState, ...storedSettings } = layout.settings as Layout['settings'] & {
       activityHeader?: boolean; artworkState?: string;
     };
@@ -329,7 +329,7 @@
         if (storedSettings[field] === true) storedSettings[field] = undefined;
       }
     }
-    return { ...layout, metadataValues: layout.metadataValues ?? {},
+    return { ...layout, badgeSlots: defaultBadgeSlots, metadataValues: layout.metadataValues ?? {},
       settings: { ...defaults, ...storedSettings, header: storedSettings.header ?? activityHeader } };
   }
 
@@ -339,7 +339,6 @@
 
   function applyLayout(layout: Layout) {
     settings = { ...layout.settings };
-    badgeSlots = { ...layout.badgeSlots };
     metadataLayers = layout.metadataLayers.map(layer => ({ ...layer, fields: [...layer.fields] }));
     metadataValues = { ...layout.metadataValues };
     nextLayerId = Math.max(0, ...metadataLayers.map(layer => layer.id)) + 1;
@@ -640,10 +639,6 @@
                       <PreviewToggle label="Show badges" icon="layers" checked={effectiveFeatures.badges} onchange={value => settings.badges = value}
                         onreset={settings.badges !== targetDefaults.settings.badges ? () => settings.badges = targetDefaults.settings.badges : undefined} />
                     </AuthSurface>
-                    {#each cardBadgeCorners as corner (corner.id)}
-                      <PreviewSelect label={corner.label} options={badgeOptions} bind:value={badgeSlots[corner.id]} defaultValue={targetDefaults.badgeSlots[corner.id]}
-                        valueEditor={metadataEditor(badgeSlots[corner.id])} />
-                    {/each}
                   </fieldset>
                 {:else if panel === 'metadata'}
                   <PreviewDisclosure label="Header" icon="list" note={effectiveFeatures.header ? 'On' : 'Off'}>

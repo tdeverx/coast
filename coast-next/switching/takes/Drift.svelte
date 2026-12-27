@@ -1,4 +1,4 @@
-<!-- Everyone floats, and they push each other about. Point at someone and they grow, throw one and the rest move over. -->
+<!-- Everyone gathers in the middle and makes room for each other, like the people in a party. Point at someone and they grow, take one along and the rest move over. -->
 <script lang="ts">
   import { Dock, Edge, Faces, Plane, Stack, Swap, Text } from '../../../coastal';
   import Answer from '../Answer.svelte';

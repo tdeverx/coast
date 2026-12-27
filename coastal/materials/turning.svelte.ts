@@ -1,8 +1,6 @@
 import { handSpeed } from './hand';
 import { useSpring } from './spring';
-
-/** Lets a wheel rest this long before it lands, in ms. A new turn of it counts from then too. */
-const RESTS = 120;
+import { moves, throws, waits } from '../tokens/hands';
 
 /**
  * A row of places a hand turns to: dragged, flicked, or with the wheel of a mouse. Let go, it always lands on one, on carry.
@@ -27,7 +25,7 @@ export function useTurning({ start, count, round = () => false, along = () => 'x
   let aim = start, held: { id: number; at: number; from: number; moved: boolean } | undefined, dragged = false, last = 0, rests: ReturnType<typeof setTimeout> | undefined;
   const spot = (event: PointerEvent) => (along() === 'x' ? event.clientX : event.clientY);
   const most = () => count() - 1;
-  /** Past the end it goes along, but less and less willing. */
+  /** Past the end it goes along unwillingly. by hand: a third of the way */
   const near = (at: number) => (round() ? at : at < 0 ? at / 3 : at > most() ? most() + (at - most()) / 3 : at);
   const go = (to: number) => { aim = to; if (turn.value !== to) turn.to(to); };
   /** How many places from where it is, the short way round. */
@@ -54,7 +52,7 @@ export function useTurning({ start, count, round = () => false, along = () => 'x
     move(event: PointerEvent) {
       if (held?.id !== event.pointerId) return;
       const by = spot(event) - held.at;
-      if (!held.moved && Math.abs(by) < 5) return;
+      if (!held.moved && Math.abs(by) < moves.drags) return;
       if (!held.moved) (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       held.moved = dragged = true;
       hand.at(spot(event), event.timeStamp);
@@ -64,21 +62,21 @@ export function useTurning({ start, count, round = () => false, along = () => 'x
       if (held?.id !== event.pointerId) return;
       const { moved, from } = held;
       held = undefined;
-      // A flick goes as far as it would have in the next fifth of a second.
       if (!moved) return;
-      const to = turn.value - hand.speed(event.timeStamp) / 5 / size(), by = to - from;
+      const to = turn.value - (hand.speed(event.timeStamp) * throws.free) / size(), by = to - from;
       // Nobody drags half a screen, so a page goes on well before that, and never more than one.
+      // by hand: a seventh of a page is meant
       settle(steps() ? Math.round(from) + (Math.abs(by) > 0.15 ? Math.sign(by) : 0) : to);
     },
     wheel(event: WheelEvent) {
       if (!on() || !event.deltaY) return;
       event.preventDefault();
-      const again = event.timeStamp - last > RESTS;
+      const again = event.timeStamp - last > waits.quiet;
       last = event.timeStamp;
       if (steps()) { if (again) settle(aim + Math.sign(event.deltaY)); return; }
       turn.at(near(turn.value + event.deltaY / size()));
       clearTimeout(rests);
-      rests = setTimeout(() => settle(turn.value), RESTS);
+      rests = setTimeout(() => settle(turn.value), waits.pauses);
     },
   };
 }

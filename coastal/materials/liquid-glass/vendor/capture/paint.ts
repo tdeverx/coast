@@ -160,7 +160,8 @@ export function backgroundOf(
       const canvas = drawCanvas;
       const context = drawContext;
       if (!context) return null;
-      context.scale(scale, scale);
+      // Coast: all of it is shown over the box, so it is drawn over all of it, also where a pixel was rounded up. Else its end is seen through.
+      context.scale(pixelWidth / w, pixelHeight / h);
       for (let index = layers.length - 1; index >= 0; index -= 1) {
         const layer = layers[index];
         if (layer) drawLayer(context, layer, boxOf(layer.origin), boxOf(layer.clip), scale);

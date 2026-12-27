@@ -4,12 +4,14 @@ import { from } from '../for-you/media';
 
 const art = (id: string) => from(0).find((one) => one.id === id)!.wide;
 const parts = (length: number, ...names: [share: number, title: string][]) => names.map(([share, title]) => ({ at: Math.round(share * length), title }));
+/** Stands in for the small pictures a server makes of a film: one for each part of it, all from other titles. */
+const stills = (length: number, ...shots: [share: number, id: string][]) => (at: number) => art(shots.findLast(([share]) => share * length <= at)?.[1] ?? shots[0]![1]);
 /** Something to play, and what it is called among the others it comes with, like an episode in its season. */
 export type Item = Playing & { short?: { name: string; line?: string } };
 /** What it comes with, in order, and what that is called. */
 export type Among = { title: string; list: Item[] };
 
-export const film: Item = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: art('night-ferry'), at: 2520, length: 6840,
+export const film: Item = { id: 'night-ferry', kind: 'film', title: 'Night Ferry', art: art('night-ferry'), at: 2520, length: 6840, still: stills(6840, [0, 'night-ferry'], [0.12, 'winterkeep'], [0.27, 'night-ferry'], [0.46, 'hollow-tide'], [0.68, 'parallax-motel'], [0.86, 'saltglass']),
   chapters: parts(6840, [0, 'The last boat'], [0.12, 'Fog'], [0.27, 'Lights on the water'], [0.46, 'The second bell'], [0.68, 'Open sea'], [0.86, 'Morning']) };
 export const songs: Among = { title: 'Up next', list: [['Slow Harbour', 'emberline', 214], ['Glass Weather', 'low-sun', 187], ['Paper Lanterns', 'paper-astronomers', 242], ['Room 9', 'parallax-motel', 201], ['First Frost', 'winterkeep', 226]]
   .map(([name, cover, length]) => ({ id: String(name), kind: 'song', title: String(name), line: 'June Alder', art: art(String(cover)), at: 0, length: Number(length) })) };
@@ -18,7 +20,9 @@ const lines = ['You said it only lit when someone was coming home.', 'Then someo
 /** An episode as the player takes it. Minutes as the library has them. */
 export const episode = ({ id, name, series, season, at, art = '', minutes = 48, left }: { id: string; name: string; series: string; season: string; at: number; art?: string; minutes?: number; left?: number }): Item => ({
   id, kind: 'film', title: series, line: `${season.replace(/^Season (?=\d)/, 'S')} E${at + 1}  ${name}`, art, short: { name, line: `Episode ${at + 1}` }, ...run(minutes, left),
+  still: art ? () => art : undefined,
   chapters: parts(minutes * 60, [0, 'Before'], [0.05, 'Opening'], [0.07, name], [0.96, 'Credits']),
+  segments: [['Recap', 0, 0.05], ['Intro', 0.05, 0.07], ['Outro', 0.96, 1]].map(([type, start, end]) => ({ type: String(type), start: Math.round(Number(start) * minutes * 60), end: Math.round(Number(end) * minutes * 60) })),
 });
 /** How long it is and where you are in it, in seconds. */
 export const run = (minutes: number, left?: number) => ({ at: left ? Math.max(0, Math.round((minutes - left) * 60)) : 0, length: Math.round(minutes * 60) });
@@ -73,7 +77,7 @@ export class Playback {
   readonly offer = $derived.by((): NoteContent[] => {
     const now = this.playing, next = this.next;
     if (!this.whole || !now || now.kind === 'song' || !next || this.host || this.#stays === now.id || now.length - now.at > NEXT) return [];
-    return [{ id: `next-${next.id}`, title: 'Next episode', line: next.line, art: next.art, left: Math.max(0, now.length - now.at), actions: [{ text: 'Play now', icon: 'play', main: true, run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
+    return [{ id: `next-${next.id}`, title: 'Next episode', line: next.line, art: next.art, left: Math.max(0, now.length - now.at), actions: [{ text: 'Play now', icon: 'play', tone: 'success', run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
   });
 
   /** A song goes on to others, so it always comes with some. */

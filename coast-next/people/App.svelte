@@ -1,7 +1,7 @@
 <!-- The People tab of the server settings. The buttons top left choose whether the owner or an admin looks, and are not part of it. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Bar, Button, Edge, Empty, Frame, Page, Section, Segmented, Stack, Swap } from '../../coastal';
+  import { Button, Dock, Edge, Empty, Frame, Page, Section, Segmented, Stack, Swap } from '../../coastal';
   import { Hub } from '../hub/sidebar.svelte';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
@@ -33,12 +33,12 @@
 
 {#snippet hidden()}<Empty sky="fog" title="Not open to you" line="The owner decides which parts of the server an admin sees." />{/snippet}
 {#snippet bar()}
-  <Bar leave={hub.rest} shown={!hub.over}>{#snippet start()}
+  <Dock at="top" leave={hub.rest} shown={!hub.over}>{#snippet start()}
     <Stack across>
       {#if path.length}<Button bare icon="left" label="Back" onclick={back} />
       {:else}<Segmented label="Who is looking" options={looks} bind:value={people.you} />{/if}
     </Stack>
-  {/snippet}</Bar>
+  {/snippet}</Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet side()}<HubSide {hub} />{/snippet}

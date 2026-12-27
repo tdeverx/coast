@@ -9,7 +9,7 @@ export async function updateConfig(
   actor: SessionUser | null,
   input: unknown
 ): Promise<CoastConfig> {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   const patch = v.parse(v.partial(configSchema), input);
   return changeConfig(actor, () => patch);
 }

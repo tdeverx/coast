@@ -17,6 +17,7 @@ const gone: Record<string, string> = {
   'features.richToasts': 'every note is one of the kit’s, always with its picture',
   'features.browseSidebar': 'there is no sidebar on the left any more, the search goes everywhere',
   'features.rowReflections': 'the glass of the new UI always takes what lies under it',
+  'features.newInterface': 'it is the switch to the new UI itself: People hands it out and /classic turns it off',
   'features.homeProfiles': 'whether someone has them, and how many, is a right of their group',
 };
 
@@ -50,7 +51,7 @@ test('the sidebar keeps the few at hand, under the name of their tab', () => {
 test('what needs something is off without it, however far up', () => {
   const settings = new Settings(), rain = all.find(({ id }) => id === 'mix-rain')!;
   expect(settings.off(rain)).toBe(true);
-  settings.now.mix = true;
+  settings.now.weather = settings.now.mix = true;
   expect(settings.off(rain)).toBe(false);
   settings.now.weather = false;
   expect(settings.off(rain)).toBe(true);

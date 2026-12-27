@@ -1,7 +1,7 @@
 <!-- Picking who you are on the whole screen, at the door and from inside Coast. The button top left goes through the ideas. -->
 <script lang="ts">
-  import { Bar, Button, Card, Cell, Edge, Frame, Hero, Page, screen, Section, Stack } from '../../coastal';
-  import FrameRate from '../../coastal/tools/FrameRate.svelte';
+  import { Button, Card, Cell, Dock, Edge, Frame, Hands, Hero, Page, screen, Section, Stack } from '../../coastal';
+  import { FrameRate } from '../../coastal/tools';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { Hub } from '../hub/sidebar.svelte';
@@ -10,7 +10,7 @@
   import { pageOf, Picking, quick, takes, type Quick, type Take } from './picking.svelte';
   import Who from './Who.svelte';
 
-  const hub = new Hub(), playback = new Playback(), picking = new Picking(hub, (what) => { playback.start(what); playback.full(); });
+  const hub = new Hub(), playback = new Playback(), hands = new Hands(), picking = new Picking(hub, (what) => { playback.start(what); playback.full(); });
   const asked = new URLSearchParams(location.hash.slice(1)), first = takes.find(({ id }) => id === asked.get('take') || asked.has(id));
   if (first) picking.take = first.id;
   if (asked.has('home')) picking.open = picking.there = !(picking.inside = true);
@@ -40,11 +40,11 @@
   <Section title="Progress">{#each titles.slice(4) as title (title.id)}<Card shape="wide" art={title.wide} name={title.name} />{/each}</Section>
   <Section title="New to you">{#each titles.slice(1) as title (title.id)}<Card art={title.tall} name={title.name} />{/each}</Section>
 </Page>{/snippet}
-{#snippet stage()}{#if picking.there}<Who {picking} />{:else}<Whole {playback} covered={hub.open} bind:controls bind:stands />{/if}{/snippet}
-{#snippet bar()}<Bar leave={hub.open ? hub.rest : hub.room} shown={!hub.over && !playback.whole}>{#snippet start()}<Stack across>
+{#snippet stage()}{#if picking.there}<Who {picking} />{:else}<Whole {playback} {hands} covered={hub.open} bind:controls bind:stands />{/if}{/snippet}
+{#snippet bar()}<Dock at="top" leave={hub.open ? hub.rest : hub.room} shown={!hub.over && !playback.whole}>{#snippet start()}<Stack across>
   <Button icon="sparkle" label={take.name} bare={screen.phone && picking.open} menu={tries} />
   {#if !picking.there}<Button icon="friends" label="Switch profile" onclick={() => void picking.show(true)} />{/if}
-</Stack>{/snippet}</Bar>{/snippet}
+</Stack>{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet aside()}<HubSide {hub} {faces} onswitch={() => void picking.show(true)} onlogout={() => void picking.show(false)} />{/snippet}
 {#snippet pill()}<HubPill {hub} notes={[]} shown={!playback.whole || controls || hub.open} instead={!picking.open ? undefined : picking.inside ? { icon: 'close', label: 'Close', onclick: () => { picking.asking = false; picking.back(); } } : { icon: 'logout', label: 'Log out', onclick: () => {} }} />{/snippet}

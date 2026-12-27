@@ -3,7 +3,7 @@
   export const about: About = { screen: true, base: { label: 'Example', there: true } };
 </script>
 <script lang="ts">
-  import { Bar, Button, Edge, Frame, Rail, Rows, Side, Stack, type NoteContent, type SidePage } from '../../index';
+  import { Button, Dock, Edge, Frame, Rail, Rows, Side, Stack, type NoteContent, type SidePage } from '../../index';
   import { people } from '../made-up';
   import Behind from '../parts/Behind.svelte';
   import Lines from '../parts/Lines.svelte';
@@ -22,5 +22,5 @@
 {#snippet inside()}<Stack><Lines /></Stack>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={options.open} rail={options.there} />{/snippet}
 {#snippet hub()}<Rail notes={everyone} {foot} {last} {page} {from} onclose={() => (from = undefined)} {...options} /><Side label="Example" open={options.open} onclose={() => change('open', false)}><Rows label="Everyone" notes={everyone.map((note) => ({ ...note, open: undefined }))} /></Side>{/snippet}
-{#snippet pill()}<Bar>{#snippet end()}<Button bare icon="layers" label="Side" pressed={options.open} onclick={() => change('open', !options.open)} />{/snippet}</Bar>{/snippet}
+{#snippet pill()}<Dock at="top">{#snippet end()}<Button bare icon="layers" label="Side" pressed={options.open} onclick={() => change('open', !options.open)} />{/snippet}</Dock>{/snippet}
 <Frame {content} {blur} {hub} {pill} />

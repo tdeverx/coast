@@ -1,5 +1,6 @@
 // What is yours and not a value: who you are, your home, and what you let in. All made up, and kept for as long as the page is open.
 import { from } from '../for-you/media';
+import type { Hours, Window } from '../people/hours';
 import { jellyfinOf, type Values } from './list.svelte';
 
 let next = 1;
@@ -7,6 +8,16 @@ export const another = (what: string) => `${what}-${next++}`;
 const wide = (id: string) => from(0).find((title) => title.id === id)?.wide;
 export type Token = { id: string; name: string; may: string[]; until: string };
 export type Invite = { id: string; name: string; until: string; used?: string };
+
+/** The hours someone can play in. Without a window it is any time. */
+export class Times implements Hours {
+  windows = $state<Window[]>([]);
+  /** Whose clock the hours are read by. */
+  zone = $state('Europe/London');
+  constructor(windows: Window[] = []) { this.windows = windows; }
+}
+/** Who has some from the start. */
+const hours: Record<string, Window[]> = { pip: [{ id: 'school', days: 'Weekday', from: 16, to: 19.5 }, { id: 'free', days: 'Weekend', from: 9, to: 20 }] };
 
 export class Mine {
   /** What someone typed over, by who they are. */
@@ -22,5 +33,11 @@ export class Mine {
   #jellyfin = new Map<string, Values>();
   /** What Jellyfin holds someone to, or a group. Made the first time it is asked for. */
   jellyfin = (id: string) => this.#jellyfin.get(id) ?? this.#start(id);
+  #hours = new Map<string, Times>();
+  /** The hours of someone, or of a group. */
+  hours = (id: string) => this.#hours.get(id) ?? this.#times(id);
+  #times(id: string) { const times = new Times(hours[id]); this.#hours.set(id, times); return times; }
+  /** Whose hours count for a profile in a home: the home owner's, once they have some. */
+  homeHours = <Owner extends { id: string }>(who: { home?: { of: string } }, owner?: Owner) => (who.home && owner && this.hours(owner.id).windows.length ? owner : undefined);
   #start(id: string) { const values = jellyfinOf(); this.#jellyfin.set(id, values); return values; }
 }

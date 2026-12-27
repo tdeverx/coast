@@ -1,6 +1,4 @@
 <script lang="ts">
-  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
-  import SettingsField from '#lib/settings/SettingsField.svelte';
   import SettingsChoice from '#lib/settings/SettingsChoice.svelte';
   import {runTaskControl,taskControlMessage} from '#lib/ui/task-control.svelte.js';
   import type {TaskControlCommand} from '#lib/providers/task-control.js';
@@ -8,7 +6,7 @@
   import { reportFailure } from '#lib/ui/client-context.js';
   import {page} from '$app/state';
   import { useClock } from '#lib/ui/clock.svelte.js';
-  import { untrack,onDestroy } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { beforeNavigate } from '$app/navigation';
   import { message } from '#lib/ui/client.js';
   import { useClient } from '#lib/ui/client-context.js';
@@ -105,10 +103,11 @@
     busy = $state(false),
     error = $state(''),
     detailsOpen = $state(false);
-  let draft = $state<ProviderSchedule>(untrack(() => ({ ...provider.schedule })));
-  let saved = $state('');
+  // Which connected account the server reads a shared task through. When it runs is up to Automations.
+  const source = $derived(task.scope === 'library' ? 'libraryConnectionId' : task.scope === 'streams' ? 'streamsConnectionId' : null);
+  let draft = $state<string | null>(null);
   let menu = $state<Button>();
-  const dirty = $derived(open && JSON.stringify(draft) !== saved);
+  const dirty = $derived(open && !!source && draft !== provider.schedule[source]);
   const automatic = $derived(
     !page.data.developerMode &&
     provider.enabled &&
@@ -137,37 +136,21 @@
     provider.libraryScan as
       { fullCompletedAt?: string; processed?: number; total?: number | null } | undefined
   );
-  const fields = $derived(
-    task.scope==='streams'?[task.interval??'streamsIntervalMinutes','streamsConnectionId']:task.scope==='live' ? ['liveIdleMinutes','liveActiveMinutes'] : task.scope === 'library'
-      ? ['intervalMinutes', 'fullIntervalHours', 'libraryConnectionId']
-      : task.interval
-        ? [task.interval]
-        : []
-  );
-  function editSchedule() {
-    draft = { ...provider.schedule };
-    saved = JSON.stringify(draft);
+  function chooseSource() {
+    if (!source) return;
+    draft = provider.schedule[source];
     error = '';
     detailsOpen = false;
     open = true;
   }
   async function save() {
-    if (busy || !dirty) return;
+    if (busy || !source || !dirty) return;
     busy = true;
     error = '';
     try {
-      await change(
-        local
-          ? 'admin/taste-schedule'
-          : `providers/${provider.id}/schedule`,
-        {
-          ...Object.fromEntries(fields.map((field) => [field, draft[field as keyof ProviderSchedule]])),
-          ...local ? { enabled: draft.enabled } : {}
-        }
-      );
-      saved = JSON.stringify(draft);
+      await change(`providers/${provider.id}/schedule`, { [source]: draft });
       open = false;
-      if (!preview) notifyAction('Schedule saved.');
+      if (!preview) notifyAction('Source account saved.');
     } catch (cause) {
       error = message(cause);
     } finally {
@@ -197,8 +180,8 @@
 
   beforeNavigate(({ cancel, to, shallow }) => {
     if (shallow || preview) return;
-    if(taskRequest){if(dirty&&!window.confirm('Discard unsaved schedule changes?'))cancel();else taskRequest.abort();return;}
-    if (!preview && to && to.url.pathname !== window.location.pathname && (busy || dirty && !window.confirm('Discard unsaved schedule changes?'))) cancel();
+    if(taskRequest){if(dirty&&!window.confirm('Discard the unsaved source account?'))cancel();else taskRequest.abort();return;}
+    if (!preview && to && to.url.pathname !== window.location.pathname && (busy || dirty && !window.confirm('Discard the unsaved source account?'))) cancel();
   });
 
   reportFailure(()=>error);
@@ -226,13 +209,13 @@
           onclick={() => void run()}
         >Run now</Button>
 
-        <Button
+        {#if source}<Button
           item
-          icon="clock"
+          icon="user"
           keepOpen={false}
           disabled={!provider.enabled}
-          onclick={editSchedule}
-        >Edit schedule</Button>
+          onclick={chooseSource}
+        >Choose source account</Button>{/if}
       {/if}
       <Button item icon="list" keepOpen={false} onclick={()=>detailsOpen=true}>View details</Button>
       {#if !local}<Button item icon="settings" href="/settings/integrations" keepOpen={false}>Manage integration</Button>{/if}
@@ -388,18 +371,18 @@
             onclick={() => void run()}
           >Run now</Button>
 
-          <Button
+          {#if source}<Button
             emphasis="subtle"
-            icon="clock"
+            icon="user"
             disabled={busy || !provider.enabled}
-            onclick={editSchedule}
-          >Edit schedule</Button>
+            onclick={chooseSource}
+          >Choose source account</Button>{/if}
         {/if}
       </div>
     </div>
   {/if}
 </Dialog>
-<Dialog bind:open title={`${task.title} schedule · ${provider.name}`}>
+<Dialog bind:open title={`${task.title} source · ${provider.name}`}>
   <form
     class="stack"
     onsubmit={(event) => {
@@ -407,70 +390,24 @@
       void save();
     }}
   >
-    {#if local}
-      <SettingsSwitch label="Automatic runs" icon="clock" descriptionBelow bind:checked={draft.enabled} disabled={busy} />
-    {:else}<p class="small">
-      {automatic ? 'Automatic runs are enabled.' : 'Automatic runs are paused.'} Manage automatic-run
-      toggles in <a class="text-accent" href="/settings/integrations">Integrations</a>.
-    </p>{/if}
-    {#if task.interval}
-      <SettingsField label={task.scope === 'live' ? 'Idle interval (minutes)'
-        : task.scope === 'library' ? 'Library changes interval (minutes)'
-        : task.scope === 'metadata' && !local && task.interval !== 'recommendationsIntervalMinutes'
-          ? 'Interval per title (minutes)' : 'Run interval (minutes)'}>
-        <input
-          type="number"
-          min="1"
-          max="10080"
-          step="1"
-          required
-          bind:value={draft[task.interval]}
-          disabled={busy}
-        />
-      </SettingsField>
-    {/if}
-
     {#if task.scope === 'streams'}
       <SettingsChoice label="Server administrator account" icon="user" disabled={busy}
-        value={draft.streamsConnectionId ?? 'auto'}
+        value={draft ?? 'auto'}
         options={[{ id: 'auto', label: 'Automatic' },
           ...provider.accounts.filter(account => account.role === 'admin').map(account => ({ id: account.id, label: account.username }))]}
         hint="Automatic uses the first connected administrator. The account must also be a Jellyfin administrator."
-        onchange={value => draft.streamsConnectionId = value === 'auto' ? null : value} />
-    {/if}
-
-    {#if task.scope === 'live'}
-      <SettingsField label="Active interval (minutes)">
-        <input
-          type="number"
-          min="1"
-          max="10080"
-          step="1"
-          required
-          bind:value={draft.liveActiveMinutes}
-          disabled={busy}
-        />
-      </SettingsField>
+        onchange={value => draft = value === 'auto' ? null : value} />
     {/if}
 
     {#if task.scope === 'library'}
-      <SettingsField label="Full library scan interval (hours)"><input
-          type="number"
-          min="1"
-          max="720"
-          step="1"
-          required
-          bind:value={draft.fullIntervalHours}
-          disabled={busy}
-        /></SettingsField>
       <SettingsChoice label="Library source account" icon="user" disabled={busy}
-        value={draft.libraryConnectionId ?? 'auto'}
+        value={draft ?? 'auto'}
         options={[{ id: 'auto', label: 'Automatic' }, ...provider.accounts.map(account => ({ id: account.id, label: account.username }))]}
         hint="Choose an account with access to every library you want to catalogue, or let Coast select one automatically. Coast checks each user’s access separately."
-        onchange={value => draft.libraryConnectionId = value === 'auto' ? null : value} />
+        onchange={value => draft = value === 'auto' ? null : value} />
     {/if}
     <FormActions>
-      <Button type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save schedule'}</Button>
+      <Button type="submit" disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</Button>
 
       <Button
         emphasis="subtle"

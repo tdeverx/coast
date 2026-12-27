@@ -23,6 +23,7 @@
   import { useAside } from './aside.svelte';
   import { useCorner } from './corner';
   import { resized } from '../materials/resized';
+  import { lasts } from '../tokens/hands';
 
   let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
@@ -42,7 +43,7 @@
     shown?: boolean;
     /** Stands upright at rest, with what is in it below each other, on top of a `Rail`. In a `Player` it lies down. Lay out `children` the same way: they hear it. */
     upright?: boolean;
-    /** How wide it is at rest, in px, to pass on to the `Bar` as `leave`. */
+    /** How wide it is at rest, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** How wide it is together with what is `beside` it, in px, for what stands left of both. */
     reach?: number;
@@ -53,9 +54,7 @@
     /** What else is in it at rest, only to look at: the pill itself is the button. */
     children?: Snippet<[upright: boolean]>;
   } = $props();
-  /** Seconds the activity is said for when someone asks for it. */
-  const AGAIN = 6;
-  /** How much news is said at once. The activity can stand on top of it, so there are as many places below. */
+  /** How much news is said at once. The activity can stand on top of it, so there are as many places below. by hand: as many as fit under each other on a phone */
   const MOST = 3, below = [0, 1, 2];
   const { focus, pull, follow } = useMotion();
   // In a `Player` it stands in that one's corner. It stays itself, and only tells how much room it takes.
@@ -67,7 +66,7 @@
   let asked = $state(false);
   const lone = $derived(!news.length && activity?.id !== ongoing?.id);
   // At rest again after a while, when it had been asked for. As a note it says for itself how long it stays.
-  const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: AGAIN } : activity);
+  const first = $derived(!activity || !(asked || lone) ? undefined : activity.id === ongoing?.id ? { ...activity, stays: lasts.read } : activity);
   const leave = (note: NoteContent) => {
     if (note.id === activity?.id) asked = false;
     if (note.id !== ongoing?.id) onleave?.(note);
@@ -137,17 +136,29 @@
   // Without the pill, what is beside it stands where that was.
   $effect(() => { reach = wide + (room ?? 0) - (left ? past : 0); });
 
-  let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: ReturnType<typeof placeOf> | undefined;
+  type Place = ReturnType<typeof placeOf>;
+  let root = $state<HTMLElement>(), home = $state<HTMLElement>(), traveller = $state<HTMLElement>(), from: Place | undefined;
   /** The way to the side, on the spring the side itself comes on. What is beside it moves up, and the picture goes over, from the one place to the other as they are now. */
   const way = useSpring('push', untrack(() => Number(left)), go);
+  /** Where the picture starts and ends. Read once, and again when something there changes size: read on the way, every step would lay the page out twice. */
+  let ends: { from: Place; there: Place; base: Place } | undefined;
+  const read = (to: HTMLElement, traveller: HTMLElement) => {
+    if (home?.offsetWidth) from = placeOf(home);
+    return from && { from, there: placeOf(to), base: placeOf(traveller.offsetParent as HTMLElement) };
+  };
+  $effect(() => {
+    const nodes = [home, home?.closest<HTMLElement>('.coastal-group'), root, aside.face, aside.face?.closest<HTMLElement>('aside')].filter((node) => !!node);
+    ends = undefined;
+    return nodes.length ? resized(() => { ends = undefined; if (aside.away) go(); }, ...nodes) : undefined;
+  });
   function go() {
     const share = way.value, to = aside.whole ?? aside.face;
+    if (you && to && traveller && !ends) ends = read(to, traveller);
     root?.style.setProperty('--over', share.toFixed(4));
     if (share === Number(left) && !aside.held) return void (aside.away = false);
     if (!you || !to || !traveller) return;
-    if (home?.offsetWidth) from = placeOf(home);
-    if (!from) return;
-    const there = placeOf(to), base = placeOf(traveller.offsetParent as HTMLElement), at = (a: number, b: number) => a + (b - a) * share;
+    if (!ends) return;
+    const { from, there, base } = ends, at = (a: number, b: number) => a + (b - a) * share;
     const size = at(from.width, there.width);
     traveller.style.width = traveller.style.height = `${size.toFixed(2)}px`;
     traveller.style.translate = `${(at(from.x, there.x) - base.x).toFixed(2)}px ${(at(from.y, there.y) - base.y).toFixed(2)}px`;
@@ -213,7 +224,7 @@
     pointer-events: none;
   }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
-  /* What holds it takes some of the width for itself. */
+  /* What holds it takes some of the width for itself. by hand: the pill and the player round it, two sides each */
   .full { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
   .full { --past: var(--space-nest); }
@@ -233,6 +244,8 @@
   /* Words behind another picture end the pill like any words do. */
   .rest > :global(:last-child:has([data-body]) .stack > :last-child:not([data-body], :has([data-body]))) { margin-inline-end: var(--outer-ink); }
   .you:last-child { margin-inline-end: calc(var(--space-tight) - var(--space-nest)); }
+  /* Pictures that end the pill stand as near to its edge as yours does where it begins. */
+  .rest > :global(:last-child:has([data-body]) .stack > :last-child:is([data-body], :has([data-body]))) { margin-inline-end: calc(var(--space-tight) - var(--space-nest)); }
   /* Over all glass, or it would go out of focus under it. Its status stays behind: over there it stands beside the name. The rim is that of the faces there. */
   .traveller > :global(.avatar) { --marked: clamp(0, 1 - 2 * var(--over), 1); }
   .traveller { position: absolute; top: 0; left: 0; padding: calc(clamp(0, var(--over), 1) * var(--size-line)); border-radius: var(--radius-round); background: color-mix(in srgb, var(--canvas) calc(clamp(0, var(--over), 1) * 100%), transparent); }
@@ -256,8 +269,9 @@
     gap: var(--space-nest);
     height: calc(var(--size-control) - 2 * var(--space-nest));
   }
-  /* On its end: one control wide, and as high as what is in it. */
-  .upright { flex-direction: column; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; }
+  /* On its end: one control wide, and as high as what is in it. With one icon in it that is a circle. */
+  .upright { flex-direction: column; justify-content: center; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
   .upright > .you { margin: calc(var(--space-tight) - var(--space-nest)); margin-block-end: 0; }
   .upright > .you:last-child { margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
+  .upright > :global(:last-child:has([data-body]) .stack > :last-child:is([data-body], :has([data-body]))) { margin-inline-end: 0; margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
 </style>

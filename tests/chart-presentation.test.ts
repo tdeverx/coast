@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { chartCategoryColor, chartMediumColor } from '../src/lib/ui/charts/types';
-import { chartRowContext, chartRowSummary } from '../src/routes/ui-preview/charts/presentation';
+import { chartRowContext, chartRowSummary } from '../src/routes/(classic)/ui-preview/charts/presentation';
 
 describe('chart presentation preserves meaning', () => {
   test('category identity survives reordering and medium aliases', () => {

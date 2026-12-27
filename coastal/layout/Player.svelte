@@ -3,19 +3,21 @@
   Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { clock } from '../elements/note';
-  import type { Playing } from '../elements/playing';
+  import { left, place as said, type Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Scrubber from '../elements/Scrubber.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import Shade from '../materials/Shade.svelte';
-  import Shimmer from '../materials/Shimmer.svelte';
-  import Sky from '../materials/Sky.svelte';
+  import Shimmer from '../effects/Shimmer.svelte';
+  import Sky from '../effects/Sky.svelte';
+  import Mirror from '../elements/Mirror.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import { useAside } from './aside.svelte';
@@ -23,8 +25,9 @@
   import { flies, through, useFlight } from './flight.svelte';
   import { resized } from '../materials/resized';
   import { screen } from '../tokens/screen';
+  import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -35,10 +38,12 @@
     open?: boolean;
     /** Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. */
     pinned?: boolean;
-    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Bar` as `leave`. */
+    /** How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** On a small screen, opened out it takes the whole width: let what else is up there step aside. */
     over?: boolean;
+    /** Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. */
+    host?: string;
     /** Plays or pauses. */
     onplay: () => void;
     /** On to the next one. Only for a song. */
@@ -48,14 +53,16 @@
     onseek: (seconds: number) => void;
     /** Pressing its picture asks for the whole screen, for a `FullPlayer`. Opened out only, as the first tap opens it. */
     onfull?: () => void;
+    /** The film itself, from a `Reel`. It then moves in the frame, over its still. */
+    reel?: HTMLVideoElement;
     /** The `Pill`. */
     children: Snippet;
   } = $props();
   const { fade, follow, share } = useMotion(), flight = useFlight(), aside = useAside();
   const SIDES = ['left', 'top', 'width', 'height'] as const;
-  /** How far open it is before there is room for what comes out. */
+  /** How far open it is before there is room for what comes out. by hand: measured: there the frame is wider than what comes out */
   const ROOM = { film: 0.4, song: 0.7 };
-  /** Less of it than this is only the light along its rim, a line. */
+  /** Less of it than this is only the light along its rim, a line. by hand: a share of its height */
   const FLAT = 0.02;
 
   let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
@@ -64,27 +71,31 @@
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book');
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here && !beside; },
   });
   $effect(() => { if (!here) open = near = false; else if (stays) open = true; });
+  // What went wrong is not left for someone to find: it opens out and says so, also where it is only a frame round the pill.
+  const amiss = $derived(here && !!playing?.wrong && sizes.panel > 0);
+  $effect(() => { if (amiss) open = true; });
   const stays = $derived(here && (pinned || beside) && !small && sizes.panel > 0);
+  // by hand: a film is 16 by 9, like --shape-wide
   $effect(() => { aside.past = !here || beside ? 0 : sizes.edge + (!stays ? sizes.row : song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16); return () => { aside.past = 0; }; });
   /** There is room for what is in it. The pin makes way while the pill says something. */
   const opened = $derived(open && grown), pin = $derived(opened && !small && !beside && !corner.saying);
   $effect(() => { over = small && open; });
 
   // Glass, picture, buttons and pill lift and give as one.
-  // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer.
+  // Opened out or not, by what it does opened out, or it would shrink back while it opens under the pointer. by hand: a film is 16 by 9
   const large = () => ({ width: sizes.panel, height: song ? 2 * sizes.row + sizes.gap : (sizes.panel * 9) / 16 });
   const whole = useWhole(() => here && !beside, large);
   // Beside the side it is without the pill, whose place the buttons of the side have taken, and they answer for themselves.
   const lone = useWhole(() => beside, large);
 
   let stand = $state<HTMLElement>(), picture = $state<HTMLElement>(), film = $state<HTMLElement>();
-  /** All there, and held there, so it does not come or go by itself meanwhile. */
+  /** All there, and held there, so it does not come or go by itself meanwhile. by hand: as good as all of it */
   const HELD = 0.9999;
   /** Goes up whenever the frame moves. */
   let stirs = $state(0);
@@ -106,6 +117,7 @@
     const place = (back: boolean) => {
       if (!back) { const box = picture?.getBoundingClientRect(); return box?.width ? box : undefined; }
       const { panel, row, nest, gap, edge, tight, screen } = sizes, stands = (pinned || besides) && !small, wide = stands ? panel : corner.width + 2 * nest;
+      // by hand: a film is 16 by 9
       const high = !stands ? row : song ? 2 * row + gap : (panel * 9) / 16;
       return { left: screen - edge - (besides ? panel + edge : 0) - wide + tight, top: edge + tight, width: wide - 2 * tight, height: high - 2 * tight };
     };
@@ -134,13 +146,13 @@
     const inPill = (event: Event) => !!(event.target as Element).closest('[data-pill]');
     const later = (to: boolean, wait: number) => { clearTimeout(timer); timer = setTimeout(() => { if (here && !held) open = to || stays; }, wait); };
     const inside = ({ clientX: x, clientY: y }: PointerEvent) => { const box = node.querySelector('.glass')?.getBoundingClientRect(); return !!box && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom; };
-    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; near = here && inside(event); if (open || !near) clearTimeout(timer); else later(true, 120); }, { signal });
-    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') { near = false; later(false, 420); } }, { signal });
+    node.addEventListener('pointerover', (event) => { if (event.pointerType === 'touch') return; near = here && inside(event); if (open || !near) clearTimeout(timer); else later(true, waits.opens); }, { signal });
+    node.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') { near = false; later(false, waits.leaves); } }, { signal });
     node.addEventListener('pointerdown', (event) => { held = true; touched = event.pointerType === 'touch'; }, { signal });
     for (const name of ['pointerup', 'pointercancel'] as const) window.addEventListener(name, (event) => {
       if (!held) return;
       held = false;
-      if (event.pointerType !== 'touch' && !node.contains(document.elementFromPoint(event.clientX, event.clientY))) later(false, 420);
+      if (event.pointerType !== 'touch' && !node.contains(document.elementFromPoint(event.clientX, event.clientY))) later(false, waits.leaves);
     }, { signal });
     window.addEventListener('pointerdown', (event) => { if (!node.contains(event.target as Node)) open = stays; }, { signal });
     node.addEventListener('focusin', (event) => { if (here && !inPill(event) && (event.target as Element).matches(':focus-visible')) open = true; }, { signal });
@@ -160,7 +172,7 @@
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
-            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap></div>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
@@ -171,11 +183,11 @@
       <Plane>
       <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
-        <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
+        {#if !host}<div class="line"><Scrubber kind={what.kind} label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
         <div class="row">
-          <Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />
+          {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
-          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
+          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? (book ? `${said('book', what.at)} ${left(what)}` : `${clock(what.length - what.at)} left`)) : said(what.kind, moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="exit" label="Stop" onclick={onstop} />
         </div>
       </div>
@@ -198,7 +210,7 @@
     --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
-    --high: calc((1 - var(--song)) * var(--panel) * 9 / 16 + var(--song) * (2 * var(--height-row) + var(--space-gap)));
+    --high: calc((1 - var(--song)) * var(--panel) / (var(--shape-wide)) + var(--song) * (var(--height-rows) + var(--space-gap)));
     position: relative;
     flex: none;
     display: grid;
@@ -215,6 +227,7 @@
   .picture { position: absolute; inset: var(--space-tight); --corner: calc(var(--height-row) / 2 - var(--space-tight)); --side: var(--height-row); overflow: hidden; opacity: 0; visibility: hidden; }
   .film > :global(*) { height: 100%; }
   .picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .moving { position: absolute; inset: 0; }
   /* As high as a still would be there. */
   .weather { position: relative; aspect-ratio: var(--shape-wide); }
   .film, .dark, .tint { position: absolute; inset: 0; }

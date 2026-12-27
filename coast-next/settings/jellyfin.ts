@@ -1,4 +1,5 @@
 // What Jellyfin itself can hold someone to. The same page for a group, one person and a profile in your home. It starts at what Jellyfin does by itself.
+// The hours someone can play in stand among these on the page, and are kept in `people/hours.ts`: they are a list, not a value.
 import { choices, languages, number, one, onOff, several, words, type Group, type Setting } from './kinds';
 
 const flag = (id: string, label: string, icon: Setting['icon'], start = true, more: Partial<Setting> = {}) => onOff(id, label, icon, start, { also: '', line: more.line, needs: more.needs, keeps: `policy.${id}` });
@@ -11,11 +12,6 @@ export const jellyfin: Group[] = [
     several('BlockUnratedItems', 'Hide without an age', 'shield', choices({ Movie: 'Films', Trailer: 'Trailers', Series: 'Series', Music: 'Music', Book: 'Books', LiveTvChannel: 'TV channels', LiveTvProgram: 'TV programmes', ChannelContent: 'Channel content', Other: 'The rest' }), { keeps: 'policy.BlockUnratedItems', start: [] }),
     list('AllowedTags', 'Only with these tags', 'check', 'Any'), list('BlockedTags', 'Never with these tags', 'close', 'None'),
     limit('MaxParentalSubRating', 'Finer age score', 'shield', 0, 'at most'),
-  ] },
-  { id: 'jf-when', name: 'When', settings: [
-    flag('AccessSchedules', 'Only at set times', 'clock', false),
-    one('days', 'On', 'calendar', choices({ Everyday: 'Every day', Weekday: 'Weekdays', Weekend: 'Weekends', Monday: 'Monday', Tuesday: 'Tuesday', Wednesday: 'Wednesday', Thursday: 'Thursday', Friday: 'Friday', Saturday: 'Saturday', Sunday: 'Sunday' }), { keeps: 'policy.AccessSchedules', needs: 'AccessSchedules' }),
-    number('from', 'From', 'clock', 7, [0, 24, 'o’clock'], { keeps: 'policy.AccessSchedules', needs: 'AccessSchedules' }), number('to', 'Until', 'moon', 20, [0, 24, 'o’clock'], { keeps: 'policy.AccessSchedules', needs: 'AccessSchedules' }),
   ] },
   { id: 'jf-play', name: 'Playing', settings: [
     flag('EnableMediaPlayback', 'Playing at all', 'play'), flag('EnableVideoPlaybackTranscoding', 'Convert video', 'film'), flag('EnableAudioPlaybackTranscoding', 'Convert sound', 'volume'), flag('EnablePlaybackRemuxing', 'Repack without converting', 'refresh'),

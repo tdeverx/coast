@@ -27,7 +27,7 @@
   [data-role='title'] { font: var(--text-title); letter-spacing: var(--tracking-tight); }
   [data-role='read'] { font: var(--text-read); }
   [data-role='small'] { font: var(--text-small); }
-  .long { max-width: calc(1.5 * var(--size-panel)); }
+  .long { max-width: var(--width-read); }
   [data-lines] { min-width: 0; overflow: hidden; }
   [data-lines='1'] { text-overflow: ellipsis; white-space: nowrap; }
   [data-lines='2'] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }

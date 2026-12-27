@@ -1,0 +1,23 @@
+{
+  "epoch": "title-assessment-lookups-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "Reported by the owner: the notification list sometimes takes ten seconds and more. Reproduced on the offline copy of the owner's database at the baseline: about 1 s warm, 9.3 s on the first load after PostgreSQL restarts, and 7 of 7 loads between 11.6 and 14.4 s once the point where the last reader of the episodes table stopped had moved. The time goes to the statement that assesses the titles a page of notifications points at, not to the notifications: nobody's notifications or history are read differently, rewritten or removed.",
+    "First cause: active_shows asked, per observed show, whether an episode remains with an exists that PostgreSQL planned as one scan of every episode with an early exit, starting wherever the last reader stopped. It is now a lateral lookup per show with limit 1, on the existing unique index over a show's episodes. This applies to every scope.",
+    "Second cause: for a list of title ids the statement first built every parent and child link in the library (1.12 million for 16 titles). For a list of ids the links are now looked up per title, upwards for its ancestors and downwards for its parts, and edges holds only the links under those titles, which is all that parents and leaves read. The personal and whole-library scopes keep the three definitions they had.",
+    "Same results, on the copy: all 16 titles of the notification list, 60 varied titles (films, shows, seasons, episodes, collections, games, albums, tracks, an artist, comics), all 25,679 rows of the personal scope and all 621,869 rows of the whole-library scope came out identical before and after.",
+    "Measured on the copy, same container and method for both builds. Through the app as the owner, reading only: notification list 9.3 s on the first load and 1,044 ms median after it before; 0.5 s and 182 ms after. The statement by itself for the 16 titles: 976 to 1,575 ms before, 140 to 255 ms after; with the unlucky scan start 10.3 to 12.1 s before, 151 to 463 ms after; 60 titles 21 to 27 s before, 0.6 to 2.2 s after; personal scope 50 to 52 s before, 18 to 26 s after; whole library 35.8 s before, 34.5 s after. Classic search (284 and 274 ms), the library page (39 and 33 ms) and the progress row (491 and 441 ms) did not change beyond noise. No index was added.",
+    "Checked here: the collection, collection projection, notification and taste database suites pass on PostgreSQL 16."
+  ],
+  "files": {
+    "src/lib/collection/query.server.ts": {
+      "previous": "fd3957fffbb3db303698e0ed6e5ea37b63f5bdaee41804046cbe630bb7e6f808",
+      "current": "c05ae81446b520b03e88121a7288dde4aa8e1fbfb71f8652c3b1ccbed4e83c2f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9d4a02c57cb29ea929b047adb36232e69a7db9f2b2984263a6b2b172f983b7c9",
+      "current": "aeed42c010cd80074593c3f9b8d89714a4e4b73d8492f130a73155490ffe0782"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 <!--
   Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn:
   drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack.
-  Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they float and push each other about.
+  Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they gather like a `Crowd` and make room for each other.
   It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, what it opens to one control lower.
 -->
 <script module lang="ts">
@@ -18,13 +18,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { useAnswer } from '../materials/answer.svelte';
-  import { drift, type Floater } from '../materials/drift';
-  import { handSpeed } from '../materials/hand';
   import { useLink } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
   import { useSpring } from '../materials/spring';
   import { useTurning } from '../materials/turning.svelte';
+  import { moves } from '../tokens/hands';
+  import { Gathering, nearer, sizeOf } from './crowd';
   import Icon from './Icon.svelte';
   import Media from './Media.svelte';
   import Text from './Text.svelte';
@@ -60,6 +60,7 @@
   // Who is in use changes, and the face with it.
   $effect(() => { void people; top = dial?.querySelector<HTMLElement>(`[data-id="${CSS.escape(value)}"]`) ?? undefined; });
 
+  // by hand: with more than three beside each other and one to come, it can go round
   const count = $derived(people.length), round = $derived(count > 4);
   const place = (id: string) => Math.max(0, people.findIndex((person) => person.id === id));
   // On top is last on the page, so nothing has to be stacked by hand.
@@ -75,55 +76,60 @@
   const turning = useTurning({
     start: untrack(() => place(value)), count: () => count, round: () => round, on: () => open && turns, along: () => (as === 'wheel' ? 'y' : 'x'),
     // The dial shows three places next to each other. On the whole screen a place is as wide as the one in the middle.
-    size: () => (as === 'wheel' ? 1.6 * control * scale : whole ? dial?.clientHeight ?? 1 : (dial?.clientWidth ?? 1) / 3),
+    // by hand: three places
+    size: () => (as === 'wheel' ? large || 1 : whole ? dial?.clientHeight ?? 1 : (dial?.clientWidth ?? 1) / 3),
     write: paint, lands: (at) => { front = people[at].id; },
   });
   const fold = useSpring('carry', untrack(() => Number(open)), paint);
   const spread = useSpring('carry', 0, paint);
   const calls = useSpring('push', 0, paint);
 
-  /** One control and the two gaps in px, and how much larger it is on a screen of its own. */
-  let control = $state(44), nest = $state(8), gap = $state(16), wide = $state(0);
-  const scale = $derived(!whole ? 1 : as === 'wheel' ? 1.6 : 2);
-  /** On a fan more than five go on in a second row. */
-  const FAN = 5, across = $derived(Math.min(count, FAN)), rows = $derived(Math.ceil(count / FAN));
-  /** Under a face, for its name. */
-  const NAME = 20;
-  const large = $derived(as === 'fan' ? Math.min(1.25 * control * scale, wide / across - nest) : 1.6 * control * scale);
-  const field = $derived(as === 'dial' ? (whole ? 5 : 3) * control : as === 'fan' ? Math.max(rows * (large + NAME) + (rows - 1) * gap, 2 * control) : as === 'wheel' ? 7 * control * scale : (whole ? 9 : 6) * control);
-  $effect(() => { high = field; dial?.style.setProperty('--field', `${field.toFixed(1)}px`); });
-  const measure = (node: HTMLElement) => resized(() => { 
-    const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
-    wide = node.clientWidth; control = size('--size-control') || control; nest = size('--space-nest') || nest; gap = size('--space-gap') || gap;
+  /** From the tokens, in px, and how high a name is with the space over it. */
+  let control = $state(0), nest = $state(0), gap = $state(0), panel = $state(0), name = $state(0), wide = $state(0), dialed = $state(0);
+  const row = $derived(control + 2 * nest);
+  // by hand: as many as a side is wide enough for. More go on in a second row
+  const FAN = 5;
+  const across = $derived(Math.min(count, FAN)), rows = $derived(Math.ceil(count / FAN));
+  /** The largest there is. On a wheel that is also how far it is to the next. */
+  const large = $derived(as === 'fan' ? Math.min(row, wide / across - nest) : whole ? 2 * row : row);
+  // by hand: a wheel is four places high and the ends of it are smaller. What gathers has a little less room than a `Crowd`, so what is under it still fits a low window, and more of it on a screen of its own
+  const field = $derived(as === 'dial' ? dialed : as === 'fan' ? rows * (large + name) + (rows - 1) * gap : as === 'wheel' ? 4 * large : whole ? 1.25 * panel : panel - 2 * control);
+  $effect(() => { high = field; if (as === 'dial') dial?.style.removeProperty('--field'); else dial?.style.setProperty('--field', `${field.toFixed(1)}px`); });
+  const measure = (node: HTMLElement) => resized(() => {
+    const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+    wide = node.clientWidth; control = size('--size-control'); nest = size('--space-nest'); gap = size('--space-gap'); panel = size('--size-panel');
+    dialed = node.clientHeight - (whole ? 0 : control + gap);
+    name = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('.name')].map((one) => one.offsetHeight)) + size('--space-tight');
   }, node);
 
   type Pose = { x: number; y: number; size: number; seen: number };
   /** Where one is once it is open, from the middle of all of it, in px. A dial says that in its CSS. */
   function pose(id: string, i: number): Pose {
     if (as === 'wheel') {
-      const at = turning.away(i), far = Math.min(Math.abs(at), 3), round = Math.max(-1.5, Math.min(1.5, at * 0.45));
-      const x = Math.max(large / 2 - wide / 2, -1.25 * large) - (1 - Math.cos(round)) * control * scale;
-      return { x, y: Math.sin(round) * 3.6 * control * scale, size: large * (1 - far * 0.2), seen: Math.min(1, Math.max(0, 2.75 - far) / 0.75) };
+      // by hand: as on the rim of a wheel. It shows two on either side, each a fifth smaller than the one before
+      const at = turning.away(i), far = Math.min(Math.abs(at), 3), round = Math.max(-1.5, Math.min(1.5, at * 0.45)), size = large * (1 - far * 0.2), seen = Math.min(1, Math.max(0, 2.75 - far) / 0.75);
+      // by hand: how far round it goes, and left of the middle by as much as a name needs
+      return { x: Math.max((large - wide) / 2, -1.25 * large) - (1 - Math.cos(round)) * (large / 2), y: Math.sin(round) * 2.25 * large, size, seen };
     }
     if (as === 'fan') {
-      const row = Math.floor(i / FAN), inRow = Math.min(FAN, count - row * FAN), mine = asks === id || (!asks && last === id), share = Math.min(1, Math.max(0, calls.value));
-      const x = (i - row * FAN - (inRow - 1) / 2) * (wide / across), y = row * (large + NAME + gap) + large / 2 - field / 2;
-      return mine ? { x: x * (1 - share), y: y * (1 - share) + (large * 0.6 - field / 2) * share, size: large * (1 + 0.2 * share), seen: 1 } : { x, y, size: large, seen: 1 - share };
+      const line = Math.floor(i / FAN), inRow = Math.min(FAN, count - line * FAN), mine = asks === id || (!asks && last === id), share = Math.min(1, Math.max(0, calls.value));
+      const x = (i - line * FAN - (inRow - 1) / 2) * (wide / across), y = line * (large + name + gap) + large / 2 - field / 2;
+      return mine ? { x: x * (1 - share), y: y * (1 - share) + ((large - field) / 2) * share, size: large, seen: 1 } : { x, y, size: large, seen: 1 - share };
     }
-    const one = floats.get(id);
-    return { x: one?.x ?? 0, y: one?.y ?? 0, size: 2 * (one?.radius ?? 0), seen: 1 };
+    const one = all.balls.find((ball) => ball.id === id);
+    return one ? { x: one.x - wide / 2, y: one.y - field / 2, size: 2 * one.size, seen: 1 } : { x: 0, y: 0, size: 0, seen: 1 };
   }
 
   function paint() {
     if (!dial) return;
-    const wide = whole ? 2.75 : 1.75;
     const out = Math.min(1, Math.max(0, fold.value));
     dial.style.setProperty('--open', fold.value.toFixed(4));
     dial.style.setProperty('--spread', spread.value.toFixed(4));
     for (const node of dial.children as Iterable<HTMLElement>) {
       const id = node.dataset.id!, i = place(id), at = turning.away(i), depth = deep(id);
       // Three show at a time, or five. The next one along is gone before it would stand outside what the dial is in.
-      let inDial = Math.min(1, Math.max(0, wide - Math.abs(at)) / 0.75);
+      // by hand: out of sight before the edge of the dial
+      let inDial = Math.min(1, Math.max(0, (whole ? 2.75 : 1.75) - Math.abs(at)) / 0.75);
       if (as !== 'dial') {
         const { x, y, size, seen } = pose(id, i);
         inDial = seen;
@@ -134,6 +140,7 @@
         // Names come out with the faces, and are gone before those are a stack again.
         (node.lastElementChild as HTMLElement).style.opacity = Math.max(0, 2 * out - 1).toFixed(3);
       }
+      // by hand: three in the stack
       const inStack = Number(depth < 3), seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
       node.style.setProperty('--depth', String(Math.min(depth, 2)));
@@ -142,33 +149,20 @@
     }
   }
 
-  // Who floats, for as long as they do. They start round the middle, and have come to rest before anyone sees them.
-  const floats = new Map<string, Floater>();
-  let floating = () => {}, last: string | undefined;
-  const sizeOf = (id: string, i: number) => (id === front ? 1 : 0.66 + 0.08 * (i % 3)) * (large / 2) * (whole ? 1.2 : 1.15);
-  const room = () => ({ wide, high: field, gap: nest, under: NAME + nest });
-  function float(now = false) {
-    if (as !== 'drift' || !wide) return;
-    const fresh = floats.size !== count || !people.every(({ id }) => floats.has(id));
-    if (fresh) floats.clear();
-    people.forEach(({ id }, i) => {
-      const grows = sizeOf(id, i), first = id === front, round = ((deep(id) - 1) / (count - 1) - 0.375) * 2 * Math.PI;
-      const one = floats.get(id) ?? { x: first ? 0 : Math.cos(round) * wide / 3, y: first ? 0 : Math.sin(round) * field / 3, speedX: 0, speedY: 0, radius: grows, grows, first, held: false };
-      floats.set(id, Object.assign(one, { grows, first }));
-    });
-    const all = [...floats.values()];
-    floating();
-    if (fresh || now || link.still) { for (let i = 0; i < 600 && drift(all, room(), 1 / 60); i++); return paint(); }
-    // The first picture has no time in it, and a fast screen has too little: that waits for the next.
-    let owed = 0;
-    floating = link.run((dt) => {
-      owed += dt;
-      if (owed < 1 / 120) return true;
-      const on = drift(all, room(), owed);
-      owed = 0;
-      paint();
-      return on || all.some(({ held }) => held);
-    });
+  // Who gathers, in the way of a `Crowd`. Before anyone sees them they already lie still.
+  const all = new Gathering();
+  let stop = () => {}, last: string | undefined;
+  // by hand: whoever is looked at is the largest, the others a little different from each other
+  const sized = (id: string, i: number) => field * sizeOf(count) * nearer(id === front ? 1 : (i % 3) / 4);
+  function gather(now = false) {
+    if (as !== 'drift' || !wide || !field) return;
+    all.set(people.map(({ id }, i) => ({ id, r: sized(id, i) })), { wide, high: field, name, gap: nest });
+    if (now || link.still) all.settle();
+    paint(); go();
+  }
+  function go() {
+    stop();
+    stop = link.run((dt) => { const on = all.step(dt); paint(); return on; });
   }
 
   $effect.pre(() => { void [people, value, dial, gone, as, wide, field]; untrack(paint); });
@@ -177,7 +171,7 @@
     untrack(paint);
   });
   // Someone else is looked at, so the others make room. Nobody sees it while it is closed.
-  $effect(() => { void [people, front, as, field]; const sized = wide, on = open; untrack(() => { float(!on || sized !== before); before = sized; }); });
+  $effect(() => { void [people, front, as, field]; const across = wide, on = open; untrack(() => { gather(!on || across !== before); before = across; }); });
   let before = 0;
   $effect(() => {
     const to = Number(open);
@@ -194,42 +188,36 @@
     const id = asks;
     untrack(() => { if (id) last = id; if (as === 'fan' && calls.value !== Number(!!id)) calls.to(Number(!!id)); });
   });
-  $effect(() => () => { fold.stop(); spread.stop(); calls.stop(); floating(); });
+  $effect(() => () => { fold.stop(); spread.stop(); calls.stop(); stop(); });
 
   function turnTo(id: string) {
     front = id;
     if (turns) turning.to(place(id));
   }
-  // One that floats can be taken and thrown. Whatever is in its way moves over.
-  let taken: { one: Floater; id: number; x: number; y: number; moved: boolean } | undefined, thrown = false;
-  const handX = handSpeed(), handY = handSpeed();
+  // One that gathers can be taken along, and goes back between the others. Where a finger is there to scroll, only by a mouse.
+  let start: { id: string; pointer: number; x: number; y: number } | undefined, taken = false;
   function down(event: PointerEvent) {
     turning.down(event);
-    thrown = false;
-    const one = as === 'drift' && open && event.isPrimary && !event.button && floats.get((event.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id ?? '');
-    if (one) { taken = { one, id: event.pointerId, x: event.clientX - one.x, y: event.clientY - one.y, moved: false }; handX.letGo(); handY.letGo(); }
+    taken = false;
+    const id = as === 'drift' && open && event.isPrimary && !event.button && (whole || event.pointerType === 'mouse') && (event.target as Element).closest<HTMLElement>('[data-id]')?.dataset.id;
+    if (id) start = { id, pointer: event.pointerId, x: event.clientX, y: event.clientY };
   }
   function move(event: PointerEvent) {
     turning.move(event);
-    if (taken?.id !== event.pointerId) return;
-    const { one } = taken, x = event.clientX - taken.x, y = event.clientY - taken.y;
-    if (!taken.moved && Math.hypot(x - one.x, y - one.y) < 5) return;
-    if (!taken.moved) { taken.moved = thrown = one.held = true; dial?.setPointerCapture(event.pointerId); float(); }
-    one.x = x; one.y = y;
-    handX.at(x, event.timeStamp); handY.at(y, event.timeStamp);
+    if (start?.pointer !== event.pointerId || (!taken && Math.hypot(event.clientX - start.x, event.clientY - start.y) < moves.drags)) return;
+    if (!taken) dial!.setPointerCapture(event.pointerId);
+    taken = true;
+    const box = dial!.getBoundingClientRect();
+    all.hold(start.id, event.clientX - box.x, event.clientY - box.bottom + field); go();
   }
   function up(event: PointerEvent) {
     turning.up(event);
-    if (taken?.id !== event.pointerId) return;
-    const { one, moved } = taken;
-    taken = undefined;
-    if (!moved) return;
-    one.held = false;
-    one.speedX = handX.speed(event.timeStamp); one.speedY = handY.speed(event.timeStamp);
-    float();
+    if (start?.pointer !== event.pointerId) return;
+    if (taken) { all.drop(); go(); }
+    start = undefined;
   }
   function press(id: string) {
-    if (turning.dragged || thrown) return void (thrown = false);
+    if (turning.dragged || taken) return void (taken = false);
     if (!open) return onopen();
     turnTo(id);
     onpick(id);
@@ -249,7 +237,7 @@
   /** Puts the keyboard on the face in the middle, which may be on its way back in. */
   export function focus() { paint(); face(front)?.focus({ preventScroll: true }); }
   // On a screen of its own whoever is pointed at has the largest face.
-  const looks = (id: string) => (node: HTMLElement) => (as === 'drift' && whole ? pointed(node, (is) => { if (is && !asks && !taken) front = id; }) : undefined);
+  const looks = (id: string) => (node: HTMLElement) => (as === 'drift' && whole ? pointed(node, (is) => { if (is && !asks && !start) front = id; }) : undefined);
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
@@ -265,7 +253,7 @@
     --open: 0;
     --spread: 0;
     /* In the middle it is three controls high, beside it half of that. */
-    --big: calc(3 * var(--size-control));
+    --big: var(--size-dial);
     --small: calc(var(--big) / 2);
     position: relative;
     --field: var(--big);
@@ -275,10 +263,10 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  .whole { --big: calc(5 * var(--size-control)); width: 100%; height: var(--field); }
+  .whole { --big: var(--size-card); width: 100%; height: var(--field); }
   .whole button { --dial-y: calc(var(--field) / 2 + var(--off)); background: none; }
   /* Every way there and back is up to the hand that holds it. */
-  [data-as='wheel'], [data-as='drift'] { touch-action: none; }
+  [data-as='wheel'], .whole[data-as='drift'] { touch-action: none; }
   /* The rim is for a stack, where one stands on the next. */
   .faces:not([data-as='dial']) button { background: color-mix(in srgb, var(--canvas) calc((1 - clamp(0, var(--open), 1)) * 100%), transparent); }
   /* Only the dial itself is taken by the hand, never what stands beside the stack above it. */
@@ -292,9 +280,11 @@
     --beside: clamp(-1, var(--at), 1);
     --aside: max(var(--beside), -1 * var(--beside));
     --reach: calc(var(--size-control) - var(--depth) * var(--space-nest));
+    /* by hand: a face is narrower by one nest with each step back, so half of that and one more shows */
     --stack-x: calc(var(--size-control) / 2 + var(--depth) * (1.5 * var(--space-nest) + var(--spread) * var(--space-tight)));
     --stack-y: calc(var(--size-control) / 2);
     --dial-size: calc(var(--big) - var(--aside) * var(--small));
+    /* by hand: half of the large one and half of the small one */
     --dial-x: calc(var(--beside) * (0.75 * var(--big) + var(--space-gap)) + (var(--at) - var(--beside)) * (var(--small) + var(--space-gap)));
     --off: 0px;
     --grown: 1;
@@ -317,6 +307,7 @@
   .name { position: absolute; top: 100%; left: calc(100% / 2); translate: calc(-100% / 2); display: flex; align-items: center; gap: var(--space-tight); white-space: nowrap; pointer-events: none; }
   /* On a wheel it stands beside the face, and is part of what is pressed. */
   [data-as='wheel'] .name { top: calc(100% / 2); left: calc(100% + var(--space-gap)); translate: 0 calc(-100% / 2); scale: var(--grown); transform-origin: 0 calc(100% / 2); pointer-events: inherit; }
+  .whole[data-as='wheel'] .name { gap: var(--space-gap); }
   /* As a stack they belong to the button they stand on. It spreads under a pointer, so a press could begin on one and end on the other. */
   .open button { pointer-events: auto; }
   .open:active button { cursor: grabbing; }

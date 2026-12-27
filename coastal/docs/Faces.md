@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn: drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack. Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they float and push each other about. It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, what it opens to one control lower.
+Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn: drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack. Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they gather like a `Crowd` and make room for each other. It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, what it opens to one control lower.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -42,6 +42,6 @@ The stack and the dial are the same faces, so opening it moves them there, on ca
 - `dial`: three next to each other, the one in the middle large. Turn it.
 - `fan`: everyone in a row, or in rows of five, with their names. One press picks. With `asks` that one goes to the middle and the others leave.
 - `wheel`: below each other with their names beside them. Drag it, flick it or use the wheel of a mouse, and it always lands on someone.
-- `drift`: everyone floats with their name, drawn to the middle, and `front` is the largest. Take one and throw it, and the others move over. Then they come to rest.
+- `drift`: everyone gathers in the middle with their name and makes room for each other, moved by the same `crowd.ts` as [Crowd](Crowd.md), and `front` is the largest. Take one along and let go, and it goes back between the others. Then they lie still. In the side a finger scrolls, so there only a mouse takes one along.
 
 `high` tells how much room it takes under the stack, for what stands there.

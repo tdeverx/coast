@@ -35,6 +35,7 @@ import {
   readingLevels,
   stepAdapt,
   tintTone,
+  TONE_FADE_S,
 } from "../core/adapt";
 import { materialReach, reflectionFrostOf, resolveMaterial, tuneMaterial } from "../core/material";
 import type { OpticalTuning, TintAmount } from "../core/material";
@@ -42,8 +43,10 @@ import type { RadiusSpec } from "../core/geometry";
 import { capsuleRadii, fromDomRect, resolveRadii } from "../core/geometry";
 import type { RenderClient } from "../render/client";
 import { createActivity } from "./activity";
+import { createAhead } from "./ahead";
+import { FIXED, VIEWPORT } from "../capture/frames";
 import { isRevealStyle, panelBoxes, panelChildBox } from "./ios/panel";
-import { supportsIOSPacing, isAppleTouchDevice } from "./ios/detect";
+import { supportsIOSPacing, isAppleTouchDevice, showsFromElement } from "./ios/detect";
 import { createDragPad } from "./ios/drag-pad";
 import type { DragPad, DragPadHandlers } from "./ios/drag-pad";
 import { createGlide, inlineGlide } from "./ios/glide";
@@ -52,7 +55,7 @@ import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
 import { createPacer } from "./pacer";
-import { rankSurfaces, transformOnlyChange } from "./stacking";
+import { rankAll, stillRanked, transformOnlyChange, type Ranking } from "./stacking";
 import { freshClass, injectStyles, internalScroll } from "./styles";
 import {
   canvasGeometry,
@@ -94,6 +97,8 @@ export interface GlassSceneOptions {
    * Default: the first opaque background from the root up, else white or black by appearance.
    */
   readonly backdrop?: string;
+  /** Coast: hears when the engine starts to run and when it goes to rest. */
+  readonly onRunning?: (running: boolean) => void;
   /** Count frames and timings and report them to `telemetry.subscribe`. Default: false. */
   readonly telemetry?: boolean;
   /**
@@ -170,6 +175,11 @@ export interface SurfaceOptions {
    * Keep the canvas in place when a folding surface switches to its smaller resting box.
    */
   readonly steady?: boolean;
+  /**
+   * Coast: the page draws this one, and the glass above it has to see it the same. It is never shown, only drawn into what
+   * that glass sees. Gives how much of its body there is, 0 to 1; what stands on it stays whole.
+   */
+  readonly unshown?: () => number;
 }
 
 /**
@@ -215,6 +225,8 @@ export interface GlassScene {
   readonly controllers: boolean;
   /** Why glass is unavailable, once the renderer has failed (surfaces then fall back to CSS). */
   readonly error: string | null;
+  /** Coast: whether the engine is loaded and off, since no surface has anything to draw. */
+  readonly resting: boolean;
   addSurface(element: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
   surfaceOf(element: Element): GlassSurfaceHandle | null;
   /**
@@ -303,6 +315,7 @@ interface SurfaceRecord {
     shadowLift: number;
     specular: boolean | null;
     steady: boolean;
+    unshown?: () => number;
     optics?: OpticalTuning;
   };
   /** The specular highlights' axis now, easing towards the light. */
@@ -528,6 +541,23 @@ const capBleed = (bleed: Bleed, x: number, y: number): Bleed => [
   Math.min(bleed[3], x),
 ];
 
+/** Coast: a 2D canvas of fewer device px than this is not on the graphics card in Firefox. */
+const CARD_PX = 128 * 128;
+
+/**
+ * Coast: `bleed` with so much more room that Firefox keeps the canvas on the card. Drawing on a small one waits for the
+ * card and takes the picture it is drawn from off it too, so one badge slowed all glass down. The room goes to the left
+ * and over the top, where a canvas never makes a page or a row scroll further.
+ */
+export const cardRoom = (bleed: Bleed, size: { readonly width: number; readonly height: number }, dpr: number): Bleed => {
+  const width = size.width + bleed[1] + bleed[3];
+  const height = size.height + bleed[0] + bleed[2];
+  const least = CARD_PX / (dpr * dpr);
+  if (width * height >= least || width <= 0 || height <= 0) return bleed;
+  const more = Math.ceil((Math.sqrt((width - height) ** 2 + 4 * least) - width - height) / 2);
+  return [bleed[0] + more, bleed[1], bleed[2], bleed[3] + more];
+};
+
 /** The room a canvas keeps, if it is enough. Offsets are whole px, so it can be a pixel off. */
 const enough = (room: Bleed | null, bleed: Bleed): Bleed | null =>
   room?.every((side, i) => side >= bleed[i]! - 1) ? room : null;
@@ -599,6 +629,10 @@ const OWN_PREVIEW = "[data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popu
 
 /** Frames from one new control of an opening panel to the next, on iOS. */
 const ENTER_EVERY = 3;
+/** Coast: how long the engine stays once nothing needs it, so that a sheet of glass that comes and goes does not start it anew each time. */
+const REST_AFTER_MS = 1000;
+/** Coast: as good as nothing of a body, less than a step of the 8 bits a pixel holds. */
+const LEAST_BODY = 0.001;
 
 /** Whether a surface shows the CSS fallback body while waiting for its first glass frame. */
 export const previewsFallback = (element: Element, body: boolean): boolean =>
@@ -725,7 +759,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     if (same && !force) return;
     capturedBackdrop = next;
     capture.destroy();
-    capture = createCapture(root, host, { backdrop: next, hoverStyles: options.hoverStyles });
+    capture = createCapture(root, host, { backdrop: next, hoverStyles: options.hoverStyles, onCard });
   };
 
   /**
@@ -851,6 +885,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let dirty = true;
   let measureAll = true;
   let ranksDirty = true;
+  /** Coast: the last ranking, and what had its inline style changed since. See `stillRanked`. */
+  let ranking: Ranking | null = null;
+  const restacked = new Set<Element>();
   /** Something adaptive grouping reads changed other than a measurement (options, appearance). */
   let groupsDirty = true;
   /** Surfaces came, went or changed what they can show (see `preparedMotion`). */
@@ -874,6 +911,19 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let lastScrollAt = -Infinity;
   let lastScrollPollAt = -Infinity;
   let lastScroll: Float32Array = new Float32Array(0);
+  // Coast: where the page will be by the next picture, and which glass rides along with it.
+  const guess = createAhead();
+  const rides = new WeakMap<Element, boolean>();
+  const ridesPage = (element: Element) => {
+    let known = rides.get(element);
+    if (known === undefined) {
+      known = true;
+      for (let at: Element | null = element; at && known; at = at.parentElement)
+        if (getComputedStyle(at).position === "fixed") known = false;
+      rides.set(element, known);
+    }
+    return known;
+  };
   /** `wants` skipped comparing scroll offsets because a full frame was coming anyway. */
   let scrollUnchecked = false;
 
@@ -895,6 +945,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   // Worker, capture, loop
   // ------------------------------------------------------------------------------------------
 
+  /** Coast: whether frames of films and canvases stay on the card (see `frameOnCard`). A canvas can't be sent to a worker. */
+  const onCard = options.presentation === "direct" && showsFromElement();
+
   // The capture and the render client (with the worker inlined in it) are most of the library's
   // weight, so they load on demand: importing the library costs a few KB, and the engine arrives
   // once a scene exists. Until then the scene keeps its state (surfaces, shapes, motion) and only
@@ -902,6 +955,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let client: RenderClient | null = null;
   let capture: Capture | null = null;
   let createCapture: typeof import("../capture").createCapture | null = null;
+  // Coast: the engine rests while no surface draws anything, see `tend`.
+  let engine: Parameters<typeof startEngine> | null = null;
+  let restTimer = 0;
   /** Sources added before the capture exists, and the stop function each one gets from it. */
   const pendingSources = new Set<{
     element: HTMLCanvasElement | HTMLVideoElement;
@@ -918,7 +974,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ? {
             id: record.id,
             labelsInGlass: record.options.labelsInGlass,
-            body: record.options.body,
+            body: record.options.body && !record.options.unshown,
+            unshown: !!record.options.unshown,
             // 0 until ranked (a surface added since the last frame): not known.
             rank: record.rank || undefined,
             clear: !record.options.body && shapesOf(record).length === 0,
@@ -982,7 +1039,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           record.element.removeAttribute("data-lg-labels");
           record.element.toggleAttribute(
             "data-lg-fallback",
-            previewsFallback(record.element, record.options.body),
+            previewsFallback(record.element, record.options.body && !record.options.unshown),
           );
         }
       },
@@ -1053,7 +1110,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     for (const record of surfaces.values()) client.attach(record.id, record.canvas);
     // The first capture walks the whole root, so invalidations made before it need no replay.
     capturedBackdrop = backdrop();
-    capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles });
+    capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles, onCard });
     for (const source of pendingSources) source.stop = capture.addSource(source.element);
     dirty = true;
     measureAll = true;
@@ -1064,6 +1121,55 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // display frame would only show the glass a frame later.
     if (client.inFlight() < 2) pacer.drawNow();
   };
+
+  /** Coast: whether any surface has something to draw. A clear sheet, like `Plane`, has not. */
+  const anyDrawn = () => {
+    for (const { options, layers } of surfaces.values()) if (!options.unshown && (options.body || options.lensHeight > 0 || layers.size)) return true;
+    return false;
+  };
+  /** Coast: lets go of the capture and the renderer, and leaves every surface as it was before they came. */
+  const stopEngine = () => {
+    if (!client) return;
+    cancelGeometryPoll();
+    capture?.destroy();
+    capture = null;
+    for (const source of pendingSources) source.stop = null;
+    unsubscribePresented?.();
+    unsubscribeBackdrop?.();
+    client.dispose();
+    client = null;
+    drawnFrame = 0;
+    // A renderer that comes back counts on from here, so nothing of the last one may pass for shown.
+    presentedFrame = sequence;
+    for (const record of surfaces.values()) {
+      record.enterFrom = record.enterPolls = record.labelsFrom = 0;
+      record.labelsShown = false;
+      record.pendingGeometry = record.turn = record.placed = null;
+      record.sentMaterial = record.sentShapes = null;
+      record.sentOpacity = NaN;
+      showCanvases(record, false);
+      for (const name of ["data-lg-entered", "data-lg-labels"]) record.element.removeAttribute(name);
+    }
+    options.onRunning?.(false);
+    releaseDrawn();
+  };
+  /**
+   * Coast: starts the engine once there is something for it to draw, and lets it rest a second after there is nothing left.
+   * What moves goes on all the same: `draw` takes its steps before it asks for a renderer.
+   */
+  const tend = () => {
+    if (destroyed || error || !engine) return;
+    if (anyDrawn()) {
+      window.clearTimeout(restTimer);
+      restTimer = 0;
+      if (!client) {
+        startEngine(...engine);
+        if (client) options.onRunning?.(true);
+      }
+    } else if (client) restTimer ||= window.setTimeout(() => { restTimer = 0; if (!destroyed && !error && !anyDrawn()) stopEngine(); }, REST_AFTER_MS);
+    else releaseDrawn();
+  };
+  const ready = (...modules: Parameters<typeof startEngine>) => { engine = modules; tend(); };
 
   let immediateScheduled = false;
   const scheduleImmediateDraw = () => {
@@ -1286,6 +1392,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     node instanceof Element &&
     (node.hasAttribute("data-lg-canvas") || node.closest("[data-lg-ignore]") !== null);
 
+  /** Coast: only something the glass never sees came or went, like the snow on a card. Its own canvases are something else. */
+  const beside = ({ type, addedNodes, removedNodes }: MutationRecord) =>
+    type === "childList" &&
+    [...addedNodes, ...removedNodes].every(
+      (node) => node instanceof Element && node.hasAttribute("data-lg-ignore") && !node.hasAttribute("data-lg-canvas"),
+    );
+
   const unseen = (style: string | null) => /(?:^|;)\s*opacity:\s*0\s*(?:;|$)/.test(style ?? "");
 
   /** Coast: takes note of what changed; whether any of it can matter to the glass. */
@@ -1293,7 +1406,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     let relevant = false;
     let restyled = false;
     for (const record of records) {
-      if (ours(record.target) || isRevealStyle(record)) continue;
+      if (ours(record.target) || isRevealStyle(record) || beside(record)) continue;
       // Press elevation changes the order of independent canvases too.
       // Shared group members only reorder their DOM labels.
       if (record.attributeName === "data-lg-press" && record.target instanceof HTMLElement) {
@@ -1341,7 +1454,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if (surface) {
           surface.cssRadii = null;
           surface.styleDirty = true;
-        } else if (!restyled && target.querySelector("[data-lg-surface]")) {
+        } else if (restyled || restacked.has(target)) {
+          // Everything in it is read again already.
+        } else if (record.attributeName === "style") {
+          // Coast: an inline style reaches only what stands in it.
+          if (target.querySelector("[data-lg-surface]")) {
+            restacked.add(target);
+            for (const [element, inside] of surfaces) if (target.contains(element)) inside.styleDirty = true;
+          }
+        } else if (target.querySelector("[data-lg-surface]")) {
           // Only a change on something that contains surfaces can restack or restyle them.
           ranksDirty = true;
           restyled = true;
@@ -1674,7 +1795,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           JSON.stringify(optics.reflectionEdges), optics.reflectionFrost,
           optics.blackLift, optics.contrast, optics.highlightRolloff, optics.saturation,
           optics.blurBlend, optics.outline, optics.outlineCaps, optics.dimming,
-          optics.adaptiveTintWeight, optics.adaptiveBlurWeight,
+          optics.adaptiveTintWeight, optics.adaptiveBlurWeight, optics.cover?.join(),
         ].join(",")
       : "";
     const key = `${kind}|${String(tintAmount)}|${look}|${width}|${height}|${tint?.join(",") ?? ""}|${floating}|${exiting}|${flipping ? mix.toFixed(3) : ""}|${levelsKey}|${tone}|${adapts ? labels.toFixed(3) : ""}|${shadowLift.toFixed(3)}${opticsKey}`;
@@ -1875,10 +1996,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Before the engine has loaded, motion still runs; there is just nothing to draw with yet.
     if (error || destroyed || !client || !capture) return false;
 
+    if (restacked.size) {
+      if (!ranksDirty) ranksDirty = !ranking || !stillRanked(ranking, ranking.ranks.keys(), restacked);
+      restacked.clear();
+    }
     if (ranksDirty) {
       ranksDirty = false;
       groupsDirty = true;
-      const ranks = rankSurfaces([...surfaces.keys()].filter((element) => element.isConnected));
+      ranking = rankAll([...surfaces.keys()].filter((element) => element.isConnected));
+      const { ranks } = ranking;
       for (const record of surfaces.values()) {
         record.rank = ranks.get(record.element) ?? 0;
         // Which surface one sits in changes only with the tree or the set of surfaces, and
@@ -1954,25 +2080,27 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
             labels: fixedTone === "dark" ? 1 : 0,
           };
       } else {
-        const next = stepAdapt(record.adapt, input, dt, motionQuery.matches);
+        const before = record.adapt;
+        const next = stepAdapt(before, input, dt, motionQuery.matches);
         const host = adaptiveTint ? record.adaptParent?.adapt : undefined;
         const state = next.state;
-        record.adapt =
+        if (
           host &&
           (state.tone !== host.tone ||
             state.mix !== host.mix ||
             state.labels !== host.labels ||
             state.pending !== host.pending ||
             state.pendingFor !== host.pendingFor)
-            ? {
-                ...state,
-                tone: host.tone,
-                mix: host.mix,
-                labels: host.labels,
-                pending: host.pending,
-                pendingFor: host.pendingFor,
-              }
-            : state;
+        ) {
+          // Coast: glass that comes to follow other glass, or another one than before, fades to
+          // its tone as that glass itself would. Taking it at once cut its labels and its dimming
+          // over while a side opened. In step with it, the two stay the same.
+          const at = motionQuery.matches ? Infinity : Math.max(0, Math.min(dt, 0.1)) / TONE_FADE_S;
+          const toward = (from: number, to: number) => (to > from ? Math.min(to, from + at) : Math.max(to, from - at));
+          const mix = toward(before.mix, host.mix), labels = toward(before.labels, host.labels);
+          if (mix !== host.mix || labels !== host.labels) moving = true;
+          record.adapt = { ...state, tone: host.tone, mix, labels, pending: host.pending, pendingFor: host.pendingFor };
+        } else record.adapt = state;
         if (next.moving) moving = true;
       }
       const tone = adaptsOf(record) ? record.adapt.tone : fixedTone;
@@ -2046,7 +2174,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     lastViewportWidth = viewport.width;
     lastViewportHeight = viewport.height;
     const page = doc.documentElement;
-    const pageLeft = -window.scrollX, pageTop = -window.scrollY;
+    // Coast: the page is drawn where it will be. Glass that rides with it is asked for that much further on, which comes to the same picture as before.
+    const [aheadX, aheadY] = guess.read(now, window.scrollX, window.scrollY);
+    const pageLeft = -window.scrollX - aheadX, pageTop = -window.scrollY - aheadY;
     // Canvases reach past their surfaces; near the right or bottom edge of the page that would
     // make it scroll. When the page's overflow on an axis is no more than what canvases added
     // last frame, it is theirs, and their sides on that axis are trimmed to the page's size.
@@ -2126,7 +2256,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const scaleY = record.size.height > 0 ? record.screen.height / record.size.height : 1;
       let right = reach;
       let bottom = reachY;
-      if (record.style?.position !== "fixed") {
+      if (record.style?.position !== "fixed" && !record.options.unshown) {
         const room = (page.clientWidth - (record.screen.x + record.screen.width)) / (scaleX || 1);
         if (trimRight) right = Math.min(reach, Math.max(0, Math.floor(room)));
         reached = Math.max(reached, (reach - Math.max(0, room)) * scaleX);
@@ -2138,7 +2268,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       const { host, options } = record;
       const all: Bleed = [reachY, right, bottom, reach];
       // Popups come and go whole, and what a given bleed is for only its owner knows.
-      const split = gesture && host === "child" && !options.floating && options.bleed === null;
+      const split = gesture && !options.unshown && host === "child" && !options.floating && options.bleed === null;
       if (!split && record.cast) {
         const { canvas } = record.cast;
         record.cast = null;
@@ -2168,7 +2298,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           rest,
           now,
         );
-      const own = roomy ? full : snug;
+      const own = onCard ? cardRoom(roomy ? full : snug, record.size, viewport.dpr) : roomy ? full : snug;
       record.room = enough(record.room, own);
       const bleed = record.room ?? own;
       const was = record.bleed;
@@ -2203,6 +2333,31 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         offscreen.push({ id: record.id, screen: record.screen, size: record.size });
         continue;
       }
+      // Coast: nothing of it is shown, so there is no canvas to place and nothing to wait for.
+      const { unshown } = options;
+      if (unshown) {
+        if (Number.isNaN(record.opacity)) record.opacity = opacityProduct(record.element, opacities);
+        const shapes = shapesOf(record);
+        frames.push({
+          id: record.id,
+          rank: record.rank,
+          ...(record.surfaceParent && { within: record.surfaceParent.id }),
+          screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
+          size: record.size,
+          // At nothing the renderer would leave out what stands on it too.
+          opacity: record.opacity * Math.max(LEAST_BODY, unshown()),
+          bleed: record.bleed,
+          meterBackdrop: false,
+          unshown: true,
+          labelsInGlass: false,
+          ...(shapes !== record.sentShapes && { shapes }),
+          ...(surfaceMaterial !== record.sentMaterial && { material: surfaceMaterial }),
+        });
+        record.sentShapes = shapes;
+        record.sentMaterial = surfaceMaterial;
+        record.sentOpacity = record.opacity;
+        continue;
+      }
       if (record.enterFrom === 0) record.enterFrom = sequence + 1;
       // After expansion the old bitmap can still be at the compact icon's position.
       // Leave the native tabs visible until all of this bar's new icons have been sent.
@@ -2220,7 +2375,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         id: record.id,
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
-        screen: record.screen,
+        screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,
         bleed: record.bleed,
@@ -2304,7 +2459,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       sequence,
       time: now,
       viewport: { ...viewport, page: [pageLeft, pageTop, pageLeft + Math.max(viewport.width, page.scrollWidth), pageTop + Math.max(viewport.height, page.scrollHeight)] },
-      scroll,
+      scroll: aheadX || aheadY ? scroll.map((value, i) => (i % 3 === 0 ? value : scroll[i - (i % 3)] === VIEWPORT ? value + (i % 3 === 1 ? aheadX : aheadY) : scroll[i - (i % 3)] === FIXED ? value - (i % 3 === 1 ? aheadX : aheadY) : value)) : scroll,
       surfaces: frames,
       offscreen,
     });
@@ -2327,7 +2482,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     record.element.removeAttribute("data-lg-entered");
     record.element.removeAttribute("data-lg-labels");
     // Surfaces that only show extra shapes (a thumb's lens) have nothing to fall back to.
-    if (record.options.body) record.element.setAttribute("data-lg-fallback", "");
+    if (record.options.body && !record.options.unshown) record.element.setAttribute("data-lg-fallback", "");
   };
 
   function fail(message: string) {
@@ -2405,6 +2560,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       setShapes(shapes, layer = "") {
         if (shapes.length === 0) record.layers.delete(layer);
         else record.layers.set(layer, shapes);
+        if (!client === !!shapes.length) tend();
         record.shapes = null;
         scene.requestFrame();
       },
@@ -2424,6 +2580,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if ("overhangY" in next) o.overhangY = next.overhangY;
         if ("lensHeight" in next) {
           o.lensHeight = next.lensHeight ?? 0;
+          tend();
           motionDirty = true;
         }
         if ("floating" in next) o.floating = next.floating ?? false;
@@ -2434,9 +2591,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         if ("body" in next && (next.body ?? true) !== o.body) {
           o.body = next.body ?? true;
           motionDirty = true;
+          tend();
           element.toggleAttribute(
             "data-lg-fallback",
-            o.body && (!!error || (record.enterFrom !== -1 && previewsFallback(element, true))),
+            o.body && !o.unshown && (!!error || (record.enterFrom !== -1 && previewsFallback(element, true))),
           );
           capture?.invalidate(element);
         }
@@ -2498,6 +2656,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         ])
           element.removeAttribute(name);
         ranksDirty = true;
+        tend();
         if (!destroyed) capture?.invalidate(element);
         scene.requestFrame();
       },
@@ -2521,6 +2680,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         body: surfaceOptions.body ?? true,
         adaptive: surfaceOptions.adaptive ?? null,
         shadowLift: surfaceOptions.shadowLift ?? 0,
+        unshown: surfaceOptions.unshown,
         optics: surfaceOptions.optics,
         steady: surfaceOptions.steady ?? false,
         specular: surfaceOptions.specular ?? null,
@@ -2611,7 +2771,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     else {
       // The worker can take seconds to start. Keep a legible CSS body until a frame
       // containing this surface is actually presented, including on warm navigation.
-      if (previewsFallback(element, record.options.body))
+      if (previewsFallback(element, record.options.body && !record.options.unshown))
         element.setAttribute("data-lg-fallback", "");
       // Before the engine has loaded, `startEngine` attaches every surface there is.
       client?.attach(id, canvas);
@@ -2622,6 +2782,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Draw a newly mounted surface in a microtask (after sibling effects register its motion
     // shapes) rather than waiting an extra rAF frame before the worker even sees it.
     if (client && capture) scheduleImmediateDraw();
+    tend();
     return handle;
   };
 
@@ -2645,6 +2806,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     get error() {
       return error;
     },
+    get resting() {
+      return !client && !!engine;
+    },
     addSurface,
     surfaceOf(element) {
       return element instanceof HTMLElement ? (surfaces.get(element)?.handle ?? null) : null;
@@ -2656,10 +2820,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         animations.delete(callback);
       };
     },
+    // Coast: remembered while the engine runs too, for when it has rested in between.
     addSource(element) {
-      if (capture) return capture.addSource(element);
       if (destroyed || error) return () => {};
-      const source = { element, stop: null as (() => void) | null };
+      const source = { element, stop: capture ? capture.addSource(element) : null as (() => void) | null };
       pendingSources.add(source);
       return () => {
         pendingSources.delete(source);
@@ -2707,7 +2871,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       glide.set(element, style, Number.isNaN(motionAt) ? performance.now() : motionAt, plan);
     },
     drawn() {
-      if (destroyed || error) return Promise.resolve();
+      if (destroyed || error || scene.resting) return Promise.resolve();
       return new Promise<void>((resolve) => {
         drawnWaiters.push(resolve);
         // Already settled and on screen: nothing more will be drawn, so release now.
@@ -2754,6 +2918,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       if (destroyed) return;
       destroyed = true;
       window.clearTimeout(roomTimer);
+      window.clearTimeout(restTimer);
       cancelGeometryPoll();
       releaseDrawn();
       // Removing the current entry while iterating a Map is safe.
@@ -2787,16 +2952,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   pacer.wake();
   if (options.presentation === "direct") {
     Promise.all([import("../render/direct"), import("../capture")]).then(
-      ([render, capturing]) => startEngine(render.createDirectRenderClient, capturing.createCapture),
+      ([render, capturing]) => ready(render.createDirectRenderClient, capturing.createCapture),
       (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),
     );
   } else if (loadedModules) {
-    startEngine(loadedModules.createRenderClient, loadedModules.createCapture);
+    ready(loadedModules.createRenderClient, loadedModules.createCapture);
   } else {
     Promise.all([import("../render/client"), import("../capture")]).then(
       ([render, captureModule]) => {
         primeEngineModules(render.createRenderClient, captureModule.createCapture);
-        startEngine(render.createRenderClient, captureModule.createCapture);
+        ready(render.createRenderClient, captureModule.createCapture);
       },
       (thrown: unknown) =>
         fail(

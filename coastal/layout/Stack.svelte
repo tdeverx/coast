@@ -25,7 +25,8 @@
   .wrap { flex-wrap: wrap; }
   .columns { grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); align-items: start; }
   .center { justify-items: center; justify-content: center; text-align: center; }
-  .spread { justify-content: space-between; }
+  /* To the ends of what it stands in, also where that puts things side by side. */
+  .spread { flex: 1; justify-content: space-between; }
   [data-gap='tight'] { gap: var(--space-tight); }
   [data-gap='nest'] { gap: var(--space-nest); }
   [data-gap='gap'] { gap: var(--space-gap); }

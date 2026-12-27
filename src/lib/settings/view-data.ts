@@ -52,7 +52,6 @@ export function settingsUsesLayout(location: SettingsPage, libraryOnly: boolean)
     case 'collection':
     case 'playback':
     case 'privacy':
-    case 'accounts':
     case 'maintenance':
       return true;
     case 'account':

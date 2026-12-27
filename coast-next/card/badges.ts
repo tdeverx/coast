@@ -25,7 +25,7 @@ export type BadgeId = 'request' | 'comes' | 'left' | 'behind' | 'rating' | 'matc
 export type Kind = 'film' | 'series' | 'episode' | 'album';
 
 /** What can be done with a title goes by this. Not all of them have a card of their own yet. */
-export type Made = Kind | 'comic' | 'game';
+export type Made = Kind | 'season' | 'collection' | 'track' | 'artist' | 'book' | 'comic' | 'volume' | 'game';
 
 /** All there are, as someone picks them. */
 export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[] = [
@@ -40,6 +40,7 @@ export const badges: { id: BadgeId; label: string; icon: IconName; on: Kind[] }[
   { id: 'saved', label: 'Kept for later', icon: 'bookmark', on: ['film', 'series', 'album'] },
 ];
 export const kinds: { id: Kind; label: string }[] = [{ id: 'film', label: 'Films' }, { id: 'series', label: 'Series' }, { id: 'episode', label: 'Episodes' }, { id: 'album', label: 'Albums' }];
+export const signs: Record<Kind, IconName> = { film: 'film', series: 'party', episode: 'play', album: 'headphones' };
 
 /** Where they stand until someone moves them. What is off is still there to pick. */
 export const standard: Record<Kind, Corners> = {

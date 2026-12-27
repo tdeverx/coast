@@ -51,13 +51,15 @@ const known: Record<Kind, Known[]> = {
     { line: 'Winter Parish', facts: { rating: 4 } },
   ],
 };
-export type Shown = Title & Known & { /** The day it came out. */ out?: Date };
+export type Shown = Title & Known & { /** The day it came out. */ out?: Date; /** Its name as a picture, for a large card. */ logo?: string };
 /** What it is called to have it behind you, and to do it again. */
 const seen = { done: 'watched', mark: 'Mark as watched', again: 'Rewatch', start: 'Start rewatch', end: 'End rewatch', plan: 'Plan to watch', verb: 'Watch' };
+const heard = { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' };
+const read = { done: 'read', mark: 'Mark as read', again: 'Reread', start: 'Start reread', end: 'End reread', plan: 'Plan to read', verb: 'Read' };
 export const words: Record<Made, typeof seen> = {
-  film: seen, series: seen, episode: seen,
-  album: { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' },
-  comic: { done: 'read', mark: 'Mark as read', again: 'Reread', start: 'Start reread', end: 'End reread', plan: 'Plan to read', verb: 'Read' },
+  film: seen, series: seen, season: seen, episode: seen, collection: seen,
+  album: { ...heard, mark: 'Log album' }, track: heard, artist: heard,
+  book: read, comic: read, volume: read,
   game: { done: 'played', mark: 'Mark as played', again: 'Replay', start: 'Start replay', end: 'Stop replay', plan: 'Plan to play', verb: 'Play' },
 };
 /** What a series and an album are made of, to check in to. */
@@ -67,7 +69,11 @@ export const row = (kind: Kind, titles: Title[] = from(0), fits: (facts: Facts) 
   const all = known[kind].filter(({ facts }) => fits(facts));
   return titles.map((title, i) => ({ ...title, out: ahead(-300 - 40 * i), ...all[i % all.length]! }));
 };
-/** One of its kind that has something to say in every corner, to look at while they are set. */
-export const sample = (kind: Kind): Shown => ({ ...from(kind === 'album' ? 6 : 1)[0], line: known[kind][0].line, facts: {
+const some: Record<string, Facts> = { new: { match: 84 }, seen: { watched: true, rating: 4 }, asked: { request: 'asked' }, coming: { request: 'coming' }, soon: { comes: ahead(24), saved: true }, bare: {} };
+/** What a card can be looked at with while it is set up. The first has something to say in every corner. */
+export const samples: { id: string; label: string }[] = [
+  { id: 'all', label: 'Everything at once' }, { id: 'new', label: 'New to you' }, { id: 'seen', label: 'Behind you' }, { id: 'asked', label: 'Asked for' }, { id: 'coming', label: 'On its way' }, { id: 'soon', label: 'Not out yet' }, { id: 'bare', label: 'Nothing to say' },
+];
+export const sample = (kind: Kind, which = 'all'): Shown => ({ ...from(kind === 'album' ? 6 : 1)[0], id: `sample-${kind}-${which}`, line: known[kind][0].line, facts: some[which] ?? {
   ...(kind === 'episode' ? { left: 24 } : kind === 'series' ? { behind: 3 } : kind === 'film' ? { left: 38 } : { request: 'coming' }), rating: 4.5, match: 92, watched: true, saved: true, friends: who('rowan', 'june'),
 } });

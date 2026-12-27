@@ -16,6 +16,8 @@
 | `end` | `Snippet<[tile: T]>` |  | What stands at the end of a tile, for those it gives something. |
 | `under` | `Snippet<[tile: T]>` |  | A line of its own under a tile. `lower` says which ones have it. |
 | `lower` | `(tile: T) => boolean` |  | Which tiles have an `under`. |
+| `card` | `Snippet<[tile: T, lit: boolean]>` |  | Draws a title as the `Card` it is everywhere else, in a line. Hears whether the keys are on it. `carded` says which ones. |
+| `carded` | `(tile: T) => boolean` |  | Which tiles are a `card`. |
 
 <!-- /options -->
 
@@ -30,3 +32,5 @@ What a [Search](Search.md) opens to. A quarter, half or the whole of a line, by 
 They stand `tight` from each other, and the words in them line up with the words above, because `Search` hands down how far that is. For settings and menus, use [Cells](Cells.md).
 
 `empty` can also be a snippet with an [Empty](Empty.md), when there is something to do about it. `loading` is how many more are on their way: those that are there stay, and that many empty ones shimmer under them.
+
+A title is a [Card](Card.md) everywhere, so also here: `card` draws those that `carded` says are one. The keys still walk over them like over any other.

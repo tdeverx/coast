@@ -7,7 +7,7 @@ import { AppError } from './security/errors';
 import { featureDefinitions, featureGranted, homeProfileFeatures, resolveFeatures, type Feature, type FeatureChoices, type FeatureDecision, type FeatureValues } from '#lib/features.js';
 
 export const featureChoicesSchema = v.partial(v.strictObject(Object.fromEntries(featureDefinitions.map(([key]) => [key, v.boolean()])) as Record<keyof FeatureChoices, v.BooleanSchema<undefined>>));
-const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar']);
+const libraryOnlyFeatures = new Set<Feature>(['sharing','requests','api','personalisation','parties','planning','game','cardTasteScores','richToasts','homeProfiles','browseSidebar','newInterface']);
 
 type Denial = NonNullable<FeatureDecision['reason']> | 'membership' | 'library-only' | 'inactive' | 'household';
 export type FeatureConfig = CoastConfig & { features: FeatureValues; featureDenials: Partial<Record<Feature, Denial>>; libraryOnly?:boolean; managedBitrate?:number; homeOwnerId?:string; homeRequestsGranted?:boolean };
@@ -32,7 +32,8 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
   const [snapshot] = database ? await database<(FeatureSubject & { config: unknown; id: string | null })[]>`
     select (select value from system_settings where key = 'coast') as config,
       u.id, u.role, u.settings->'features' as feature_choices,
-      u.settings->'featurePermissions' as feature_permissions,
+      -- The owner may always switch to the new interface, which is where everyone else is let in.
+        case when u.owner then coalesce(u.settings->'featurePermissions', '{}'::jsonb) || '{"newInterface":true}'::jsonb else u.settings->'featurePermissions' end as feature_permissions,
       (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
       u.access_defaults,
       ${database.unsafe(homeFeatureSubject)},
@@ -76,7 +77,8 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     experimentalPlanning:features.planning,
     allowPlaybackSharing:features.sharing, enableRequests:features.requests};
 }
-export function userFeatureGrant(config: CoastConfig, user: {role: string; settings: import('./db/schema').UserSettings; access?: import('#lib/auth/invites.js').CoastAccess}, key: Feature) {
+export function userFeatureGrant(config: CoastConfig, user: {role: string; owner?: boolean; settings: import('./db/schema').UserSettings; access?: import('#lib/auth/invites.js').CoastAccess}, key: Feature) {
+  if (key === 'newInterface' && user.owner) return true;
   if (key === 'analyticsDashboard' && !canViewAnalytics(user)) return false;
   if (user.access?.[key as keyof typeof user.access] === false || user.access?.libraryOnly && libraryOnlyFeatures.has(key)) return false;
   return featureGranted(config, key, user.settings.featurePermissions ?? {}, user.role === 'admin' || user.settings.allowPlaybackSharing === true);

@@ -1,11 +1,13 @@
 // Everyone on the server, their groups, what they asked for and what was changed. All made up, and kept for as long as the page is open.
-import { answer, areas, levels, newAdmin, rightOf, rights, says, type Answer, type Areas, type Exception, type Level, type Limits, type Rights, type Role, type Value } from './access';
+import { answer, areas, mayMakeAdmin, levels, newAdmin, rightOf, rights, says, type Answer, type Areas, type Exception, type Level, type Limits, type Rights, type Role, type Value } from './access';
 
 const files = { ...import.meta.glob('../notes/faces/*.svg', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../hub/faces/*.svg', { eager: true, query: '?url', import: 'default' }) } as Record<string, string>;
 const faceOf = (id: string) => Object.entries(files).find(([path]) => path.endsWith(`/${id}.svg`))?.[1];
 
 export type Someone = {
-  id: string; name: string; face?: string; role: Role; areas: Areas; group: string;
+  id: string; name: string; face?: string; role: Role;
+  /** What admins see and change of the server. One answer for all of them, so every admin holds the same. */
+  areas: Areas; group: string;
   /** What is different for them, by right. */
   except: Record<string, Exception>;
   /** What an automation changed for a while. */
@@ -26,14 +28,16 @@ export const lengths = [{ value: '', label: 'No end' }, { value: 'tonight', labe
 
 const everything = ['Films', 'Series', 'Documentaries', 'Kids'];
 const groups = (): Group[] => [
-  { id: 'friends', name: 'Friends', rights: { screen: 'on', music: 'on', games: 'on', reading: 'on', parties: 'on', links: 'on', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '5', approval: 'itself', invites: '3', profiles: '5', 'auto-lists': 'make', 'auto-notes': 'use', 'auto-requests': 'off' } },
+  { id: 'friends', name: 'Friends', rights: { screen: 'on', music: 'on', games: 'on', reading: 'on', parties: 'on', links: 'on', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '5', approval: 'itself', invites: '3', profiles: '5', 'auto-lists': 'use', 'auto-notes': 'use', 'auto-requests': 'off' } },
   { id: 'family', name: 'Family', rights: { screen: 'on', music: 'on', games: 'off', reading: 'on', parties: 'on', links: 'off', libraries: everything, age: 'None', bitrate: '40 Mbps', convert: 'on', requests: '2', approval: 'admin', invites: 'None', profiles: 'None', 'auto-lists': 'use', 'auto-notes': 'use', 'auto-requests': 'off' } },
   { id: 'members', name: 'Members', rights: { screen: 'on', music: 'off', games: 'off', reading: 'off', parties: 'on', links: 'off', libraries: ['Films', 'Series'], age: 'None', bitrate: '20 Mbps', convert: 'off', requests: '1', approval: 'admin', invites: 'None', profiles: 'None', 'auto-lists': 'off', 'auto-notes': 'off', 'auto-requests': 'off' } },
 ];
-const someone = (name: string, group: string, more: Partial<Someone> = {}): Someone => ({ id: name.toLowerCase(), name, face: faceOf(name.toLowerCase()), role: 'member', areas: newAdmin(), group, except: {}, automated: {}, seen: 'Today', ...more });
+/** What the owner opened for the admins. */
+const admins = (): Areas => ({ ...newAdmin(), server: 'hidden' });
+const someone = (name: string, group: string, more: Partial<Someone> = {}): Someone => ({ id: name.toLowerCase(), name, face: faceOf(name.toLowerCase()), role: 'member', areas: admins(), group, except: {}, automated: {}, seen: 'Today', ...more });
 const everyone = (): Someone[] => [
   someone('Morgan', 'friends', { role: 'owner', seen: 'Now' }),
-  someone('Rowan', 'friends', { role: 'admin', areas: { ...newAdmin(), server: 'hidden' } }),
+  someone('Rowan', 'friends', { role: 'admin' }),
   someone('Joss', 'friends', { except: { bitrate: { value: '80 Mbps' } }, seen: 'Now' }),
   someone('Devi', 'friends', { automated: { bitrate: { value: '80 Mbps', until: 'tonight', by: 'Quiet evenings' } } }),
   someone('Mira', 'members', { until: '31 December', seen: 'Monday' }),
@@ -57,7 +61,7 @@ export class People {
   did = $state<Did[]>([
     { id: 3, who: 'Rowan', what: 'Requests a week for June', line: '2 to 5, until Sunday', when: '18:20' },
     { id: 2, who: 'Quiet evenings', what: 'Highest quality for Devi', line: '40 Mbps to 80 Mbps, until tonight', when: '18:00' },
-    { id: 1, who: 'Morgan', what: 'Server for Rowan', line: 'View to Hidden', when: 'Yesterday' },
+    { id: 1, who: 'Morgan', what: 'Server for admins', line: 'View to Hidden', when: 'Yesterday' },
   ]);
   /** Who is looking: the owner, or an admin. */
   you = $state('morgan');
@@ -103,21 +107,33 @@ export class People {
   role(who: Someone, role: Role) {
     if (who.role === role) return;
     who.role = role;
-    if (role === 'admin') who.areas = newAdmin();
+    if (role === 'admin') who.areas = { ...this.admins };
     this.#write(who.name, role === 'admin' ? 'Is an admin now' : 'Is no admin any more');
   }
-  area(who: Someone, id: string, level: Level) {
-    const name = (one: Level) => levels.find(({ value }) => value === one)!.label;
-    if (who.areas[id] === level) return;
-    this.#write(`${areas.find((area) => area.id === id)!.label} for ${who.name}`, `${name(who.areas[id])} to ${name(level)}`);
-    who.areas[id] = level;
+  /** What every admin holds. Without one yet, what the next one starts with. */
+  get admins(): Areas { return this.all.find(({ role }) => role === 'admin')?.areas ?? this.all.find(({ role }) => role === 'member')?.areas ?? newAdmin(); }
+  /** For the admins as a group: a change for one is a change for all of them. */
+  area(id: string, level: Level) {
+    const name = (one: Level) => levels.find(({ value }) => value === one)!.label, before = this.admins[id];
+    if (before === level) return;
+    this.#write(`${areas.find((area) => area.id === id)!.label} for admins`, `${name(before)} to ${name(level)}`);
+    for (const one of this.all) if (one.role !== 'owner') one.areas[id] = level;
   }
+  /** Whether admins may make a member an admin as well. The owner's alone to start with, and only the owner's to say. */
+  makes = $state(false);
+  letMake(on: boolean) {
+    if (this.makes === on || this.me.role !== 'owner') return;
+    this.makes = on;
+    this.#write('Make admins for admins', on ? 'Off to On' : 'On to Off');
+  }
+  /** Whether whoever is looking may make an admin. */
+  get mayMake() { return mayMakeAdmin(this.me, this.makes); }
   /** There is always exactly one owner, so the one before becomes an admin. */
   hand(who: Someone) {
     const before = this.me;
     this.#write(who.name, `Owner now, after ${before.name}`);
+    before.areas = { ...this.admins };
     before.role = 'admin';
-    before.areas = Object.fromEntries(areas.map(({ id }) => [id, 'change' as const]));
     who.role = 'owner';
     this.you = who.id;
   }
@@ -128,6 +144,18 @@ export class People {
     this.asked = this.asked.filter((ask) => this.one(ask.who));
     this.#write(who.name, 'Deleted');
   }
+
+  /** Whether someone has that username already. */
+  taken = (username: string) => !!this.one(username.trim().toLowerCase());
+  /** An account an admin made by hand, to hand over with its password. Only the owner makes an admin. */
+  join(username: string, role: Role, group: string): string {
+    const id = username.trim().toLowerCase();
+    this.all.push(someone(id, group, { role: role === 'admin' && this.mayMake ? 'admin' : 'member', areas: { ...this.admins }, seen: 'Not yet' }));
+    this.#write(id, `Account made, in ${this.group(group)!.name}`);
+    return id;
+  }
+  /** Something that is about no one person's rights, like an invite. */
+  wrote(what: string, line: string) { this.#write(what, line); }
 
   /** A new profile in someone's home, with the same as the others in it. */
   born(of: Someone): string {

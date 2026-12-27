@@ -16,4 +16,4 @@
 
 {#snippet words()}<Cells title="Subtitles" material="fill">{#each ['Off', 'English'] as one (one)}<Cell label={one} pressed={one === said} one onclick={() => (said = one)} />{/each}</Cells>{/snippet}
 <!-- `Chat` says how wide it gets and where play stands. By itself there is no play in it. -->
-<Plate><Surface material="glass" size="panel" shape="pill" nest fit><Controls {...options} {player} onchat={() => {}} /></Surface></Plate>
+<Plate><Surface material="glass" size="panel" shape="pill" nest fit><Controls {...options} {player} social /></Surface></Plate>

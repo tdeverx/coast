@@ -14,7 +14,7 @@
   import './settings-surface.css';
 
   let { location, quickAccount, appearanceNote, privacyNote, libraryOnly, showAnalytics, showAdmin, returnFromPersonalise = false,
-    saveForm, busy, dirty, onclose, onback, children, footer, dialogs }: {
+    saveForm, busy, dirty, onclose, onback, children, footer }: {
     location: Pick<SettingsPage, 'key' | 'title' | 'depth' | 'admin' | 'quick' | 'section'> & { parent?: string };
     quickAccount: { name: string; avatar?: string | null; href?: string; canSwitch: boolean; manageProfiles?: string;
       showStatus: boolean; showPlanning: boolean };
@@ -31,16 +31,15 @@
     onback: (event: MouseEvent) => void;
     children: Snippet;
     footer?: Snippet;
-    dialogs?: Snippet;
   } = $props();
 
   const icons: Record<SettingsSection, IconName> = {
     insights: 'history', 'library-insights': 'discover', 'analytics-policy': 'shield',
     account: 'user', api: 'key', appearance: 'image', collection: 'collection', connections: 'link',
     'seasonal-effects': 'sparkle', 'ui-reference': 'sliders',
-    features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield', users: 'friends',
+    features: 'sliders', pending: 'refresh', personalise: 'settings05', playback: 'play', privacy: 'shield',
     activity: 'list', admin: 'home', backups: 'download', benchmarks: 'ruler',
-    accounts: 'friends', integrations: 'server', jobs: 'clock', maintenance: 'settings', policies: 'shield',
+    integrations: 'server', jobs: 'clock', maintenance: 'settings', policies: 'shield',
     language: 'discover', notifications: 'bell', sync: 'refresh', 'playback-invitations': 'share', developer: 'sliders',
   };
   const titleId = $props.id();
@@ -132,18 +131,9 @@
   <AuthSurface>
     {@render sectionRow('admin')}
     {#if showAnalytics}{@render sectionRow('library-insights')}{/if}
-    {@render sectionRow('accounts')}
     {@render sectionRow('policies')}
     {@render sectionRow('integrations')}
     {@render sectionRow('maintenance')}
-  </AuthSurface>
-{/snippet}
-
-{#snippet accounts()}
-  <AuthSurface>
-    {@render sectionRow('users')}
-    {@render row('Invitations', 'ticket', '/settings/users?view=invites')}
-    {@render row('Access presets', 'sliders', '/settings/users?view=defaults')}
   </AuthSurface>
 {/snippet}
 
@@ -183,9 +173,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (Keep the scroll region keyboard accessible.) -->
       <div class="settings-scroll" role="region" aria-labelledby={titleId} tabindex="0" data-select-viewport>
         <div class="settings-content settings-row-column">
-          {#if location.section === 'accounts'}
-            {@render accounts()}
-          {:else if location.section === 'maintenance'}
+          {#if location.section === 'maintenance'}
             {@render maintenance()}
           {:else if location.section}
             {@render children()}
@@ -207,7 +195,6 @@
     </SettingsPanels>
   </div>
   {#if footer}<footer class="settings-footer settings-row-column">{@render footer()}</footer>{/if}
-  {#if location.section}{@render dialogs?.()}{/if}
 </div>
 
 <style>

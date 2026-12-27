@@ -26,7 +26,7 @@ function mapRun(row: Record<string,any>): BenchmarkRun {
     comparisonKey:row.comparison_key, errors:row.errors };
 }
 async function currentAdmin(database: SQL, actor: SessionUser | null) {
-  const user=requireAdmin(actor);
+  const user=requireAdmin(actor, 'server');
   const [row]=await database`select id from users where id=${user.id} and role='admin' and not disabled`;
   if (!row) throw new AppError(403,'Administrator access is required.');
   return user;
@@ -82,7 +82,7 @@ export async function listBenchmarks(actor: SessionUser | null, page=1) {
   return {runs,total:count.total,page:actual,pages,activeId:active?.id??null};
 }
 export async function startBenchmark(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   return getSql().begin(async database=>{
     await database`select pg_advisory_xact_lock(hashtextextended('benchmark-admission',0))`;
     const user=await currentAdmin(database,actor);

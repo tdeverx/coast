@@ -13,6 +13,7 @@
   import { pointed } from '../materials/pointed';
   import { useAnswer } from '../materials/answer.svelte';
   import Shade from '../materials/Shade.svelte';
+  import { motions } from '../tokens/motion';
   import { screen } from '../tokens/screen';
   import type { Person } from './Faces.svelte';
   import Icon from './Icon.svelte';
@@ -33,7 +34,7 @@
     children?: Snippet;
   } = $props();
   const { follow, focus } = useMotion();
-  /** Next to one with a share of its own, the one pointed at has two. Picked, nobody else has any. */
+  // by hand: next to one with a share of its own, the one pointed at has two. Picked, nobody else has any, so any number does
   const LOOKED = 2, ALL = 4;
   let looked = $state<string>();
   const answers = $derived(new Map(people.map(({ id }) => [id, useAnswer(() => !picked, () => false)])));
@@ -41,8 +42,7 @@
   const looks = (id: string): Attachment<HTMLElement> => (node) => pointed(node, (is) => { if (is) looked = id; else if (looked === id) looked = undefined; });
   const under = (id: string) => (as === 'pages' ? front === id : picked === id);
 
-  // Pages stand below each other. The picture goes slower than the words on it, and a sliver of the next one shows that there is one.
-  const SLOW = 0.32;
+  // Pages stand below each other. The picture steps back like the page under another one, and a sliver of the next one shows that there is one.
   let box = $state<HTMLElement>(), high = $state(1), sliver = $state(0);
   const place = (id?: string) => Math.max(0, people.findIndex((person) => person.id === id));
   const turning = useTurning({
@@ -56,9 +56,9 @@
     [...box.children].forEach((node, i) => {
       const at = turning.away(i);
       (node as HTMLElement).style.translate = `0 ${(at * step).toFixed(2)}px`;
-      (node.firstElementChild as HTMLElement).style.translate = `0 ${(-at * SLOW * high).toFixed(2)}px`;
+      (node.firstElementChild as HTMLElement).style.translate = `0 ${(-at * motions.push.under * high).toFixed(2)}px`;
       // Further off than the next one nobody sees it.
-      (node as HTMLElement).style.visibility = Math.abs(at) < 1.5 ? 'visible' : 'hidden';
+      (node as HTMLElement).style.visibility = Math.abs(at) < 2 ? 'visible' : 'hidden';
     });
   }
   const measure = (node: HTMLElement) => resized(() => { high = node.clientHeight || 1; sliver = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; }, node);
@@ -84,7 +84,7 @@
 <div class="panes" class:stacked={as === 'slices' && screen.phone} data-as={as} role="group" aria-label={label} bind:this={box} {@attach measure} onwheel={as === 'pages' ? turning.wheel : undefined} onpointerdown={turning.down} onpointermove={turning.move} onpointerup={turning.up} onpointercancel={turning.up} onkeydown={key}>
   {#each people as { id, name, face, art, lock }, i (id)}
     {@const answer = answers.get(id)!}
-    <div class="pane" inert={!!picked && picked !== id} data-id={id} {@attach follow('--share', () => share(id), 'push', '')} {@attach follow('--full', () => Number(picked === id), 'push', '')} {@attach follow('--gone', () => Number(!!picked && picked !== id), 'push', '')} {@attach follow('--lifted', () => Number(!picked && looked === id), 'push', '')} {@attach follow('--place', () => i / people.length, 'push', '')} {@attach looks(id)}>
+    <div class="pane" data-corner={as === 'deck' ? '' : undefined} inert={!!picked && picked !== id} data-id={id} {@attach follow('--share', () => share(id), 'push', '')} {@attach follow('--full', () => Number(picked === id), 'push', '')} {@attach follow('--gone', () => Number(!!picked && picked !== id), 'push', '')} {@attach follow('--lifted', () => Number(!picked && looked === id), 'push', '')} {@attach follow('--place', () => i / people.length, 'push', '')} {@attach looks(id)}>
       <div class="art"><img src={art} alt="" draggable="false" /></div>
       <Shade edge="bottom" />{#if as === 'deck'}<div class="head"><Shade edge="top" /></div>{/if}
       <button type="button" data-tint data-answer={answer.steps || undefined} {@attach answer.watch} aria-label={lock ? `${name}, asks for a PIN` : name} disabled={picked === id} tabindex={as === 'pages' && front !== id ? -1 : 0} onfocus={() => (looked = id)} onblur={() => { if (looked === id) looked = undefined; }} onclick={() => press(id)}></button>
@@ -110,16 +110,16 @@
   button:focus-visible { outline-offset: calc(-1 * var(--size-line)); }
   .who { position: absolute; inset: auto 0 var(--space-section); display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-gap); pointer-events: none; }
   .title { display: contents; }
-  .face { display: block; width: calc(2 * var(--size-control)); height: calc(2 * var(--size-control)); }
+  .face { display: block; width: var(--width-least); height: var(--width-least); }
   .name { display: flex; align-items: center; gap: var(--space-nest); }
   .stacked .who { inset: 0; align-content: center; gap: var(--space-nest); }
-  .stacked .face { width: calc(1.5 * var(--size-control)); height: calc(1.5 * var(--size-control)); }
+  .stacked .face { width: var(--height-row); height: var(--height-row); }
   .stacked .under { min-height: 0; }
   /* Cards that stand on each other, each with its head in sight. The one that is pulled out grows until it is the screen, and the others drop out of it. */
   [data-as='deck'] > .pane {
     --full: 0; --gone: 0; --lifted: 0; --place: 0;
     --flat: calc(1 - clamp(0, var(--full), 1));
-    --most: min(100% - 2 * var(--space-edge), 2 * var(--size-panel));
+    --most: min(100% - 2 * var(--space-edge), var(--width-wide));
     --starts: calc(var(--reach-blur) + var(--space-gap));
     position: absolute;
     top: calc(var(--flat) * (var(--starts) + var(--place) * (100% - var(--starts)) - var(--lifted) * var(--space-gap)));
@@ -134,17 +134,19 @@
   [data-as='deck'] .art { place-items: start center; }
   [data-as='deck'] .who {
     --down: calc(1 - var(--flat));
-    inset: calc(var(--space-gap) + var(--down) * (100% - var(--space-gap) - var(--space-section) - 5 * var(--size-control))) auto auto calc(var(--space-gap) + var(--down) * (100% / 2 - var(--space-gap)));
+    /* Down there it is its face, the gap and what is under it. */
+    --stands: calc(var(--width-least) + var(--space-gap) + var(--height-row));
+    inset: calc(var(--space-gap) + var(--down) * (100% - var(--space-gap) - var(--space-section) - var(--stands))) auto auto calc(var(--space-gap) + var(--down) * (100% / 2 - var(--space-gap)));
     translate: calc(var(--down) * -100% / 2);
     width: max-content;
   }
   /* The head of a card, as high as shows of it, so its name reads on any picture. */
-  .head { position: absolute; inset: 0 0 auto; height: calc(3 * var(--size-control)); pointer-events: none; }
+  .head { position: absolute; inset: 0 0 auto; height: var(--size-dial); pointer-events: none; }
   [data-as='deck'] .title { display: flex; align-items: center; gap: var(--space-gap); }
   [data-as='deck'] .face { width: calc((1 + var(--down)) * var(--size-control)); height: calc((1 + var(--down)) * var(--size-control)); }
   [data-as='pages'] { touch-action: none; }
   [data-as='pages'] > .pane { position: absolute; inset: 0; }
-  /* Clear of the sliver of the next one. */
+  /* by hand: the sliver of the next one, and as much clear of it */
   [data-as='pages'] .who { bottom: calc(2 * var(--space-section)); }
   .under { min-height: var(--size-control); opacity: 0; visibility: hidden; }
 </style>

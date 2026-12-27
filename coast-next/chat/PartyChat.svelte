@@ -21,7 +21,7 @@
     keys?: boolean;
     /** Someone writes. Hand it to `Whole` as `quiet`. */
     open?: boolean;
-    /** With both, its pill holds the controls of what has the whole screen. Hand the same `hands` to `Whole`. */
+    /** With both, its pill holds the controls of what has the whole screen. Hand the same `hands` to `Whole`, which needs them. */
     playback?: Playback; hands?: Hands;
     volume?: number;
   } = $props();
@@ -39,4 +39,4 @@
 {#snippet sets()}{#if playback}<Sets {playback} />{/if}{/snippet}
 {#snippet list()}{#if playback}<Among {playback} />{/if}{/snippet}
 
-<Chat lines={talk.lines} {player} alone={!party} {you} felt={talk.felt} bind:open at={hub.settings.now['chat-side'] as 'right' | 'left' | 'middle'} aside={hub.open || !!hub.place} {above} {keys} shown={(!!party || !!player) && shown} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />
+<Chat lines={talk.lines} {player} alone={!party} {you} felt={talk.felt} bind:open at={hub.settings.now['pill-side'] as 'right' | 'left' | 'middle'} aside={hub.open || !!hub.place} {above} {keys} shown={(!!party || !!player) && shown} onsend={talk.send} onreact={talk.react} ongone={talk.gone} />

@@ -7,7 +7,7 @@
   let { automations, queue }: { automations: Automations; queue: Queue } = $props();
   const person = (id: string) => people.find((one) => one.id === id)!;
   const waiting = $derived<NoteContent[]>(queue.held.map((one) => ({ id: one.id, title: one.title.name, line: `${person(one.who).name}, ${one.why}`, art: one.title.wide, faces: [{ name: person(one.who).name, art: person(one.who).face }], actions: [
-    { text: `Send ${one.title.name} now`, icon: 'check', main: true, run: () => queue.drop(one.id) }, { text: `Decline ${one.title.name}`, icon: 'close', run: () => queue.drop(one.id) }] })));
+    { text: `Send ${one.title.name} now`, icon: 'check', tone: 'success', run: () => queue.drop(one.id) }, { text: `Decline ${one.title.name}`, icon: 'close', tone: 'danger', run: () => queue.drop(one.id) }] })));
 </script>
 
 {#snippet none()}<Empty sky="clear" title="Nothing waits yet" line="Held requests and how everyone stands show up here once Coast can run automations." />{/snippet}

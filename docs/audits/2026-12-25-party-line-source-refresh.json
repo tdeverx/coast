@@ -1,0 +1,58 @@
+{
+  "epoch": "party-line-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "Watch parties gain an open line: GET synced/{id}/events stays open as server-sent events and carries the timeline the moment a command commits, the item when it changes, and the party's messages and reactions. Messages are stored for good in synced_messages (migration 0122) with the second in the film, unless the sender opted out; only an administrator deletes one, and a host hides one. Play, pause and seek may name the item they were meant for, and then still count after somebody else's command. No line holds a database connection, a message never raises the room's revision, and every line is told to restart before the app stops.",
+    "Timed on the offline copy's machine against a stand-in media server with made-up members, before 633e6a70 and after c7c89dc8, the middle of 8 alternating runs, scripted members on the same machine. Party of 2, before / after: host heartbeat 3.8 / 5.8 ms, guest heartbeat 4.2 / 6.8 ms, play 6.2 / 6.7 ms, pause 6.1 / 6.6 ms, seek 6.1 / 6.7 ms. Party of 16: host heartbeat 4.2 / 4.2 ms, guest 4.5 / 4.6 ms, play 6.8 / 6.7 ms, pause 6.8 / 6.7 ms, seek 6.7 / 6.7 ms. The slower after numbers for 2 members came from the first runs, when after always ran second; with the order swapped and in a second-by-second check both builds were level. SQL statements are the same before and after at both sizes, also with lines open: host heartbeat 16, guest heartbeat 17, play, pause and seek 23 (signing in counted, BEGIN and COMMIT not).",
+    "Delivery on the after build: from a pause being sent until the last member's line has it, 4.1 ms with 2 members (slowest 11.5) and 4.0 ms with 16 (slowest 12.6), before the command's own answer at about 7.5 ms; a message 14 ms with 2 (spaced out for the rate limit, slowest 29.5) and 4.3 ms with 16 (slowest 9). A pause and a seek at the same moment, 20 tries: without the expected item the second gets 409 as before; with it both get 200 and the party is paused at the new place, in either order.",
+    "A normal film outside a party, before / after: prepare 6.6 / 6.8 ms with 38 statements in both, a progress report 3.3 / 3.4 ms with 13 in both. 160 lines in 10 rooms for two minutes with one film playing: memory 117 to 126 MB before opening, 143 MB just after, then 123 to 146 MB; 12 idle database connections before and during, none held in a transaction by a line; all 640 pings arrived 25.0 s apart and no line dropped. Stopping the app takes 5 to 10 ms with 32 or 160 lines open and 9 to 21 ms with none; every line got its restart first. The whole database test suite passes on the after build (156 files).",
+    "Not server code, so not timed on the server: the browser's party client (src/lib/playback/synced/client.svelte.ts and line.ts), which both interfaces share. It opens the line for the party it is in, takes a pushed timeline at once and a chosen place however small the jump, sends the expected item, sends play, pause and seek one at a time with only the newest waiting, and asks the heartbeat for messages while the line is down. Its tests run it against a made-up line. How fast a second browser follows is measured with the new interface's party step and recorded there."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "e1d19d5d3b8b0362a8749a63e80fde39702c681b407af8ca8d9af1bebadb3f62",
+      "current": "6f5df28abb704340a929c300b631a47a08c2d2d0a2f7857140cfa6d7688d48e4"
+    },
+    "scripts/source-style.ts": {
+      "previous": "a2301db0ce3eca7371cd3167896b63811c15642d096e48e783e0e61f4ceee2e5",
+      "current": "e4986c6160c311cacf559dafecfec8bd190f59d23873e1f6c8ba204be19cf49d"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "ff63fff814bf64591de66a10dc8e45df9608eb384584196571b441624bcf0a4e",
+      "current": "d50555149308f8d8b2593ae1a2e5597fc031a7d2f25d5a21ca4c902360961f38"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "9a06b04b067b981ac5205c07e5642e89a7529eec1bc88e1d1a33e15da937e736",
+      "current": "2010e1e3fb98e8678eabed85a9ec3b29b7096d0bf048b9fb115d6b889b4757ea"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "a7489e027cb0888f8531bd42b67409e422ab5473c3c950fa8ce69a27a9fe60fe",
+      "current": "9b23c04860799e5625f19123d053e0dd471080a2d07c8aebe19991176fb7a7dd"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "aff71f6ccffee3ba2d28cbee4d9609960f4aee682f746da80c478ded0f2e7a83",
+      "current": "97793d4417e39e766baee01303af2f1cf6fc341686c790bec388a5bf0af523fc"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "11fe1fbc4558787b99d97a66596fb80c6d9d465869631ca3f32b9a6d720abafa",
+      "current": "9dc3771dd9d16d1c3ce6ff1abca3e594c3d30d0b217a233b4e666e6110a8f836"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "aba694d90a7d5c7a821d5eadcbd81626b799ae3bca6a9efef259f4a4580104d5",
+      "current": "9f8397a685067d0fb9958483cc3a2f1f5771969fbd1596103a8ce3a64cb6028e"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "d3e751d29b576651bd2e1a64bc3627711af1b4a2d54e3745b50b370c26bf4579",
+      "current": "eb179bc58814103047ab75379cb034a70a01b8020262c3b04b6172b495ec396c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "b49413867331ee32c349c94e7e17f44ee70e1dea5f2a70e5512061ec037b0b32",
+      "current": "9428ef2d39ff57ff4f4d629dc2f27c8fef26a97ca0bae6ac241b4ec15b8ce59f"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "f57b85924ee576c3418efc26c30d3ca0f2d7c4caf46f3699ecb4bd84ec5ca981",
+      "current": "3b3b602a2394f29cc4cabb060747465ab97cd7477f828b32822d170113e0fa86"
+    }
+  }
+}

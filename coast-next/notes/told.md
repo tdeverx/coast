@@ -70,7 +70,7 @@ Gone through on `main` at 588a97e: every notification the server sends, every to
 
 ## Goals
 
-All new: Whole shore (**Caption**), Mira just passed you, Your week is ready.
+All new: Whole shore is close (**Caption**, and it goes by itself), Mira just passed you, Your week is ready. Whole shore, an award that is won, is no note: it gets the whole screen for a moment, not built yet, and stands in Activity.
 
 ## Coast
 

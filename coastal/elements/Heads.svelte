@@ -26,6 +26,7 @@
     --near: calc(var(--over) - var(--space-nest) / 2);
     --far: calc(var(--high) - var(--space-nest) / 2);
     margin-inline-start: calc(-1 * var(--over));
+    /* by hand: a soft edge as thin as a hair, so the cut does not look torn */
     mask:
       radial-gradient(circle at var(--from) var(--middle), transparent var(--clear), var(--canvas) calc(var(--clear) + var(--size-line) / 4)),
       radial-gradient(circle at var(--near) var(--far), transparent var(--dot), var(--canvas) calc(var(--dot) + var(--size-line) / 4));
@@ -35,11 +36,12 @@
   .upright > .one + .one, .upright.behind > .one {
     margin-inline-start: 0;
     margin-block-start: calc(-1 * var(--over));
+    /* by hand: a soft edge as thin as a hair, so the cut does not look torn */
     mask-image:
       radial-gradient(circle at var(--middle) var(--from), transparent var(--clear), var(--canvas) calc(var(--clear) + var(--size-line) / 4)),
       radial-gradient(circle at var(--far) var(--near), transparent var(--dot), var(--canvas) calc(var(--dot) + var(--size-line) / 4));
   }
-  /* A line of small text has no dots. */
+  /* A line of small text has no dots. by hand: a soft edge as thin as a hair, so the cut does not look torn */
   .small > .one + .one { mask-image: radial-gradient(circle at var(--from) var(--middle), transparent var(--clear), var(--canvas) calc(var(--clear) + var(--size-line) / 4)); }
   /* And over the room there is between that one and them. */
   .behind > .one:first-child { margin-inline-start: calc(-1 * (var(--over) + var(--space-nest))); }

@@ -50,7 +50,7 @@ export async function selectTaskTargets(db: SQL, kind: string, instanceId: strin
 }
 
 export async function cancelAction(actor: SessionUser | null, id: string, tx?: SQL) {
-  const user = requireAdmin(actor);
+  const user = requireAdmin(actor, 'server');
   await transact(tx, async (sql) => {
     const [row] =
       await sql`UPDATE outbox_actions SET state = 'cancelled', updated_at = NOW() WHERE id = ${id} AND (user_id = ${user.id} OR ${user.role === 'admin'}) AND state IN ('pending', 'failed') RETURNING user_id,kind,payload`;
@@ -67,7 +67,7 @@ export async function cancelAction(actor: SessionUser | null, id: string, tx?: S
 }
 /** Raise an existing healthy job's urgency; never reset retry or service gates. */
 export async function promoteAction(actor: SessionUser | null, id: string, tx?: SQL) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   const result = await transact(tx, async sql=>{
     const [action]=await sql`select id,state,payload from outbox_actions where id=${id} for update`;
     if(!action || !['pending','running'].includes(action.state))throw new AppError(409,'This job is no longer waiting or running. Use Retry for a failed job.');
@@ -79,7 +79,7 @@ export async function promoteAction(actor: SessionUser | null, id: string, tx?: 
   return result;
 }
 export async function retryAction(actor: SessionUser | null, id: string, tx?: SQL) {
-  const user = requireAdmin(actor);
+  const user = requireAdmin(actor, 'server');
   await transact(tx, async sql=>{
     await sql`SELECT pg_advisory_xact_lock(hashtextextended('provider-maintenance',0))`;
     const [action]=await sql`select a.*,coalesce(c.instance_id::text,a.payload->>'instanceId') as instance, i.provider,case when c.settings ? 'traktSync' then jsonb_build_object('traktSync',c.settings->'traktSync')

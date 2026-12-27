@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { play: true }, same: ['wait', 'play', 'sound'], more: [{ title: 'part', all: { 'With its black bars': { whole: true } } }] };
+  export const about: About = { base: { play: true }, more: [{ title: 'part', all: { 'With its black bars': { whole: true } } }] };
 </script>
 <script lang="ts">
   import { Trailer } from '../../index';

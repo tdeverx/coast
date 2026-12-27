@@ -81,6 +81,9 @@ export function traktAllows(settings: TraktSettings, direction: TraktDirection, 
   return scope[feature] === true;
 }
 
+/** From here on Trakt takes an item as watched and refuses a pause (HTTP 422). */
+export const traktWatchedPercent = 80;
+
 /** Only classify jobs on a verified Trakt connection. Public catalogue jobs have no account. */
 export const traktJobKinds: Record<TraktDirection, readonly string[]> = {
   import: ['trakt.import', 'trakt.lists-import', 'trakt.live', 'trakt.recommendations', 'catalogue.user-scan'],

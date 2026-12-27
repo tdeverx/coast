@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { kit, pieces, type Option } from '../check/pieces';
+import { hands } from '../tokens/hands';
 import { layers } from '../tokens/layers';
 import { motions } from '../tokens/motion';
 import { blocks, plain, type Block } from './markdown';
@@ -42,7 +43,7 @@ export function tokens(css: string): { title: string; values: Value[] }[] {
   return [...chosen, { title: 'Worked out', values: roots.slice(1).flatMap(read) }].filter(({ values }) => values.length);
 }
 
-const folders = ['Guide', 'Elements', 'Layout', 'Materials', 'Tokens', 'Tools'];
+const folders = ['Guide', 'Elements', 'Layout', 'Materials', 'Effects', 'Tokens', 'Studio', 'Tools'];
 export function entries(): Entry[] {
   const file = (path: string) => readFileSync(join(kit, path), 'utf8');
   const all = pieces().sort((a, b) => a.name.localeCompare(b.name)), made = new Map(all.map(({ name, file: path }) => [name, brings(file(path)).filter((other) => other !== name && all.some((piece) => piece.name === other)).sort()]));
@@ -58,6 +59,7 @@ export function entries(): Entry[] {
   found.find(({ id }) => id === 'tokens-motion')?.values?.push(...Object.entries(motions).map(([name, { response, bounce }]) => ({ name, value: `${response}s, bounce ${bounce}` })));
   found.splice(found.findIndex(({ folder }) => folder !== 'Tokens'), 0, { id: 'tokens-layers', name: 'Layers', folder: 'Tokens', about: 'What sits on top of what, from the back of the screen to the front.', docs: [],
     values: layers.map((layer) => ({ name: layer.name, value: 'covers' in layer ? 'Nothing under it can be used' : 'flows' in layer ? 'Scrolls with the page' : '' })) });
+  found.splice(found.findIndex(({ folder }) => folder !== 'Tokens'), 0, { id: 'tokens-hands', name: 'Waits and distances', folder: 'Tokens', about: 'How long something waits, how long it is there, and how far a hand goes before it counts. Only for scripts.', docs: [], values: hands.map(({ name, value }) => ({ name: name.slice(4), value })) });
   // A part of the README goes with what it is about, or else stands on its own.
   const [start, ...parts] = file('README.md').split(/^## /m);
   for (const part of [`The kit\n${start!.replace(/^# .*\n/, '')}`, ...parts]) {

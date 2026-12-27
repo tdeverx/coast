@@ -256,6 +256,8 @@ export interface Material {
   readonly hairlineCap: number;
   /** Optional color laid over the body, alpha is its strength. */
   readonly tint: Rgba | null;
+  /** Coast: the tint is laid on as it is, like a colour on the page. */
+  readonly tintFlat?: boolean;
   /**
    * A black layer between the backdrop and the glass, 0..1: how much of what is behind is
    * dimmed before the glass draws it. Clear glass over bright content needs it;
@@ -344,6 +346,8 @@ export interface SurfaceFrame {
   readonly meterBackdrop?: boolean;
   /** Coast: a film behind it is a still picture to it, taken when something else about it changed. */
   readonly still?: boolean;
+  /** Coast: the page draws it. It is only drawn into what the glass above it sees. */
+  readonly unshown?: boolean;
   /** Coast: it moves together with what is behind it, so it keeps what it shows until that has come to rest. */
   readonly rides?: boolean;
 }

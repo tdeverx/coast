@@ -6,7 +6,7 @@
   import type { Snippet } from 'svelte';
   import Stack from '../layout/Stack.svelte';
   import Shade from '../materials/Shade.svelte';
-  import Sky from '../materials/Sky.svelte';
+  import Sky from '../effects/Sky.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   let { title, line, sky, icon, caption = false, children }: {
@@ -34,7 +34,7 @@
 {/if}
 
 <style>
-  .empty { --side: var(--size-card); --corner: var(--outer-corner, var(--radius)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--size-card); pointer-events: auto; }
+  .empty { --side: var(--outer-card, var(--size-card)); --corner: var(--outer-corner, var(--radius)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); min-height: var(--outer-card, var(--size-card)); pointer-events: auto; }
   .under { position: absolute; inset: 0; overflow: hidden; }
   .on { position: relative; display: grid; align-content: end; gap: var(--space-gap); margin: var(--space-gap); }
   /* The room of a name and the line under it. */

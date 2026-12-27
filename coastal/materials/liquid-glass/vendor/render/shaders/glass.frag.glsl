@@ -97,7 +97,7 @@ uniform int uInks;
 uniform vec4 uInk[8];
 uniform vec4 uLabelMap;
 
-const int MAX_SHAPES = 8;
+const int MAX_SHAPES = 12;
 uniform int uBodyEnd;
 #if defined(GLASS_MULTI) || defined(GLASS_EXTENDED)
 // Dominant body index and the inset past every merge and corner (GlassPass.setBodyBounds).
@@ -147,6 +147,8 @@ uniform vec2 uSharp;
 // The light: its axis on screen (y down) and the strength of specular glass's highlight (0: none)
 uniform vec2 uLight;
 uniform vec4 uTint;
+// Coast: 1 lays the tint on as a page does, with none of the light behind it.
+uniform float uTintFlat;
 // x, y, sigma, spread
 uniform vec4 uShadow;
 // 1: the shadow has a canvas of its own under this one (see `SurfaceFrame.cast`). The glass is drawn
@@ -387,7 +389,7 @@ vec3 face(vec3 seen) {
 // Colored glass keeps some of the light and dark of what is behind it.
 vec3 tinted(vec3 seen, vec4 tint) {
   float l = dot(seen, LUMA);
-  return mix(seen, clamp(tint.rgb * (0.75 + 0.5 * l), 0.0, 1.0), tint.a);
+  return mix(seen, clamp(tint.rgb * mix(0.75 + 0.5 * l, 1.0, uTintFlat), 0.0, 1.0), tint.a);
 }
 #endif
 
@@ -959,7 +961,11 @@ vec4 groundAt(vec2 p, bool includeLabels, float spread, float tabLift) {
     // Premultiplied RGB and alpha fade together, leaving the real DOM visible
     // at the zero-blur edge. The fade follows the selected direction.
     float across = progressivePosition(p - uBox[0].xy, uBox[0].zw, 0.0);
-    result *= smoothstep(0.012, 0.10, across) * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
+    float there = smoothstep(0.012, 0.10, across);
+    // Coast: a sliver is so narrow that a tenth of it is a line. It comes up over half of itself, about as many px as the whole takes.
+    if (uProgressiveSliver.x > 0.0)
+      there = mix(smoothstep(0.0, 0.5, progressivePosition(p - uBox[0].xy, uBox[0].zw, uProgressiveSliver.x)), there, uProgressiveSliver.z);
+    result *= there * progressiveFalloffAt(p - uBox[0].xy, uBox[0].zw);
   }
 #endif
   return result;
@@ -1351,4 +1357,16 @@ void main() {
     color.a = max(0.0, 1.0 - (1.0 - color.a) / max(1.0 - castAt(p), 1e-3));
 #endif
   outColor = color * uOpacity;
+#ifdef GLASS_PROGRESSIVE
+  // Coast: where a progressive blur is almost clear, eight bits round its opacity and its colour apart, and the page
+  // under it comes out a step darker from one pixel to the next: a line where the blur begins. So both are rounded
+  // here, together and with a grain, as the last thing before they are written, whatever else made it clearer.
+  float much = outColor.a * 255.0;
+  if (uProgressiveParams.z > 0.0 && much > 0.0 && much < 255.0) {
+    float first = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 second = fract(first + vec3(0.2547, 0.5069, 0.7513));
+    float kept = floor(much + first) / 255.0;
+    outColor = vec4(floor(outColor.rgb / outColor.a * kept * 255.0 + second) / 255.0, kept);
+  }
+#endif
 }

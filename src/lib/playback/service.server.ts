@@ -46,6 +46,7 @@ import {
   enqueueTraktChangeInTransaction,
   enqueuePlaybackActionsInTransaction,
 } from '#lib/sync/changes.server.js';
+import { partySegment, wholePiece } from './synced/transcodes.server';
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
 import { subtitlePath, subtitleTrack, textSubtitle } from './subtitles';
@@ -1021,7 +1022,7 @@ export async function streamPlayback(
   requireEnabledCategory(policy,session.mediaType==='audio'?'music':'screen');
   context.enterWith(session.correlationId);
   void logDiagnostic('trace', 'playback.timing', { sessionId: session.id });
-  const { connection, instance } = await getJellyfin(userId, session.connectionId);
+  const { adapter, connection, instance } = await getJellyfin(userId, session.connectionId);
   if(connection.accountGeneration!==session.accountGeneration)return new Response('Playback source account changed.',{status:410});
   const [item] = await getDb()
     .select({externalId:providerItems.externalId})
@@ -1061,8 +1062,19 @@ export async function streamPlayback(
   if (range && /^bytes=\d*-\d*$/.test(range)) headers.set('Range', range);
   const requestedPlaylist = /\.m3u8(?:\?|$)/i.test(path);
   request.signal.throwIfAborted();
-  const response = await secureProviderFetch(
-    { ...(await instanceFetchConfig(instance)), timeoutMs: 20000 },
+  const fetchConfig = { ...(await instanceFetchConfig(instance)), timeoutMs: 20000 };
+  const shared = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
+    ? await partySegment({
+        userId, mediaId: session.mediaId, instanceId: instance.id, path, signal: request.signal,
+        read: async (path, signal) => wholePiece(await secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 })),
+        stop: (deviceId, playSessionId) => adapter.stopEncoding(deviceId, playSessionId),
+        stopOwn: () => adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId!),
+        ping: playSessionId => adapter.keepEncoding(playSessionId),
+      })
+    : null;
+  request.signal.throwIfAborted();
+  const response = shared ?? await secureProviderFetch(
+    fetchConfig,
     path,
     { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers, signal: request.signal },
     { stream: true, maxBytes: requestedPlaylist ? 2 * 1024 * 1024 : 128 * 1024 ** 3 }

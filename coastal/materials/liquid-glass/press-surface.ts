@@ -1,6 +1,7 @@
 // Adapted from upstream useActionPress (MIT; see vendor/LICENSE).
 import { createPressMachine, type GlassScene, type Rect } from './vendor';
 import { pointed } from '../pointed';
+import { resized } from '../resized';
 import { forecast, lookAhead } from './vendor/scene/ios/forecast';
 
 function transformFor({ x, y, width, height }: Rect, w: number, h: number) {
@@ -13,6 +14,17 @@ const SNAPS = 0.9;
 
 export type Way = { x: number; y: number };
 type Size = { width: number; height: number };
+/** Glass that other glass is just splitting off or flowing into, by who does. */
+const met = new WeakMap<Element, Set<object>>();
+/** From here on `who` splits off `glass` or flows into it. Gives back a way to say that it is done. */
+export function meets(who: object, glass: Element | null | undefined) {
+  if (!glass) return () => {};
+  const all = met.get(glass) ?? new Set();
+  met.set(glass, all.add(who));
+  return () => { all.delete(who); };
+}
+/** On glass that other glass never moves. See `anchored` on `Surface`. */
+const ANCHORED = 'data-lg-anchored';
 type Touch = { pull(by: object, way: Way | undefined, size: Size): void; push(way: Way, hit: boolean, size: Size): void };
 const touches = new WeakMap<Element, Touch>();
 
@@ -29,20 +41,33 @@ type End = 'leaves' | 'stops' | 'hits';
  * The one way glass bounces by what other glass does, worked out as under a finger (`vendor/motion/physics.ts`).
  * `parts` says who takes part and how far each travels for the whole way, in px. The first sets it off, and is what is left or hit: all of them
  * bounce on the spring of its size, so a small circle and a wide pill move as one. What that one stands in (`useWhole`) goes along and gives as
- * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still.
+ * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still, and so does glass
+ * that is `anchored`: what leaves it or runs into it still bounces off it, it is only never moved by that itself.
+ * `gives` is for glass that takes another size: while something splits off it or flows into it that is all it is knocked by, not twice for one press.
  */
-export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false } = {}) {
+export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false, gives = false } = {}) {
   let end: End | undefined, over = true, fast = 0, held = new Map<Touch, Size>();
   const by = {};
+  // Heard from the watcher while it goes on: reading it here, between what else moves, would have the page laid out once more for every picture.
+  const sizes = new Map<HTMLElement, { size: Size; stop: () => void }>();
+  const sizeOf = (glass: HTMLElement) => {
+    let known = sizes.get(glass);
+    if (!known) {
+      const read = () => ({ width: glass.offsetWidth, height: glass.offsetHeight }), its = { size: read(), stop: resized(() => { its.size = read(); }, glass) };
+      sizes.set(glass, (known = its));
+    }
+    return known.size;
+  };
+  const forget = () => { for (const { stop } of sizes.values()) stop(); sizes.clear(); };
   const letGo = () => { for (const [touch, size] of held) touch.pull(by, undefined, size); held = new Map(); };
   /** Everyone who takes part with the speed it gets, for `speed` whole ways per second. The last says whether it is what is left or hit. */
   function* each(speed: number): Generator<[Touch, Way, Size, boolean]> {
     const all = [...parts()], lead = all[0]?.[0];
-    if (!(lead instanceof HTMLElement)) return;
-    const size = { width: lead.offsetWidth, height: lead.offsetHeight }, times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
-    for (const [glass, way] of all) { const touch = glass && touches.get(glass); if (touch) yield [touch, times(way), size, glass === lead]; }
-    const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && touches.get(whole);
-    if (touch) yield [touch, times(all[0][1]), { width: whole!.offsetWidth, height: whole!.offsetHeight }, true];
+    if (!(lead instanceof HTMLElement) || (gives && met.get(lead)?.size)) return;
+    const size = sizeOf(lead), times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
+    for (const [glass, way] of all) { const touch = glass && !glass.hasAttribute(ANCHORED) ? touches.get(glass) : undefined; if (touch) yield [touch, times(way), size, glass === lead]; }
+    const whole = alone || lead.hasAttribute(ANCHORED) ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && !whole.hasAttribute(ANCHORED) ? touches.get(whole) : undefined;
+    if (touch) yield [touch, times(all[0][1]), sizeOf(whole!), true];
   }
   return {
     /** It sets off, or is turned round halfway: then whoever was held is let go, and only the speed it has from here on counts. */
@@ -62,9 +87,10 @@ export function rebound(parts: () => Iterable<readonly [Element | null | undefin
         touch.pull(by, lead ? way : { x: -way.x, y: -way.y }, size);
         held.set(touch, size);
       }
+      if (over) forget();
       return over;
     },
-    stop() { letGo(); over = true; },
+    stop() { letGo(); forget(); over = true; },
   };
 }
 
@@ -222,9 +248,11 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (!stop) run();
     else scene.requestFrame();
   };
-  const past = pointed(node, hover);
+  // What it opened stands over it and takes the pointer. It stays up until that is gone, as if it were still pointed at.
+  let over = false, stays = false;
+  const past = pointed(node, (is) => { over = is; hover(over || stays); });
 
-  return { down, settle() { release(); hover(false); }, destroy() {
+  return { down, stay(is: boolean) { if (stays === is) return; stays = is; hover(over || stays); }, settle() { release(); hover(false); }, destroy() {
     touches.delete(node);
     past();
     raised = false;

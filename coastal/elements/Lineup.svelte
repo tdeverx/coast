@@ -57,8 +57,8 @@
   .lineup { position: relative; display: flex; justify-content: safe center; gap: var(--space-edge); width: 100vw; margin: calc(-1 * var(--space-gap)) calc(-1 * var(--space-edge)); padding-block: var(--space-gap); overflow: auto hidden; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
   .lineup:not(.columns)::before, .lineup:not(.columns)::after { content: ''; flex: none; }
   .asking { overflow: visible; }
-  /* On a small screen three and a half, so it shows that there are more. */
-  .one { --to: 0px; flex: none; width: min(3 * var(--size-control), (100vw - 4 * var(--space-edge)) / 3.5); translate: var(--to); opacity: 0; visibility: hidden; }
+  /* by hand: on a small screen three and a half with the gaps between them, so it shows that there are more */
+  .one { --to: 0px; flex: none; width: min(var(--size-dial), (100vw - 4 * var(--space-edge)) / 3.5); translate: var(--to); opacity: 0; visibility: hidden; }
   .columns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-gap); overflow: visible; width: auto; margin: 0; padding-block: 0; }
   .columns > .one { width: auto; }
   button { display: grid; justify-items: center; gap: var(--space-nest); width: 100%; margin: 0; padding: 0; border: 0; --corner: var(--radius); border-radius: var(--corner); background: none; color: inherit; font: inherit; cursor: pointer; }

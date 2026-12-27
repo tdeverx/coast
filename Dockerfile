@@ -7,6 +7,7 @@ COPY --from=bun-runtime /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends g++ libarchive-dev ca-certificates && rm -rf /var/lib/apt/lists/*
 COPY package.json bun.lock ./
+COPY coastal/package.json ./coastal/package.json
 COPY patches/ ./patches/
 RUN bun install --frozen-lockfile
 COPY . .
@@ -15,6 +16,7 @@ RUN bun run build
 FROM bun-runtime AS production-dependencies
 WORKDIR /app
 COPY package.json bun.lock ./
+COPY coastal/package.json ./coastal/package.json
 COPY patches/ ./patches/
 RUN bun install --frozen-lockfile --production
 
@@ -22,11 +24,12 @@ RUN bun install --frozen-lockfile --production
 FROM build AS runtime-payload
 RUN mkdir -p /runtime-rootfs/app \
     && cp -a --parents build drizzle src/lib/server/db src/lib/server/build-identity.ts \
-        scripts/migrate.ts scripts/runtime-audit.ts scripts/container-postgres.ts \
+        src/lib/server/security/credentials.ts scripts/container-restore.ts scripts/migrate.ts scripts/runtime-audit.ts scripts/container-postgres.ts \
         scripts/container-child-exit.ts scripts/container-application.ts scripts/container-stderr.ts \
         scripts/container-shutdown-event.ts package.json LICENSE NOTICE.md THIRD_PARTY_NOTICES.md /runtime-rootfs/app/ \
     && install -Dm755 /usr/local/bin/bun /runtime-rootfs/usr/local/bin/bun \
     && install -Dm755 scripts/container-entrypoint.sh /runtime-rootfs/usr/local/bin/coast-entrypoint \
+    && install -Dm755 scripts/container-restore.sh /runtime-rootfs/usr/local/bin/coast-restore \
     && for helper in postgres-upgrade-19 postgres-upgrade storage wait shutdown; do \
         install -Dm755 "scripts/container-$helper.sh" "/runtime-rootfs/usr/local/lib/coast-container-$helper.sh"; \
     done

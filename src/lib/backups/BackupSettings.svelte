@@ -2,7 +2,6 @@
   import { onMount, untrack } from 'svelte';
   import Button from '#lib/ui/components/Button.svelte';
   import SettingsGroup from '#lib/settings/SettingsGroup.svelte';
-  import SettingsSwitch from '#lib/settings/SettingsSwitch.svelte';
   import SettingsField from '#lib/settings/SettingsField.svelte';
   import { message } from '#lib/ui/client.js';
   import { reportFailure, useClient } from '#lib/ui/client-context.js';
@@ -11,11 +10,12 @@
   const { api, preview, feedback } = useClient();
   let { initial }: { initial: BackupStatus } = $props();
   let current = $state(untrack(() => initial));
-  let policy = $state(untrack(() => ({ ...initial.policy })));
+  const kept = ({ keep, recipient }: BackupStatus['policy']) => ({ keep, recipient });
+  let policy = $state(untrack(() => kept(initial.policy)));
   let busy = $state(false);
   let error = $state('');
   let active = $derived(current.state === 'queued' || current.state === 'running');
-  let dirty = $derived(JSON.stringify(policy) !== JSON.stringify(current.policy));
+  let dirty = $derived(JSON.stringify(policy) !== JSON.stringify(kept(current.policy)));
   let request: AbortController | undefined;
 
   async function update(method: 'PATCH' | 'POST' | 'GET') {
@@ -25,13 +25,15 @@
     const controller = new AbortController();
     request = controller;
     try {
+      // Automations decides when a backup runs and the server saves the whole policy, so its latest timing goes back unchanged.
+      const latest = method === 'PATCH' ? await api<BackupStatus>('admin/backups', undefined, 'GET', { signal: controller.signal }) : current;
       const result = await api<BackupStatus>('admin/backups',
-        method === 'PATCH' ? { ...policy } : method === 'POST' ? {} : undefined,
+        method === 'PATCH' ? { ...latest.policy, ...policy } : method === 'POST' ? {} : undefined,
         method, { signal: controller.signal });
       if (controller.signal.aborted) return;
       current = result;
       if (method === 'PATCH') {
-        policy = { ...current.policy };
+        policy = kept(current.policy);
         feedback.notify('Backup settings saved.');
       }
     } catch (cause) {
@@ -72,7 +74,7 @@
     <SettingsGroup label="Backup status" icon="history">
       {@render status()}
     </SettingsGroup>
-    <SettingsGroup label="Backup schedule & recovery" icon="clock">
+    <SettingsGroup label="Retention & recovery" icon="settings">
       {@render configuration()}
     </SettingsGroup>
   </div>
@@ -94,12 +96,6 @@
 
 {#snippet configuration()}
   <form class="stack" onsubmit={(event) => { event.preventDefault(); void update('PATCH'); }}>
-    <SettingsSwitch label="Automatic backups" descriptionBelow bind:checked={policy.enabled} disabled={busy}
-      description="Capture an encrypted database dump, credential keys and uploaded avatars once a day." />
-    <SettingsField label="Daily backup time" hint="Coast catches up after startup if the scheduled time has passed.">
-      {#snippet children(help)}<input type="time" aria-describedby={help} bind:value={policy.time} required />{/snippet}
-    </SettingsField>
-    <SettingsField label="Time zone"><input bind:value={policy.timeZone} placeholder="Europe/London" maxlength="80" required /></SettingsField>
     <SettingsField label="Snapshots to keep"><input type="number" min="1" max="90" step="1" bind:value={policy.keep} required /></SettingsField>
     <SettingsField label="Public recovery certificate" stacked hint="Keep the matching private key outside Coast. Restore the archives offline with that key and the deployment recovery instructions.">
       {#snippet children(help)}<textarea aria-describedby={help} rows="5" maxlength="16384" bind:value={policy.recipient} placeholder="-----BEGIN CERTIFICATE-----"></textarea>{/snippet}

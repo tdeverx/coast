@@ -1,0 +1,77 @@
+import { expect, test } from 'bun:test';
+import { flat } from '../src/lib/automations/steps';
+import { all, blockOf, blocks, open, says, type Scope } from '../src/lib/automations/blocks';
+import { cannot, runs } from '../src/lib/automations/hooked';
+import { minutesOf, named, oftenOf, ready, starters, taskOf, tasks } from '../src/lib/automations/ready';
+import { againstAt, find, lacks, made, put, take, touches, troubles } from '../src/lib/automations/steps';
+
+const names = (steps: Parameters<typeof flat>[0]) => flat(steps).map((step) => (step as ReturnType<typeof made>).block);
+
+test('a block has a name of its own, and starts on something it can be set to', () => {
+  expect(new Set(blocks.map(({ id }) => id)).size).toBe(blocks.length);
+  for (const { options = [] } of blocks) for (const option of options) if (option.kind === 'choice') expect(option.options.map(({ value }) => value)).toContain(option.start);
+});
+test('only fits where it gets what it needs', () => {
+  const steps = [made('time', { id: 'start' })];
+  expect(againstAt(blockOf('approve'), steps, { after: 'start' })).toBe('Needs a request');
+  expect(againstAt(blockOf('plan'), steps, { after: 'start' })).toBeUndefined();
+});
+test('removing something needs a question before it', () => {
+  const steps = [made('quiet', { id: 'start' }), made('keep', { id: 'ask' })];
+  expect(againstAt(blockOf('remove'), steps, { after: 'start' })).toBe('Only after asking someone');
+  expect(againstAt(blockOf('remove'), steps, { after: 'ask', way: 'no-answer' })).toBeUndefined();
+});
+test('what splits takes along what came after it', () => {
+  const steps = [made('request', { id: 'start' }), made('wait'), made('approve')];
+  put(steps, { after: 'start' }, 'quota');
+  expect(names(steps)).toEqual(['request', 'quota', 'wait', 'approve']);
+  expect(steps).toHaveLength(2);
+  put(steps, { after: 'start' }, 'started');
+  expect(names(steps)).toEqual(['request', 'started', 'quota', 'wait', 'approve']);
+  take(steps, steps[1]!.id);
+  take(steps, steps[1]!.id);
+  expect(steps.map(({ block }) => block)).toEqual(['request', 'wait', 'approve']);
+});
+test('comes in first in a way', () => {
+  const steps = [made('request'), made('quota', { id: 'quota', ways: { yes: [made('approve')] } })];
+  put(steps, { after: 'quota', way: 'yes' }, 'note');
+  expect(names(steps).slice(2)).toEqual(['note', 'approve']);
+});
+test('says what no longer fits, and what is missing', () => {
+  const steps = [made('time'), made('approve', { id: 'send' })];
+  expect(troubles(steps).get('send')).toBe('Needs a request');
+  expect(lacks(steps)).toBeTruthy();
+  expect(lacks([])).toBeTruthy();
+  expect(lacks([made('request')])).toBeTruthy();
+  expect(lacks([made('request'), made('approve')])).toBeUndefined();
+  expect(find(steps, 'nothing')).toBeUndefined();
+});
+test('only offers what someone may touch, down to what a block can be set to', () => {
+  const may = new Set<Scope>(['lists', 'notes']);
+  expect(open(blocks, may).every(({ scope }) => !scope || may.has(scope))).toBe(true);
+  expect(open(blocks, all)).toHaveLength(blocks.length);
+  expect([...touches([made('watched'), made('note', { may })])]).toEqual(['notes']);
+  expect([...touches([made('watched'), made('note')])].sort()).toEqual(['notes', 'people']);
+  expect([...touches([made('time'), made('wait')])]).toEqual([]);
+});
+test('what comes with Coast works as it stands', () => {
+  const tasked = tasks.map(({ id }) => taskOf(id, { on: true, minutes: 15 }));
+  for (const one of [...ready(), ...tasked, ...starters.map(({ id, steps }) => ({ id, steps: named(steps()) }))]) {
+    expect(lacks(one.steps)).toBeUndefined();
+    expect(new Set(flat(one.steps).map(({ id }) => id)).size).toBe(flat(one.steps).length);
+  }
+  // The same names every time, so a wait finds its step again after a restart.
+  expect(flat(ready()[0]!.steps).map(({ id }) => id)).toEqual(['request', 'quota', 'approve', 'until-quota', 'approve.2']);
+  // A timing from before that is none of the choices stays what it was.
+  expect(tasked[0]!.steps[0]!.set.often).toBe('15-minutes');
+  expect(minutesOf('15-minutes')).toBe(15);
+  expect(minutesOf(oftenOf(10080))).toBe(10080);
+  expect(says(blockOf('every').options![0]!, '15-minutes')).toBe('15 minutes');
+});
+test('what Coast cannot run yet is said, and only what leads nowhere stops it', () => {
+  const fair = ready().find(({ id }) => id === 'fair')!, own = [made('watched'), made('note')];
+  expect(runs(fair.steps)).toBe(true);
+  expect(cannot(fair.steps)).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
+  expect(runs(own)).toBe(false);
+  expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
+});
