@@ -19,7 +19,7 @@ A place in a row, for the one `Card` in it: which number it is, and how the row 
 
 ## Use
 
-A `line`, and one that `spans` before them, are approved for a top ten. The rest is a concept. Stands round a [Card](Card.md) in a row, and says which one it is. The card keeps its look, its badges and its size, and steps back with the rest of its row.
+A `window`, a `line`, and one that `spans` before lines are approved. `step` for cards that get smaller, `tuck` and `votes` are concepts. Stands round a [Card](Card.md) in a row, and says which one it is. The card keeps its look, its badges and its size, and steps back with the rest of its row.
 
 ```svelte
 <Section title="Top 10 this week">{#each titles as title, i}<Rank place={i + 1} art={title.wide}><Card name={title.name} art={title.tall} caption="inside" /></Rank>{/each}</Section>

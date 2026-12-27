@@ -14,12 +14,12 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
-| `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. A concept. |
-| `steps` | `boolean` | `false` | Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. A concept. |
-| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. A concept. |
+| `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. |
+| `steps` | `boolean` | `false` | Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. |
+| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. |
 | `mark` | `string` |  | A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. |
-| `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. A concept. |
-| `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. |
+| `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. |
+| `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
@@ -66,7 +66,7 @@ One that opens under a pointer, like a [Deck](Deck.md), lies over its neighbours
 
 A row never has a progress line under it: a [Tracker](Tracker.md) is only for the page of a title.
 
-Four rows are approved as they stand here:
+These rows are approved as they stand here. What stands under a card is its name and why it is in this row, unless its picture and the title of the row say that:
 
 ```svelte
 <!-- A top ten: number one as large as the row, the rest as lines beside it. -->
@@ -78,14 +78,21 @@ Four rows are approved as they stand here:
 <Section title="Played a lot lately" foot steps>{#each albums as one}<Deck as="record" {...one} />{/each}</Section>
 <!-- Where you left off: it opens at the next episode, and its title is cut out of the artwork of the show. -->
 <Section title={show.name} at={next} steps>{#snippet says()}<Cutout text={show.name} art={show.wide} onclick={open} />{/snippet}…</Section>
+<!-- A top ten with large numbers, days that are coming up, and decades. The number stands before the first card of its own. -->
+<Section title="Top 10 this week" steps>{#each titles as one}<Rank place={one.place} art={one.wide}><Card caption name={one.name} art={one.tall} line="31 plays" /></Rank>{/each}</Section>
+<Section title="Coming up" steps>{#each days as one}<Rank place={one.day} label="Tomorrow" art={one.wide}><Card caption name={one.name} art={one.tall} line="Season 4 starts" /></Rank>{/each}</Section>
+<Section title="Through the years" steps>{#each decades as { name, art, titles }}{#each titles as one, i}{#if !i}<Rank place={name} {art}><Card caption name={one.name} art={one.tall} line={one.year} /></Rank>{:else}<Card caption … />{/if}{/each}{/each}</Section>
+<!-- A title named in the title of a row is cut out of its own artwork and opens it: more like one, what two have in common, or because you liked one. The last names the one behind the card pointed at. -->
+<Section title="More like Night Ferry" steps>{#snippet says()}<Text role="title">More like</Text><Cutout text={ferry.name} art={ferry.wide} onclick={open} />{/snippet}{#each like as one}<Card caption name={one.name} art={one.tall} line="At sea, one night" />{/each}</Section>
+<!-- A mood, cut out of the picture pointed at. -->
+<Section title="Pink skies" steps>{#snippet says()}<Cutout text="Pink skies" art={pointed.wide} href="#pink-skies" />{/snippet}…</Section>
+<!-- The one row of a page that counts most. -->
+<Section title="Don’t miss" size="large" steps>{#each few as one}<Card caption name={one.name} art={one.tall} line="Drama, 1 hr 54 min" />{/each}</Section>
+<Section title="You gave these 5 stars" shown={String(stars)} steps>{#snippet says()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={stars} />{/snippet}…</Section>
 ```
 
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.
 
-Outside those four these are concepts, not approved: `says` draws the title in another way, like with a cover or faces in it. `steps` puts two arrows at the end of it, for as long as someone is at the row. `size="large"` is as high as a panel, for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines. `mark` is a small number after the title, only for a page where things are tried out.
-
-```svelte
-<Section title="More like Night Ferry" steps>{#snippet says()}<Text role="title">More like</Text><Media size="control" … />{/snippet}…</Section>
-```
+`says` draws the title in another way, like with a name cut out of its artwork in it. `steps` puts two arrows at the end of it, for as long as someone is at the row. `size="large"` is as high as a panel, for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines, where 2 is still a concept. `mark` is a small number after the title, only for a page where things are tried out.

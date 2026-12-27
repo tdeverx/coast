@@ -17,7 +17,7 @@ A number or a few words as a window: the picture shows through the letters. A nu
 
 ## Use
 
-A concept, not approved. A few words in the title of a [Section](Section.md), or the number of a [Rank](Rank.md), with a picture showing through.
+A few words in the title of a [Section](Section.md), or the number of a [Rank](Rank.md), with a picture showing through.
 
 ```svelte
 <Cutout text="Pink skies" art={saltglass.wide} />

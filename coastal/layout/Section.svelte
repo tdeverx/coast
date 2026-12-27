@@ -39,17 +39,17 @@
     alone?: boolean;
     /** A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. */
     aside?: boolean;
-    /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. A concept. */
+    /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. */
     says?: Snippet;
-    /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. A concept. */
+    /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. */
     steps?: boolean;
-    /** How high its cards are. `large` is as high as a panel, as a large card is. A concept. */
+    /** How high its cards are. `large` is as high as a panel, as a large card is. */
     size?: 'normal' | 'large';
     /** A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. */
     mark?: string;
-    /** What is in it stands on one line at its foot, for things that are not as high as each other. A concept. */
+    /** What is in it stands on one line at its foot, for things that are not as high as each other. */
     foot?: boolean;
-    /** How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. */
+    /** How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. */
     high?: 1 | 2 | 4;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;

@@ -38,7 +38,6 @@ export const pairs = ([['night-ferry', 'hollow-tide'], ['parallax-motel', 'ember
   const all = [one, two].map((id) => chart.find((title) => title.id === id)!), both = all[0]!.minutes + all[1]!.minutes;
   return { name: `${all[0]!.name} + ${all[1]!.name}`, line: `${lasts(both)} together`, arts: all.map(({ wide }) => wide!) };
 });
-export const days = ([['saltglass', 28, 'Tomorrow', 'Season 4 starts'], ['winterkeep', 29, 'Tuesday', 'Last episode'], ['low-sun', 31, 'Thursday', 'Movie'], ['understory', 3, 'January', 'New episode'], ['emberline', 9, 'January', 'Movie'], ['glasshouse-nine', 14, 'January', 'Season 2 starts']] as const).map(([id, day, when, what]) => ({ id, title: titleOf(id), art: of(id).wide!, day, when, what }));
 
 /** The number of a card as a badge on it. */
 export const numberOf = ({ place }: { place: number }): CardBadge[] => [{ id: 'place', label: String(place) }];
@@ -62,8 +61,6 @@ export function evenings(room: number) {
 export const clock = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 /** From warm to cold, by the colour of the artwork. By eye: Coast would work this out once for each picture. */
 export const colours = ['emberline', 'amber-route', 'low-sun', 'saltglass', 'paper-astronomers', 'glasshouse-nine', 'understory', 'kestrel-station', 'winterkeep', 'night-ferry', 'hollow-tide', 'parallax-motel'].map((id) => ({ ...of(id), title: titleOf(id) }));
-export const decades = ([['’70s', 'amber-route', ['amber-route', 'kestrel-station']], ['’80s', 'parallax-motel', ['parallax-motel', 'glasshouse-nine', 'emberline']], ['’90s', 'winterkeep', ['winterkeep', 'paper-astronomers']], ['’00s', 'night-ferry', ['night-ferry', 'low-sun', 'understory']], ['’10s', 'saltglass', ['saltglass', 'hollow-tide']]] as const).map(([name, look, ids]) => ({ name, art: of(look).wide!, all: ids.map(titleOf) }));
-export const years: Record<string, number> = { 'amber-route': 1974, 'kestrel-station': 1979, 'parallax-motel': 1983, 'glasshouse-nine': 1986, emberline: 1988, winterkeep: 1993, 'paper-astronomers': 1997, 'night-ferry': 2003, 'low-sun': 2005, understory: 2008, saltglass: 2014, 'hollow-tide': 2017 };
 /** How many episodes are left. */
 export const lefts = ([['kestrel-station', 'Kestrel Station', 2], ['saltglass', 'Saltglass', 5], ['winterkeep', 'Winterkeep', 8], ['understory', 'Understory', 12], ['amber-route', 'The Amber Route', 31]] as const).map(([id, name, many]) => ({ name, many, line: `${many} episodes left`, arts: [of(id).tall!] }));
 export const rated = ([[5, 9, ['night-ferry', 'low-sun', 'saltglass', 'hollow-tide']], [4, 12, ['kestrel-station', 'understory', 'emberline', 'parallax-motel']], [3, 6, ['winterkeep', 'glasshouse-nine', 'paper-astronomers']], [2, 3, ['amber-route', 'emberline', 'winterkeep']], [1, 1, ['glasshouse-nine']]] as const).map(([stars, many, ids]) => ({ stars, name: `${stars} star${stars === 1 ? '' : 's'}`, line: `${many} title${many === 1 ? '' : 's'}`, many, arts: art(...ids) }));
@@ -91,7 +88,7 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'New', from: 28, all: ['Half seen*', 'Where you left off*', 'A page a day*', 'This or that*', 'A full evening', 'By colour', 'Through the years', 'What is left', 'How you rate*', 'People you keep watching', 'Finish the sentence*', 'Your stars', 'You and a friend'] },
 ];
 /** Approved by Taylor, so no idea any more. The others keep their numbers. */
-const approved = [3, 8, 12, 29];
+const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 27, 29, 34, 39];
 export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number)) }));
 /** Two ideas that are the same row. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
