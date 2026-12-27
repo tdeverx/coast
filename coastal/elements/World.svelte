@@ -5,26 +5,28 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { nearScreen } from '../materials/near';
   import { resized } from '../materials/resized';
-  import { drawWall } from './leaning';
+  import { wallOn } from './leaning';
   import Look from './Look.svelte';
   import { useNearby } from './nearby.svelte';
   import { gone } from './gone';
   import Text from './Text.svelte';
-  let { name, line, arts, as = 'orbit', onclick }: {
+  let { name, line, arts, more, as = 'orbit', onclick }: {
     /** Of the world or the network, or of the title two worlds meet in. */
     name: string;
     line?: string;
     /** For an `orbit` the world and then up to six titles, for a `meet` the title and then a wide picture of each world, for a `wall` six posters. */
     arts: string[];
-    /** `wall`: through the letters of its name. Pointed at, the name goes and all of the wall is there. */
+    /** More posters for a `wall`, asked for once it is pointed at. Without it, it goes on with the ones it has. */
+    more?: () => Promise<string[]>;
+    /** `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
     as?: 'orbit' | 'meet' | 'wall';
     onclick?: () => void;
   } = $props();
-  const { share, fade } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
+  const link = useLink(), { share, fade } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
   const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2);
   const id = $props.id();
   /** by hand: a name is as wide as the wall less a gap on both sides, and a short one no more than twice as large as a title */
@@ -38,30 +40,44 @@
     read(); void document.fonts.ready.then(read);
     return () => { there = false; };
   };
-  /** The wall is drawn anew with every step its columns slide. */
-  let open = 0, redraw = () => {};
-  const slides = (now: number) => { open = now; redraw(); };
+  /** How fast it scrolls right now, as a share: it starts and stops softly, and stays where it came to. */
+  let pace = 0, wall: ReturnType<typeof wallOn> | undefined, further = () => {};
   const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
-    const all = arts, pictures: (HTMLImageElement | undefined)[] = all.map(() => undefined), style = getComputedStyle(canvas);
-    const draw = () => drawWall(canvas, pictures, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, open);
-    let there = true, size = () => {};
+    const all = arts, style = getComputedStyle(canvas), one = wallOn(canvas, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) });
+    let there = true, asked = false, size = () => {};
+    const load = (art: string, at: number, asks = true) => {
+      const picture = new Image();
+      if (asks) picture.crossOrigin = 'anonymous';
+      picture.onload = () => { if (!there) return; if (!asks) shut = true; one.has(at, picture); };
+      // It may be there and only not let itself be read: then it is drawn, and no glass comes over the wall.
+      picture.onerror = () => { if (there && asks && new URL(art, location.href).origin !== location.origin) load(art, at, false); };
+      picture.src = art;
+    };
+    one.begin(all.length);
     const sight = nearScreen(canvas, (is) => {
       if (!is) return;
       sight();
-      const load = (art: string, at: number, asks: boolean) => {
-        const one = new Image();
-        if (asks) one.crossOrigin = 'anonymous';
-        one.onload = () => { if (!there) return; if (!asks) shut = true; pictures[at] = one; draw(); };
-        // It may be there and only not let itself be read: then it is drawn, and no glass comes over the wall.
-        one.onerror = () => { if (there && asks && new URL(art, location.href).origin !== location.origin) load(art, at, false); };
-        one.src = art;
-      };
-      all.forEach((art, at) => load(art, at, true));
-      size = resized(draw, canvas);
+      all.forEach((art, at) => load(art, at));
+      size = resized(one.draw, canvas);
     });
-    redraw = draw;
-    return () => { there = false; redraw = () => {}; sight(); size(); };
+    wall = one;
+    further = () => {
+      if (asked || !more) return;
+      asked = true;
+      void more().then((others) => { if (there) others.filter((art) => !all.includes(art)).forEach((art, i) => load(art, all.length + i)); }, () => { asked = false; });
+    };
+    return () => { there = false; wall = undefined; further = () => {}; sight(); size(); };
   };
+  // It scrolls only while someone points at it, and a moment after until it has come to rest.
+  let scrolls = false, rest = () => {};
+  $effect(() => {
+    if (as !== 'wall' || !near || link.still) return;
+    further();
+    if (scrolls) return;
+    scrolls = true;
+    rest = link.glide((dt) => { if (pace) wall?.on(Math.min(dt, 0.1), pace); return (scrolls = near || pace > 0); }); // by hand: after a pause it does not jump
+  });
+  $effect(() => () => rest());
   let canvas = $state.raw<HTMLCanvasElement>(), shut = $state(false);
   // The glass over it looks at it only while there is any.
   $effect(() => (canvas && near && !shut ? scene?.()?.addSource(canvas) : undefined));
@@ -71,7 +87,7 @@
 
 {#snippet picture(art: string | undefined)}{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: slides })} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body">
     {#if as === 'orbit'}
       <span class="path"></span>
