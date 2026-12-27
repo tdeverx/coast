@@ -134,7 +134,7 @@
   /* A wall of posters, leaning. It is there behind the name, a little lighter in the letters so that dark posters still make them. */
   .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; }
   canvas { display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
-  .name { position: absolute; inset: 0; }
+  .name { position: absolute; inset: 0; visibility: hidden; }
   svg { display: block; width: 100%; height: 100%; }
   .sheet { fill: var(--canvas); fill-opacity: 0.82; } /* by hand: dark enough for the name to be read, and the wall still seen */
   .light { fill: var(--ink); fill-opacity: 0.3; } /* by hand: as in Cutout */
