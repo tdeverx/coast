@@ -153,7 +153,7 @@ function trouble(entry: NotificationEntry, { runs }: Can): Told {
     return { side: 'activity', waits: true, same: `account ${account}`, open: '/settings/connections', words: { icon: 'link', title: out ? `${account} signed you out` : `${account} needs a look`, line: 'Nothing is lost' }, answers: [{ text: out ? 'Sign in' : 'Look', does: { go: '/settings/connections' } }] };
   }
   if (/^Comic Vine (needs an API key|rejected access)$/.test(title)) return {
-    side: 'backstage', waits: true, open: '/settings/integrations', words: { icon: 'key', title: title.includes('needs') ? 'Comic Vine needs a key' : 'Comic Vine needs a new key', line: 'New comics wait until then' }, answers: [{ text: 'Add key', does: { go: '/settings/integrations' } }],
+    side: 'backstage', waits: true, open: '/backstage/services/comicvine', words: { icon: 'key', title: title.includes('needs') ? 'Comic Vine needs a key' : 'Comic Vine needs a new key', line: 'New comics wait until then' }, answers: [{ text: 'Add key', does: { go: '/backstage/services/comicvine' } }],
   };
   if (title === 'Steam metadata matches need review') {
     const many = Number(first(/skipped (\d+)/, body) ?? 0);

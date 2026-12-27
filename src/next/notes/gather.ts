@@ -31,7 +31,7 @@ export function headOf(kin: Kin, all: One[]): Words {
 /** What came meanwhile, the newest first: its words, and how many more. */
 export function meanwhile(title: string, all: One[]): Words {
   const newest = all[0]!.told.words, faces = once(all.map(faceOf).filter(({ art }, at) => art || all[at]!.told.words.faces), ({ name }) => name);
-  return { faces: faces.length ? faces : undefined, art: newest.art, icon: newest.icon, title, line: all.length > 1 ? `${newest.title}, and ${all.length - 1} more` : newest.title, news: all.length };
+  return { faces: faces.length ? faces : undefined, art: newest.art, icon: newest.icon ?? 'layers', title, line: all.length > 1 ? `${newest.title}, and ${all.length - 1} more` : newest.title, news: all.length };
 }
 
 /** `all` is the newest first. `open` holds what was opened, by any of what is in it, and `flip` opens and closes. */
