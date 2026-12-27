@@ -1220,8 +1220,16 @@ async function runJellyfinScan(
     await report(processed, total, 'reconciling', {playbackCursor: after, stageProcessed: reconciled, stageTotal: size.total});
     // Use the existing playback batch maximum for a full ordered scan.
     const playbackWindow = 200;
+    const inScan = sql`a.user_id=${userId} and a.connection_id=${connectionId} and a.scan_id=${scanId} and a.state='available'
+        and jsonb_typeof(a.source->'coastUserData')='object'`;
     observationPages: for (;;) {
+    // The titles of a page come first. Grouping everything still to come would sort the whole library for every page.
     const observed: JellyfinPlaybackObservation[]=await db.execute<JellyfinPlaybackObservation>(sql`
+      with page as materialized (
+        select distinct a.media_id from availability a join media m on m.id=a.media_id
+        where ${inScan} ${after === null ? sql`` : sql`and a.media_id > ${after}::uuid`}
+        order by a.media_id limit ${playbackWindow}
+      )
       select a.media_id as id,m.kind,bool_or((a.source->'coastUserData'->>'played')::boolean) as played,
         bool_or((a.source->'coastUserData'->>'favourite')::boolean) as favourite,
         coalesce((array_agg((a.source->'coastUserData'->>'positionSeconds')::double precision order by
@@ -1229,11 +1237,9 @@ async function runJellyfinScan(
           a.source->'coastUserData'->>'lastPlayedAt' desc nulls last,a.verified_at desc,a.provider_item_id))[1],0) as position,
         max((a.source->'coastUserData'->>'playCount')::integer) as "playCount",
         max(a.source->'coastUserData'->>'lastPlayedAt') as "lastPlayedAt",max(a.duration_seconds) as duration
-      from availability a join media m on m.id=a.media_id
-      where a.user_id=${userId} and a.connection_id=${connectionId} and a.scan_id=${scanId} and a.state='available'
-        and jsonb_typeof(a.source->'coastUserData')='object'
-        ${after === null ? sql`` : sql`and a.media_id > ${after}::uuid`}
-      group by a.media_id,m.kind order by a.media_id limit ${playbackWindow}`) as JellyfinPlaybackObservation[];
+      from page join availability a on a.media_id=page.media_id join media m on m.id=a.media_id
+      where ${inScan}
+      group by a.media_id,m.kind order by a.media_id`) as JellyfinPlaybackObservation[];
     if ((await ensureConnected()).settings.importPlayback === false) break observationPages;
     if (!await applyPlaybackPage(observed)) break observationPages;
     reconciled += observed.length;
