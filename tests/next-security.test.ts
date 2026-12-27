@@ -40,3 +40,16 @@ test('a sign-in from somewhere new waits for an answer, and a no goes on to a ne
   // One from before Coast said which device it was about can only be looked at.
   expect(noteOf({ ...entry, subjectId: null }).waits).toBe(false);
 });
+
+test('every named picture is one of its pack, and looking for a title finds all of it', async () => {
+  const { find, packs, setsOf } = await import('../src/next/settings/yours/pictures.js'), { named } = await import('../src/next/settings/yours/picture-names.js');
+  for (const [id, names] of Object.entries(named)) {
+    const pack = packs.find((one) => one.id === id)!;
+    for (const [at, [name, from]] of Object.entries(names)) expect(pack.pictures[Number(at) - 1]).toMatchObject({ name, from });
+  }
+  expect(setsOf(find('star wars')).map(({ title }) => title)).toEqual(['Star Wars']);
+  expect(find('')).toHaveLength(Object.values(named).flatMap((names) => Object.keys(names)).length);
+  const sizes = setsOf(find(''), 5).map(({ all }) => all.length);
+  expect(sizes.every((size) => size >= 5)).toBe(true);
+  expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+});

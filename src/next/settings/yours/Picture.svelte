@@ -15,8 +15,10 @@
     wear: (face: string | null) => Promise<unknown>;
     onopen: (id: string) => void;
   } = $props();
+  /** Before someone looks for anything, only the titles with a row's worth of them. */
+  const several = 5;
   let words = $state(''), busy = $state(false), wrong = $state<string>(), going = $state<string>();
-  const only = $derived(packs.find(({ id }) => id === pack)), found = $derived(find(words)), sets = $derived(setsOf(found)), alone = $derived(!only && !words && !sets.length), now = $derived(going ?? face);
+  const only = $derived(packs.find(({ id }) => id === pack)), found = $derived(find(words)), sets = $derived(setsOf(found, words ? 1 : several)), now = $derived(going ?? face);
   const known = $derived(pictures.find(({ art }) => art === now));
   async function puts(what: () => string | null | Promise<string | null>) {
     if (busy) return;
@@ -27,7 +29,7 @@
 
 {#snippet row(all: typeof pictures, captions: boolean)}{#each all as { id, name, art } (id)}<Card shape="circle" {name} {art} caption={captions} picked={art === now || undefined} onclick={() => void puts(() => art)} />{/each}{/snippet}
 
-{#snippet everything()}<Cells title={packs.some(({ named }) => named) ? 'Everything' : 'Pictures'}>{#each packs as { id, name, many } (id)}<Cell icon="layers" label={name} value={String(many)} opens onclick={() => onopen(id)} />{/each}</Cells>{/snippet}
+{#snippet everything()}<Cells title="Everything">{#each packs as { id, name, many } (id)}<Cell icon="layers" label={name} value={String(many)} opens onclick={() => onopen(id)} />{/each}</Cells>{/snippet}
 
 {#snippet top()}
   <Profile {name} art={now} line={known ? known.from : now ? 'Your own picture' : 'No picture yet'} />
@@ -41,9 +43,8 @@
   {/if}
 {/snippet}
 
-{#if page}<Section title={name} list><Stack>{@render top()}</Stack>{#if alone}<Stack>{@render everything()}</Stack>{/if}</Section>{:else}<Stack>{@render top()}{#if alone}{@render everything()}{/if}</Stack>{/if}
-{#if only}<Section title={`${only.many} pictures`} list="cards">{@render row(only.pictures, only.named)}</Section>
+{#if page}<Section title={name} list><Stack>{@render top()}</Stack>{#if !only && !words}<Stack>{@render everything()}</Stack>{/if}</Section>{:else}<Stack>{@render top()}{#if !only && !words}{@render everything()}{/if}</Stack>{/if}
+{#if only}<Section title={`${only.many} pictures`} list="cards">{@render row(only.pictures, false)}</Section>
 {:else}
   {#each sets as { title, all } (title)}<Section {title}>{@render row(all, true)}</Section>{/each}
-  {#if !words && sets.length}<Stack>{@render everything()}</Stack>{/if}
 {/if}
