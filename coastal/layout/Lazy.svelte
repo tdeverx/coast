@@ -3,16 +3,6 @@
   Nothing jumps: what is not there yet has its room kept, and when it turns out to be higher or lower, the scroller goes along.
   The browser leaves that to the list: what stands under it, like a row that says more is coming, does not take the page along with it.
 -->
-<script module lang="ts">
-  /** How many lists keep the place in each scroller. */
-  const keep = new WeakMap<HTMLElement, number>();
-  /** Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end. */
-  function holds(scroller: HTMLElement) {
-    const count = (by: number) => { const many = (keep.get(scroller) ?? 0) + by; keep.set(scroller, many); scroller.style.overflowAnchor = many ? 'none' : ''; };
-    count(1);
-    return () => count(-1);
-  }
-</script>
 <script lang="ts" generics="T">
   import { tick, untrack, type Snippet } from 'svelte';
   import { SvelteSet } from 'svelte/reactivity';
@@ -20,6 +10,7 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { waits } from '../tokens/hands';
+  import { holds } from './holds';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
 
   let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, heights = new Map(), onmove, onlaid, onend, children }: {
@@ -214,7 +205,8 @@
     // Until one has been measured: as high as a row.
     first = parseFloat(style.scrollMarginTop) || 1;
     wide = node.clientWidth;
-    const still = resized(sized, node, found), free = holds(found);
+    // Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end.
+    const still = resized(sized, node, found), free = holds(found, 'overflow-anchor', 'none');
     alive = true;
     const quiet = () => { busy = false; look(); };
     const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, waits.pauses); look(); };
