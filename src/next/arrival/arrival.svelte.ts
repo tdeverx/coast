@@ -104,13 +104,15 @@ export class Arrival {
   });
   /** The lamp is out while nothing is connected. It looks round while it asks TMDB, and the clouds come over when that does not work. */
   readonly weather = $derived<'search' | 'overcast' | 'dark'>(this.step === 'titles' && this.busy ? 'search' : this.step === 'titles' && this.error ? 'overcast' : 'dark');
-  readonly backs = $derived(this.trail.length - 1 > this.#from);
+  /** Making an account starts from signing in, so its first step leads back there. */
+  readonly #begins = $derived.by(() => this.page.way === 'register' && this.trail.length === 1);
+  readonly backs = $derived(this.#begins || this.trail.length - 1 > this.#from);
 
   look = (id: string) => { if (id === this.front || this.busy) return; this.front = id; this.error = undefined; };
   go = (to: StepId) => { this.trail = [...this.trail, to]; this.error = undefined; this.resent = false; };
   /** The same, and there is no way back from it. */
   #on(to: StepId) { this.go(to); this.#from = this.trail.length - 1; }
-  back = () => { if (this.busy || !this.backs) return; this.trail = this.trail.slice(0, -1); this.error = undefined; };
+  back = () => { if (this.busy || !this.backs) return; if (this.#begins) return location.assign('/login'); this.trail = this.trail.slice(0, -1); this.error = undefined; };
   /** From the start again, with what went wrong. */
   #over(error: string) { this.trail = this.trail.slice(0, 1); this.values.password = ''; this.error = error; }
   /** Someone new in the sidebar, from the screen that asks who is watching. */

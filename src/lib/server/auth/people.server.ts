@@ -147,8 +147,9 @@ export async function person(actor: SessionUser | null, id: string) {
   const db = getSql(), [target] = await targets(db, { ids: [v.parse(uuid, id)] });
   if (!target) throw new AppError(404, 'Account not found.');
   const [[group], exceptions, [account]] = await Promise.all([target.groupId ? groupRows(db, target.groupId) : Promise.resolve([]), exceptionsOf(db, [target.id]),
-    db<{ email: string | null; password: boolean; stream: number | null; shared: number | null }[]>`select email, password_hash is not null as password,
-      (settings->>'personalBitrateMbps')::float8 as stream, (settings->>'sharedBitrateMbps')::float8 as shared from users where id = ${target.id}`]);
+    db<{ email: string | null; password: boolean; twice: boolean; stream: number | null; shared: number | null }[]>`select u.email, u.password_hash is not null and coalesce(s.has_password, true) as password,
+      s.app_secret is not null or coalesce(s.email_step, false) as twice, (u.settings->>'personalBitrateMbps')::float8 as stream, (u.settings->>'sharedBitrateMbps')::float8 as shared
+      from users u left join account_security s on s.user_id = u.id where u.id = ${target.id}`]);
   return { id: target.id, account, managed: target.managed, groupId: target.groupId, now: sheetNow(target), group: group ? groupSheet(target, group) : null,
     exceptions: exceptions.map(({ right, value, until }) => ({ right, value, until })) };
 }
