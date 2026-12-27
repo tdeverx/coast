@@ -15,7 +15,7 @@
 {#snippet names()}<div class="names"><Text quiet counts>Next in {demo.left}</Text><Text as="h2" role="hero">{demo.name}</Text><Text quiet>{demo.next.title}, season 2, episode 2</Text></div>{/snippet}
 
 {#if idea === 8}<InPill {demo} />
-{:else if idea > 0}
+{:else if idea > 0 && idea < 8}
   <div class="spot" data-idea={idea} inert={!demo.offers} bind:clientHeight={high} {@attach follow('--rise', () => rise, 'push')} {@attach follow('--much', () => 20 + 30 * (1 - demo.left / demo.over), 'push', '')} {@attach focus(() => demo.offers)}>
     {#if idea === 1}
       <Card shape="wide" art={demo.next.art} name={demo.name} line="Season 2, episode 2" caption="inside" {badges} {corners} action={play} onclick={demo.take} />

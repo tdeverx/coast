@@ -17,7 +17,7 @@
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, lasts.glance * 1000); }
   wake();
   const stays = $derived(demo.paused || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds);
-  const there = $derived((awake || stays) && !(inPill(demo.idea) || (moves(demo.kind, demo.idea) && demo.offers)));
+  const there = $derived((awake || stays) && !(inPill(demo.kind, demo.idea) || (moves(demo.kind, demo.idea) && demo.offers)));
   $effect(() => { hands.there = there; hands.wake = wake; });
   // Where the two would meet it stands over the controls. The line is only there with all of them.
   const rise = $derived(there && (screen.narrow || !!hands.line) ? hands.high - (screen.phone ? 0 : 8) : 0);

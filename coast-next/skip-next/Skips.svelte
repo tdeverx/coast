@@ -22,7 +22,7 @@
   const there = $derived(demo.offers || (idea === 7 && asks));
 </script>
 
-{#if idea === 8}<InPill {demo} />
+{#if idea >= 8}<InPill {demo} />
 {:else if idea > 0}
   <div class="spot" class:left={idea === 3} class:side={idea === 6} inert={!there} {@attach follow('--rise', () => (idea === 6 ? 0 : rise), 'push')} {@attach focus(() => there)}>
     {#if idea === 1}

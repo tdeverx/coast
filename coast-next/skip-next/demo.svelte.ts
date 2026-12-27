@@ -12,7 +12,7 @@ const [first, second] = season.list as [Item, Item];
 /** Make it while a component is being made. */
 export class Demo {
   kind = $state<Kind>('skip');
-  idea = $state(1);
+  idea = $state(9);
   /** On offer, taken, or turned down. */
   state = $state<'offer' | 'taken' | 'left'>('offer');
   paused = $state(false);
