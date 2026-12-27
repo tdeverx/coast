@@ -164,6 +164,81 @@ export const homeProfileLegacy = pgTable('home_profile_legacy', {
   index('home_profile_legacy_member_idx').on(t.memberId),
 ]);
 
+/**
+ * How an account is let in, beside its password. Without a row everything is as it always was: a password, nothing else.
+ * `users.password_hash` stays filled for an account without a password, with one nobody knows, because an empty one means a managed profile.
+ */
+export const accountSecurity = pgTable('account_security', {
+  userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  hasPassword: boolean('has_password').notNull().default(true),
+  passwordChangedAt: timestamp('password_changed_at', { withTimezone: true }),
+  /** Someone else was in with it, so it has to change. */
+  passwordKnownAt: timestamp('password_known_at', { withTimezone: true }),
+  /** The address someone showed to be theirs. It counts only while it is still the account's email. */
+  confirmedEmail: text('confirmed_email'),
+  emailSignIn: boolean('email_sign_in').notNull().default(true),
+  emailStep: boolean('email_step').notNull().default(false),
+  /** A letter about every sign-in from somewhere new. The note inside Coast always comes. */
+  emailAlerts: boolean('email_alerts').notNull().default(true),
+  appSecret: text('app_secret'),
+  /** The last time step an app code was taken for. Each one works once. */
+  appStep: bigint('app_step', { mode: 'number' }),
+}, t => [
+  uniqueIndex('account_security_email_unique').on(t.confirmedEmail).where(sql`${t.confirmedEmail} is not null`),
+]);
+
+export const passkeys = pgTable('passkeys', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  credentialId: text('credential_id').notNull().unique(),
+  publicKey: text('public_key').notNull(),
+  counter: bigint('counter', { mode: 'number' }).notNull().default(0),
+  transports: jsonb('transports').$type<string[]>().notNull().default([]),
+  /** The address it belongs to. One made for another address does not work here. */
+  host: text('host').notNull(),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+}, t => [index('passkeys_user_idx').on(t.userId, t.createdAt)]);
+
+export const recoveryCodes = pgTable('recovery_codes', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  codeHash: text('code_hash').notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [uniqueIndex('recovery_codes_user_code_unique').on(t.userId, t.codeHash)]);
+
+/** A question Coast asked and waits for the answer to: a code, a link or a passkey. */
+export const signInChallenges = pgTable('sign_in_challenges', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  kind: text('kind').notNull(),
+  /** Empty when nobody fits what was typed. The answer is then always wrong, and looks the same from outside. */
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull().unique(),
+  codeHash: text('code_hash'),
+  linkHash: text('link_hash').unique(),
+  data: jsonb('data').$type<Record<string, unknown>>().notNull().default({}),
+  attempts: integer('attempts').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: createdAt(),
+}, t => [index('sign_in_challenges_expiry_idx').on(t.expiresAt), index('sign_in_challenges_user_idx').on(t.userId)]);
+
+/** The browsers an account was in. The browser keeps a random name of its own in a cookie; only its hash is here. */
+export const userDevices = pgTable('user_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  tokenHash: text('token_hash').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').$type<import('../../auth/sign-in').DeviceKind>().notNull(),
+  address: text('address'),
+  createdAt: createdAt(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [
+  uniqueIndex('user_devices_user_token_unique').on(t.userId, t.tokenHash),
+  index('user_devices_token_idx').on(t.tokenHash),
+]);
+
 export const sessions = pgTable(
   'sessions',
   {
@@ -181,11 +256,23 @@ export const sessions = pgTable(
     homePicker: boolean('home_picker').notNull().default(false),
     homeOwnerVerified: boolean('home_owner_verified').notNull().default(true),
     homeLinkHash: text('home_link_hash'),
+    /** Whoever signed in has only just done so, and nobody picked a profile since. */
+    homeFresh: boolean('home_fresh').notNull().default(false),
+    /** The browser it was made in, how, and from where. Empty for sign-ins from before Coast kept them. */
+    deviceId: uuid('device_id').references(() => userDevices.id, { onDelete: 'set null' }),
+    method: text('method').$type<import('../../auth/sign-in').SignInMethod>(),
+    address: text('address'),
+    /** From a browser this account was never in before, until someone says it was them. */
+    strangeAt: timestamp('strange_at', { withTimezone: true }),
+    /** Who last showed here that it is really them, and when. A home's session can hold someone else's profile. */
+    provedAt: timestamp('proved_at', { withTimezone: true }),
+    provedBy: uuid('proved_by'),
   },
   (t) => [
     index('sessions_user_idx').on(t.userId),
     index('sessions_expiry_idx').on(t.expiresAt),
     index('sessions_previous_token_idx').on(t.previousTokenHash).where(sql`${t.previousTokenHash} is not null`),
+    index('sessions_device_idx').on(t.deviceId).where(sql`${t.deviceId} is not null`),
     index('sessions_home_profile_idx').on(t.homeProfileId).where(sql`${t.homeProfileId} is not null`),
   ]
 );
@@ -1505,6 +1592,9 @@ export const invitePresets = pgTable('invite_presets', {
 export const registrationInvites = pgTable('registration_invites', {
   id: uuid('id').primaryKey().defaultRandom(),
   tokenHash: text('token_hash').notNull().unique(),
+  /** Where it was sent, and the code only that letter holds. Joining with it shows that the address is theirs. */
+  email: text('email'),
+  emailTokenHash: text('email_token_hash').unique(),
   provisionConnectionId:uuid('provision_connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),
   provisionInstanceId:uuid('provision_instance_id').references(()=>providerInstances.id,{onDelete:'set null'}),
   provisionGeneration:uuid('provision_generation'),
@@ -1603,6 +1693,13 @@ export const syncedParticipants = pgTable('synced_participants', {
   unavailable: boolean('unavailable').notNull().default(false),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('synced_participants_user_idx').on(t.userId)]);
+/** Who was at a party and what it showed last: written down just before its room is deleted, so an evening with friends can be found again. */
+export const partyNights = pgTable('party_nights', {
+  roomId: uuid('room_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+}, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('party_nights_user_idx').on(t.userId, t.startedAt), index('party_nights_media_idx').on(t.mediaId)]);
 /**
  * What people said and how they reacted in a party. Kept for good: the room row is deleted a week after
  * it ended, so its id, the title and the second stay here without a reference to it.

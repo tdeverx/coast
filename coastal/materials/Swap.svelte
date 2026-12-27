@@ -9,7 +9,7 @@
   import { resized } from './resized';
   import { together } from './together';
   const room = useRoom();
-  let { what, id, by = 'focus', fit, stands, children }: {
+  let { what, id, by = 'focus', fit, stands, said = false, children }: {
     /** What is handed to `children`. Without it there is nothing. */
     what: T | undefined;
     /** Which one it is. Another one swaps, the same one only changes. A word or a number is its own, a thing needs one. */
@@ -20,6 +20,8 @@
     fit?: boolean | 'high';
     /** With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. `beside` holds it at the middle of its right side, for what comes out to the left of something: it keeps its place there and never stretches along. One that leaves stays held where it was. */
     stands?: 'left' | 'middle' | 'right' | 'beside';
+    /** Someone who does not see it hears what it says each time that changes. For news they did not ask for, like what went wrong. */
+    said?: boolean;
     /** Draws it, and hears whether it is still the one that counts. */
     children: Snippet<[what: T, here: boolean]>;
   } = $props();
@@ -71,7 +73,7 @@
   });
 </script>
 
-<div class="swap" class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
+<div class="swap" role={said ? 'status' : undefined} class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
   {#each slots as slot, i (i)}<div class="slot" data-stands={slot.here ? stands : slot.stands} inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 

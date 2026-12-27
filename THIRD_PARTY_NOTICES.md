@@ -24,4 +24,6 @@ The admin Awards preview uses Transformers.js 3.8.1 and ONNX Community’s quant
 
 The optional gaming integration uses [steam-user](https://github.com/DoctorMcKay/node-steam-user) 5.3.0 (MIT), copyright 2015 Alex Corn, for anonymous Steam product metadata. Its MIT licence and dependency notices remain in the distributed `node_modules` tree. The dependency's permissive MIT, BSD, Apache-2.0, ISC, Python-2.0 and public-domain terms are compatible with Coast's existing AGPL-3.0-only distribution; Coast's licence is unchanged.
 
+Signing in uses [SimpleWebAuthn](https://github.com/MasterKale/SimpleWebAuthn) (`@simplewebauthn/server` 14.2.1 and `@simplewebauthn/browser` 14.2.0, MIT) for passkeys, [Nodemailer](https://github.com/nodemailer/nodemailer) 11.4.1 (MIT-0) to hand letters to a mail server, and [uqr](https://github.com/unjs/uqr) 0.1.3 (MIT) to draw the QR code for an authenticator app. Their notices remain in the distributed `node_modules` tree. Coast's licence is unchanged.
+
 Dependency upgrade decisions, retained embedded runtimes and validation limits are recorded in `docs/dependency-upgrade-2026-12.md`. The TypeScript 7.0.2 native compiler and TypeScript 6.0.3 compatibility API are Apache-2.0; their package notices remain with the development dependencies.

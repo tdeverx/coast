@@ -4,6 +4,7 @@
   import OperationProgress from '#lib/ui/components/OperationProgress.svelte';
   import AccountFields from '#lib/ui/components/AccountFields.svelte';
   import AccountAccess from '#lib/auth/ui/AccountAccess.svelte';
+  import SecondStep from '#lib/auth/ui/SecondStep.svelte';
   import ProfileManager from '#lib/auth/ui/ProfileManager.svelte';
   import { initialProfiles, libraries, ownerId, previewMembers, previewMemberPassword } from './login/profile-fixtures';
   import type { Profile, ProfileManagerActions } from '#lib/auth/home-profile.js';
@@ -84,8 +85,8 @@
     <div class="panel stack form-width"><h3>Change password</h3><p class="small">Use at least 8 characters with uppercase, lowercase and a special character. Changing your password signs you out on every device and revokes your API tokens.</p><form class="stack" onsubmit={submit}><Field label="Current password"><input type="password" autocomplete="current-password" required /></Field><Field label="New password"><input type="password" autocomplete="new-password" minlength="8" required /></Field><Button type="submit">Update password</Button>{#if saved}<p class="small quiet" role="status">{saved}</p>{/if}</form></div>
   {:else if scenario !== 'setup'}
     <div class="account-preview"><LoginBackdrop artwork={['/coast-mark.png']}>
-      <div class="auth-page access-shell"><div class="auth-card"><AccountAccess registering={['register','invite','verified-invite'].includes(scenario)} gated={scenario.endsWith('invite')}
-        verified={scenario==='verified-invite'?{code:'COASTPREVIEW',inviter:'Alex',inviterProfile:null,inviterAvatar:null,server:'Home',preset:'Member',account:'coast',membershipDays:null,libraryOnly:false}:undefined} error={failure?'The username or password could not be verified.':undefined} /></div></div>
+      <div class="auth-page access-shell"><div class="auth-card">{#if scenario==='second-step'}<SecondStep token="preview" ways={['app','recovery']} />{:else}<AccountAccess registering={['register','invite','verified-invite'].includes(scenario)} gated={scenario.endsWith('invite')}
+        verified={scenario==='verified-invite'?{code:'COASTPREVIEW',inviter:'Alex',inviterProfile:null,inviterAvatar:null,server:'Home',preset:'Member',account:'coast',membershipDays:null,libraryOnly:false,email:null}:undefined} error={failure?'The username or password could not be verified.':undefined} />{/if}</div></div>
     </LoginBackdrop></div>
   {:else}
   <div class="auth-page"><div class="auth-card">

@@ -11,7 +11,7 @@
   import { useMaterialScene, useRunning } from './scene-context';
   import { ANY_MATERIAL, CLEAR_SHEET } from './plain';
   import type { Made } from '../materials';
-  import { groupRect, morphScale, provideMaterialGroup, provideSurface, shapeWithin } from './surface-context';
+  import { groupRect, joinedTo, morphScale, provideMaterialGroup, provideSurface, shapeWithin, thread } from './surface-context';
   import { resized } from '../resized';
 
   /** How much further a piece on its way stays attached than two that only stand close. */
@@ -163,7 +163,7 @@
         if (!node.isConnected || node.hasAttribute('data-lg-hidden')) continue;
         const box = groupRect(node, host);
         const piece = node.closest<HTMLElement>('[data-lg-piece]');
-        const merge = connects ? near * (piece ? morphScale.get(piece) ?? 1 : REACH) : near;
+        const merge = connects ? near * (piece ? (morphScale.get(piece) ?? 1) * thread(joinedTo.get(piece) ?? 0) : REACH) : near;
         const size = sizeOf(node, member);
         if (!box.width || !box.height || box.width <= size.width * 0.001) continue;
         const local = [...member.layers.values()].flat();

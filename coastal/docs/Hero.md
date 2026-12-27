@@ -10,7 +10,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | `shown` | `number` | `$bindable(0)` | Which of them, counted from 0. |
 | `place` | `'top' \| 'across'` | `'top'` | On top of the page, or between its rows. `across` runs to both edges of the page and is for one title. Between the rows only pictures are shown, no trailers. |
 | `covered` | `boolean` | `false` | Something lies over it, like a film or an open search. Everything in it waits. |
-| `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load, or for one `across` whose `row` is the rest of the page. |
+| `full` | `boolean` | `false` | As high as the screen, for a page that has nothing under it, like one that did not load. |
 | `hold` | `number` | `lasts.glance` | How long a picture stays, before its trailer and after it, in seconds. |
 | `menu` | `Snippet` |  | `Cell`s, on a right click or a long press. The same ones as behind the More button in `actions`. |
 | `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
@@ -25,7 +25,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 The first thing on a page, for one title or for a few that take turns. Hand it what there is of a title and it finds the place: what belongs to it, its logo or name, facts, story and a few words beside the buttons. What is left out leaves no gap.
 
 ```svelte
-<Hero titles={[{ id: 'saltglass', name: 'Saltglass', art, tint, facts: ['Film', '2026'], story, note: 'On your watchlist' }]} bind:shown {covered}>
+<Hero titles={[{ id: 'saltglass', name: 'Saltglass', art, tint, facts: ['Movie', '2026'], story, note: 'On your watchlist' }]} bind:shown {covered}>
   {#snippet actions(title)}
     <Button material="clear" icon="info" label="Learn more" href={pageOf(title.id)} />
     <Button bare material="none" icon="bookmark" label="Keep for later" onclick={() => keep(title.id)} />

@@ -30,6 +30,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `ends` | `Ends` |  | When it goes by itself: a tint in it runs out until then. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
+| `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |
 | `href` | `string` |  | Goes there: a real link, that opens in a new tab like any other. |
 | `submit` | `boolean` |  | Sends the form it stands in. |

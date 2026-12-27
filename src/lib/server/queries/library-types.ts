@@ -1,0 +1,21 @@
+import { libraryTypeEnabled, libraryTypeQuery, libraryTypes, type LibraryTypeSummary } from '#lib/library-types.js';
+import { getFeatureConfig } from '#lib/server/features.js';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
+import { libraryContent } from './library-content.js';
+
+/** What the menu says about each type. It asks for the very list the type's page shows, so the two never disagree. */
+export async function libraryTypeSummaries(userId: string, signal?: AbortSignal): Promise<LibraryTypeSummary[]> {
+  const config = await getFeatureConfig(userId);
+  return Promise.all(libraryTypes.filter((type) => libraryTypeEnabled(config, type)).map(async (type): Promise<LibraryTypeSummary> => {
+    try {
+      const { items, total, failure } = await libraryContent(userId, new URL(`http://coast/library?${libraryTypeQuery(type)}`), signal);
+      if (failure && !items.length) return { type };
+      return { type, total, item: items.find((item) => 'backdrop' in item && item.backdrop) ?? items.find(({ poster }) => poster) };
+    } catch (cause) {
+      signal?.throwIfAborted();
+      // One source that is away takes only its own number along.
+      void logDiagnostic('warn', 'application.failed', { operation: 'library', stage: 'library-page', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause) });
+      return { type };
+    }
+  }));
+}

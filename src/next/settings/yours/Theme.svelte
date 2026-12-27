@@ -1,4 +1,4 @@
-<!-- The theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What the one in use is made of is one step further in, all three materials laid open. -->
+<!-- The theme: the ready ones and your own as a grid, each three rounds made of it, and one press takes it. What one of your own is made of is one step further in, all three materials laid open. A ready one stays as it is, and New theme makes one of your own from it. -->
 <script lang="ts">
   import { Cell, Cells, Field, Picker, Slider, Stack, Themes as Grid, type Finish } from 'coastal';
   import { extras, plain } from 'coastal/plain';
@@ -37,7 +37,7 @@
 {:else}
   <Stack>
     <Grid label="Themes" themes={themes.all} value={themes.now?.id} {art} onpick={themes.pick} />
-    <Cells><Cell icon="layers" label="Materials" opens onclick={() => onopen('materials')} /></Cells>
+    {#if themes.mine}<Cells><Cell icon="layers" label="Materials" opens onclick={() => onopen('materials')} /></Cells>{/if}
     <Cells title="This theme" state={wrong ? 'wrong' : undefined} message={wrong ? 'That is not a theme.' : undefined}>
       {#if themes.mine && themes.now}{#key themes.now.id}<Cell icon="file" label="Name"><Field value={themes.now.name} length={longest} ondone={themes.rename} /></Cell>{/key}{/if}
       <Cell icon="plus" label="New theme" onclick={themes.add} />

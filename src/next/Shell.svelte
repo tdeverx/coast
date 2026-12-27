@@ -3,8 +3,11 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stage, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
+  import Grown from './card/Grown.svelte';
+  import { growing } from './card/growing.svelte';
+  import { forgetAll } from './card/trailers';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
@@ -19,6 +22,7 @@
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice } from './settings/themes.svelte';
+  import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
@@ -40,6 +44,8 @@
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import SearchBar from './search/SearchBar.svelte';
+  import Face from './switching/Face.svelte';
+  import { Switching } from './switching/switching.svelte';
 
   // The kit shows a smaller copy of a picture until the picture itself is in, and only Coast knows where those are.
   softer.of = softerOf;
@@ -62,7 +68,7 @@
   let history: History | undefined = $state.raw();
   $effect(() => {
     if (!user || user.access?.libraryOnly) return;
-    const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go: (href) => void goto(href) }));
+    const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
   });
@@ -79,17 +85,28 @@
   $effect(() => hub.take(user?.settings));
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
+  /** Opens settings in the sidebar, for an address of the classic ones. Says whether it is one. What stands after the # is a key or what is wrong. */
+  function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get'> }) {
+    const [, first, section] = pathname.split('/'), service = searchParams.get('service');
+    if (first !== 'settings') return false;
+    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted ? ['profile'] : ['security']);
+    const link = new URLSearchParams(hash.slice(1)).get('confirm');
+    if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
+    if (hash === '#stolen') safe.stolen = true;
+    return true;
+  }
+  /** To an address of Coast's. Settings come up beside the page someone is on. */
+  const go = (href: string) => { if (!opens(new URL(href, location.origin))) void goto(href); };
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
-    const [, first, section] = page.url.pathname.split('/'), service = page.url.searchParams.get('service');
-    if (first !== 'settings') return;
-    untrack(() => { hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section === 'account' ? ['account'] : []); void goto('/for-you', { replaceState: true }); });
+    const { url } = page;
+    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }); });
   });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
     yours, statuses: [...statuses], status: () => userStatus.preference, choose: (to) => void chooseStatus(to as StatusPreference),
     // Backstage is found by an admin, area by area as the owner left them open.
-    reaches: (path) => (path[0] === 'you' ? built(path[1]!) !== false
+    reaches: (path) => (path[0] === 'you' ? built(path[1]!, yours.account.managed) !== false
       : admin && !restricted && ['people', 'services', 'server'].includes(path[1]!) && levelOf(user, user?.areas ?? openAreas, path[1] as AdminArea) !== 'hidden'),
     leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else void goto(`/backstage/${path.slice(1).join('/')}`); },
   };
@@ -99,12 +116,19 @@
   $effect(() => { if (user) return hub.watch(() => rail); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
+  // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.
+  const switching = new Switching(() => hub.close(), () => admin || !data.activeHomeProfile), { picking } = switching;
+  onMount(() => { void switching.arrive(); });
+
   // What plays, for every page. Cards, menus and pages start it through `plays`.
   const playback = new Playback();
   /** What someone reads: a book, a comic or a document. */
   const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
   /** Something has the whole screen. */
-  const full = $derived(playback.whole || reading.open);
+  const full = $derived(playback.whole || reading.open || picking.open);
+  // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
+  $effect(() => { growing.covered = full || hub.open || search.open; });
+  $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest.
   const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : []);
   const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note); };
@@ -188,28 +212,29 @@
   $effect(() => { if (user && !data.capabilities.newInterface) location.reload(); });
 </script>
 
-<svelte:window onpagehide={() => void flushObservations()} onkeydown={search.shortcut} />
+<svelte:window onpagehide={() => void flushObservations()} onkeydown={(event) => { if (!picking.open) return search.shortcut(event); if (event.key === 'Escape') { event.preventDefault(); picking.leave(); } }} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
-{#snippet content()}{@render children()}{/snippet}
+{#snippet content()}{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
-    {#snippet beside(room)}<SearchBar {room} />{/snippet}
+    {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
 {/snippet}
 
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!full || hub.open)} />{/snippet}
 
-{#snippet beside()}<HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switches={data.canSwitchProfile} />{/snippet}
+{#snippet beside()}<HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} />{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
-  <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} />
+  <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && search.paged) && (!full || picking.open || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
 
+{#snippet who()}<Stage art={switching.art} open={picking.open} ongone={picking.gone} who={picking.person?.name}>{#if picking.person}<Face {picking} />{/if}</Stage>{/snippet}
 {#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said || (loud.length && playback.hands.shows) ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={side()} shown={!alone} />{/snippet}
@@ -219,6 +244,6 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
-<Frame {content} stage={playback.there ? stage : reading.there ? book : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<Frame {content} stage={picking.there ? who : playback.there ? stage : reading.there ? book : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

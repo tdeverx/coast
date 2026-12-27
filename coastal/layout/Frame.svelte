@@ -8,12 +8,9 @@
   import type { GlassScene } from '../materials/liquid-glass/vendor';
   import { holdPage, linkScroll } from '../materials/liquid-glass/linked-scroll';
   import { provideHighlight } from '../materials/highlight';
-  import { cssRgba } from '../materials/liquid-glass/vendor/core/color';
-  import { over, parseColour } from '../materials/readable';
   import { linkTo } from '../materials/linked.svelte';
   import { working } from '../materials/working';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
-  import { pages } from '../tokens/tints';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import { provideDialogs } from './dialogs.svelte';
   import Menu from './Menu.svelte';
@@ -26,11 +23,9 @@
   import '../tokens/ink.css';
   import '../tokens/base.css';
 
-  let { highlight, page, ...filled }: {
+  let { highlight, ...filled }: {
     /** The colour of what is chosen under clear glass, and of what that glass passes over, for a person who wants their own. White without it. */
     highlight?: string;
-    /** A colour for the page itself while it is about something with one, like a franchise, and how much of it there is. Pictures run out into it. Words, buttons and states keep theirs. Black without it. */
-    page?: { colour: string; much: keyof typeof pages };
   } & Partial<Record<LayerName, Snippet>> = $props();
   provideHighlight(() => highlight);
   const menus = provideMenus(), dialogs = provideDialogs();
@@ -44,19 +39,10 @@
   const under = $derived(filled.stage ? layers.findIndex(({ name }) => name === 'stage') : 0);
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
-  /** So much of a colour over black, as one the glass can read. */
-  const mixed = (colour: string, percent: number) => { const [red, green, blue] = parseColour(colour) ?? [0, 0, 0]; return cssRgba([...over([red, green, blue, percent / 100], [0, 0, 0, 1])]); };
   $effect(() => (scene ? working(scene) : undefined));
   $effect(() => {
     if (highlight) element?.style.setProperty('--highlight', highlight);
     else element?.style.removeProperty('--highlight');
-  });
-  // On the page itself, so all that is worked out from its colour follows.
-  $effect(() => {
-    if (!page) return;
-    const { style } = document.documentElement;
-    style.setProperty('--canvas', mixed(page.colour, pages[page.much]));
-    return () => { style.removeProperty('--canvas'); };
   });
   $effect(() => (element ? linkScroll(element, link, () => held) : undefined));
   $effect(() => (element && held ? holdPage(element) : undefined));

@@ -5,6 +5,7 @@
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
   import type { Snippet } from 'svelte';
+  import Fade from '../materials/Fade.svelte';
   import Shade from '../materials/Shade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
   import Avatar from './Avatar.svelte';
@@ -29,20 +30,22 @@
   } = $props();
   // Pointed at and reached by the keys are one thing here. Only being held down comes from the hand.
   const answer = useAnswer(() => true, () => false), steps = $derived(Math.max(answer.steps, Number(lit) + Number(!!tile.here)));
-  const fit = $derived(tile.fit ?? 'line'), big = $derived(fit === 'row' || fit === 'banner'), behind = $derived(tile.shape === 'behind' && tile.art);
+  const fit = $derived(tile.fit ?? 'line'), big = $derived(fit === 'row' || fit === 'banner'), behind = $derived(tile.shape === 'behind' && tile.art), inline = $derived(big && !!tile.inline);
   const id = $derived(now ? tile.id : undefined), says = $derived(tile.says ?? [tile.label, tile.line].filter(Boolean).join(', '));
 </script>
 
+{#snippet picture(src: string)}<img {@attach unbroken} {src} alt="" />{/snippet}
+
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
 <div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} data-art={tile.art && !tile.person && !behind ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
-  {#if behind}<span class="behind"><img {@attach unbroken} src={behind} alt="" /><Shade edge="left" />{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
+  {#if behind}<!-- One fade in the other, as in a `Surface` with `art`. --><span class="behind">{#if tile.fades}<Fade edge="left"><Fade edge="left">{@render picture(behind)}</Fade></Fade>{:else}{@render picture(behind)}<Shade edge="left" />{/if}{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
   {#if tile.href}<a class="hit" data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else}<button class="hit" data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
   <div class="line" data-ends data-ink={inkOf(steps)}>
     {#if tile.person}<span class="person"><Avatar name={tile.person.name} art={tile.art} status={tile.person.status} /></span>
     {:else if tile.art && !behind}<span class="cover" data-body><Media size="control" shape={tile.shape === 'behind' ? 'poster' : tile.shape} art={tile.art} name="" /></span>
     {:else}<Icon name={tile.icon} />{/if}
-    <span class="words"><Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'} lines={1}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}</span>
+    <span class="words" class:inline><Text role={fit === 'banner' ? 'title' : fit === 'tile' ? 'small' : 'body'} lines={1}>{tile.label}</Text>{#if tile.line && big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}</span>
     {#if fit !== 'tile'}
       {#if tile.line && !big}<Text role="small" quiet lines={1}>{tile.line}</Text>{/if}
       {@render end?.()}
@@ -60,6 +63,7 @@
   /* A picture stands as far from the side as from the top. Ink stands where the ink above it does. */
   .line { --outer-ink: var(--in); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); margin-inline: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
+  .inline { display: flex; align-items: center; gap: var(--space-nest); }
   .under { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; margin: 0 var(--space-nest) var(--space-nest); }
 
   [data-fit='tile'] { --side: var(--height-row); min-height: var(--height-row); align-content: center; }

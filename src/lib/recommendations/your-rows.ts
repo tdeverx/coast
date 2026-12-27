@@ -1,0 +1,61 @@
+import type { MediaView } from '#lib/ui/types.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+
+/** Something in your history that other titles can be like. `liked`: you said so, with a heart or a rating. */
+export type RowSeed = { item: MediaView; liked: boolean };
+
+/** Which rows can be filled for someone, and with what. Nothing in it is a card yet. */
+export type RowPlan = {
+  /** The strongest first. */
+  seeds: RowSeed[];
+  /** What you watch most, by the catalogue's own names. */
+  genres: string[];
+  /** A catalogue is connected that says what is popular. */
+  popular: boolean;
+  /** The ratings you gave at least three titles. The highest first. */
+  stars: number[];
+  /** Enough of the library to go through the years. */
+  years: boolean;
+  /** Albums you played in the last 30 days. */
+  albums: boolean;
+  collections: boolean;
+  /** Something you follow has a date in the next 90 days. */
+  releases: boolean;
+  /** A movie you want comes out soon, and you have those that came before it. */
+  before: boolean;
+  /** The networks with most shows you can play, and the studios with most movies. */
+  networks: string[];
+  studios: string[];
+  /** Parties you were at with someone else. */
+  nights: boolean;
+  /** Friends love something you have not seen. */
+  loved: boolean;
+};
+
+export type Decade = { from: number; items: MediaView[] };
+export type DecadesAnswer = { decades: Decade[] };
+/** `watched`: when, for each that has a date. */
+export type RatedAnswer = { items: MediaView[]; watched: Record<string, string> };
+/** `plays`: how often you played something from it in the last 30 days. */
+export type AlbumsAnswer = { items: ShelfItem[]; plays: Record<string, number> };
+export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources'>;
+/** `covers`: the first three of each, `counts`: how many it holds. */
+export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cover[]>; counts: Record<string, number> };
+/** `at`: which of them comes next, counted from 0. */
+export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: number };
+
+/** What came before `next`, the oldest first. `watched`: when, for each you have seen, or nothing where nobody knows when. */
+export type BeforeAnswer = { next: MediaView | null; items: MediaView[]; watched: Record<string, string | null> };
+/** `covers`: up to six posters. */
+export type Maker = { name: string; many: number; covers: Cover[] };
+/** Networks or studios, the one with most first. */
+export type MakersAnswer = { makers: Maker[] };
+export type ItemsAnswer = { items: MediaView[] };
+/** `at`: when it starts. */
+export type Airing = { network: string; at: string; item: MediaView };
+export type TonightAnswer = { airing: Airing[] };
+/** An evening with friends that is over. `with`: who else was there. */
+export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
+export type NightsAnswer = { nights: Night[] };
+/** `by`: the friends who love it, as far as they let you see. */
+export type LovedAnswer = { loved: { item: MediaView; by: { username: string; avatar: string | null }[] }[] };

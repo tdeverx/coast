@@ -10,7 +10,7 @@ function event(setup: boolean, address: string) {
   return {
     request: new Request('https://coast.test/setup', { method: 'POST', body: new URLSearchParams(valid) }),
     url: new URL('https://coast.test/setup'), locals: { setup },
-    cookies: { set() { throw new Error('Unexpected cookie before session creation.'); } },
+    cookies: { get: () => undefined, set(name: string) { if (name !== 'coast_device') throw new Error('Unexpected cookie before session creation.'); } },
     getClientAddress: () => address,
   } as unknown as Parameters<typeof actions.account>[0];
 }

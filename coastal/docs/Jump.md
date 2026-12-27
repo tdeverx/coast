@@ -7,7 +7,10 @@ A button at one end of the line of a bar, a jump back or on. It has no room unti
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `shown` | `boolean` | required |  |
-| `children` | `Snippet` | required | A bare `Button` without glass. |
+| `off` | `boolean` | `false` | Something lies over it for now: it keeps its room and cannot be pressed. |
+| `round` | `boolean` | `false` | Its button is one of glass, which is seen as far as its edge. |
+| `gone` | `() => void` |  | Hears when it is all the way in again. |
+| `children` | `Snippet` | required | A bare `Button`, without glass unless it is `round`. |
 
 <!-- /options -->
 

@@ -123,6 +123,8 @@
   const canPlan = $derived(!!user && !restricted && allowed('planning', !!page.data.experiments.planning));
   // Only for someone who was let into it, and never for a profile of a home, which has no say over its features.
   const canGoNew = $derived(!preview && !!user && !restricted && !page.data.activeHomeProfile && page.data.settingsPolicy?.featurePermissions?.newInterface === true);
+  // Over a film or a book only what belongs to it stands at the foot of the screen.
+  const covered = $derived(videoOpen && !player.browsing || reader.visible);
   // The kit of the new interface comes only to someone who can go there.
   const newCoast = $derived(canGoNew ? import('#lib/ui/NewCoast.svelte') : undefined);
   let browseOpen = $state(false);
@@ -166,7 +168,7 @@
     {/if}
     <div class="account">
       {#if user}
-      {#if newCoast}{#await newCoast then { default: NewCoast }}<div class="new-coast"><NewCoast /></div>{:catch}<!-- Settings → Features leads there too. -->{/await}{/if}
+      {#if newCoast && !covered}{#await newCoast then { default: NewCoast }}<div class="new-coast"><NewCoast /></div>{:catch}<!-- Settings → Features leads there too. -->{/await}{/if}
       {#if videoOpen || !preview && reader.session}<Button size="icon"
         label={mediaHomeLabel} title={mediaHomeLabel} onclick={mediaHome}>
         <Icon name={resumeMedia ? 'play' : 'home'} filled={false} />
@@ -276,6 +278,12 @@
     background: var(--accent);
     border-radius: 50%;
   }
+  /* The corner at the foot of the screen. Toasts stand over it, see app.css. */
+  .new-coast {
+    position: fixed;
+    right: calc(env(safe-area-inset-right) + 24px);
+    bottom: calc(env(safe-area-inset-bottom) + 24px);
+  }
   @media (max-width: 767px) {
     .header-inner {
       display: flex;
@@ -289,14 +297,21 @@
       max-width: calc(100% - 24px);
       margin-inline: auto;
     }
-    /* The line of icons is full on a phone, so it stands beside the navigation, on the same middle. */
     .new-coast {
-      position: fixed;
-      inset: auto 12px calc(env(safe-area-inset-bottom) + 12px + var(--segment-height) / 2) auto;
+      right: 12px;
+      /* On the same middle as the navigation. */
+      bottom: calc(env(safe-area-inset-bottom) + 12px + var(--segment-height) / 2);
       transform: translateY(50%);
     }
     .nav-label {display:none;}
     .nav-icon{display:flex;}
     .nav-icon :global(svg path),.nav-icon :global(svg circle),.nav-icon :global(svg rect){stroke-width:2.5;}
+  }
+  /* The bar of what plays needs the whole width here, so it stands on top of that. */
+  @media (min-width: 640px) and (max-width: 1099px) {
+    :global(.player-active) .new-coast {
+      bottom: calc(env(safe-area-inset-bottom) + 84px);
+      transform: none;
+    }
   }
 </style>

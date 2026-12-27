@@ -4,7 +4,7 @@
   before the line and the jump on after it while someone is at it, and the line for the volume out of its button, over what stands beside it.
 -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import Button from '../elements/Button.svelte';
@@ -16,8 +16,9 @@
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
+  import { resized } from '../materials/resized';
   import Along from './Along.svelte';
-  import { Drop, type Held } from './hands.svelte';
+  import { Drop, pass, type Held } from './hands.svelte';
   import Jump from './Jump.svelte';
   import { waits } from '../tokens/hands';
   import { screen } from '../tokens/screen';
@@ -27,7 +28,7 @@
     player: Held;
     /** All of it, or only how far it is. */
     all?: boolean;
-    /** What can be skipped now, from `skippable`. Small, it has the place of the time: its name, a line of its own, what is left of it and the way past it. */
+    /** What can be skipped now, from `skippable`. Small, it has the place of the time: its name, a line of its own, what is left of it and the way past it. Grown, the way past it comes out after the jump on, and its name stands beside the title. */
     past?: Skippable;
     /** The side the pill stands at. Play is at the other end. */
     at?: 'right' | 'left' | 'middle';
@@ -38,13 +39,39 @@
   } = $props();
   const { share, focus, follow } = useMotion();
   const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), plays = $derived(!host && !book);
-  const line = $derived(host ? `${host} has the controls` : playing.line ?? partAt(playing, playing.at));
+  const line = $derived(host ? `${host} has the controls` : past?.name ?? playing.line ?? partAt(playing, playing.at));
   const rest = $derived(leftOf(playing));
-  const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1));
+  // The way past an intro and the like, for as long as that is on.
+  const over = new Drop<Skippable>();
+  $effect.pre(() => { const now = all ? past : undefined; untrack(() => over.set(now)); });
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
   let beside = $state(false), near = $state(false);
-  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!book || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || near));
+  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!book || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || screen.narrow || near));
+  // On a phone there is only so much room: while the way past is there, the whole display goes, and with the chat in the pill the jump on too, which goes the same way.
+  const crowds = $derived(screen.phone && over.out), backs = $derived(jumps && !(crowds && social && pages.length > 1)), ons = $derived(jumps && !(crowds && social));
+  // Between those it goes to the next chapter, and comes and goes with the jumps as one of them.
+  const ahead = $derived(playing.kind === 'film' ? playing.chapters?.find(({ at }) => at > playing.at) : undefined), skips = $derived(jumps && !!ahead && !over.out && !(screen.phone && social));
+  const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1) && !(crowds && (social || pages.length > 1)));
+  // What is seen stands equally far apart: a button of glass is all of its circle, one without is only its sign. On a narrow screen the row has all of the width, so what is left of that goes evenly between them.
+  let sizes = $state.raw({ width: 0, control: 0, icon: 0, gap: 0, nest: 0 });
+  const between = $derived.by(() => {
+    if (!screen.narrow || !sizes.width) return sizes.gap;
+    const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
+    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1);
+  });
+  $effect(() => { if (between) hands.between = between; });
+  // How far the volume comes out at the side of the end buttons, where it stops short of the first of them, and at the side of the line, which makes the room that lacks there.
+  const spread = $derived.by(() => {
+    const { control, icon, gap, nest } = sizes, clear = (signs: number) => signs * (icon + between) + (icon - control) / 2 + between - nest;
+    const [out, on] = at === 'left' ? [pages.length, Number(flips)] : [Number(flips), pages.length], half = control + gap;
+    const ends = Math.max(0, Math.min(half, clear(out))), line = 2 * half - ends;
+    return { ends, line, room: Math.max(0, line - clear(on)) };
+  });
+  const room: Attachment<HTMLElement> = (node) => resized(() => {
+    const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name));
+    sizes = { width: node.offsetWidth, control: size('--size-control'), icon: size('--size-icon'), gap: size('--space-gap'), nest: size('--space-nest') };
+  }, node);
   // From one to the next the keyboard is nowhere for a moment, and they have to outlast that, or it would go to something that is just leaving.
   $effect(() => { if (hands.keys) return void (near = true); const to = wanted, timer = setTimeout(() => { near = to; }, to ? waits.opens : waits.leaves); return () => clearTimeout(timer); });
   // The button for the sound is pressed: glass with its line has grown out of the middle of it, over it and the buttons beside it. It goes back in when the pointer leaves, and by a press anywhere else or Escape.
@@ -81,39 +108,41 @@
   {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
-{#snippet jump(back: boolean)}<Jump shown={jumps}>{@render step(back)}</Jump>{/snippet}
+{#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
 {#snippet where()}<Along id={playing.id} name={playing.title} {line} at={place(playing.kind, playing.at)} {rest} over={screen.narrow}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
   {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
-{#if all}<div class="all" data-at={at}>
+{#if all}<div class="all" data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
   {#if screen.narrow}{@render where()}{/if}
   <div class="row" data-at={at}>
-    <div class="first">
+    <div class="first" class:bare={!plays}>
       {#if plays}<span class="hole"></span>{/if}
       <div class="mid" inert={loud} {@attach (node) => pointed(node, (over) => { beside = over; })}>
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
         {@render jump(false)}
+        {#if playing.kind === 'film'}<Jump shown={skips}><Button bare material="none" icon="skip" label="Next chapter" onclick={() => ahead && player.onseek(ahead.at)} /></Jump>{/if}
+        {#if over.what}<Jump round shown={over.out} off={loud} gone={over.joined}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></Jump>{/if}
       </div>
     </div>
-    <div class="some">
-      {#each pages as { id, icon, label, menu }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 1, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
-      {#if player.volume !== undefined}<div class="volume" {@attach around} {@attach share('--loud', () => loud, 'push')}>
+    <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
+      {#each pages as { id, icon, label, menu }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
+      {#if player.volume !== undefined}<div class="volume" {@attach follow('--left', () => (at === 'left' ? spread.ends : spread.line), 'push')} {@attach follow('--right', () => (at === 'left' ? spread.line : spread.ends), 'push')} {@attach around} {@attach share('--loud', () => loud, 'push')}>
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
       </div>{/if}
-      {#if flips}<span class="by" inert={loud} {@attach focus(() => !loud, 'push')}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></span>{/if}
+      {#if hands.full !== undefined}<Jump shown={flips} off={loud}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
     </div>
-    {#if social || leaves}<span class="hole" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
+    {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
 </div>
 {:else if past}<div class="row rest past" data-at={at}>
   <span class="hole"></span>
   <div class="run"><Text lines={1}>{past.name}</Text><span class="way" aria-hidden="true" data-lg-ignore {@attach follow('--done', () => Math.min(1, Math.max(0, (playing.at - past.start) / (past.end - past.start))), 'push', '')}><i></i></span><Text quiet counts>{clock(Math.max(0, past.end - playing.at))}</Text></div>
-  <Button bare icon="skip" label={past.label} tinted onclick={() => player.onseek(past.end)} />
+  <Button bare icon="skip" label={past.label} tinted onclick={() => pass(player, past)} />
   {#if social}<span class="hole" data-more="2"></span>{/if}
 </div>
 {:else}<div class="row rest" data-at={at}>{#if plays}<span class="hole"></span>{/if}<span class="time"><Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
@@ -133,9 +162,18 @@
   .hole { flex: none; width: var(--outer-height); }
   /* Room for as many buttons as stand at its end, with the space between them. */
   .hole[data-more='2'] { width: calc(2 * var(--outer-height) + var(--space-tight)); }
-  .hole[data-more='3'] { width: calc(var(--outer-height) + 2 * (var(--outer-height) + var(--space-tight))); }
+  .ends[data-more='2'] { width: calc(2 * var(--size-control) + var(--between)); }
+  .ends[data-more='3'] { width: calc(var(--size-control) + 2 * (var(--size-control) + var(--between))); }
+  /* Each has half of the space between two on both sides of what is seen of it. A sign has room round it in its button already. */
+  .first > .hole { margin-inline-end: calc(var(--between) / 2); }
+  .ends { margin-inline-start: calc(var(--between) / 2); }
+  [data-at='left'] > .first > .hole { margin-inline: calc(var(--between) / 2) 0; }
+  [data-at='left'] > .ends { margin-inline: 0 calc(var(--between) / 2); }
+  .by, .volume { margin-inline: var(--sign); }
+  .first.bare { padding-inline: calc(var(--between) / 2) 0; }
+  [data-at='left'] > .first.bare { padding-inline: 0 calc(var(--between) / 2); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
-  .all { --full: calc(min(var(--width-wide), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
+  .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(min(var(--width-wide), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }
   .all[data-at='middle'] { justify-items: center; }
   .all > :global(*) { width: var(--wide, var(--full)); }
@@ -144,14 +182,15 @@
   [data-at='left'] > .first { flex-direction: row-reverse; }
   /* The line with a jump at each of its ends, back before it and on after it, whichever side play stands on. */
   .mid { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
-  /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. `--past` is how far it comes out at each side. */
-  .volume { --loud: 0; --past: calc(var(--width-least) / 2 + var(--space-gap)); --out: max(0, var(--loud)); position: relative; }
-  .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--past)); pointer-events: auto; opacity: 0; visibility: hidden; }
+  /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. */
+  .volume { --loud: 0; --left: 0px; --right: 0px; --out: max(0, var(--loud)); position: relative; }
+  .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--right)) 0 calc(-1 * var(--out) * var(--left)); pointer-events: auto; opacity: 0; visibility: hidden; }
   /* The button for the sound is a circle in the round end of the glass, as close to its edge all round. The line takes the rest. */
   .level { display: flex; align-items: center; flex: 1; min-width: 0; margin-inline-start: calc(-1 * var(--space-gap)); }
   /* While it is out nothing else in the row takes a press, so one that misses its line never lands on what lies under the glass. */
   /* What lies right under the glass goes out of sight meanwhile, or it would show through the line. */
   .by { display: flex; opacity: 0; visibility: hidden; }
-  /* At the end of the pill nothing stands for it to lie over, so it makes that room itself. */
-  .volume:last-child { margin-inline-end: calc(var(--out) * var(--past)); }
+  /* What it lacks at the side of the line it takes from there. */
+  .some { --room: 0px; margin-inline-start: var(--room); }
+  [data-at='left'] > .some { margin-inline: 0 var(--room); }
 </style>

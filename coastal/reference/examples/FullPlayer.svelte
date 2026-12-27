@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { About } from '../examples';
   import { saltglass } from '../made-up';
-  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [{ title: 'next', all: { 'What comes next': { of: 'film', next: { id: saltglass.id, name: 'Saltglass', art: saltglass.wide, facts: ['Film', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'Starts in 12 seconds' } } } }] };
+  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [{ title: 'next', all: { 'What comes next': { of: 'film', next: { id: saltglass.id, name: 'Saltglass', art: saltglass.wide, facts: ['Movie', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'Starts in 12 seconds' } } } }] };
 </script>
 <script lang="ts">
   import { Chat, Frame, FullPlayer, Hands, Icon, Pill, Player, type Held, type Playing } from '../../index';

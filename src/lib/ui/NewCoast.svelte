@@ -4,8 +4,8 @@
   import { Apart, Button } from 'coastal/apart';
   import { reportFailure, useClient } from '#lib/ui/client-context.js';
   const { api } = useClient();
-  // With less room than this its words would push the header's navigation out of the middle.
-  const narrow = new MediaQuery('max-width: 1023px');
+  // Where it stands beside the navigation at the foot of the screen, there is only room for its icon.
+  const narrow = new MediaQuery('max-width: 767px');
   let busy = $state(false), failed = $state('');
   reportFailure(() => failed);
   /** A fresh page, so nothing of this one is left running. The server sends it on to the new interface. */

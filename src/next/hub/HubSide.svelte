@@ -4,16 +4,18 @@
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
+  import Proving from '../settings/yours/Proving.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
   import { statuses } from './statuses';
-  let { hub, you, switches = false }: {
+  import type { Switching } from '../switching/switching.svelte';
+  let { hub, you, switching }: {
     hub: Hub;
     /** Whoever looks. */
     you: Person;
-    /** There are other profiles to change to. */
-    switches?: boolean;
+    /** Who else is in the home, when there is one. */
+    switching?: Switching;
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
@@ -26,6 +28,9 @@
   /** What a line in the sidebar leads to. */
   const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: drawn } : undefined; });
   const out = async () => { await fetch('/logout', { method: 'POST' }).catch(() => {}); location.assign('/login'); };
+  // Who is in the home is only asked for once someone wants to see it.
+  $effect(() => { if (hub.who) void switching?.read(); });
+  const people = $derived(switching?.people(you) ?? [you]);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
@@ -40,9 +45,10 @@
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
-    <Switcher people={[you]} value={you.id} bind:open={hub.who} unlock={async () => true} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
+    <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
       <Cells>
-        {#if switches}<Cell icon="friends" label="Switch profile" opens href="/home-profiles" /><Cell icon="settings" label="Manage profiles" opens href="/home-profiles?manage=1" />{/if}
+        {#if switching}<Cell icon="fullscreen" label="Who’s watching" onclick={switching.widen} />{/if}
+        {#if switching?.manages}<Cell icon="friends" label="Manage profiles" opens onclick={() => hub.set(['profile'])} />{/if}
         <Cell icon="logout" label="Log out" onclick={out} />
       </Cells>
     </Switcher>
@@ -50,3 +56,4 @@
   <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />{#if may.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
 </Side>
 <Asking />
+<Proving />

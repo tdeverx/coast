@@ -14,6 +14,10 @@ export type TileContent = {
   art?: string;
   /** The shape of the picture. `behind` fills the tile with it, dark enough to read on. */
   shape?: 'poster' | 'square' | 'circle' | 'behind';
+  /** A picture `behind` runs out towards the name, the way a row in the side has its artwork: whole at the end, and nothing left of it under the name. Without it all of it is there, only darker towards the name. */
+  fades?: boolean;
+  /** In a `row`, the `line` stands beside the label and not under it. For a line as short as a number. */
+  inline?: boolean;
   /** Someone, drawn as an `Avatar`, with how they are. */
   person?: Pick<ComponentProps<typeof Avatar>, 'name' | 'status'>;
   /** How far along it is, 0 to 1. */

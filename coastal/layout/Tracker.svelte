@@ -56,7 +56,7 @@
   let held = false;
   $effect(() => { const to = moving; if (to !== undefined) { held = true; untrack(() => onlook(to)); } else if (held) { held = false; untrack(() => onlook()); } });
   // As in a player: there while a pointer means it, and always for a finger, which cannot point.
-  const wanted = $derived(beside || moving !== undefined || pointing !== undefined), jumps = $derived(finger.current || near);
+  const wanted = $derived(beside || moving !== undefined || pointing !== undefined), jumps = $derived(finger.current || screen.narrow || near);
   $effect(() => { const to = wanted, timer = setTimeout(() => { near = to; }, to ? waits.opens : waits.leaves); return () => clearTimeout(timer); });
 
   const ahead = new Drop<There & { spot: number }>(), aim = $derived(moving ?? pointing);
@@ -77,7 +77,7 @@
 </Along>{/snippet}
 
 <Group down>
-  <div class="tracker" bind:this={home}>
+  <div class="tracker" class:narrow={screen.narrow} bind:this={home}>
     {#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
       {#if ahead.what.art}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.art} name="" /></div>{/if}
       <div class="what" class:alone={!ahead.what.art}><Text lines={1}>{ahead.what.name}</Text><Text role="small" quiet counts>{ahead.what.at}</Text></div>
@@ -85,9 +85,9 @@
     <Surface material="glass" size="panel" shape="pill" nest anchored><div class="in">
       {#if screen.narrow}{@render where()}{/if}
       <div class="row">
-        {@render start?.()}
+        {#if start}<div class="start">{@render start()}</div>{/if}
         <div class="mid" {@attach (node) => pointed(node, (over) => { beside = over; })}>{@render jump(true)}{#if !screen.narrow}{@render where()}{/if}{@render jump(false)}</div>
-        {@render end?.()}
+        {#if end}<div class="end">{@render end()}</div>{/if}
       </div>
     </div></Surface>
   </div>
@@ -95,9 +95,17 @@
 
 <style>
   /* As wide as all the controls of a player, in the middle. */
-  .tracker { position: relative; width: min(100%, var(--width-wide)); margin-inline: auto; pointer-events: auto; }
+  /* What is seen stands equally far apart, as in a player: a button of glass is all of its circle, one without is only its sign. */
+  .tracker { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); position: relative; width: min(100%, var(--width-wide)); margin-inline: auto; pointer-events: auto; }
   .in { display: grid; grid-template-columns: minmax(0, 1fr); }
   .row { --outer-height: var(--size-control); display: flex; align-items: center; }
+  .start, .end { flex: none; display: flex; }
+  .start { margin-inline-end: calc(var(--between) / 2); }
+  .end > :global(*) { margin-inline: var(--sign); }
+  /* Over the row there is the line, so what is left of its width goes evenly between the buttons. */
+  .narrow { --between: 0px; }
+  .narrow .row { justify-content: space-between; }
+  .narrow .mid, .narrow .end { display: contents; }
   .mid { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
   /* It starts out in the glass, and comes up out of its top. */
   .ahead { --ahead: 0px; position: absolute; left: var(--ahead); bottom: 100%; width: max-content; padding-block-end: var(--space-gap); }
