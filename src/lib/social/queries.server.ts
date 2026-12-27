@@ -163,18 +163,21 @@ async function readWorkSocial(userId:string,ids:string[]) {
      union all select season_id from episodes where media_id=a.id and season_id is not null
      union all select show_id from seasons where media_id=a.id
    ) parent
+ ), named as materialized (
+ -- One lookup per title: a plain join reads every title on the server, because the number of descendants is unknown in advance.
+ select d.root,d.id,w.category from descendants d cross join lateral (select category from works where id=d.id offset 0) w
  ), friend as materialized (
  select id from (select case when user_a=${userId}::uuid then user_b else user_a end as id from friendships
   where state='accepted' and ${userId}::uuid in (user_a,user_b)) friends where coast_feature_enabled(id,'social')
  ), shared as materialized (
  -- Sharing depends on the friend, section and category alone, so ask it once per combination, not once per episode.
  select friend.id as user_id,section,category from friend cross join unnest(array['collection','favourites','activity','progress','ratings']) section
-  cross join (select distinct w.category from descendants d join works w on w.id=d.id) categories
+  cross join (select distinct category from named) categories
   where social_visible(friend.id,${userId}::uuid,section,category)
  ), reasons as (${relationshipReasonsOf(user=>sql`${user} in (select id from friend)`)}), visible_related as materialized (
- select distinct d.root,r.user_id,w.category
- from descendants d join reasons r on r.id=d.id join works w on w.id=d.id
- join shared on shared.user_id=r.user_id and shared.section=r.section and shared.category=w.category
+ select distinct named.root,r.user_id,named.category
+ from named join reasons r on r.id=named.id
+ join shared on shared.user_id=r.user_id and shared.section=r.section and shared.category=named.category
  ), visible_friends as (
  select distinct w.root as "workId",u.id as "userId",u.username,
  case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,
