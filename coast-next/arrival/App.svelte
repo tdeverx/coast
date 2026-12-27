@@ -13,7 +13,7 @@
   import Side from './takes/Side.svelte';
 
   const hub = new Hub(), arrival = new Arrival(hub), { picking } = arrival;
-  const asked = new URLSearchParams(location.hash.slice(1)), take = takes.find(({ id }) => id === asked.get('take')), way = ways.find(({ id }) => id === asked.get('way'));
+  const asked = location.hash.slice(1).split('-'), take = takes.find(({ id }) => id === asked[0]), way = ways.find(({ id }) => id === asked[1]);
   if (take) arrival.take = take.id;
   if (way) arrival.start(way.id);
   $effect(() => () => hub.stop());
