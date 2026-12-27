@@ -200,7 +200,7 @@ function strike(group: Group, run: Run) {
 export async function streamPiece(reader: PartyReader): Promise<Response | null> {
   const piece = partyPiece(reader.path), room = piece && roomOf(reader.userId, reader.mediaId);
   if (!piece) return null;
-  return room && await fromParty(reader, room, piece) || inTime(reader.sessionId, piece.number, await reader.read(reader.path, reader.signal));
+  return room && await fromParty(reader, room, piece) || inTime(reader.sessionId, piece.number, () => reader.read(reader.path, reader.signal), reader.signal);
 }
 /** The piece from the party's transcode, or nothing when this person should use their own. */
 async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
@@ -236,9 +236,10 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
   const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const response = await inTime(reader.sessionId, piece.number, await reader.read(sharedResourcePath(reader.path, {
+    const inReach = AbortSignal.timeout(opening ? firstMs : nextMs);
+    const response = await inTime(reader.sessionId, piece.number, () => reader.read(sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), AbortSignal.timeout(opening ? firstMs : nextMs)), true);
+    }), inReach), inReach, true);
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
     if (known && performance.now() - started > madeAgainMs) strike(group, run);

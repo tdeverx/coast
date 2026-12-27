@@ -3,7 +3,8 @@
  * begins further in, because sound needs a moment of silence first and nothing may come before zero. A player that reads on
  * from the one into the other would go back in time, and Chrome stops for good there.
  */
-const packet = 188, wrap = 2 ** 33;
+export const packet = 188;
+const wrap = 2 ** 33;
 /** More than a quarter of a second is another place in the film and not the encoder's lead. */
 const furthest = 90_000 / 4;
 /** When the first and the last picture are decoded, in 90,000ths of a second, and how far apart pictures are. */

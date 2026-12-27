@@ -229,6 +229,27 @@ test('someone alone goes on in time after a pause in which Jellyfin ended their 
   expect(server.shared()).toHaveLength(0);
 });
 
+test('a piece that is still being written is asked for again, also from someone\'s own transcode', async () => {
+  const server = jellyfin();
+  let times = 0;
+  server.answers(async number => new Response(++times < 3 ? film(number).slice(0, -100) : film(number)));
+  const bytes = new Uint8Array(await (await server.ask('ann', 4))!.arrayBuffer());
+  expect(times).toBe(3);
+  expect(bytes).toEqual(film(4));
+});
+
+test('two people who share get no half piece, and one that stays half goes to nobody as the shared one', async () => {
+  const server = await pair();
+  let half = 1;
+  server.answers(async number => new Response(half-- > 0 ? film(number).slice(0, -100) : film(number)));
+  const before = server.shared().length;
+  expect((await (await server.ask('ben', 101))!.arrayBuffer()).byteLength % 188).toBe(0);
+  expect(server.shared().length).toBe(before + 2);
+  server.answers(async (number, session) => new Response(session.startsWith('session-') ? film(number) : film(number).slice(0, -100)));
+  expect((await (await server.ask('ann', 102))!.arrayBuffer()).byteLength % 188).toBe(0);
+  expect(server.asked.at(-1)!.session).toBe('session-ann');
+});
+
 test('the clock of a piece moves as a whole', () => {
   const piece = film(3), later = laterPiece(piece, late), { first, last } = pieceTiming(piece)!;
   expect(pieceTiming(later)).toEqual({ first: first + late, last: last + late, frame });
