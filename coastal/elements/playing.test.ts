@@ -7,6 +7,9 @@ test('says what can be skipped, only while it is on', () => {
   const all = [of('Recap', 0, 50), of('Intro', 50, 80), of('Commercial', 300, 330), of('Preview', 700, 720)];
   expect([0, 50, 79, 80, 310, 710].map((now) => at(now, ...all))).toEqual(['Skip recap', 'Skip intro', 'Skip intro', undefined, 'Skip ads', 'Skip preview']);
 });
+test('says what it is too, for beside its line', () => {
+  expect(skippable({ at: 60, length: 1000, segments: [of('Intro', 50, 80)] })).toEqual({ type: 'Intro', start: 50, end: 80, name: 'Intro', label: 'Skip intro' });
+});
 test('credits only with something after them', () => {
   expect(at(910, of('Outro', 900, 950))).toBe('Skip credits');
   expect(at(910, of('Outro', 900, 999))).toBeUndefined();
