@@ -1,6 +1,7 @@
 <script lang="ts">
   import { enhance } from '$app/forms';
-  import type { SecondStep } from '#lib/auth/sign-in.js';
+  import { page } from '$app/state';
+  import { signInAction, type SecondStep } from '#lib/auth/sign-in.js';
   import { reportFailure } from '#lib/ui/client-context.js';
   import Button from '#lib/ui/components/Button.svelte';
   import InlineField from '#lib/ui/components/InlineField.svelte';
@@ -23,7 +24,7 @@
 <div class="auth-stack">
   <h1 class="sr-only">Second step</h1>
   {#if way !== 'email' || sent}
-    <form method="POST" action="?/step" class="access-form" use:enhance={submit}>
+    <form method="POST" action={signInAction('step', page.url)} class="access-form" use:enhance={submit}>
       {@render kept(way)}
       <AuthSurface>
         <InlineField {label} icon="key">
@@ -36,7 +37,7 @@
   {#if error}<p class="small" role="alert">{error}</p>{/if}
   <div class="auth-actions">
     {#each others as other (other)}
-      <form method="POST" action="?/other" use:enhance={submit}>{@render kept(other)}<AuthSurface anchor><Button size="segment" type="submit" disabled={busy}>{names[other]}</Button></AuthSurface></form>
+      <form method="POST" action={signInAction('other', page.url)} use:enhance={submit}>{@render kept(other)}<AuthSurface anchor><Button size="segment" type="submit" disabled={busy}>{names[other]}</Button></AuthSurface></form>
     {/each}
   </div>
 </div>

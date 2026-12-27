@@ -5,7 +5,7 @@
   import { lines } from './backups';
   import Lines from '../Lines.svelte';
   import type { Server } from './installation.svelte';
-  let { settings }: { settings: Server } = $props();
+  let { settings, onopen }: { settings: Server; onopen: (id: string) => void } = $props();
   const backups = $derived(settings.backups), locked = $derived(!!backups?.policy.recipient);
   // While one is made it is looked at every few seconds, as in the classic interface.
   $effect(() => { if (!settings.backingUp) return; const timer = setInterval(() => { if (!document.hidden) void settings.look(); }, 3000); return () => clearInterval(timer); });
@@ -23,6 +23,7 @@
   <Lines of="plays" {settings} />
   <Lines of="vr" {settings} />
   <Lines of="notes" {settings} />
+  <Cells title="Email"><Cell icon="mail" label="Mail server" line="For codes, invites and new devices" opens onclick={() => onopen('mail')} /></Cells>
 </Stack>
 <Stack>
   <Lines of="backup" {settings}>

@@ -19,14 +19,14 @@ export class Invites {
     const turn = ++this.#turn;
     this.busy = true;
     try {
-      const { items, next, grant, request } = await api<Sent>(`member-invites${after ? `?${new URLSearchParams({ before: after })}` : ''}`, undefined, 'GET');
+      const { items, next, grant, request, letters } = await api<Sent>(`member-invites${after ? `?${new URLSearchParams({ before: after })}` : ''}`, undefined, 'GET');
       if (turn !== this.#turn) return;
-      this.items = after ? [...this.items, ...items] : items; this.next = next; this.allowed = { grant, request }; this.ready = true; this.failed = '';
+      this.items = after ? [...this.items, ...items] : items; this.next = next; this.allowed = { grant, request, letters }; this.ready = true; this.failed = '';
     } catch (cause) { if (turn === this.#turn) this.failed = message(cause); }
     finally { if (turn === this.#turn) this.busy = false; }
   };
   /** Hands back the link. This and `ask` throw, so the form that asked can say it. */
-  make = async (label: string) => { const { code } = await api<{ code: string }>('member-invites', { label }); void this.read(); return location.origin + invitePath(code, true); };
+  make = async (label: string, email?: string) => { const { code } = await api<{ code: string }>('member-invites', { label, ...(email && { email }) }); void this.read(); return location.origin + invitePath(code, true); };
   ask = async (note: string) => { await api('member-invites/request', { note }); await this.read(); };
   back = async ({ id }: Mine) => {
     const send = async () => { await api(`member-invites/${id}`, undefined, 'DELETE'); await this.read(); };

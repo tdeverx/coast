@@ -53,6 +53,7 @@
       : { title: `Make ${name} a member again?`, message: 'They no longer get to any part of the server. They sign in again.', yes: 'Make member', run: () => void people.role(who, 'user') };
   };
   const remove = () => { asker.now = { title: `Delete ${name}?`, message: `Their history, lists and ratings go too. ${who.managed ? 'Their account in Jellyfin stays. ' : ''}This can’t be undone.`, yes: 'Delete', danger: true, run: () => void people.remove(who).then((gone) => { if (gone) onpath(['everyone']); }) }; };
+  const once = () => { asker.now = { title: `Turn off the second step of ${name}?`, message: 'For someone who lost their app and their recovery codes. Make sure it is really them: after this their password is enough.', yes: 'Turn off', danger: true, run: () => void people.once(who) }; };
   const signOut = () => { asker.now = { title: `Sign ${name} out everywhere?`, message: 'They sign in again on every device, and every app they let in loses its key.', yes: 'Sign out', run: () => void people.signOut(who) }; };
 
   let handing = $state(false), word = $state(''), sending = $state(false), wrong = $state('');
@@ -103,6 +104,7 @@
       {#if behind && !home}
         <Cell icon="mail" label="Email" disabled={off && !me}><Field kind="email" length={254} autocomplete="off" placeholder="None" value={behind.email ?? ''} ondone={mail} /></Cell>
         <Cell icon="key" label="Password" value={behind.password ? undefined : 'None'} disabled={off} opens open={secret} onclick={() => (secret = true)} />
+        {#if behind.twice}<Cell icon="shield" label="Second step" value="On" disabled={off || me} opens onclick={once} />{/if}
       {/if}
       {#if people.you.owner && !isMember && !who.owner}<Cell icon="key" label="Make the server’s owner" line={who.disabled ? 'Not while suspended' : undefined} disabled={who.disabled} opens onclick={() => { word = wrong = ''; handing = true; }} />{/if}
       <Cell icon="logout" label="Sign out everywhere" disabled={off} onclick={signOut} />

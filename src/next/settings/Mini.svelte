@@ -9,7 +9,7 @@
   let { settings, onopen }: { settings: Yours; onopen: (tab: string) => void } = $props();
   const near = $derived(settings.near);
   /** The ones with nothing at hand, and only those with something in them for whoever is in use. */
-  const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (built(id) ?? groups.some((group) => settings.of(group.settings).length))));
+  const others = $derived(yours.filter(({ id, label, groups }) => !near.some(({ name }) => name === label) && (built(id, settings.account.managed) ?? groups.some((group) => settings.of(group.settings).length))));
   // The server answers this address, not the app, so the browser has to ask for it.
   const classic = () => location.assign('/classic');
   // The browser keeps posters and backdrops so that a page comes back fast. Only the server can tell it to let go of them.

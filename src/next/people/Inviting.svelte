@@ -3,12 +3,13 @@
   import { untrack } from 'svelte';
   import { Button, Cell, Cells, Empty, Field, Picker, Section, Stack, Swap, Waiting } from 'coastal';
   import { message } from '#lib/ui/client.js';
-  import { blank, bodyOf, good, kinds, lastDay, limited, limits, memberFor, takes, usable, why, within, type Account, type Form, type Library } from './joining';
+  import { told } from '../notes/told';
+  import { blank, bodyOf, good, kinds, lastDay, limited, limits, mailed, memberFor, takes, usable, why, within, type Account, type Form, type Library } from './joining';
   import type { Joining } from './joined.svelte';
   import Links from './Links.svelte';
   let { joining, ondone }: { joining: Joining; /** It is made, and its links were seen. */ ondone: () => void } = $props();
   const { groups: read, servers: asked } = $derived(joining);
-  const load = () => { void joining.groups.load(); void joining.servers.load(); };
+  const load = () => { void joining.came.load(); void joining.groups.load(); void joining.servers.load(); };
   $effect(() => untrack(load));
   const stage = $derived([read.stage, asked.stage].find((stage) => stage !== 'ready') ?? 'ready');
   const groups = $derived(read.data ?? []), servers = $derived(asked.data ?? []);
@@ -44,7 +45,11 @@
   const send = async () => {
     if (!ready || busy) return;
     busy = true; wrong = '';
-    try { links = await joining.invite(bodyOf($state.snapshot(form), servers, group)); } catch (cause) { wrong = message(cause); } finally { busy = false; }
+    try {
+      const made = await joining.invite(bodyOf($state.snapshot(form), servers, group));
+      // The letter has a link of its own, so there is none to hand over.
+      if (mailed(form)) { told.say({ icon: 'mail', tone: 'success', title: 'Invite sent', line: form.email.trim() }); ondone(); } else links = made;
+    } catch (cause) { wrong = message(cause); } finally { busy = false; }
   };
 </script>
 
@@ -58,6 +63,7 @@
   <Stack onsend={send}>
     <Cells label="Invite someone" disabled={busy} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Cell icon="uppercase" label="For"><Field required length={limits.label} autocomplete="off" bind:value={form.name} /></Cell>
+      {#if joining.came.data?.letters}<Cell icon="mail" label="Email it to"><Field kind="email" note="Optional" length={254} autocomplete="off" bind:value={form.email} /></Cell>{/if}
       <Picker icon="friends" label="Group" options={[{ value: '', label: 'No group' }, ...groups.map(({ id, name }) => ({ value: id, label: name }))]} empty="No group" bind:value={() => form.group, (to) => pick(to as string)} />
       <Picker icon="server" label="Jellyfin account" line={why(servers, group)} options={choices} bind:value={() => form.account as string, (to) => { form.account = to as Account; }} />
       <Swap id={form.account === 'coast' || usable(servers).length < 2 ? undefined : 'server'} what={form.account === 'coast' || usable(servers).length < 2 ? undefined : usable(servers)}>{#snippet children(there)}
@@ -69,10 +75,10 @@
       {/snippet}</Swap>
       <Picker icon="userCheck" label="Member for" options={lasts} empty="No end" more={stays} bind:value={() => form.member, (to) => { form.member = to as string; }} />
       <Picker icon="calendar" label="Link works until" options={works} more={ends} bind:value={() => form.days, (to) => { form.days = to as string; }} />
-      <Cell icon="ticket" label="Good for"><Field kind="number" required min={1} max={limits.people} note={form.of === '1' ? 'person' : 'people'} bind:value={form.of} /></Cell>
-      <Cell icon="copy" label="Make"><Field kind="number" required min={1} max={limits.links} note={form.links === '1' ? 'link' : 'links'} bind:value={form.links} /></Cell>
+      {#if !mailed(form)}<Cell icon="ticket" label="Good for"><Field kind="number" required min={1} max={limits.people} note={form.of === '1' ? 'person' : 'people'} bind:value={form.of} /></Cell>
+      <Cell icon="copy" label="Make"><Field kind="number" required min={1} max={limits.links} note={form.links === '1' ? 'link' : 'links'} bind:value={form.links} /></Cell>{/if}
     </Cells>
-    <Button tinted submit wide label={form.links === '1' || !within(form.links, limits.links) ? 'Invite' : `Make ${form.links} links`} {busy} disabled={!ready} />
+    <Button tinted submit wide label={mailed(form) ? 'Send it' : form.links === '1' || !within(form.links, limits.links) ? 'Invite' : `Make ${form.links} links`} {busy} disabled={!ready} />
   </Stack>
 </Section>
 

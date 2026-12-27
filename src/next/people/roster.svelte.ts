@@ -114,6 +114,8 @@ export class People {
   email = (who: Someone, email: string) => this.#does(`The email of ${nameOf(who)}`, () => api(`admin/users/${who.id}`, { email }, 'PATCH'), who.id);
   /** Throws, so the form that asked can say it. */
   password = (who: Someone, password: string) => this.#run(() => api(`admin/users/${who.id}`, { password }, 'PATCH'), who.id);
+  /** For someone who lost what their second step asks for. The password alone is enough then. */
+  once = (who: Someone) => this.#does(`The second step of ${nameOf(who)}`, () => api(`admin/users/${who.id}/second-step`, {}, 'DELETE'), who.id);
   /** Nothing leaves it to the server. */
   speed = (who: Someone, what: { personalBitrateMbps: number | null } | { sharedBitrateMbps: number | null }) => this.#does(`The speed for ${nameOf(who)}`, () => api(`admin/users/${who.id}`, what, 'PATCH'), who.id);
   /** Keeps them out of Jellyfin, or lets them back in. */

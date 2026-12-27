@@ -17,8 +17,9 @@ function stepOf(form: FormData): Step {
   const ways=String(form.get('ways')??'').split(' ').filter((one): one is SecondStep => secondSteps.includes(one as SecondStep));
   return {token:String(form.get('token')??''),ways,way:ways.find(one => one===way) ?? ways[0]};
 }
+// Each has a name: SvelteKit refuses a page that has a `default` beside named ones, once it is built.
 export const actions = {
-  default: async (event) => {
+  password: async (event) => {
     const form=await event.request.formData();let entered;
     try { entered=await signInByPassword(event,{username:form.get('username'),password:form.get('password')},event.url.searchParams.get('next')); }
     catch (cause) { const said=wrong(cause,'Check your username and password.'); if(!said)throw cause; return fail(said.status,{error:said.error}); }

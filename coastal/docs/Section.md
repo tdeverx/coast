@@ -8,7 +8,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | --- | --- | --- | --- |
 | `title` | `string` | required |  |
 | `href` | `string` |  | The whole of it is there, and the title leads to it. |
-| `list` | `boolean \| 'whole' \| 'cards'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width. |
+| `list` | `boolean \| 'whole' \| 'cards'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width, smaller in a `Side` like every card there. |
 | `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |

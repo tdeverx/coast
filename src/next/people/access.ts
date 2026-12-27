@@ -27,7 +27,7 @@ export type Exception = { right: string; value: RightValue; until: string | null
 /** What one person has, what their group says, and what is theirs alone. */
 export type Has = { id: string; managed: boolean; groupId: string | null; now: Sheet; group: Sheet | null; exceptions: Exception[] };
 /** The account behind it: how they sign in, and what is held back of the server's own speed. Without a number it is the server's. */
-export type Behind = { email: string | null; password: boolean; stream: number | null; shared: number | null };
+export type Behind = { email: string | null; password: boolean; /** Whether something is asked for after the password. */ twice: boolean; stream: number | null; shared: number | null };
 /** Someone who would like to send an invite. */
 export type Wish = { id: string; userId: string; note: string };
 export type Change = { right: string; from: RightValue; to: RightValue };
@@ -199,7 +199,7 @@ export function said(who: Someone, { you, may }: Pick<Everything, 'you' | 'may'>
 // What changed.
 const events: Record<string, string> = {
   'account.access-updated': 'Access changed', 'account.updated': 'Account changed', 'account.suspended': 'Suspended', 'account.restored': 'Back again', 'account.deleted': 'Account deleted', 'account.expired': 'Account ended',
-  'account.membership': 'Another end for the account', 'account.revoke-sessions': 'Signed out everywhere', 'account.owner': 'Owner now', 'account.home-policy': 'Limits of the home changed',
+  'account.membership': 'Another end for the account', 'account.revoke-sessions': 'Signed out everywhere', 'account.password': 'New password', 'account.second-step-cleared': 'Second step turned off', 'account.strange-sign-in': 'A sign-in that wasn’t theirs', 'account.owner': 'Owner now', 'account.home-policy': 'Limits of the home changed',
   'account.jellyfin-disable': 'Jellyfin switched off', 'account.jellyfin-restore': 'Jellyfin back on', 'invite.claimed': 'Joined with an invite', 'invite.ready': 'Ready to go', 'invite.provisioning-failed': 'Jellyfin account not made',
   'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to',
   'member.grant-updated': 'What they may invite', 'member.approved': 'An invite to give away', 'member.denied': 'No invite to give away',

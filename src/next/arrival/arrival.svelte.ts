@@ -5,17 +5,13 @@ import type { SecondStep } from '#lib/auth/sign-in.js';
 import type { Arriving, Welcome } from '#lib/server/auth/arrival.server.js';
 import { passwordRules } from '#lib/auth/passwords.js';
 import { api, ApiError, message } from '#lib/ui/client.js';
+import { codeOf, shut, type Options } from '../keys';
 import { goInAs, Picking, readWho, type Went } from '../switching/picking.svelte';
 import { atHome, blank, entries, inviteOf, mailServer, owner, servers, theirs, type StepId } from './entries';
 
 type Entered = Went | { step: { token: string; ways: SecondStep[] } };
 type Invite = { code: string; inviter: string | null; inviterAvatar: string | null; server: string | null; email: string | null };
-type Options<K extends (...args: never[]) => unknown> = { token: string; options: Parameters<K>[0] extends { optionsJSON: infer T } ? T : never };
 const anyone = 'new';
-/** What Coast said about it, for the one who can do something with it. */
-const codeOf = (cause: unknown) => (cause instanceof ApiError ? (cause.details as { code?: string } | undefined)?.code : undefined);
-/** Someone closed the browser's own question. Nothing went wrong then. */
-const shut = (cause: unknown) => cause instanceof Error && ['NotAllowedError', 'AbortError'].includes(cause.name);
 
 export class Arrival {
   /** Where someone has been, the step they are on last. */
@@ -108,13 +104,15 @@ export class Arrival {
   });
   /** The lamp is out while nothing is connected. It looks round while it asks TMDB, and the clouds come over when that does not work. */
   readonly weather = $derived<'search' | 'overcast' | 'dark'>(this.step === 'titles' && this.busy ? 'search' : this.step === 'titles' && this.error ? 'overcast' : 'dark');
-  readonly backs = $derived(this.trail.length - 1 > this.#from);
+  /** Making an account starts from signing in, so its first step leads back there. */
+  readonly #begins = $derived.by(() => this.page.way === 'register' && this.trail.length === 1);
+  readonly backs = $derived(this.#begins || this.trail.length - 1 > this.#from);
 
   look = (id: string) => { if (id === this.front || this.busy) return; this.front = id; this.error = undefined; };
   go = (to: StepId) => { this.trail = [...this.trail, to]; this.error = undefined; this.resent = false; };
   /** The same, and there is no way back from it. */
   #on(to: StepId) { this.go(to); this.#from = this.trail.length - 1; }
-  back = () => { if (this.busy || !this.backs) return; this.trail = this.trail.slice(0, -1); this.error = undefined; };
+  back = () => { if (this.busy || !this.backs) return; if (this.#begins) return location.assign('/login'); this.trail = this.trail.slice(0, -1); this.error = undefined; };
   /** From the start again, with what went wrong. */
   #over(error: string) { this.trail = this.trail.slice(0, 1); this.values.password = ''; this.error = error; }
   /** Someone new in the sidebar, from the screen that asks who is watching. */

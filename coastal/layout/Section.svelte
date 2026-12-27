@@ -28,7 +28,7 @@
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
-    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width. */
+    /** As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width, smaller in a `Side` like every card there. */
     list?: boolean | 'whole' | 'cards';
     /** Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. */
     shown?: string;
@@ -107,6 +107,8 @@
   const fit = (cards: boolean): Attachment<HTMLElement> => (node) => {
     if (!cards) return;
     let times = 1;
+    // Their usual size where this stands: smaller in a `Side`.
+    const base = (node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
     const fill = () => {
       // As it is laid out, not as it is drawn: a card may still be growing into place.
       const first = node.firstElementChild, one = first ? parseFloat(getComputedStyle(first).width) : 0;
@@ -114,7 +116,7 @@
       const { paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap), usual = one / times;
       const room = node.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
       const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap))) - gap)) / usual) / 1000;
-      if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * var(--size-card))`);
+      if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * ${base})`);
     };
     // Right away, not only once it is watched: whoever comes back to a place further down needs all of its height at once.
     fill();
