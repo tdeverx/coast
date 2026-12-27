@@ -71,9 +71,11 @@
   });
 
   // Everything Coast tells whoever looks: the pill says it, and Activity keeps it. Read anew when the count of what is unread changes.
+  // One for each account: `user` is another object after every look at the session, and a new one takes what just came as already there.
   let history: History | undefined = $state.raw();
+  const teller = $derived(user?.access?.libraryOnly ? undefined : user?.id);
   $effect(() => {
-    if (!user || user.access?.libraryOnly) return;
+    if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
