@@ -10,7 +10,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { intoParty } from '../hub/going.svelte';
-  import { badgesOf, type BadgeId, type Facts, type Kind } from './badges';
+  import { badges, badgesOf, type BadgeId, type Facts, type Kind } from './badges';
   import { looksUp, minute, parties, playing, told } from './facts.svelte';
   import { filmed, growing, Showing } from './growing.svelte';
   import type { Known } from './known.svelte';
@@ -92,7 +92,7 @@
     return guide && !placed ? { ...set, 'top-left': [...(set['top-left'] ?? []), 'watched'] } : set;
   });
   /** Whether you have seen it, as something to press. What still has to come cannot have been seen. */
-  const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
+  const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, tone: now.watched && places.coloured('watched') ? badges.find(({ id }) => id === 'watched')?.tone : undefined, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
   const ticks = $derived(slim !== undefined && !picking && !now.comes);
 </script>
 

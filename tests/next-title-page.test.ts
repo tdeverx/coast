@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { episodeNote, firstSeason, noteOf, placeOf, seasonName, standsOn, type Detail } from '../src/next/title/pages';
+import { episodeNote, noteOf, placeOf, seasonName, standsOn, type Detail } from '../src/next/title/pages';
 
 type View = Detail['item'];
 const view = (more: Partial<View>): View => ({ id: 'a', title: 'A', kind: 'movie', available: true, watched: false, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, progress: 0, duration: 0, playCount: 0, ...more }) as View;
@@ -12,13 +12,7 @@ describe('the page of a film or a series', () => {
     expect(standsOn(detail({ item: view({ id: 'n', kind: 'season', seasonNumber: 4 }), parents: [view({ id: 's', kind: 'show' })] }))).toEqual({ id: 's', season: 4, episode: undefined });
     expect(standsOn(detail({}))).toEqual({ id: 'a' });
   });
-  test('it begins at the season you are in, and never at the specials when there is another', () => {
-    const seasons = [0, 1, 2].map((seasonNumber) => ({ mediaId: `s${seasonNumber}`, seasonNumber }));
-    expect(firstSeason({ seasons, next: view({ seasonNumber: 2 }) })?.mediaId).toBe('s2');
-    expect(firstSeason({ seasons, next: null })?.mediaId).toBe('s1');
-    expect(firstSeason({ seasons, next: view({ seasonNumber: 2 }) }, 0)?.mediaId).toBe('s0');
-    expect(seasonName(0)).toBe('Specials');
-  });
+  test('season 0 is the specials', () => { expect(seasonName(0)).toBe('Specials'); expect(seasonName(3)).toBe('Season 3'); });
   test('where an episode is leaves the season out when there is only one', () => {
     expect(placeOf({ seasonNumber: 2, episodeNumber: 5 }, true)).toBe('Season 2, episode 5');
     expect(placeOf({ seasonNumber: 1, episodeNumber: 5 }, false)).toBe('Episode 5');

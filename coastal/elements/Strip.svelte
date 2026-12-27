@@ -1,11 +1,13 @@
 <!--
   A narrow slice of a picture round the one `Card`, for a row where all the parts of one thing stand side by side, like the episodes of a season. One of them can be open, and is as wide as any wide card.
-  It is only the size, and what stands under it. The card stays the same card, and answers as it does anywhere.
+  It is only the size, and what stands under it. The card stays the same card, and answers as it does anywhere. It is made once it comes near, so a row can hold every episode there is.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Blurred from '../materials/Blurred.svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
+  import { nearScreen } from '../materials/near';
   import { firstOf, missed } from './missing';
   import { useNearby } from './nearby.svelte';
   import Text from './Text.svelte';
@@ -25,6 +27,9 @@
     children: Snippet<[picture: Snippet]>;
   } = $props();
   const { share, focus, fade } = useMotion(), here = useNearby(undefined, true);
+  /** It is about to be in sight, or was. Until then only its room is there. */
+  let made = $state(false);
+  const nears: Attachment<HTMLElement> = (node) => { if (untrack(() => made)) return; const stop = nearScreen(node, (near) => { if (near) { stop(); made = true; } }); return stop; };
   const all = $derived(typeof art === 'string' ? [art] : art ?? []);
   /** How many of them did not load. */
   let past = $state(0);
@@ -35,15 +40,16 @@
 
 {#snippet picture()}<span class="picture" data-corner>{#if shown}{#if sealed}<span class="seal"><Blurred art={shown} hides /></span>{/if}{#key shown}<img src={shown} alt="" loading="lazy" decoding="async" draggable="false" onerror={fail} {@attach fade(() => !sealed || open, 'push')} />{/key}{/if}</span>{/snippet}
 
-<div class="strip" {@attach here.watch} {@attach share('--open', () => open, 'push')}>
-  <div class="card">{@render children(picture)}</div>
-  <div class="under">{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div></div>
+<div class="strip" {@attach here.watch} {@attach nears} {@attach share('--open', () => open, 'push')}>
+  <div class="card">{#if made}{@render children(picture)}{/if}</div>
+  <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}</div>
 </div>
 
 <style>
   .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * 16 / 9); --whole: min(var(--long), 100vw - 2 * var(--space-edge)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
   /* Closed it is as wide as a button with the nested gap round it, so its ends are round and run along with that button. Open it has the corner of every card. */
   .card { --outer-corner: calc(var(--height-row) / 2 + var(--open) * (var(--radius) - var(--height-row) / 2)); }
+  .card { width: var(--across); height: var(--tall); }
   .picture { --corner: var(--outer-corner, var(--radius)); --side: min(var(--tall), var(--across)); position: relative; display: block; width: var(--across); height: var(--tall); overflow: hidden; background: var(--fill-quiet); }
   /* It never grows or shrinks along, the strip only shows more of it. */
   img, .seal { position: absolute; top: 0; left: calc(100% / 2); translate: calc(-100% / 2); display: block; width: var(--whole); height: 100%; object-fit: cover; }

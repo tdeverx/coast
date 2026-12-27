@@ -786,6 +786,22 @@ export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; cr
   return { cast: saved?.cast ?? [], credits: saved?.credits ?? [] };
 }
 
+/** Every episode of a show in the order they are watched, the specials after all of them. */
+export async function showEpisodes(userId: string, showId: string): Promise<{ episodes: MediaView[] }> {
+  v.parse(uuidSchema, showId);
+  const [show] = await mediaViews(userId, { ids: [showId] });
+  if (show?.kind !== 'show') throw new AppError(404, 'This title was not found.');
+  const rows = await getDb()
+    .select({ id: s.episodes.mediaId })
+    .from(s.episodes)
+    .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
+    .where(eq(s.episodes.showId, showId))
+    .orderBy(sql`(${s.episodes.isSpecial} or ${s.episodes.seasonNumber}<=0)`, asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber), asc(s.episodes.mediaId));
+  const episodes = await mediaViewsForIds(userId, rows.map(({ id }) => id));
+  // The pictures of the show and its seasons would come along with every single one of them.
+  return { episodes: episodes.map((one) => (one.backdrop && one.artworkSources ? { ...one, artworkSources: { episode: one.artworkSources.episode } } : one)) };
+}
+
 export async function detailsData(userId: string, id: string, includeChildren = true) {
   v.parse(uuidSchema, id);
   const [item] = await mediaViews(userId, { ids: [id], airedProgress: true });
