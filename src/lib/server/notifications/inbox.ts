@@ -57,9 +57,11 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  room.media_id,recommendation.work_id,request.media_id,case when job.payload->>'mediaId'~'^[0-9a-fA-F-]{36}$' then (job.payload->>'mediaId')::uuid end,case when n.source_key~'^available:[0-9a-fA-F-]{36}$' then substring(n.source_key from 11)::uuid end) as work_id,
  job.kind as job_kind,provider.id as job_instance,job.connection_id as job_connection,job.payload->'_jobFailure'->>'code' as failure_code,provider.name as service_name,provider.provider as provider_kind,
  request.state as request_state,case when room.id is not null then case when room.ended_at is not null then 'Ended' when room.paused then 'Paused' else 'Playing' end end as session_state
- from notifications n left join outbox_actions job on n.kind='external-action'
-   and job.id=${getSql().unsafe(notificationJobSql('n'))}
-   and (job.user_id=n.user_id or ${user.role==='admin'} and n.source_key like 'job-attention:%')
+ from notifications n
+ -- One lookup per notice: a plain join reads every job with its payload, for each open page.
+ left join lateral(select id,user_id,connection_id,kind,state,payload from outbox_actions where n.kind='external-action'
+   and id=${getSql().unsafe(notificationJobSql('n'))}
+   and (user_id=n.user_id or ${user.role==='admin'} and n.source_key like 'job-attention:%') offset 0) job on true
  left join provider_connections connection on connection.id=job.connection_id
  left join provider_instances provider on provider.id=connection.instance_id or (job.kind in ('tmdb.refresh','tmdb.recommendations','igdb.recommendations','trakt.air-schedule') and job.kind like provider.provider||'.%' and provider.id::text=job.payload->>'instanceId')
  left join social_recommendations recommendation on n.kind='recommendation' and recommendation.id::text=n.data->>'subjectId' and recommendation.recipient_id=n.user_id
@@ -70,7 +72,7 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  and (job.id is null or job.state not in ('cancelled','succeeded') or ${getSql().unsafe(causeOpenSql('n','job'))})
  ), visible as (
  select n.*,w.category
- from context n left join works w on w.id=n.work_id
+ from context n left join lateral(select id,category from works where id=n.work_id offset 0) w on true
  where (${filters.segment}='all' or case when n.kind in ('friend-request','friend-accepted','recommendation','reaction','synced-invite') then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
