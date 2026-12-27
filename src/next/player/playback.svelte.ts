@@ -178,7 +178,7 @@ export class Playback {
     return this.#over || !!this.engine.outro || now.length - now.at <= NEXT;
   });
   /** Which one went back to the small player at its credits. */
-  #left: string | undefined;
+  #left = $state<string>();
   /** Going on to it, until that plays. What was shown of it stays meanwhile. */
   #going = $state.raw<{ from: string; to: Featured }>();
   /**
@@ -191,6 +191,9 @@ export class Playback {
     if (!this.#offers || !next || !now || !(this.engine.outro || (this.#over && (!this.#goes || this.engine.credits.reason === 'terminal')))) return;
     return upNextOf(next, this.#goes && !this.#over ? this.#until - now.at : undefined);
   });
+
+  /** Its credits are what the small player is there for now, so it stays in sight. */
+  readonly rolls = $derived(!!this.upNext || (!this.whole && !!this.#left && this.#left === this.engine.player.session?.id));
 
   /** Near the end of an episode, the next one, and once it is over what can be done then. Only on the whole screen, where someone is looking. */
   readonly offer = $derived.by((): NoteContent[] => {

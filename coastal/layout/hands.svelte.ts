@@ -17,6 +17,8 @@ export class Hands {
   /** From the pill: the keyboard is in it, and how high it stands from the foot of the screen, in px. */
   keys = $state(false);
   high = $state(0);
+  /** How far apart what is seen in the grown row stands, in px, for the buttons that stand at its ends. */
+  between = $state<number>();
   /** What is said or written stands where the subtitles do, so those come up at the top. */
   talks = $state(false);
   /** What is open in it, by its id. */

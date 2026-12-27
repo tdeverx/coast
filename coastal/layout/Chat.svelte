@@ -104,7 +104,7 @@
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
-  // A way past an intro and the like, for as long as that is on. Small, the pill holds it itself, see `Controls`. With all the controls or the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
+  // A way past an intro and the like, for as long as that is on. The controls have it among them, see `Controls`. With the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
   const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
   // It brings the pill along at first. After that the two come and go together.
@@ -118,7 +118,7 @@
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
   $effect.pre(() => {
-    const next = label && end !== undefined && up && held && form !== 'basic' && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
+    const next = label && end !== undefined && up && held && form !== 'basic' && form !== 'all' && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
@@ -289,14 +289,14 @@
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
-            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
+            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
               {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player && player.playing.kind !== 'book'}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
+            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')} {@attach share('--apart', () => quits, 'push')} {@attach follow('--between', () => player?.hands.between, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -372,9 +372,12 @@
   .held .pick { --ends: var(--size-control); }
   /* Whole controls in the line. At rest it is as big as your picture in the other corner, with as little round it. */
   .end, .play { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
-  .end { display: flex; gap: var(--space-tight); }
+  /* Among all of the controls they stand as far apart as those do. */
+  .end { --apart: 0; --between: var(--space-gap); --wider: calc(var(--apart) * (var(--between) - var(--space-tight))); display: flex; gap: var(--space-tight); }
+  .end > :global(:not(:first-child, .leave)) { margin-inline-start: var(--wider); }
+  [data-at='left'] .end > :global(:not(:first-child, .leave)) { margin-inline: 0 var(--wider); }
   /* The way out, at the very end, only while the controls are all there. It has no room until then, so the others stand where they always do. */
-  .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight))); margin-inline-start: calc(-1 * var(--space-tight)); }
+  .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight) + var(--wider))); margin-inline-start: calc(-1 * var(--space-tight)); }
   [data-at='left'] .leave { justify-content: start; margin-inline: 0 calc(-1 * var(--space-tight)); }
   .leave > div { opacity: 0; visibility: hidden; }
   /* The button stands at the edge the pill does, under the pictures. */
