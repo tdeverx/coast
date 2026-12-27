@@ -20,12 +20,12 @@ export type One = {
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
 export type Channel = { name: string; all: Slot[] };
 export type Pile = { id: string; name: string; line: string; arts: string[]; href: string };
-export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number };
+export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number; next?: MediaView };
 /** What a row has in its title to choose from: how many stars, until when, or which network. */
 export type Choice = string | number;
 
 /** Fewer than this is no row. */
-export const ENOUGH = 3, MANY = 20, LINES = 4;
+export const ENOUGH = 3, MANY = 20, LINES = 3;
 export const known = (item: ShelfItem): item is MediaView => !('href' in item);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** What it has in common with all of these, by what the catalogue says it is. */
@@ -52,6 +52,13 @@ export function daysOf(items: ShelfItem[], now = new Date()): One[] {
     const label = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
     return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label }) };
   });
+}
+/** How long until it comes out, in words. */
+export function untilOf(item: MediaView, now = new Date()): string | undefined {
+  const date = dateOf(item);
+  if (!date) return undefined;
+  const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  return away < 0 ? 'Out now' : away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : `In ${away} days`;
 }
 const pad = (much: number) => String(much).padStart(2, '0');
 /** 1410 is 23:30, and what is after midnight begins again. */

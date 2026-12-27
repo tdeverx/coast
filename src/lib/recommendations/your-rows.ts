@@ -21,6 +21,8 @@ export type RowPlan = {
   collections: boolean;
   /** Something you follow has a date in the next 90 days. */
   releases: boolean;
+  /** A movie you want comes out soon, and you have those that came before it. */
+  before: boolean;
   /** Shows of at least three networks. */
   networks: boolean;
   /** Parties you were at with someone else. */
@@ -39,7 +41,9 @@ export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cov
 /** `at`: which of them comes next, counted from 0. */
 export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: number };
 
-/** `artworks`: up to six posters. */
+/** What came before `next`, the oldest first. `watched`: when, for each you have seen, or nothing where nobody knows when. */
+export type BeforeAnswer = { next: MediaView | null; items: MediaView[]; watched: Record<string, string | null> };
+/** `covers`: up to six posters. */
 export type Network = { name: string; many: number; covers: Cover[] };
 export type NetworksAnswer = { networks: Network[] };
 export type ItemsAnswer = { items: MediaView[] };

@@ -1,6 +1,6 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, NetworksAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, NetworksAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { picturesOf } from '../pictures';
@@ -57,6 +57,10 @@ export class Asks {
       case 'genre': return { cards: (await this.#items('experiments/row', { category: 'screen', genre: own.genre, reason: 'liked', page: '1', seed: this.seed })).slice(0, MANY).map((item) => card(item, made(item))) };
       case 'miss': return { cards: (await this.#items('experiments/recommendations', { category: 'screen', available: 'true', page: '1', seed: this.seed })).slice(0, 6).map((item) => card(item, made(item))) };
       case 'releases': return { cards: daysOf((await this.#get<{ items: ShelfItem[] }>('planning', { view: 'releases', category: 'screen' })).items) };
+      case 'before': {
+        const { next, items, watched } = await this.#get<BeforeAnswer>('for-you/before');
+        return next ? { next, cards: items.map((item) => card(item, item.id in watched ? watchedIn(watched[item.id] ?? undefined) ?? 'Watched' : 'Not seen yet')) } : undefined;
+      }
       case 'years': return { cards: (await this.#get<DecadesAnswer>('for-you/years', { seed: this.seed })).decades.flatMap(({ from, items }) => items.map((item, at) => card(item, item.year ? String(item.year) : undefined, at ? {} : { place: `${from}s` }))) };
       case 'stars': {
         const { items, watched } = await this.#get<RatedAnswer>('for-you/rated', { stars: String(choice) });

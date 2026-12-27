@@ -2,7 +2,7 @@
 import type { RowPlan, RowSeed } from '#lib/recommendations/your-rows.js';
 
 export type Own =
-  | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'nights' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
@@ -51,6 +51,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     ...(knownOne ? [knownOne] : []),
     { row: 'tonight' },
     ...when(plan.releases, { row: 'releases' as const }),
+    ...when(plan.before, { row: 'before' as const }),
     ...(one ? [one] : []),
     ...when(plan.popular, { row: 'top' as const, kind: 'show' as const }),
     ...(knownTwo ? [knownTwo] : []),

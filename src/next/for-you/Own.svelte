@@ -11,7 +11,7 @@
   import { picturesOf } from '../pictures';
   import { nameOf } from '../titles';
   import type { Asks } from './asks';
-  import { clock, endings, minuteOf, type Choice, type Filled, type One } from './cards';
+  import { clock, endings, minuteOf, untilOf, type Choice, type Filled, type One } from './cards';
   import type { Own } from './spread';
   let { own, asks, known, rated = [] }: {
     own: Own;
@@ -60,6 +60,7 @@
       case 'genre': return genre;
       case 'miss': return 'Don’t miss';
       case 'releases': return 'Coming up';
+      case 'before': return all?.next ? `Before ${nameOf(all.next)}` : 'Before the next one';
       case 'years': return 'Through the years';
       case 'stars': return `You gave these ${choice} stars`;
       case 'in-time': return `Over by ${clock(Number(choice))}`;
@@ -70,7 +71,7 @@
       case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'like' ? likeSays : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   const later = () => { choice = ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!; };
   const lines = $derived(own.row === 'top' && own.kind === 'movie');
 </script>
@@ -79,6 +80,8 @@
 {#snippet leftSays()}{#if all?.show}{@render named(all.show)}{/if}{/snippet}
 {#snippet likeSays()}<Text role="title">More like</Text>{#if own.row === 'like'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
+{#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
+{#snippet beforeEnd()}<Text quiet>{all?.next && untilOf(all.next)}</Text>{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
 {#snippet genreSays()}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} />{/snippet}</Swap>{/if}{/snippet}
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) choice = value; }} />{/snippet}
@@ -93,7 +96,7 @@
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss'} {known} onpoint={point(it)} />{/snippet}
 
 {#if filled !== 'none' || chooses && choice}
-  <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={String(choice)} end={own.row === 'networks' && choice ? back : undefined} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
+  <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={String(choice)} end={own.row === 'networks' && choice ? back : all?.next ? beforeEnd : undefined} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && own.row === 'networks'}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => (choice = id)} />{/each}
