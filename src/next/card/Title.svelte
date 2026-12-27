@@ -18,12 +18,16 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, small = false, aside = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
     large?: boolean;
+    /** Where very many stand together: only its picture and its menu. */
+    small?: boolean;
+    /** It steps back behind the ones beside it. */
+    aside?: boolean;
     caption?: boolean;
     /** Among all the parts of one thing, where what you have seen is worth knowing whichever badges you picked. */
     guide?: boolean;
@@ -62,7 +66,7 @@
   const onpick = $derived(target && (() => picks.start(target)));
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
-  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
+  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
   let rests = $state(false);
   // Someone who asked for less movement gets none that they did not start.
   const rest = (picture: HTMLElement, on?: HTMLElement) => {
@@ -96,8 +100,8 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
-      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
+    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+      badges={small && !picking ? [] : [...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />

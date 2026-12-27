@@ -13,6 +13,7 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
@@ -221,6 +222,8 @@
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
     {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
+  <!-- The bar of a page steps aside for whatever has the whole screen, and for the open search on a phone. -->
+  {#if foot.is}{@render foot.is(!full && !alone && !picks.on && !said && !(screen.narrow && hub.open))}{/if}
 {/snippet}
 
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!full || hub.open)} />{/snippet}

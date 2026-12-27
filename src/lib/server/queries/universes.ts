@@ -71,8 +71,8 @@ export async function universeData(viewer: string, id: string): Promise<Universe
   const db = getDb();
   const [universe] = await open(viewer) ? await db.select().from(s.universes).where(eq(s.universes.id, id)).orderBy(asc(s.universes.id)).limit(1) : [];
   if (!universe) throw new AppError(404, 'This universe was not found.');
-  type Row = Omit<UniverseTitle, 'item' | 'minutes' | 'seenAt' | 'titleId'> & { title_id: string; media_id: string | null; root_id: string | null; runtime_minutes: number | null; season_episodes: number | null; all_episodes: number | null; seen_at: Date | string | null };
-  const rows = Array.from(await db.execute<Row>(sql`with ${entriesOf(viewer, id)} select * from known order by position`));
+  type Row = Omit<UniverseTitle, 'item' | 'minutes' | 'seenAt' | 'titleId' | 'out'> & { title_id: string; released: string | null; media_id: string | null; root_id: string | null; runtime_minutes: number | null; season_episodes: number | null; all_episodes: number | null; seen_at: Date | string | null };
+  const rows = Array.from(await db.execute<Row>(sql`with ${entriesOf(viewer, id)} select known.*, to_char(out,'YYYY-MM-DD') as released from known order by position`));
   const [cards, logo] = await Promise.all([
     mediaViewsForIds(viewer, rows.flatMap((row) => row.media_id ?? row.root_id ?? []), viewer, true),
     logoFor(viewer, universe.name),
@@ -81,7 +81,7 @@ export async function universeData(viewer: string, id: string): Promise<Universe
   const titles = rows.map((row): UniverseTitle => {
     const item = known.get(row.media_id ?? '') ?? known.get(row.root_id ?? '') ?? null;
     return {
-      key: row.key, titleId: row.title_id, season: row.season, name: row.name, kind: row.kind, out: row.out && String(row.out).slice(0, 10), weight: row.weight, strand: row.strand,
+      key: row.key, titleId: row.title_id, season: row.season, name: row.name, kind: row.kind, out: row.released, weight: row.weight, strand: row.strand,
       minutes: minutesOf({ kind: row.kind, season: row.season, runtime: row.runtime_minutes ?? (row.season === null && row.kind === 'movie' ? item?.runtimeMinutes : undefined), episodes: row.season === null ? row.all_episodes : row.season_episodes }),
       item, have: row.have, seen: row.seen, seenAt: row.seen_at && new Date(row.seen_at).toISOString(),
     };

@@ -3,7 +3,8 @@
   import { Button, Cell, Divider, Fold, Stack, Tiles, type TileContent } from 'coastal';
   import type { Place } from '../places';
   import { shownOf } from '../titles';
-  import { useBar } from './bar.svelte';
+  import { useBar, type UniverseTile } from './bar.svelte';
+  import { page } from '$app/state';
   let { back = true, taken, into }: {
     /** The way back stands beside it, once there is one. */
     back?: boolean;
@@ -18,17 +19,27 @@
     const { total, item } = bar.counts[type!] ?? {}, shown = item && shownOf(item), many = total?.toLocaleString('en-GB');
     return { id: `place-${id}`, label: name, icon, line: many, says: many ? `${name}, ${many}` : name, fit: 'row', art: shown?.wide || shown?.tall || undefined, shape: 'behind', fades: true, inline: true, here: bar.here?.id === id, to: href };
   };
+  /** The menu is a short way to the largest ones. The search finds all of them. */
+  const MOST = 4;
+  const world = ({ id, name, have, seen, item }: UniverseTile): TileContent & { to: string } => {
+    const shown = item && shownOf(item), to = `/universes/${id}`, line = `${seen} of ${have} seen`;
+    return { id: `universe-${id}`, label: name, icon: 'orbit', line, says: `${name}, ${line}`, fit: 'row', art: shown?.wide || shown?.tall || undefined, shape: 'behind', fades: true, inline: true, here: page.url.pathname === to, to };
+  };
 </script>
 
 <!-- Over a picture a tint is hard to see, so the one you are in has a badge, like on a card. -->
 {#snippet current({ here }: TileContent)}{#if here}<Button bare size="small" material="glass" icon="check" label="You are here" />{/if}{/snippet}
 
-<Fold icon={bar.stands?.icon ?? 'menu'} label="Pages" says={bar.stands?.name} bind:open={bar.paged} before={back ? bar.before : undefined} onreturn={bar.return} {taken} {into}>{#snippet children(leave)}<Stack gap="tight">
+<Fold icon={bar.universe ? 'orbit' : bar.stands?.icon ?? 'menu'} label="Pages" says={bar.universe?.name ?? bar.stands?.name} logo={bar.universe?.logo} bind:open={bar.paged} before={back ? bar.before : undefined} onreturn={bar.return} {taken} {into}>{#snippet children(leave)}<Stack gap="tight">
   <Cell label="Pages" only>
     {#each above as { id, name, icon, href } (id)}<Button bare material="none" {icon} label={name} pressed={bar.here?.id === id} onclick={() => { leave(); void bar.go(href); }} />{/each}
   </Cell>
   {#if types.length}
     <Divider />
     <Tiles tiles={types.map(tile)} now empty="" onpick={({ to }) => { leave(); void bar.go(to); }} end={current} />
+  {/if}
+  {#if bar.universes.length}
+    <Divider />
+    <Tiles tiles={bar.universes.slice(0, MOST).map(world)} now empty="" onpick={({ to }) => { leave(); void bar.go(to); }} end={current} />
   {/if}
 </Stack>{/snippet}</Fold>

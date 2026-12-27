@@ -31,6 +31,7 @@ export const groups: { title: string; message?: string; from: Credit[] }[] = [
     { name: 'Steam', icon: 'gamepad', line: 'Games you own', href: 'https://store.steampowered.com' },
     { name: 'Open Library', icon: 'book', line: 'Books', href: 'https://openlibrary.org' },
     { name: 'Comic Vine', icon: 'layers', line: 'Comics', href: 'https://comicvine.gamespot.com' },
+    { name: 'Watch Order', icon: 'orbit', line: 'Universes and their orders', href: 'https://watchlist.wxlter.dev' },
     { name: 'IMDb', icon: 'star', line: 'Who made the games', href: 'https://www.imdb.com' },
     { name: 'Wikidata', icon: 'globe', line: 'Which game is which', href: 'https://www.wikidata.org' },
   ] },

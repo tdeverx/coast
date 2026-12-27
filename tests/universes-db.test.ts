@@ -61,7 +61,7 @@ run('the page has the release order first, and seasons as themselves', async () 
   expect(orders[0]!.id).toBe('release');
   expect(strands.find(({ id }) => id === 'far')?.hidden).toBe(true);
   const [first, one, two] = ['first-light', 'keepers#1', 'keepers#2'].map((key) => titles.find((title) => title.key === key)!);
-  expect(first).toMatchObject({ have: true, seen: true, seenAt: '2026-01-02T20:00:00.000Z', minutes: 100 });
+  expect(first).toMatchObject({ out: '2011-01-01', have: true, seen: true, seenAt: '2026-01-02T20:00:00.000Z', minutes: 100 });
   expect(one).toMatchObject({ have: true, seen: false, minutes: 300 });
   expect(one!.item?.id).toBe(season!);
   expect(two).toMatchObject({ have: false, minutes: 400 });
