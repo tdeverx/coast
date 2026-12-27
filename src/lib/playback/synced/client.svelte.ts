@@ -212,5 +212,7 @@ export async function pollSynced(){
 export async function restoreSynced(){
   if(reader.session?.shared)return;
   const id=sessionStorage.getItem('coast:synced'),epoch=generation;if(!id)return;
+  // Every refresh of the page's own data asks again. Someone who is already in would load the film anew.
+  if(syncedPlayer.room?.id===id)return;
   try{const room=await api<RoomState>(`synced/${id}`,undefined,'GET');if(epoch!==generation||reader.session?.shared)return;if(room.ended){remember(null);return;}await joinSynced(room);}catch(cause){if(epoch!==generation)return;syncedPlayer.notice=message(cause);if(cause instanceof ApiError&&[401,403,404,410].includes(cause.status))remember(null);}
 }

@@ -1,10 +1,13 @@
 import { getContext, setContext } from 'svelte';
+import type { Plain } from '../materials';
 import type { Appearance, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 
 const surfaceKey = Symbol('coast-glass-surface');
 const groupKey = Symbol('coast-glass-group');
 const fallbackKey = Symbol('coast-glass-fallback');
 export type MaterialGroup = {
+  /** The finish all of it shares, when that is no glass. */
+  readonly plain?: Plain;
   addSurface(node: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
 };
 

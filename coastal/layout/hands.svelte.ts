@@ -1,6 +1,6 @@
 import { tick, type Snippet } from 'svelte';
 import type { IconName } from '../elements/Icon.svelte';
-import type { Playing } from '../elements/playing';
+import type { Playing, Skippable } from '../elements/playing';
 
 /**
  * Between a `FullPlayer` and the pill that holds its controls, which stand in two layers. Make one and hand it to both.
@@ -17,6 +17,8 @@ export class Hands {
   /** From the pill: the keyboard is in it, and how high it stands from the foot of the screen, in px. */
   keys = $state(false);
   high = $state(0);
+  /** How far apart what is seen in the grown row stands, in px, for the buttons that stand at its ends. */
+  between = $state<number>();
   /** What is said or written stands where the subtitles do, so those come up at the top. */
   talks = $state(false);
   /** What is open in it, by its id. */
@@ -24,6 +26,10 @@ export class Hands {
   /** Where the line is dragged to, and what is pointed at on it, in seconds. */
   moving = $state<number>();
   pointing = $state<number>();
+  /** What comes out over that place is there, right where a `Caption` stands. Hand it to that as `waits`. */
+  shows = $state(false);
+  /** The pill is out by itself, for the way past an intro and the like. What stands at the foot makes room for it, as for all of the controls. */
+  offers = $state(false);
   /** A hand is down on something in it that is dragged, like the volume. The controls stay for as long as it is. */
   holds = $state(false);
   /** The line itself, for what comes out over the place someone goes to on it. */
@@ -45,6 +51,7 @@ export type Held = {
   onstop: () => void;
   onseek: (seconds: number) => void;
   onback?: () => void;
+  /** On to the next one. For a film it is also what the way past its last credits does, so without it there is none. */
   onskip?: () => void;
   onvolume?: (to: number) => void;
   onmute?: () => void;
@@ -71,3 +78,5 @@ export class Drop<T> {
   }
   joined = () => { if (!this.out && !this.#waits) this.what = undefined; };
 }
+/** Past an intro and the like: to its end, or on to the next one where that is the end of all of it. */
+export const pass = (player: Held, { end, last }: Pick<Skippable, 'end' | 'last'>) => (last ? player.onskip?.() : player.onseek(end));

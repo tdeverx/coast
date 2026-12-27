@@ -8,11 +8,12 @@
   import { untrack } from 'svelte';
   import Material from '../materials/liquid-glass/Material.svelte';
   import Shade from '../materials/Shade.svelte';
+  import Soft from '../materials/Soft.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { useAside } from './aside.svelte';
-  import { drawn, fade as fading } from '../materials/materials';
+  import { blurs, drawn, fade as fading } from '../materials/materials';
   let { at, shown = true, rail, by = 'slide', shade = false, above = false, within = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
@@ -55,11 +56,23 @@
 <div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
   <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img {@attach unbroken} src={picture} alt="" />{/snippet}</Swap></div>
-  <Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>
+  {#snippet dark()}
     {#if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
     {:else if shade}<div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div>{/if}
-  </Material>
+  {/snippet}
+  {#if blurs.none}
+    <!-- Nothing here for the glass to draw. A sliver has no dark of its own to fall back on, so it gets one, and hands over to that of the side. -->
+    {#if rail !== undefined}<div class="sliver"><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div></div>{/if}
+    {@render dark()}
+  {:else if !blurs.progressive}
+    <!-- What would run out in the middle of the screen is not blurred at all: what scrolls away there fades by itself. -->
+    {#if !falloff}
+      {#if rail !== undefined && railed > 0 && share < 1}<div class="sliver"><div class="ground"><Soft edge={at} /></div></div>{/if}
+      {#if share > 0}<div class="ground" class:strip={side}><Soft edge={at} /></div>{/if}
+    {/if}
+    {@render dark()}
+  {:else}<Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>{@render dark()}</Material>{/if}
   {#if rail !== undefined}<div class="deep" bind:this={sliver}></div>{/if}
 </div>
 
@@ -77,6 +90,9 @@
   .deep { position: absolute; width: var(--reach-blur); height: 0; }
   /* The dark comes in with the side. A sliver has none. */
   .dim { position: absolute; inset-block: 0; width: var(--wide); }
+  .sliver { --here: calc(var(--rail) * (1 - var(--whole))); position: absolute; inset-block: 0; width: calc(var(--reach-blur) + var(--space-section)); }
+  [data-at='right'] .sliver { right: 0; }
+  [data-at='left'] .sliver { left: 0; }
   [data-at='right'] .dim { right: 0; translate: calc((1 - var(--whole)) * 100%); }
   [data-at='left'] .dim { left: 0; translate: calc((var(--whole) - 1) * 100%); }
   [data-falloff='left'] { left: calc(-1 * (var(--reach-blur) + var(--space-section))); }
@@ -85,17 +101,21 @@
   [data-falloff='bottom'] { bottom: calc(-1 * (var(--reach-blur) + var(--space-section))); }
   /* Away, there is none of it: its picture is in sight by itself, so hiding what it stands in does not hide it. */
   .edge[data-by='focus'] { --here: 0; translate: none; }
-  .art, .dark { position: absolute; inset: 0; opacity: var(--here); }
+  .art, .dark, .ground { position: absolute; inset: 0; }
+  .art, .dark { opacity: var(--here); }
+  .strip { --here: var(--whole); }
+  /* On the blur itself: one sees nothing past what is see-through around it. */
+  .ground > :global(.soft) { opacity: var(--here); }
   /* On a phone the column is the whole screen, so there are words where the shade has only just begun: there it is dark all over, and wider than that not at all. */
   .edge .throughout { inset: 0 auto 0 0; width: clamp(0px, (var(--reach-side) - 100vw) * 1000, 100%); }
   /* Even as it is, its end would be seen crossing the screen. So it comes up where it stands. */
   .dim .throughout { --here: var(--whole); translate: calc((var(--whole) - 1) * 100%); }
   [data-at='left'] .dim .throughout { translate: calc((1 - var(--whole)) * 100%); }
   /* Only as far as the screen goes, so all of its curve is in sight, whatever its size. Past that it stays as strong as it is at the edge. */
-  [data-at='bottom'] :is(.art, .dark) { bottom: var(--space-section); }
-  [data-at='top'] :is(.art, .dark) { top: var(--space-section); }
-  [data-at='right'] .dark { right: var(--space-section); }
-  [data-at='left'] .dark { left: var(--space-section); }
+  [data-at='bottom'] :is(.art, .dark, .ground) { bottom: var(--space-section); }
+  [data-at='top'] :is(.art, .dark, .ground) { top: var(--space-section); }
+  [data-at='right'] :is(.dark, .ground) { right: var(--space-section); }
+  [data-at='left'] :is(.dark, .ground) { left: var(--space-section); }
   [data-at='bottom'] .past { inset: calc(100% - var(--space-section)) 0 0; }
   [data-at='top'] .past { inset: 0 0 calc(100% - var(--space-section)); }
   [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }

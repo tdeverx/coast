@@ -16,6 +16,8 @@ type Asked = { total: number; items: MediaView[] };
 
 const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
 const face = ({ username: name, avatar }: Pick<Member, 'username' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
+/** What there is on the page of a party. */
+export type PartyPage = { room: Room; name: string; art?: string; /** Everyone who is in it. You stand at the front once you are. */ people: Member[]; /** Asked, and not in it yet. */ asked: Member[]; inside: boolean; /** Its film plays in this browser, so what is said and done in it goes on here. */ here: boolean };
 /** What became of a request, in a few words. */
 const states: Record<string, string> = { Available: 'Ready to watch', Pending: 'Waiting for an answer', Declined: 'Has to wait', Failed: 'Didn’t arrive', Cancelled: 'Cancelled' };
 /** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
@@ -27,6 +29,13 @@ export class Going {
   /** How many are watching right now, for whoever may know. `null` while Coast is not sure. */
   watching = $state<number | null>();
   failed = $state(false);
+
+  /** The last one that ended, still known for its page as that leaves. */
+  #gone = $state.raw<Room>();
+  /** Opens the page of a party. */
+  see?: (id: string) => void;
+  /** A party is over, or no longer yours to join. */
+  ongone?: (id: string) => void;
 
   /** `can` says what whoever looks may see. `me` is their id. `requests` opens the page with all requests, `backstage` the server's. */
   constructor(private can: () => { parties: boolean; requests: boolean; admin: boolean }, private me: () => string | undefined, private leads: { requests: () => void; backstage: () => void }) {}
@@ -42,11 +51,17 @@ export class Going {
       admin && !only ? api<{ active: number | null }>('providers/streams/count', undefined, 'GET', { signal }) : Promise.resolve(undefined),
     ]);
     if (signal.aborted) return;
-    if (rooms.status === 'fulfilled') this.rooms = rooms.value;
+    if (rooms.status === 'fulfilled') this.#take(rooms.value);
     if (asked.status === 'fulfilled') this.asked = asked.value;
     if (streams.status === 'fulfilled' && !only) this.watching = streams.value?.active;
     this.failed = [rooms, asked, streams].some(({ status }) => status === 'rejected');
   };
+  #take(rooms: Room[]) {
+    const over = this.rooms.filter(({ id }) => !rooms.some((room) => room.id === id));
+    if (over.length) this.#gone = over.at(-1);
+    this.rooms = rooms;
+    for (const { id } of over) this.ongone?.(id);
+  }
   /** Reads it now and every half minute for as long as `seen` says someone can see it. While `close` says they are looking right at it the parties are read every ten seconds, so an invite does not wait. Gives back how to stop. */
   watch = (seen: () => boolean, close: () => boolean = () => false) => {
     void this.read();
@@ -72,16 +87,39 @@ export class Going {
     void api(`requests/${id}`, { action }).then(() => { this.#answered = [...this.#answered, id]; setTimeout(() => void this.read(), 4000); }, (cause) => { this.#refused = { ...this.#refused, [id]: cause instanceof Error ? cause.message : 'That didn’t go through.' }; told.failed('That answer', cause); void this.read(); });
   };
 
-  /** Its row in the hub: small for an invite, three rows high while you are in it. */
+  /** The party that plays in this browser. What Coast says of that one comes at once, the list only now and then. */
+  #plays = (room: Room) => (syncedPlayer.room?.id === room.id ? syncedPlayer.room : undefined);
+  #members = (room: Room): Member[] => this.#plays(room)?.participants ?? room.participants ?? [];
+  /** The page of a party, and once that is over what it last was. */
+  page = (id: string): PartyPage | undefined => {
+    const room = this.rooms.find((one) => one.id === id) ?? (this.#gone?.id === id ? this.#gone : undefined);
+    if (!room) return;
+    const all = this.#members(room), you = all.filter(({ userId }) => userId === this.me()), others = all.filter(({ userId }) => userId !== this.me());
+    const item = room.playingItem, shown = item ? shownOf(item, true) : undefined;
+    return { room, name: shown?.name ?? 'A party', art: room.backgroundArtwork ?? shown?.wide, inside: room.joined, here: room.joined && !!this.#plays(room),
+      people: [...(room.joined ? you : []), ...others.filter(({ joined }) => joined)], asked: others.filter(({ joined }) => !joined) };
+  };
+  /** The same thing in one slim line, for that page: what is on, and what is left to do about it. `more` leads from there to the rest. */
+  line = ({ room, here }: PartyPage, more?: () => void): NoteContent => {
+    const said = this.#party(room), leave = said.actions?.at(-1);
+    return { ...said, faces: undefined, big: undefined, open: more ?? (here ? () => plays.with?.full?.() : undefined),
+      actions: more && here ? [{ text: 'See more', run: more }, leave!] : here ? [{ ...leave!, icon: undefined }] : said.actions };
+  };
+  /** Which note in the hub it came out of, and who stands on that. */
+  rowOf = (id: string) => { const room = this.rooms.find((one) => one.id === id); return room && { from: `party-${id}`, faces: this.#party(room).faces }; };
+  /** The party you are in, as the pill says it: only who else is there. */
+  readonly party = $derived.by((): NoteContent | undefined => { const { inside } = this; return inside && { ...this.#party(inside), faces: this.#members(inside).filter(({ userId, joined }) => joined && userId !== this.me()).map(face) }; });
+
+  /** Its row in the hub: small for an invite, three rows high while you are in it. It opens the page of the party. */
   #party(room: Room): NoteContent {
-    const others = (room.participants ?? []).filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined);
+    const all = this.#members(room), others = all.filter(({ userId }) => userId !== this.me()), here = others.filter(({ joined }) => joined), open = this.see && (() => this.see!(room.id));
     const title = room.playingItem ? shownOf(room.playingItem, true).name : 'A party', art = room.backgroundArtwork ?? (room.playingItem ? shownOf(room.playingItem).wide : undefined);
-    if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }],
+    if (!room.joined) return { id: `party-${room.id}`, title, line: `${room.host} saved you a seat`, art, faces: [{ name: room.host, art: others.find(({ userId }) => userId === room.hostId)?.avatar ?? undefined }], open,
       actions: [{ text: 'Join', tone: 'success', run: () => void this.#join(room) }, { text: `Decline ${room.host}’s invite`, icon: 'close', tone: 'danger', run: this.#say(`synced/${room.id}/decline`) }] };
     const leave: NoteAction = { text: 'Leave', icon: 'logout', tone: 'danger', run: () => void this.#leave(room) };
-    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: here.map(face), big: 'tall',
+    return { id: `party-${room.id}`, title, line: here.length ? `With ${and(here.map(({ username }) => username))}` : others.length ? `Waiting for ${and(others.map(({ username }) => username))}` : 'Only you so far', art, faces: [...all.filter(({ userId }) => userId === this.me()), ...here].map(face), big: 'tall', open,
       // In it, but its film is not playing in this browser: after a reload, in another browser, or once it was stopped here. The same way in as an invite.
-      ...(syncedPlayer.room?.id === room.id ? { actions: [leave], open: () => plays.with?.full?.() } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.#join(room) }, leave] }) };
+      ...(this.#plays(room) ? { actions: [...(open ? [{ text: 'See more', run: open }] : []), leave] } : { actions: [{ text: 'Join', tone: 'success' as const, run: () => void this.#join(room) }, leave] }) };
   }
   /** Into a party: its film starts here, at the place the others are. */
   #join = async (room: Room) => {

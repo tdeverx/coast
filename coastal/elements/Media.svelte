@@ -1,9 +1,11 @@
 <!--
   One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
   A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
+  One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one.
 -->
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
+  import { softened } from '../materials/softer';
   import { firstOf, missed } from './missing';
   import Text from './Text.svelte';
   let { art, name, shape = 'poster', size = 'card', icon, says }: {
@@ -29,7 +31,7 @@
 </script>
 
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
-  {#if picture}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} />{/key}
+  {#if picture}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}
   {:else if shape === 'circle'}{#if name}<Text role={size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>{/if}
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
   {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}
@@ -44,6 +46,8 @@
   /* Where the picture would be, in the middle of the quiet fill. */
   .none { position: absolute; inset: 0; display: grid; place-content: center; }
   .words { padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
+  /* Never wider than the page has room for. A large one on a phone keeps its height and shows less of its sides. */
+  [data-size='card'] { max-width: calc(100vw - 2 * var(--space-edge)); }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
   /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */

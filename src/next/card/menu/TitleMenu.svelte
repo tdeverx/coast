@@ -12,7 +12,7 @@
   import { emojis, reactionLabels } from '#lib/social/model.js';
   import { asker } from '../../ask.svelte';
   import { Subtitles } from '../asks/subtitles.svelte';
-  import { subtitleLine } from '../asks/words';
+  import Tongues from '../asks/Tongues.svelte';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import { nameOf, type Shown } from '../../titles';
@@ -79,26 +79,7 @@
 
   <!-- Playing. -->
   {#snippet versions()}{#each it.editions as one (one)}<Cell label={one || 'Original'} pressed={(it.edition ?? it.editions[0]) === one} keeps onclick={() => it.choose(one)} />{/each}{/snippet}
-  {#snippet tongues()}
-    {#if subs}
-      {#if subs.busy}<Cell label="Looking which languages there are" busy disabled onclick={() => {}} />
-      {:else if subs.failed}<Cell icon="info" label="Subtitles can’t be searched" disabled onclick={() => {}} />
-      {:else if subs.searchable}
-        {#each subs.languages as language (language.code)}
-          {#snippet results()}
-            <Opens onopen={() => void subs.look(language.code)} onclose={() => subs.leave(language.code)} />
-            {#if subs.language !== language.code || subs.searching}<Cell label="Looking for subtitles" busy disabled onclick={() => {}} />
-            {:else if subs.searchFailed}<Cell icon="info" label="Subtitles can’t be searched" disabled onclick={() => {}} />
-            {:else}{#each (subs.results ?? []).slice(0, 5) as one (one.id)}<Cell label={one.name} line={subtitleLine(one) || undefined} pressed={subs.has(one)} keeps busy={subs.downloading === one.id} disabled={!!subs.downloading} onclick={() => subs.download(one)} />{:else}<Cell label="No subtitles found" disabled onclick={() => {}} />{/each}{/if}
-            <Divider />
-            <Cell icon="search" label="Advanced search" opens onclick={() => open('subtitles', { tongue: language.code })} />
-          {/snippet}
-          <Cell label={language.label} value={language.code === subs.preferred ? 'Yours' : undefined} menu={results} />
-          {#if language.code === subs.preferred}<Divider />{/if}
-        {/each}
-      {:else if subs.unavailable}<Cell icon="info" label={subs.unavailable} disabled onclick={() => {}} />{/if}
-    {/if}
-  {/snippet}
+  {#snippet tongues()}{#if subs}<Tongues {subs} onsearch={(tongue) => open('subtitles', { tongue })} />{/if}{/snippet}
   {#snippet subtitles()}
     {#if subs}
       <Opens onopen={() => void subs.open()} onclose={subs.close} />

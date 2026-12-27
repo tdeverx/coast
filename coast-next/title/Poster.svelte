@@ -1,10 +1,12 @@
 <!-- A title from the library as a card, with what its own page knows about it. Every row of the library is made of these. -->
 <script lang="ts">
-  import { madeOf, type Title } from '../search/brain/library';
+  import { heroOf, madeOf, type Title } from '../search/brain/library';
   import Card from '../card/Title.svelte';
   import { factsAt } from './library';
-  let { title, saved, owner = false, featured, onopen, onplay, onsave, onfeature }: {
+  let { title, large = false, saved, owner = false, featured, onopen, onplay, onsave, onfeature }: {
     title: Title; saved: boolean;
+    /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
+    large?: boolean;
     /** Looks after the server, so its menu has more in it. */
     owner?: boolean;
     /** Whether it stands on top of For You. */
@@ -15,5 +17,5 @@
   } = $props();
 </script>
 
-<Card title={{ id: title.id, name: title.name, tall: title.tall ?? title.wide ?? '', wide: title.wide ?? title.tall ?? '', facts: factsAt(title) }} kind={madeOf(title)} away={!title.here} {saved} {owner} {featured}
+<Card title={{ id: title.id, name: title.name, tall: title.tall ?? title.wide ?? '', wide: title.wide ?? title.tall ?? '', facts: factsAt(title), ...(large && { logo: title.logo ?? undefined, line: heroOf(title).facts?.join(', ') }) }} {large} kind={madeOf(title)} away={!title.here} {saved} {owner} {featured}
   onopen={() => onopen(title.id)} onplay={(start) => onplay(title, start)} onsave={() => onsave(title.id)} {onfeature} />

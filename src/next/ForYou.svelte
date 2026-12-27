@@ -1,6 +1,5 @@
 <!-- For You: what stands on top, what you are in the middle of, and what is worth finding out about. Every piece is from the kit, and every title from Coast. -->
 <script lang="ts">
-  import { picturesOf } from './pictures';
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -15,7 +14,7 @@
   import Marks from './title/Marks.svelte';
   import Progress from './progress/Progress.svelte';
   import { Row } from './rows.svelte';
-  import { heroOf, nameOf, shownOf } from './titles';
+  import { heroOf, shownOf } from './titles';
 
   let { data }: { data: PageData } = $props();
   const may = $derived(page.data.capabilities), me = $derived(page.data.user?.id ?? '');
@@ -70,8 +69,8 @@
 {/snippet}
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
 {#snippet waiting()}<Waiting />{/snippet}
-{#snippet between(item: MediaView, place: 'across' | 'card')}
-  <Hero {place} titles={[heroOf(item)]} onopen={() => open(item.id)}>
+{#snippet between(item: MediaView)}
+  <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)}>
     {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
   </Hero>
 {/snippet}
@@ -89,19 +88,10 @@
     {#if !bare && data.screen}
       <Progress {known} {revision} onfilled={(filled) => (going = filled)} />
       {#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
-      {#if worth[0]}{@render between(worth[0], 'across')}{/if}
+      {#if worth[0]}{@render between(worth[0])}{/if}
       {#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
-      {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}{@render between(item, 'card')}{/each}</Section>{/if}
-      {#if sets.length}
-        <Section title="Collections">
-          {#each sets as item (item.id)}
-            {@const href = 'href' in item && item.href ? item.href : `/media/${item.id}`}
-            <Hero place="card" titles={[{ id: item.id, name: nameOf(item), art: picturesOf(item, true), facts: ['Collection', item.captionSubtitle ?? ''].filter(Boolean) }]} onopen={() => void goto(href)}>
-              {#snippet actions()}<Button material="clear" icon="collection" label="See all" {href} />{/snippet}
-            </Hero>
-          {/each}
-        </Section>
-      {/if}
+      {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+      {#if sets.length}<Section title="Collections">{#each sets as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
     {/if}
   </Page>
 {/key}

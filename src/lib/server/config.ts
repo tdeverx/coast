@@ -40,6 +40,8 @@ export const configSchema = v.object({
   maxBitrateMbps: v.pipe(v.number(), v.minValue(1), v.maxValue(1000)),
   cacheTmdbArtwork: v.boolean(),
   cacheServerArtwork: v.optional(v.boolean(),true),
+  /** How much room Coast's own copies of artwork may take, from every source together. */
+  artworkCopiesGiB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10000)),10),
   metadataSource: metadataSourceSchema,
   notificationLevel: v.picklist(['silent', 'normal', 'persistent']),
   allowNotificationSilencing: v.boolean(),
@@ -82,6 +84,7 @@ export const defaultConfig: CoastConfig = {
   maxBitrateMbps: 120,
   cacheTmdbArtwork: true,
   cacheServerArtwork: true,
+  artworkCopiesGiB: 10,
   metadataSource: 'local-preferred',
   notificationLevel: 'normal',
   allowNotificationSilencing: true,

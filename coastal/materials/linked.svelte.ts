@@ -9,6 +9,7 @@ import { stretched } from './liquid-glass/vendor/motion/physics';
 import { rebound, type Way } from './liquid-glass/press-surface';
 import { handSpeed } from './hand';
 import { placeOf } from './liquid-glass/surface-context';
+import { blursBehind, partly } from './liquid-glass/plain';
 import { motions, springOf, type MotionName } from '../tokens/motion';
 
 /** Moves something on by `dt` seconds and writes it down. Returns whether it goes on. */
@@ -41,7 +42,7 @@ export function linkTo(scene: () => GlassScene | undefined) {
     /** The person asked for no movement. */
     get still() { return scene()?.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches; },
     /** There is glass to stay in step with. */
-    get drawn() { const glass = scene(); return !!glass && !glass.error; },
+    get drawn() { const glass = scene(); return !!glass && !glass.error && !glass.resting; },
     /**
      * Takes a step with every picture of the glass until it is done. Gives back a way to stop early.
      * `places` is false for one that changes how something looks and not where anything is, which is less work.
@@ -155,8 +156,9 @@ const slide: Write = {
 };
 const fade: Write = {
   property: 'opacity',
-  start: () => undefined,
-  between(node, share) { node.style.opacity = within(share).toFixed(4); },
+  start: (node, _, last) => { if (last) fade.rest!(last); return blursBehind(node) ? partly(node) : undefined; },
+  between(node, share, parts) { if (isPartly(parts)) parts.at(within(share)); else node.style.opacity = within(share).toFixed(4); },
+  rest(parts) { if (isPartly(parts)) parts.clear(); },
 };
 
 /** Hands how far it is, from 0 to 1, to its CSS (`--here`) and to whoever draws it. */
@@ -183,16 +185,19 @@ function soft(node: HTMLElement): HTMLElement[] {
   return [...node.children].flatMap((part) => (part instanceof HTMLElement ? soft(part) : []));
 }
 /** Comes and goes as a whole, glass and all, and what is not glass is out of focus meanwhile. */
+type Partly = ReturnType<typeof partly>;
+const isPartly = (parts: unknown): parts is Partly => !!parts && typeof parts === 'object' && 'clear' in parts;
 const focus: Write = {
   property: 'opacity',
-  start: (node, _, last) => { if (last) focus.rest!(last); return soft(node); },
+  start: (node, _, last) => { if (last) focus.rest!(last); return blursBehind(node) ? partly(node) : soft(node); },
   between(node, share, parts) {
     const blur = outOfFocus(share);
+    if (isPartly(parts)) return parts.at(within(share), blur);
     // Text and icons ease their own blur when they are pressed. Here it is told with every picture.
     for (const part of parts as HTMLElement[]) { if (part.dataset.share !== undefined) part.style.transition = 'none'; part.style.filter = blur; }
     node.style.opacity = within(share).toFixed(4);
   },
-  rest(parts) { for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
+  rest(parts) { if (isPartly(parts)) parts.clear(); else for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
 };
 
 /**
@@ -201,24 +206,24 @@ const focus: Write = {
  */
 function inOrder(link: Link, view: HTMLElement, name: MotionName) {
   const { travel, step } = motions[name];
-  let rows: { node: HTMLElement; clock: Clock; wait: number }[] | undefined, passed = 0;
+  let rows: { node: HTMLElement; clock: Clock; wait: number; parts?: Partly }[] | undefined, passed = 0;
   const clear = (node: HTMLElement) => { for (const style of ['translate', 'opacity']) node.style.removeProperty(style); };
   const stop = link.run((dt) => {
     // Asked once it moves: until then it may still be scrolling to where it starts.
     rows ??= [...view.querySelectorAll<HTMLElement>('[data-arrives]')]
       .filter((node) => { const { top, bottom } = node.getBoundingClientRect(); return bottom > 0 && top < innerHeight && node.checkVisibility({ visibilityProperty: true }); })
-      .map((node, i) => { const clock = springClock(name); clock.to(1, node); return { node, clock, wait: (i * step) / 1000 }; });
+      .map((node, i) => { const clock = springClock(name); clock.to(1, node); return { node, clock, wait: (i * step) / 1000, parts: blursBehind(node) ? partly(node) : undefined }; });
     passed += dt;
-    rows = rows.filter(({ node, clock, wait }) => {
+    rows = rows.filter(({ node, clock, wait, parts }) => {
       const on = passed < wait || clock.step(Math.min(dt, passed - wait));
-      if (!on) { clear(node); return false; }
+      if (!on) { clear(node); parts?.clear(); return false; }
       node.style.translate = `0 ${((1 - clock.value) * travel).toFixed(2)}px`;
-      node.style.opacity = within(clock.value).toFixed(4);
+      if (parts) parts.at(within(clock.value)); else node.style.opacity = within(clock.value).toFixed(4);
       return true;
     });
     return rows.length > 0;
   });
-  return () => { stop(); rows?.forEach(({ node }) => clear(node)); };
+  return () => { stop(); rows?.forEach(({ node, parts }) => { clear(node); parts?.clear(); }); };
 }
 
 /** `came` hears when it stands in its place, `gone` when it is out of sight. `rows` lets what is in it arrive in order. */
@@ -254,7 +259,8 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
         write.between(node, target, away);
         return rest(there);
       }
-      node.style.willChange = write.property;
+      // Told so, the browser takes it for see-through already, and what blurs in it would stop.
+      if (!isPartly(away)) node.style.willChange = write.property;
       if (rows && anew) { halt(); halt = inOrder(link, node, on); }
       clock.to(target, node, hand.letGo());
       return link.run((dt) => {
@@ -276,14 +282,16 @@ function comeAndGo(link: Link, on: MotionName, write: Write, here: () => Here, {
 function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: () => boolean): Attachment<HTMLElement> {
   return (node) => {
     const clock = springClock('push'), { over, under } = motions.push;
-    let fresh = true, halt = () => {};
+    let fresh = true, halt = () => {}, parts: Partly | undefined;
     const write = () => {
       const at = clock.value;
       node.style.translate = `${(at * (at > 0 ? over : under) * 100).toFixed(3)}%`;
       // by hand: all there a little before it lies still
-      node.style.opacity = within((1 + at) * 1.25).toFixed(4);
+      const share = within((1 + at) * 1.25);
+      if (parts) parts.at(share); else node.style.opacity = share.toFixed(4);
     };
     const rest = (to: number) => {
+      parts?.clear(); parts = undefined;
       for (const name of ['will-change', 'translate', ...(to ? ['opacity', 'visibility'] : [])]) node.style.removeProperty(name);
       if (to && gone) { clock.set(1); gone(); }
     };
@@ -292,8 +300,9 @@ function pageOf(link: Link, where: () => -1 | 0 | 1, gone?: () => void, back?: (
       if (to && Math.abs(clock.value) === 1) return void (fresh = false);
       if (!to && clock.value === 1 && back?.()) clock.set(-1);
       node.style.visibility = 'visible';
+      parts?.clear(); parts = blursBehind(node) ? partly(node) : undefined;
       if (fresh || link.still) { fresh = false; clock.set(to); write(); return rest(to); }
-      node.style.willChange = 'translate, opacity';
+      node.style.willChange = parts ? 'translate' : 'translate, opacity';
       if (clock.value === 1) { halt(); halt = inOrder(link, node, 'push'); }
       clock.to(to, node);
       return link.run((dt) => { const on = clock.step(dt); write(); if (!on) rest(to); return on; });
@@ -431,7 +440,8 @@ function share(link: Link, clock: Clock, name: `--${string}`, there: () => Here,
         untrack(() => step(hand.speed()));
         return link.run(() => { tell(); return false; });
       }
-      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) gone?.(); return; }
+      // What `gone` reads is no reason to come here again: it would hear that it has gone while it is about to come.
+      if (fresh || link.still) { fresh = false; bounce.stop(); clock.set(target); tell(); if (!target) untrack(() => gone?.()); return; }
       held = undefined;
       untrack(() => go(!!target));
       clock.to(target, node, hand.letGo());

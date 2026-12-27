@@ -99,7 +99,7 @@ try {
   if(account.sync_account_id){
     const [original]=await source`select * from sync_accounts where id=${account.sync_account_id}`;
     if(!original)throw new Error('Source sync identity is unavailable.');
-    const identity={...original,settings:{},baselines:{}};
+    const identity={...original,settings:{}};
     await dest.unsafe('insert into sync_accounts select * from jsonb_populate_record(null::sync_accounts,$1::text::jsonb)',[JSON.stringify(identity)]);
     syncAccountId=identity.id;
   }

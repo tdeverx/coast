@@ -3,19 +3,22 @@
   import { onMount, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { keepPictures } from './kept';
+  import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
+  import { onDevice } from './settings/themes.svelte';
   import { built } from './settings/yours/tabs';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
@@ -37,6 +40,9 @@
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
   import SearchBar from './search/SearchBar.svelte';
+
+  // The kit shows a smaller copy of a picture until the picture itself is in, and only Coast knows where those are.
+  softer.of = softerOf;
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
   const user = $derived(data.user);
@@ -63,9 +69,13 @@
 
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), restricted = $derived(user?.access?.libraryOnly === true);
+  // What everything is made of is known before the first piece is drawn, so nothing is glass for a moment that someone made plain.
+  const themes = onDevice();
+  Object.assign(theme, themes.theme);
+  $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined, themes);
   $effect(() => hub.take(user?.settings));
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
@@ -134,9 +144,13 @@
   const handheld = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = yours.now('progressive');
+    blurs.none = chosen === 'none';
     blurs.progressive = chosen !== 'off';
     blurs.away = chosen === 'on' || (chosen !== 'off' && !handheld.current && !device.struggles);
   });
+  // How many pictures this browser keeps is set for the browser and not for the account.
+  const keeps = $derived(yours.now('kept-pictures') as number);
+  $effect(() => { if (user) void keepPictures(user.id, keeps); });
   // Rain and snow, once someone turned them on. Their own mix says which. Left to the season it is the season's theme, unless they turned it off. A device that struggles gets half, unless they set how much themselves.
   const season = $derived(yours.account.settings.seasonalEffects), usual = 65;
   const falling = $derived(falls(season));
@@ -181,7 +195,7 @@
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
-    {#snippet beside(room)}<SearchBar {room} />{/snippet}
+    {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
 {/snippet}
 
@@ -191,18 +205,20 @@
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
-  <Player playing={playback.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || playback.controls || reading.open || hub.open)} upright={rail} />
+  <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && search.paged) && (!full || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} />
   </Player>
 {/snippet}
 
-{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said ? stands : 0} />{/snippet}
+{#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said || (loud.length && playback.hands.shows) ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={side()} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full} />{/if}{/snippet}
-{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.stands} aside={hub.open} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
+{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.stands} aside={hub.open} waits={playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
 <Frame {content} stage={playback.there ? stage : reading.there ? book : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
+{#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

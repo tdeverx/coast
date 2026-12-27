@@ -92,6 +92,7 @@ const UNIFORMS = [
   "uSharp",
   "uLight",
   "uTint",
+  "uTintFlat",
   "uShadow",
   "uCast",
   "uCastBox",
@@ -861,7 +862,7 @@ export class GlassPass {
       const maximum = d.progressive?.length ? surface.material.progressiveBlur ?? 0 : 0;
       const angle = (surface.material.progressiveAngle ?? 90) * Math.PI / 180;
       state.uniform4f(u.uProgressiveParams, Math.cos(angle), Math.sin(angle), maximum, 1 / (d.progressive?.[0]?.gamma ?? 1));
-      if (u.uProgressiveCurve) state.uniform3f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0, surface.material.progressiveOver ?? 0, surface.material.progressivePlain ? 1 : 0);
+      if (u.uProgressiveCurve) state.uniform2f(u.uProgressiveCurve, surface.material.progressiveCurve ?? 0, surface.material.progressiveOver ?? 0);
       if (u.uProgressiveSliver) state.uniform3f(u.uProgressiveSliver, ...(surface.material.progressiveSliver ?? noSliver));
       if (u.uProgressiveFalloff) state.uniform4f(u.uProgressiveFalloff, ...(surface.material.progressiveFalloff ?? noFalloff));
       if (maximum > 0) {
@@ -1080,6 +1081,7 @@ export class GlassPass {
     const glassTint = material.tint;
     if (glassTint) state.uniform4f(u.uTint, glassTint[0], glassTint[1], glassTint[2], glassTint[3]);
     else state.uniform4f(u.uTint, 0, 0, 0, 0);
+    if (u.uTintFlat) state.uniform1f(u.uTintFlat, material.tintFlat ? 1 : 0);
     this.setShadow(u, shadow);
     state.uniform1f(u.uCast, d.cast ? 1 : 0);
     if (face) {

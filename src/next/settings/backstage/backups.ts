@@ -7,5 +7,5 @@ export function lines({ available, policy, state: now, error, latest }: BackupSt
   if (!available) return 'Only with the database Coast brings itself';
   if (!policy.recipient) return 'Needs a recovery certificate first';
   const last = latest ? `Last: ${when(latest.completedAt)}, ${size(latest.bytes)}` : 'None yet';
-  return now === 'queued' ? 'Starts in a moment' : now === 'running' ? 'Being made' : now === 'failed' ? [error ?? 'The last one didn’t work', last].join('. ') : last;
+  return now === 'queued' ? 'Starts in a moment' : now === 'running' ? 'Being made' : [(error ?? (now === 'failed' ? 'The last one didn’t work' : '')).replace(/\.$/, ''), last].filter(Boolean).join('. ');
 }

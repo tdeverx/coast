@@ -1,5 +1,5 @@
 <!--
-  A round button of glass that turns into what it holds. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out.
+  A round button of glass that turns into what it holds. With `says` it is a pill that says where you are. Pressed, the same glass grows from where it stands, over what is beside and below it, and back into the button on the way out.
   Away from where you started, a way back splits off on its left.
   Something beside it that opens can take it in, like a `Search`: it flows into that glass and its place goes along.
   A press anywhere else, Escape and going on somewhere else close it. A step in, Escape goes a step back first, like in a `Menu`.
@@ -9,14 +9,17 @@
   import Button from '../elements/Button.svelte';
   import Icon, { type IconName } from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
+  import Text from '../elements/Text.svelte';
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
-  let { icon, label, open = $bindable(false), before, onreturn, onback, taken = false, into, children: holds }: {
+  let { icon, label, says, open = $bindable(false), before, onreturn, onback, taken = false, into, children: holds }: {
     icon: IconName;
     /** What it holds, for a screen reader and as its hint. */
     label: string;
+    /** Stands beside the icon at rest, like where you are. Without it the button is round. */
+    says?: string;
     open?: boolean;
     /** The page you came from. With it a button back to there stands on the left. */
     before?: string;
@@ -31,8 +34,10 @@
     /** What it holds, like a `Stack` of `Cell`s. Hears how to close it. */
     children: Snippet<[leave: () => void]>;
   } = $props();
-  const { share } = useMotion();
+  const { follow, share } = useMotion();
   let glass = $state<HTMLElement>();
+  /** How wide what it says is at rest. Its place goes along, and stays that wide while it is open. */
+  let hug = $state<number>();
   const returns = $derived(!!before && !(taken && screen.phone));
   const button = () => glass?.querySelector<HTMLElement>('button.under');
   const leave = () => { if (glass?.contains(document.activeElement)) button()?.focus({ preventScroll: true }); open = false; };
@@ -58,8 +63,8 @@
 <div class="fold" class:phone={screen.phone} {@attach share('--apart', () => returns)} {@attach share('--taken', () => taken)}>
 <Group gap={screen.phone ? 'nest' : 'gap'}>
   <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={goes} /></div>
-  <div class="button"><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds {label} hint={open ? undefined : label} expanded={open} connected={taken} from={into} bind:element={glass} onclick={press}>
-    <Swap id={open ? 'open' : 'rest'} what={{ open }} fit>{#snippet children(what)}{#if what.open}<!-- svelte-ignore a11y_no_noninteractive_element_interactions (only the arrows, what is in it is what gets pressed) --><nav aria-label={label} onkeydown={walk}>{@render holds(leave)}</nav>{:else}<span class="icon" data-body><Icon name={icon} /></span>{/if}{/snippet}</Swap>
+  <div class="button" {@attach follow('--hug', () => (says ? hug : undefined), 'push')}><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds label={says ? `${label}, ${says}` : label} hint={open || says ? undefined : label} expanded={open} connected={taken} from={into} bind:element={glass} onclick={press}>
+    <Swap id={open ? 'open' : says ?? 'rest'} what={{ open, says, icon }} fit>{#snippet children(what, now)}{#if what.open}<!-- svelte-ignore a11y_no_noninteractive_element_interactions (only the arrows, what is in it is what gets pressed) --><nav aria-label={label} onkeydown={walk}>{@render holds(leave)}</nav>{:else if what.says}<span class="says" data-body bind:offsetWidth={null, (width) => { if (now && width) hug = width; }}><Icon name={what.icon} /><Text lines={1}>{what.says}</Text></span>{:else}<span class="icon" data-body><Icon name={what.icon} /></span>{/if}{/snippet}</Swap>
   </Surface></div></div>
 </Group>
 </div>
@@ -74,8 +79,9 @@
   .phone { --off: var(--space-nest); }
   .back { position: absolute; inset: 0 auto auto 0; }
   /* Its place stays that of the button, so nothing moves when it grows. Taken in there is none. */
-  .button { position: relative; width: calc((1 - var(--taken)) * var(--size-control)); height: var(--size-control); margin-inline-start: var(--room); }
+  .button { --hug: calc(var(--size-control) - 2 * var(--space-tight)); position: relative; width: calc((1 - var(--taken)) * (var(--hug) + 2 * var(--space-tight))); height: var(--size-control); margin-inline-start: var(--room); }
   .stands { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .icon { display: grid; place-items: center; width: calc(var(--size-control) - 2 * var(--space-tight)); height: calc(var(--size-control) - 2 * var(--space-tight)); }
+  .says { display: flex; align-items: center; gap: var(--space-nest); width: max-content; height: calc(var(--size-control) - 2 * var(--space-tight)); padding-inline: calc(var(--space-gap) - var(--space-tight)); }
   nav { width: calc(var(--width-half) + var(--size-control)); }
 </style>

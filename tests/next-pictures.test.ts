@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { iconOf, picturesOf } from '../src/next/pictures';
+import { iconOf, picturesOf, softerOf } from '../src/next/pictures';
 
 const episode = {
   poster: '/own/still', backdrop: null, kind: 'episode',
@@ -24,8 +24,21 @@ test('each kind has a sign for where its picture is missing', () => {
 test('a card asks the catalogue for a picture its own size, and only what fills the screen for the largest', () => {
   const film = { backdrop: 'https://image.tmdb.org/t/p/original/a.jpg', poster: 'https://image.tmdb.org/t/p/w780/p.jpg' };
   expect(picturesOf(film, true)).toEqual(['https://image.tmdb.org/t/p/w1280/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
-  expect(picturesOf(film, true, true)).toEqual(['https://image.tmdb.org/t/p/original/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
-  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true)).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg']);
-  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, true)).toEqual(['/api/v1/artwork/tmdb/original/a.jpg']);
-  expect(picturesOf({ backdrop: '/api/v1/artwork/fallback/original/backdrop' }, true)).toEqual(['/api/v1/artwork/fallback/original/backdrop']);
+  expect(picturesOf(film, true, 'whole')).toEqual(['https://image.tmdb.org/t/p/original/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true)).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg?size=card']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, 'large')).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, 'whole')).toEqual(['/api/v1/artwork/tmdb/original/a.jpg']);
+});
+
+test('every picture Coast keeps copies of has smaller ones under one address, and nothing else has', () => {
+  const card = '/api/v1/artwork/tmdb/w1280/a.jpg?size=card', tiny = '/api/v1/artwork/tmdb/w1280/a.jpg?size=tiny';
+  // The large one, the whole one and the card share what is there while they load.
+  expect(softerOf('/api/v1/artwork/tmdb/original/a.jpg')).toEqual([card, tiny]);
+  expect(softerOf('/api/v1/artwork/tmdb/w1280/a.jpg')).toEqual([card, tiny]);
+  expect(softerOf(card)).toEqual([tiny]);
+  expect(softerOf(tiny)).toEqual([]);
+  const own = '/api/v1/artwork/05ef39fa-13b9-4c07-a1a6-fd355f852d46/item/backdrop?tag=abc&index=0';
+  expect(softerOf(own)).toEqual([`${own}&size=card`, `${own}&size=tiny`]);
+  for (const other of ['https://image.tmdb.org/t/p/original/a.jpg', '/api/v1/artwork/tmdb/w780/a.png?variant=logo-crop-v1', '/api/v1/profile/avatar/a', '/api/v1/artwork/05ef39fa-13b9-4c07-a1a6-fd355f852d46/item/logo?tag=a', '/drawn.webp'])
+    expect(softerOf(other)).toEqual([]);
 });

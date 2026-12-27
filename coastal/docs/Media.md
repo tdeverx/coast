@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -22,5 +22,13 @@ A picture of something, on its own or as part of a piece. A title someone can op
 ```svelte
 <Media shape="poster" art={title.art} name={title.name} />
 ```
+
+A picture that is not in after a moment is there in a smaller size first, drawn soft, and gives way once it is in. The kit knows no smaller sizes of its own: say once which there are, the best first.
+
+```ts
+softer.of = (src) => [`${src}?size=card`, `${src}?size=tiny`];
+```
+
+That counts for every picture in the kit, the ones in a `Hero`, a `Stage` or a `Surface` too.
 
 `size="control"` is the same picture small, in a row or a pill. A person is always a `circle`.

@@ -50,6 +50,7 @@ import { progressData, tabbedProgressData } from '#lib/server/queries/progress.j
 import { progressParameters } from '#lib/progress.js';
 import { listsData } from '#lib/server/queries/lists.js';
 import { profileSectionData, profileInsightsData } from '#lib/server/queries/profile.js';
+import { artworkSize } from '#lib/media/artwork-sizes.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
@@ -295,6 +296,8 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await (await import('#lib/server/queries/search-content.js')).searchContent(uid, url, request.signal));
     if (path[0] === 'library' && path.length === 1 && method === 'GET')
       return Response.json(await libraryContent(uid, url,request.signal));
+    if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
+      return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
@@ -327,7 +330,7 @@ export const handler: RequestHandler = async (event) => {
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');
-      return fallbackArtwork(uuid(path[2]), text(path[3]));
+      return fallbackArtwork(uuid(path[2]), text(path[3]), artworkSize(url.searchParams.get('size')));
     }
     if (path[0] === 'artwork' && method === 'GET')
       return streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);

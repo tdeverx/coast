@@ -9,6 +9,7 @@
   import { holdPage, linkScroll } from '../materials/liquid-glass/linked-scroll';
   import { provideHighlight } from '../materials/highlight';
   import { linkTo } from '../materials/linked.svelte';
+  import { working } from '../materials/working';
   import MaterialScene from '../materials/liquid-glass/MaterialScene.svelte';
   import { layers, reading, type LayerName } from '../tokens/layers';
   import { provideDialogs } from './dialogs.svelte';
@@ -38,6 +39,7 @@
   const under = $derived(filled.stage ? layers.findIndex(({ name }) => name === 'stage') : 0);
   let element = $state<HTMLDivElement>(), scene = $state.raw<GlassScene>();
   const link = linkTo(() => scene);
+  $effect(() => (scene ? working(scene) : undefined));
   $effect(() => {
     if (highlight) element?.style.setProperty('--highlight', highlight);
     else element?.style.removeProperty('--highlight');

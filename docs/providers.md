@@ -60,7 +60,16 @@ Live Jellyfin HLS playback, Coast resume, full scans, TMDB reads and Seerr ident
 
 API references: [TMDB](https://developer.themoviedb.org/reference/intro/getting-started), [Jellyfin controllers](https://github.com/jellyfin/jellyfin/tree/master/Jellyfin.Api/Controllers), [Trakt API](https://trakt.docs.apiary.io/), [Seerr API](https://docs.seerr.dev/api/seerr-api/), [Seerr API schema](https://github.com/seerr-team/seerr/blob/develop/seerr-api.yml).
 
-Coast caches TMDB artwork on disk by default. All members share the same copy of a given image and size. Administrators can turn this off under Settings → Policies → Metadata. The cache only accepts fixed TMDB CDN image paths and lives under `artwork/tmdb` in the data directory. Disabling it bypasses existing copies and stops new writes; browser caching remains independent. Stored metadata keeps canonical upstream URLs.
+### Coast's own copies of artwork
+
+Coast keeps copies of the artwork it shows from TMDB, Jellyfin and game logos in one store, `artwork/copies` in the data directory, up to one limit an administrator sets (`artworkCopiesGiB`, 10 GB at first). At the limit the copy nobody looked at for longest goes first, and 1 GB of the drive is always left free. Copies from the separate folders of earlier versions move in at the first start. An administrator can turn copying off for TMDB and for Jellyfin; that bypasses the copies there are and stops new ones. Stored metadata keeps canonical upstream URLs, and the TMDB part only accepts fixed TMDB CDN image paths.
+
+- **Sizes**: `?size=card` (540 px high) and `?size=tiny` (32 px high) are drawn from the whole picture once and kept beside it. The new interface asks for the card size on cards, and shows the smaller ones until a larger picture is in. A logo has no sizes.
+- **Ahead of time**: two minutes after the start and every six hours after that, Coast copies the poster, the wide picture and the logo of every film, series and season in the library, one at a time with rests, until the store is 90% full. Episodes are copied when someone first looks at them. Covers of games, books and music from other sites are not copied yet.
+- **While a source is away**: a copy is shown for as long as it is kept. For Jellyfin, what the server last said about an account's access counts until it answers again; access it took away before that stays taken away.
+- **Picked covers**: a cover someone picked is copied to `artwork/picked`, which counts towards no limit, and stays the picture it was until someone picks another.
+
+How much one browser keeps is set in that browser (Look, Saved pictures; 500 MB at first, 0 keeps nothing) and only over HTTPS. A service worker does it, handles artwork addresses that name one version of a picture and nothing else, and is emptied by signing out, by another account signing in and by "Clear saved pictures".
 
 ## Conflict resolution
 

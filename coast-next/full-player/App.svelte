@@ -35,7 +35,7 @@
 {/snippet}
 
 {#snippet stage()}
-  <Whole {playback} covered={hub.open} under={said ? high : 0} {hands} bind:volume bind:controls bind:stands />
+  <Whole {playback} covered={hub.open} under={said || (playback.offer.length && hands.shows) ? high : 0} {hands} bind:volume bind:controls bind:stands />
 {/snippet}
 {#snippet bar()}
   <Dock at="top" leave={hub.open ? hub.rest : room} shown={!hub.over && !over && !playback.whole}>{#snippet start()}<Surface material="glass" shape="round"><Icon name="search" /><Text quiet>Search</Text></Surface>{/snippet}</Dock>
@@ -51,7 +51,7 @@
   </Player>
 {/snippet}
 {#snippet player()}<PartyChat {hub} {talk} party={undefined} {playback} {hands} bind:volume shown={controls} />{/snippet}
-{#snippet toast()}<Caption notes={playback.offer} above={stands} aside={hub.open} onleave={playback.stay} bind:saying={said} bind:stands={high} />{/snippet}
+{#snippet toast()}<Caption notes={playback.offer} above={stands} aside={hub.open} waits={hands.shows} onleave={playback.stay} bind:saying={said} bind:stands={high} />{/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} hub={side} {pill} {player} {toast} />
 <FrameRate />
