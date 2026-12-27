@@ -9,6 +9,8 @@ import { logDiagnostic, classifyFailure, diagnosticErrorCode } from '#lib/server
 import { requestDiagnostics } from '#lib/server/diagnostics/request.js';
 import { releaseViewer } from '#lib/sharing/leases.server.js';
 import {externalStream} from '#lib/sharing/external.server.js';
+import { answerShare, meetGuest, senderPicture } from '#lib/sharing/guests.server.js';
+import { streamCover } from '#lib/sharing/cover.server.js';
 import {startSharedReading,sharedReadingResource,touchSharedReading,closeSharedReading} from '#lib/sharing/reading.server.js';
 
 const headers = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff' };
@@ -41,6 +43,12 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
    const details = url.searchParams.get('credits');
    return Response.json(details === null ? await sharedState(token) : await sharedDetailsState(details, token), { headers });
   }
+  if (path.length === 1 && ['guest','answer'].includes(path[0]) && request.method === 'POST') {
+   const viewer = await shareViewer(token, path[0] === 'answer'), input = await readJsonBody(request,65536,false);
+   return Response.json(await (path[0] === 'guest' ? meetGuest : answerShare)(viewer, input), { headers });
+  }
+  if (path.length === 1 && path[0] === 'sender' && request.method === 'GET') return await senderPicture(await shareViewer(token));
+  if (path.length === 1 && path[0] === 'cover' && request.method === 'GET') return await streamCover(await shareViewer(token), request);
   if(path[0]==='reading'){
    if(request.method==='POST'&&path.length===1)return Response.json(await startSharedReading(token,await readJsonBody(request,65536,false),request.signal),{headers});
    if(request.method==='POST'&&path.length===3&&['heartbeat','close'].includes(path[2])){

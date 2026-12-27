@@ -4,11 +4,13 @@
   import { message } from '#lib/ui/client.js';
   import { pictureOf } from './picture';
   import { find, packs, pictures, setsOf } from './pictures';
-  let { name, face, pack, page = false, wear, onopen }: {
+  let { name, face, pack, own = true, page = false, wear, onopen }: {
     name: string;
     face?: string;
     /** Only the pictures of this one. */
     pack?: string;
+    /** One from their own device too. Not for a guest, whom nobody knows. */
+    own?: boolean;
     /** On a page of its own, not in the sidebar. */
     page?: boolean;
     /** Puts it on. Throws when Coast would not have it. */
@@ -34,11 +36,11 @@
 {#snippet top()}
   <Profile {name} art={now} line={known ? known.from : now ? 'Your own picture' : 'No picture yet'} />
   {#if !only}
-    <Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
+    {#if own}<Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
       <Cell icon="upload" label="From this device" {busy}><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => { const file = files[0]; if (file) void puts(() => pictureOf(file)); }} /></Cell>
       {#if face}<Cell icon="trash" label="Take it off" onclick={() => void puts(() => null)} />{/if}
-    </Cells>
-    <Cells label="Look for one"><Cell icon="search" label="Find"><Field kind="search" placeholder="A name or a title" bind:value={words} /></Cell></Cells>
+    </Cells>{/if}
+    <Cells label="Look for one" state={!own && wrong ? 'wrong' : undefined} message={own ? undefined : wrong}><Cell icon="search" label="Find"><Field kind="search" placeholder="A name or a title" bind:value={words} /></Cell></Cells>
     {#if words && !found.length}<Empty icon="search" title="Nobody by that name" />{/if}
   {/if}
 {/snippet}

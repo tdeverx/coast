@@ -2,10 +2,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Cell } from 'coastal';
+  import { nextSharePage } from '#lib/sharing/policy.js';
   import type { listActiveShares } from '#lib/sharing/links.server.js';
   import { api, change } from '#lib/ui/client.js';
   import { createResource } from '#lib/ui/resource.svelte.js';
   import { told } from '../../notes/told';
+  import { whenOf } from '../../share/shown';
   import { copied } from './copied';
   import { until } from './words';
   let { disabled }: {
@@ -26,11 +28,12 @@
     stopping = id;
     try { await send(); } catch (cause) { told.failed(`Your change to ${title}`, cause, send); } finally { stopping = ''; }
   };
-  const says = ({ expiresAt, viewers }: Link) => [until(expiresAt), viewers && `${viewers} watching`].filter(Boolean).join(', ');
+  const starts = (at: string) => { const when = whenOf(at); return `${when.day} at ${when.at}`; };
+  const says = ({ expiresAt, startsAt, viewers }: Link) => [startsAt && new Date(startsAt) > new Date() ? starts(startsAt) : until(expiresAt), viewers && `${viewers} watching`].filter(Boolean).join(', ');
 </script>
 
 {#each links.data as one (one.id)}
-  {#snippet menu()}<Cell icon="copy" label="Copy the link" line={one.copyUnavailable} disabled={disabled || !one.canCopy} onclick={() => void copy(one)} /><Cell icon="trash" label="Stop sharing" danger onclick={() => void stop(one)} />{/snippet}
+  {#snippet menu()}{#if one.startsAt}<Cell icon="party" label="Open it" line="You have the controls" href={`${nextSharePage}?id=${one.id}`} />{/if}<Cell icon="copy" label="Copy the link" line={one.copyUnavailable} disabled={disabled || !one.canCopy} onclick={() => void copy(one)} /><Cell icon="trash" label="Stop sharing" danger onclick={() => void stop(one)} />{/snippet}
   <Cell icon="link" art={one.card.poster ?? undefined} label={one.title} line={says(one)} busy={stopping === one.id} {menu} />
 {/each}
 {#if links.error}<Cell icon="refresh" label="Try again" line="Your links did not load" busy={links.busy} onclick={() => void load()} />{/if}

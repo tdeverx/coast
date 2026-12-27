@@ -170,6 +170,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
       open: media?.href,
       answers: subjectId ? [{ text: 'Save', icon: 'bookmark', tone: 'success', does: { send: `social/recommendations/${subjectId}`, body: { action: 'save' } }, then: { faces, art, title: 'Saved for later', line: `${title ? `${title}, ` : ''}from ${who}` } }] : undefined,
     });
+    // Someone who opened a link you shared. They may have no account, so the server says who it was in its own words.
+    case 'shared-link': return told({ faces, icon: 'link', art, title: entry.title, line: entry.body || title || undefined });
     case 'reaction': return reaction(entry);
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);

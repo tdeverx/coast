@@ -55,7 +55,7 @@ test('refresh retains accrued music listening and adds the new element’s playe
   const player = { role: 'playback', session: {
     id: 'music', url: '/api/v1/playback/music/stream', mediaType: 'audio', startSeconds: 0
   }, paused: false, audioQueue: [] };
-  const stopOwner = 'viewer', page = { url: { pathname: '/' } }, partyRoom = null, sharedMode = false, audioMode = true;
+  const stopOwner = 'viewer', page = { url: { pathname: '/' } }, opensShare = () => false, partyRoom = null, sharedMode = false, audioMode = true;
   const api = async (path: string) => { if (path !== 'playback/music') throw Error(path); };
   let switchingVideo, volume = 1, crop = false, subtitle = -1, current = 0;
   let media;
