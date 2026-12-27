@@ -6,7 +6,7 @@ export const LEAN = 0.03, OUT = { across: 0.1, down: 0.3 };
 /** by hand: columns enough to fill the corners too, each poster as `--shape-poster` */
 const COLUMNS = 3, POSTER = 2 / 3;
 /** by hand: where the first and the others begin, and how far they scroll in a second, all as a share of how high the wall is */
-const STARTS = [-0.2, -0.42], PACE = 0.07;
+const STARTS = [-0.2, -0.42], PACE = 0.035;
 
 /** Before it leans, seen from its middle. `went` is how far the columns have scrolled, those beside each other in opposite ways, and without an end. `slot` stays with a poster for as long as it is on the wall. */
 export function spotsOf(width: number, height: number, gap: number, many: number, went = 0): Spot[] {
