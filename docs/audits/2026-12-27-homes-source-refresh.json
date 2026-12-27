@@ -89,6 +89,10 @@
     "tests/profile-db.test.ts": {
       "previous": "1f1a157a47f0739b55991bd4d7bbd0d0b7e2c9df33d1226036fb4a6baf893d69",
       "current": "c79f65d5d62a7d070a6c00e92e138e3e18c62a0fc9357b37c4b415af3763d9bd"
+    },
+    "scripts/fixtures/postgres-upgrade.ts": {
+      "previous": "61dedead37d9d71ccee8c21a18e9b9c77fb9976c6753c917962281863125b22b",
+      "current": "ae4b5241c9f764243913b9ec933252e8acfd67fc1d0c137f9a4cee964aeaf3cb"
     }
   }
 }

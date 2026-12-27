@@ -79,7 +79,8 @@ try {
   await sql('CREATE DATABASE coast OWNER coast', 'postgres');
   await run(['bun', '/app/scripts/migrate.ts'], {COAST_DATA_DIR: data, DATABASE_URL: `postgresql://coast:${password}@127.0.0.1:5432/coast`});
   const userHash=await Bun.password.hash('synthetic-upgrade-password');
-  await sql(`INSERT INTO users(username,password_hash,settings) SELECT 'upgrade-'||n,'${userHash}',jsonb_build_object('action','watch','profile',jsonb_build_object('bio','保存 🎵 '||n)) FROM generate_series(1,128) n`);
+  // With a picture of their own, because Coast gives one to whoever has none.
+  await sql(`INSERT INTO users(username,password_hash,settings) SELECT 'upgrade-'||n,'${userHash}',jsonb_build_object('action','watch','profile',jsonb_build_object('bio','保存 🎵 '||n,'avatar','/api/v1/profile/avatar/'||n)) FROM generate_series(1,128) n`);
   const usersDigest=()=>sql("SELECT md5(string_agg(row_to_json(u)::text,'' ORDER BY id)) FROM users u");
   const usersBefore=await usersDigest();
   await sql('CREATE DATABASE coast_archive OWNER coast','postgres');
