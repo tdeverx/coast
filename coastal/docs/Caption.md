@@ -9,6 +9,7 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 | `notes` | `NoteContent[]` | required | Everything there is to say, the newest first. |
 | `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, like what the controls of a `FullPlayer` take. |
 | `aside` | `boolean` | `false` | Leaves the right side free while it is open. Where that leaves no room at all, it waits. |
+| `waits` | `boolean` | `false` | Something else stands in its place for a moment, like the time over the line of a player (`shows` of its `Hands`). It says nothing until that is gone. |
 | `onleave` | `(note: NoteContent) => void` | required | This one has been said, or was sent away. Take it out of `notes`. |
 | `saying` | `NoteContent` | `$bindable()` | The one on screen right now, to pass on to the `Edge` it stands on. |
 | `stands` | `number` | `$bindable(0)` | How high it is, in px, to pass on as well. |
@@ -29,3 +30,5 @@ With `by="focus"` the blur, the dark and the picture come and go together with t
 The words have no glass, so they stand still under a hand. Only the buttons on them lift, give and spring back.
 
 It says one note at a time and shows how many wait. It holds still under a pointer or the keyboard, and while the tab is out of sight. Escape or a pull down sends it away. How long it stays comes from the note (`stays`).
+
+Over a player it `waits` while someone is on the line, with `waits={hands.shows}`: the time and the picture of that place stand where it does. It goes out of focus and comes back after, and a note with `stays` has its whole time again.

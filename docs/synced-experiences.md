@@ -48,6 +48,20 @@ A play, pause or seek may say which item it was meant for with `expected: {media
 
 Messages are kept in `synced_messages` for good, with the title and the second in the film. They have no reference to the room, which is deleted a week after it ended. They stay without a name when the sender's account is removed. Someone who sets `social.keepPartyMessages` to false is still heard live, but their messages and reactions are not stored, so a browser whose line was down misses them. The host turns chat off, reactions included, with `chat: false` in the party's settings.
 
+## One transcode for people at the same quality
+
+People in a party whose video is converted the same way read one Jellyfin transcode. `src/lib/playback/synced/transcodes.server.ts` decides for every segment whether it comes from the party's transcode or from the person's own.
+
+- **Who shares.** Joined members (or members whose film loads just before they join) of one party, on one Jellyfin service, whose segment addresses are equal in everything that decides the conversion: source, bitrate, size, codecs and sound track. Another quality or sound track is a transcode of its own. Subtitles stay with each person.
+- **How.** Jellyfin finds a transcode by device and play session. The party's one gets names of its own, and each person asks for it with their own Jellyfin token, so Jellyfin still checks their access to every segment. Once someone has read two segments in a row from it, their own transcode is stopped.
+- **What stays on someone's own.** Playlists, a segment the shared transcode is not near (more than two past the furthest one, or more than five minutes behind it), the first seconds of a joining player, anyone alone at their quality, and everything that fails. Asking a transcode for a segment it is not near makes Jellyfin start it again there, for everyone who reads it.
+- **Jumps.** A segment near the party's new place starts one new transcode. A request that arrives before the party has said it jumped waits up to 300 ms for that.
+- **Failures.** The person gets the segment from their own transcode in the same request. After two failures in a row the party uses own transcodes for two minutes.
+- **Pauses and endings.** Heartbeats keep the transcode alive in Jellyfin during a pause. It ends when nobody is left at that quality, when the party goes on to another item, or when it ends. People who were not heard from for 75 seconds count as gone.
+- **Not shared.** Fragmented MP4 (which HEVC and AV1 use), music, reading, website share links and VRChat links.
+
+The state is in memory (Coast is one process). Nothing is stored, and a restart begins with own transcodes. `COAST_PARTY_TRANSCODES=own` in the server's environment turns sharing off.
+
 ## Reusable playback links
 
 Playback sharing is independent of account invitations and website visibility. Enable **Playback sharing** in Policies; administrators can share, and other users need an administrator's explicit sharing grant in Backstage → People. **Share** creates a website invitation for one permitted Jellyfin movie, episode or music track. **Share to VRChat** is a separate movie/episode option. Links expire after 1–24 hours (six by default), can be copied/revoked, and remain subject to the existing twenty-active-link bound and medium policy.

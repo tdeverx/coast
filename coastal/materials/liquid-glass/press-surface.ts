@@ -23,6 +23,8 @@ export function meets(who: object, glass: Element | null | undefined) {
   met.set(glass, all.add(who));
   return () => { all.delete(who); };
 }
+/** On glass that other glass never moves. See `anchored` on `Surface`. */
+const ANCHORED = 'data-lg-anchored';
 type Touch = { pull(by: object, way: Way | undefined, size: Size): void; push(way: Way, hit: boolean, size: Size): void };
 const touches = new WeakMap<Element, Touch>();
 
@@ -39,7 +41,8 @@ type End = 'leaves' | 'stops' | 'hits';
  * The one way glass bounces by what other glass does, worked out as under a finger (`vendor/motion/physics.ts`).
  * `parts` says who takes part and how far each travels for the whole way, in px. The first sets it off, and is what is left or hit: all of them
  * bounce on the spring of its size, so a small circle and a wide pill move as one. What that one stands in (`useWhole`) goes along and gives as
- * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still.
+ * its own size does. `alone` leaves that out, for when that is what moves. Glass that does not answer a hand stays still, and so does glass
+ * that is `anchored`: what leaves it or runs into it still bounces off it, it is only never moved by that itself.
  * `gives` is for glass that takes another size: while something splits off it or flows into it that is all it is knocked by, not twice for one press.
  */
 export function rebound(parts: () => Iterable<readonly [Element | null | undefined, Way]>, { alone = false, gives = false } = {}) {
@@ -62,8 +65,8 @@ export function rebound(parts: () => Iterable<readonly [Element | null | undefin
     const all = [...parts()], lead = all[0]?.[0];
     if (!(lead instanceof HTMLElement) || (gives && met.get(lead)?.size)) return;
     const size = sizeOf(lead), times = ({ x, y }: Way) => ({ x: x * speed, y: y * speed });
-    for (const [glass, way] of all) { const touch = glass && touches.get(glass); if (touch) yield [touch, times(way), size, glass === lead]; }
-    const whole = alone ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && touches.get(whole);
+    for (const [glass, way] of all) { const touch = glass && !glass.hasAttribute(ANCHORED) ? touches.get(glass) : undefined; if (touch) yield [touch, times(way), size, glass === lead]; }
+    const whole = alone || lead.hasAttribute(ANCHORED) ? undefined : lead.parentElement?.closest<HTMLElement>('[data-whole]'), touch = whole && !whole.hasAttribute(ANCHORED) ? touches.get(whole) : undefined;
     if (touch) yield [touch, times(all[0][1]), sizeOf(whole!), true];
   }
   return {
@@ -245,9 +248,11 @@ export function pressableMaterial(node: HTMLElement, scene: GlassScene, on: () =
     if (!stop) run();
     else scene.requestFrame();
   };
-  const past = pointed(node, hover);
+  // What it opened stands over it and takes the pointer. It stays up until that is gone, as if it were still pointed at.
+  let over = false, stays = false;
+  const past = pointed(node, (is) => { over = is; hover(over || stays); });
 
-  return { down, settle() { release(); hover(false); }, destroy() {
+  return { down, stay(is: boolean) { if (stays === is) return; stays = is; hover(over || stays); }, settle() { release(); hover(false); }, destroy() {
     touches.delete(node);
     past();
     raised = false;

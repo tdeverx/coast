@@ -3,9 +3,10 @@
   Under a pointer or the keyboard it lifts, and what you can do with it comes up.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useOpener } from '../layout/menus.svelte';
+  import { useRow } from '../layout/row.svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
@@ -14,23 +15,33 @@
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
   import Button from './Button.svelte';
-  import { corners as all, placed, type CardBadge, type Corner, type Corners } from './card';
-  import type { IconName } from './Icon.svelte';
+  import { corners as all, placed, raised, type CardBadge, type Corner, type Corners } from './card';
+  import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
+  import Look from './Look.svelte';
   import Media from './Media.svelte';
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, shape = 'poster', caption = false, line, badges = [], corners = {}, action, menu, href, onclick }: {
+  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
-    art?: string;
+    /** Its picture, or several to try in turn, see `Media`. */
+    art?: string | string[];
+    /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
+    icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
-    /** The name under the picture, for a picture that does not say it itself. */
-    caption?: boolean;
+    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. */
+    size?: 'card' | 'large';
+    /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
+    logo?: string;
+    /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
+    caption?: boolean | 'inside';
     /** One line under the name, like which episode. Only with `caption`. */
     line?: string;
+    /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
+    leads?: { icon: IconName; label: string };
     /** Everything there is to say about it now. See `elements/card.ts`. */
     badges?: CardBadge[];
     /** Which of those stand where. This is what a person sets, once for all cards of a kind. */
@@ -39,12 +50,25 @@
     action?: { icon: IconName; label: string; onclick: () => void };
     /** `Cell`s, behind a button in the corner, a right click or a long press. */
     menu?: Snippet;
+    /** On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. */
+    place?: 'page' | 'side' | 'search';
+    /** What it is, like Film. A search finds all sorts, so there it says so. */
+    kind?: string;
+    /** Whether it is one of those picked. Leave it out while nothing is being picked. */
+    picked?: boolean;
+    /** Another one beside it is pointed at. Cards in a `Section` know that by themselves. */
+    aside?: boolean;
+    /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
+    as?: 'near' | 'held';
     href?: string;
     onclick?: (event: MouseEvent) => void;
+    /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
+    onpoint?: (is: boolean) => void;
   } = $props();
   const { focus, share } = useMotion();
+  const large = $derived(size === 'large' && place === 'page'), caption = $derived(large ? 'inside' : named);
   const live = $derived(!!href || !!onclick || !!action || !!menu);
-  const whole = useWhole(() => live), answer = useAnswer(() => live, () => false);
+  const whole = useWhole(() => live, undefined, () => kept), answer = useAnswer(() => live, () => false);
   let more = $state<HTMLElement>();
   const opener = useOpener(() => ({ label: name, menu, element: more?.querySelector('button') ?? undefined }));
 
@@ -53,10 +77,17 @@
   const doors = Object.fromEntries(all.map((where) => [where, useOpener(() => ({ label: shown[where]?.label ?? name, menu: shown[where]?.menu, element: spots[where]?.querySelector<HTMLElement>('button:not([inert] *)') ?? undefined }))])) as Record<Corner, ReturnType<typeof useOpener>>;
 
   // Pointed at, or the keyboard is on something in it.
-  let over = $state(false), at = $state(false), held = $state(false);
+  let over = $state(false), at = $state(false), held = $state(false), asked = $state(false);
   /** What someone pointed at stays up while its badge is open. A finger did not point, so nothing comes up for it. */
   const show = (where: Corner) => { held = over || at; doors[where].toggle(); };
-  const used = $derived(live && (over || at || opener.open || (held && all.some((where) => doors[where].open))));
+  const ask = (is: boolean) => { if (is) held = over || at; asked = is; };
+  /** A menu of it is open. That has the pointer now, and the card stays as it was until it is gone. */
+  const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
+  const used = $derived(as !== undefined || live && (over || at || kept));
+  const down = $derived(as === 'held' || answer.steps > 2);
+  const id = $props.id(), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
+  $effect(() => { const is = over || at || kept; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
+  $effect(() => () => row?.point(id, false));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const past = pointed(node, (is) => { over = is; });
@@ -67,14 +98,18 @@
   };
   // Its controls are glass, so they only exist while they can be seen: made out of sight, then they come into focus.
   let made = $state(false), here = $state(false);
-  $effect(() => { if (used) made = true; });
-  $effect(() => { here = made && used; });
-  const gone = () => { if (!used) made = false; };
+  /** They were there out of sight once, so there is something to come from. Shown at the same time as they are made, they would be there at once. */
+  let ready = false;
+  $effect(() => { if (!used) here = false; else if (ready) here = true; else made = true; });
+  const still = () => { $effect(() => untrack(() => { ready = here = used; })); };
+  const gone = () => { if (!used) made = ready = false; };
 
+  /** What is free above the name of a large one. What to do with it stands in the middle of that, never on the name. */
+  let room = $state<number>();
   let near = $state(false);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
-  const shown = $derived(placed(badges, corners));
-  const says = $derived([name, caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
+  const shown = $derived(placed(badges, caption === 'inside' ? raised(corners) : corners));
+  const says = $derived([name, picked && 'Selected', caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
 
   /** Two badges beside each other that do not fit: those with an icon that says enough drop their words. */
   let tight = $state<Record<'top' | 'bottom', boolean>>({ top: false, bottom: false });
@@ -110,10 +145,9 @@
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
-    <Media {art} {name} {shape} />
-    {#if !art && shape !== 'circle'}<span class="missing"><Text role={caption ? 'title' : 'body'}>{caption ? [...name][0] : name}</Text></span>{/if}
-    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
-    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint data-answer={Math.max(answer.steps, Number(used))} {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
+    <Look {shape} {large} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
+    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
+    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
       <div class="top" {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" bind:this={spots['top-left']}>{@render corner('top-left', tight.top)}</div>
@@ -124,28 +158,49 @@
         <div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right', tight.bottom)}</div>
       </div>
     {/if}
+    {#if large && leads && picked === undefined && (near || at)}<div class="leads"><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} /></div>{/if}
     {#if made}
-      <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })}>
-        {#if action}<div class="middle"><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
+      <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })} {@attach still}>
+        {#if action}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
     {/if}
   </div>
 {/snippet}
 
-<div class="card">
-  {#if menu}<Options label={name} {menu}>{@render picture()}</Options>{:else}{@render picture()}{/if}
-  {#if caption}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
+{#if place !== 'page'}
+  <!-- The same card as a line: its picture as high as a row without its gaps, its name, and what it knows without glass, since it stands on glass. -->
+  {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
+  {@const known = Object.values(shown)}
+  <div class="entry" data-lg-whole {@attach attend}>
+    <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
+      <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
+      <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
+      <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
+      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
+      {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
+    </span></Surface>
+  </div>
+{:else}
+<div class="card" class:large>
+  {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
+  {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
+{/if}
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
+  .large { --outer-card: var(--size-panel); }
+  /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
+  .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
+  .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }
+  .know { display: flex; flex: none; align-items: center; gap: var(--space-tight); }
+  .entry { --corner: var(--outer-corner, var(--radius)); pointer-events: auto; border-radius: var(--corner); }
   .picture { --in: var(--space-nest); position: relative; width: max-content; }
   /* Where the round edge is as far away as a side is elsewhere. by hand: (1 - √½) / 2 of the width */
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
   .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
-  .missing { position: absolute; inset: 0; display: grid; place-content: center; padding: var(--space-gap) 0; text-align: center; overflow-wrap: anywhere; }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }
   .top { top: var(--in); }
@@ -156,7 +211,8 @@
   /* Makes room for the button that comes up beside it. */
   .aside { --aside: 0; translate: calc(var(--aside) * -1 * (var(--size-control) - var(--space-nest))); }
   .controls { inset: 0; opacity: 0; visibility: hidden; }
-  .middle { position: absolute; inset: 0; display: grid; place-content: center; }
+  .leads { position: absolute; bottom: var(--space-gap); left: var(--space-gap); }
+  .middle { --room: 100%; position: absolute; inset: 0; height: var(--room); display: grid; place-content: center; }
   .more { position: absolute; top: var(--in); right: var(--in); }
   .count { margin-inline-end: var(--space-tight); }
   /* As wide as the picture, however long the name is. */

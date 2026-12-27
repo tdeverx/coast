@@ -1,4 +1,4 @@
-import { isTraktShowTrackingFeature, traktPreferences, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
+import { isTraktShowTrackingFeature, traktPreferences, traktWatchedPercent, type TraktShowTrackingFeature } from '#lib/providers/trakt/access.js';
 import { traktExportAllowed, traktFeatureAllowed } from '#lib/providers/trakt/access.server.js';
 import type { MediaCategory } from '#lib/media/model.js';
 import { context } from '#lib/server/diagnostics/index.js';
@@ -495,8 +495,8 @@ export async function enqueuePlaybackActionsInTransaction(
   const progress = input.durationSeconds
     ? (input.positionSeconds / input.durationSeconds) * 100
     : 0;
-  // Older players may report a paused position at EOF before sending the real stop.
-  if (input.traktEvent === 'pause' && progress === 100) return;
+  // The stop that ends this viewing reports the watch. A pause this late adds nothing.
+  if (input.traktEvent === 'pause' && progress >= traktWatchedPercent) return;
   const connections = await traktConnectionsForMedia(tx, userId, input.mediaId);
   const [presence]=await tx.execute<{enabled:boolean}>(sql`select coast_feature_enabled(${userId}::uuid,'presence') as enabled`);
   for (const { connection } of connections) {
@@ -513,7 +513,7 @@ export async function enqueuePlaybackActionsInTransaction(
           progress,
         },
       });
-    else if (sync?.progress && !sync.scrobble && input.durationSeconds && progress < 90)
+    else if (sync?.progress && !sync.scrobble && input.durationSeconds && progress < traktWatchedPercent)
       await enqueueInTransaction(tx, {
         userId,
         connectionId: connection.id,

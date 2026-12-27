@@ -65,6 +65,10 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
+    // The one blur the browser draws.
+    if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
+    // How large subtitles are, their font and what they stand on is up to who reads them.
+    if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -232,7 +236,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 
   if (where === 'page') {
     // The kit has a few doors, and what is behind them can move.
-    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools or coastal/plain`);
+    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|apart|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools, coastal/apart or coastal/plain`);
     const style = text.search(/<style[\s>]/);
     if (style >= 0) add(style, 'a page has no styling of its own, use or extend a piece');
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');
@@ -254,10 +258,14 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (match[2] === 'mask-image' && /(materials\/Fade|layout\/Hero)\.svelte$/.test(file)) continue;
       // The blur on what is in it is that curve too, and the filter is its own.
       if (match[2] === 'filter' && file.endsWith('materials/Fade.svelte')) continue;
+      // Someone picks these for their subtitles, from tokens/words.ts and tokens/tints.ts.
+      if (/^(--much|--face|color)$/.test(match[2]) && file.endsWith('elements/Words.svelte')) continue;
       // The picture in a strip comes up on that same curve.
       if (match[2] === 'mask-image' && file.endsWith('layout/Edge.svelte')) continue;
       // The band is drawn on that same curve, and its colour can come out of a picture.
       if (/^(mask-image|--tint)$/.test(match[2]) && file.endsWith('effects/Shimmer.svelte')) continue;
+      // The plain blur is as strong as the glass's, which is set in tokens/materials.ts, and fades on that curve.
+      if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
       if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.
@@ -304,7 +312,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
-const shared = ['share', 'share-quiet', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
+const shared = ['share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-gap', 'outer-ink', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

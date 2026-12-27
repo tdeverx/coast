@@ -4,7 +4,7 @@
   import type { Menus } from './state.svelte';
   import { inside, type Place } from './splits';
   let { menus, into = $bindable(), leave }: { menus: Menus; /** The place that is a step in. */ into?: string; leave: () => void } = $props();
-  const deep = $derived(menus.places.find(({ id }) => id === into)), once = $derived(menus.form === 'once' && !menus.split.own), pictures = $derived(menus.form === 'pictures');
+  const deep = $derived(menus.places.find(({ id }) => id === into)), once = $derived(menus.form === 'once' && !menus.own), pictures = $derived(menus.form === 'pictures');
   const go = (place?: string, part?: string) => { leave(); menus.go({ place, part }); };
   const count = (place: Place) => String(inside(place).length);
   const here = (place?: string, part?: string) => !menus.at.title && menus.at.place === place && (part === undefined || menus.at.part === part);

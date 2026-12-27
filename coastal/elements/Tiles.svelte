@@ -6,7 +6,7 @@
   import Tile from './Tile.svelte';
   import Waiting from './Waiting.svelte';
   import type { TileContent } from './tile';
-  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower }: {
+  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower, card, carded }: {
     tiles: T[];
     /** Which one the keys are on. */
     lit?: number;
@@ -25,19 +25,25 @@
     under?: Snippet<[tile: T]>;
     /** Which tiles have an `under`. */
     lower?: (tile: T) => boolean;
+    /** Draws a title as the `Card` it is everywhere else, in a line. Hears whether the keys are on it. `carded` says which ones. */
+    card?: Snippet<[tile: T, lit: boolean]>;
+    /** Which tiles are a `card`. */
+    carded?: (tile: T) => boolean;
   } = $props();
   const { arrive } = useMotion();
   let there = false;
   $effect(() => { there = true; });
 </script>
 
-{#snippet above(text: string, quiet: boolean)}<div class="above" data-ends {@attach arrive(() => there)}><Text role={quiet ? 'small' : 'body'} quiet>{text}</Text></div>{/snippet}
+<!-- A name over some of them looks like the title of `Cells`, wherever the two stand. -->
+{#snippet above(text: string, names: boolean)}<div class="above" class:names data-ends {@attach arrive(() => there)}><Text quiet={!names}>{text}</Text></div>{/snippet}
 
 <div class="tiles">
   {#each tiles as tile, i (tile.id)}
     {#if tile.above}{@render above(tile.above, true)}{/if}
     <div class="slot" data-fit={tile.fit ?? 'line'} {@attach arrive(() => there)}>
-      <Tile {tile} {now} lit={now && i === lit} onpick={() => onpick(tile)} onpoint={() => onpoint?.(i)} under={under && lower?.(tile) ? low : undefined}>{#snippet end()}{@render last?.(tile)}{/snippet}</Tile>
+      {#if card && carded?.(tile)}<div id={now ? tile.id : undefined} role="option" tabindex="-1" aria-selected={now && i === lit} aria-label={tile.says ?? tile.label} onpointermove={() => onpoint?.(i)}>{@render card(tile, now && i === lit)}</div>{:else}
+      <Tile {tile} {now} lit={now && i === lit} onpick={() => onpick(tile)} onpoint={() => onpoint?.(i)} under={under && lower?.(tile) ? low : undefined}>{#snippet end()}{@render last?.(tile)}{/snippet}</Tile>{/if}
       {#snippet low()}{@render under?.(tile)}{/snippet}
     </div>
   {:else}{#if !loading}{#if typeof empty === 'string'}{@render above(empty, false)}{:else}<div class="slot" {@attach arrive(() => there)}>{@render empty()}</div>{/if}{/if}{/each}
@@ -50,4 +56,7 @@
   [data-fit='tile'] { grid-column: span 1; }
   [data-fit='half'] { grid-column: span 2; }
   .above { grid-column: span 4; padding: var(--space-nest) 0 0; }
+  /* As far from what is over it as one glass from the next, and with the gap of the grid as far from its own as a title from its glass. */
+  .names { padding: var(--space-gap) 0 var(--space-tight); }
+  .names:first-child { padding-top: var(--space-nest); }
 </style>

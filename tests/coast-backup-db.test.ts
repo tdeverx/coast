@@ -3,10 +3,47 @@ import { mkdtemp, mkdir, readFile, readdir, rm, writeFile, chmod } from 'node:fs
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { captureBackup, pruneBackups, recipientCertificate } from '../src/lib/backups/archive.server';
+import { captureBackup, copyBackup, pruneBackups, pruneSnapshots, recipientCertificate } from '../src/lib/backups/archive.server';
 import { closeDb, getSql } from '../src/lib/server/db';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
+
+test('a backup is copied to another folder, checked and kept to the chosen number', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'coast-backup-copy-'));
+  const data = join(root, 'data'), target = join(root, 'other-drive'), signal = AbortSignal.timeout(5000);
+  const make = async (day: number, recorded?: string) => {
+    const name = `coast-app-202612${day}033000000-${crypto.randomUUID()}`;
+    const folder = join(data, 'backups', name);
+    await mkdir(folder, { recursive: true });
+    const files: Record<string, { bytes: number; sha256: string }> = {};
+    for (const file of ['database.cms', 'app-files.cms']) {
+      const bytes = `${file} ${day}`;
+      await writeFile(join(folder, file), bytes);
+      files[file] = { bytes: bytes.length, sha256: recorded ?? createHash('sha256').update(bytes).digest('hex') };
+    }
+    await writeFile(join(folder, 'manifest.json'), JSON.stringify({ format: 'coast-backup-v1', name, files }));
+    return name;
+  };
+  try {
+    const first = await make(24);
+    await expect(copyBackup({ data, name: first, target, signal })).rejects.toThrow();
+    await mkdir(target);
+    await writeFile(join(target, 'holiday.jpg'), 'not Coast’s');
+    for (const name of [first, await make(25), await make(26)]) {
+      await copyBackup({ data, name, target, signal });
+      await pruneSnapshots(target, 2, name);
+      expect(await readFile(join(target, name, 'database.cms'), 'utf8')).toBe(await readFile(join(data, 'backups', name, 'database.cms'), 'utf8'));
+    }
+    expect((await readdir(target)).length).toBe(3);
+    expect(await readdir(target)).not.toContain(first);
+    expect(await readdir(target)).toContain('holiday.jpg');
+    const damaged = await make(27, '0'.repeat(64));
+    await expect(copyBackup({ data, name: damaged, target, signal })).rejects.toThrow('does not match');
+    expect((await readdir(target)).length).toBe(3);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
 
 run('Coast publishes an encrypted database and app archive that restore together', async () => {
   const root = await mkdtemp(join(tmpdir(), 'coast-backup-test-'));

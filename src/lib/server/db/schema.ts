@@ -373,7 +373,6 @@ export const syncAccounts = pgTable('sync_accounts', {
   serverIdentity: text('server_identity').notNull(),
   externalUserId: text('external_user_id').notNull(),
   settings: jsonb('settings').$type<JsonObject>().notNull().default({}),
-  baselines: jsonb('baselines').$type<JsonObject>().notNull().default({}),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex('sync_accounts_identity_unique').on(t.userId, t.provider, t.serverIdentity, t.externalUserId)]);
 
@@ -1124,6 +1123,30 @@ export const syncListValues = pgTable(
   },
   (t) => [uniqueIndex('sync_list_values_identity_unique').on(t.connectionId, t.listId)]
 );
+
+/**
+ * What was synced for an account that is not connected now, one row per value. The connection triggers move rows here
+ * when an account is switched or removed, and back when it returns. The title or list may have gone in the meantime,
+ * so neither is a foreign key; a row without one is left behind on the way back.
+ */
+export const parkedSyncValues = pgTable('parked_sync_values', {
+  accountId: uuid('account_id').notNull().references(() => syncAccounts.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull(),
+  category: text('category').notNull(),
+  remote: jsonb('remote').$type<JsonObject>().notNull(),
+  agreed: jsonb('agreed').$type<JsonObject>(),
+  conflict: boolean('conflict').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.mediaId, t.category] })]);
+
+export const parkedSyncListValues = pgTable('parked_sync_list_values', {
+  accountId: uuid('account_id').notNull().references(() => syncAccounts.id, { onDelete: 'cascade' }),
+  listId: uuid('list_id').notNull(),
+  remote: jsonb('remote').$type<JsonObject>().notNull(),
+  agreed: jsonb('agreed').$type<JsonObject>(),
+  conflict: boolean('conflict').notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull(),
+}, (t) => [primaryKey({ columns: [t.accountId, t.listId] })]);
 
 export const diagnosticSettingAudit = pgTable('diagnostic_setting_audit', {
   id: uuid('id').primaryKey().defaultRandom(),

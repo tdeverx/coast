@@ -1,0 +1,46 @@
+{
+  "epoch": "plain-address-ids-2026-12-26",
+  "baseline": "e6c0f24e23a5c5c74c4227fa3d712b7f1395e7f0",
+  "blanketAcceptance": false,
+  "review": [
+    "Opened by a plain http address on a home network, a browser has no crypto.randomUUID. The notice that playback progress is being saved made its id with it, threw, and the report that playback had stopped never left the browser: an episode watched to the end stayed unwatched and nothing else would play until a reload. Reproduced on the private copy in Chromium and WebKit by taking the function away. Browser code now makes its ids with one function that falls back on getRandomValues, as the analytics client already did, and a notice that fails can no longer stop the save itself. Both have a test that failed before. No server code, no request and no stored data changes; on https nothing differs."
+  ],
+  "files": {
+    "src/lib/auth/ui/ProfileManager.svelte": {
+      "previous": "136c4e4b583f72bbae414180bca3357eabaadc1bf707f6c800ca6e0301e287a7",
+      "current": "b37bdd3876d10cd9d3dcd8b1a0156e43fbb67bd8be55fbedf2431aa7e3c3a707"
+    },
+    "src/lib/playback/stop.ts": {
+      "previous": "3c50221e8e0f118340ecb64f5d87dd7f28a2ba417d8a8b6d50c0c4fca370db02",
+      "current": "62d5c500480488b074871441f01713335a3ab27f0ee0bdb0a66332b0f35fdf01"
+    },
+    "src/lib/ui/action-feedback.svelte.ts": {
+      "previous": "872ff691fd751c35dec165f49689c51c69d4be9778fe910e0e36c269c560a64d",
+      "current": "eae96512b400cf420544ebf7598eb4f242d33cd10745c7e930331884f4e32456"
+    },
+    "src/lib/ui/task-control.svelte.ts": {
+      "previous": "00dd35cc7525fb9a35bc18f27ae4d895e46cc2e456e574fceb3fa898261b6b34",
+      "current": "b5c2ac5219b154f34fce503774a696d6da4044bf484b230eb3cd9bf4113d39f1"
+    },
+    "src/lib/ui/work-menu/MusicCommands.svelte": {
+      "previous": "51ab69401efb2b32a438a0f598017f5cc64abdca41fd1edfdf7642ee6cf6643a",
+      "current": "c929c4e61ff5471eef7027f0be96e1d0c48656b380e2dcb7fb8cc72d1505ac2b"
+    },
+    "tests/catalogue-action-refresh-lifetime.test.ts": {
+      "previous": "48a336700a28fe6506becb95bfaf15f037db0336cca37b9d50e6e1b13798366a",
+      "current": "f36794e86574d6186fd45ac58008ef10f58d71c440220d7ff10c56f54a680b78"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "0f6dfef54833b401bbd285551eb00cdffa3a1256efc74ff2ee308d415cecd1c2",
+      "current": "366e61f2dbbdd2d46869bbc83e736b9c84afa3eb01e4fb687aa8664102e56466"
+    },
+    "tests/playback-stop.test.ts": {
+      "previous": "9cf4493b7bf52292af60cfe2362bb8f89caa6e92cb670b135d96f013bdadf0ce",
+      "current": "446bbbebbc5bbbc5ba44eb3462a4333dbd06f1084fa163ff240fe64330475df6"
+    },
+    "tests/ui-music-menu-commands.test.ts": {
+      "previous": "8ee03573b58fbbbbb5b68f0921a3c25b5c4077ec7e8ec1efd42da0f232a07f82",
+      "current": "9b3902aa411dc08fa054a33693e9fe2e4810a76a8981fb404585f42bf3cd6748"
+    }
+  }
+}

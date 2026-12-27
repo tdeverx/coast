@@ -208,6 +208,8 @@ export function materialReach(material: Material, lensHeight = 0, shadowSigmas =
 
 /** Optional Coast material-lab controls. Undefined values leave the upstream preset intact. */
 export interface OpticalTuning {
+  /** Coast: a colour over what is behind, laid on as the page does it, in place of a tint. It has no say in the tone of the words. */
+  readonly cover?: Rgba;
   /** Absolute frost blur in CSS pixels, applied after backdrop adaptation. */
   readonly frost?: number;
   /** Floor for frost in CSS pixels, without reducing the preset or adaptive blur. */
@@ -225,8 +227,6 @@ export interface OpticalTuning {
   readonly progressiveSliver?: readonly [number, number, number];
   /** Coast: lets the blur's opacity fall off towards a side, on the same curve: left, top, right, bottom, in multiples of the blur's own depth. */
   readonly progressiveFalloff?: readonly [number, number, number, number];
-  /** Coast: one strength all over, the blur's full one, and its opacity follows the curve instead. For a device that the mixed strengths are too much for. */
-  readonly progressivePlain?: boolean;
   /** Opt-in cloud peak over the current preset and adaptive frost, CSS px. */
   readonly cloudFrostMax?: number;
   readonly frostTexture?: number;
@@ -317,7 +317,6 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
     ...(tuning.progressiveOver === undefined ? {} : { progressiveOver: bounded(tuning.progressiveOver, 0, 0, 512) }),
     ...(tuning.progressiveSliver === undefined ? {} : { progressiveSliver: [bounded(tuning.progressiveSliver[0], 0, 0, 512), bounded(tuning.progressiveSliver[1], 1, 0, 1), bounded(tuning.progressiveSliver[2], 1, 0, 1)] as [number, number, number] }),
     ...(tuning.progressiveFalloff === undefined ? {} : { progressiveFalloff: tuning.progressiveFalloff.map((side) => bounded(side, 0, 0, 8)) as [number, number, number, number] }),
-    ...(tuning.progressivePlain ? { progressivePlain: true } : {}),
     ...(tuning.progressiveAngle === undefined ? {} : { progressiveAngle: bounded(tuning.progressiveAngle, 90, 0, 360) }),
     ...(lowFrost === undefined ? {} : { frostLow: bounded(lowFrost, 0, 0, 64) }),
     ...(tuning.frostTexture === undefined ? {} : { frostTexture: bounded(tuning.frostTexture, 0, 0, 1) }),
@@ -336,6 +335,7 @@ export function tuneMaterial(material: Material, tuning?: OpticalTuning): Materi
     curve: bounded(tuning.highlightRolloff, material.curve, 0, 1),
     saturation: bounded(tuning.saturation, material.saturation, 0, 2),
     ...(tuning.blurBlend === undefined ? {} : { blurGamma: 1 + bounded(tuning.blurBlend, 0, -0.5, 0.8) }),
+    ...(tuning.cover ? { tint: tuning.cover, tintFlat: true } : {}),
     hairline: bounded(tuning.outline, material.hairline, 0, 1),
     hairlineCap: bounded(tuning.outlineCaps, material.hairlineCap, 0, 1),
     shine: material.shine * shine,

@@ -1,4 +1,4 @@
-<!-- A title worth finding out about, between the rows: the hero with the menu a card has. -->
+<!-- A title worth finding out about, across the page between the rows: the hero with the menu a card has. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { Button, Hero } from '../../coastal';
@@ -7,17 +7,15 @@
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import { factsAt } from './library';
   import Marks from './Marks.svelte';
-  let { title, place, saved, owner = false, featured, onopen, onplay, onsave, onfeature, row }: {
+  let { title, saved, owner = false, featured, onopen, onplay, onsave, onfeature, row }: {
     title: Title;
-    /** Across the page, or a card among others in a `Section`. */
-    place: 'across' | 'card';
     saved: boolean;
     /** Looks after the server, so its menu has more in it. */
     owner?: boolean;
     /** Whether it stands on top of For You. */
     featured?: boolean;
     onopen: () => void; onplay: (start?: boolean) => void; onsave: () => void; onfeature?: () => void;
-    /** At its foot, for one across the page. */
+    /** At its foot. */
     row?: Snippet;
   } = $props();
   const now = $derived({ ...factsAt(title), ...mine.of(title.id), saved });
@@ -25,7 +23,7 @@
 
 <TitleMenu {title} kind={madeOf(title)} {now} here={title.here} {owner} {featured} {onopen} {onplay} {onsave} {onfeature}>
   {#snippet children(menu)}
-    <Hero {place} titles={[heroOf(title, { note: title.why })]} {menu} {onopen} {row}>
+    <Hero place="across" titles={[heroOf(title, { note: title.why })]} {menu} {onopen} {row}>
       {#snippet actions()}
         <Button material="clear" icon="info" label="Learn more" onclick={onopen} />
         <Marks {title} {saved} {menu} {onplay} {onsave} />

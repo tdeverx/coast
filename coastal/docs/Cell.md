@@ -45,7 +45,7 @@ Goes in [Cells](Cells.md).
 
 - Pointing at it and holding it tint it by the same steps as a button. Being the chosen one does not: its tick says so. The light passes through the label only.
 - In a form every line is the same: its icon, its label, and at the end what is written, chosen or set.
-- `onreset` is the way back to the default, and is handed over only while something else is set. It stands beside the label, so the control stays where it is. On a line with a `menu` it is the first line of that menu.
+- `onreset` is the way back to the default, and is handed over only while something else is set. It stands beside the label, so the control stays where it is. On a line with a `menu` it is the first line of that menu. Pressed in a menu, it leaves that open.
 - `long` lets the `line` go on over several lines, for the help of a setting. `heading` only names what stands under it, in a long menu.
 - With `details`, a `Field` in there that is not filled in right opens them when the form is sent, and gets the keyboard.
 - `value` is what it is set to. `line` says more about the label. Most need neither.

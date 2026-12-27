@@ -1,4 +1,4 @@
-// The nine ways to split the library. Each says what stands in the menu and what is behind it, so the pages, the menus, the search and the test all follow from here.
+// The nine ways to split the library, with Types as the one that was picked. Each says what stands in the menu and what is behind it, so the pages, the menus, the search and the test all follow from here.
 import type { IconName } from '../../coastal';
 import { here, kinds, titles, type Kind, type Title } from './titles';
 
@@ -15,7 +15,7 @@ export type Place = {
   /** One of the pages a place has today, and no part of what is in it. */
   page?: boolean;
 };
-export type Split = { id: string; name: string; idea: string; good: string; bad: string; places: Place[]; /** The one I would take. */ mine?: boolean; /** Every place has its own Discover and Later, as today. */ own?: boolean };
+export type Split = { id: string; name: string; idea: string; good: string; bad: string; places: Place[]; /** The one that was picked. */ picked?: boolean; /** Every place has its own Discover and Later, as today. */ own?: boolean };
 
 /** A book you can also listen to counts as both. */
 const is = (one: Title, kind: Kind) => one.kind === kind || (kind === 'audiobook' && !!one.both);
@@ -37,11 +37,15 @@ const world = (id: string, name: string, icon: IconName, ...inside: Kind[]): Pla
   return { id, name, icon, has, parts: inside.map(of), opens: true };
 };
 const worlds = [world('watch', 'Watch', 'play', 'film', 'series'), world('listen', 'Listen', 'headphones', 'music', 'audiobook'), world('read', 'Read', 'book', 'book', 'comic'), world('play', 'Play', 'gamepad', 'game')];
-/** As in v0.1: every one has pages of its own. */
-const today = worlds.map((place): Place => ({ ...place, opens: true, parts: [
-  { id: `${place.id}-home`, name: 'For You', icon: 'home', has: place.has, page: true }, { id: `${place.id}-library`, name: 'Library', icon: 'library', has: place.has },
+/** Its own Library, Discover, Later and Upcoming. The last only where there is something in it. */
+const paged = (place: Place): Place => ({ ...place, opens: true, parts: [
+  { id: `${place.id}-library`, name: 'Library', icon: 'library', has: place.has },
   ...always.map((one): Place => ({ ...one, id: `${place.id}-${one.id}`, has: (it) => place.has(it) && one.has(it), page: true })).filter(({ id, has }) => !id.endsWith('upcoming') || titles.some(has)),
-] }));
+] });
+/** As in v0.1: every one has a For You of its own too. */
+const today = worlds.map(paged).map((place): Place => ({ ...place, parts: [{ id: `${place.id}-home`, name: 'For You', icon: 'home', has: place.has, page: true }, ...place.parts!] }));
+/** The types with a step inside, for the menu that has steps. */
+export const stepped = types.map(paged);
 
 const audio = any('music', 'audiobook');
 /** One title is one thing, however many ways there are to take it in. */
@@ -80,13 +84,13 @@ export const yours = (ids: string[]): Place[] => {
 };
 
 export const splits: Split[] = [
+  { id: 'types', name: 'Types', idea: 'By what it is.', places: types, picked: true,
+    good: 'You know the word before you open the menu.', bad: 'Seven lines, and the same book in two of them. Each new kind makes it longer.' },
   { id: 'today', name: 'Today', idea: 'By what you do.', places: today, own: true,
     good: 'Four words, and they fit whatever comes next.', bad: 'Audiobooks end up between the albums. A book you have twice is in Listen and in Read.' },
-  { id: 'types', name: 'Types', idea: 'By what it is.', places: types,
-    good: 'You know the word before you open the menu.', bad: 'Seven lines, and the same book in two of them. Each new kind makes it longer.' },
   { id: 'grouped', name: 'Grouped', idea: 'What you do, with the types inside.', places: worlds,
     good: 'Closest to today, and audiobooks get their own line.', bad: 'A group for two things, and Play for only one. A book you have twice is still in two places.' },
-  { id: 'merged', name: 'Merged', idea: 'By what it is, each book once.', places: [of('film'), of('series'), of('music'), books, of('comic'), of('game')], mine: true,
+  { id: 'merged', name: 'Merged', idea: 'By what it is, each book once.', places: [of('film'), of('series'), of('music'), books, of('comic'), of('game')],
     good: 'One line per thing you own, and one page per book. Read and Listen are buttons there.', bad: 'Someone who only listens has to know that audiobooks are under Books.' },
   { id: 'one', name: 'One library', idea: 'You choose on the page.', places: [{ id: 'library', name: 'Library', icon: 'library', line: 'Everything you have', has: () => true, parts: types }],
     good: 'The shortest menu, and it never grows.', bad: 'The menu says nothing about where things live.' },

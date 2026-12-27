@@ -36,3 +36,5 @@ With more than fit, the clear glass stays in the middle and the choices flow und
 The switch has the timing of the reference's segmented control, the slower of its two: it leaves when the finger lifts, and stays clear for the whole way. The lift, and the pull at an end, are those of its tab bar. The clear glass has no size of its own: it stands as far out of the bar as there, in proportion to the height of the bar.
 
 That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. The words seen in the clear glass stretch with it. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
+
+The bar is the secondary material and what travels in it is the one for controls (`theme`, see the README). Either can be plain: it moves and gives in the same way. On a plain bar the chosen words take their colour as a whole, and a plain one that travels lies under the words.

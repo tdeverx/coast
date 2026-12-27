@@ -40,6 +40,8 @@ export const configSchema = v.object({
   maxBitrateMbps: v.pipe(v.number(), v.minValue(1), v.maxValue(1000)),
   cacheTmdbArtwork: v.boolean(),
   cacheServerArtwork: v.optional(v.boolean(),true),
+  /** How much room Coast's own copies of artwork may take, from every source together. */
+  artworkCopiesGiB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10000)),10),
   metadataSource: metadataSourceSchema,
   notificationLevel: v.picklist(['silent', 'normal', 'persistent']),
   allowNotificationSilencing: v.boolean(),
@@ -82,6 +84,7 @@ export const defaultConfig: CoastConfig = {
   maxBitrateMbps: 120,
   cacheTmdbArtwork: true,
   cacheServerArtwork: true,
+  artworkCopiesGiB: 10,
   metadataSource: 'local-preferred',
   notificationLevel: 'normal',
   allowNotificationSilencing: true,
@@ -188,7 +191,8 @@ export function featureSubject(userId: string) {
     const db = getSql();
     const [user] = await db<FeatureSubject[]>`
       select u.role, u.settings->'features' as feature_choices,
-        u.settings->'featurePermissions' as feature_permissions,
+        -- The owner may always switch to the new interface, which is where everyone else is let in.
+        case when u.owner then coalesce(u.settings->'featurePermissions', '{}'::jsonb) || '{"newInterface":true}'::jsonb else u.settings->'featurePermissions' end as feature_permissions,
         (u.settings->'allowPlaybackSharing') is not distinct from 'true'::jsonb as playback_sharing,
         u.access_defaults, u.disabled or not coalesce(u.membership_expires_at > now(), true) as disabled,
         ${db.unsafe(homeFeatureSubject)}

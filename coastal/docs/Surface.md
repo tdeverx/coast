@@ -24,9 +24,14 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `answers` | `boolean` | `false` | Lights up under a pointer although it is not a button, for a line that hands a press on to what is in it. |
 | `pointed` | `boolean` | `false` | Someone points at something that stands on it, which it cannot see itself. |
 | `interactive` | `boolean` |  | Follows the hand: it stretches and gives when it is pressed or pulled, and springs back. A button does so by itself. Only for glass. |
+| `anchored` | `boolean` | `false` | Other glass never moves it: what splits off it or flows into it bounces as ever, and it stays where it is, also when it grows or shrinks. It still answers a hand. The one approved exception to how glass bounces, for the bar of a `FullPlayer`. Only for glass. |
 | `connected` | `boolean \| number` |  | On: it is one with the nearest glass in its `Group`. Off: it pulls away to its own place. A number is a finger that holds it between the two. Left out, it does neither. Only for glass. |
 | `from` | `HTMLElement` |  | The glass in its `Group` it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has just flowed into what it connects with, and cannot be seen. The moment to change what is in it. |
+| `much` | `number` | `1` | How much of the glass there is, from 0 to 1, while it comes and goes: it starts to bend, then it is there. Hand it what `share` or `focus` hears. Only for glass. |
+| `frosts` | `number` | `0` | For clear glass: how far it is on its way to `glass`, from 0 to 1. What frosts over as something else moves goes with it, share by share. |
+| `gives` | `number` | `0` | How far it is held down, from 0 to 1, for a large piece like a card: the glass gets stronger. See `pressed` in `tokens/materials.ts`. |
+| `lit` | `boolean` | `false` | For clear glass over a whole picture: a bright one stays as bright as it is. Not where something has to be read on it. |
 | `href` | `string` |  | Makes it a link. |
 | `submit` | `boolean` | `false` | Makes it the button that sends a form. |
 | `form` | `string` |  | The id of that form, when it does not stand in it. |
@@ -53,13 +58,15 @@ A button is tinted by one step of `--opacity-hover` when it is pointed at or on,
 
 With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. In a colour it holds two and answers in one step more: it is only a tint of what is behind it, and livelier when pointed at. Clear glass takes this one too.
 
+On a plain body as light as paper no colour can be read. There the colour is the whole button, 70% of it and more with each step, and its words and icons have the dark ink all else there has. By itself: nothing has to be said for it.
+
 Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. With a tint in a colour they are whole until they are held down, or they would sink into it. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
 
 `holds` is for a surface that is pressed as a whole and has buttons in it too, like the pill with a note. The press then goes to a button under everything else.
 
-`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row.
+`art` lays a picture in it, whole at the end and gone under the words at the start, on the curve of the blur, twice over so it is well clear of them. Buttons on it are a shade instead of a tint, so they can be read on any picture. It is for a row that is about that picture. `Rows` does it by itself for a note with `art`. With `whole` all of the picture is there, only darker towards its start and its foot, for something higher than a row. Words on it then have the ink they have on every picture, whatever colour the theme gives the glass.
 
 An icon alone always stands in a circle, and the check looks for one that does not. A circle keeps its size: what stands in it cannot make it higher, and a full row cannot make it narrower.
 
@@ -71,4 +78,10 @@ The space at both ends is worked out too (`tokens/ends.css`): a picture or a but
 
 ## On a slow device
 
-`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have and costs two blurred copies in place of five. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
+`blurs.progressive` (from the kit) is the one switch for every progressive blur. It is on. Off, every `material="blur"` is one strength, its full one, under a fade that follows the same curve, so it comes in where the blur would have. The browser draws it, in plain CSS, and the glass has nothing to do for it. The glass doesn't see it either: a control that stands on it bends the sharp page. What scrolls away in a `Side`, a `Rail` and a `Chat` then only fades. The app keeps what someone chose and sets it: `blurs.progressive = false`.
+
+`blurs.none` goes all the way: no blur is drawn at all, and the glass has nothing to do for it. Where a blur would have been there is only the dark, from nothing to `--fill-shade` on the same curve. An `Edge` with `shade` already has that dark, so it keeps just that; a `Hero` gets it over the dark of its own. What scrolls away fades. It is off by itself, and also beats `blurs.progressive`.
+
+A large piece over a picture, like the sheet on a card, takes four more: `much` lets it come and go, `frosts` takes clear glass to `glass`, `gives` makes it stronger while it is held down, and `lit` keeps a bright picture bright. Hand the first three what `share` hears, so the glass moves with the rest.
+
+`clear` and `glass` are the primary and the secondary material. Someone may have made either plain, given it a colour, or changed its edge, light and shadow (`theme`, see the README). A piece never asks which: what is only for glass here, like following the hand, works the same.

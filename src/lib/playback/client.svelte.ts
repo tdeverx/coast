@@ -80,6 +80,8 @@ export async function playMedia(
     editionName?:string;
     expectedDuration?: number;
     fromStart?: boolean;
+    /** Where the player begins, when that is not where this person left off: a party's place. Stays in the browser. */
+    startSeconds?: number;
     retry?: boolean;
     subtitleIndex?: number;
     subtitleSourceId?: string;
@@ -151,7 +153,7 @@ export async function playMedia(
     const audioCodecs = ['aac', 'mp3', 'opus', 'vorbis', 'flac'];
     if (video.canPlayType('audio/mp4; codecs="ac-3"')) audioCodecs.push('ac3');
     if (video.canPlayType('audio/mp4; codecs="ec-3"')) audioCodecs.push('eac3');
-    const { retry: _retry, ...requestOptions } = options;
+    const { retry: _retry, startSeconds: joinsAt, ...requestOptions } = options;
     const reconfigurePosition = previous ? controller?.snapshot().positionSeconds : undefined;
     const session = await request<PlaybackView>('playback', {
       mediaId,
@@ -168,6 +170,7 @@ export async function playMedia(
     },'POST',{signal:abort.signal});
     if(!current() || previous && player.session?.id !== previous.id){await request(`playback/${session.id}/progress`,{event:'stop',positionSeconds:session.startSeconds,durationSeconds:session.durationSeconds}).catch(()=>{});return;}
     attachAttempt(attempt,session); prepared=true;
+    if (joinsAt !== undefined && !previous) session.startSeconds = Math.max(0, Math.min(joinsAt, session.durationSeconds > 0 ? session.durationSeconds - 0.1 : joinsAt));
     if (previous) {
       const atSwitch = controller?.snapshot();
       const start = atSwitch?.positionSeconds ?? session.startSeconds;

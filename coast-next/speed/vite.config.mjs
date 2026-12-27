@@ -20,8 +20,8 @@ const stopwatch = {
         const moment = this.#moment(kind, this.now - (ago + turn * 9000) * minute); return turn ? { ...moment, waits: false, note: { ...moment.note, id: id + turn, actions: undefined } } : moment; });`);
     if (id.endsWith('effects/Weather.svelte')) return swap(swap(code, 'const covers = ledges.read();', 'const speedAt = performance.now(); const covers = ledges.read();'), 'ink, ground);', 'ink, ground); (globalThis as any).speed?.weather.push(performance.now() - speedAt);');
     if (id.endsWith('scene/scene.ts')) return swap(code, 'capture.flush();', 'const speedAt = performance.now(); capture.flush(); (globalThis as any).speed?.capture.push(performance.now() - speedAt);');
-    if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(frame);', `const speed = (globalThis as any).speed; const speedAt = performance.now();
-      const metrics = renderer.render(frame);
+    if (id.endsWith('render/direct.ts')) return swap(code, 'const metrics = renderer.render(options.telemetry.tracing ? { ...frame, trace: true } : frame);', `const speed = (globalThis as any).speed; const speedAt = performance.now();
+      const metrics = renderer.render(options.telemetry.tracing ? { ...frame, trace: true } : frame);
       if (speed) {
         const submitted = performance.now();
         // Reading one pixel back waits for the graphics card, so this is the whole cost of the frame.

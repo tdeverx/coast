@@ -1,5 +1,7 @@
 # Physical reader integration — 19 October 2026
 
+Since 26 December 2026 EPUBs open in the physical reader too; what is said below about a separate EPUB reader describes the time before.
+
 The sections below retain the initial integration/loading evidence at their original epochs. The later [focused books/comics audit](audits/2026-10-19-reading-performance/README.md) supersedes current source-selection, inspection, binding and teardown behavior; its measured acceptance and open gaps appear at the end of this document.
 
 The physical binding and gestures are now owned by Coast's reading feature. The lab remains an independent local-only host using that shared presentation. Its server/authentication, shelf, local resume and tuning controls are absent from Coast's reader path. The lab and source checkpoints under `experiments/comic-lab-checkpoints/` are ignored by Git and excluded from container builds.

@@ -11,10 +11,12 @@
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
   import { useAside } from './aside.svelte';
+  import { provideRow } from './row.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
   const side = useAside(), { share } = useMotion();
+  provideRow();
   let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
@@ -41,7 +43,8 @@
     if (!first) return;
     return together(node, () => {
       const one = node.children[first];
-      if (one) node.scrollLeft += one.getBoundingClientRect().left - node.getBoundingClientRect().left - parseFloat(getComputedStyle(node).paddingInlineStart);
+      // By where it is laid out, not where it is drawn: what holds the row may still be growing into place.
+      if (one instanceof HTMLElement) node.scrollLeft = one.offsetLeft - node.offsetLeft - parseFloat(getComputedStyle(node).paddingInlineStart);
     });
   };
 </script>
@@ -80,6 +83,8 @@
     /* It comes to rest with a card at its start, never halfway through one, or at its end. */
     scroll-snap-type: x mandatory;
     overflow-x: auto;
+    /* A row moves sideways only. Left to itself the other way becomes `auto` too, and what reaches below a card, like its glass under a pointer, then lets the wheel move the row instead of the page. */
+    overflow-y: hidden;
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }

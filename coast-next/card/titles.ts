@@ -51,7 +51,7 @@ const known: Record<Kind, Known[]> = {
     { line: 'Winter Parish', facts: { rating: 4 } },
   ],
 };
-export type Shown = Title & Known & { /** The day it came out. */ out?: Date };
+export type Shown = Title & Known & { /** The day it came out. */ out?: Date; /** Its name as a picture, for a large card. */ logo?: string };
 /** What it is called to have it behind you, and to do it again. */
 const seen = { done: 'watched', mark: 'Mark as watched', again: 'Rewatch', start: 'Start rewatch', end: 'End rewatch', plan: 'Plan to watch', verb: 'Watch' };
 const heard = { ...seen, done: 'listened to', mark: 'Log listen', plan: 'Plan to listen' };
