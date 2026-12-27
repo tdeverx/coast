@@ -2,7 +2,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { Cell, Cells, Field, Profile, Stack } from 'coastal';
+  import { Card, Cell, Cells, Field, Stack } from 'coastal';
   import { primaryProfile } from '#lib/auth/home-profile.js';
   import type { UserSettings } from '#lib/server/db/schema.js';
   import { change } from '#lib/ui/client.js';
@@ -28,6 +28,7 @@
   const mine = $derived(homes.one(primaryProfile) ?? homes.own[0]);
   const social = $derived(!managed && page.data.capabilities?.social === true), sees = $derived({ public: 'Everyone', friends: 'Friends', private: 'Only you' }[settings.now('audience') as string]);
 
+  const picture = () => onopen('picture');
   const rename = async (text: string) => {
     const displayName = text.trim();
     if (displayName === (about.displayName ?? '')) return;
@@ -49,9 +50,8 @@
 {/if}{/snippet}
 
 <Stack>
-  <Profile {name} art={about.avatar ?? undefined} line={about.bio || (managed ? (homes.own[0] ? `In ${homes.own[0].home}’s home` : undefined) : `@${user.username}`)} href={social ? `/profile/${encodeURIComponent(user.username)}` : undefined} />
+  <Card size="alone" shape="circle" {name} art={about.avatar ?? undefined} action={{ icon: 'image', label: 'Change the picture', onclick: picture }} onclick={picture} />
   <Cells label="You">
-    <Cell icon="image" label="Picture" opens onclick={() => onopen('picture')} />
     <Cell icon="user" label="Name"><Field length={60} autocomplete="nickname" placeholder={user.username} value={about.displayName ?? ''} ondone={(name) => void rename(name)} /></Cell>
     {#if !managed}
       <Cell icon="atSign" label="Username" value={user.username} />
