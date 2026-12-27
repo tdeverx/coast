@@ -61,7 +61,7 @@
 <div class="pin" class:wide data-size={size}>
   {#if button}
     <Group>
-      <!-- The button turns into the first piece, and the others split off it. -->
+      <!-- The button turns into the first piece, and the others split off it. by hand: a code has six -->
       <div class="place"><div class="one" class:six={many === 6} {@attach share('--whole', () => !asks)}><Surface material="glass" {size} shape={asks ? 'corner' : 'round'} holds tinted={!asks} pointed={asks && typing && !digits.length} label={button.label} bind:element={one} onclick={asks ? undefined : button.onclick}>
         <Swap fit={false} id={asks ? 'digit' : 'button'} what={{ label: button.label, icon: button.icon, split: asks }}>{#snippet children({ label, icon, split })}{#if split}{@render digit(0)}{:else}<div class="says"><Stack across gap="nest">{#if icon}<Icon name={icon} size={size === 'row' ? 'large' : 'normal'} />{/if}<Text>{label}</Text></Stack></div>{/if}{/snippet}</Swap>
       </Surface></div></div>
