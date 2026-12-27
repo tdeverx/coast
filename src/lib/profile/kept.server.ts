@@ -57,7 +57,7 @@ async function nightsWatched(ownerId: string, zone: string): Promise<Night[]> {
     with watched as (select ${nightOf(sql`w.occurred_at`, zone)} as day,w.kind,coalesce(e.show_id,w.media_id) as media,w.occurred_at
       from (${recordedWatches(ownerId)}) w left join episodes e on e.media_id=w.media_id where w.occurred_at_known)
     select day::text as day,(array_agg(media order by occurred_at desc,media))[1] as media,(array_agg(media order by occurred_at desc,media) filter(where kind='movie'))[1] as movie
-    from watched group by day order by day`));
+    from watched group by day order by day`)) as Night[];
 }
 /** Titles of a run, the newest first. */
 const during = ({ first, last }: Run, nights: { day: string; media: string }[]) => [...new Set(nights.filter(({ day }) => day >= first && day <= last).reverse().map(({ media }) => media))].slice(0, TRIED);
@@ -66,9 +66,10 @@ function run(kind: 'nights' | 'fridays', nights: Night[], apart: number): Found 
   return best && { kind, many: best.many, last: best.last, from: during(best, kind === 'fridays' ? nights.map(({ day, movie }) => ({ day, media: movie! })) : nights) };
 }
 
+type Party = { friend: string; username: string; avatar: string | null; seen: boolean; week: string; day: string; media: string };
 /** Weeks in a row with a watch party, for the friend with the most. A friend whoever looks may not see stays without a name. */
 async function weeksWithFriends(ownerId: string, viewerId: string, zone: string): Promise<Found[]> {
-  const rows = Array.from(await getDb().execute<{ friend: string; username: string; avatar: string | null; seen: boolean; week: string; day: string; media: string }>(sql`
+  const rows = Array.from(await getDb().execute<Party>(sql`
     with nights as (
       select room_id as id,user_id,media_id,started_at from party_nights
       union
@@ -80,13 +81,13 @@ async function weeksWithFriends(ownerId: string, viewerId: string, zone: string)
     join nights other on other.id=mine.id and other.user_id<>mine.user_id
     join users u on u.id=other.user_id and not u.disabled
     join friendships f on f.state='accepted' and f.user_a=least(mine.user_id,other.user_id) and f.user_b=greatest(mine.user_id,other.user_id)
-    where mine.user_id=${ownerId} order by mine.started_at,mine.id`));
+    where mine.user_id=${ownerId} order by mine.started_at,mine.id`)) as Party[];
   const each = Map.groupBy(rows, ({ friend }) => friend);
   return [...each.values()].flatMap((nights): Found[] => {
     const best = longestRun(nights.map(({ week }) => week), 7), one = nights[0]!;
     if (!best) return [];
     const within = nights.filter(({ week }) => week >= best.first && week <= best.last);
-    return [{ kind: 'weeks', many: best.many, last: within.at(-1)!.day, from: during({ ...best, first: best.first, last: within.at(-1)!.day }, within), ...(one.seen && { friend: { username: one.username, avatar: one.avatar } }) }];
+    return [{ kind: 'weeks', many: best.many, last: within.at(-1)!.day, from: during({ ...best, last: within.at(-1)!.day }, within), ...(one.seen && { friend: { username: one.username, avatar: one.avatar } }) }];
   }).sort((a, b) => b.many - a.many || b.last.localeCompare(a.last));
 }
 
@@ -104,5 +105,5 @@ async function newDirectors(ownerId: string, zone: string): Promise<Found | unde
     ), met as (select director,min(day) as day,(array_agg(id order by day,id))[1] as id from directed group by director),
     fresh as (select * from met where day>=date_trunc('year',${nightOf(sql`now()`, zone)}::timestamp)::date)
     select count(*)::int as many,max(day)::text as last,array_agg(id order by day desc,id) as media from fresh`);
-  return row?.last ? { kind: 'directors', many: row.many, last: row.last, from: [...new Set(row.media ?? [])].slice(0, TRIED) } : undefined;
+  return row?.last ? { kind: 'directors', many: row.many, last: row.last, from: [...new Set<string>(row.media ?? [])].slice(0, TRIED) } : undefined;
 }
