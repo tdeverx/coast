@@ -1,10 +1,10 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, UniversesAnswer } from '#lib/recommendations/your-rows.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { picturesOf } from '../pictures';
+import { isWide, picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
 import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { makes, type Own } from './spread';
@@ -89,6 +89,14 @@ export class Asks {
         if (choice) return { cards: (await of(String(choice))).map((item) => card(item, made(item))) };
         const { makers } = await this.#get<MakersAnswer>(`for-you/${own.row}`);
         return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: '', more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
+      }
+      case 'universes': {
+        const { universes } = await this.#get<UniversesAnswer>('for-you/universes'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
+        return { cards: [], piles: universes.flatMap(({ id, name, have, picture, covers }): Pile[] => {
+          // The world is one wide picture, the first of its titles that has one, and only its titles go round it.
+          const wide = picture ?? covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1))[0];
+          return wide ? [{ id, name, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/universes/${id}`, more: () => this.#get<ItemsAnswer>('for-you/universe', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
+        }) };
       }
       case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {
         const date = new Date(at);

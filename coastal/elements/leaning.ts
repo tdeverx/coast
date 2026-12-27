@@ -19,9 +19,9 @@ export function spotsOf(width: number, height: number, gap: number, many: number
 }
 
 /** Which picture each place has. What is there at first is in order. What scrolls in is any of those that are not on the wall already, so it goes on showing something else. */
-export function dealt(any: () => number = Math.random) {
+export function dealt<One extends { slot: string; column: number; of: number } = Spot>(any: () => number = Math.random) {
   let had = new Map<string, number>();
-  return (spots: Spot[], ready: number[]): Spot[] => {
+  return (spots: One[], ready: number[]): One[] => {
     const now = new Map<string, number>(), first = !had.size;
     for (const { slot } of spots) { const of = had.get(slot); if (of !== undefined) now.set(slot, of); }
     for (const { slot, of, column } of spots) {
@@ -48,36 +48,56 @@ export function cornered(pen: CanvasRenderingContext2D, { x, y, width, height }:
   pen.closePath();
 }
 
-/** One wall on a canvas. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
-export function wallOn(canvas: HTMLCanvasElement, look: { gap: number; corner: number; sharp: number }) {
-  const pen = canvas.getContext('2d'), deal = dealt(), pictures: (HTMLImageElement | undefined)[] = [];
+export type Look = { gap: number; corner: number; sharp: number };
+export type Frame = { pen: CanvasRenderingContext2D; part: string; width: number; height: number; went: number; picture: (of: number) => HTMLImageElement | undefined; look: Look };
+/** What is drawn. `first` is where its posters begin among the pictures, `pace` how far it goes in a second. `spots` says what is on it now, and `paint` draws that on each of its canvases. */
+export type Drawing<One extends { slot: string; column: number; of: number } = any> = { pace: (height: number) => number; first: number; spots: (width: number, height: number, went: number, many: number, look: Look) => One[]; paint: (frame: Frame, spots: One[]) => void };
+
+/** A picture that fills its place, with the one corner. */
+export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 'width' | 'height'>, corner: number, picture: HTMLImageElement, dark = 0) {
+  const { naturalWidth: from, naturalHeight: high } = picture, fills = Math.max(spot.width / from, spot.height / high), cut = { width: spot.width / fills, height: spot.height / fills };
+  pen.save();
+  if (corner) { cornered(pen, spot, corner); pen.clip(); }
+  pen.drawImage(picture, (from - cut.width) / 2, (high - cut.height) / 2, cut.width, cut.height, spot.x, spot.y, spot.width, spot.height);
+  if (dark) { pen.globalAlpha = dark; pen.fillRect(spot.x, spot.y, spot.width, spot.height); }
+  pen.restore();
+}
+
+/** A drawing on its canvases. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
+export function drawnOn<One extends { slot: string; column: number; of: number }>(canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>) {
+  const main = canvases[0]!, deal = dealt<One>(), pictures: (HTMLImageElement | undefined)[] = [];
   let went = 0, many = 0;
   const draw = () => {
-    const { clientWidth: width, clientHeight: height } = canvas;
-    if (!pen || !width || !height) return;
-    const w = Math.round(width * look.sharp), h = Math.round(height * look.sharp);
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    pen.setTransform(1, 0, 0, 1, 0, 0);
-    pen.clearRect(0, 0, w, h);
-    pen.scale(w / width, h / height); pen.translate(width / 2, height / 2); pen.rotate(LEAN * 2 * Math.PI);
-    pen.imageSmoothingQuality = 'high';
-    for (const { of, ...spot } of deal(spotsOf(width, height, look.gap, many, went), [...pictures.keys()].filter((at) => pictures[at]))) {
-      const picture = pictures[of];
-      if (!picture) continue;
-      pen.save();
-      cornered(pen, spot, look.corner); pen.clip();
-      const { naturalWidth: from, naturalHeight: high } = picture, fills = Math.max(spot.width / from, spot.height / high), cut = { width: spot.width / fills, height: spot.height / fills };
-      pen.drawImage(picture, (from - cut.width) / 2, (high - cut.height) / 2, cut.width, cut.height, spot.x, spot.y, spot.width, spot.height);
-      pen.restore();
+    const { clientWidth: wide, clientHeight: tall } = main;
+    if (!wide || !tall) return;
+    const now = deal(spots(wide, tall, went, many, look), [...pictures.keys()].filter((at) => at >= first && pictures[at]).map((at) => at - first));
+    for (const canvas of canvases) {
+      const { clientWidth: width, clientHeight: height } = canvas, pen = canvas.getContext('2d', { willReadFrequently: false });
+      if (!pen || !width || !height) continue;
+      const w = Math.round(width * look.sharp), h = Math.round(height * look.sharp);
+      if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+      pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
+      pen.scale(w / width, h / height); pen.translate(width / 2, height / 2);
+      pen.imageSmoothingQuality = 'high';
+      paint({ pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] }, now);
     }
   };
   return {
     draw,
     /** How many it begins with, before any has loaded. */
-    begin: (first: number) => { many = first; },
-    /** One has loaded. Beyond those it began with, it waits for its turn to scroll in. */
-    has: (at: number, picture: HTMLImageElement) => { pictures[at] = picture; if (at < many) draw(); },
+    begin: (all: number) => { many = Math.max(0, all - first); },
+    /** One has loaded. Beyond those it began with, it waits for its turn to come in. */
+    has: (at: number, picture: HTMLImageElement) => { pictures[at] = picture; if (at < many + first) draw(); },
     /** A moment further, at a share of its pace. */
-    on: (dt: number, share: number) => { went += dt * share * PACE * canvas.clientHeight; draw(); },
+    on: (dt: number, share: number) => { went += dt * share * pace(main.clientHeight); draw(); },
   };
 }
+
+export const wall: Drawing<Spot> = {
+  pace: (height) => PACE * height, first: 0,
+  spots: (width, height, went, many, { gap }) => spotsOf(width, height, gap, many, went),
+  paint: ({ pen, look, picture }, spots) => {
+    pen.rotate(LEAN * 2 * Math.PI);
+    for (const spot of spots) { const one = picture(spot.of); if (one) pin(pen, spot, look.corner, one); }
+  },
+};

@@ -6,7 +6,7 @@ export type Kind = 'movie' | 'show';
 
 export type Own =
   | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
-  | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'loved' }
+  | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'universes' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
   | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean }
@@ -42,7 +42,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     ...(seeds.length > 2 ? [{ row: 'meets' as const, seeds: from(seeds, start(seeds.length), 4) }] : []),
   ];
   const library: Own[] = [
-    ...(plan.collections ? [{ row: 'collections' as const }] : []), ...(plan.years ? [{ row: 'years' as const }] : []),
+    ...(plan.universes ? [{ row: 'universes' as const }] : []), ...(plan.collections ? [{ row: 'collections' as const }] : []), ...(plan.years ? [{ row: 'years' as const }] : []),
     ...(plan.networks.length >= WALLS ? [{ row: 'networks' as const }] : []), ...(plan.stars.length ? [{ row: 'stars' as const }] : []), ...(plan.studios.length >= WALLS ? [{ row: 'studios' as const }] : []),
   ];
   const [knownOne, knownTwo, knownThree] = from(known, start(known.length), 3), [one, two, ...others] = from(library, start(library.length), library.length);
