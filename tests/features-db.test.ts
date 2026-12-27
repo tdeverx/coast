@@ -264,3 +264,24 @@ run('Jobs does not advertise next runs for withdrawn shared catalogue and recomm
   expect(timings).toHaveLength(2);for(const timing of timings){expect(timing.nextAt).toBeNull();expect(timing.reason).toBe('Disabled in feature settings');}
  }finally{await db`delete from provider_instances where id=${id}`;await db`update system_settings set value=${config}::jsonb where key='coast'`;}
 });
+
+run('the queue cancels exactly the waiting jobs that each on its own would be refused',async()=>{
+ const db=getSql(),{claimNextAction}=await import('../src/lib/server/queue');
+ // The queue asks once per person, kind and these fields. A rule that reads another field must join them there.
+ const [{body}]=await db`select prosrc as body from pg_proc where proname='coast_job_allowed'`;
+ expect(new Set([...String(body).matchAll(/payload\s*(?:->>?|#>>?)\s*'([^']+)'/g)].map(match=>match[1]))).toEqual(new Set(['scope','checkinId']));
+ await db`update users set settings=${{featurePermissions:grants,features:{screen:false,game:false}}}::jsonb where id=${a}`;
+ await db`update users set settings=${{featurePermissions:grants,features:{}}}::jsonb where id=${b}`;
+ const later=new Date(Date.now()+3600000);
+ const jobs=[a,b].flatMap(user=>['trakt.import','steam.achievements','jellyfin.delta','webhook.deliver','trakt.checkin'].flatMap(kind=>
+  [{},{scope:'library'},{scope:'user',note:'x'},{checkinId:crypto.randomUUID()}].map(payload=>({id:crypto.randomUUID(),user,kind,payload}))));
+ try{
+  for(const job of jobs)await db`insert into outbox_actions(id,user_id,kind,payload,state,next_attempt_at) values(${job.id},${job.user},${job.kind},${job.payload}::jsonb,'pending',${later})`;
+  const ids=db.array(jobs.map(job=>job.id),'TEXT');
+  const refused=await db`select id from outbox_actions where id=any(${ids}::uuid[]) and not coast_job_allowed(user_id,kind,payload) order by id`;
+  expect(refused.length).toBeGreaterThan(0);expect(refused.length).toBeLessThan(jobs.length);
+  await claimNextAction();
+  const cancelled=await db`select id from outbox_actions where id=any(${ids}::uuid[]) and state='cancelled' order by id`;
+  expect(cancelled.map((row:{id:string})=>row.id)).toEqual(refused.map((row:{id:string})=>row.id));
+ }finally{await db`delete from outbox_actions where user_id in (${a},${b})`;}
+});
