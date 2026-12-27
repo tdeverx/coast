@@ -1,4 +1,4 @@
-import { afterEach, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
 import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/timing.js';
 import { forgetRoom, leftParty, partyPiece, seenInParty, streamPiece, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
 
@@ -54,6 +54,7 @@ async function pair() {
   expect(await server.shares('ann', 101)).toBe(true);
   return server;
 }
+beforeEach(() => { process.env.COAST_PARTY_TRANSCODES = 'shared'; });
 afterEach(() => { forgetRoom('room'); delete process.env.COAST_PARTY_TRANSCODES; setSystemTime(); });
 
 test('what decides how a piece is converted is in its key, and who asks is not', () => {
@@ -75,14 +76,14 @@ test('two people at one quality read one transcode, and their own ones end', asy
   expect(server.own.sort()).toEqual(['ann', 'ben']);
 });
 
-test('nobody shares alone, outside a party, or once it is switched off', async () => {
+test('nobody shares alone, outside a party, or unless it is switched on', async () => {
   at(start);
   const server = jellyfin();
   expect(await server.shares('ann', 100)).toBe(false);
   seenInParty('ann', place(300));
   expect(await server.shares('ann', 100)).toBe(false);
   forgetRoom('room');
-  process.env.COAST_PARTY_TRANSCODES = 'own';
+  delete process.env.COAST_PARTY_TRANSCODES;
   const party = place(300);
   seenInParty('ann', party); seenInParty('ben', party);
   expect(await server.shares('ann', 100)).toBe(false);

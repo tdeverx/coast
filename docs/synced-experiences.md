@@ -50,7 +50,9 @@ Messages are kept in `synced_messages` for good, with the title and the second i
 
 ## One transcode for people at the same quality
 
-People in a party whose video is converted the same way read one Jellyfin transcode. `src/lib/playback/synced/transcodes.server.ts` decides for every segment whether it comes from the party's transcode or from the person's own.
+**Off by default.** Everyone in a party has a transcode of their own, unless `COAST_PARTY_TRANSCODES=shared` is set in the server's environment. With it on, going on to the next episode could still stop the host's picture in Chrome (4 of 5 runs on 27 December 2026, cause not known). Only the clock below is always on.
+
+With it on, people in a party whose video is converted the same way read one Jellyfin transcode. `src/lib/playback/synced/transcodes.server.ts` decides for every segment whether it comes from the party's transcode or from the person's own.
 
 - **Who shares.** Joined members (or members whose film loads just before they join) of one party, on one Jellyfin service, whose segment addresses are equal in everything that decides the conversion: source, bitrate, size, codecs and sound track. Another quality or sound track is a transcode of its own. Subtitles stay with each person.
 - **How.** Jellyfin finds a transcode by device and play session. The party's one gets names of its own, and each person asks for it with their own Jellyfin token, so Jellyfin still checks their access to every segment. Once someone has read two segments in a row from it, their own transcode is stopped.
@@ -61,7 +63,7 @@ People in a party whose video is converted the same way read one Jellyfin transc
 - **Pauses and endings.** Heartbeats keep the transcode alive in Jellyfin during a pause. It ends when nobody is left at that quality, when the party goes on to another item, or when it ends. People who were not heard from for 75 seconds count as gone.
 - **Not shared.** Fragmented MP4 (which HEVC and AV1 use), music, reading, website share links and VRChat links.
 
-The state is in memory (Coast is one process). Nothing is stored, and a restart begins with own transcodes. `COAST_PARTY_TRANSCODES=own` in the server's environment turns sharing off.
+The state is in memory (Coast is one process). Nothing is stored, and a restart begins with own transcodes.
 
 ## Reusable playback links
 
