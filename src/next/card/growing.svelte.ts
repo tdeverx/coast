@@ -25,10 +25,14 @@ class Growing {
   /** A card has the trailer, so whatever else would play one waits. */
   readonly busy = $derived(!!this.up || !!this.inPlace);
   grow = (key: object, title: Title, from: HTMLElement, through?: HTMLElement) => {
-    if (this.covered || this.is(key)) return;
+    if (this.covered || this.is(key) || this.#past === key) return;
     this.shut();
     this.ups = [...this.ups, { key, title, from, through, open: true }];
   };
+  /** Someone sent this one back while the pointer still lies on it, so it stays until that has left. */
+  #past?: object;
+  sendBack = () => { this.#past = this.up?.key; this.shut(); };
+  left = (key: object) => { if (this.#past === key) this.#past = undefined; };
   shut = () => { if (this.up) this.ups = this.ups.map((one) => (one.open ? { ...one, open: false } : one)); };
   gone = (key: object) => { if (this.is(key)) this.ups = this.ups.filter((one) => one.key !== key); };
   is = (key: object) => this.ups.some((one) => one.key === key);

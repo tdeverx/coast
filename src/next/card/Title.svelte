@@ -63,7 +63,7 @@
     if (growing.covered || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (own) { own.look(film); rests = true; growing.inPlace = me; } else growing.grow(me, { get title() { return title; }, get known() { return known; } }, picture, on);
   };
-  const point = (is: boolean) => { shows?.onpoint(is); if (!is && rests) { rests = false; own?.stops(); if (growing.inPlace === me) growing.inPlace = undefined; } };
+  const point = (is: boolean) => { shows?.onpoint(is); if (!is) growing.left(me); if (!is && rests) { rests = false; own?.stops(); if (growing.inPlace === me) growing.inPlace = undefined; } };
   $effect(() => () => { growing.gone(me); if (untrack(() => growing.inPlace) === me) growing.inPlace = undefined; });
   /** Its trailer is on it, so what to do with it stands at its foot and not in the middle. */
   const plain = $derived(!!shows || (rests && !!own?.film));

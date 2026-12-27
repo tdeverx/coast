@@ -23,7 +23,7 @@
   $effect(() => { const { from } = up, leave = () => growing.shut(); from.addEventListener('focusout', leave); return () => from.removeEventListener('focusout', leave); });
 </script>
 
-<svelte:window onpointermove={(event) => { where(event); if (at) showing.stir(event); }} onpointerover={where} onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented && !dialogs?.top) growing.shut(); }} />
+<svelte:window onpointermove={(event) => { where(event); if (at) showing.stir(event); }} onpointerover={where} onkeydown={(event) => { if (event.key === 'Escape' && !event.defaultPrevented && !dialogs?.top) growing.sendBack(); }} />
 <svelte:document onpointerleave={() => { at = false; }} />
 
 <Grows bind:element={card} from={up.from} open={up.open} art={up.from.querySelector('img')?.currentSrc} through={up.through} ongone={() => growing.gone(up.key)}>
