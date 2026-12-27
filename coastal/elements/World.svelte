@@ -39,7 +39,8 @@
       <span class="round one">{@render picture(arts[1])}<i></i></span><span class="round two">{@render picture(arts[2])}<i></i></span>
       <span class="round one lens"><span class="round over"><span class="both">{@render picture(arts[0])}</span></span></span>
     {:else}
-      <Look shape="wide" {near} {held} {aside}><span class="wall" data-corner><span class="leans">{#each columns as column (column)}<span class="column" data-odd={column % 2 ? '' : undefined}>{#each rows as at (at)}<span class="poster" data-corner>{@render picture(arts[(column * 2 + at) % arts.length])}</span>{/each}</span>{/each}</span><span class="cover"><Shade /></span><span class="sign"><Text role="hero" long>{name}</Text></span></span></Look>
+      <!-- No glass comes over it: that cannot draw what leans, and would set it straight. The columns are the answer. -->
+      <Look shape="wide" {aside}><span class="wall" data-corner><span class="leans">{#each columns as column (column)}<span class="column" data-odd={column % 2 ? '' : undefined}>{#each rows as at (at)}<span class="poster" data-corner>{@render picture(arts[(column * 2 + at) % arts.length])}</span>{/each}</span>{/each}</span><span class="cover"><Shade /></span><span class="sign"><Text role="hero" long>{name}</Text></span></span></Look>
     {/if}
     <button class="hit" class:circle={as === 'orbit'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
