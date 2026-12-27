@@ -32,14 +32,15 @@
   let chosen = false;
   /** What each choice holds, once it was looked at. */
   let given = $state.raw<Record<string, Filled>>({});
+  /** Nothing for what it begins with is no row. Once someone chose, it says so. */
+  const worth = (answer: Filled | undefined) => (answer && (chosen || !chooses || answer.cards.length || answer.piles?.length) ? answer : 'none');
   async function load(which = choice) {
-    if (chooses && given[which]) { filled = given[which]; return; }
+    if (chooses && given[which]) { filled = worth(given[which]); return; }
     filled = undefined;
     try {
       const answer = await asks.fill(own, which);
       if (chooses) { if (answer) given = { ...given, [which]: answer }; if (which !== choice) return; }
-      // Nothing for what it begins with is no row. Once someone chose, it says so.
-      filled = answer && (chosen || !chooses || answer.cards.length || answer.piles?.length) ? answer : 'none';
+      filled = worth(answer);
     } catch { if (which === choice) filled = 'failed'; }
   }
   $effect(() => { if (choice !== first) chosen = true; if (near) void load(choice); });
