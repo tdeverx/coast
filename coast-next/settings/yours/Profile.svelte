@@ -8,7 +8,7 @@
   import { asker } from '../ask.svelte';
   import type { Mine } from '../mine.svelte';
   import type { Running } from '../running.svelte';
-  let { who, mine, running, onback, onjellyfin }: { who: Someone; mine: Mine; running: Running; onback: () => void; onjellyfin: () => void } = $props();
+  let { who, mine, running, onback, onjellyfin, onpicture }: { who: Someone; mine: Mine; running: Running; onback: () => void; onjellyfin: () => void; onpicture: () => void } = $props();
   const limits = ['screen', 'libraries', 'age', 'requests', 'parties', 'bitrate', 'convert'].map(rightOf);
   /** What they could have at most: what their group allows. */
   const group = $derived(running.people.group(who.group)!.rights), about = $derived(mine.about[who.id] ?? {});
@@ -17,7 +17,7 @@
 
 <Stack>
   <Cells label={who.name}>
-    <Cell art={who.face} icon="image" label="Picture"><Field kind="file" accept="image/*" placeholder="Choose" /></Cell>
+    <Cell art={about.face ?? who.face} label="Picture" opens onclick={onpicture} />
     <Cell icon="user" label="Name"><Field required value={who.name} ondone={(name) => { if (name.trim()) who.name = name; }} /></Cell>
     <Cell icon="key" label="PIN"><Field kind="password" pattern="[0-9]{4}" autocomplete="off" placeholder={about.pin ? 'Set' : 'None'} ondone={(pin) => { mine.about[who.id] = { ...about, pin: !!pin }; }} /></Cell>
   </Cells>

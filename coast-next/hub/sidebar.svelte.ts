@@ -63,14 +63,18 @@ export class Hub {
   readonly #asked = $derived(this.running.people.me.role === 'owner' ? this.running.open : 0);
   /** Coast wants to know about these before it takes them away. */
   readonly #unsure = $derived(this.running.people.me.role === 'owner' ? 0 : this.running.unsure.length);
+  readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
+  /** Someone signed in who may not be you. */
+  readonly alerts = $derived(this.managed ? [] : this.mine.safe(this.me).notes(() => this.into(['security', 'devices']), () => this.into(['security'])));
   /** For the pill: what is new and what waits on your own rows, each once. */
-  readonly count = $derived(this.news.activity + this.#asked + this.#unsure);
+  readonly count = $derived(this.news.activity + this.#asked + this.#unsure + this.alerts.length);
   /** The same for Backstage, on its row and on its pill. The server's news is not yours, even when you run it. */
   readonly behind = $derived(this.news.backstage - (this.#asked && this.history.backstage.filter(({ at, note }) => at > this.looked.backstage && note.id === 'rowan').length) + this.running.waits - this.#asked);
   /** What always stands first, and the rest of what is going on. */
   readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.behind, () => this.go('backstage')));
   readonly rows = $derived(this.going.notes(this.running.people.me.role, () => this.into(['requests'])));
-  readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
+  /** Everyone in the home, with the picture and the name they picked themselves. A nickname is only for here. */
+  readonly people = $derived(people.map((one) => { const { face, name, nickname } = this.mine.about[one.id] ?? {}; return { ...one, face: face ?? one.face, name: nickname || name || this.running.people.one(one.id)?.name || one.name }; }));
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
   #door: { open: boolean };

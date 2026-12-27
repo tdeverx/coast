@@ -6,6 +6,7 @@
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
+| `label` | `string` |  | For a screen reader, where they do not stand in a `Search`, which is their list. |
 | `tiles` | `T[]` | required |  |
 | `lit` | `number` |  | Which one the keys are on. |
 | `now` | `boolean` | `true` | Whether these are the ones that count, and not the ones that are leaving. |
@@ -23,7 +24,7 @@
 
 ## Use
 
-What a [Search](Search.md) opens to. A quarter, half or the whole of a line, by the `fit` of each.
+What a [Search](Search.md) opens to. Anywhere else, like pictures to pick from in a side, give them a `label`. A quarter, half or the whole of a line, by the `fit` of each.
 
 ```svelte
 <Tiles tiles={found} lit={at} empty="Nothing called that" onpick={open} onpoint={(i) => (at = i)} />

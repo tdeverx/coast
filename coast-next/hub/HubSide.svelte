@@ -4,12 +4,13 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { blurs, device, Button, Cell, Cells, Rows, Side, Stack, Swap, Switcher, Timeline, screen, theme, type NoteContent, type SidePage } from '../../coastal';
   import Asking from '../settings/Asking.svelte';
+  import Proving from '../settings/Proving.svelte';
   import { finishOf } from '../materials/finishes';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
-  import { people, unlock } from './people';
+  import { unlock } from './people';
   let { hub, first = [], rows, instead, onswitch, onlogout, faces }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
@@ -66,14 +67,15 @@
   {#snippet foot()}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
-    <Switcher as={faces} {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
+    <Switcher as={faces} people={hub.people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
       <Cells>
         {#if onswitch}<Cell icon="fullscreen" label="Who’s watching" onclick={onswitch} />{/if}
-        <Cell icon="friends" label="Manage profiles" opens onclick={none} />
+        <Cell icon="friends" label="Manage profiles" opens onclick={() => hub.into(['profile'])} />
         <Cell icon="logout" label="Log out" onclick={onlogout ?? none} />
       </Cells>
     </Switcher>
   {/snippet}
-  {#if instead?.rows}{@render instead.rows()}{:else}<Stack><Rows label="What’s going on" notes={rows ?? [...hub.pinned, ...first, ...hub.rows]} />{#if !rows && hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>{/if}
+  {#if instead?.rows}{@render instead.rows()}{:else}<Stack><Rows label="What’s going on" notes={rows ?? [...hub.alerts, ...hub.pinned, ...first, ...hub.rows]} />{#if !rows && hub.settings.now.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>{/if}
 </Side>
 <Asking />
+{#if !hub.managed}<Proving safe={hub.mine.safe(hub.me)} />{/if}

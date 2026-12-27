@@ -54,6 +54,7 @@
     InformationCircleIcon,
     InternetAntenna03Icon,
     Key01Icon,
+    LaptopIcon,
     Layers01Icon,
     LeftToRightListBulletIcon,
     LibraryIcon,
@@ -87,6 +88,7 @@
     ShuffleIcon,
     SkipBackIcon,
     SlidersHorizontalIcon,
+    SmartPhone01Icon,
     SmileIcon,
     SparkleIcon,
     StarIcon,
@@ -207,6 +209,8 @@
     undo: Undo02Icon,
     file: File01Icon,
     globe: GlobeIcon,
+    laptop: LaptopIcon,
+    phone: SmartPhone01Icon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */

@@ -4,7 +4,6 @@
   import { Button, Pill, type NoteContent } from '../../coastal';
   import type { Hub } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
-  import { people } from './people';
   import Rest from './Rest.svelte';
   let { hub, notes, onleave, shown = true, upright = false, instead }: {
     hub: Hub;
@@ -18,7 +17,7 @@
     instead?: Pick<ComponentProps<typeof Button>, 'icon' | 'label' | 'onclick'>;
   } = $props();
   const count = $derived(hub.count), fresh = $derived(hub.news.activity), status = $derived(statuses.find(({ value }) => value === hub.status));
-  const you = $derived(people.find(({ id }) => id === hub.me)!);
+  const you = $derived(hub.people.find(({ id }) => id === hub.me)!);
   /** An invite runs out, so it goes before the party you are in. */
   const ongoing = $derived(hub.invite ? hub.history.here(hub.invite) : hub.going.party);
   const label = $derived(['Your hub', status?.label, !hub.invite && hub.going.party?.line, count && `${count} new`].filter(Boolean).join(', '));
