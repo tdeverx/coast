@@ -15,12 +15,15 @@
     of?: number;
     /** For `fill` and `along`: which icon. */
     icon?: IconName;
-    size?: 'small' | 'normal' | 'large';
+    /** `title`: as high as the capitals and figures of a title beside it, and about as heavy. */
+    size?: 'small' | 'normal' | 'large' | 'title';
   } = $props();
   // by hand: parts of the square of 24 every icon is drawn on, with the weight of `Icon`. The slice is a line so thick that it reaches the middle
-  const edge = { r: 10.2, thick: 2.7 }, slice = { r: 3.1, thick: 6.2 }, lines = [19, 12, 5], bar = { first: 5, next: 7, foot: 21, high: 18 };
+  const edge = $derived(size === 'title' ? { r: 9.7, thick: 4.6 } : { r: 10.2, thick: 2.7 }), slice = { r: 3.1, thick: 6.2 }, lines = [19, 12, 5], bar = { first: 5, next: 7, foot: 21, high: 18 };
   // by hand: from the top round, in degrees
   const top = -90, round = 360;
+  /** Where the hands of a clock end. by hand: clear of the ring round them */
+  const ends = $derived(size === 'title' ? { short: 8.6, long: 6.8 } : { short: 8, long: 5.6 });
   const { follow } = useMotion(), link = useLink(), id = $props.id();
   const few = $derived(as === 'parts' && of <= 8), ring = $derived(pieces(of)); // by hand: more pieces than that cannot be told apart
   const share = $derived(as === 'parts' ? (few ? 0 : part(value / of)) : part(value)), at = $derived(hands(value));
@@ -42,7 +45,7 @@
 
 <!-- by hand: parts of the square of 24 every icon is drawn on, with the weight of `Icon` -->
 {#if as === 'fill' || as === 'along'}
-  <span class="sign" data-size={size}><span class="faint"><Icon name={icon} {size} /></span>
+  <span class="sign" data-size={size}><span class="faint"><Icon name={icon} size={size === 'title' ? 'normal' : size} /></span>
     <svg class="over" viewBox="0 0 24 24" aria-hidden="true">
       <clipPath id={id}><rect class={as} x="-2" y="-2" width="28" height="28" {@attach follow('--level', () => share, 'push', '')} /></clipPath>
       <g clip-path="url(#{id})"><Icon name={icon} on={filled.has(icon)} /></g>
@@ -55,8 +58,8 @@
     {:else if as === 'parts'}
       {#each { length: of }, i (i)}<circle class:quiet={i >= Math.round(value)} cx="12" cy="12" r={edge.r} pathLength="1" stroke-dasharray="{ring.long} 1" transform="rotate({top + round * (i / of + ring.open / 2)} 12 12)" />{/each}
     {:else if as === 'clock'}
-      <circle cx="12" cy="12" r="10.2" />
-      <line class="hand" x1="12" y1="12" x2="12" y2="8" {@attach follow('--turn', () => at.short, 'push', 'deg')} /><line class="hand" x1="12" y1="12" x2="12" y2="5.6" {@attach follow('--turn', () => at.long, 'push', 'deg')} />
+      <circle cx="12" cy="12" r={edge.r} />
+      <line class="hand" x1="12" y1="12" x2="12" y2={ends.short} {@attach follow('--turn', () => at.short, 'push', 'deg')} /><line class="hand" x1="12" y1="12" x2="12" y2={ends.long} {@attach follow('--turn', () => at.long, 'push', 'deg')} />
     {:else if as === 'count'}
       {#each lines as y, i (y)}<line class:quiet={i >= value} x1="3" y1={y} x2="21" y2={y} />{/each}
     {:else}
@@ -69,7 +72,11 @@
   .sign { --icon: var(--size-icon); position: relative; display: block; flex: none; width: var(--icon); height: var(--icon); }
   [data-size='small'] { --icon: var(--size-icon-small); }
   [data-size='large'] { --icon: var(--size-icon-large); }
+  /* by hand: a circle has to be a little higher than a figure to look as high, and its line as thick as a figure's in a round of this size. The middle of a line lies that much under the middle of its figures */
+  [data-size='title'] { --icon: calc(1cap * 1.06); font: var(--text-title); translate: 0 calc(1cap * -0.07); }
   svg { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; overflow: visible; }
+  [data-size='title'] { stroke-width: 4.6; } /* by hand: as said above */
+  [data-size='title'] > .faint, .faint > :global(svg) { width: 100%; height: 100%; }
   circle { stroke-linecap: butt; }
   .over { position: absolute; inset: 0; width: 100%; height: 100%; }
   .over :global(svg) { width: 100%; height: 100%; }
@@ -77,6 +84,7 @@
   .quiet { stroke-opacity: var(--opacity-off); }
   .level { --level: 0; stroke-dasharray: var(--level) 1; }
   .hand { --turn: 0turn; transform-box: view-box; transform-origin: center; transform: rotate(var(--turn)); stroke-width: 2.4; } /* by hand: room between two hands */
+  [data-size='title'] > .hand { stroke-width: 3; } /* by hand: the same */
   .fill { --level: 0; transform-box: fill-box; transform: translateY(calc((1 - var(--level)) * 100%)); }
   .along { --level: 0; transform-box: fill-box; transform: translateX(calc((var(--level) - 1) * 100%)); }
 </style>
