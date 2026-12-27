@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { by: 'roll', role: 'title' } };
+  export const about: About = { base: { role: 'title' } };
 </script>
 <script lang="ts">
   import { Button, Stack, Changing } from '../../index';

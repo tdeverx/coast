@@ -31,8 +31,7 @@
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
-  import type { ChangingBy } from './changing';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, changes, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, changes = false, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -81,8 +80,8 @@
     same?: string;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
-    /** How the words of a badge give way to others. Without it they go out of focus. See `Changing`. */
-    changes?: ChangingBy;
+    /** A number in a badge turns like a counter when it changes, past every one between. Anything else still goes out of focus. See `Changing`. */
+    changes?: boolean;
     href?: string;
     onclick?: (event: MouseEvent) => void;
     /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
@@ -191,7 +190,7 @@
     </Surface>
   {:else if it.sign}
     <Surface material="clear" shape={it.bare === true || (it.bare === 'tight' && close) ? 'circle' : 'round'} size="small" fit={!(it.bare === true || (it.bare === 'tight' && close))} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}{#if changes}<Changing text={it.label} by={changes} role="small" />{:else}<Swap what={it.label}>{#snippet children(says)}<Text role="small">{says}</Text>{/snippet}</Swap>{/if}{/if}</Stack></Shimmer>
+      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}{#if changes}<Changing text={it.label} role="small" />{:else}<Swap what={it.label}>{#snippet children(says)}<Text role="small">{says}</Text>{/snippet}</Swap>{/if}{/if}</Stack></Shimmer>
     </Surface>
   {:else}
     <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} {changes} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />

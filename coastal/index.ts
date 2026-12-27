@@ -116,6 +116,5 @@ export { default as World } from './elements/World.svelte';
 export { default as Guide } from './elements/Guide.svelte';
 export { default as Stub } from './elements/Stub.svelte';
 export { default as Changing } from './elements/Changing.svelte';
-export { changingBy, type ChangingBy } from './elements/changing';
 export { default as Sign } from './elements/Sign.svelte';
 export { signNames, type SignName, type SignOf } from './elements/sign-of';

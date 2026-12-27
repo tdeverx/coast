@@ -1,5 +1,5 @@
 // Every idea for a badge with its number, on a made-up title it could belong to. Whether Coast has what it takes was read in its database and its code, not tried.
-import { type CardBadge, type ChangingBy, type Corners, type Face, type SignOf } from '../../coastal';
+import type { CardBadge, Corners, Face, SignOf } from '../../coastal';
 import { from } from '../for-you/media';
 import { people } from '../hub/people';
 
@@ -92,11 +92,15 @@ export const groups = [
 ];
 export const corners: Corners = { 'top-left': ['top'], 'top-right': ['aside'], 'bottom-left': ['foot'], 'bottom-right': ['end'] };
 
-/** The ways the words of a badge can change. */
-const minutes = [38, 37, 9] as const;
-const way = (number: number, by: ChangingBy, name: string, title: Title | undefined) => ({ number, by, name, art: title!.tall! });
+/** How what a badge says changes: a number turns like a counter, anything else goes out of focus. */
+const way = (number: number, name: string, title: Title | undefined, line: string, all: CardBadge[]) => ({ number, name, line, art: title!.tall!, on: (at: number): CardBadge[] => [all[at % all.length]!] });
+const minutes = (left: number) => badge(left ? `${left} min` : 'Watched', { sign: { value: 1 - left / 98 } });
+const loads = (at: number) => badge(at ? `${at}%` : 'Requested', { sign: { as: 'fill', icon: 'download', value: at / 100 } });
 export const changes = {
-  title: 'When the words change', line: '37 to 40',
-  ways: [way(37, 'focus', 'Focus', salt), way(38, 'roll', 'Roll', under), way(39, 'count', 'Count', kestrel), way(40, 'crisp', 'Letters', amber)],
-  on: (at: number): CardBadge[] => { const left = minutes[at % 3]!; return [badge(`${left} min`, { sign: { value: 1 - left / 98 } })]; },
+  title: 'When it changes', line: '41 to 43',
+  ways: [
+    way(41, 'Numbers', kestrel, 'Turn like a counter', [38, 37, 9, 24].map(minutes)),
+    way(42, 'Words', under, 'Out of focus and back', [badge('Tomorrow', { icon: 'calendar' }), badge('Today', { icon: 'calendar' }), badge('Out now', { icon: 'calendar' })]),
+    way(43, 'Both', salt, 'Whichever fits', [0, 12, 64, 100].map(loads)),
+  ],
 };

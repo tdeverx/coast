@@ -1,5 +1,6 @@
 <!--
   A few words that change where they stand, like how much is left. Only for something short: a badge, a number, a state.
+  A number turns like a counter, past every one between. Anything else goes out of focus, like all that stands in glass.
   What it stands in takes the next size along with it, the way glass does.
 -->
 <script lang="ts">
@@ -8,13 +9,11 @@
   import { outOfFocus, springClock, useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { together } from '../materials/together';
-  import { motions, type MotionName } from '../tokens/motion';
+  import type { MotionName } from '../tokens/motion';
   import Text from './Text.svelte';
-  import { counting, ends, falls, type ChangingBy } from './changing';
-  let { text, by = 'focus', role = 'body' }: {
+  import { falls, slots } from './changing';
+  let { text, role = 'body' }: {
     text: string;
-    /** How they give way. See `elements/changing.ts`. */
-    by?: ChangingBy;
     role?: 'title' | 'body' | 'small';
   } = $props();
   const link = useLink(), motion = useMotion();
@@ -61,46 +60,39 @@
   });
 
   function plan(from: string, to: string, left: HTMLElement, came: HTMLElement): Part[] {
-    const line = size!.high, way = falls(from, to) ? -1 : 1;
-    const olds = [...left.querySelectorAll<HTMLElement>('.letter')], news = [...came.querySelectorAll<HTMLElement>('.letter')];
-    const blur = (node: HTMLElement, comes: boolean) => (share: number) => { const here = comes ? share : 1 - share; node.style.opacity = within(here).toFixed(3); node.style.filter = outOfFocus(here); };
-    const moves = (node: HTMLElement, comes: boolean) => (share: number) => { node.style.translate = `0 ${((comes ? 1 - share : -share) * way * line).toFixed(2)}px`; node.style.opacity = within(comes ? share : 1 - share).toFixed(3); };
-    const whole = (write: typeof blur, on: MotionName): Part[] => [{ on, wait: 0, write: write(left.querySelector<HTMLElement>('.text')!, false) }, { on, wait: 0, write: write(came.querySelector<HTMLElement>('.text')!, true) }];
-
-    // However many there are, the last one sets off soon after the first. by hand: six steps later
-    const step = (all: number) => Math.min(1, 6 / all) * motions.carry.step / 1000;
-    const says = by === 'count' ? counting(from, to) : undefined;
-    if (says) {
-      left.style.opacity = '0';
-      // The letters step out for one text that says every number on the way.
-      const line = document.createTextNode(from), box = came.querySelector('.text')!;
-      news.forEach((node) => (node.style.display = 'none'));
-      box.append(line);
-      return [{ on: 'refocus', wait: 0, write: (share) => { line.data = says(share); if (share === 1) { line.remove(); news.forEach((node) => node.style.removeProperty('display')); } } }];
+    const [old, next] = [left, came].map((line) => line.querySelector<HTMLElement>('.text')!) as [HTMLElement, HTMLElement], places = slots(from, to);
+    if (!places) {
+      const blur = (node: HTMLElement, comes: boolean): Part => ({ on: 'push', wait: 0, write: (share) => { const here = comes ? share : 1 - share; node.style.opacity = within(here).toFixed(3); node.style.filter = outOfFocus(here); } });
+      return [blur(old, false), blur(next, true)];
     }
-    if (by === 'focus' || by === 'count') return whole(blur, 'push');
-
-    // The rest goes letter by letter.
-    if (by === 'crisp') {
-      // Sharp letters over each other cannot be read, so one is gone before the other is there.
-      const each = step(Math.max(olds.length, news.length)), shown = (node: HTMLElement, of: (share: number) => number) => (share: number) => { node.style.opacity = within(of(share)).toFixed(3); };
-      return [...olds.map((node, i): Part => ({ on: 'push', wait: each * i, write: shown(node, (share) => 1 - 2 * share) })), ...news.map((node, i): Part => ({ on: 'push', wait: each * i, write: shown(node, (share) => 2 * share - 1) }))];
-    }
-    // What both begin and end with stays, the rest rolls by and fades out above and below its line.
-    const stays = ends(from, to);
-    for (const node of [left, came]) node.dataset.rolls = '';
-    const at = (node: HTMLElement) => node.getBoundingClientRect().left - node.parentElement!.getBoundingClientRect().left;
-    const parts: Part[] = [];
-    const kept = new Map(stays.map(([a, b]) => [b, a])), gone = new Set(stays.map(([a]) => a));
-    for (const [b, a] of kept) {
-      const far = at(olds[a]!) - at(news[b]!), node = news[b]!;
-      olds[a]!.style.opacity = '0';
-      parts.push({ on: 'push', wait: 0, write: (share) => { node.style.translate = `${(far * (1 - share)).toFixed(2)}px 0`; } });
-    }
-    // What leaves goes at once, so nothing is left behind outside of glass that gets shorter.
-    olds.filter((_, i) => !gone.has(i)).forEach((node) => parts.push({ on: 'push', wait: 0, write: moves(node, false) }));
-    news.filter((_, i) => !kept.has(i)).forEach((node, i, { length }) => parts.push({ on: 'push', wait: step(length) * i, write: moves(node, true) }));
-    return parts;
+    // The letters step out for a reel in each place, until everything stands where it should.
+    const high = size!.high, widths = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('.letter')].map((letter) => parseFloat(getComputedStyle(letter).width) || 0);
+    const olds = widths(old), news = widths(next), all = document.createElement('span');
+    left.style.opacity = '0';
+    came.dataset.counts = '';
+    all.dataset.reels = '';
+    const reels = places.map(({ from, to, reel }) => {
+      const node = document.createElement('span');
+      for (const one of reel) { const letter = document.createElement('span'); letter.textContent = one || ' '; letter.style.height = `${high}px`; node.append(letter); }
+      all.append(node);
+      return { node, steps: reel.length - 1, had: from === undefined ? 0 : olds[from]!, has: to === undefined ? 0 : news[to]! };
+    });
+    next.append(all);
+    // Down for less: what comes then follows from above.
+    const less = falls(from, to) ? -1 : 1;
+    if (less < 0) for (const { node } of reels) { node.append(...[...node.children].reverse()); }
+    return [{ on: 'refocus', wait: 0, write: (share) => {
+      const here = within(share);
+      let along = 0;
+      for (const { node, steps, had, has } of reels) {
+        // A place that is new makes room for itself first, one that leaves gives it up last, so no two digits ever meet.
+        const there = !had ? within(2 * here) : !has ? within(2 * here - 1) : here;
+        node.style.transform = `translate(${along.toFixed(2)}px, ${(-high * (less < 0 ? steps * (1 - here) : steps * here)).toFixed(2)}px)`;
+        node.style.opacity = (!had ? there : !has ? 1 - there : 1).toFixed(3);
+        along += had + (has - had) * there;
+      }
+      if (share === 1) { all.remove(); delete came.dataset.counts; }
+    } }];
   }
 </script>
 
@@ -121,5 +113,10 @@
   .window > :global(.text) { font-kerning: none; font-variant-ligatures: none; }
   .letter { display: inline-block; white-space: pre; }
   .window { display: block; }
-  .line:global([data-rolls]) > .window { --soft: var(--space-tight); margin-block: calc(-1 * var(--soft)); padding-block: var(--soft); mask-image: linear-gradient(transparent, var(--canvas) var(--soft), var(--canvas) calc(100% - var(--soft)), transparent); mask-repeat: repeat-x; mask-clip: no-clip; }
+  /* What turns fades out above and below its line. */
+  .line:global([data-counts]) > .window { clip-path: inset(0 calc(-1 * var(--space-gap))); --soft: var(--space-tight); margin-block: calc(-1 * var(--soft)); padding-block: var(--soft); mask-image: linear-gradient(transparent, var(--canvas) var(--soft), var(--canvas) calc(100% - var(--soft)), transparent); mask-repeat: repeat-x; mask-clip: no-clip; }
+  .line:global([data-counts]) .letter { visibility: hidden; }
+  .window > :global(.text) { position: relative; }
+  .line :global([data-reels] > span) { position: absolute; inset: 0 auto auto 0; will-change: transform; }
+  .line :global([data-reels] > span > span) { display: block; white-space: pre; }
 </style>
