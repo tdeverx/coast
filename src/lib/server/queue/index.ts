@@ -448,7 +448,14 @@ export async function claimNextAction(urgentOnly=false): Promise<OutboxAction | 
     await sql`SELECT pg_advisory_xact_lock(hashtextextended('queue-claim', 0))`;
     await sql`UPDATE outbox_actions SET state = 'pending', locked_at = NULL, next_attempt_at = NOW(), updated_at = NOW()
       WHERE state = 'running' AND locked_at < NOW() - INTERVAL '5 minutes'`;
-    await sql`update outbox_actions set state='cancelled',last_error='Disabled in feature settings.',updated_at=now() where id in (select id from outbox_actions where state in ('pending','failed') and not coast_job_allowed(user_id,kind,payload) order by id limit 100 for update skip locked)`;
+    // Every claim asks this about every waiting job. The answer depends on the person, the kind and
+    // these two payload fields alone, so ask once per combination.
+    await sql`update outbox_actions set state='cancelled',last_error='Disabled in feature settings.',updated_at=now() where id in (
+      with waiting as materialized (select distinct user_id,kind,payload->>'scope' as scope,payload->>'checkinId' as checkin from outbox_actions where state in ('pending','failed')),
+      refused as materialized (select * from waiting where not coast_job_allowed(user_id,kind,jsonb_build_object('scope',scope,'checkinId',checkin)))
+      select job.id from outbox_actions job join refused on refused.user_id=job.user_id and refused.kind=job.kind
+        and refused.scope is not distinct from job.payload->>'scope' and refused.checkin is not distinct from job.payload->>'checkinId'
+      where job.state in ('pending','failed') order by job.id limit 100 for update of job skip locked)`;
     // Read first-import evidence in the claim's snapshot. Only internal SQL
     // fragments are interpolated and the complete transaction query is awaited.
     const [row] = await sql.unsafe(`UPDATE outbox_actions SET state = 'running', attempts = attempts + 1,
