@@ -4,7 +4,7 @@
   "blanketAcceptance": false,
   "review": [
     "The parts of v0.2 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is only for files that several of them changed, where no single record knows the merged file.",
-    "A way into the new interface on the classic header (27 December): one button of the kit, drawn only for an account that was granted New interface, and never in a home profile. It saves the same choice as Settings → Features and loads a fresh page. The header is otherwise the same: nothing else moved at 1440, 390 and 320 px, and the kit's tokens count only inside the button. The inventory names the new owner, and its usage counts follow."
+    "A way into the new interface at the bottom right of every classic page (27 December): one button of the kit, drawn by the header only for an account that was granted New interface, never in a home profile, and never over a film or a book. It saves the same choice as Settings → Features and loads a fresh page. Looked at from 320 to 1440 px with a toast, and with a made-up music session: it covers neither the navigation, the bar of what plays nor a toast. Toasts stand higher while it is there. The kit's tokens count only inside the button. The inventory names the new owner, and its usage counts follow."
   ],
   "files": {
     "tests/performance-audit-register.test.ts": {
@@ -17,11 +17,15 @@
     },
     "src/lib/ui/components/Header.svelte": {
       "previous": "ce68424d692269d081c0e03ae3deb6a94acd684f48fa854412145d573224cf61",
-      "current": "b12b0fd466dd01816ebb7052d37faaa27674372ef2a2d952040e9c68fc8d156c"
+      "current": "d30afa4423b6bf6c16abba9f861ef387b521c35350288de007b1132cc37bc80b"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "0330c14b38f60b358eb13e602befac7b905322b10197d367f60712e06a89f086",
       "current": "b8a33e05de1da8c2828a40c8ed842ad91140176ca88799874ebdff45f5916b6a"
+    },
+    "src/app.css": {
+      "previous": "3b102c616eca528898e491c4c50a1151a44e252990c8538cf73b3c6b8fa00315",
+      "current": "66f15f50fe90854f488d0033c900c2a865c0cfda8f2b6a445c24ed9fb7532b57"
     }
   }
 }
