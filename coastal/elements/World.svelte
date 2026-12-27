@@ -24,7 +24,7 @@
     arts: string[];
     /** More posters for all but a `meet`, asked for once it is pointed at. Without it, it goes on with the ones it has. */
     more?: () => Promise<string[]>;
-    /** `planet`: the world turns, and its titles are in orbit, before it and then behind it. `circle`: they go round its name. `wheels`: they turn past each other behind its name. `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
+    /** `planet`: the world turns, and its titles are in orbit, before it and then behind it. Every planet has an orbit of its own, another one each time. `circle`: they go round its name. `wheels`: they turn past each other behind its name. `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
     as?: 'planet' | 'circle' | 'wheels' | 'meet' | 'wall';
     onclick?: () => void;
   } = $props();
@@ -123,6 +123,7 @@
   /* The planet stands in the middle, and its titles go past it on both sides. by hand: how wide that is */
   [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc((100vw - 2 * var(--space-edge)) / 1.55)); } /* by hand: as said above, and never wider than the page */
   [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); } /* by hand: as said above */
+  [data-as='planet'] > .words { position: relative; margin-top: calc(var(--tall) * -0.17); } /* by hand: right under the planet, not under all the room its orbit may need */
   .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: calc(var(--tall) * 0.17); left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
   .core .round { width: var(--outer-card); height: var(--outer-card); }
   .round-it { position: absolute; inset: 0; --seen: color-mix(in srgb, var(--canvas) calc((1 - var(--aside) * 0.6) * 100%), transparent); mask-image: linear-gradient(var(--seen), var(--seen)); pointer-events: none; } /* by hand: steps back as far as a card */
