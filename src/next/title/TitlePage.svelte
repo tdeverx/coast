@@ -169,7 +169,7 @@
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: from.visits ? undefined : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
+    if (!episode) return { ...plain, note: from.visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
       id: episode.id, name: episode.title, art: episode.backdrop ?? plain.art, path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
@@ -229,7 +229,7 @@
     </Hero>
   {/if}
 {/snippet}
-{#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away />{/each}{/snippet}
+{#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away={!!href} />{/each}{/snippet}
 {#snippet movieLine(shown: boolean)}{#if item}<MovieLine name={nameOf(item)} {scenes} {here} {length} bind:look={() => look, (to) => { look = to; chosen = undefined; }} {shown} onplay={playNext} />{/if}{/snippet}
 {#snippet showLine(shown: boolean)}{#if item}<ShowLine name={nameOf(item)} all={line} {at} look={looked} {shown} label={next && factsOf(next).left ? 'Resume' : 'Play'} onlook={(to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); }} onplay={playNext} />{/if}{/snippet}
 
@@ -254,7 +254,7 @@
         {#if rates || scores.length || reviews.length}
           <Cells label="Ratings">
             {#if rates}<TitleMenu title={shownOf(item)} now={own} {can}>{#snippet children(_menu, _behind, _request, it)}{#if it}<Cell icon="star" label="You"><Rating value={own.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/if}{/snippet}</TitleMenu>{/if}
-            {#each scores as { from, value, href } (from)}<Cell icon="globe" label={from} {value} {href} away />{/each}
+            {#each scores as { from, value, href } (from)}<Cell icon="globe" label={from} {value} {href} away={!!href} />{/each}
             {#if reviews.length}<Cell icon="chat" label="Reviews" value={String(reviews.length)} details={said} />{/if}
           </Cells>
         {/if}

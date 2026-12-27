@@ -9,6 +9,11 @@ export const minimumSharedBitrate = 500_000;
 export const maximumSharedViewers = 20;
 export const shareTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
+/** The page of the new interface that opens a shared link, beside the classic one. */
+export const nextSharePage = '/next/share';
+/** Someone is on a page that plays through a link, so nothing of their own account goes along. */
+export const opensShare = (pathname: string) => pathname === '/share' || pathname === nextSharePage;
+
 /** Android players select their HLS media source from the URL before fetching it. */
 export function publicSharePath(token:string,target:ShareTarget='website') { return `/share/${token}${target==='vrchat'?'.m3u8':''}`; }
 
