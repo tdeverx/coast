@@ -1,24 +1,35 @@
 import { expect, test } from 'bun:test';
+import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
 import { channelsOf, clock, daysOf, endings, inTurns, shares, untilOf, watchedIn } from '../src/next/for-you/cards';
-import { keyOf, spread } from '../src/next/for-you/spread';
+import { heard, keyOf, onward, spread } from '../src/next/for-you/spread';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, title: id, kind: 'movie', genres: [], poster: `/${id}.webp`, backdrop: `/${id}-wide.webp`, progress: 0, duration: 0, ...more }) as unknown as MediaView;
 const seeds: RowSeed[] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ item: item(id), liked: true }));
-const plan: RowPlan = { seeds, genres: ['Drama', 'Comedy'], popular: true, stars: [5, 4], years: true, albums: true, collections: true, releases: true, before: true, networks: true, nights: true };
+const plan: RowPlan = { seeds, genres: ['Drama', 'Comedy'], popular: true, stars: [5, 4], years: true, albums: true, collections: true, releases: true, before: true, networks: ['One', 'Two', 'Three'], studios: ['Four', 'Five', 'Six'], nights: true };
 const names = (of: RowPlan | undefined, day = 0, hour = 20) => spread(of, day, hour).map((one) => one.row);
 
 test('without a plan the page has the rows it always had', () => expect(names(undefined)).toEqual(['new', 'across', 'friends', 'worth']));
 test('no row comes twice, on any day', () => { for (let day = 0; day < 40; day++) { const keys = spread(plan, day, 20).map(keyOf); expect(new Set(keys).size).toBe(keys.length); } });
 test('a row that cannot be filled is not planned', () => {
-  const none: RowPlan = { seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: false, nights: false };
+  const none: RowPlan = { seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: [], studios: [], nights: false };
   expect(names(none)).toEqual(['left-off', 'in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
 });
 test('the row about the evening is only there in the evening', () => { expect(names(plan, 0, 9)).not.toContain('in-time'); expect(names(plan, 0, 17)).toContain('in-time'); expect(names(plan, 0, 23)).not.toContain('in-time'); });
-test('every library row and every row about titles you know gets its turn', () => {
-  const seen = new Set(Array.from({ length: 12 }, (_, day) => names(plan, day)).flat());
-  for (const row of ['collections', 'years', 'networks', 'stars', 'like', 'genre', 'meets', 'miss', 'worth']) expect(seen).toContain(row as never);
+test('no row is held back, whatever the day', () => {
+  for (let day = 0; day < 12; day++) { const seen = names(plan, day);
+  for (const row of ['collections', 'years', 'networks', 'studios', 'stars', 'like', 'genre', 'meets', 'miss', 'worth']) expect(seen).toContain(row as never); }
+});
+const said: DynamicRow[] = [
+  { key: '1', title: '', category: 'screen', surface: 'genre', genre: 'Drama', kind: 'movie', reason: 'liked' }, { key: '2', title: '', category: 'screen', surface: 'popular' },
+  { key: '3', title: '', category: 'screen', surface: 'browse', variant: 'provider-rated', genre: 'drama', kind: 'show' }, { key: '4', title: '', category: 'screen', surface: 'seed', workId: 'a' }, { key: '5', title: '', category: 'screen', surface: 'seed', workId: 'unknown' },
+];
+test('further down only comes what the page can draw', () => expect(said.map((one) => heard(one, seeds)?.row)).toEqual(['genre', undefined, 'found', 'like', undefined]));
+test('a round further down has everything once, with who made it in between, and the next has another order', () => {
+  const rows = onward(plan, said, 0), keys = rows.map(keyOf);
+  expect(new Set(keys).size).toBe(keys.length); expect(rows.filter(({ row }) => row === 'like')).toHaveLength(5); expect(rows[2]!.row).toBe('by');
+  expect(onward(plan, said, 1).map(keyOf)).not.toEqual(keys); expect(onward(undefined, [], 0)).toEqual([]);
 });
 test('an evening can be over every half hour, and begins at eleven', () => {
   expect(endings(new Date(2026, 0, 1, 19, 10))).toEqual({ all: [1260, 1290, 1320, 1350, 1380, 1410], first: 1380 });

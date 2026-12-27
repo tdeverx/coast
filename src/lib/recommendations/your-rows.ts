@@ -23,8 +23,9 @@ export type RowPlan = {
   releases: boolean;
   /** A movie you want comes out soon, and you have those that came before it. */
   before: boolean;
-  /** Shows of at least three networks. */
-  networks: boolean;
+  /** The networks with most shows you can play, and the studios with most movies. */
+  networks: string[];
+  studios: string[];
   /** Parties you were at with someone else. */
   nights: boolean;
 };
@@ -44,8 +45,9 @@ export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: nu
 /** What came before `next`, the oldest first. `watched`: when, for each you have seen, or nothing where nobody knows when. */
 export type BeforeAnswer = { next: MediaView | null; items: MediaView[]; watched: Record<string, string | null> };
 /** `covers`: up to six posters. */
-export type Network = { name: string; many: number; covers: Cover[] };
-export type NetworksAnswer = { networks: Network[] };
+export type Maker = { name: string; many: number; covers: Cover[] };
+/** Networks or studios, the one with most first. */
+export type MakersAnswer = { makers: Maker[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };

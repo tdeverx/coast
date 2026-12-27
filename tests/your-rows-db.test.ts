@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { BeforeAnswer, ItemsAnswer, NetworksAnswer, NightsAnswer, RowPlan, TonightAnswer } from '../src/lib/recommendations/your-rows';
+import type { BeforeAnswer, ItemsAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -34,9 +34,10 @@ run('an empty account gets an answer to every row, and no row is planned', async
   const nobody = crypto.randomUUID();
   await getDb().insert(s.users).values({ id: nobody, username: `rows-${nobody}` });
   const plan = await ask<RowPlan>('plan', {}, nobody);
-  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: false, nights: false });
+  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: [], studios: [], nights: false });
   expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ next: null, items: [], watched: {} });
-  expect(await ask<NetworksAnswer>('networks', {}, nobody)).toEqual({ networks: [] });
+  expect(await ask<MakersAnswer>('networks', {}, nobody)).toEqual({ makers: [] });
+  expect(await ask<MakersAnswer>('studios', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<NightsAnswer>('nights', {}, nobody)).toEqual({ nights: [] });
   expect(await ask<ItemsAnswer>('in-time', { minutes: '120' }, nobody)).toEqual({ items: [] });
 });
@@ -46,9 +47,16 @@ run('networks count only shows someone can play, by the name TMDB gives before a
     await getDb().insert(s.shows).values({ mediaId: id, network: 'Another name' });
     await facts(id, { facts: { networks: [{ name: 'Oak' }, { name: 'Second' }] } });
   }
-  expect((await ask<NetworksAnswer>('networks')).networks.map(({ name, many, covers }) => [name, many, covers.length])).toEqual([['Oak', 3, 3]]);
+  expect((await ask<MakersAnswer>('networks')).makers.map(({ name, many, covers }) => [name, many, covers.length])).toEqual([['Oak', 3, 3]]);
   expect((await ask<ItemsAnswer>('network', { name: 'Oak' })).items).toHaveLength(3);
   expect((await ask<ItemsAnswer>('network', { name: 'Another name' })).items).toHaveLength(0);
+});
+run('studios count only movies someone can play, by the first one that is named', async () => {
+  for (let i = 0; i < 4; i++) await facts(await add('movie', `Lantern ${i}`, {}, i < 3), { facts: { studios: [{ name: 'Lantern' }, { name: 'Second' }] } });
+  await facts(await add('show', 'A show of theirs'), { facts: { studios: [{ name: 'Lantern' }] } });
+  expect((await ask<MakersAnswer>('studios')).makers.map(({ name, many, covers }) => [name, many, covers.length])).toEqual([['Lantern', 3, 3]]);
+  expect((await ask<ItemsAnswer>('studio', { name: 'Lantern' })).items.map(({ kind }) => kind)).toEqual(['movie', 'movie', 'movie']);
+  expect((await ask<ItemsAnswer>('studio', { name: 'Second' })).items).toHaveLength(0);
 });
 run('over in time leaves out what is too long, seen or not here', async () => {
   const fits = await add('movie', 'Fits', { runtimeMinutes: 95 }), seen = await add('movie', 'Seen', { runtimeMinutes: 90 });

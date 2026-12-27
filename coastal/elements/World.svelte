@@ -1,12 +1,15 @@
 <!--
-  A place many titles belong to, as one thing to open: a world with its titles going round it, two worlds where they meet, or a network or a studio as a wall of what it has made, plain or behind its name.
+  A place many titles belong to, as one thing to open: a world with its titles going round it, two worlds where they meet, or a network or a studio as a wall of what it has made, seen through its name.
   It answers like a `Card`, and the rest of its row steps back.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import Shade from '../materials/Shade.svelte';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
+  import { nearScreen } from '../materials/near';
+  import { resized } from '../materials/resized';
+  import { drawWall } from './leaning';
   import Look from './Look.svelte';
   import { useNearby } from './nearby.svelte';
   import { gone } from './gone';
@@ -15,16 +18,14 @@
     /** Of the world or the network, or of the title two worlds meet in. */
     name: string;
     line?: string;
-    /** For an `orbit` the world and then up to six titles, for a `meet` the title and then a wide picture of each world, for a `wall` or a `through` six posters. */
+    /** For an `orbit` the world and then up to six titles, for a `meet` the title and then a wide picture of each world, for a `wall` six posters. */
     arts: string[];
-    /** `wall`: its name on the wall. `through`: the wall through the letters of its name, and nearer until it is all there. */
-    as?: 'orbit' | 'meet' | 'wall' | 'through';
+    /** `wall`: through the letters of its name. Pointed at, the name goes and all of the wall is there. */
+    as?: 'orbit' | 'meet' | 'wall';
     onclick?: () => void;
   } = $props();
-  const { share } = useMotion(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
+  const { share, fade } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
   const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2);
-  /** by hand: as many as fill the corners too. Two posters are above each other in a column before they come again */
-  const columns = [0, 1, 2], rows = [0, 1, 2, 3];
   const id = $props.id();
   /** by hand: a name is as wide as the wall less a gap on both sides, and a short one no more than twice as large as a title */
   const WIDE = 160, HIGH = 90, ROOM = 136, MOST = 2;
@@ -37,13 +38,40 @@
     read(); void document.fonts.ready.then(read);
     return () => { there = false; };
   };
+  /** The wall is drawn anew with every step its columns slide. */
+  let open = 0, redraw = () => {};
+  const slides = (now: number) => { open = now; redraw(); };
+  const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
+    const all = arts, pictures: (HTMLImageElement | undefined)[] = all.map(() => undefined), style = getComputedStyle(canvas);
+    const draw = () => drawWall(canvas, pictures, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, open);
+    let there = true, size = () => {};
+    const sight = nearScreen(canvas, (is) => {
+      if (!is) return;
+      sight();
+      const load = (art: string, at: number, asks: boolean) => {
+        const one = new Image();
+        if (asks) one.crossOrigin = 'anonymous';
+        one.onload = () => { if (!there) return; if (!asks) shut = true; pictures[at] = one; draw(); };
+        // It may be there and only not let itself be read: then it is drawn, and no glass comes over the wall.
+        one.onerror = () => { if (there && asks && new URL(art, location.href).origin !== location.origin) load(art, at, false); };
+        one.src = art;
+      };
+      all.forEach((art, at) => load(art, at, true));
+      size = resized(draw, canvas);
+    });
+    redraw = draw;
+    return () => { there = false; redraw = () => {}; sight(); size(); };
+  };
+  let canvas = $state.raw<HTMLCanvasElement>(), shut = $state(false);
+  // The glass over it looks at it only while there is any.
+  $effect(() => (canvas && near && !shut ? scene?.()?.addSource(canvas) : undefined));
   const moons = $derived(arts.slice(1, 7));
   const put = (values: Record<string, number>) => (node: HTMLElement) => { for (const [name, much] of Object.entries(values)) node.style.setProperty(name, String(much)); };
 </script>
 
 {#snippet picture(art: string | undefined)}{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--open', () => near, 'push')} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: slides })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body">
     {#if as === 'orbit'}
       <span class="path"></span>
@@ -54,21 +82,20 @@
       <span class="round one">{@render picture(arts[1])}<i></i></span><span class="round two">{@render picture(arts[2])}<i></i></span>
       <span class="round one lens"><span class="round over"><span class="both">{@render picture(arts[0])}</span></span></span>
     {:else}
-      <!-- No glass comes over it: that cannot draw what leans, and would set it straight. The columns are the answer. -->
-      <Look shape="wide" {aside}><span class="wall" data-corner><span class="leans">{#each columns as column (column)}<span class="column" data-odd={column % 2 ? '' : undefined}>{#each rows as at (at)}<span class="poster" data-corner>{@render picture(arts[(column * 2 + at) % arts.length])}</span>{/each}</span>{/each}</span>{#if as === 'through'}<svg viewBox="0 0 {WIDE} {HIGH}" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-lg-ignore><mask {id}><rect width={WIDE} height={HIGH} fill="white" /><g transform="translate({WIDE / 2} {HIGH / 2}) scale({much})"><text fill="black" {@attach measure}>{name}</text></g></mask><rect class="light" width={WIDE} height={HIGH} /><rect class="sheet" width={WIDE} height={HIGH} mask="url(#{id})" /></svg>{:else}<span class="cover"><Shade /></span><span class="sign"><Text role="hero" long>{name}</Text></span>{/if}</span></Look>
+      <Look shape="wide" near={near && !shut} {held} {aside}><span class="wall" data-corner><canvas bind:this={canvas} {@attach drawn}></canvas><span class="name" data-lg-ignore {@attach fade(() => !near, 'refocus')}><svg viewBox="0 0 {WIDE} {HIGH}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><mask {id}><rect width={WIDE} height={HIGH} fill="white" /><g transform="translate({WIDE / 2} {HIGH / 2}) scale({much})"><text fill="black" {@attach measure}>{name}</text></g></mask><rect class="light" width={WIDE} height={HIGH} /><rect class="sheet" width={WIDE} height={HIGH} mask="url(#{id})" /></svg></span></span></Look>
     {/if}
     <button class="hit" class:circle={as === 'orbit'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
-  <div class="words">{#if as !== 'wall'}<Text lines={1}>{name}</Text>{/if}{#if line}<Text role={as === 'wall' ? 'body' : 'small'} quiet={as !== 'wall'} lines={1}>{line}</Text>{/if}</div>
+  <div class="words"><Text lines={1}>{name}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>
 </div>
 
 <style>
-  .world { --near: 0; --open: 0; --aside: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
+  .world { --near: 0; --aside: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
   .body { position: relative; height: var(--tall); width: max-content; }
   .hit { --corner: var(--radius); --side: var(--tall); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   .hit.circle { border-radius: var(--radius-round); }
   .words { width: 0; min-width: 100%; text-align: center; }
-  [data-as='wall'] > .words, [data-as='through'] > .words { text-align: start; }
+  [data-as='wall'] > .words { text-align: start; }
   img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .round { position: relative; display: block; width: 100%; height: 100%; border-radius: var(--radius-round); overflow: hidden; }
   i { position: absolute; inset: 0; background: color-mix(in srgb, var(--canvas) calc(var(--aside) * 0.6 * 100%), transparent); } /* by hand: steps back as far as a card */
@@ -88,18 +115,12 @@
   .lens > .over { position: absolute; left: var(--off); width: var(--tall); height: var(--tall); }
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
-  /* A wall of posters, leaning. A `Look` stands round it and has a `--near` of its own, so this goes by `--open`. Pointed at, the columns slide past each other. by hand: how far it leans, and how large it is to fill the corners */
+  /* A wall of posters, leaning. It is there behind the name, a little lighter in the letters so that dark posters still make them. */
   .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; }
-  .leans { position: absolute; inset: calc(-0.3 * var(--tall)) calc(-0.1 * var(--tall)); display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-nest); transform: rotate(0.03turn); } /* by hand: as said above */
-  .column { display: grid; align-content: start; gap: var(--space-nest); transform: translateY(calc(-0.2 * var(--tall) - var(--open) * 0.14 * var(--tall))); } /* by hand: as said above */
-  .column[data-odd] { transform: translateY(calc(-0.42 * var(--tall) + var(--open) * 0.14 * var(--tall))); } /* by hand: as said above */
-  .poster { --corner: calc(var(--radius) / 2); --side: calc(var(--tall) / 2); position: relative; display: block; aspect-ratio: var(--shape-poster); overflow: hidden; }
-  .cover { position: absolute; inset: 0; }
-
-  /* The wall is all there behind the name, a little lighter so that dark posters still make letters. Nearer and nearer, until one is through the letter in the middle. */
-  svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .sheet { fill: var(--canvas); fill-opacity: 0.82; transform-origin: center; transform: scale(calc(1 + var(--open) * var(--open) * 40)); } /* by hand: dark enough to read the name, and until no letter is left in sight */
-  .light { fill: var(--ink); fill-opacity: calc(0.3 * (1 - var(--open))); } /* by hand: as in Cutout */
+  canvas { display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
+  .name { position: absolute; inset: 0; }
+  svg { display: block; width: 100%; height: 100%; }
+  .sheet { fill: var(--canvas); fill-opacity: 0.82; } /* by hand: dark enough for the name to be read, and the wall still seen */
+  .light { fill: var(--ink); fill-opacity: 0.3; } /* by hand: as in Cutout */
   text { font: var(--text-title); letter-spacing: var(--tracking-tight); text-anchor: middle; dominant-baseline: central; }
-  .sign { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
 </style>
