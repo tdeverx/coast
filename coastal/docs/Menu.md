@@ -33,7 +33,8 @@ Nobody places this one. `Button`, `Cell`, `Picker` and `Options` open it with th
 ```
 
 - Its lines stand `tight` from the glass and from each other, at every level. What is chosen has a tick and no tint.
-- It stands under what opened it, or over it when there is more room, and always on the screen.
+- It stands under what opened it, or over it when there is more room, and always on the screen. It shows everything in it for as long as the screen is high enough: where neither side is, it moves over what opened it. Only one higher than the screen scrolls.
+- One on top that is higher than there is room for glides to where it fits, and back when it goes.
 - A cell with a `menu` of its own opens that on top: its own glass, as wide as the one it came from, with a line back at the top. The one it came from goes under it whole, one `nest` back, a little smaller with everything in it, and as quiet as what cannot be used. A press on what still shows of it goes back to it.
 - A line with only things to press in it, like stars, reactions or what to keep, is a `Cell` with `only`.
 - What is pressed closes it. A cell with `keeps`, a button with `pressed` and one that stops its press (`event.preventDefault()`), like a step up or down, leave it open.
