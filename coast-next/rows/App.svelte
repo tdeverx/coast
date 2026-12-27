@@ -1,7 +1,7 @@
 <!-- For You with every idea for a row on it, among the rows it has today, as if all of them were in. Each has its number after its title, and the button at the foot of the left side goes to any of them. -->
 <script lang="ts">
   import { onDestroy, onMount, type ComponentProps, type Snippet } from 'svelte';
-  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Heads, Media, Pad, Rank, Rating, Section, Segmented, Sign, Slider, Stack, Strip, Swap, Text, Tracker, type CardBadge, type Corners } from '../../coastal';
+  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Heads, Pad, Rank, Rating, Section, Segmented, Sign, Slider, Stack, Strip, Swap, Text, Tracker, type CardBadge, type Corners } from '../../coastal';
   import Titled from '../card/Title.svelte';
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
@@ -12,7 +12,9 @@
   type Extra = ComponentProps<typeof Card>;
   /** The one pointed at, for the titles that go along. Every row lets the rest step back by itself. */
   let over = $state<Made>(), where = $state('');
-  const point = (row: string, one: Made) => (is: boolean) => { if (is) { over = one; where = row; } else if (over === one && where === row) over = undefined; };
+  const point = (row: string, one: Made) => (is: boolean) => { if (is) { over = one; where = row; if (row === 'seed') reason = one; } else if (over === one && where === row) over = undefined; };
+  /** Stays after the pointer has left the card, so it can get to the name in the title and press that. */
+  let reason = $state<Made>();
   const at = (row: string) => (where === row ? over : undefined);
   const none = () => {};
   const go = (number: number) => document.getElementById(rowOf(number))?.scrollIntoView();
@@ -44,7 +46,7 @@
   // What they share.
   const shared = ['At sea', 'Slow', 'One night', 'Lonely places'];
   let trait = $state('At sea');
-  const like = $derived(at('seed') ? chart[(at('seed')!.place * 2) % 3]! : chart[0]!);
+  const like = $derived(reason ? chart[(reason.place * 2) % 3]! : chart[0]!);
   const match = $derived(at('match')?.match ?? 92);
   const ferry = chart[0]!, sun = chart[5]!;
 
@@ -86,7 +88,6 @@
 {#snippet panel()}<Dock at="left"><Button bare icon="layers" label="Every idea" menu={jump} /></Dock>{/snippet}
 
 {#snippet words(text: string)}<Text role="title">{text}</Text>{/snippet}
-{#snippet cover(one: Made)}<Media name={one.name} art={one.tall} size="control" />{/snippet}
 
 {#snippet rows(does: Does, across: Snippet)}
   <!-- The same card as everywhere, with its badges, its menu and what a press does. A row only says what it changes. -->
@@ -99,7 +100,9 @@
 
   <Section title="Top 10 this week" mark={markOf(1)} steps>{#each chart as one (one.id)}<Rank place={one.place} art={one.wide}>{@render card(one.title)}</Rank>{/each}</Section>
 
-  {#snippet likeSays()}{@render words('More like')}{@render cover(ferry)}{@render words(ferry.name)}{/snippet}
+  <!-- A title named in the title of a row is cut out of its own artwork, and opens it. -->
+  {#snippet named(one: { id: string; name: string; wide?: string | null })}<Cutout text={one.name} art={one.wide ?? undefined} onclick={() => does.open(one.id)} />{/snippet}
+  {#snippet likeSays()}{@render words('More like')}{@render named(ferry)}{/snippet}
   <Section title="More like Night Ferry" mark={markOf(17)} says={likeSays} steps>{@render posters(chart.slice(1))}</Section>
 
   <Section title="Quiet and strange" mark={markOf(7)} steps>{#each chart as one (one.id)}<Strip name={one.name} line={lasts(one.minutes)} art={one.wide!} open={slice === one.id}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: slice === one.id ? {} : bare, onpoint: (is) => { if (is) slice = one.id; }, onclick: () => { if (slice === one.id) does.open(one.id); else slice = one.id; } })}{/snippet}</Strip>{/each}</Section>
@@ -130,7 +133,8 @@
   {#snippet play()}<Button bare icon="play" label="Play on" onclick={() => does.play('saltglass')} />{/snippet}
   {#snippet line()}<Tracker label="Saltglass" at={next} look={seen} length={episodes.length} chapters={parts} what={episode} onlook={(to) => { if (to !== undefined) show(to); }} onback={seen > 0 ? () => show(seen - 1) : undefined} onnext={seen < episodes.length - 1 ? () => show(seen + 1) : undefined} start={play} />{/snippet}
   <Stack>
-    <Section title="Saltglass" mark={markOf(29)} at={next} steps bind:seen bind:this={shelf}>{#each episodes as one, i (one.id)}<Titled guide kind="episode" caption owner={does.owner} title={{ id: one.id, name: one.name, wide: one.art, tall: '', line: one.line, facts: i < next ? { watched: true } : i === next ? { left: 24 } : {} }} onopen={() => does.open('saltglass')} onplay={(start) => does.play('saltglass', start)} />{/each}</Section>
+    {#snippet showSays()}{@render named(titleOf('saltglass'))}{/snippet}
+    <Section title="Saltglass" says={showSays} mark={markOf(29)} at={next} steps bind:seen bind:this={shelf}>{#each episodes as one, i (one.id)}<Titled guide kind="episode" caption owner={does.owner} title={{ id: one.id, name: one.name, wide: one.art, tall: '', line: one.line, facts: i < next ? { watched: true } : i === next ? { left: 24 } : {} }} onopen={() => does.open('saltglass')} onplay={(start) => does.play('saltglass', start)} />{/each}</Section>
     <Section title="All of Saltglass" list="whole" alone end={nothing}>{@render line()}</Section>
   </Stack>
 
@@ -151,21 +155,21 @@
 
   <Section title="Don’t miss" mark={markOf(27)} size="large" steps>{#each movies as one (one.id)}{@render card(one.title)}{/each}</Section>
 
-  {#snippet artSays()}<Swap id={(at('art') ?? chart[2]!).id} what={at('art') ?? chart[2]!} fit>{#snippet children(one)}<Cutout text="Pink skies" art={one.wide} />{/snippet}</Swap>{/snippet}
+  {#snippet artSays()}<Swap id={(at('art') ?? chart[2]!).id} what={at('art') ?? chart[2]!} fit>{#snippet children(one)}<Cutout text="Pink skies" art={one.wide} href="#22" />{/snippet}</Swap>{/snippet}
   <Section title="Pink skies" mark={markOf(22)} says={artSays} steps>{@render posters(chart, 'art')}</Section>
 
   <Section title="Coming up" mark={markOf(13)} steps>{#each days as one (one.id)}<Rank place={one.day} label={one.when} art={one.art}>{@render card(one.title, { corners: { 'top-left': [], 'bottom-left': [] } })}</Rank>{/each}</Section>
 
   <Section title="People you keep watching" mark={markOf(37)} foot steps>{#each cast as one (one.name)}<Deck as="person" {...one} onclick={none} />{/each}</Section>
 
-  {#snippet seedSays()}{@render words('Because you liked')}<Swap id={like.id} what={like} fit>{#snippet children(one)}<Stack across gap="nest">{@render cover(one)}{@render words(one.name)}</Stack>{/snippet}</Swap>{/snippet}
+  {#snippet seedSays()}{@render words('Because you liked')}<Swap id={like.id} what={like} fit>{#snippet children(one)}{@render named(one)}{/snippet}</Swap>{/snippet}
   <Section title="Because of what you liked" mark={markOf(18)} says={seedSays} steps>{@render posters(chart.slice(3), 'seed')}</Section>
 
   <Section title="Top 10 shows" mark={markOf(5)} foot size="large" steps>{#each shows as one (one.id)}<Rank as="step" size={1 - 0.055 * (one.place - 1)}>{@render card(one.title, numbered(one))}</Rank>{/each}</Section>
 
   <Section title="Nearly there" mark={markOf(35)} foot steps>{#each lefts as one (one.name)}<Deck as="stack" {...one} onclick={none} />{/each}</Section>
 
-  {#snippet meetSays()}{@render cover(ferry)}{@render words(ferry.name)}<Text role="title" quiet>meets</Text>{@render cover(sun)}{@render words(sun.name)}{/snippet}
+  {#snippet meetSays()}{@render named(ferry)}<Text role="title" quiet>meets</Text>{@render named(sun)}{/snippet}
   <Section title="Night Ferry meets Low Sun" mark={markOf(19)} says={meetSays} steps>{@render posters(chart.filter((one) => one !== ferry && one !== sun).toReversed())}</Section>
 
   {#snippet eveningEnd()}<Stack across gap="nest"><Sign as="clock" value={ends / 60} /><Text counts>Until {clock(ends)}</Text><Slider label="When the evening ends" min={from + 120} max={from + 300} step={10} says={clock} bind:value={ends} /><Button bare icon="shuffle" label="Another evening" onclick={() => (way += 1)} /></Stack>{/snippet}
