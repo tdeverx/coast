@@ -14,16 +14,20 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { useWhole } from '../materials/whole.svelte';
+  import { moves, waits } from '../tokens/hands';
   import Button from './Button.svelte';
   import { corners as all, placed, raised, type CardBadge, type Corner, type Corners } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
+  import Plane from '../materials/Plane.svelte';
   import Look from './Look.svelte';
   import Media from './Media.svelte';
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
+  import Trailer from './Trailer.svelte';
+  import type { Part } from './crop';
+  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint, onrest, rests = waits.settles, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -42,6 +46,14 @@
     line?: string;
     /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
     leads?: { icon: IconName; label: string };
+    /** `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. */
+    does?: Snippet;
+    /** A `Button` at the other end of that line, like the sound of its trailer. */
+    aloud?: Snippet;
+    /** Plays over its picture while `play` is on, on a `large` one. See `Trailer`. */
+    trailer?: { src: string; part?: Part; play: boolean; sound?: boolean; onplay?: () => void; onend?: () => void; onfail?: () => void };
+    /** Everything on the picture steps aside, so there is only the picture or its trailer. Taken away again, it comes back into focus. Leave it out for one that never does. */
+    hushed?: boolean;
     /** Everything there is to say about it now. See `elements/card.ts`. */
     badges?: CardBadge[];
     /** Which of those stand where. This is what a person sets, once for all cards of a kind. */
@@ -64,6 +76,12 @@
     onclick?: (event: MouseEvent) => void;
     /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
     onpoint?: (is: boolean) => void;
+    /** Someone stays on it: a pointer that lies still, or the keyboard. Hears its picture, and what was under the pointer if that does something itself. */
+    onrest?: (picture: HTMLElement, on?: HTMLElement) => void;
+    /** How long that takes, in ms. */
+    rests?: number;
+    /** It is out of its row, larger, see `Grows`. Its place stays as it was, and there is nothing of it to see there. */
+    out?: boolean;
   } = $props();
   const { focus, share } = useMotion();
   const large = $derived(size === 'large' && place === 'page'), caption = $derived(large ? 'inside' : named);
@@ -83,10 +101,10 @@
   const ask = (is: boolean) => { if (is) held = over || at; asked = is; };
   /** A menu of it is open. That has the pointer now, and the card stays as it was until it is gone. */
   const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
-  const used = $derived(as !== undefined || live && (over || at || kept));
+  const used = $derived(as !== undefined || live && (over || at || kept || out));
   const down = $derived(as === 'held' || answer.steps > 2);
   const id = $props.id(), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
-  $effect(() => { const is = over || at || kept; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
+  $effect(() => { const is = over || at || kept || out; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
   $effect(() => () => row?.point(id, false));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
@@ -107,6 +125,26 @@
   /** What is free above the name of a large one. What to do with it stands in the middle of that, never on the name. */
   let room = $state<number>();
   let near = $state(false);
+  /** A hand that trembles still rests. One that goes on starts over, and one that presses or has a menu open wants something else. */
+  const waitsFor: Attachment<HTMLElement> = (node) => {
+    const stop = new AbortController(), { signal } = stop;
+    let timer = 0, spot = { x: 0, y: 0 }, on: HTMLElement | undefined, busy = false;
+    const begin = () => { clearTimeout(timer); if (!busy) timer = window.setTimeout(() => untrack(() => { if (!kept && !out) onrest?.(node, on); }), rests); };
+    const under = (event: Event) => { const found = (event.target as Element).closest<HTMLElement>('button, a'); on = found?.classList.contains('open') ? undefined : found ?? undefined; };
+    node.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
+      under(event);
+      if (Math.hypot(event.clientX - spot.x, event.clientY - spot.y) < moves.drags) return;
+      spot = { x: event.clientX, y: event.clientY };
+      if (over) begin();
+    }, { signal });
+    node.addEventListener('pointerdown', () => { busy = true; clearTimeout(timer); }, { signal });
+    $effect(() => { if (over || at) untrack(begin); else { busy = false; on = undefined; clearTimeout(timer); } });
+    return () => { stop.abort(); clearTimeout(timer); };
+  };
+  // Only what is new counts, or the film would start over with every change.
+  const src = $derived(large ? trailer?.src : undefined), part = $derived(trailer?.part), quiets = $derived(hushed !== undefined);
+  const quietly = $derived(quiets ? focus(() => !hushed) : undefined);
   const watch: Attachment<HTMLElement> = (node) => nearScreen(node, (is) => { near = is; });
   const shown = $derived(placed(badges, caption === 'inside' ? raised(corners) : corners));
   const says = $derived([name, picked && 'Selected', caption && line, ...Object.values(shown).map(({ label }) => label)].filter(Boolean).join(', '));
@@ -144,24 +182,24 @@
 {#snippet corner(where: Corner, close: boolean)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, close, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
-  <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
-    <Look {shape} {large} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
+  <div class="picture" class:out data-shape={shape} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
+    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
-      <div class="top" {@attach fits('top', [shown['top-left'], shown['top-right']])}>
+      <div class="top" class:quiets {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" bind:this={spots['top-left']}>{@render corner('top-left', tight.top)}</div>
         <div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right', tight.top)}</div>
       </div>
-      <div class="bottom" {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
+      <div class="bottom" class:quiets {@attach quietly} {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
         <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left', tight.bottom)}</div>
         <div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right', tight.bottom)}</div>
       </div>
     {/if}
-    {#if large && leads && picked === undefined && (near || at)}<div class="leads"><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} /></div>{/if}
+    {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}
-      <div class="controls" inert={!here} {@attach focus(() => here, 'carry', { gone })} {@attach still}>
-        {#if action}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
+      <div class="controls" inert={!here || hushed} {@attach focus(() => here && !hushed, 'carry', { gone })} {@attach still}>
+        {#if action && !does}<div class="middle" {@attach (node) => { node.style.setProperty('--room', large && room !== undefined ? `${room}px` : '100%'); }}><Button bare size="large" material="clear" icon={action.icon} label={action.label} onclick={action.onclick} /></div>{/if}
         {#if menu}<div class="more" bind:this={more}><Button bare size="small" material="clear" icon="more" label={`More for ${name}`} opens="menu" open={opener.open} onclick={() => opener.toggle()} /></div>{/if}
       </div>
     {/if}
@@ -190,7 +228,7 @@
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
-  .large { --outer-card: var(--size-panel); }
+  .large { --outer-card: var(--outer-large, var(--size-panel)); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }
@@ -211,7 +249,14 @@
   /* Makes room for the button that comes up beside it. */
   .aside { --aside: 0; translate: calc(var(--aside) * -1 * (var(--size-control) - var(--space-nest))); }
   .controls { inset: 0; opacity: 0; visibility: hidden; }
-  .leads { position: absolute; bottom: var(--space-gap); left: var(--space-gap); }
+  .leads { position: absolute; inset: auto var(--space-gap) var(--space-gap); display: flex; align-items: center; gap: var(--space-tight); pointer-events: none; }
+  .leads > :global(*) { pointer-events: auto; }
+  .aloud { margin-inline-start: auto; }
+  .quiets { opacity: 0; visibility: hidden; }
+  .film { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+  .out { visibility: hidden; }
+  /* The keyboard stays on it, or it would hear that someone went on. */
+  .out .open { visibility: visible; opacity: 0; }
   .middle { --room: 100%; position: absolute; inset: 0; height: var(--room); display: grid; place-content: center; }
   .more { position: absolute; top: var(--in); right: var(--in); }
   .count { margin-inline-end: var(--space-tight); }
