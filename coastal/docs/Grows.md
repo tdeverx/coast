@@ -34,5 +34,7 @@ A card someone stays on, that has something to show which needs more room than i
 - It goes in the content of the page, after the rows, so it scrolls along and lies under everything that lies over the page.
 - `hushed` and `play` wait for `there`: words and buttons come once there is room for them, and a trailer never starts in a card that is still growing.
 - Close it when the pointer has been off it for `waits.pauses`, and at Escape. `element` is there to know that by.
+- Sent back with Escape, it stays there until the pointer has left the card, or it would come right out again.
+- Only the cards on its own line make way. They are the children of the nearest `role="group"`, or of what has `data-cards`, as every `Section` has.
 - Keep the card in the row, with `out` on it, or the row closes up.
 - A finger never rests on a card. It has the menu with a long press.
