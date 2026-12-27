@@ -114,7 +114,6 @@ export async function saveMailSettings(actor: SessionUser | null, raw: unknown) 
   try { await post(next, { to, subject: 'Coast can send email', lines: ['This is the test letter from your Coast server. Nothing else to do.'] }); }
   catch (cause) {
     noted('warn', cause);
-    // Not a 502: a proxy in front of Coast puts its own page in the place of one, and the reason is lost.
     throw new AppError(422, refusal(cause, next.port), 'mail_failed');
   }
   await getSql()`insert into system_settings(key, value) values('mail', ${next}::jsonb) on conflict(key) do update set value = excluded.value, updated_at = now()`;

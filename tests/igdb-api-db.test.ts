@@ -101,7 +101,7 @@ suite('IGDB authenticated API and provider persistence', () => {
     expect((await request('providers', member, input)).status).toBe(403);
     expect((await request('providers', admin, { provider: 'igdb', name: 'Missing secret', clientId })).status).toBe(400);
     tokenDenied = true;
-    expect((await request('providers', admin, input)).status).toBe(502);
+    expect((await request('providers', admin, input)).status).toBe(503);
     expect((await getDb().select().from(providerInstances).where(eq(providerInstances.name, input.name))).length).toBe(0);
     tokenDenied = false;
     const response = await request('providers', admin, input);
@@ -154,7 +154,7 @@ suite('IGDB authenticated API and provider persistence', () => {
   });
   test('provider failure leaves catalog untouched and disabled instances cannot use cached tokens', async () => {
     outage = true;
-    expect((await request('games/import', member, { instanceId, externalId })).status).toBe(502);
+    expect((await request('games/import', member, { instanceId, externalId })).status).toBe(503);
     expect((await gameDetails(memberId, gameId)).title).toBe(title);
     outage = false;
     const before = apiCalls;
@@ -170,7 +170,7 @@ suite('IGDB authenticated API and provider persistence', () => {
     for(const status of [401,403]){
       upstreamStatus=status;
       const response=await request('games/igdb/search',member,undefined,query);
-      expect(response.status).toBe(502);expect(await response.text()).not.toContain('fixture-private-provider-error');
+      expect(response.status).toBe(503);expect(await response.text()).not.toContain('fixture-private-provider-error');
     }
     upstreamStatus=429;
     const response=await request('games/igdb/search',member,undefined,query);

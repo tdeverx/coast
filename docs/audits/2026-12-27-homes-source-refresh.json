@@ -1,0 +1,90 @@
+{
+  "epoch": "homes-2026-12-27",
+  "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+  "blanketAcceptance": false,
+  "review": [
+    "A home can be given to someone in it who has an account, and a managed profile that gets an account stays in the home with what it could watch. Migration 0128 adds one column and one partial index, so an older version runs on it. Offering and accepting ask for proof; accepting moves everyone in one transaction behind the lock that home membership already uses, ends what is open on the old owner's account, and keeps admins and people with a second step out of the picker. The link for a new account works once, for a day, is kept as a hash and is only answered on its own page. Asking for access uses the asks that exist already. Everyone gets a picture from Coast's own packs, written once at a start for whoever has none. A mail server that refuses is reported with its own words, to admins only. Coast's API answers 503 where it said 502 or 504, because a proxy in front replaces those with its own page and the reason is lost; what Coast does with the answers of others is as before. The rows, gates and sign-in of existing accounts are read as before."
+  ],
+  "files": {
+    "docs/README.md": {
+      "previous": "b41998f3f80f087b95c530ca94b48ad12ad2967620772ef038ec21c6b4f1e4d2",
+      "current": "0d27ad765cb3ef66bdfab94510382103202ef2ed015090db9fd017b34cda3bd9"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "164f2c6595a7d2afd203b4560d8ccd92d783ddc7975134399b0da7db93b3c249",
+      "current": "d92f857e8d3a1dbc14bb1ac088350418e204230f0fe2af85232465ee92774971"
+    },
+    "src/hooks.server.ts": {
+      "previous": "77243178a6aab8a0396cf5a1a1a1a23ca9467f3340ce0aedbc3eed2cc1a539e5",
+      "current": "e88cb27c63aabba8737d0ee5e6644f2e4df2db3a387b9b35b6a6a27eb4f9dc7b"
+    },
+    "src/lib/auth/home-profile.ts": {
+      "previous": "4d0e3825d810c0e8583b3a549382ffa4121b36413a33ad4f8748165e50953820",
+      "current": "6d95f50c39ef7214c2081b40d17ff1e3548a08e09cbeef9cb41c0008cd338d0b"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "b7119db1f6cc7f264f595257f25f57948f3f8b28ca6ffd52db5a3198d1e37a7b",
+      "current": "b8c25d8353b4434a5bc6803bfee190f0a699f7d16f564972840354fe3238de71"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "b970d5c376140ae989c6a086fab1d96260d8998327677945bed830f36ccbe960",
+      "current": "4fe2caad2ea7f124652aaaa5dfe6b321d69d725c6f69f44aa7e2c63f24f9d493"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "b7158a352c1d13b87fcf56f9619b8fa1a122437caa7da4e2ba0d2274b5ffdc15",
+      "current": "31f666ef9977f4821d45729ef1cba6299d1920416fa638a283e25738fa6fd309"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811",
+      "current": "2b1ea1619d2a2cff4df9a79f9bcd872e040f874b0ac4a0149dfae00fc1ac00d5"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181",
+      "current": "35c1e33b4810a562aac27babc9b596ed832c40a154dc4517ba687e99ff9be8ff"
+    },
+    "src/lib/server/auth/home-profiles.server.ts": {
+      "previous": "66cee2903c17837d156f0df0e4b31454501c2e266facfb56900d468bd19c1baf",
+      "current": "f96dbb1b339648d1f5431076105a37c1e6912512a524212ff8fb627b8a595e75"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "374a9237423fdd0e6c53461eb15d63ecda8278ccd0bed81629ad57c8e2290ab9",
+      "current": "561aacf3fa850e10b69634f1df21bc5ea6255c8d3e9b74b5ee19dacc76fb3465"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "65aef33db9694722bb5ec29ec0134861bf8fdeaccb4b3a2c4ab9e6a421465258",
+      "current": "3656cb254571e9cfeaad75147fa1386fb3adbc13535923dd50a51550452f31fc"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
+      "current": "8ab236015b2b921543342af989d6c2813d18036ce90e817d2bc16f21457b468c"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "9f8397a685067d0fb9958483cc3a2f1f5771969fbd1596103a8ce3a64cb6028e",
+      "current": "7e769911fffac5f768baac15fb9de6a476c99cded995af10ccf54ec6cd703588"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "b84cf7127bfa346d36ee29737d454ffcf9e0e1cd04f03da6faa136a0c09b87a0",
+      "current": "08e8a010ba5b6e571a0a398c36be71383a163a9b655df1562cf1162dcb0fe4c5"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+      "current": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f"
+    },
+    "src/lib/server/security/provider-api-error.ts": {
+      "previous": "75d1f1852ed02b22ab44875d22f5434535b14a05afc0add6db36dbb3da8cf354",
+      "current": "4a1e402e19ed34dc35c27ec2de95f69f8f39d43ce9ae06488aafbf4b6a00348c"
+    },
+    "tests/api-http-errors.test.ts": {
+      "previous": "8e467f40bc3c01b1a98b31ea4ce66ad181cc7ea791800c851348cac286100524",
+      "current": "7b305d5994328ab4e8dfac5f03422f9e1d4a4e07435da3aad1d6663d2df81597"
+    },
+    "tests/igdb-api-db.test.ts": {
+      "previous": "559381ae24346604c94d9e70e3e0a20b3d74c08c5e82849deab919afb4753d51",
+      "current": "6787839d639a493c8a4901433197116de214b68df0ea68759c972e33cfb27596"
+    }
+  }
+}

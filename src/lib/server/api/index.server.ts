@@ -8,7 +8,7 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { readJsonBody as readBody } from '#lib/server/security/request-body.js';
 import {databaseReady} from '#lib/server/readiness.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
-import { providerApiError } from '#lib/server/security/provider-api-error.js';
+import { plainly, providerApiError } from '#lib/server/security/provider-api-error.js';
 import { createShare,listShares,revokeShare } from '#lib/sharing/service.server.js';
 import { activeShareExpiry, copySharePath, listActiveShares } from '#lib/sharing/links.server.js';
 import { stopSharedLinkPlayback } from '#lib/sharing/leases.server.js';
@@ -375,7 +375,7 @@ export const handler: RequestHandler = async (event) => {
         { status: 400 }
       );
     if (error instanceof AppError || error instanceof DomainError)
-      return Response.json({ error: error.message, code: error.code }, { status: error.status });
+      return Response.json({ error: error.message, code: error.code }, { status: plainly(error.status) });
     if (isHttpError(error))
       return Response.json({ error: error.body.message, code: 'request_failed' }, { status: error.status });
     if (error instanceof ProviderActionError)
@@ -385,7 +385,7 @@ export const handler: RequestHandler = async (event) => {
       );
     if(error instanceof ProviderHttpError){
       const failure=providerApiError(error);
-      return Response.json(failure.body,{status:failure.status,headers:failure.headers});
+      return Response.json(failure.body,{status:plainly(failure.status),headers:failure.headers});
     }
     void logDiagnostic('error', path[0] === 'playback' ? 'playback.failed' : 'application.failed', {
       ...requestDiagnostics(url), method, failure: classifyFailure(error), errorCode: diagnosticErrorCode(error),

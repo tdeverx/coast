@@ -159,7 +159,7 @@ test.skipIf(!enabled)('libraries follow the new owner’s own access, and a prof
   const code = await offerHomePromotion(theo, kid.id);
   expect(await lookAtClaim(code)).toMatchObject({ name: 'Kid', home: 'theo-four' });
   down = true;
-  await expect(claimHomeProfile({ code, username: 'grown-kid', password })).rejects.toMatchObject({ status: 502 });
+  await expect(claimHomeProfile({ code, username: 'grown-kid', password })).rejects.toMatchObject({ status: 503 });
   down = false;
   await expect(claimHomeProfile({ code, username: 'theo-four', password })).rejects.toMatchObject({ code: 'username_taken' });
   const claimed = await claimHomeProfile({ code, username: 'grown-kid', password, pin: '2468' });

@@ -683,7 +683,7 @@ async function carryAccess(profile:Claimed):Promise<InviteDefaults|null> {
   } catch (cause) {
     if (cause instanceof AppError && cause.status<500 || cause instanceof ProviderActionError) return null;
     void logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)});
-    throw new AppError(502,'Jellyfin didn’t answer, so your libraries can’t come along yet. Try again in a moment.');
+    throw new AppError(503,'Jellyfin didn’t answer, so your libraries can’t come along yet. Try again in a moment.');
   }
 }
 
@@ -717,8 +717,10 @@ export async function claimHomeProfile(input: unknown, visitor?: Visitor) {
       if (!now) throw claimGone();
       if (now.owner_id!==profile.owner_id || now.revision!==profile.revision || now.maximum_rating!==profile.maximum_rating)
         throw new AppError(409,'Something about this profile just changed. Try again.');
+      // What a home gave or took away ends here, but whoever had the new interface keeps it.
       const [member] = await tx`UPDATE users SET username=${data.username},password_hash=${passwordHash},email=${data.email || null},
-        settings=(settings-'featurePermissions') || jsonb_build_object('profile',
+        settings=(settings-'featurePermissions') || CASE WHEN settings#>'{featurePermissions,newInterface}'='true'::jsonb
+            THEN '{"featurePermissions":{"newInterface":true}}'::jsonb ELSE '{}'::jsonb END || jsonb_build_object('profile',
           coalesce(settings->'profile','{}'::jsonb) || ${data.displayName ? {displayName:data.displayName} : {}}::jsonb),
         access_defaults='{}'::jsonb WHERE id=${profile.member_id} RETURNING *`;
       await notePassword(tx,profile.member_id);

@@ -87,7 +87,9 @@ run('a new account wears a picture, starts with the new interface once it may, a
 });
 
 run('a profile gets an account through its link, is in at once, and stays in the home', async () => {
-  const kid = await saveHomeProfile(owner, { name: 'Juno' }), code = await offerHomePromotion(owner, kid.id), at = new Browser();
+  const kid = await saveHomeProfile(owner, { name: 'Juno' });
+  await getSql()`update users set settings = jsonb_set(settings, '{featurePermissions,newInterface}', 'true') where id = (select member_id from home_profiles where id = ${kid.id})`;
+  const code = await offerHomePromotion(owner, kid.id), at = new Browser();
   // Also where someone is signed in already, like on a screen everyone uses.
   await at.ask('password', { username: 'arrival-owner', password }); await at.ask('who', { id: primaryProfile });
   expect(await at.page('claim')).toMatchObject({ way: 'claim', me: null });
@@ -95,7 +97,7 @@ run('a profile gets an account through its link, is in at once, and stays in the
   await expect(at.ask('claim/look', { code: 'x'.repeat(43) })).rejects.toMatchObject({ status: 404 });
   await expect(at.ask('claim', { code, username: 'arrival-owner', password })).rejects.toMatchObject({ code: 'username_taken' });
   // Nothing was there to come along, so they can ask.
-  expect(await at.ask('claim', { code, username: 'juno', password, passwordConfirmation: password, pin: '' })).toMatchObject({ went: { to: '/for-you', choosing: false }, kept: false, more: { asked: false } });
+  expect(await at.ask('claim', { code, username: 'juno', password, passwordConfirmation: password, pin: '' })).toMatchObject({ went: { to: '/for-you', choosing: false, fresh: true }, kept: false, more: { asked: false } });
   expect((await authenticateSession(at.jar.get('coast_session')))?.user.username).toBe('juno');
   await expect(at.ask('claim/look', { code })).rejects.toMatchObject({ status: 404 });
   expect((await homeProfilePicker(owner.id, true)).find(({ id }) => id === kid.id)).toMatchObject({ name: 'Juno', linkedAccount: { username: 'juno' }, locked: false });
