@@ -160,8 +160,8 @@
       "current": "68b7b4e33a21fb73c6fc50621dd54ecb19e767935c4d1bd814c4a6da375a72ef"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",
-      "current": "26d5fa7577db463c6d86d4a81aabb9fd488b2302e52d3a7ae0300ccb0c8c986b"
+      "previous": "fde5afae1fb3fc4b2b91b68a224b0892ca0848b3c5dfed9c55c943badc93ccc2",
+      "current": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b"
     },
     "tests/setup-action.test.ts": {
       "previous": "bcdaf88bc802b6b260c27684eaff500757e80ba5655eaedb4c07124a302b06fc",
