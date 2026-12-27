@@ -6,7 +6,7 @@ import { about, arrange, linesOf, lookOf, matches, noteOf, personOf, titleOf, tr
 const film = (id: string, title: string, more: Partial<MediaView> = {}): MediaView => ({
   id, kind: 'movie', title, year: 2020, available: true, progress: 0, duration: 6000, watched: false, playCount: 0, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, poster: `/${id}.jpg`, backdrop: `/${id}-wide.jpg`, tmdbId: '7', ...more,
 });
-const row = (view: MediaView): Item => { const title = titleOf(view); return { id: title.id, name: title.name, icon: 'film', kind: view.kind === 'collection' ? 'universe' : title.here ? 'title' : 'outside', fit: 'row', title }; };
+const row = (view: MediaView): Item => { const title = titleOf(view); return { id: title.id, name: title.name, icon: 'film', kind: view.kind === 'collection' ? 'collection' : title.here ? 'title' : 'outside', fit: 'row', title }; };
 const page = (name: string): Item => ({ id: `page-${name}`, name, icon: 'home', kind: 'page', fit: 'half', to: `/${name}` });
 const person = (name: string): Item => ({ id: `person-${name}`, name, icon: 'user', kind: 'person', fit: 'row' });
 const onward: Item = { id: 'elsewhere', name: 'Search', icon: 'external', kind: 'outside', fit: 'line' };
@@ -51,15 +51,19 @@ describe('the order', () => {
     const list = arrange('harbour', { known: [page('Library'), person('harbour-master')], here, away, onward });
     expect(ids(list)).toEqual(['best', 'person-harbour-master', 'far', 'out', 'elsewhere']);
     expect(list.map(({ fit }) => fit)).toEqual(['banner', 'row', 'row', 'row', 'line']);
-    expect(list.map(({ above }) => above)).toEqual([undefined, undefined, undefined, 'Not in your library', undefined]);
+    expect(list.map(({ above }) => above)).toEqual([undefined, 'People', 'Films', 'Not in your library', undefined]);
   });
   test('without a wide picture nothing is big', () => {
     expect(arrange('harbour', { known: [], here: [row(film('a', 'Harbour', { poster: '/a.jpg', backdrop: null }))].map((item) => ({ ...item, title: { ...item.title!, wide: '' } })), away: [] })[0]!.fit).toBe('row');
   });
-  test('no more than five titles, four of anything else and three from outside', () => {
+  test('no more than three of a type, four people and three from outside', () => {
     const many = (count: number, more?: Partial<MediaView>) => Array.from({ length: count }, (_, i) => row(film(`${more ? 'x' : 't'}${i}`, `Tide ${i}`, more)));
     const list = arrange('tide', { known: Array.from({ length: 7 }, (_, i) => person(`tide${i}`)), here: many(9), away: many(9, { available: false }), onward });
-    expect(['title', 'person', 'outside'].map((kind) => list.filter((item) => item.kind === kind).length)).toEqual([5, 4, 4]);
+    expect(['title', 'person', 'outside'].map((kind) => list.filter((item) => item.kind === kind).length)).toEqual([4, 4, 4]);
+  });
+  test('every type stands on its own, the one with the best answer first', () => {
+    const list = arrange('tide', { known: [], here: [row(film('film', 'Tide')), row(film('book', 'Tide Books', { kind: 'book' as MediaView['kind'] })), row(film('comic', 'Tide Comics', { kind: 'comic' as MediaView['kind'] })), row(film('more', 'Tide Turns')), row(film('show', 'The Tide', { kind: 'show' }))], away: [] });
+    expect(list.map(({ id, above }) => [id, above])).toEqual([['film', undefined], ['book', 'Books'], ['comic', 'Comics'], ['more', 'Films'], ['show', 'Series']]);
   });
   test('a title the server found by another name stays, until something else is typed', () => {
     const other = [row(film('a', 'Glass Harbour'))];
@@ -100,16 +104,31 @@ describe('where to ask', () => {
 });
 
 describe('the way back', () => {
-  const at = (href: string): Step => ({ href, name: href, top: 0 }), on = (trail: Step[], from: string, to: string) => trailed(trail, at(from), to, '/for-you');
+  const at = (href: string): Step => ({ href, name: href, top: 0 }), on = (trail: Step[], from: string, to: string) => trailed(trail, at(from), to, ['/for-you', '/library', '/discover']);
   test('going on adds a step, and going to where you came from takes it away', () => {
-    const one = on([], '/for-you', '/library');
-    expect(one.map(({ href }) => href)).toEqual(['/for-you']);
-    const two = on(one, '/library?kind=movie', '/media/a');
-    expect(two.map(({ href }) => href)).toEqual(['/for-you', '/library?kind=movie']);
-    expect(on(two, '/media/a', '/library')).toEqual(one);
+    const one = on([], '/library?kind=movie', '/media/a');
+    expect(one.map(({ href }) => href)).toEqual(['/library?kind=movie']);
+    const two = on(one, '/media/a', '/media/b');
+    expect(two.map(({ href }) => href)).toEqual(['/library?kind=movie', '/media/a']);
+    expect(on(two, '/media/b', '/media/a')).toEqual(one);
   });
-  test('the first page is where every way starts, and the same page is no step', () => {
+  test('a page the menu leads to is where every way starts, wherever you came from, and the same page is no step', () => {
     expect(on([at('/library'), at('/discover')], '/media/a', '/for-you')).toEqual([]);
-    expect(on([at('/for-you')], '/library', '/library?page=2').map(({ href }) => href)).toEqual(['/for-you']);
+    expect(on([], '/for-you', '/library')).toEqual([]);
+    expect(on([at('/library')], '/media/a', '/discover')).toEqual([]);
+    expect(on([at('/library')], '/media/a', '/media/a?tab=cast').map(({ href }) => href)).toEqual(['/library']);
+  });
+});
+
+describe('a collection by the name people call it', () => {
+  test('the word that only says what it is goes from the end', async () => {
+    const { nameOf } = await import('../src/next/titles');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry Collection' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry (Collection)' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Night Ferry - Collection' })).toBe('Night Ferry');
+    expect(nameOf({ kind: 'collection', title: 'Collection' })).toBe('Collection');
+    expect(nameOf({ kind: 'collection', title: 'The Collection Agency Saga' })).toBe('The Collection Agency Saga');
+    expect(nameOf({ kind: 'movie', title: 'The Collection' })).toBe('The Collection');
+    expect(nameOf({ kind: 'movie', title: 'Night Ferry Collection' })).toBe('Night Ferry Collection');
   });
 });

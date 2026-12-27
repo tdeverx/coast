@@ -16,7 +16,7 @@
   import Title from '../card/Title.svelte';
   import NotYet from '../NotYet.svelte';
   import { plays } from '../plays.svelte';
-  import { factsOf, heroOf, shownOf } from '../titles';
+  import { factsOf, heroOf, nameOf, shownOf } from '../titles';
   import { day, episodeNote, firstSeason, noteOf, placeOf, screened, seasonName, standsOn, type Detail } from './pages';
   let { id, onname }: { id: string; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const can = $derived(canOf(page.data)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
@@ -40,7 +40,7 @@
       if (at.id !== answer.item.id) answer = await read(at.id, signal);
       if ('reading' in answer) { stage = 'other'; return; }
       detail = answer; stage = 'ready';
-      onname?.(answer.item.title);
+      onname?.(nameOf(answer.item));
       if (!quiet) { season = firstSeason(answer, at.season)?.mediaId ?? ''; chosen = at.episode; }
       else episodes = {};
       if (answer.item.kind === 'season') episodes = { [answer.item.id]: answer.episodes };
@@ -100,7 +100,7 @@
             <Button bare material="none" icon="heart" label="Like" pressed={screenOf.active.favourite} whenOn={{ label: 'Liked' }} disabled={screenOf.working} onclick={() => screenOf.keep('favourite')} />
           {/if}
           {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
-          {#if it.id !== item.id}<Button bare material="none" icon="close" label={`Back to ${item.title}`} onclick={() => (chosen = undefined)} />{/if}
+          {#if it.id !== item.id}<Button bare material="none" icon="close" label={`Back to ${nameOf(item)}`} onclick={() => (chosen = undefined)} />{/if}
         {/snippet}
       </TitleMenu>
     {/key}
@@ -134,7 +134,7 @@
           {/snippet}
         </Section>
       {:else if detail?.members.length}
-        <Section title="In this universe">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
+        <Section title="In this collection">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
       {/if}
       <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
       {#if screen.narrow && lead?.story}<Section title="Story" list><Text as="p" role="read">{lead.story}</Text></Section>{/if}

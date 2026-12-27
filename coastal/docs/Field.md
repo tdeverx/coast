@@ -25,6 +25,7 @@ Something to write in: words, a number, a password, a date, a time, a file. Stan
 | `accept` | `string` |  | Which files, like `image/*`. |
 | `autocomplete` | `FullAutoFill` |  |  |
 | `name` | `string` |  | Sends it along with a form under this name. |
+| `first` | `boolean` | `false` | What this is opened for, so writing starts at once. Not under a finger, where half the screen would go to the keyboard. |
 | `onchange` | `(value: string) => void` |  | With every letter. |
 | `ondone` | `(value: string) => void` |  | Once it is finished. |
 | `onfiles` | `(files: FileList) => void` |  |  |
@@ -48,6 +49,7 @@ A form is a `Cells` with one of these in each line. The label is the cell's, wha
 - **Good or wrong.** `state` puts a sign at the end. Pressing it shows `message` and `rules`. What the browser itself finds wrong shows there too, once someone is finished with the field.
 - **Looking something up.** With `state="busy"` the light passes through the label of its line. Someone can go on writing meanwhile.
 - **Dates.** Typed in words, `24 December 2026`, or as `2026-12-24`. Up and down move the day, month or year the cursor is in. On a touch screen there are two buttons for that. A date is only handed on once it is one.
+- **First.** What is opened to write in, like a search, takes the keyboard at once with `first`. Only one in a page, and not under a finger.
 - **Password** can be shown. **Only to read** can be copied. **File** has a button and shows the names.
 
 A phone zooms in on small letters when someone starts to write. A page on this kit turns that off with `maximum-scale=1` in its viewport, which still lets people zoom in themselves on iOS.

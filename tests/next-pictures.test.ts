@@ -1,0 +1,44 @@
+import { expect, test } from 'bun:test';
+import { iconOf, picturesOf, softerOf } from '../src/next/pictures';
+
+const episode = {
+  poster: '/own/still', backdrop: null, kind: 'episode',
+  artworkSources: { episode: { primary: '/episode/still' }, season: { primary: '/season/poster' }, show: { primary: '/show/poster', backdrop: '/show/backdrop', thumb: '/show/thumb' } },
+} as never;
+
+test('a wide picture is looked for at every level before an upright one stands in', () => {
+  expect(picturesOf(episode, true)).toEqual(['/episode/still', '/show/backdrop', '/show/thumb', '/own/still', '/season/poster', '/show/poster']);
+});
+test('an upright picture goes from the server\'s choice to the season and the series, and a level with nothing is passed over', () => {
+  expect(picturesOf(episode, false)).toEqual(['/own/still', '/season/poster', '/show/poster', '/episode/still', '/show/backdrop', '/show/thumb']);
+});
+test('a title with nothing above it has its own two, and one without any has none', () => {
+  expect(picturesOf({ poster: '/p', backdrop: '/b' }, false)).toEqual(['/p', '/b']);
+  expect(picturesOf({ poster: '/p', backdrop: '/b' }, true)).toEqual(['/b', '/p']);
+  expect(picturesOf({ poster: null, backdrop: null }, true)).toEqual([]);
+});
+test('each kind has a sign for where its picture is missing', () => {
+  expect(iconOf('book')).toBe('book'); expect(iconOf('game')).toBe('gamepad'); expect(iconOf('collection')).toBe('collection'); expect(iconOf('unknown')).toBe('film');
+});
+
+test('a card asks the catalogue for a picture its own size, and only what fills the screen for the largest', () => {
+  const film = { backdrop: 'https://image.tmdb.org/t/p/original/a.jpg', poster: 'https://image.tmdb.org/t/p/w780/p.jpg' };
+  expect(picturesOf(film, true)).toEqual(['https://image.tmdb.org/t/p/w1280/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
+  expect(picturesOf(film, true, 'whole')).toEqual(['https://image.tmdb.org/t/p/original/a.jpg', 'https://image.tmdb.org/t/p/w780/p.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true)).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg?size=card']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, 'large')).toEqual(['/api/v1/artwork/tmdb/w1280/a.jpg']);
+  expect(picturesOf({ backdrop: '/api/v1/artwork/tmdb/original/a.jpg' }, true, 'whole')).toEqual(['/api/v1/artwork/tmdb/original/a.jpg']);
+});
+
+test('every picture Coast keeps copies of has smaller ones under one address, and nothing else has', () => {
+  const card = '/api/v1/artwork/tmdb/w1280/a.jpg?size=card', tiny = '/api/v1/artwork/tmdb/w1280/a.jpg?size=tiny';
+  // The large one, the whole one and the card share what is there while they load.
+  expect(softerOf('/api/v1/artwork/tmdb/original/a.jpg')).toEqual([card, tiny]);
+  expect(softerOf('/api/v1/artwork/tmdb/w1280/a.jpg')).toEqual([card, tiny]);
+  expect(softerOf(card)).toEqual([tiny]);
+  expect(softerOf(tiny)).toEqual([]);
+  const own = '/api/v1/artwork/05ef39fa-13b9-4c07-a1a6-fd355f852d46/item/backdrop?tag=abc&index=0';
+  expect(softerOf(own)).toEqual([`${own}&size=card`, `${own}&size=tiny`]);
+  for (const other of ['https://image.tmdb.org/t/p/original/a.jpg', '/api/v1/artwork/tmdb/w780/a.png?variant=logo-crop-v1', '/api/v1/profile/avatar/a', '/api/v1/artwork/05ef39fa-13b9-4c07-a1a6-fd355f852d46/item/logo?tag=a', '/drawn.webp'])
+    expect(softerOf(other)).toEqual([]);
+});

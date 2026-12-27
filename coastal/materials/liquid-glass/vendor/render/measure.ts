@@ -82,6 +82,8 @@ export class BackdropMeter {
   private readonly bytes = new Uint8Array(WIDTH * 4);
   /** Measurements asked for too soon after the last readback, by surface. */
   private readonly waiting = new Map<number, Waiting>();
+  /** Coast: of those, whose backdrop was painted over before it was their turn. A frame paints it again (see `ready`). */
+  private readonly lost = new Set<number>();
   /** Whether this frame's measurements are being gathered for a readback. */
   private gathering = false;
   private readAt = -Infinity;
@@ -142,11 +144,29 @@ export class BackdropMeter {
   nextPollMs(pollMs: number): number {
     if (this.pending.length > 0) return pollMs;
     if (this.waiting.size > 0 && !this.program) return pollMs;
-    if (this.waiting.size > 0 && this.idle.length > 0) {
+    if (this.waiting.size > this.lost.size && this.idle.length > 0) {
       const remaining = READBACK_GAP_MS - (performance.now() - this.readAt);
       return Math.max(pollMs, Math.ceil(remaining));
     }
     return -1;
+  }
+
+  /**
+   * Coast: whether what waits would be measured now. Until then a backdrop that is painted over need not be painted for
+   * it: upstream did that with every frame, and so painted most of the page anew while badges came into sight.
+   */
+  ready(): boolean {
+    return performance.now() - this.readAt >= READBACK_GAP_MS && this.idle.length > 0 && this.linked();
+  }
+
+  /** Coast: the backdrop surface `id` waits to be measured on is painted over. */
+  lose(id: number): void {
+    this.lost.add(id);
+  }
+
+  /** Coast: whether there is one that only a frame can bring its backdrop back for, and in how many ms that is worth it. */
+  lostFor(): number {
+    return this.lost.size ? Math.max(8, READBACK_GAP_MS - (performance.now() - this.readAt)) : 0;
   }
 
   /**
@@ -160,6 +180,7 @@ export class BackdropMeter {
     viewport: { width: number; height: number },
   ): void {
     if (box[2] - box[0] < 1 || box[3] - box[1] < 1) return;
+    this.lost.delete(id);
     if (!this.gathering) {
       if (
         performance.now() - this.readAt < READBACK_GAP_MS ||
@@ -183,6 +204,7 @@ export class BackdropMeter {
 
   /** Drop a queued measurement when the surface no longer uses the meter. */
   cancelWaiting(id: number): void {
+    this.lost.delete(id);
     this.waiting.delete(id);
   }
 
@@ -198,6 +220,7 @@ export class BackdropMeter {
   forget(): number[] {
     const dropped = [...this.waiting.keys()];
     this.waiting.clear();
+    this.lost.clear();
     this.queued.length = 0;
     this.ids = [];
     this.gathering = false;
@@ -294,34 +317,53 @@ export class BackdropMeter {
    * everything in turn, the pictures and layers of the page too, and picking up waits for all of that even when the result
    * itself has long been there. So something that can be watched goes first. Back by the next look, the way is free.
    */
-  private clear(now: number): boolean {
+  private clear(now: number, starting: boolean): boolean {
     const gl = this.gl;
     const scout = this.scout;
     if (scout) {
       if (gl.getSyncParameter(scout.sync, gl.SYNC_STATUS) !== gl.SIGNALED) return false;
       this.sent();
-      if (now - scout.at <= CLEAR_MS) return true;
+      if (starting || now - scout.at <= CLEAR_MS) return true;
     }
+    return !starting && !this.look(now);
+  }
+
+  private look(now: number): boolean {
+    const gl = this.gl;
     const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
     if (sync) {
       this.scout = { sync, at: now };
       gl.flush();
     }
-    return !sync;
+    return !!sync;
   }
 
-  /** Readings whose readback has completed, oldest first. Never waits, unless the way stayed blocked for `LATE_MS`. */
-  collect(): BackdropReading[] {
+  /**
+   * Coast: a picture has gone out whole. While a page scrolls the card is never free for long, but it can be just as the
+   * next frame starts, before that gives it more. So a scout goes after the picture, for `collect(true)` to find.
+   */
+  leave(): void {
+    if (!this.pending.length || this.gl.isContextLost()) return;
+    this.sent();
+    this.look(performance.now());
+  }
+
+  /**
+   * Readings whose readback has completed, oldest first. Never waits, unless the way stayed blocked for `LATE_MS`.
+   * Coast: `starting` is for the start of a frame, when nothing was sent since the last one (see `leave`).
+   */
+  collect(starting = false): BackdropReading[] {
     const gl = this.gl;
     if (gl.isContextLost()) return [];
     // Measurements that came too soon are made now, on the backdrops of the last frame drawn.
     if (
-      this.waiting.size > 0 &&
+      !starting &&
+      this.waiting.size > this.lost.size &&
       this.idle.length > 0 &&
       performance.now() - this.readAt >= READBACK_GAP_MS
     ) {
-      const waiting = [...this.waiting];
-      this.waiting.clear();
+      const waiting = [...this.waiting].filter(([id]) => !this.lost.has(id));
+      for (const [id] of waiting) this.waiting.delete(id);
       for (const [id, { backdrop, box, viewport }] of waiting)
         this.measure(id, backdrop, box, viewport);
       this.flush();
@@ -335,7 +377,7 @@ export class BackdropMeter {
       const sync = readback.sync;
       if (sync && gl.getSyncParameter(sync, gl.SYNC_STATUS) !== gl.SIGNALED) break;
       const now = performance.now();
-      if (!free && !(free = this.clear(now)) && now - readback.at < LATE_MS) break;
+      if (!free && !(free = this.clear(now, starting)) && now - readback.at < LATE_MS) break;
       this.pending.shift();
       if (sync) gl.deleteSync(sync);
       readback.sync = null;

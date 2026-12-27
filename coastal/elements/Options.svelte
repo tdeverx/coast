@@ -1,18 +1,21 @@
 <!-- Gives whatever is in it a menu of its own, on a right click, a long press or the menu key. -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { useOpener } from '../layout/menus.svelte';
   import { moves, waits } from '../tokens/hands';
-  let { label, menu, children }: {
+  let { label, menu, onopen, children }: {
     /** For a screen reader. */
     label: string;
     /** `Cell`s. The same ones as behind the button that opens them, if there is one. */
     menu: Snippet;
+    /** Hears that it opened, or that it is gone, for what should stay as it is meanwhile. */
+    onopen?: (is: boolean) => void;
     children: Snippet;
   } = $props();
   let element = $state<HTMLElement>();
   const opener = useOpener(() => ({ label, menu, element: element?.querySelector<HTMLElement>('button, a') ?? element }));
-  // Some phones never ask for a menu, so a finger that stays put does.
+  $effect(() => { const is = opener.open; untrack(() => onopen?.(is)); });
+  // Some phones never ask for a menu, so a finger that stays put does. Heard on the way in, as what is in it may keep a press to itself.
   let wait: ReturnType<typeof setTimeout> | undefined, from = { x: 0, y: 0 }, opened = false;
   const ask = (at?: { x: number; y: number }) => { if (!opener.open) opener.toggle(at); };
   const drop = () => clearTimeout(wait);
@@ -33,7 +36,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions (a shortcut to what a button offers as well) -->
-<div class="options" bind:this={element} oncontextmenu={menuKey} onpointerdown={down} onpointermove={move} onpointerup={drop} onpointercancel={drop} onclickcapture={click}>{@render children()}</div>
+<div class="options" bind:this={element} oncontextmenu={menuKey} onpointerdowncapture={down} onpointermovecapture={move} onpointerupcapture={drop} onpointercancelcapture={drop} onclickcapture={click}>{@render children()}</div>
 
 <style>
   .options { -webkit-touch-callout: none; }

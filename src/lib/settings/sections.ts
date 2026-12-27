@@ -56,7 +56,7 @@ export const policyPages = {
     fields: ['playbackDelivery', 'maxBitrateMbps', 'allowTranscoding', 'allowVrchatHevc',
       'vrchatViewerIdleMinutes', 'subtitleDefault', 'subtitleLanguages'] },
   library: { label: 'Metadata & artwork', icon: 'library',
-    fields: ['metadataSource', 'cacheTmdbArtwork', 'cacheServerArtwork'] },
+    fields: ['metadataSource', 'cacheTmdbArtwork', 'cacheServerArtwork', 'artworkCopiesGiB'] },
   network: { label: 'Network & sync', icon: 'server',
     fields: ['enableTrakt', 'allowedProviderPorts', 'serverAllowlist'] },
   installation: { label: 'Notification defaults', icon: 'bell',

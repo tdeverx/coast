@@ -14,3 +14,8 @@ export function nextPath(pathname: string) {
 export function hintsNext(cookies: string | null | undefined) {
   return !!cookies && cookies.split(';').some(cookie => cookie.trim() === `${INTERFACE_COOKIE}=next`);
 }
+
+/** Where the way back lands: the page someone came from when it is one of Coast's own, otherwise the start. */
+export function landing(to: string | null | undefined) {
+  return to && /^\/(?![\/\\])[^\s\\]*$/.test(to) && nextPath(to.split(/[?#]/)[0]) ? to : '/';
+}

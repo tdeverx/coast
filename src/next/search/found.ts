@@ -22,6 +22,8 @@ export type Title = {
   id: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
   /** In the library, or only known. */
   here: boolean;
+  /** Opens in Coast's reader. */
+  reads?: string;
   /** How far in you are, 0 to 1, and the minutes that are left. */
   done?: number; left?: number;
   tall: string; wide: string;
@@ -38,7 +40,7 @@ export type Person = { id: string; name: string; art?: string; on: string; statu
 
 export type Item = {
   id: string; name: string; note?: string; icon: IconName;
-  kind: 'title' | 'page' | 'universe' | 'person' | 'action' | 'setting' | 'outside';
+  kind: 'title' | 'page' | 'collection' | 'person' | 'action' | 'setting' | 'outside';
   /** How much room it takes: a quarter of the line, half of it, one line, a row with a picture, or the big one. */
   fit?: 'tile' | 'half' | 'line' | 'row' | 'banner';
   title?: Title; person?: Person;
@@ -63,19 +65,19 @@ export type Item = {
 };
 
 export const iconOf: Record<SearchSurface, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
-const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Universe', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
+const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Collection', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
 export const about = (title: Title) => [title.by ?? kindNames[title.kind], title.year].filter(Boolean).join(', ');
 export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left` : about(title));
 
 const whole = (item: ShelfItem): item is MediaView => !('href' in item);
 /** An answer of the server as the search knows it. */
 export function titleOf(item: ShelfItem): Title {
-  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts } = shownOf(item);
+  const view = whole(item) ? item : undefined, { name, tall, wide, href, facts, thing } = shownOf(item);
   const part = view && !view.watched && view.progress > 0 && view.duration > view.progress ? view.progress / view.duration : undefined;
   return {
-    id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? undefined,
+    id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
     by: view ? undefined : item.captionCredits?.map((one) => one.name).join(', ') || item.captionSubtitle, year: item.year ?? undefined,
-    here: item.available === true, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
+    here: item.available === true, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
     saved: view && view.kind !== 'collection' ? view.watchlist : undefined, tmdb: view?.tmdbId,
     asks: !!view?.tmdbId && !view.available && (view.kind === 'movie' || view.kind === 'show'),
   };
@@ -99,24 +101,34 @@ export const sourceOf = (medium: SearchSurface) => sources[medium];
 /** The very page of a title there, or else a search for its name. */
 export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watch' && tmdb && at[kind] ? `https://www.themoviedb.org/${at[kind]}/${ask(tmdb)}` : sources[medium].find(name));
 
-/** The best answer is the big one, when there is a picture to be big with. */
-const big = (list: Item[]) => list.map((item, i): Item => (!i && item.kind === 'title' && item.title?.wide ? { ...item, fit: 'banner' } : item));
+/** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
+const types: Record<string, string> = { movie: 'Films', show: 'Series', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
+const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
+/** How many of one part before the next has its turn. */
+const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);
+/** The best answer is the big one, when there is a picture to be big with. The rest stands by type, the one with the best answer first. */
+function split(list: Item[]): Item[] {
+  const best = list[0]?.kind === 'title' && list[0].title?.wide ? { ...list[0], fit: 'banner' as const } : undefined, parts = new Map<string, Item[]>();
+  for (const item of best ? list.slice(1) : list) {
+    const part = partOf(item), all = parts.get(part) ?? [];
+    if (all.length < most(part)) parts.set(part, [...all, all.length ? item : { ...item, above: part }]);
+  }
+  return [...(best ? [best] : []), ...[...parts.values()].flat()];
+}
 const wordsOf = (item: Item) => [item.name, item.also, item.title?.original, item.title?.by].filter(Boolean).join(' ');
 const ranked = (list: Item[], text: string) => rankSearch(list.map((item) => ({ item, title: item.name, originalTitle: item.title?.original, authors: item.title?.by ? [item.title.by] : [], captionSubtitle: item.also })), text).map(({ item }) => item);
 
 /**
- * Everything it found, in order: what is here by how well it fits, then what is not in the library, and last a way to go on looking.
+ * Everything it found, in order: the best answer, then what is here by type, then what is not in the library, and last a way to go on looking.
  * The server says which titles fit, also by a name they have elsewhere, so those stay. Only while they are the answer to what was typed `before` are they looked through here.
  * What is not in the library waits until all of it is in (`busy`), so nothing jumps and the keys never stand on what cannot be seen.
  */
 export function arrange(text: string, { known, here, away, before = false, busy = false, onward }: { known: Item[]; here: Item[]; away: Item[]; before?: boolean; busy?: boolean; onward?: Item }): Item[] {
   const fits = (item: Item) => matches(wordsOf(item), text), still = (list: Item[]) => (before ? list.filter(fits) : list);
   const inside = ranked([...known.filter(fits).map((item): Item => (item.fit === 'half' ? { ...item, fit: 'line' } : item)), ...still(here)], text);
-  // Going somewhere is quick to read, but it never crowds out what you own.
-  const media = new Set(inside.filter(({ kind }) => kind === 'title').slice(0, 5)), others = new Set(inside.filter(({ kind }) => kind !== 'title').slice(0, 4));
   const outside = busy ? [] : [...ranked(still(away), text).slice(0, 3), ...(onward ? [onward] : [])];
   if (outside[0]) outside[0] = { ...outside[0], above: 'Not in your library' };
-  return [...big(inside.filter((item) => media.has(item) || others.has(item))), ...outside];
+  return [...split(inside), ...outside];
 }
 
 const spans = { tile: 1, half: 2, line: 4, row: 4, banner: 4 };
@@ -158,10 +170,10 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
 /** A page someone was on, and how far down. */
 export type Step = { href: string; name: string; top: number };
 const pathOf = (href: string) => href.split(/[?#]/)[0];
-/** The way here after going on. Going to where you came from is going back, and the page Coast opens with is where every way starts. */
-export function trailed(trail: readonly Step[], from: Step, to: string, home: string): Step[] {
+/** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */
+export function trailed(trail: readonly Step[], from: Step, to: string, core: readonly string[]): Step[] {
   if (pathOf(from.href) === pathOf(to)) return [...trail];
-  if (pathOf(to) === home) return [];
+  if (core.includes(pathOf(to))) return [];
   const last = trail.at(-1);
   return last && pathOf(last.href) === pathOf(to) ? trail.slice(0, -1) : [...trail, from];
 }

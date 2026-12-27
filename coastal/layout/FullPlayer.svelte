@@ -4,11 +4,13 @@
   A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { onMount, tick, untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { hops, type Playing } from '../elements/playing';
-  import Text from '../elements/Text.svelte';
+  import Words from '../elements/Words.svelte';
+  import type { Wording } from '../elements/words';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
@@ -21,7 +23,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -43,6 +45,8 @@
     host?: string;
     /** What is being said right now, for subtitles that are not in the picture. */
     words?: string;
+    /** What those look like, as someone set it. See `Words`. */
+    look?: Partial<Wording>;
     /** From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. */
     volume?: number;
     muted?: boolean;
@@ -54,6 +58,8 @@
     covered?: boolean;
     /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
     quiet?: boolean;
+    /** It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. */
+    fresh?: boolean;
     /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
     reel?: HTMLVideoElement;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
@@ -65,7 +71,7 @@
   const song = $derived(playing.kind === 'song');
 
   // It is made where the small one is, and only then grows.
-  let up = $state(false), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
+  let up = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
     before = (document.activeElement as HTMLElement | null) ?? undefined;
     return () => { flight.open = false; flight.out = 0; flight.large = undefined; };
@@ -73,8 +79,11 @@
   $effect(() => {
     const wanted = open;
     untrack(() => {
-      if (wanted) { from = flight.place?.(false) ?? from; flight.open = true; handKeys(() => element, () => open); wake(); void tick().then(() => { up = open; }); }
-      else { from = flight.place?.(true) ?? from; flight.open = up = false; }
+      still = fresh;
+      if (still) from = undefined;
+      else if (wanted) from = flight.place?.(false) ?? from; else from = flight.place?.(true) ?? from;
+      if (wanted) { flight.open = true; handKeys(() => element, () => open); wake(); void tick().then(() => { up = open; }); }
+      else flight.open = up = false;
     });
   });
   const gone = () => { if (!open && element) { ongone?.(); handKeys(() => before); } };
@@ -87,7 +96,7 @@
 
   // The controls.
   let awake = $state(true), keys = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
-  const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || keys);
+  const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds || keys);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
   $effect(() => { controls = there; stands = there ? foot : 0; });
   $effect(() => { const to = hands; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
@@ -151,11 +160,11 @@
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>
   <Plane past>
-    <div class="screen">
+    <div class="screen" {@attach focus(() => !still || up)}>
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
-        <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+      <div class="picture" class:still data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+        <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
@@ -164,11 +173,11 @@
   <Edge at="bottom" by="focus" shade shown={there && song} stands={high} />
   <Plane>
     {#each [false, true] as top (top)}
-      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Text as="p" role="long">{words}</Text>{/if}</div>
+      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
-      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
+      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img {@attach unbroken} src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
       <div class="pill" {@attach follow('--clear', () => foot, 'push')}></div>
     </div>
   </Plane>
@@ -192,7 +201,9 @@
     /* All of it in sight, or filled. */
     --crop: 0; --fit-wide: 100%; --fit-high: 100%;
     --left: 0px; --top: 0px; --width: 100%; --height: 100%;
-    --small: calc(1 - var(--full));
+    /* Where it is on that way. What comes into focus where it stands is there already. */
+    --at: var(--full);
+    --small: calc(1 - var(--at));
     /* Pulled down it goes along with the finger and gets smaller, down to half. */
     --less: calc(1 - var(--pulled) / 2);
     /* by hand: round after the first eighth of the way */
@@ -203,14 +214,15 @@
     --wide: calc(var(--fit-wide) + (100% - var(--fit-wide)) * var(--crop));
     --high: calc(var(--fit-high) + (100% - var(--fit-high)) * var(--crop));
     /* by hand: it follows the finger down and stays near the middle */
-    left: calc(var(--left) * var(--small) + ((100% - var(--wide)) / 2 + var(--wide) * var(--pulled) / 4) * var(--full));
-    top: calc(var(--top) * var(--small) + ((100% - var(--high)) / 2 + 100% * var(--pulled)) * var(--full));
-    width: calc((var(--width) * var(--small) + var(--wide) * var(--full)) * var(--less));
-    height: calc((var(--height) * var(--small) + var(--high) * var(--full)) * var(--less));
+    left: calc(var(--left) * var(--small) + ((100% - var(--wide)) / 2 + var(--wide) * var(--pulled) / 4) * var(--at));
+    top: calc(var(--top) * var(--small) + ((100% - var(--high)) / 2 + 100% * var(--pulled)) * var(--at));
+    width: calc((var(--width) * var(--small) + var(--wide) * var(--at)) * var(--less));
+    height: calc((var(--height) * var(--small) + var(--high) * var(--at)) * var(--less));
     overflow: hidden;
     opacity: 0;
     visibility: hidden;
   }
+  .picture.still { --at: 1; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .picture > :global(*) { height: 100%; }
   .moving { position: absolute; inset: 0; }

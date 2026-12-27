@@ -6,7 +6,7 @@
   import { untrack } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field, Picker, Switch } from 'coastal';
   import { told } from '../../notes/told';
-  import { madeOf } from '../../titles';
+  import { madeOf, nameOf } from '../../titles';
   import AskHistory from '../asks/AskHistory.svelte';
   import AskLink from '../asks/AskLink.svelte';
   import AskMetadata from '../asks/AskMetadata.svelte';
@@ -29,7 +29,7 @@
   let open = $state(true);
   const close = () => { open = false; };
   // As it was when this was asked, so the words stay the same while it goes.
-  const active = untrack(() => it.active), name = active.title, kind = madeOf(active.kind), group = untrack(() => it.group);
+  const active = untrack(() => it.active), name = nameOf(active), kind = madeOf(active.kind), group = untrack(() => it.group);
   const rest = untrack(() => ({ id: active.id, name, kind, onclose }));
   const said = (title: string) => told.say({ icon: 'check', title, line: name });
 

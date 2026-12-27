@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Button, Hero, Page } from 'coastal';
   // The server answers this address, not the app, so the browser has to ask for it.
-  const classic = () => location.assign('/classic');
+  const classic = () => location.assign(`/classic?to=${encodeURIComponent(location.pathname + location.search)}`);
 </script>
 
 {#snippet hero()}

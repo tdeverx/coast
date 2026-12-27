@@ -7,16 +7,26 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
-| `art` | `string` |  |  |
+| `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
+| `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `caption` | `boolean` | `false` | The name under the picture, for a picture that does not say it itself. |
+| `size` | `'card' \| 'large'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. |
+| `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
+| `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
+| `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
+| `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
+| `kind` | `string` |  | What it is, like Film. A search finds all sorts, so there it says so. |
+| `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
+| `aside` | `boolean` |  | Another one beside it is pointed at. Cards in a `Section` know that by themselves. |
+| `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
+| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
 
 <!-- /options -->
 
@@ -31,9 +41,30 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 <Card shape="wide" name={show.name} art={show.still} caption line="Season 2, episode 4" onclick={open} />
 ```
 
-- Under a pointer or the keyboard the card lifts, takes one step of tint, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
+- Under a pointer or the keyboard the card lifts, gets a sheet of glass over it, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
+- While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
+
+### Large
+
+```svelte
+<Section title="Worth a look">
+  {#each few as { id, name, logo, still, facts } (id)}<Card size="large" shape="wide" {name} {logo} art={still} line={facts.join(', ')} {menu} onclick={() => open(id)} />{/each}
+</Section>
+```
+
+- `size="large"` is for a few worth stopping at between the rows, or for many titles as one, like a collection. It is the same card as high as a panel, so it lifts, is picked and has its badges and its menu like every other. On a phone it is as wide as the page has room for.
+- Its name always stands in its foot, as its `logo` where it has one, and the `line` under it stays: that is what is always true, like its year and how long it is.
+- One title across the whole page is a [Hero](Hero.md).
+
+### In a row, in a list and picked
+
+- How it answers and says it is picked is the same on every shape, see [Look](Look.md). While one is pointed at, the others of its [Section](Section.md) step back by themselves. Where cards stand in something else, the page sets `aside` on those, and `onpoint` says which one it is.
+- `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
+- A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
+- `picked` is only there while someone picks several.
+- `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
 ### Badges
 

@@ -3,7 +3,7 @@
   import type { HTMLAttributes } from 'svelte/elements';
   import type { GlassScene, GlassSceneOptions } from './vendor';
   import { injectStyles } from './vendor/scene/styles';
-  import { provideMaterialScene } from './scene-context';
+  import { provideMaterialScene, provideRunning } from './scene-context';
   import { provideFallbackAppearance } from './surface-context';
   import { getGlassEngine, loadGlassEngine } from './engine';
   import { sameSceneOptions } from './surface-options';
@@ -28,6 +28,8 @@
     material, appearance, tintAmount, backdrop, telemetry, adaptive, adaptiveTint, adaptiveBlur, specular, ...options,
   });
   provideMaterialScene(() => scene);
+  let running = $state(false);
+  provideRunning(() => running);
   provideFallbackAppearance(() => {
     if (scene) return undefined;
     const look = effective.appearance;
@@ -49,7 +51,7 @@
     const mount = (create: typeof import('./vendor').createGlassScene) => {
       if (!active) return;
       const config = untrack(() => effective);
-      owned = create({ root: capture, ...config });
+      owned = create({ root: capture, ...config, onRunning: (is) => { if (active) running = is; } });
       prepared = { scene: owned, options: config };
       scene = owned;
     };

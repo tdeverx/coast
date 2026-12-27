@@ -58,7 +58,7 @@ let specimen=0;
 async function tmdb(fixture:ArtworkFixture){
  artworkGlobals[artworkBoundary]=fixture;
  const source=withArtworkFlights(await Bun.file(new URL('../src/lib/providers/tmdb/artwork.server.ts',import.meta.url)).text())
- .replace("import { createImageCache } from '#lib/server/storage/image-cache.server.js';",`const createImageCache=()=>globalThis[Symbol.for('coast.test.tmdb-lifecycle')];`)
+ .replace("import { artworkCopies, copyKey, pickedArtwork, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';",`const artworkCopies=()=>globalThis[Symbol.for('coast.test.tmdb-lifecycle')],pickedArtwork=()=>({get:async()=>null}),copyKey=scope=>scope;`)
  .replace("import { getConfig } from '#lib/server/config.js';",'const getConfig=async()=>({cacheTmdbArtwork:true});')
  .replace("import { dataDirectory } from '#lib/server/security/credentials.js';",'const dataDirectory=()=>"/synthetic";')
  .replace("from '../artwork-timeout'", `from ${JSON.stringify(new URL('../src/lib/providers/artwork-timeout.ts', import.meta.url).pathname)}`)
@@ -96,7 +96,7 @@ test('TMDB skips cancelled cache work and still delivers when optional persisten
 
 test('server artwork also delivers its authorised image when shared cache persistence declines',async()=>{
  const source=withArtworkFlights(await Bun.file(new URL('../src/lib/providers/server-artwork.server.ts',import.meta.url)).text())
- .replace("import { createImageCache } from '#lib/server/storage/image-cache.server.js';",'const createImageCache=()=>({get:async()=>null,put:async()=>false});')
+ .replace("import { artworkCopies, copyKey, sizeKey, sizedCopy } from '#lib/server/storage/artwork-copies.server.js';",'const artworkCopies=()=>({get:async()=>null,put:async()=>false}),copyKey=scope=>scope;')
  .replace("import { getConfig } from '#lib/server/config.js';",'const getConfig=async()=>({cacheServerArtwork:true});')
  .replace("import { dataDirectory } from '#lib/server/security/credentials.js';",'const dataDirectory=()=>"/synthetic";');
  const {serverArtwork}:typeof import('../src/lib/providers/server-artwork.server')=await import(compile(source));

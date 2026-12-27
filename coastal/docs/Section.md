@@ -54,6 +54,8 @@ With `alone` what is in `end` stands there without the title, for a page whose t
 <Section title="Carry on" instead={loading ? waiting : undefined}>…</Section>
 ```
 
+The cards of a section belong together: while one is pointed at, the others step back.
+
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.

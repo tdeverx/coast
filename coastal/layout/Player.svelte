@@ -3,11 +3,12 @@
   Pinned, as it starts, it stays opened out. Let go, it is only a frame round the pill until someone points at it or taps it.
 -->
 <script lang="ts">
+  import { unbroken } from '../materials/unbroken';
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { clock } from '../elements/note';
-  import type { Playing } from '../elements/playing';
+  import { left, place as said, type Playing } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Scrubber from '../elements/Scrubber.svelte';
@@ -26,7 +27,7 @@
   import { screen } from '../tokens/screen';
   import { waits } from '../tokens/hands';
 
-  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), onplay, onskip, onstop, onseek, onfull, reel, children }: {
+  let { playing, shown = true, aside: besides = false, open = $bindable(false), pinned = $bindable(true), width = $bindable(0), over = $bindable(false), host, onplay, onskip, onstop, onseek, onfull, reel, children }: {
     /** What is playing. Without it there is only the pill. */
     playing?: Playing;
     /** Lets it go back into the pill, like when the side shows what is playing itself. It plays on. */
@@ -41,6 +42,8 @@
     width?: number;
     /** On a small screen, opened out it takes the whole width: let what else is up there step aside. */
     over?: boolean;
+    /** Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. */
+    host?: string;
     /** Plays or pauses. */
     onplay: () => void;
     /** On to the next one. Only for a song. */
@@ -68,7 +71,7 @@
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
-  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song');
+  const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book');
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here && !beside; },
@@ -169,7 +172,7 @@
       <div class="glass" class:flat inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
-            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
+            <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>
             <div class="dark"><Shade edge="bottom" /></div>
             <!-- The picture covers the glass, so it takes the same answer to a pointer as the glass does. -->
             <div class="tint" data-tint></div>
@@ -180,11 +183,11 @@
       <Plane>
       <div class="pin" inert={!pin} {@attach fade(() => pin, 'push')}><Button bare material="clear" icon="pin" label="Keep it open" pressed={pinned} whenOn={{ icon: 'unpin', label: 'Let it close' }} onclick={() => { pinned = !pinned; }} /></div>
       <div class="foot" inert={!opened} {@attach fade(() => opened, 'push')}>
-        <div class="line"><Scrubber label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>
+        {#if !host}<div class="line"><Scrubber kind={what.kind} label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
         <div class="row">
-          <Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />
+          {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
           <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
-          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? `${clock(what.length - what.at)} left`) : clock(moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
+          <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? (book ? `${said('book', what.at)} ${left(what)}` : `${clock(what.length - what.at)} left`)) : said(what.kind, moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="exit" label="Stop" onclick={onstop} />
         </div>
       </div>

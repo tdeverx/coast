@@ -35,7 +35,8 @@ export class PageCascade {
   get available() {
     return this.busy && !this.closing && this.records.length < this.limit;
   }
-  reserve(index: number, direction: number, grab?: PageGrab) {
+  /** `to` is where this sheet leads when it takes more than itself along, like in a jump. */
+  reserve(index: number, direction: number, grab?: PageGrab, to?: number) {
     direction = Math.sign(direction);
     if (!direction || this.closing || (this.direction && direction !== this.direction))
       return;
@@ -43,7 +44,7 @@ export class PageCascade {
       this.committed = this.reserved = index;
       this.direction = direction;
     }
-    const target = this.reserved + direction * 2;
+    const target = to ?? this.reserved + direction * 2;
     if (target < 1 || target >= this.count - 1) {
       this.closing = direction;
       this.closingGrab = grab ? { ...grab } : undefined;
@@ -73,6 +74,6 @@ export class PageCascade {
       this.committed = record.target;
       completed.push(record);
     }
-    return { started, completed, stackIndex: this.committed + this.records.reduce((sum, record) => sum + record.direction * 2 * record.progress, 0) };
+    return { started, completed, stackIndex: this.committed + this.records.reduce((sum, record) => sum + (record.target - record.from) * record.progress, 0) };
   }
 }

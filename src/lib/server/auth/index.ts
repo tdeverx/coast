@@ -18,6 +18,7 @@ import { users, providerConnections, providerInstances, type UserSettings } from
 import { getConfig } from '../config';
 import { levelOf, mayChange, mayMakeAdmin, reaches, type AdminArea, type AdminAreas, type AdminLevel } from '#lib/auth/admin-areas.js';
 import { AppError } from '../security/errors';
+import { forgetGates } from './gate.server.js';
 import { cardPlacesSchema } from '../../card-places';
 
 export interface SessionUser {
@@ -286,6 +287,7 @@ export async function logout(token: string | undefined) {
   if (!token) return;
   const hashed = await hashToken(token);
   await getSql()`DELETE FROM sessions WHERE token_hash = ${hashed} OR previous_token_hash = ${hashed}`;
+  forgetGates();
 }
 
 export async function createUser(actor: SessionUser | null, input: unknown): Promise<SessionUser> {
@@ -411,6 +413,8 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
           memoryCost: 19456,
           timeCost: 2,
         });
+  // What was theirs alone ends before they are an admin. Left as it was written, it would stay for good after they are a member again.
+  if (patch.role === 'admin') await (await import('./people.server')).liftExceptions(admin, userId);
   return getSql().begin(async (transaction) => {
     await transaction`SELECT pg_advisory_xact_lock(73001602)`;
     const [target] = await transaction`SELECT * FROM users WHERE id = ${userId} FOR UPDATE`;
@@ -517,7 +521,7 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
   // Both the administrator and member write the same preference under the same lock.
   await getSql().begin(async tx => {
     await tx`select pg_advisory_xact_lock_shared(hashtextextended('coast:configuration',0))`;
-    const [current] = await tx<{role:SessionUser['role'];settings:UserSettings;access:CoastAccess}[]>`select role,settings,access_defaults as access from users where id=${user.id} for update`;
+    const [current] = await tx<{role:SessionUser['role'];owner:boolean;settings:UserSettings;access:CoastAccess}[]>`select role,owner,settings,access_defaults as access from users where id=${user.id} for update`;
     if (!current) throw new AppError(404, 'Account not found.');
     const before = settings.features ? await getFeatureConfig(user.id, tx) : undefined;
     const config = before ? await getConfig(tx) : undefined;

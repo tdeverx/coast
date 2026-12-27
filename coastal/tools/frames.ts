@@ -1,9 +1,23 @@
+import { PAUSE } from './severity';
+
 /** How long a slow frame stays in the count, so one pause is not missed. */
 const REMEMBERS = 10_000;
 
+/**
+ * What one picture of this screen takes, from the frames of the last second. The quicker quarter of them says it, once half of all are about
+ * as quick. A page that is slow for a while is not a slower screen, so it goes up only when no frame at all was as quick as before.
+ */
+export function periodOf(before: number, took: number[]) {
+  if (took.length <= 20) return before;
+  const sorted = took.toSorted((a, b) => a - b), quick = sorted[sorted.length >> 2]!;
+  if (sorted[sorted.length >> 1]! >= quick * 1.1) return before;
+  // A screen's rate is a round number, and never less than 30.
+  return quick < before * 0.9 || (quick > before * 1.6 && sorted[0]! > before * 1.4) ? 1000 / Math.max(30, Math.round(100 / quick) * 10) : before;
+}
+
 /** Counts frames from the time each one started. */
 export function frameCounter() {
-  let last: number | undefined;
+  let last: number | undefined, period = 1000 / 60;
   let gaps: { at: number; took: number }[] = [];
   return {
     frame(at: number) {
@@ -17,6 +31,12 @@ export function frameCounter() {
     read() {
       const recent = gaps.filter((gap) => gap.at > (last ?? 0) - 1000), time = recent.reduce((sum, gap) => sum + gap.took, 0);
       return { fps: time ? Math.round((recent.length * 1000) / time) : 0, longest: Math.round(gaps.reduce((most, gap) => Math.max(most, gap.took), 0)) };
+    },
+    /** The same against what this screen can show, for numbers with a colour. */
+    screen() {
+      const since = (ms: number) => gaps.filter((gap) => gap.at > (last ?? 0) - ms).map(({ took }) => took);
+      period = periodOf(period, since(1000));
+      return { fps: this.read().fps, period, worst: Math.max(0, ...since(5000)), pauses: since(REMEMBERS).filter((took) => took > PAUSE) };
     },
   };
 }

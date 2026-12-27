@@ -2,18 +2,22 @@
   import { untrack, type Snippet } from 'svelte';
   import type { HTMLAttributes } from 'svelte/elements';
   import type { SurfaceOptions, GlassSurfaceHandle } from './vendor';
+  import type { Made } from '../materials';
   import { easedOptions } from './eased-options.svelte';
   import { useLink } from '../linked.svelte';
   import { connecting } from './connect.svelte';
   import { pressableMaterial } from './press-surface';
-  import { useMaterialScene } from './scene-context';
+  import { useMaterialScene, useRunning } from './scene-context';
   import { provideMaterialGroup, provideSurface, useFallbackAppearance, useMaterialGroup } from './surface-context';
   import { sameSurfaceOptions } from './surface-options';
+  import { inkStyle, plainStyle, sizedShadow } from './plain';
+  import { seenAs } from './seen';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
   type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
   type Props = Omit<SurfaceAttributes, 'children' | 'draggable'> & Optics & {
-    options?: SurfaceOptions;
+    /** With `plain` it is no glass: the page draws its body, and the renderer never hears of it. */
+    options?: Made;
     as?: 'div' | 'section' | 'article' | 'span' | 'button' | 'a';
     href?: string;
     type?: 'button' | 'reset' | 'submit';
@@ -49,6 +53,9 @@
   const link = useLink();
   const shown = easedOptions(() => effective, () => element, link);
   const group = useMaterialGroup();
+  // In a group the finish is the group's, and only the tint is its own.
+  const plain = $derived(group ? group.plain && { ...group.plain, here: options?.plain?.here ?? 1 } : options?.plain), flat = $derived(!!plain);
+  const running = useRunning();
   const travels = $derived(moves ?? !!group);
   // What stands in it is glass of its own, like a button in a pill. It lies on the group and does not flow into it.
   provideMaterialGroup(undefined);
@@ -65,6 +72,7 @@
     'data-lg-flex': interactive ? '' : undefined,
     'data-lg-moves': travels ? '' : undefined,
     'data-coast-liquid-material': '',
+    ...(plain && { 'data-plain': plain.blur ? 'blur' : 'opacity', ...(group && { 'data-lg-member': '' }) }),
     onpointerdown: interactive ? (event) => {
       attributes.onpointerdown?.(event);
       actionPress?.down(event);
@@ -82,6 +90,13 @@
   $effect(() => {
     const owner = scene?.();
     if ((!owner && !group) || !element) return;
+    if (flat) {
+      // The page draws it. The renderer has to know of it only for the glass that stands over it.
+      if (!owner || !running()) return;
+      const node = element, handle = owner.addSurface(node, untrack(() => seenAs(plain!, node)));
+      surface = handle;
+      return () => { handle.remove(); surface = undefined; };
+    }
     const initial = untrack(() => effective);
     const handle = group ? group.addSurface(element, initial) : owner!.addSurface(element, initial);
     prepared = group ? undefined : { handle, options: initial };
@@ -92,10 +107,13 @@
     };
   });
 
+  $effect(() => { if (flat && element) return sizedShadow(element); });
+  $effect(() => { if (flat && surface && element) surface.update(seenAs(plain!, element)); });
+
   $effect(() => {
     const handle = surface;
     const next = shown();
-    if (!handle || (prepared?.handle === handle && sameSurfaceOptions(prepared.options, next))) return;
+    if (!handle || flat || (prepared?.handle === handle && sameSurfaceOptions(prepared.options, next))) return;
     handle.update(next);
     prepared = { handle, options: next };
   });
@@ -104,7 +122,7 @@
     const look = fallback?.();
     const node = element;
     const own = effective;
-    if (!node || !look || own.body === false) return;
+    if (!node || !look || flat || own.body === false) return;
     node.setAttribute('data-lg-fallback', '');
     node.setAttribute('data-lg-appearance', own.appearance ?? look);
     return () => {
@@ -112,6 +130,11 @@
       // Once the glass is there the mark is its own: without it, text never changes with what is behind it.
       if (!node.hasAttribute('data-lg-surface')) node.removeAttribute('data-lg-appearance');
     };
+  });
+
+  $effect.pre(() => {
+    const node = element, now = plain, ink = options?.ink;
+    if (node) { plainStyle(node, now); inkStyle(node, ink); }
   });
 
   $effect(() => {
@@ -144,5 +167,32 @@
 {/if}
 
 <style>
+  /* Something with an ink of its own, like what deletes, keeps that. */
+  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent); }
+  :global([data-inked][data-inked][data-inked]) { color: var(--ink); }
+
+  /* A body that is no glass. It lies under what is inside, not round it: what blurs behind itself hides that from everything in it. */
+  :global([data-plain]), :global([data-plain-bar]) { isolation: isolate; }
+  :global([data-plain])::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    corner-shape: inherit;
+    background-color: var(--plain-body);
+    box-shadow: var(--plain-light, none);
+    opacity: calc(var(--plain-here, 1) * var(--plain-part, 1));
+    pointer-events: none;
+  }
+  :global([data-plain='blur'])::before { -webkit-backdrop-filter: blur(var(--plain-blur)); backdrop-filter: blur(var(--plain-blur)); }
+
+  /* A bar that is no glass and what travels in it, see `plainShapes`. */
+  :global([data-plain-shape]) { position: absolute; z-index: -1; border-radius: var(--radius-round); pointer-events: none; }
+
+  :global([data-plain-pane]) { position: absolute; inset: 0; pointer-events: none; }
+  /* What comes up over the thumb of a switch or a slider. */
+  :global([data-plain-lift]) { --plain-part: 0; position: absolute; inset: 0; border-radius: var(--radius-round); pointer-events: none; }
+
   [data-lg-piece] { position: relative; display: flex; flex: none; }
 </style>

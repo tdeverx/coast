@@ -15,8 +15,7 @@
   import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
-  import { clock } from '../elements/note';
-  import { skippable } from '../elements/playing';
+  import { partAt, place as said, skippable } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -32,7 +31,7 @@
   import { useAside } from './aside.svelte';
   import Controls from './Controls.svelte';
   import { Feed, MOST } from './feed.svelte';
-  import { lasts } from '../tokens/hands';
+  import { lasts, waits } from '../tokens/hands';
   import { Drop, type Held } from './hands.svelte';
 
   let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
@@ -78,6 +77,8 @@
   const hands = $derived(player?.hands), held = $derived(!!player && !aside);
   const all = $derived(held && view === 'rest' && !!hands?.there && grown);
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
+  // The way out of what plays is a button of its own at the very end, only with all the controls. On a phone in company there is no room for it, and the way out is in the hub.
+  const leaves = $derived(!!player && !(screen.phone && !alone)), quits = $derived(form === 'all');
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
   $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
@@ -98,9 +99,10 @@
     if (had) { await tick(); home?.querySelector<HTMLElement>('.play button')?.focus(); }
   }
   // What comes out over it: the place someone goes to on the line, and what a button opens.
+  const paper = $derived(player?.playing.kind === 'book');
   const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
-  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: now.chapters?.findLast((one) => one.at <= seconds)?.title })); });
+  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
   // A way past an intro and the like, for as long as that is on. It stands beside the pill, on the side that has room. Without any there it comes out of the top, and waits for what else does.
   const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
@@ -123,6 +125,7 @@
   const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
+  $effect(() => { const to = hands; if (!to) return; to.shows = !!ahead.what; return () => { to.shows = false; }; });
   /** Right over that place, in the same frame as the hand, and never past the ends of the pill. */
   const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
@@ -143,8 +146,12 @@
 
   /** One less with something beside the pill, which is glass as well. */
   const many = $derived(MOST - Number(!!aid.what));
+  /** A finger is on this one, from there until it has become a press or something else. */
+  let pressed = $state<string>();
+  /** This one stays where it is, and by itself: one with the pill it could not be pressed. */
+  const holds = $derived(about ?? pressed);
   // What is said: which of it is in sight, for how long, and how far someone has scrolled back.
-  const feed = new Feed({ lines: () => lines, open: () => open, over: () => over, about: () => about, many: () => many, link });
+  const feed = new Feed({ lines: () => lines, open: () => open, over: () => over, about: () => about, holds: () => holds, many: () => many, link });
 
   const there = $derived((up || feed.rows.length > 0) && !(aside && screen.narrow));
   /** The pill has stepped aside, and what is said stands at the edge by itself. */
@@ -164,6 +171,20 @@
   function pick() { if (!open) before = document.activeElement; straight = !open; about = undefined; open = picking = true; }
   /** Who had the keyboard before, and gets it back. And whether there was no line to write in first. */
   let before: Element | null = null, straight = false;
+  const lets = () => { pressed = undefined; };
+  const touched = (id: string): Attachment<HTMLElement> => (node) => { const on = ({ target }: Event) => { if (node.firstElementChild?.contains(target as Node)) pressed = id; }; node.addEventListener('pointerdown', on); return () => node.removeEventListener('pointerdown', on); };
+  $effect(() => {
+    if (!pressed) return;
+    const stop = new AbortController(), { signal } = stop;
+    let late: ReturnType<typeof setTimeout> | undefined;
+    // The press itself comes a moment after the finger is up, and not at all when it went elsewhere.
+    addEventListener('pointerup', () => { late = setTimeout(lets, waits.leaves); }, { signal });
+    addEventListener('click', lets, { signal });
+    addEventListener('pointercancel', lets, { signal });
+    return () => { stop.abort(); clearTimeout(late); };
+  });
+  /** A press beside what is said, or between it, closes it like one anywhere else. A row is as wide as all of it, so only the glass counts as said, also while it is one with the pill and hears no press. */
+  const passes = ({ target }: MouseEvent) => { const glass = (target as Element).closest('.line')?.firstElementChild; if (!pressed && !glass?.contains(target as Node) && !glass?.matches('[inert]')) close(); };
   /** In the message itself, and a second press leaves it. */
   const answer = (line: ChatLine) => { about = about === line.id ? undefined : line.id; };
   function close() {
@@ -237,44 +258,45 @@
   }
 </script>
 
-<!-- A press anywhere else closes it. Escape first leaves the reactions. -->
-<svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target)) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
+<!-- A press anywhere else closes it, but not one in a menu that one of its buttons opened. Escape first leaves the reactions. -->
+<svelte:window onpointerdown={(event) => { if (grown && event.target instanceof Node && !home?.contains(event.target) && !(event.target instanceof Element && event.target.closest('[role=menu]'))) grown = false; if ((open || about) && event.target instanceof Node && !root?.contains(event.target)) close(); }} onkeydowncapture={step} onkeydown={shortcut} />
 
 <div class="chat" class:held class:aided={!!aid.what} data-at={place} inert={!there} bind:this={root} {@attach follow('--above', () => Math.max(above, keyboard), 'refocus')} {@attach follow('--aside', () => Number(aside && place !== 'left' && !screen.narrow), 'push', '')} {@attach follow('--railed', () => Number(side.rail && !side.over && place === 'right'), 'push', '')} {@attach focus(() => there)}>
   <div class="room" {@attach feed.reach}><div></div></div>
   <div class="scroll" class:open bind:this={feed.scroller} onscroll={feed.scrolls}><div class="sight"><Fade edge="top" late stands={feed.room.last} blurs={runsOutBlurred() && feed.tall}><div class="stand"><Group down>
     <div class="all" {@attach share('--sunk', () => away, 'push')}>
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (between what is said a press closes it, as it does anywhere else. Escape does so too) -->
-      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={({ target, currentTarget }) => { if (target === currentTarget) close(); }} {@attach (node) => pointed(node, (is) => { over = is; })}>
+      <div class="said" role="log" aria-label="Chat" aria-live={feed.back ? 'off' : undefined} bind:this={feed.said} onclick={passes} {@attach (node) => pointed(node, (is) => { over = is; })}>
         {#each feed.rows as { line, out, up, still, rises }, i (line.id)}
           <!-- By itself, so that a change to the line doesn't make it lose its height and spring back to it. -->
           {@const id = line.id}
+          <!-- A share is only for one that is partly in the pill. Glass that has stood by itself takes any share, also none, for being in it, and then no press. -->
           <div class="row" class:still {@attach follow('--high', () => (up ? feed.highs[id] ?? 0 : 0), 'push', 'px', { there: () => feed.stands(id) })}>
-            <div class="line" inert={rises} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && feed.sight.lowest)} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
+            <div class="line" inert={rises} {@attach touched(id)} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && id !== holds && (feed.sight.lowest || (!still && 0)))} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
           </div>
         {/each}
       </div>
       <div class="foot">
         <div class="home" bind:this={home} {@attach pressing} {@attach high}>
           {#if sheet.what}<div class="sheet" inert={!sheet.out} {@attach follow('--sheet', () => (sheet.out ? tallest : 0), 'push', 'px')}><div class="up" {@attach sized}><Surface material="glass" size="panel" connected={!sheet.out} onjoin={sheet.joined}>
-            <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content()}</div>{/snippet}</Swap>
+            <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content?.()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
           <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
-            {#if ahead.what.still}<div class="shot"><Media size="fill" shape="wide" art={ahead.what.still} name="" /></div>{/if}
-            <div class="when" class:short={!ahead.what.still}><Text counts>{clock(ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
+            {#if ahead.what.still}<div class="shot" class:page={paper}><Media size="fill" shape={paper ? 'poster' : 'wide'} art={ahead.what.still} name="" /></div>{/if}
+            <div class="when" class:short={!ahead.what.still}><Text counts>{said(player?.playing.kind ?? 'film', ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
-          <Surface material="glass" size="panel" shape="pill" nest holds connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
+          <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
-              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} />{/if}
+              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player}<div class="play" inert={!plays} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
-            {#if !alone}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
+            {#if player && player.playing.kind !== 'book'}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
+            {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted tone="danger" label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
       </div>
@@ -351,6 +373,10 @@
   /* Whole controls in the line. At rest it is as big as your picture in the other corner, with as little round it. */
   .end, .play { --end: 0; --less: calc((1 - var(--end)) * var(--space-tight)); --outer-height: calc(var(--size-control) - 2 * var(--less)); position: absolute; inset: auto calc(-1 * var(--less)) calc(-1 * var(--less)) auto; }
   .end { display: flex; gap: var(--space-tight); }
+  /* The way out, at the very end, only while the controls are all there. It has no room until then, so the others stand where they always do. */
+  .leave { --out: 0; flex: none; display: flex; justify-content: end; width: calc(max(0, var(--out)) * (var(--outer-height) + var(--space-tight))); margin-inline-start: calc(-1 * var(--space-tight)); }
+  [data-at='left'] .leave { justify-content: start; margin-inline: 0 calc(-1 * var(--space-tight)); }
+  .leave > div { opacity: 0; visibility: hidden; }
   /* The button stands at the edge the pill does, under the pictures. */
   [data-at='left'] .end { flex-direction: row-reverse; right: auto; left: calc(-1 * var(--less)); }
   /* At the other end, in the room the controls leave for it. */
@@ -375,6 +401,8 @@
   .way { --way: 0px; position: relative; width: 100%; height: var(--way); }
   /* by hand: a picture that small still shows who is in it */
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
+  /* by hand: a page of a book is higher than wide, so it takes three controls where a film takes four */
+  .shot.page { display: block; width: calc(3 * var(--size-control)); margin: 0; aspect-ratio: var(--shape-poster); }
   .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }

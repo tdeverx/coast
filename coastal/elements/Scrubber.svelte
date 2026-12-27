@@ -1,16 +1,18 @@
 <!--
   Where something is, on one line from its start to its end. Press or drag along it to go somewhere else.
-  With chapters the line is cut where each begins.
+  The line is cut where a chapter begins, and where an intro, a recap or the credits begin and end.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
-  import { clock } from './note';
-  import { hops, type Chapter } from './playing';
+  import { resized } from '../materials/resized';
+  import { hops, partsOf, place, type Chapter, type Playing, type Segment } from './playing';
 
-  let { label, at, length, onseek, chapters = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
+  let { label, kind = 'film', at, length, onseek, chapters = [], segments = [], disabled = false, tall = false, moving = $bindable(), pointing = $bindable() }: {
     /** What it is the time of, for a screen reader. */
     label: string;
+    /** What it is a line of. For a book it counts in pages, and the keys go one at a time. */
+    kind?: Playing['kind'];
     /** Where it is, in seconds. */
     at: number;
     /** How long it is, in seconds. */
@@ -19,6 +21,8 @@
     onseek: (seconds: number) => void;
     /** The line is cut where each of them begins. */
     chapters?: Chapter[];
+    /** An intro and the like, in seconds. The line is cut at both ends of each. */
+    segments?: Segment[];
     /** It still says where it is, and cannot be moved, like when someone else has the controls. */
     disabled?: boolean;
     /** All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. */
@@ -33,27 +37,34 @@
   // The line answers as an icon does, by how much of its ink there is. Held, it stays as clear as pointed at: someone is looking at where it goes.
   const answer = useAnswer(() => !disabled, () => false);
 
-  /** From where to where each part goes. Without chapters it is one. */
-  const parts = $derived.by(() => {
-    const cuts = [0, ...chapters.map(({ at }) => at).filter((at) => at > 0 && at < length), length];
-    return cuts.slice(1).map((to, i) => ({ from: cuts[i]!, to }));
-  });
+  // How wide the line is, and how short a part of it may be, in px.
+  let wide = $state(0), short = 0;
+  const sized: Attachment<HTMLElement> = (node) => {
+    short = parseFloat(getComputedStyle(node).getPropertyValue('--space-nest'));
+    // It gets a little shorter while there are buttons beside it, which moves no cuts. by hand: less than a quarter of its width
+    return resized(() => { if (Math.abs(node.offsetWidth - wide) > wide / 4) wide = node.offsetWidth; }, node);
+  };
+  const parts = $derived(partsOf({ length, chapters, segments }, wide ? (short / wide) * length : 0));
   const done = ({ from, to }: { from: number; to: number }): Attachment<HTMLElement> => (node) => {
     node.style.setProperty('--long', String(length ? (to - from) / length : 1));
     node.style.setProperty('--done', String(to > from ? Math.min(1, Math.max(0, (now - from) / (to - from))) : 0));
   };
   const drag: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
-    const read = (event: PointerEvent) => { const box = node.getBoundingClientRect(); return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * length; };
+    let across = 0;
+    const under = () => { const box = node.getBoundingClientRect(); return Math.min(1, Math.max(0, (across - box.left) / box.width)) * length; }, read = (event: PointerEvent) => { across = event.clientX; return under(); };
+    // It can get longer or shorter under a mouse that lies still, which then points at something else.
+    const off = resized(() => { if (pointing !== undefined && moving === undefined) pointing = under(); }, node);
     // What holds it may stretch along with a hand. This one goes along the line instead.
     node.addEventListener('pointerdown', (event) => { if (event.button || disabled) return; event.stopPropagation(); node.setPointerCapture(event.pointerId); moving = read(event); }, { signal });
     node.addEventListener('pointermove', (event) => { if (event.pointerType !== 'touch') pointing = read(event); if (moving !== undefined && node.hasPointerCapture(event.pointerId)) moving = read(event); }, { signal });
     node.addEventListener('pointerup', () => { if (moving !== undefined) onseek(moving); moving = undefined; }, { signal });
     node.addEventListener('pointerleave', () => { pointing = undefined; }, { signal });
     node.addEventListener('pointercancel', () => { moving = undefined; }, { signal });
-    return () => { stop.abort(); pointing = undefined; };
+    return () => { stop.abort(); off(); pointing = undefined; };
   };
-  const steps: Record<string, number> = { ArrowLeft: -hops.back, ArrowDown: -hops.back, ArrowRight: hops.back, ArrowUp: hops.back, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity };
+  const hop = $derived(kind === 'book' ? 1 : hops.back);
+  const steps: Record<string, number> = $derived({ ArrowLeft: -hop, ArrowDown: -hop, ArrowRight: hop, ArrowUp: hop, PageDown: -hops.page, PageUp: hops.page, Home: -Infinity, End: Infinity });
   function key(event: KeyboardEvent) {
     const by = steps[event.key];
     if (by === undefined || disabled) return;
@@ -62,7 +73,7 @@
   }
 </script>
 
-<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={`${clock(now)} of ${clock(length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
+<div class="scrubber" class:tall role="slider" tabindex="0" aria-label={label} aria-disabled={disabled || undefined} aria-valuemin={0} aria-valuemax={Math.round(length)} aria-valuenow={Math.round(now)} aria-valuetext={kind === 'book' ? `${place(kind, now)} of ${length}` : `${place(kind, now)} of ${place(kind, length)}`} onkeydown={key} data-ink={inkOf(Math.min(1, answer.steps), disabled)} {@attach drag} {@attach sized} {@attach answer.watch}>{#each parts as part (part.from)}<span class="part" {@attach done(part)}><i></i></span>{/each}</div>
 
 <style>
   /* The line is thin, what you press is not. */
