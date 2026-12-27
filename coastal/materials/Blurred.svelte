@@ -3,6 +3,7 @@
   is worked out again with every step it moves. It fills what it stands in, and that cuts it off.
 -->
 <script lang="ts">
+  import { gone } from '../elements/gone';
   import { onPicture } from '../tokens/materials';
   let { art, from = 'top' }: {
     art: string;
@@ -11,7 +12,7 @@
   } = $props();
 </script>
 
-<img src={art} alt="" draggable="false" data-from={from} style:--soft="{onPicture.blur}px" />
+<img src={art} alt="" draggable="false" onerror={gone} data-from={from} style:--soft="{onPicture.blur}px" />
 
 <style>
   /* by hand: past every side by more than twice the blur, where it would run out into nothing */

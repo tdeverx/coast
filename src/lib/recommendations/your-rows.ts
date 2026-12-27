@@ -21,6 +21,10 @@ export type RowPlan = {
   collections: boolean;
   /** Something you follow has a date in the next 90 days. */
   releases: boolean;
+  /** Shows of at least three networks. */
+  networks: boolean;
+  /** Parties you were at with someone else. */
+  nights: boolean;
 };
 
 export type Decade = { from: number; items: MediaView[] };
@@ -34,3 +38,14 @@ export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | '
 export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cover[]>; counts: Record<string, number> };
 /** `at`: which of them comes next, counted from 0. */
 export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: number };
+
+/** `artworks`: up to six posters. */
+export type Network = { name: string; many: number; covers: Cover[] };
+export type NetworksAnswer = { networks: Network[] };
+export type ItemsAnswer = { items: MediaView[] };
+/** `at`: when it starts. */
+export type Airing = { network: string; at: string; item: MediaView };
+export type TonightAnswer = { airing: Airing[] };
+/** An evening with friends that is over. `with`: who else was there. */
+export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
+export type NightsAnswer = { nights: Night[] };

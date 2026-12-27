@@ -9,13 +9,13 @@
   import Text from './Text.svelte';
   let { art, as = 'close', open = false, shape = 'poster', text = '', back, peaks = [], felt = [], at = [0.5, 0.5] }: {
     art: string;
-    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. `snow`: under snow, as between two channels. `felt`: with what people felt standing along its foot, where in it they did. `through`: only through the letters of `text`, and nearer until it is all there. `stripes`: only its colours, from side to side. `letter`: in an envelope with `text` on it. */
-    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt' | 'snow' | 'felt' | 'through' | 'stripes' | 'letter';
+    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. `snow`: under snow, as between two channels. `felt`: with what people felt standing along its foot, where in it they did. `stripes`: only its colours, from side to side. `letter`: in an envelope with `text` on it. */
+    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt' | 'snow' | 'felt' | 'stripes' | 'letter';
     /** All of the picture is there. For a `turn`, its back. */
     open?: boolean;
     /** The same as the card has. */
     shape?: 'poster' | 'wide' | 'square';
-    /** What stands on a `sleeve`, one thing on each line, the line of `words`, a name to look `through`, what the `letter` is about, or what the back of a `turn` is called. */
+    /** What stands on a `sleeve`, one thing on each line, the line of `words`, what the `letter` is about, or what the back of a `turn` is called. */
     text?: string;
     /** The other picture of a `turn`. */
     back?: string;
@@ -57,7 +57,6 @@
       <span class="sleeve"><img class="field" src={art} alt="" draggable="false" /><span class="cover shade"></span><span class="said">{#each text.split('\n') as line (line)}<Text role="title">{line}</Text>{/each}</span></span>
     {:else if as === 'snow'}<span class="snow" {@attach fade(() => !open, 'push')}><canvas width="240" height="135" {@attach snows}></canvas></span>
     {:else if as === 'felt'}<span class="cover foot"><Shade edge="bottom" /></span>{#each felt as one (one.at)}<span class="pile" {@attach put({ '--at': one.at })}>{#each { length: Math.min(PILE, one.many) }, i}<span class="feels" {@attach put({ '--deep': i })}><Text role="title">{one.sign}</Text></span>{/each}</span>{/each}
-    {:else if as === 'through'}<svg class="name" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-lg-ignore><mask {id}><rect width="160" height="90" fill="white" fill-opacity="0.82" /><text x="80" y="45" fill="black">{text}</text></mask><rect class="sheet" width="160" height="90" mask="url(#{id})" /></svg>
     {:else if as === 'letter'}<span class="envelope"><Blurred {art} /><span class="paper"></span><span class="said middle"><Text role="title">{text}</Text></span></span><span class="flap"><Blurred {art} /><span class="paper"></span></span>
     {:else if as === 'words' || as === 'sound'}
       <img class="again" src={art} alt="" draggable="false" data-lg-ignore />
@@ -106,11 +105,6 @@
   /* They lie on each other along the foot, and jump up when it is pointed at, the upper ones furthest. by hand: how far, and how close they lie */
   .pile { --at: 0; position: absolute; bottom: var(--space-nest); left: calc(var(--space-nest) + var(--at) * (100% - var(--size-control))); }
   .feels { --deep: 0; position: absolute; bottom: 0; transform: translateY(calc(-1 * var(--deep) * (0.65 + 0.6 * var(--open)) * var(--size-icon))); } /* by hand: as said above */
-
-  /* Nearer and nearer, until one is through the letter in the middle. */
-  .name { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(calc(1 + var(--open) * var(--open) * 40)); } /* by hand: until no letter is left in sight */
-  .sheet { fill: var(--canvas); }
-  text { font: var(--text-title); letter-spacing: var(--tracking-tight); text-anchor: middle; dominant-baseline: central; }
 
   /* A thin line out of the middle of it, drawn out over its whole height. by hand: so thin that nothing in it can be told apart */
   [data-as='stripes'] > img { transform: scaleY(calc(1 + (1 - var(--open)) * (1 - var(--open)) * 120)); }

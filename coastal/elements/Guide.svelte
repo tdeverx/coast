@@ -1,12 +1,13 @@
 <!-- What is on tonight, as a guide: a line for each network, everything as long as it takes, and now as a line through each. -->
 <script module lang="ts">
-  /** `at` and `minutes` in minutes, `at` since midnight. */
+  /** Things on at the same time need a line each, and those may have the same name. `at` and `minutes` in minutes, `at` since midnight. */
   export type Shown = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
   export type Channel = { name: string; all: Shown[] };
 </script>
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { gone } from './gone';
   import Text from './Text.svelte';
   let { channels, start, now, says, children }: {
     channels: Channel[];
@@ -26,8 +27,8 @@
 
 <div class="guide" {@attach put({ '--long': long })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
   <div class="hours">{#each hours as hour (hour)}<span class="hour" {@attach put({ '--begins': since(hour) })}><Text role="small" quiet counts>{says(hour)}</Text></span>{/each}{#if now !== undefined}<span class="hour now"><Text role="small" counts>{says(now)}</Text></span>{/if}</div>
-  {#each channels as { name, all } (name)}
-    <div class="channel"><span class="name"><Text role="title" lines={1}>{name}</Text></span>{#each all as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}<span class="picture" data-corner><img src={one.art} alt="" draggable="false" /></span>{/snippet}{@render children(one, picture)}<span class="words"><Text lines={1}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span></div>{/each}{#if now !== undefined}<span class="line"></span>{/if}</div>
+  {#each channels as { name, all }, line (line)}
+    <div class="channel"><span class="name"><Text role="title" lines={2}>{name}</Text></span>{#each all as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}<span class="picture" data-corner><img src={one.art} alt="" draggable="false" onerror={gone} /></span>{/snippet}{@render children(one, picture)}<span class="words"><Text lines={1}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span></div>{/each}{#if now !== undefined}<span class="line"></span>{/if}</div>
   {/each}
 </div>
 

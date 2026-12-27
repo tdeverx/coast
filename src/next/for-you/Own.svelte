@@ -4,13 +4,14 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Rank, Rating, Section, Swap, Text, Waiting } from 'coastal';
+  import { Button, Cutout, Deck, Empty, Guide, Rank, Rating, Section, Stub, Swap, Text, Waiting, World } from 'coastal';
   import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
   import { nameOf } from '../titles';
-  import type { Asks, Filled, One } from './asks';
+  import type { Asks } from './asks';
+  import { clock, endings, minuteOf, type Choice, type Filled, type One } from './cards';
   import type { Own } from './spread';
   let { own, asks, known, rated = [] }: {
     own: Own;
@@ -22,19 +23,22 @@
 
   let filled = $state.raw<Filled | 'none' | 'failed'>(), near = $state(false);
   // svelte-ignore state_referenced_locally (where the row starts)
-  let stars = $state(rated[0] ?? 5);
-  /** What each rating holds, once it was looked at. */
+  const ends = endings(), chooses = own.row === 'stars' || own.row === 'in-time' || own.row === 'networks';
+  /** What was chosen in its title: how many stars, until when, or which network. */
+  // svelte-ignore state_referenced_locally (where the row starts)
+  let choice = $state<Choice>(own.row === 'stars' ? rated[0] ?? 5 : own.row === 'in-time' ? ends.first : '');
+  /** What each choice holds, once it was looked at. */
   let given = $state.raw<Record<string, Filled>>({});
-  async function load(which = stars) {
-    if (own.row === 'stars' && given[which]) { filled = given[which]; return; }
+  async function load(which = choice) {
+    if (chooses && given[which]) { filled = given[which]; return; }
     filled = undefined;
     try {
       const answer = await asks.fill(own, which);
-      if (own.row === 'stars') { if (answer) given = { ...given, [which]: answer }; if (which !== stars) return; }
+      if (chooses) { if (answer) given = { ...given, [which]: answer }; if (which !== choice) return; }
       filled = answer ?? 'none';
-    } catch { if (which === stars) filled = 'failed'; }
+    } catch { if (which === choice) filled = 'failed'; }
   }
-  $effect(() => { if (near) void load(stars); });
+  $effect(() => { if (near) void load(choice); });
   const all = $derived(typeof filled === 'object' ? filled : undefined), cards = $derived(all?.cards ?? []);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
@@ -57,12 +61,17 @@
       case 'miss': return 'Don’t miss';
       case 'releases': return 'Coming up';
       case 'years': return 'Through the years';
-      case 'stars': return `You gave these ${stars} stars`;
+      case 'stars': return `You gave these ${choice} stars`;
+      case 'in-time': return `Over by ${clock(Number(choice))}`;
+      case 'tonight': return 'On tonight';
+      case 'networks': return choice ? String(choice) : 'Networks';
+      case 'nights': return 'Nights with friends';
       case 'albums': return 'Played a lot lately';
       case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'like' ? likeSays : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : undefined);
+  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'like' ? likeSays : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const later = () => { choice = ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!; };
   const lines = $derived(own.row === 'top' && own.kind === 'movie');
 </script>
 
@@ -72,19 +81,27 @@
 {#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
 {#snippet genreSays()}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} />{/snippet}</Swap>{/if}{/snippet}
-{#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => stars, (value) => { if (value) stars = value; }} />{/snippet}
+{#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) choice = value; }} />{/snippet}
+{#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
+{#snippet back()}<Button bare icon="arrowLeft" label="All networks" onclick={() => (choice = '')} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'left-off' ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || (own.row === 'networks' && !choice) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load()} /></Empty>
-  {:else}<Empty caption sky="clear" title="Nothing with this many stars" />{/if}
+  {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss'} {known} onpoint={point(it)} />{/snippet}
 
-{#if filled !== 'none' || own.row === 'stars'}
-  <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={own.row === 'stars' ? String(stars) : ''} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
-    instead={filled === 'failed' ? nothing : !all ? waiting : own.row === 'stars' && !cards.length ? nothing : undefined}>
-    {#if all?.piles}
+{#if filled !== 'none' || chooses && choice}
+  <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={String(choice)} end={own.row === 'networks' && choice ? back : undefined} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
+    instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
+    {#if all?.piles && own.row === 'networks'}
+      {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => (choice = id)} />{/each}
+    {:else if all?.channels}
+      <Guide channels={all.channels} start={all.start ?? 0} now={minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
+    {:else if own.row === 'nights'}
+      {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.tall}><Title {title} still {known} /></Stub>{/each}
+    {:else if all?.piles}
       {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
     {:else if lines}
       {#each cards as it, at (it.title.id)}<Rank as={at ? 'line' : 'step'} spans={!at} place={at ? it.place : undefined}><Title title={it.title} large={!at} still={!!at} place={at ? 'side' : undefined} {known} /></Rank>{/each}

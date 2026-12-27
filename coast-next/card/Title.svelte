@@ -35,8 +35,6 @@
     entry?: ComponentProps<typeof TitleMenu>['entry'];
     /** The cards round it can be picked together. While that goes on a press picks it, and nothing else comes up. */
     picks?: Picks;
-    /** For a row that shows its cards in another way: anything a `Card` takes. Its badges come with the others, and its corners go before them. */
-    card?: Partial<ComponentProps<typeof Card>>;
     /** Whether it stands on top of For You. */
     featured?: boolean;
     onopen?: () => void;
@@ -51,7 +49,7 @@
   const now = $derived({ ...title.facts, ...mine.of(title.id), ...(saved !== undefined && { saved }) });
   // Asking for it does not bring it, so this goes by what the library says.
   const here = $derived(!away && hereOf(title.facts));
-  const { badges: extra = [], corners: put, ...rest } = $derived(card);
+  const { badges: extra = [], corners: put, ...rest } = $derived(more);
   const picking = $derived(!!picks?.on), picked = $derived(picking && picks!.has(title.id));
   const badges = $derived([...badgesOf(now), ...extra, ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : []), ...(picked ? [{ id: 'picked' as const, icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : [])]);
   const corners = $derived.by(() => {
@@ -66,6 +64,6 @@
     {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line} leads={large ? { icon: 'info', label: 'Learn more' } : undefined}
       badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
-      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} {...more} />
+      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} {...rest} />
   {/snippet}
 </TitleMenu>

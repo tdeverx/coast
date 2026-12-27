@@ -18,7 +18,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -33,6 +33,8 @@
     here?: boolean;
     /** In a line of a row that has several, or in the side: a small card with its name beside it. */
     place?: 'side';
+    /** Drawn in place of its picture, for a row that shows its cards in another way. */
+    picture?: Snippet;
     /** Nothing happens when someone stays on it, where a row has no room for a card that grows. */
     still?: boolean;
     /** It is out of its row, with its trailer. `there`: large enough for what is on it. */
@@ -94,7 +96,7 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}

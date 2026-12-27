@@ -1,0 +1,91 @@
+// What stands in a row: a card and the line under it that says why it is there, a day, a ticket or a line of television. No questions and no looks in here.
+import type { Airing } from '#lib/recommendations/your-rows.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { MediaView } from '#lib/ui/types.js';
+import type { Face } from 'coastal';
+import { long } from '../card/badges';
+import { picturesOf } from '../pictures';
+import { nameOf, shownOf, type Shown } from '../titles';
+
+export type One = {
+  title: Shown;
+  /** The one it is like, for a title that goes along. */
+  seed?: MediaView;
+  /** What stands before it: a place, a day or a decade, with a few words over it. */
+  place?: number | string; label?: string;
+  /** For a ticket: which evening, when, and who else was there. */
+  day?: string; hour?: string; faces?: Face[]; key?: string;
+};
+/** Something on television. `at` in minutes since midnight. */
+export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
+export type Channel = { name: string; all: Slot[] };
+export type Pile = { id: string; name: string; line: string; arts: string[]; href: string };
+export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number };
+/** What a row has in its title to choose from: how many stars, until when, or which network. */
+export type Choice = string | number;
+
+/** Fewer than this is no row. */
+export const ENOUGH = 3, MANY = 20, LINES = 4;
+export const known = (item: ShelfItem): item is MediaView => !('href' in item);
+const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** What it has in common with all of these, by what the catalogue says it is. */
+export const shares = (item: MediaView, ...all: MediaView[]) => upper((item.genres ?? []).filter((genre) => all.every(({ genres }) => genres?.includes(genre))).slice(0, 2).join(', ').toLowerCase());
+export const made = ({ genres, runtimeMinutes, year }: MediaView) => [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', ');
+export const card = (item: MediaView, line: string | undefined, more: Omit<One, 'title'> = {}): One => ({ title: { ...shownOf(item), line: line || (item.year ? String(item.year) : undefined) }, ...more });
+
+/** A day as the calendar has it, whatever the time zone. */
+const dateOf = (item: MediaView) => { const [year, month, day] = (item.releaseDate ?? item.firstAiredAt ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
+/** What comes when, one card for each title and day, with the day before the first of it. */
+export function daysOf(items: ShelfItem[], now = new Date()): One[] {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), found = new Map<string, { item: MediaView; date: Date; many: number }>();
+  for (const item of items) {
+    const date = known(item) ? dateOf(item) : undefined;
+    if (!date || !known(item) || date < today) continue;
+    const key = `${item.showId ?? item.id} ${date.getTime()}`, had = found.get(key);
+    if (had) had.many += 1; else found.set(key, { item, date, many: 1 });
+  }
+  let last = 0;
+  return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MANY).map(({ item, date, many }) => {
+    const away = Math.round((date.getTime() - today.getTime()) / 86400000), fresh = date.getTime() !== last;
+    last = date.getTime();
+    const line = item.kind !== 'episode' ? (item.kind === 'show' ? 'A new show' : 'Comes out') : many > 1 ? `${many} episodes` : item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}`;
+    const label = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
+    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label }) };
+  });
+}
+const pad = (much: number) => String(much).padStart(2, '0');
+/** 1410 is 23:30, and what is after midnight begins again. */
+export const clock = (minutes: number) => `${pad(Math.floor(minutes / 60) % 24)}:${pad(minutes % 60)}`;
+export const minuteOf = (date: Date) => date.getHours() * 60 + date.getMinutes();
+/** When an evening can be over, every half hour: the first leaves room for a film, eleven o'clock is a good one to begin with. by hand: how long a film is, and when it is late */
+export function endings(now = new Date()): { all: number[]; first: number } {
+  const from = Math.ceil((minuteOf(now) + 90) / 30) * 30, all = Array.from({ length: 6 }, (_, i) => from + i * 30);
+  return { all, first: all.find((at) => at >= 1380) ?? all.at(-1)! };
+}
+/** A line for each network. Parts of one show that follow each other are one, and what is on at the same time gets a line of its own. */
+export function channelsOf(airing: Airing[]): Channel[] {
+  const lines: Channel[] = [], shows = new Map<string, Slot & { many: number }>();
+  for (const { network, at, item } of airing) {
+    const art = picturesOf(item, true)[0], begins = minuteOf(new Date(at)), minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${network} ${item.showId}`, had = shows.get(key); // by hand: an hour where nobody says, and never too short to press
+    if (!art) continue;
+    if (had) { had.many += 1; had.minutes += minutes; had.line = `${had.many} episodes`; continue; }
+    const slot = { id: item.id, name: item.showTitle ?? nameOf(item), line: `Season ${item.seasonNumber}, episode ${item.episodeNumber}`, art, at: begins, minutes, many: 1 };
+    shows.set(key, slot);
+    const free = lines.find(({ name, all }) => name === network && all.every((one) => one.at + one.minutes <= begins));
+    if (free) free.all.push(slot); else lines.push({ name: network, all: [slot] });
+  }
+  // The networks with most on, so the row stays one that fits on a screen.
+  return lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, LINES);
+}
+/** What was watched when, as someone would say it. */
+export const watchedIn = (when: string | undefined, now = new Date()) => {
+  if (!when) return undefined;
+  const date = new Date(when);
+  return `Watched in ${date.toLocaleDateString('en-GB', date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}`;
+};
+/** In turns from each, and nothing twice. */
+export function inTurns<Item extends { id: string }>(lists: Item[][], many: number): { item: Item; from: number }[] {
+  const seen = new Set<string>(), all: { item: Item; from: number }[] = [];
+  for (let at = 0; all.length < many && lists.some((list) => at < list.length); at++) lists.forEach((list, from) => { const item = list[at]; if (item && !seen.has(item.id) && all.length < many) { seen.add(item.id); all.push({ item, from }); } });
+  return all;
+}

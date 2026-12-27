@@ -8,6 +8,7 @@
   import Look from './Look.svelte';
   import Media from './Media.svelte';
   import { useNearby } from './nearby.svelte';
+  import { gone } from './gone';
   import Text from './Text.svelte';
   let { name, line, arts, as = 'pile', many = 1, onclick, onpoint }: {
     name: string;
@@ -42,10 +43,10 @@
       {#if arts[2]}<span class="film after"><Look {aside}><Media art={arts[2]} name="" /></Look></span>{/if}
       <span class="face"><Look shape="circle" {near} {held} {aside}><Media art={arts[0]} {name} shape="circle" /></Look></span>
     {:else if as === 'record'}
-      <span class="disc"><span class="grooves"></span><span class="label"><img src={arts[0]} alt="" draggable="false" /></span></span>
+      <span class="disc"><span class="grooves"></span><span class="label"><img src={arts[0]} alt="" draggable="false" onerror={gone} /></span></span>
       <Look shape="square" {near} {held} {aside}><Media art={arts[0]} name="" shape="square" /></Look>
     {:else}
-      <Look shape="wide" {near} {held} {aside}><span class="both" data-corner><span class="half first"><img src={arts[0]} alt="" draggable="false" /></span><span class="half then"><img src={arts[1]} alt="" draggable="false" /></span></span></Look>
+      <Look shape="wide" {near} {held} {aside}><span class="both" data-corner><span class="half first"><img src={arts[0]} alt="" draggable="false" onerror={gone} /></span><span class="half then"><img src={arts[1]} alt="" draggable="false" onerror={gone} /></span></span></Look>
     {/if}
     <button class="hit" type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
