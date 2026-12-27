@@ -1,5 +1,6 @@
 import { withoutRequestConfig } from '#lib/server/config.js';
 import { sharedResourcePath } from '#lib/sharing/policy.js';
+import { inTime, knowsStream } from '../clock.server';
 import { timelinePosition, type RoomState } from './model';
 
 /**
@@ -15,11 +16,12 @@ type Piece = { number: number; start: number; length: number; path: string; key:
 export type PartyReader = {
   userId: string;
   mediaId: string;
+  /** The stream of this one player. */
+  sessionId: string;
   instanceId: string;
   /** The piece as this person's own transcode names it. */
   path: string;
   signal: AbortSignal;
-  /** Reads one piece completely, so a slow line never holds up the transcode. */
   read: (path: string, signal: AbortSignal) => Promise<Response>;
   stop: (deviceId: string, playSessionId: string) => Promise<void>;
   /** Ends this person's own transcode, which would otherwise go on to the end of the film. */
@@ -58,7 +60,6 @@ const restMs = 120_000;
 const ahead = 2;
 /** An administrator can let Jellyfin delete old pieces; its default keeps twelve minutes. */
 const behindSeconds = 300;
-const maximumBytes = 64 * 1024 * 1024;
 
 // Coast is one process. Module reloads in development must find the same transcodes.
 const store = Symbol.for('coast.party.transcodes');
@@ -194,10 +195,14 @@ function strike(group: Group, run: Run) {
   if (group.run === run) endRun(group);
 }
 
+/** A piece of someone's video, from their party's transcode where that fits, or nothing when this isn't one. */
+export async function streamPiece(reader: PartyReader): Promise<Response | null> {
+  const piece = partyPiece(reader.path), room = piece && roomOf(reader.userId, reader.mediaId);
+  if (!piece) return null;
+  return room && await fromParty(reader, room, piece) || inTime(reader.sessionId, piece.number, await reader.read(reader.path, reader.signal));
+}
 /** The piece from the party's transcode, or nothing when this person should use their own. */
-export async function partySegment(reader: PartyReader): Promise<Response | null> {
-  const room = roomOf(reader.userId, reader.mediaId), piece = room && partyPiece(reader.path);
-  if (!room || !piece) return null;
+async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
   const id = `${room.place.id} ${reader.instanceId} ${piece.key}`;
   let group = state.groups.get(id);
   if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, strikes: 0, restUntil: 0 });
@@ -210,6 +215,8 @@ export async function partySegment(reader: PartyReader): Promise<Response | null
     tidyEmpty(group);
   }
   const own = () => { viewer.inARow = 0; viewer.own = true; return null; };
+  // What their player holds is unknown, for a new stream and after a restart of Coast. One more piece of their own shows where the next has to follow.
+  if (!knowsStream(reader.sessionId)) return own();
   if (Date.now() < group.restUntil) return own();
   if (group.viewers.size > 1 && !(group.run && covers(group.run, piece)) && !mayStart(group, room, piece)) {
     await settled(room, reader.signal);
@@ -228,10 +235,9 @@ export async function partySegment(reader: PartyReader): Promise<Response | null
   const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const response = await reader.read(sharedResourcePath(reader.path, {
+    const response = await inTime(reader.sessionId, piece.number, await reader.read(sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), AbortSignal.timeout(opening ? firstMs : nextMs));
-    if (response.status !== 200 && response.status !== 206) throw new Error('The shared transcode has no such piece.');
+    }), AbortSignal.timeout(opening ? firstMs : nextMs)), true);
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
     if (known && performance.now() - started > madeAgainMs) strike(group, run);
@@ -254,13 +260,4 @@ export async function partySegment(reader: PartyReader): Promise<Response | null
 }
 function tidyEmpty(except: Group) {
   for (const [id, group] of [...state.groups]) if (group !== except && !group.viewers.size) { endRun(group, [...except.viewers.values()].at(-1)?.reader); state.groups.delete(id); }
-}
-
-/** Reads a piece to its end before it is passed on. */
-export async function wholePiece(response: Response) {
-  if (Number(response.headers.get('content-length') ?? 0) > maximumBytes) {
-    await response.body?.cancel();
-    throw new Error('This piece is too large to share.');
-  }
-  return new Response(await response.arrayBuffer(), { status: response.status, headers: response.headers });
 }
