@@ -1,0 +1,32 @@
+{
+  "epoch": "party-failed-player-2026-12-27",
+  "baseline": "c5a9e0d8fc46090cb3f436e1ed2a7525a93c9bb9",
+  "blanketAcceptance": false,
+  "review": [
+    "When one person's player gave up in a party, everyone stayed paused for good: a failed player reports that it is unavailable, and Pause together waited for that as it does for loading. Seen on a Mac mini in 1 of 5 parties of four that skipped an intro, after several slow answers from Jellyfin. The rule is as old as parties.",
+    "A browser whose player gives up in a party now loads the item anew once at the party's place, at most once a minute, by the way that already follows a change of item. If that fails too, the others go on and the person sees the error with its retry. A party in which nobody can play stays paused.",
+    "Checked: the party and client tests, with new cases for both rules, and three people in Chrome against Jellyfin 12.4 with one person's video cut off. Restored after the failure, that person was back at the party's place in 2 of 2 runs. Never restored, the other two played on in 1 of 1. Not checked: Safari, several people failing at once, music. A heartbeat runs no other statement than before."
+  ],
+  "files": {
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "f0e35eaced05f678b2c623375caafcfcee4cd2a7b3fc04397e1fabd2cebc38f0",
+      "current": "e5781e9783155d72437dbfc86b37644fcccbf6e196ac4ed38713cfe1489aa1c3"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "229749da05ae6bcee93b9575edd6d0b05ab14052098e8dd84100b5c6cbf68476",
+      "current": "5925c29798614ccd31f0c5196dc9011d99d3b20268272e32a2779e346dd92370"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",
+      "current": "a51a92e5c74da187122581255de52430dabae9712e1e8286af281e8db34a9479"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "f6ecb9216ce16067f0d6fcd83c7bd580a489da34bc3433f2eb4aa5d25a133f15",
+      "current": "cb0a330264e15c2415e3a67901cd7e003d33a65306d407f825152d26cbe47d91"
+    },
+    "tests/synced-onboarding-db.test.ts": {
+      "previous": "3bad5542bfbebe23c95b8dac89400f9e3ea0711d611b840df526fca31b1027c8",
+      "current": "cc0e8825cb1ed5a5d3e4d0d6f1fcc2f2f89a5034b5be946ebe93723c9687fac4"
+    }
+  }
+}

@@ -3,7 +3,7 @@
 // component is being made, and give it the elements with `video`, `audio` and `host`.
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced} from '#lib/playback/synced/client.svelte.js';
 import {alignStep} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -518,6 +518,7 @@ export function createPlaybackEngine(options: {
       }
       return;
     }
+    if (partyRoom && !sharedMode && reloadSynced()) return;
     error = playbackFailureMessage(reason.status, code);
   }
   function update() {

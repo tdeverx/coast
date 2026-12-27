@@ -20,6 +20,8 @@ Verification: isolated database fixtures cover atomic invite redemption/revocati
 
 Party item changes use the prepared playback descriptor (identity, transport, edition and duration), rather than the previous item’s category. Video/audio transitions reset obsolete queue state, retain participants and recheck control permissions on bounded revision-conflict retries. Delayed heartbeat responses cannot overwrite a newer transition. Unresolved item changes surface a failure and stop the unmatched local source. Future synchronized media must supply an actual supported playback/timeline adapter; an unsupported medium is not treated as video implicitly. Foreground video hides browsing content and the media-details modal even while paused; hidden hero trailers pause and do not attach new sources until browsing is visible again.
 
+When someone's player gives up in a party (a network or decoding error), their browser loads the item anew once at the party's place, at most once a minute. The others wait meanwhile, as for anyone who joins. If that fails too, the person is marked unavailable, sees the error with its retry, and **Pause together** no longer waits for them. Only when nobody who is there can play does the party stay paused.
+
 ## The open line
 
 `GET /api/v1/synced/{id}/events` is a server-sent event stream for a joined member, one per tab while in a party. It passes the same checks as the other party routes, then holds no database connection. `src/lib/playback/synced/lines.server.ts` keeps the open lines in memory (Coast is one process) and `line.ts` is the browser's side. The classic interface never opens a line and works as before.
