@@ -16,6 +16,7 @@ import { AppError } from '../security/errors';
 import { changeMemberAccess } from './account-management.server';
 import { hashToken, requireArea, requireUser, updateMemberFeatures, type SessionUser } from './index';
 import { saveInvitePreset } from './invites.server';
+import { requireProof } from './security.server';
 
 type Sql = ReturnType<typeof getSql>;
 type Target = {
@@ -374,16 +375,18 @@ export async function saveAdminAreas(actor: SessionUser | null, raw: unknown) {
 }
 
 /** Hands the server to another admin. There is always exactly one owner, so whoever it was is an admin from then on. */
-export async function handOver(actor: SessionUser | null, raw: unknown) {
+export async function handOver(actor: SessionUser | null, raw: unknown, sessionId?: string) {
   const owner = requireUser(actor);
   if (!owner.owner) throw new AppError(403, 'Only the owner hands the server over.', 'coast_owner_required');
-  const input = v.parse(v.strictObject({ to: uuid, password: v.pipe(v.string(), v.maxLength(128)) }), raw);
+  const input = v.parse(v.strictObject({ to: uuid, password: v.optional(v.pipe(v.string(), v.maxLength(128))) }), raw);
   if (input.to === owner.id) throw new AppError(400, 'Choose another admin.');
   await getSql().begin(async (db) => {
     await db`select pg_advisory_xact_lock(73001602)`;
     const [mine] = await db<{ hash: string | null; owner: boolean }[]>`select password_hash as hash, owner from users where id = ${owner.id} for update`;
     if (!mine?.owner) throw new AppError(403, 'Only the owner hands the server over.', 'coast_owner_required');
-    if (!mine.hash || !await Bun.password.verify(input.password, mine.hash)) throw new AppError(403, 'That is not your password.', 'password_incorrect');
+    // Someone without a password says who they are under Security first, and so may everyone.
+    if (input.password === undefined && sessionId) await requireProof({ user: owner, sessionId }, db);
+    else if (input.password === undefined || !mine.hash || !await Bun.password.verify(input.password, mine.hash)) throw new AppError(403, 'That is not your password.', 'password_incorrect');
     const [next] = await db<{ ready: boolean }[]>`select role = 'admin' and not disabled and password_hash is not null and membership_expires_at is null as ready
       from users where id = ${input.to} for update`;
     if (!next) throw new AppError(404, 'Account not found.');

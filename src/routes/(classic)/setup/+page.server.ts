@@ -6,6 +6,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { createFirstAdmin, checkLoginRate, requireAdmin } from '#lib/server/auth/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { setSessionCookie } from '#lib/server/auth/cookies.js';
+import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { tmdbCredential } from '#lib/providers/tmdb/credentials.js';
 import { configureInstance } from '#lib/providers/instances.server.js';
 import { setInstanceEnabled } from '#lib/application/provider-sources.server.js';
@@ -22,13 +23,14 @@ export const load = (async ({ locals, url }) => {
     adminName: admin ? locals.user?.username : undefined, step, authArtwork: await authArtwork() };
 }) satisfies PageServerLoad;
 export const actions = {
-  account: async ({ request, cookies, url, locals, getClientAddress }) => {
+  account: async (event) => {
+    const { request, cookies, url, locals, getClientAddress } = event;
     if (!locals.setup) return fail(409, {error: 'Coast is already configured.'});
     let session;
     try {
       checkLoginRate(`setup:${getClientAddress()}`);
       const form = await request.formData();
-      session = await createFirstAdmin({...v.parse(registrationSchema,Object.fromEntries(form)),email:form.get('email')||undefined});
+      session = await createFirstAdmin({...v.parse(registrationSchema,Object.fromEntries(form)),email:form.get('email')||undefined}, visitorOf(event));
     } catch (e) {
       return fail(e instanceof AppError ? e.status : 400, { error: v.isValiError(e) ? e.issues[0].message : e instanceof Error ? e.message : 'Setup could not be completed.' });
     }

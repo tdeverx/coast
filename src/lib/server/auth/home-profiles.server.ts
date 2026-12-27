@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { primaryProfile, profileArtwork, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
-import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireChangeOf, requireUser, verifyPassword, type SessionUser } from './index';
+import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireChangeOf, requireNoSecondStep, requireUser, verifyPassword, type SessionUser, type Visitor } from './index';
 import { getSql } from '../db';
 import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
 import { decryptCredential, encryptCredential } from '../security/credentials';
@@ -472,7 +472,7 @@ export async function beginHomePicker(ownerId: string, token: string) {
   });
 }
 
-export async function chooseHomeProfile(context: HomeSession, currentToken: string, id: unknown, digits: unknown, password?: string) {
+export async function chooseHomeProfile(context: HomeSession, currentToken: string, id: unknown, digits: unknown, password?: string, visitor?: Visitor) {
   const requested = checked(v.union([uuid,v.literal(primaryProfile)]),id);
   const pin = digits == null ? null : checked(pinSchema,digits);
   const token = randomToken(), tokenHash = await hashToken(token), currentHash = await hashToken(currentToken);
@@ -481,7 +481,7 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
     if (requested !== primaryProfile) throw new AppError(400,'Only the owner profile opens with a password.');
     const [owner] = await getSql()`SELECT username FROM users WHERE id=${context.ownerId}`;
     if (!owner) throw new AppError(404,profileMissing);
-    ownerPassword = (await verifyPassword({username:owner.username,password},`home:${context.ownerId}`)).id === context.ownerId;
+    ownerPassword = (await verifyPassword({username:owner.username,password},`home:${context.ownerId}`,visitor)).id === context.ownerId;
   }
   const result = await getSql().begin(async tx => {
     await requireFeature(context.ownerId,'homeProfiles',tx);
@@ -524,6 +524,8 @@ export async function chooseHomeProfile(context: HomeSession, currentToken: stri
 export async function verifyHomeMember(owner: SessionUser, sessionId: string, input: unknown, clientKey: string) {
   await requireFeature(owner.id,'homeProfiles');
   const member = await verifyPassword(input,clientKey);
+  // Whoever is in a home opens from its picker, so linking must not be a way around the second step.
+  await requireNoSecondStep(member.id);
   if (member.id === owner.id || member.role !== 'user' || member.access?.libraryOnly)
     throw new AppError(400,'Choose a different Coast member account.');
   await requireNoHome(getSql(),member.id);
@@ -637,7 +639,7 @@ export async function cancelHomePromotion(owner: SessionUser,id: unknown) {
   });
 }
 
-export async function claimHomeProfile(input: unknown) {
+export async function claimHomeProfile(input: unknown, visitor?: Visitor) {
   const data = checked(v.object({...accountSchema.entries,code:v.pipe(v.string(),v.regex(/^[a-zA-Z0-9_-]{43}$/))}),input);
   const claim = await hashToken(data.code), passwordHash = await Bun.password.hash(data.password);
   try {
@@ -663,7 +665,7 @@ export async function claimHomeProfile(input: unknown) {
       await tx`DELETE FROM home_profiles WHERE id=${profile.id}`;
       return publicUser(member);
     });
-    return newSession(member);
+    return newSession(member,visitor);
   } catch (error) {
     if ((error as {errno?:string}).errno === '23505') throw new AppError(409,'That username is already in use.');
     throw error;

@@ -1,0 +1,52 @@
+# Signing in and security
+
+Coast has its own accounts. There is no sign-in through Google, Jellyfin or another service.
+
+## Ways in
+
+- **Password**, with a username or the account's confirmed address.
+- **Email**: a six-digit code and a link, sent to the confirmed address. The code only works in the browser that asked for it. The link works in any browser, once, and only after a press, because mail programs open links by themselves. The answer is the same, and just as quick, whether there is an account or not.
+- **Passkey**: needs `https` (or `localhost`) and a name, not a bare IP address. A passkey belongs to the host name it was made on. Changing the address people open Coast at makes existing passkeys unusable, so keep another way in.
+
+An account needs at least one way in. The last one cannot be turned off.
+
+A **second step** is only asked after a password: a code from an authenticator app, or by email. A passkey or an emailed code is enough by itself. The first second step brings ten recovery codes, which are shown once and work once each. The classic interface asks for the second step too. Places that take a password but have no room for a second step refuse such an account.
+
+If someone loses everything, an admin who may change that account clears its second step with `DELETE /api/v1/admin/users/{id}/second-step`, after checking who is asking some other way. Nobody else can clear the owner's.
+
+## Confirm it's you
+
+Changing a password, an address, a way in or the second step first asks who is there: password, passkey or emailed code. It is not asked again for ten minutes, in that browser, for that person. Signing in counts. When a home's browser has someone else's profile open, the owner's answer does not count for them. Profiles in a home without an account of their own have no security settings.
+
+A new password signs out every other browser and revokes the account's API tokens.
+
+## Devices and strange sign-ins
+
+Each browser gets a random name in the `coast_device` cookie. It says nothing about the person, and stays after Log out so that the sign-in page can show who was there before. Coast keeps what the browser calls itself and its address with each sign-in. It has no location database, so it shows an address and not a place.
+
+The first sign-in from a browser an account was never in is **strange**: the person gets a note in Coast, and a letter if they left those on. **That was me** ends it. **Not me** signs that browser out at once. If it came in with the password, someone else knows the password, so until it is changed it only works in browsers that were theirs before. A strange browser cannot answer about itself or about another strange one.
+
+Sign-ins from before this version keep working. Coast names their browser the next time a page is opened there, and tells nobody.
+
+## Letters
+
+An admin sets up the mail server through `/api/v1/admin/mail`. Coast sends a test letter first and keeps the settings only if the server takes it. The password is stored encrypted and never leaves Coast. `ORIGIN` must be set, because letters carry links to it. Without a mail server everything that needs one is left out.
+
+Coast does not track letters, and they load nothing from anywhere.
+
+## What is kept
+
+| Table | What |
+| --- | --- |
+| `account_security` | Confirmed address, switches, and the authenticator secret (encrypted). An account without a row has the defaults. |
+| `passkeys` | Public key, host, counter and a name. |
+| `recovery_codes`, `sign_in_challenges` | Codes as keyed hashes; tokens and links as hashes. Open questions end after 10 to 30 minutes and take five wrong answers. |
+| `user_devices`, `sessions` | Which browser, how it came in, and from which address. |
+
+An account without a password holds the hash of a random one that nobody knows, and `account_security.has_password` is false. `users.password_hash` stays the sign of an account of its own.
+
+Limits on attempts are kept in memory and start over with the server.
+
+## Going back to an older version
+
+Migration 0126 only adds tables and columns, so an older version runs on it. It knows passwords only: **second steps are not asked there**, "not me" does not hold a known password back, and people without a password cannot get in until an admin sets one.

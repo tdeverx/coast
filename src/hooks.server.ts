@@ -21,8 +21,9 @@ import {
 } from '#lib/server/config.js';
 
 import { building, dev } from '$app/env';
-import { authenticateSession, setupState } from '#lib/server/auth/index.js';
+import { authenticateSession, nameSession, setupState } from '#lib/server/auth/index.js';
 import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
+import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { forgetGates, gateRound, keepGate, keptGate } from '#lib/server/auth/gate.server.js';
 import { assertSameOrigin } from '#lib/server/security/csrf.js';
 import { initializePlatform, platformStopping } from '#lib/server/startup.js';
@@ -72,18 +73,22 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     event.locals.home = session.home ?? (session.sessionId ? {
       sessionId:session.sessionId,ownerId:session.user.id,profileId:null,choosing:false,ownerVerified:true,
     } : undefined);
+    // Only a page someone opens names its browser. Its pictures and data ask at the same moment, and would each make up a name.
+    if (session.unnamed && !gate && event.request.headers.get('sec-fetch-dest') === 'document') await nameSession(session, visitorOf(event));
     if (session.token) setSessionCookie(event.cookies, session.token, session.expiresAt, event.url);
   }
   // The server accepts bodies large enough for a profile image, which only signed-in people can send.
   if (!session && Number(event.request.headers.get('content-length')) > 512 * 1024)
     return Response.json({ error: 'This request is too large.' }, { status: 413 });
+  // Someone else may sign in over whoever is here, whatever is still asked of that one.
+  const signsIn = event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
   const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
   const pickerImage = event.request.method === 'GET' && event.url.pathname.startsWith('/api/v1/profile/avatar/');
-  if (event.locals.home?.choosing && !homeRoute && !pickerImage && !['/logout','/setup'].includes(event.url.pathname)) {
+  if (event.locals.home?.choosing && !signsIn && !homeRoute && !pickerImage && !['/logout','/setup'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'Choose a profile first.'},{status:403});
     redirect(303,'/home-profiles');
   }
-  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
+  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
     redirect(303,'/library');
   }
@@ -101,7 +106,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   event.locals.needsTmdb = setup.needsTmdb;
   const config = gate?.config ?? await getFeatureConfig(event.locals.user?.id ?? null);
   const publicObservation = event.url.pathname === '/api/v1/analytics/events' && event.request.method === 'POST' && config.siteAccess === 'public-read-only';
-  const isPublic = publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
+  const isPublic = signsIn || publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
@@ -110,7 +115,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
   if (event.locals.setup && !['/setup'].includes(event.url.pathname)) redirect(303, '/setup');
 
-  if (event.locals.needsTmdb && !['/setup','/login','/logout'].includes(event.url.pathname)) {
+  if (event.locals.needsTmdb && !signsIn && !['/setup','/login','/logout'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json(
       {error:'A Coast administrator needs to connect TMDB to finish setup.',code:'tmdb_required'},
       {status:503,headers:{'Cache-Control':'private, no-store'}},
@@ -120,7 +125,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
 
   const onboardingImageRead = event.request.method === 'GET' && !!event.locals.user && ((/^\/api\/v1\/profile\/avatars(?:\/[0-9a-f-]{36})?$/).test(event.url.pathname) || event.url.pathname.startsWith(`/api/v1/profile/avatar/${event.locals.user.id}/`));
 
-  const asksOnboarding = !!event.locals.user && !gate && !['/onboarding', '/logout', '/setup','/connections/trakt/callback'].includes(event.url.pathname) && !onboardingImageRead;
+  const asksOnboarding = !!event.locals.user && !gate && !signsIn && !['/onboarding', '/logout', '/setup','/connections/trakt/callback'].includes(event.url.pathname) && !onboardingImageRead;
   if (asksOnboarding && await onboardingPending(event.locals.user!.id)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json(
       {
