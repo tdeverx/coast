@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { all: true }, more: [] };
+  export const about: About = { base: { all: true }, more: [{ title: 'past', all: { 'During an intro': { all: false, past: { type: 'Intro', start: 1690, end: 1780, name: 'Intro', label: 'Skip intro' } } } }] };
 </script>
 <script lang="ts">
   import { Cell, Cells, Controls, Hands, Surface, type Held } from '../../index';

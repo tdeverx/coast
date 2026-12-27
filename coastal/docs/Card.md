@@ -8,6 +8,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
+| `reel` | `HTMLVideoElement` |  | What plays, from a `Reel`: it moves over the picture, and plays on wherever else it is shown. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
 | `size` | `'card' \| 'large'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. |
@@ -42,6 +43,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 ```
 
 - Under a pointer or the keyboard the card lifts, gets a sheet of glass over it, and `action`, as the large button, and the button for `menu` come into focus. They are glass, so they are only made then.
+- With a `reel` the film moves over the picture, for one that is still playing somewhere, like the credits in a [FullPlayer](FullPlayer.md) whose `next` has the screen.
 - A finger opens the card with a tap and the same `menu` with a long press. Put the `action` in the menu too, or a finger cannot reach it.
 - While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.

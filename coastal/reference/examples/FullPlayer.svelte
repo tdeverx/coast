@@ -1,6 +1,7 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [] };
+  import { saltglass } from '../made-up';
+  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [{ title: 'next', all: { 'What comes next': { of: 'film', next: { id: saltglass.id, name: 'Saltglass', art: saltglass.wide, facts: ['Film', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'Starts in 12 seconds' } } } }] };
 </script>
 <script lang="ts">
   import { Chat, Frame, FullPlayer, Hands, type Held, type Playing } from '../../index';
@@ -20,6 +21,6 @@
 
 {#snippet content()}<Behind />{/snippet}
 {#snippet stage()}<FullPlayer {...rest} {hands} open={!!options.open} playing={now} bind:controls bind:volume={() => options.volume, (volume) => change('volume', volume)} bind:muted={() => !!options.muted, (muted) => change('muted', muted)}
-  onclose={stop} onplay={flip} onstop={stop} onseek={seek} onskip={() => (own = {})} onback={() => (own = {})} />{/snippet}
+  onclose={stop} onplay={flip} onstop={stop} onseek={seek} onskip={() => (own = {})} onback={() => (own = {})} onnext={() => change('next', undefined)} onstay={() => change('next', undefined)} />{/snippet}
 {#snippet pill()}<Chat lines={[]} {player} alone at="middle" shown={!!player && controls} onsend={() => {}} onreact={() => {}} ongone={() => {}} />{/snippet}
 <Frame {content} {stage} player={pill} />

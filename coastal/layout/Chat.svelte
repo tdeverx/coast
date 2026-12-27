@@ -104,7 +104,7 @@
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
-  // A way past an intro and the like, for as long as that is on. It stands beside the pill, on the side that has room. Without any there it comes out of the top, and waits for what else does.
+  // A way past an intro and the like, for as long as that is on. Small, the pill holds it itself, see `Controls`. With all the controls or the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
   const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
   // It brings the pill along at first. After that the two come and go together.
@@ -118,7 +118,7 @@
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
   $effect.pre(() => {
-    const next = label && end !== undefined && up && held && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
+    const next = label && end !== undefined && up && held && form !== 'basic' && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
@@ -289,8 +289,8 @@
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
-            <Swap id={form} what={{ form }} fit stands={place}>{#snippet children({ form })}
-              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} at={place} social={!alone} {leaves} />{/if}
+            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
+              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
