@@ -16,7 +16,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, onopen }: {
+  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, place, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -29,8 +29,12 @@
     known?: Known;
     /** It is what stands at the top of the page. */
     here?: boolean;
+    /** In a line of a row that has several, or in the side: a small card with its name beside it. */
+    place?: 'side';
     /** A press does this where it should not go to the title's own page, like an episode on the page of its series. */
     onopen?: () => void;
+    /** The pointer or the keyboard comes to it, or leaves. */
+    onpoint?: (is: boolean) => void;
   } = $props();
   const kind = $derived(title.kind);
   /** The kind whose look and badges it has. */
@@ -64,6 +68,6 @@
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
-      corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} onclick={go} />
+      corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} {onpoint} onclick={go} />
   {/snippet}
 {#if title.thing}<CatalogueMenu thing={title.thing} {onpick} children={card} />{:else}<TitleMenu {title} {now} {can} {onpick} children={card} />{/if}
