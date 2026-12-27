@@ -1,6 +1,6 @@
-<!-- Someone: who they are and what they were in. `known` starts with what they are known for, `roles` is everyone they have been. -->
+<!-- Someone: who they are and what they were in. `known` starts with what they are known for (approved, Taylor, 27 December, without its row of who they are often with), `roles` is everyone they have been. -->
 <script lang="ts">
-  import { Button, Card, Cell, Cutout, Deck, Hero, Page, Rank, Section, Segmented, Stack, Text } from '../../coastal';
+  import { Button, Cell, Cutout, Hero, Page, Rank, Section, Segmented, Stack, Text } from '../../coastal';
   import Poster from '../title/Poster.svelte';
   import { decadesOf, inLibrary, person, wide, years, type Role } from './data';
   import type { Does } from './ideas';
@@ -26,7 +26,6 @@
   <Page {hero}>
     <Section title="Known for" steps>{#each person.roles.slice(0, 8) as one (one.title.id)}{@render role(one)}{/each}</Section>
     <Section title="Through the years" steps href="#3">{#each decadesOf(years.map(({ title }) => title)) as { decade, titles } (decade)}{#each titles as one, i (one.id)}{#snippet card()}<Posters all={[one]} {does} line={({ id, year }) => `${roleOf(id)}, ${year}`} />{/snippet}{#if i}{@render card()}{:else}<Rank place={`${String(decade).slice(2)}s`} art={wide(one)}>{@render card()}</Rank>{/if}{/each}{/each}</Section>
-    <Section title="Often together" foot steps>{#each person.with.filter(({ titles }) => titles.length > 1) as { name, art, line, titles } (name)}{#if art}<Deck as="person" {name} {line} arts={[art, ...titles.map(({ tall }) => tall!)]} onclick={() => does.person(name)} />{:else}<Card shape="circle" caption {name} {line} onclick={() => does.person(name)} />{/if}{/each}</Section>
     <Section title="Behind the camera" steps><Posters all={person.made} {does} line={() => 'Producer'} /></Section>
   </Page>
 {:else}
