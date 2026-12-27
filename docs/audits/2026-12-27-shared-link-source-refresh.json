@@ -1,0 +1,92 @@
+{
+ "epoch": "shared-link-2026-12-27",
+ "baseline": "bf5d0d8e349614f0e4045d71881abe203b042aaf",
+ "blanketAcceptance": false,
+ "review": [
+  "A link made in the new interface opens a page of its own, /next/share. It shows the title's page with only what the link gives away, says who sent it when the sender wants that, and lets guests say who they are and what they thought. A link for watching together can start at a time. The classic page and its links stay as they were, except that an address nobody knows now leads a browser to the new page, not to raw JSON. Guests wear only the pictures Coast offers, and their names and words are kept as plain text. What someone thought still arrives for an hour after a link ran out by itself, never after it was taken back. In a party on the new page a viewer gets an equal part of the sharing bandwidth, so whoever starts first leaves room for the others.",
+  "Tried on 27 December 2026 in Chromium, at desktop and phone size, with made-up titles and a stand-in for Jellyfin: a movie and an episode, a party with a host and two guests of whom one played along in step, the end screen and what the sender hears, a friend who has the title, a link taken back while it was open, and an address nobody knows.",
+  "Not tried: Safari and Firefox, a real phone, a real Jellyfin, and in the app itself a song, a book or a comic through a link."
+ ],
+ "files": {
+  "drizzle/meta/_journal.json": {
+   "previous": "164f2c6595a7d2afd203b4560d8ccd92d783ddc7975134399b0da7db93b3c249",
+   "current": "c28396204b638b550415c2a525929963999d80c821ee01a96221d166a8578e43"
+  },
+  "src/hooks.server.ts": {
+   "previous": "77243178a6aab8a0396cf5a1a1a1a23ca9467f3340ce0aedbc3eed2cc1a539e5",
+   "current": "781db6e0ec2cebd7399809a9553f2f5e6c9bcc23934e8989e65cd1e332683f26"
+  },
+  "src/lib/notifications/model.ts": {
+   "previous": "b7158a352c1d13b87fcf56f9619b8fa1a122437caa7da4e2ba0d2274b5ffdc15",
+   "current": "028253f35d6fe4fd22b73147a294624b0b64398a5fde4c7acdbec3aec4a7a9e4"
+  },
+  "src/lib/playback/subtitle-selection.svelte.ts": {
+   "previous": "246e243e1d10770cdb4c59c817f7b17319ab9bdd81bc2689d81819a28398c053",
+   "current": "43e851e8ff935afd5444d1edbedbb2e0fc9f935e3970c877d902c3a25d3d895f"
+  },
+  "src/lib/server/db/schema.ts": {
+   "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
+   "current": "70bd46d3c40129979c8cf1d0611dcfef28a6f9132ab6b8cbbeb9d3fad550b16d"
+  },
+  "src/lib/server/notifications/inbox.ts": {
+   "previous": "f0932e9c05bdb9ab575d7f60bf03b77875af3c3a53b11dbd891e227f493f34e2",
+   "current": "faef02e49057d2ba844d713baae187fc1719eda71fb4ec3d18de351d74a75f9e"
+  },
+  "src/lib/sharing/allocation.ts": {
+   "previous": "6331f496ef6b2498a1dd70a2ea3165082a9d51cc76a681c5dc3bada13f21f190",
+   "current": "cec79d50fb5a2a22daf864ff0a9856caae1ad2dfe6da1c9f662a71359e30d7a1"
+  },
+  "src/lib/sharing/external.server.ts": {
+   "previous": "b2435bb29baa726a553c0b1e4f8ef66a2a1d8b4988ab1c628bee9fa7c09c73ba",
+   "current": "ebc47c8a32def8684eb0cf35a871c96674cf7df7bda7d4d985404f0eacabb424"
+  },
+  "src/lib/sharing/leases.server.ts": {
+   "previous": "cd3c44dff16a24c9a81c27afb31277bf97d4a5346dfa4ec3d3c4733a48169ad4",
+   "current": "5cdf029a6025e3a4b855b079ecca2879f496f9c89c9fc8e8dfa82490ae2ed6aa"
+  },
+  "src/lib/sharing/links.server.ts": {
+   "previous": "31d3fc1d89e6fbe86b1fe38d81a5533e4ddbe9757bb8884dd99a3ecad211f12f",
+   "current": "1318f9c6003d1a67e85689047cedc30aebcd7c1c3491ad5ceb2d574c5c672529"
+  },
+  "src/lib/sharing/policy.ts": {
+   "previous": "d0f6fab64b2dc611e69c0a8295097c4da66f9d24d61c3319fb2bbecd986e2da5",
+   "current": "032ca0c30d2fbc6f6924ca66a3b24d0a66d3f5559da291197a981f1846714291"
+  },
+  "src/lib/sharing/presentation.server.ts": {
+   "previous": "95602e3ea09c2a44a7c4a49e544c79f9c8115d5ab40d00b653af379de22e39f4",
+   "current": "c68c8e95dd8caf2646ccc3c3fef3b4340113de783bda4a418e1b9726e144e3bc"
+  },
+  "src/lib/sharing/service.server.ts": {
+   "previous": "5e0410f771fa783b326ba5c177b452d43abc006ac185c769565232ed5b5185fd",
+   "current": "019ca3a683a80b1f57776d40dbc0f622b8c01f17b8b2cbbc9d080a31556d1d0f"
+  },
+  "src/lib/social/model.ts": {
+   "previous": "b84cf7127bfa346d36ee29737d454ffcf9e0e1cd04f03da6faa136a0c09b87a0",
+   "current": "073b2fa12dad042fca385e299bc3fa4de6e976f6f38aefb87d0659c350e59e6a"
+  },
+  "src/routes/(classic)/share/[token]/+server.ts": {
+   "previous": "a8011490d4bfa069cd4edbbb3b75937d72609ccb8add127f71a59d16cebdba34",
+   "current": "5a9d105385ef4d4c8f80261c70db7690364f63ae3ea4b7efb95d5f50002a161f"
+  },
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "56e2a9dd10e093d75e1c66f0c47ad03dfe1f8f6ba18b5be054e5ed9ef9d72b6f",
+   "current": "4cac3951a6e0aa2d4ac9395829c31489da2c2b389e08c3c9fe9023175dd2c1c7"
+  },
+  "src/routes/api/share/[...path]/+server.ts": {
+   "previous": "58be435fb80787df2848c438929a71224bf0a3722b99741d2ecb37452b2e9267",
+   "current": "c617f26045dcf14d4720ce826292af4da71d6b3f79f8fbe9b4c2b5c4a00678f0"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "c3c6ea2f685ce98c24ba6a0135f79a47421079e9bdcf8751a689fe4d6caee4a9",
+   "current": "04c58846746315d56a7c1f7bf44b14816ae6ff83b40145625fba3b5581b9e8d4"
+  },
+  "tests/player-recovery.test.ts": {
+   "previous": "92faa3575783c14d4b0809f1f6197829058f0a0cda81ace84cedd1270d85b451",
+   "current": "2a20d5439d07e628a885b02dcf7fbe1d13f55c0c250ab9762ccc23bcccc90a68"
+  },
+  "tests/sharing-db.test.ts": {
+   "previous": "730f130ae4eb0e3820dad74d191e5500c353e5e50969a89cc15b90c2006931b9",
+   "current": "8fd21c9aac8bea4d229e329dd640b73e7b26bcbcb1875981aa630a63070c4d44"
+  }
+ }
+}

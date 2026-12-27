@@ -1,7 +1,7 @@
 import type { ActivityStatus } from '#lib/social/status.js';
 
 export type WorkSocial = {
-  friends: { username: string; avatar?: string | null; status?: ActivityStatus }[];
+  friends: { username: string; avatar?: string | null; status?: ActivityStatus; /** Only what that friend shares. */ rating?: number | null; watched?: boolean }[];
   total: number;
 };
 export type SocialEnrichment = Record<string, WorkSocial>;

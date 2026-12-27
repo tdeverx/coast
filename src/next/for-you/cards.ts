@@ -42,7 +42,12 @@ export const card = (item: MediaView, line: string | undefined, more: Omit<One, 
 export const and = (names: string[]) => (names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and '));
 
 /** A day as the calendar has it, whatever the time zone. */
-const dateOf = (item: MediaView) => { const [year, month, day] = (item.releaseDate ?? item.firstAiredAt ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
+export const dateOf = (item: MediaView) => { const [year, month, day] = (item.releaseDate ?? item.firstAiredAt ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
+/** What stands over the number of a day: how near it is, or else its weekday or its month. */
+export function overDay(date: Date, now = new Date()) {
+  const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
+}
 /** What comes when, one card for each title and day, with the day before the first of it. */
 export function daysOf(items: ShelfItem[], now = new Date()): One[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), found = new Map<string, { item: MediaView; date: Date; many: number }>();
@@ -54,11 +59,10 @@ export function daysOf(items: ShelfItem[], now = new Date()): One[] {
   }
   let last = 0;
   return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MANY).map(({ item, date, many }) => {
-    const away = Math.round((date.getTime() - today.getTime()) / 86400000), fresh = date.getTime() !== last;
+    const fresh = date.getTime() !== last;
     last = date.getTime();
     const line = item.kind !== 'episode' ? (item.kind === 'show' ? 'A new show' : 'Comes out') : many > 1 ? `${many} episodes` : item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}`;
-    const label = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
-    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label }) };
+    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label: overDay(date, now) }) };
   });
 }
 /** How long until it comes out, in words. */

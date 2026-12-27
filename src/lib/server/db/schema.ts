@@ -1815,10 +1815,13 @@ export const playbackShares = pgTable('playback_shares',{
  together:boolean('together').notNull().default(false),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
  autoRevoke:boolean('auto_revoke').notNull().default(false),trackProgress:boolean('track_progress').notNull().default(false),
  completedAt:timestamp('completed_at',{withTimezone:true}),
+ /** Which page it opens, whether that says who sent it, and when everyone watches together. */
+ page:text('page').$type<'classic'|'next'>().notNull().default('classic'),signed:boolean('signed').notNull().default(false),startsAt:timestamp('starts_at',{withTimezone:true}),
  claimedAt:timestamp('claimed_at',{withTimezone:true}),revokedAt:timestamp('revoked_at',{withTimezone:true}),
  positionSeconds:real('position_seconds').notNull().default(0),durationSeconds:real('duration_seconds').notNull().default(0),paused:boolean('paused').notNull().default(true),updatedAt:updatedAt(),createdAt:createdAt(),
 },t=>[index('playback_shares_owner_idx').on(t.ownerId),
  index('playback_shares_auto_revoke_idx').on(t.expiresAt).where(sql`${t.autoRevoke} and ${t.revokedAt} is null`),
+ check('playback_shares_page_check',sql`${t.page} in ('classic','next')`),
  check('playback_shares_target_check',sql`${t.target} in ('website','vrchat')`),
  check('playback_shares_codec_check',sql`${t.videoCodec} in ('h264','hevc') and (${t.target}='vrchat' or ${t.videoCodec}='h264')`),
 ]);
@@ -1834,6 +1837,11 @@ export const shareViewers = pgTable('share_viewers',{
   client:text('client').notNull().default('Browser'),
   endedAt:timestamp('ended_at',{withTimezone:true}),
  playbackId:uuid('playback_id').references(()=>playbackSessions.id,{onDelete:'set null'}),createdAt:createdAt(),
+ /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
+ userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
+ comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** What they thought of it, sent once. */
+ stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);
 
 /** Temporary dispatch leases fence encoder changes without serializing HLS resources. */

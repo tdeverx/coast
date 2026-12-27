@@ -69,7 +69,5 @@ While there is a [Rail](Rail.md), its words and buttons keep clear of it, and it
 
 ### Someone, or a place
 
-Concepts, not approved.
-
 - **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
 - **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.

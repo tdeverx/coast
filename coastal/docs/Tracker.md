@@ -27,8 +27,6 @@ How far someone is in something with parts: a universe, a collection, a show, a 
 
 How far someone is in anything with parts that is worth keeping track of. Not for music.
 
-Only on the page of the thing itself, never in or under a row of a page with many.
-
 | For | It counts in | Its `chapters` |
 | --- | --- | --- |
 | A universe | hours | phases or eras |

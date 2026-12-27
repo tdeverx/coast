@@ -11,6 +11,7 @@ import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
 import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
 import { ARRIVAL_COOKIE, arrivalPath, hintsArrival, hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, INVITE_DOOR, nextPath } from '#lib/interface.js';
+import { opensShare } from '#lib/sharing/policy.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
 import {
@@ -96,7 +97,7 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
     redirect(303,'/library');
   }
-  if (event.url.pathname === '/share' || event.url.pathname.startsWith('/share/') || event.url.pathname.startsWith('/api/share/')) {
+  if (opensShare(event.url.pathname) || event.url.pathname.startsWith('/share/') || event.url.pathname.startsWith('/api/share/')) {
     const response=await resolve(event);
     response.headers.set('Cache-Control','private, no-store');
     response.headers.set('Referrer-Policy','no-referrer');

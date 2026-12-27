@@ -4,6 +4,7 @@ import { lasts, type Moment, type NoteContent } from 'coastal';
 import { api, ApiError, message, refreshAfterChange } from '#lib/ui/client.js';
 import type { NotificationEntry, NotificationResult } from '#lib/notifications/model.js';
 import type { FriendEntry } from '#lib/social/model.js';
+import { takeSent } from '../share/sent';
 import { askOf, noteOf, together, type Answer, type Side, type Told, type Words } from './kinds';
 
 export type { Side } from './kinds';
@@ -143,6 +144,9 @@ export class History {
         this.#from = timeOf(result.snapshot);
         this.#seen = { activity: this.#last('activity'), backstage: this.#last('backstage') };
         this.ready = true;
+        // Someone who came here by a friend's link hears whose it is, though that was told a moment before this page was there.
+        const work = takeSent(), sent = work && this.#entries.find(({ kind, readAt, media }) => kind === 'recommendation' && !readAt && media?.id === work);
+        if (sent) this.#announce(noteOf(sent).same ?? sent.id);
       } else {
         const fresh = new Set(came);
         const ids = this.#entries.filter(({ id, createdAt }) => fresh.has(id) && timeOf(createdAt) > from).map((entry) => noteOf(entry).same ?? entry.id);

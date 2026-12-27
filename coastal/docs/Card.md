@@ -8,7 +8,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
-| `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip`. A concept. |
+| `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip` or a `Guide`. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
 | `size` | `'card' \| 'large' \| 'alone'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. |
@@ -103,4 +103,3 @@ A badge says something that is different for this person, or now: their rating, 
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.
-- Its name and line start where the picture does, also in the middle of something that centres its words.

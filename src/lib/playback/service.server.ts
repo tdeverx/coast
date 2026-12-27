@@ -1220,12 +1220,13 @@ export async function getTrailer(userId: string, mediaId: string,signal?:AbortSi
     }
   return {url:null,crop:null};
 }
-export async function streamTrailer(
+/** Which trailer an address is about, once this account may still see what it belongs to. Otherwise the answer to give. */
+export async function openTrailer(
   userId: string,
   mediaId: string,
   request: Request,
   viewer?: TrailerViewer
-): Promise<Response> {
+) {
   await requireFeature(userId,'playback');
   await requireFeature(userId,'screen');
   const resource = new URL(request.url).searchParams.get('resource');
@@ -1241,6 +1242,7 @@ export async function streamTrailer(
         shareId: v.optional(uuid),
         trailerId: v.pipe(v.string(), v.regex(/^[\w-]+$/)),
         sourceId: v.string(),
+        frame: v.optional(v.object({ width: v.number(), height: v.number() })),
         expiresAt: v.number(),
       }),
       JSON.parse(await decryptCredential(resource))
@@ -1265,6 +1267,16 @@ export async function streamTrailer(
     )
     .limit(1);
   if (!access) return new Response('Trailer unavailable.', { status: 403 });
+  return payload;
+}
+export async function streamTrailer(
+  userId: string,
+  mediaId: string,
+  request: Request,
+  viewer?: TrailerViewer
+): Promise<Response> {
+  const payload = await openTrailer(userId, mediaId, request, viewer);
+  if (payload instanceof Response) return payload;
   const { connection, instance } = await getJellyfin(userId, payload.connectionId),
     credentials = JSON.parse(await decryptCredential(connection.credentials!)) as {
       accessToken: string;

@@ -13,7 +13,7 @@ A wall of posters, leaning, as large as what it stands in: what a network or a s
 
 ## Use
 
-A concept, not approved. Behind the name of a network or a studio at the top of its page. Hand the posters to a [Hero](Hero.md) as `wall`, which draws this in place of a picture and lets it scroll while the pointer is on it. 
+Behind the name of a network or a studio at the top of its page. Hand the posters to a [Hero](Hero.md) as `wall`, which draws this in place of a picture and lets it scroll while the pointer is on it.
 
 ```svelte
 <Hero titles={[{ id: 'harbour', name: 'Harbour Light', facts: ['Studio'], wall: posters }]} />

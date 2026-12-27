@@ -32,8 +32,9 @@
   /* It is there to be read, so all of the ink stays although the glass can be pressed. */
   /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
   /* As high as the pill, so the line is easy to hit. */
-  .along { --share: 100%; position: relative; flex: 1; align-self: stretch; align-content: center; min-width: 0; margin-block: calc(-1 * var(--space-nest)); padding-inline: var(--space-gap); overflow-x: clip; }
-  .over { flex: none; margin-block-end: 0; padding-block-start: var(--space-nest); }
+  .along { --share: 100%; position: relative; flex: 1; align-self: stretch; align-content: center; min-width: 0; margin-block: calc(-1 * var(--space-nest)); padding-inline: calc(var(--between, var(--space-gap)) / 2); overflow-x: clip; }
+  /* Over the buttons it has the same room as beside them. Its own foot already keeps `--space-tight` under it to press on. */
+  .over { flex: none; align-self: auto; margin-block-end: 0; padding: var(--space-gap) var(--space-gap) calc(var(--space-gap) - var(--space-tight)); }
   /* What is left of it goes out of sight where its name would have too little room. */
   .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
   .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }

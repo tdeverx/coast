@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { saltglass } from '../made-up';
   import type { About } from '../examples';
-  export const about: About = { base: { name: saltglass.name, line: '1 hr 54 min', art: saltglass.wide, open: true }, range: { part: [0, 1, 0.05], done: [0, 1, 0.05] } };
+  export const about: About = { base: { name: saltglass.name, line: 'Episode 4, 44 min', short: '4', art: saltglass.wide, open: true } };
 </script>
 <script lang="ts">
   import { Card, Strip } from '../../index';
@@ -9,4 +9,4 @@
   let { options }: Shown = $props();
 </script>
 
-<Strip name={saltglass.name} art={saltglass.wide} {...options}>{#snippet children(picture)}<Card shape={options.as === 'bar' ? 'poster' : 'wide'} name={saltglass.name} {picture} onclick={() => {}} />{/snippet}</Strip>
+<Strip name={saltglass.name} art={saltglass.wide} {...options}>{#snippet children(picture)}<Card shape="wide" name={saltglass.name} {picture} slim={!options.open} onclick={() => {}} />{/snippet}</Strip>

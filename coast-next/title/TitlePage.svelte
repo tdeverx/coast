@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Strip, Swap, Text, screen, type Corners, type Featured } from '../../coastal';
+  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, screen, type Featured } from '../../coastal';
   import { long } from '../card/badges';
   import Titled from '../card/Title.svelte';
   import Poster from './Poster.svelte';
@@ -13,7 +13,7 @@
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import { nextOf, type Episode, type TitlePageOf } from './pages';
   import { yoursOf as of, type Pick } from './play';
-  let { title, page, alike = [], saved, owner = false, featured, covered = false, from, onplace, onsave, onplay, onopen, onperson, onfeature }: {
+  let { title, page, alike = [], saved, owner = false, featured, covered = false, from, onplace, onsave, onplay, onopen, onfeature }: {
     title: Title; page: TitlePageOf;
     /** Others you may like for the same reasons. */
     alike?: Title[];
@@ -28,8 +28,6 @@
     /** With an episode that was picked, or where you are in it. `start` is from the beginning. */
     onplay: (title: Title, pick?: Pick, start?: boolean) => void;
     onopen: (id: string) => void;
-    /** Someone in it was pressed. Without it the picture is a link to their page. */
-    onperson?: (name: string) => void;
     /** Whether a title stands on top of For You, and what puts it there or takes it away. For whoever looks after the server. */
     featured?: (id: string) => boolean; onfeature?: (id: string) => void;
   } = $props();
@@ -40,11 +38,6 @@
   let season = $state(untrack(() => next?.season.id ?? seasons.at(-1)?.id ?? ''));
   /** What was chosen further down: an episode or a clip. Without one the top is about the title itself. */
   let chosen: string | undefined = $state(), whole = $state<Page>();
-  /** Not begun yet, so its picture says nothing before you ask for it, and pointing at it does not count as asking. */
-  const sealed = (one: Episode) => !of(one).watched && !of(one).left;
-  /** The episode that is wide: the one you are in the middle of, until you point at one you have seen or press one you have not. */
-  let open = $derived(next?.season.id === season && of(next.episode).left ? next.episode.id : undefined);
-  const only: Corners = { 'top-left': ['watched'], 'top-right': [], 'bottom-left': [], 'bottom-right': [] };
   const episode = $derived(seasons.flatMap((one) => one.episodes.map((episode, at) => ({ season: one, at, episode }))).find(({ episode }) => episode.id === chosen));
   const clip = $derived(page.clips?.find(({ id }) => id === chosen));
   const choose = (id: string) => { chosen = chosen === id ? undefined : id; whole?.top(); };
@@ -102,9 +95,7 @@
     <Section title="Episodes" shown={season} at={next?.season.id === season ? next.at : 0} end={seasons.length > 1 ? choices : undefined}>
       {#snippet children(which)}
         {#each seasons.find(({ id }) => id === which)?.episodes ?? [] as one, at (one.id)}
-          {@const wide = open === one.id}
-          <!-- All of a season side by side, and the one to go on with is wide. What is narrow says its number, and whether you have seen it. -->
-          <Strip name={one.name} line={`Episode ${at + 1}`} short={String(at + 1)} art={one.art} open={wide} sealed={sealed(one)}>{#snippet children(picture)}<Titled guide wide here={wide && chosen === one.id} kind="episode" {owner} more={{ picture, slim: !wide, onpoint: (is) => { if (is && !sealed(one)) open = one.id; }, corners: wide ? { 'top-left': ['comes', 'watched'] } : only }} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', out: one.out, facts: one.facts }} onopen={() => { if (wide) choose(one.id); else open = one.id; }} onplay={(start) => onplay(title, { season: seasons.find(({ id }) => id === which)!, at }, start)} />{/snippet}</Strip>
+          <Titled guide here={chosen === one.id} kind="episode" caption {owner} title={{ id: one.id, name: one.name, wide: one.art ?? '', tall: '', line: `Episode ${at + 1}`, out: one.out, facts: one.facts }} onopen={() => choose(one.id)} onplay={(start) => onplay(title, { season: seasons.find(({ id }) => id === which)!, at }, start)} />
         {/each}
       {/snippet}
     </Section>
@@ -112,7 +103,7 @@
   <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
   {#if screen.narrow && lead.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
   {#if page.friends?.length}<Section title="Friends" list>{#each page.friends.slice(0, 3) as friend (friend.id)}<Rows label={friend.title} notes={[friend]} />{/each}</Section>{/if}
-  {#if page.people?.length}<Section title="Cast and crew" href="#people">{#each page.people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} {...(onperson ? { onclick: () => onperson(name) } : { href: '#person' })} />{/each}</Section>{/if}
+  {#if page.people?.length}<Section title="Cast and crew" href="#people">{#each page.people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} href="#person" />{/each}</Section>{/if}
   {#if page.set}<Section title={page.set.name}>{@render posters(page.set.titles)}</Section>{/if}
   {#if page.clips?.length}<Section title="Trailers">{#each page.clips as one (one.id)}<Card shape="wide" caption name={one.name} art={one.art} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => choose(one.id) }} onclick={() => choose(one.id)} />{/each}</Section>{/if}
   {#if alike.length}<Section title="More like this" href="#alike">{@render posters(alike)}</Section>{/if}

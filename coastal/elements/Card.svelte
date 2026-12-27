@@ -32,7 +32,7 @@
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
     art?: string | string[];
-    /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip`. A concept. */
+    /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip` or a `Guide`. */
     picture?: Snippet;
     /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
     icon?: IconName;

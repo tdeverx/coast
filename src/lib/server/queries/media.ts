@@ -4,7 +4,7 @@ import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEn
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { lifecycle } from '#lib/media/model.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
-import type { CastMember } from '#lib/providers/contracts.js';
+import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -763,6 +763,22 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
   return (await mediaViews(userId, { ids: [candidate.id] }))[0] ?? null;
 }
 
+/** Every episode of a show in the order they are watched, the specials after all of them. */
+export async function showEpisodes(userId: string, showId: string): Promise<{ episodes: MediaView[] }> {
+  v.parse(uuidSchema, showId);
+  const [show] = await mediaViews(userId, { ids: [showId] });
+  if (show?.kind !== 'show') throw new AppError(404, 'This title was not found.');
+  const rows = await getDb()
+    .select({ id: s.episodes.mediaId })
+    .from(s.episodes)
+    .innerJoin(s.media, and(eq(s.media.id, s.episodes.mediaId), eq(s.media.catalogueExcluded, false)))
+    .where(eq(s.episodes.showId, showId))
+    .orderBy(sql`(${s.episodes.isSpecial} or ${s.episodes.seasonNumber}<=0)`, asc(s.episodes.seasonNumber), asc(s.episodes.episodeNumber), asc(s.episodes.mediaId));
+  const episodes = await mediaViewsForIds(userId, rows.map(({ id }) => id));
+  // The pictures of the show and its seasons would come along with every single one of them.
+  return { episodes: episodes.map((one) => (one.backdrop && one.artworkSources ? { ...one, artworkSources: { episode: one.artworkSources.episode } } : one)) };
+}
+
 export async function detailsData(userId: string, id: string, includeChildren = true) {
   v.parse(uuidSchema, id);
   const [item] = await mediaViews(userId, { ids: [id], airedProgress: true });
@@ -879,7 +895,10 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     return card ? [applySequenceEntry(card, entry, source)] : [];
   });
   const [castSnapshot] = await db
-    .select({ cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'` })
+    .select({
+      cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'`,
+      credits: sql<CatalogueFacts['credits'] | null>`${s.metadataSnapshots.raw}->'facts'->'credits'`,
+    })
     .from(s.metadataSnapshots)
     .where(
       and(
@@ -904,6 +923,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     members,
     parents: parents.sort((a, b) => Number(b.kind === 'show') - Number(a.kind === 'show')),
     cast,
+    credits: castSnapshot?.credits ?? [],
     seasons: seasonRows.map((season) => ({
       ...season,
       title: childById.get(season.mediaId)?.title,
