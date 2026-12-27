@@ -34,9 +34,11 @@ export function factsOf(item: ShelfItem, now = new Date()): Facts {
   if (!whole(item)) return { request: requests[item.captionStatus?.label ?? ''] };
   const left = item.progress > 0 && item.duration > item.progress && !item.watched ? Math.max(1, Math.round((item.duration - item.progress) / 60)) : undefined;
   const behind = item.kind === 'show' && item.completedEpisodes && item.totalEpisodes ? Math.max(0, item.totalEpisodes - item.completedEpisodes) : undefined;
+  const total = item.duration || (item.runtimeMinutes ?? 0) * 60, takes = item.available && (item.kind === 'movie' || item.kind === 'episode') && total ? Math.max(1, Math.round((total - (left ? item.progress : 0)) / 60)) : undefined;
+  const seen = item.completedEpisodes && item.totalEpisodes ? { done: Math.min(item.completedEpisodes, item.totalEpisodes), of: item.totalEpisodes } : undefined;
   const out = item.releaseDate ?? item.firstAiredAt, comes = out ? new Date(out) : undefined;
   return {
-    rating: item.rating ?? undefined, left, behind,
+    rating: item.rating ?? undefined, left, share: left ? item.progress / item.duration : undefined, takes, behind, seen,
     request: requests[item.captionStatus?.label ?? ''],
     comes: comes && comes > now ? comes : undefined,
     watched: item.watched, saved: item.watchlist,

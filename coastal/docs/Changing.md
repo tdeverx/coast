@@ -13,7 +13,7 @@ A few words that change where they stand, like how much is left. Only for someth
 
 ## Use
 
-A concept, not approved. A few words that change where they stand: how much is left, which episode, whether it is in yet. Never for a sentence, and never for something that changes many times a second. What is said in a film is [Words](Words.md).
+A few words that change where they stand: how much is left, which episode, whether it is in yet. Never for a sentence, and never for something that changes many times a second. What is said in a film is [Words](Words.md).
 
 ```svelte
 <Changing text={`${left} min`} role="small" />
@@ -25,4 +25,4 @@ A concept, not approved. A few words that change where they stand: how much is l
 - What it stands in takes the next size along with it, as with [Swap](Swap.md).
 - One change at a time. What comes in while it moves waits, and only the last one is shown.
 - Someone who asked for no movement gets the next words at once, and a screen reader always finds whole words.
-- A [Button](Button.md) and a [Card](Card.md) do it with `changes`.
+- The badges of a [Card](Card.md) do it by themselves, a [Button](Button.md) with `changes`.

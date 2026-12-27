@@ -42,7 +42,7 @@
       </Section>
     {/each}
     <Section title={changes.title} mark={changes.line} bind:this={rows[changes.title]}>
-      {#each changes.ways as { number, name, line, art, on } (number)}<Card caption name={`${number}. ${name}`} {line} {art} changes badges={on(turned)} {corners} as={lit === number ? 'near' : undefined} onpoint={point} onclick={none} />{/each}
+      {#each changes.ways as { number, name, line, art, on } (number)}<Card caption name={`${number}. ${name}`} {line} {art} badges={on(turned)} {corners} as={lit === number ? 'near' : undefined} onpoint={point} onclick={none} />{/each}
     </Section>
     <Section title="Where it comes from" list>
       {#each told as { title, data } (data)}<Cells {title}>{#each withData(data) as one (one.number)}<Cell label={`${one.number}. ${one.name}`} line={one.from} long />{/each}</Cells>{/each}

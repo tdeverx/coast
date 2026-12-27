@@ -318,7 +318,7 @@
   {/snippet}
 
   {@render children(can.use ? menu : undefined,
-    can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
+    can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
     can.use && can.request && title.kind === 'film' && !now.request ? () => open('request', { sharp: false }) : undefined, can.use ? it : undefined)}
   {#if ask}<TitleAsk {it} {ask} {can} {now} {subs} onclose={() => { ask = undefined; picked = { standard: [], fourK: [] }; }} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined)}{/if}

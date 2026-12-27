@@ -7,7 +7,7 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { hands, part, pieces, type SignName } from './sign-of';
-  let { as = 'pie', value = 0, of = 1, icon = 'star', size = 'normal' }: {
+  let { as = 'pie', value = 0, of = 1, icon = 'star', size = 'normal', tone }: {
     as?: SignName;
     /** From 0 to 1. For `parts` and `count` how many, for `clock` the hour, like 22.5. */
     value?: number;
@@ -17,6 +17,8 @@
     icon?: IconName;
     /** `title`: as high as the capitals and figures of a title beside it, and a little lighter. */
     size?: 'small' | 'normal' | 'large' | 'title';
+    /** Its colour, by the same rule as an `Icon`. */
+    tone?: 'success' | 'warning' | 'info' | 'danger';
   } = $props();
   // by hand: parts of the square of 24 every icon is drawn on, with the weight of `Icon`. The slice is a line so thick that it reaches the middle
   const edge = $derived(size === 'title' ? { r: 10.2, thick: 3.2 } : { r: 10.2, thick: 2.7 }), slice = { r: 3.1, thick: 6.2 }, lines = [19, 12, 5], bar = { first: 5, next: 7, foot: 21, high: 18 };
@@ -45,13 +47,13 @@
 
 <!-- by hand: parts of the square of 24 every icon is drawn on, with the weight of `Icon` -->
 {#if as === 'fill' || as === 'along'}
-  <span class="sign" data-size={size}><span class="faint"><Icon name={icon} size={size === 'title' ? 'normal' : size} /></span>
+  <span class="sign" data-size={size} data-tone={tone}><span class="faint"><Icon name={icon} size={size === 'title' ? 'normal' : size} /></span>
     <svg class="over" viewBox="0 0 24 24" aria-hidden="true">
       <clipPath id={id}><rect class={as} x="-2" y="-2" width="28" height="28" {@attach follow('--level', () => share, 'push', '')} /></clipPath>
       <g clip-path="url(#{id})"><Icon name={icon} on={filled.has(icon)} /></g>
     </svg></span>
 {:else}
-  <svg class="sign" viewBox="0 0 24 24" data-share data-size={size} aria-hidden="true" bind:this={node} data-lg-ignore={as === 'sound' ? '' : undefined}>
+  <svg class="sign" viewBox="0 0 24 24" data-share data-size={size} data-tone={tone} aria-hidden="true" bind:this={node} data-lg-ignore={as === 'sound' ? '' : undefined}>
     {#if as === 'pie' || (as === 'parts' && !few)}
       <circle cx="12" cy="12" r={edge.r} class:quiet={as === 'parts'} />
       <circle class="level" cx="12" cy="12" r={as === 'pie' ? slice.r : edge.r} stroke-width={as === 'pie' ? slice.thick : edge.thick} pathLength="1" transform="rotate(-90 12 12)" {@attach follow('--level', () => share, 'push', '')} />
@@ -74,6 +76,10 @@
   [data-size='large'] { --icon: var(--size-icon-large); }
   /* by hand: a circle has to be a little higher than a figure to look as high, and its line a little lighter than a figure's, which closes up less space */
   [data-size='title'] { --icon: calc(1cap * 1.06); font: var(--text-title); }
+  [data-tone='success'] { color: var(--success); }
+  [data-tone='warning'] { color: var(--warning); }
+  [data-tone='info'] { color: var(--info); }
+  [data-tone='danger'] { color: var(--danger); }
   svg { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; overflow: visible; }
   [data-size='title'] { stroke-width: 3.2; } /* by hand: as said above */
   [data-size='title'] > .faint, .faint > :global(svg) { width: 100%; height: 100%; }

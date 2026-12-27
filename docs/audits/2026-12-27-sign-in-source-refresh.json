@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "Coast gets its own ways in: a password, a code or link by email, or a passkey, with a second step after a password, a list of browsers, and letters. Sessions, accounts and passwords from before go on working: migration 0126 only adds tables and columns, a session without a browser is named the next time a page is opened there, and an account without a security row has the defaults. Signing in with a password reads the account's security in one more query and writes one row for the browser; a session read by the gate has one column more and no further query. The hourly renewal of a session also notes when its browser was last seen. Every place that takes a password refuses an account with a second step unless it can ask for it: the classic sign-in asks, and linking someone to a home refuses. Codes are kept as keyed hashes, their tokens and links as hashes, the authenticator secret and the mail password encrypted. A question takes five wrong answers, each counted before it is looked at. Questions nobody answered are pruned with the other transient records. A note about a new sign-in reaches library-only accounts too. An admin's own confirmed address no longer changes from the account list. An invite may go to an address, and its letter carries a link of its own. Tests run these ways against PostgreSQL with a made-up mail server and passkey.",
-    "For You gets the rows that were approved. Migration 0127 only adds the table party_nights, which a party's room fills when it is deleted a week after it ended: joining, leaving and everything else about a party is as before, and an older version runs on the new database. The rows ask through GET /api/v1/for-you/{row}, which only reads, only for whoever is signed in, and only names titles and people they may see."
+    "For You gets the rows that were approved. Migration 0127 only adds the table party_nights, which a party's room fills when it is deleted a week after it ended: joining, leaving and everything else about a party is as before, and an older version runs on the new database. The rows ask through GET /api/v1/for-you/{row}, which only reads, only for whoever is signed in, and only names titles and people they may see.",
+    "Badges on media cards may say more than a row already knows, once someone gives such a badge a place. Two reads were added next to the For You rows, `cards` for up to 60 titles at a time and `cards/{id}/parents`, both for the signed in person only and both leaving every table as it is. Nobody who placed none of these badges asks for either. What friends did comes from the same social_visible rule as everywhere else, and a kind of media someone turned off says nothing. Tests run each of them against PostgreSQL."
   ],
   "files": {
     "THIRD_PARTY_NOTICES.md": {
@@ -65,7 +66,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "95f30355c930b9d774b900cd9f79ffe16c072ccf220ff7eb57f6d9bbbf7270fd",
-      "current": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181"
+      "current": "dc5e9519c927a6b1357a4d357e461eb020371b3e45db5e2db0177dc6b0aeee90"
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "d31ff39923e11f3c0088eb02f9ff73df766f21f9c209e4a1f62958c6212f9fc1",

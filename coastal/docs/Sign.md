@@ -11,6 +11,7 @@ An icon that shows how much, how far or when, and not only what it is about. It 
 | `of` | `number` | `1` | For `parts`: out of how many. Above eight they run together into one ring. |
 | `icon` | `IconName` | `'star'` | For `fill` and `along`: which icon. |
 | `size` | `'small' \| 'normal' \| 'large' \| 'title'` | `'normal'` | `title`: as high as the capitals and figures of a title beside it, and a little lighter. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | Its colour, by the same rule as an `Icon`. |
 
 <!-- /options -->
 
@@ -18,7 +19,7 @@ An icon that shows how much, how far or when, and not only what it is about. It 
 
 ## Use
 
-A concept, not approved. An icon that shows how much, how far or when, in a badge or at the end of a line. Say it in words next to it, or in the label of what it stands in.
+An icon that shows how much, how far or when, in a badge or at the end of a line. Say it in words next to it, or in the label of what it stands in.
 
 ```svelte
 <Sign value={0.62} size="small" />

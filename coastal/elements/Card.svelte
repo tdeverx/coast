@@ -31,7 +31,7 @@
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, changes = false, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -80,8 +80,6 @@
     same?: string;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
-    /** A number in a badge turns like a counter when it changes, past every one between. Anything else still goes out of focus. See `Changing`. */
-    changes?: boolean;
     href?: string;
     onclick?: (event: MouseEvent) => void;
     /** The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. */
@@ -190,10 +188,10 @@
     </Surface>
   {:else if it.sign}
     <Surface material="clear" shape={it.bare === true || (it.bare === 'tight' && close) ? 'circle' : 'round'} size="small" fit={!(it.bare === true || (it.bare === 'tight' && close))} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}{#if changes}<Changing text={it.label} role="small" />{:else}<Swap what={it.label}>{#snippet children(says)}<Text role="small">{says}</Text>{/snippet}</Swap>{/if}{/if}</Stack></Shimmer>
+      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} tone={it.tone} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}<Changing text={it.label} role="small" />{/if}</Stack></Shimmer>
     </Surface>
   {:else}
-    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} {changes} lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
+    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} changes lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
   {/if}
 {/snippet}
 
@@ -233,7 +231,7 @@
       <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
       <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
-      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
+      {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} tone={it.tone} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
       {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
     </span></Surface>
   </div>
