@@ -2,7 +2,7 @@
 import { collectionCategories, collectionRules } from '../../src/lib/collection/preferences';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '../../src/lib/seasonal/catalog';
 import { extras, plain as plainFinish, tinting, tints, wording } from '../../coastal/plain';
-import { behinds, fonts } from '../materials/said';
+import { behinds } from '../materials/said';
 import { slots } from '../../src/next/settings/slots';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab } from './kinds';
 
@@ -105,7 +105,6 @@ export const yours: Tab[] = [
     // New: Coast has no such preferences yet. They are apart from the theme: how large they are is about someone's eyes and screen.
     { id: 'said', name: 'Subtitles', settings: [
       slider('said-size', 'Subtitle size', 'subtitles', wording.start, { keeps: 'subtitleLook.size', max: wording.most, tells: true, own, also: 'captions text larger bigger' }),
-      one('said-face', 'Subtitle font', 'subtitles', fonts, { keeps: 'subtitleLook.face', own, also: 'captions typeface' }),
       one('said-tint', 'Subtitle colour', 'subtitles', named(Object.keys(tints)), { keeps: 'subtitleLook.tint', own, also: 'captions color yellow' }),
       one('said-on', 'Behind subtitles', 'subtitles', behinds, { keeps: 'subtitleLook.on', own, also: 'captions background shadow box glass' }),
     ] },

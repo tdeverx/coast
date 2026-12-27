@@ -63,7 +63,7 @@ export { default as Scrubber } from './elements/Scrubber.svelte';
 export { default as Text } from './elements/Text.svelte';
 export { default as Words } from './elements/Words.svelte';
 export type { Wording } from './elements/words';
-export { faces, wording } from './tokens/words';
+export { wording } from './tokens/words';
 export { default as Title } from './elements/Title.svelte';
 export { default as Trailer } from './elements/Trailer.svelte';
 export { default as Reel } from './elements/Reel.svelte';

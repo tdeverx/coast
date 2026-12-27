@@ -2,12 +2,11 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What is being said in a film, as subtitles. Someone picks how large it is, its font and colour, and what it stands on.
+What is being said in a film, as subtitles. Someone picks how large it is, its colour, and what it stands on. What it stands on is drawn line by line, each as wide as its words.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `size` | `number` | `wording.start` | In percent of what they are by themselves. |
-| `face` | `keyof typeof faces` | `'coast'` | One of the fonts in `tokens/words.ts`. |
 | `tint` | `Tint` | `'light'` | The colour of the words. `light` is the ink. |
 | `on` | `'none' \| 'shadow' \| 'dark' \| 'clear' \| 'glass'` | `'none'` | What they stand on: nothing, a shadow round the letters, a dark the picture comes through, or one of the materials. |
 | `children` | `Snippet` | required |  |

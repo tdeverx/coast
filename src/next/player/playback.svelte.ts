@@ -7,7 +7,8 @@ import { Hands, type Chapter, type NoteContent, type Playing } from 'coastal';
 import { advanceMusic, playMedia, playMusic, playMusicArtist, playMusicQueue, playSavedMusicQueue } from '#lib/playback/client.svelte.js';
 import { createPlaybackEngine } from '#lib/playback/engine.svelte.js';
 import { videoAutoplayReached } from '#lib/playback/listening.js';
-import { keepSubtitleSize, keptSubtitleSize, type SubtitleSize } from '#lib/playback/subtitle-fit.js';
+import type { Wording } from 'coastal';
+import { keepLook, keptLook } from './said';
 import { sequencePath, type SequenceSource } from '#lib/media/sequence.js';
 import { api, change, refreshAfterChange } from '#lib/ui/client.js';
 import type { MediaView, PlaybackView } from '#lib/ui/types.js';
@@ -47,10 +48,10 @@ export class Playback {
   #heard = $state<string>();
   /** Where its credits were first seen, which is later than where they begin for whoever jumps into them. */
   #credits = $state.raw<{ id: string; at: number }>();
-  /** How large subtitles are, on this device. */
-  #size = $state<SubtitleSize>(keptSubtitleSize());
-  get size() { return this.#size; }
-  set size(to) { this.#size = to; keepSubtitleSize(to); }
+  /** How subtitles look, on this device. */
+  #look = $state.raw<Wording>(keptLook());
+  get look() { return this.#look; }
+  set look(to) { this.#look = to; keepLook(to); }
   /** The subtitles of what plays, and what more can be found. */
   readonly subs = new Subtitles({
     id: () => this.engine.player.session?.mediaId, edition: () => ({}),
