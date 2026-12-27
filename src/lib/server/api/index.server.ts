@@ -16,6 +16,7 @@ import { planningData,createPlan,cancelPlan,completePlan } from '#lib/planning/s
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
@@ -182,6 +183,7 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
+    if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
         const rooms=await synced.listRooms(uid),hosts=await social.friends(uid,1,'accepted',[...new Set(rooms.filter(room=>room.hostId!==uid).map(room=>room.hostId))]);

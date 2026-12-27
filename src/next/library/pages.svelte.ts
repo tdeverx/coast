@@ -10,6 +10,8 @@ export class Pages {
   /** Asked at least once, so nothing in it means there is nothing. */
   known = $state(false);
   failed = $state(false);
+  /** How many there are in all, as far as the server says. */
+  total = $state(0);
   #page = 0;
   #pages = $state(1);
   #going?: AbortController;
@@ -26,7 +28,8 @@ export class Pages {
       // What moved up a page while this one was read is not there twice.
       const there = new Set(page > 1 ? this.items.map(({ id }) => id) : []);
       this.items = [...(page > 1 ? this.items : []), ...answer.items.filter(({ id }) => !there.has(id) && there.add(id))];
-      this.#page = page; this.#pages = answer.pages; this.known = true;
+      // A page that has nothing to show is passed over, and the answer says how far it got.
+      this.#page = Math.max(page, answer.page); this.#pages = answer.pages; this.total = answer.total; this.known = true;
     } catch (cause) {
       if (going.signal.aborted) return;
       // What someone may not have is simply not there.

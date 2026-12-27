@@ -23,6 +23,11 @@ export interface MediaInsights {
   page: number;
   pages: number;
 }
+/** Everyone of a title. `character` is what they did in it. */
+export interface CreditedPeople {
+  cast: CastMember[];
+  crew: CastMember[];
+}
 export interface PersonDetails {
   aliases?: string[];
   imdbId?: string;

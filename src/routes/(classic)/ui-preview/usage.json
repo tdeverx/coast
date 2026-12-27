@@ -204,7 +204,7 @@
     "src/next/card/menu/TitleAsk.svelte": 1,
     "src/next/card/menu/TitleMenu.svelte": 3,
     "src/next/card/Picking.svelte": 1,
-    "src/next/card/Title.svelte": 12,
+    "src/next/card/Title.svelte": 16,
     "src/next/card/Where.svelte": 1,
     "src/next/for-you/Own.svelte": 1,
     "src/next/ForYou.svelte": 1,
@@ -217,7 +217,12 @@
     "src/next/hub/Party.svelte": 1,
     "src/next/hub/Rest.svelte": 1,
     "src/next/library/Library.svelte": 3,
-    "src/next/library/ListOf.svelte": 3,
+    "src/next/library/ListOf.svelte": 7,
+    "src/next/makers/CastPage.svelte": 1,
+    "src/next/makers/Lost.svelte": 3,
+    "src/next/makers/MakerPage.svelte": 2,
+    "src/next/makers/PersonPage.svelte": 1,
+    "src/next/makers/PersonSide.svelte": 1,
     "src/next/NotYet.svelte": 5,
     "src/next/people/Account.svelte": 1,
     "src/next/people/Admins.svelte": 1,
@@ -322,7 +327,11 @@
     "src/routes/(next)/next/library/+page.svelte": 1,
     "src/routes/(next)/next/lists/+page.svelte": 1,
     "src/routes/(next)/next/media/[id]/+page.svelte": 1,
-    "src/routes/(next)/next/planning/+page.svelte": 1
+    "src/routes/(next)/next/media/[id]/cast/+page.svelte": 1,
+    "src/routes/(next)/next/networks/[name]/+page.svelte": 1,
+    "src/routes/(next)/next/people/[id]/+page.svelte": 1,
+    "src/routes/(next)/next/planning/+page.svelte": 1,
+    "src/routes/(next)/next/studios/[name]/+page.svelte": 1
   },
   "nativeExamples": 15,
   "menus": {
@@ -714,7 +723,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 45,
+    "clear": 49,
     "glassDark": 4
   },
   "charts": {

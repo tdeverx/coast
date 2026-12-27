@@ -10,7 +10,7 @@
   import { shownOf, type Shown } from '../titles';
   import type { List } from './lists';
   import { pagesOf } from './pages.svelte';
-  let { list, whole = false, quiet = false, known, end, as = shownOf, onfilled }: {
+  let { list, whole = false, quiet = false, known, end, as = shownOf, says, steps = false, caption = false, none, one, onfilled }: {
     list: List;
     /** All of it in view, instead of a row. */
     whole?: boolean;
@@ -20,6 +20,15 @@
     /** What chooses how it is sorted. */
     end?: Snippet;
     as?: (item: ShelfItem) => Shown;
+    /** Its title drawn in another way, and arrows beside it, as with `Section`. */
+    says?: Snippet;
+    steps?: boolean;
+    /** The line under each is always there, for a list that says something with it. */
+    caption?: boolean;
+    /** What it says when there is nothing in it. Without it the list is not there then. */
+    none?: string;
+    /** Draws one in another way, like with what stands before it. It hears the card, which it is and the one before. */
+    one?: Snippet<[card: Snippet, item: ShelfItem, before: ShelfItem | undefined]>;
     /** Hears whether there is anything in it, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
@@ -34,11 +43,13 @@
   const shape = $derived(/^(?:later )?music/.test(list.id) ? 'square' as const : 'poster' as const);
 </script>
 
-{#snippet waiting()}<Waiting {shape} caption={shape === 'square'} />{/snippet}
+{#snippet waiting()}<Waiting {shape} caption={caption || shape === 'square'} />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast or the server behind it did not answer."><Button material="clear" icon="retry" label="Try again" busy={pages.busy} onclick={pages.again} /></Empty>{/snippet}
 
-{#if pages.items.length || (!quiet && (pages.failed || !pages.known))}
-  <Section title={list.name} list={whole ? 'cards' : false} {end} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : waiting} onend={pages.left ? pages.more : undefined}>
-    {#each pages.items as item (item.id)}<Title title={as(item)} {known} />{/each}
+{#snippet nothing()}<Empty sky="clear" title={none!} />{/snippet}
+
+{#if pages.items.length || (!quiet && (pages.failed || !pages.known || none))}
+  <Section title={list.name} list={whole ? 'cards' : false} {end} {says} {steps} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
+    {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} {caption} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
   </Section>
 {/if}

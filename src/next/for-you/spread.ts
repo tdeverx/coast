@@ -15,7 +15,7 @@ export type Own =
 /** The ones that were there before: what is new, what friends watch, and the few worth finding out about. */
 export type Fixed = { row: 'new' } | { row: 'across' } | { row: 'friends' } | { row: 'worth' };
 export type Spread = Own | Fixed;
-/** Walls of what someone made. One of them fills the row with its titles. */
+/** Walls of what someone made. Each leads to its page. */
 export const makes = (own: Own) => own.row === 'networks' || own.row === 'studios';
 export const keyOf = (one: Spread) => [one.row, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'name' in one && `${one.of} ${one.name}`, 'seed' in one && one.seed.item.id, 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
 

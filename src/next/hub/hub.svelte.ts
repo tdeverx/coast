@@ -7,7 +7,9 @@ import type { SessionUser } from '#lib/server/auth/index.js';
 import type { Yours } from '../settings/yours.svelte';
 import type { Themes } from '../settings/themes.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party';
+import type { Someone } from '../makers/leads.svelte';
+
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -86,12 +88,15 @@ export class Hub {
   home = () => { this.place = undefined; this.at = []; };
   /** The page of a friend, or without an id the one with everyone. */
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
+  /** Someone from a cast, for as long as the page is there. What is known of them already stands at the top at once. */
+  someone = $state.raw<Someone>();
+  person = (someone: Someone) => { this.#through = false; this.someone = someone; this.open = true; this.who = false; this.place = 'person'; this.at = [String(someone.id)]; };
   /** The page of a party, in the hub, or beside the strip while that is closed. */
   party = (id: string) => { this.who = false; this.place = 'party'; this.at = [id]; };
   /** Beside the strip a party you are in starts with who is there. This is for the rest. */
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */

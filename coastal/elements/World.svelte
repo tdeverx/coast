@@ -9,7 +9,7 @@
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { nearScreen } from '../materials/near';
   import { resized } from '../materials/resized';
-  import { wallOn } from './leaning';
+  import { drawnOn, wall as leaning } from './leaning';
   import Look from './Look.svelte';
   import { useNearby } from './nearby.svelte';
   import { gone } from './gone';
@@ -41,9 +41,9 @@
     return () => { there = false; };
   };
   /** How fast it scrolls right now, as a share: it starts and stops softly, and stays where it came to. */
-  let pace = 0, wall: ReturnType<typeof wallOn> | undefined, further = () => {};
+  let pace = 0, wall: ReturnType<typeof drawnOn> | undefined, further = () => {};
   const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
-    const all = arts, style = getComputedStyle(canvas), one = wallOn(canvas, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) });
+    const all = arts, style = getComputedStyle(canvas), one = drawnOn([canvas], { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio), font: style.font, ink: style.color, name }, leaning);
     let there = true, asked = false, size = () => {};
     const load = (art: string, at: number, asks = true) => {
       const picture = new Image();

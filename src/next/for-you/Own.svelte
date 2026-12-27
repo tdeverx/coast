@@ -5,6 +5,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
@@ -59,8 +60,8 @@
       case 'stars': return `You gave these ${choice} stars`;
       case 'in-time': return `Over by ${clock(Number(choice))}`;
       case 'tonight': return 'On tonight';
-      case 'networks': return choice ? String(choice) : 'Networks';
-      case 'studios': return choice ? String(choice) : 'Studios';
+      case 'networks': return 'Networks';
+      case 'studios': return 'Studios';
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
       case 'albums': return 'Played a lot lately';
@@ -79,12 +80,11 @@
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
 {#snippet beforeEnd()}<Text quiet>{all?.next && untilOf(all.next)}</Text>{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
-{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} />{/snippet}</Swap>{/if}{/snippet}
+{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} onclick={own.row === 'by' ? () => void goto(makerHref(`${own.of}s`, own.name)) : undefined} />{/snippet}</Swap>{/if}{/snippet}
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
-{#snippet back()}<Button bare icon="arrowLeft" label={own.row === 'studios' ? 'All studios' : 'All networks'} onclick={() => line.choose('')} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || (makes(own) && !choice) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
@@ -92,10 +92,10 @@
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}
 
 {#if filled !== 'none'}
-  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={makes(own) && choice ? back : all?.next ? beforeEnd : undefined} size={own.row === 'miss' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
-      {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => line.choose(id)} />{/each}
+      {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
     {:else if all?.channels}
       <Guide channels={all.channels} start={all.start ?? 0} now={minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
     {:else if own.row === 'nights'}

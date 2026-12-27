@@ -38,6 +38,7 @@
   import { Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
   import { MediaQuery } from 'svelte/reactivity';
+  import { leads } from './makers/leads.svelte';
   import Whole from './player/Whole.svelte';
   import Book from './reading/Book.svelte';
   import { Reading } from './reading/reading.svelte';
@@ -112,6 +113,8 @@
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
+  // Whoever is pressed in a cast comes up in the sidebar first.
+  $effect(() => { leads.person = hub.person; return () => { leads.person = undefined; }; });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
   $effect(() => { if (user) return hub.watch(() => rail); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });

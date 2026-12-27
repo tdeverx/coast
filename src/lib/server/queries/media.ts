@@ -763,6 +763,26 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
   return (await mediaViews(userId, { ids: [candidate.id] }))[0] ?? null;
 }
 
+/** Who was saved with a title, from the first of these that has anyone. */
+export async function savedCast(ids: string[]): Promise<CastMember[]> {
+  const [saved] = await getDb()
+    .select({ cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'` })
+    .from(s.metadataSnapshots)
+    .where(
+      and(
+        inArray(s.metadataSnapshots.mediaId, ids),
+        eq(s.metadataSnapshots.provider, 'tmdb'),
+        sql`jsonb_array_length(coalesce(${s.metadataSnapshots.raw}->'cast','[]'::jsonb)) > 0`
+      )
+    )
+    .orderBy(
+      sql`case when ${s.metadataSnapshots.mediaId} = ${ids[0]} then 0 else 1 end`,
+      desc(s.metadataSnapshots.updatedAt)
+    )
+    .limit(1);
+  return saved?.cast ?? [];
+}
+
 export async function detailsData(userId: string, id: string, includeChildren = true) {
   v.parse(uuidSchema, id);
   const [item] = await mediaViews(userId, { ids: [id], airedProgress: true });
@@ -878,23 +898,8 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     const card = cards.get(entry.mediaId);
     return card ? [applySequenceEntry(card, entry, source)] : [];
   });
-  const [castSnapshot] = await db
-    .select({ cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'` })
-    .from(s.metadataSnapshots)
-    .where(
-      and(
-        inArray(s.metadataSnapshots.mediaId, [id, contextId]),
-        eq(s.metadataSnapshots.provider, 'tmdb'),
-        sql`jsonb_array_length(coalesce(${s.metadataSnapshots.raw}->'cast','[]'::jsonb)) > 0`
-      )
-    )
-    .orderBy(
-      sql`case when ${s.metadataSnapshots.mediaId} = ${id} then 0 else 1 end`,
-      desc(s.metadataSnapshots.updatedAt)
-    )
-    .limit(1);
   const cacheArtwork = (await getConfig()).cacheTmdbArtwork;
-  const cast = (castSnapshot?.cast ?? []).map((person) => ({
+  const cast = (await savedCast([id, contextId])).map((person) => ({
     ...person,
     portrait: tmdbArtworkUrl(person.portrait, cacheArtwork) ?? undefined,
   }));

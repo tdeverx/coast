@@ -77,11 +77,11 @@ export function endings(now = new Date()): { all: number[]; first: number } {
   const from = Math.ceil((minuteOf(now) + 90) / 30) * 30, all = Array.from({ length: 6 }, (_, i) => from + i * 30);
   return { all, first: all.find((at) => at >= 1380) ?? all.at(-1)! };
 }
-/** A line for each network. Parts of one show that follow each other are one, and what is on at the same time gets a line of its own. */
-export function channelsOf(airing: Airing[]): Channel[] {
+/** A line for each network, or for each day of one of them. `most`: of all those lines, the ones with most on. Parts of one show that follow each other are one, and what is on at the same time gets a line of its own. */
+export function channelsOf(airing: Airing[], lineOf: (one: Airing) => string = ({ network }) => network, most: number | 'all' = LINES): Channel[] {
   const lines: Channel[] = [], shows = new Map<string, Slot & { many: number }>();
-  for (const { network, at, item } of airing) {
-    const art = picturesOf(item, true)[0], begins = minuteOf(new Date(at)), minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${network} ${item.showId}`, had = shows.get(key); // by hand: an hour where nobody says, and never too short to press
+  for (const one of airing) {
+    const { at, item } = one, network = lineOf(one), art = picturesOf(item, true)[0], begins = minuteOf(new Date(at)), minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${network} ${item.showId}`, had = shows.get(key); // by hand: an hour where nobody says, and never too short to press
     if (!art) continue;
     if (had) { had.many += 1; had.minutes += minutes; had.line = `${had.many} episodes`; continue; }
     const slot = { id: item.id, name: item.showTitle ?? nameOf(item), line: `Season ${item.seasonNumber}, episode ${item.episodeNumber}`, art, at: begins, minutes, many: 1 };
@@ -90,7 +90,7 @@ export function channelsOf(airing: Airing[]): Channel[] {
     if (free) free.all.push(slot); else lines.push({ name: network, all: [slot] });
   }
   // The networks with most on, so the row stays one that fits on a screen.
-  return lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, LINES);
+  return most === 'all' ? lines : lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, most);
 }
 /** What was watched when, as someone would say it. */
 export const watchedIn = (when: string | undefined, now = new Date()) => {
