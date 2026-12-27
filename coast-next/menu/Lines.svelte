@@ -8,14 +8,11 @@
   const go = (place?: string, part?: string) => { leave(); menus.go({ place, part }); };
   const count = (place: Place) => String(inside(place).length);
   const here = (place?: string, part?: string) => !menus.at.title && menus.at.place === place && (part === undefined || menus.at.part === part);
-  /** Only the menu that was picked has the designs. The one of pictures alone stays as it was. */
+  /** In the menu that was picked they are drawn as was picked too. The one of pictures alone stays as it was. */
   const drawn = $derived(menus.form === 'mixed');
   const tile = (place: Place, part?: Place) => {
-    const of = part ?? place, items = inside(of), opens = !part && !!place.opens, square = of.id === 'music' || of.id === 'audiobook';
-    return { id: `menu-${of.id}`, label: of.name, icon: of.icon, line: of.line && !drawn ? `${of.line}, ${items.length}` : String(items.length), says: `${of.name}, ${items.length}`, fit: 'row' as const, here: here(place.id, part?.id), opens,
-      ...(drawn && menus.art === 'covers' ? { shape: square ? 'square' as const : 'poster' as const, covers: items.slice(0, 4).map(({ tall }) => tall) } : { shape: 'behind' as const, art: items[0]?.wide }),
-      ...(drawn && { lays: menus.lay as 'line', reads: menus.art === 'covers' ? undefined : menus.art as 'side' }),
-      run: () => (opens ? (into = place.id) : go(place.id, part?.id)) };
+    const of = part ?? place, items = inside(of), opens = !part && !!place.opens;
+    return { id: `menu-${of.id}`, label: of.name, icon: of.icon, line: of.line && !drawn ? `${of.line}, ${items.length}` : String(items.length), says: `${of.name}, ${items.length}`, fit: 'row' as const, art: items[0]?.wide, shape: 'behind' as const, fades: drawn, inline: drawn, here: here(place.id, part?.id), opens, run: () => (opens ? (into = place.id) : go(place.id, part?.id)) };
   };
 </script>
 

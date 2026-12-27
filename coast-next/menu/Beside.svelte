@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Cell, Cells, Stack, Switch, screen } from '../../coastal';
   import { cases, pool, said, splits } from './splits';
-  import { arts, forms, lays, type Menus } from './state.svelte';
+  import { forms, type Menus } from './state.svelte';
   import { title } from './titles';
   let { menus }: { menus: Menus } = $props();
   const split = $derived(menus.split), kind = $derived(menus.kind);
@@ -23,8 +23,6 @@
   {#if split.id === 'yours'}
     <Cells title="Your places">{#each pool as { id, name, icon } (id)}<Cell {icon} label={name}><Switch label={name} on={menus.picked.includes(id)} onchange={(on) => (menus.picked = on ? [...menus.picked, id] : menus.picked.filter((one) => one !== id))} /></Cell>{/each}</Cells>
   {/if}
-  <Cells title="Artwork">{#each arts as { id, name, line }, i (id)}<Cell label="{'ABC'[i]}. {name}" {line} pressed={menus.form === 'mixed' && menus.art === id} onclick={() => { menus.options = false; menus.draw({ art: id }); }} />{/each}</Cells>
-  <Cells title="Layout">{#each lays as { id, name, line }, i (id)}<Cell label="{i + 1}. {name}" {line} pressed={menus.form === 'mixed' && menus.lay === id} onclick={() => { menus.options = false; menus.draw({ lay: id }); }} />{/each}</Cells>
   <Cells title="Where does it live?">
     {#each cases as { id, name } (id)}
       {@const ways = menus.ways(title(id))}

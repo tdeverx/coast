@@ -4,10 +4,7 @@ import { amber, ferry, rowan, saltglass } from './made-up';
 /** One of each size, and of each start a tile can have. */
 export const tiles = {
   banner: { id: 'made-up-banner', label: saltglass.name, line: 'Drama, 2 seasons', icon: 'film', fit: 'banner', art: saltglass.wide, shape: 'behind', done: 0.4 },
-  soft: { id: 'made-up-soft', label: saltglass.name, line: '4', icon: 'film', fit: 'row', art: saltglass.wide, shape: 'behind', reads: 'soft', lays: 'line' },
-  side: { id: 'made-up-side', label: saltglass.name, line: '4', icon: 'film', fit: 'row', art: saltglass.wide, shape: 'behind', reads: 'side', lays: 'round' },
-  covers: { id: 'made-up-covers', label: 'Films', line: '6', icon: 'film', fit: 'row', shape: 'poster', covers: [ferry.tall, amber.tall, saltglass.tall], lays: 'large' },
-  over: { id: 'made-up-over', label: 'Films', line: '6', icon: 'film', fit: 'row', shape: 'poster', covers: [ferry.tall, amber.tall, saltglass.tall], lays: 'over' },
+  fades: { id: 'made-up-fades', label: saltglass.name, line: '4', icon: 'film', fit: 'row', art: saltglass.wide, shape: 'behind', fades: true, inline: true },
   tile: { id: 'made-up-tile', label: 'Watch', icon: 'film', fit: 'tile', here: true },
   person: { id: 'made-up-person', label: 'Rowan', icon: 'user', fit: 'tile', person: { name: 'Rowan', status: { label: 'Online', tone: 'success' } } },
   half: { id: 'made-up-half', label: 'Your list', line: '12', icon: 'bookmark', fit: 'half' },

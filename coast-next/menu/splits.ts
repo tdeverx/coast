@@ -95,11 +95,11 @@ export const splits: Split[] = [
   { id: 'one', name: 'One library', idea: 'You choose on the page.', places: [{ id: 'library', name: 'Library', icon: 'library', line: 'Everything you have', has: () => true, parts: types }],
     good: 'The shortest menu, and it never grows.', bad: 'The menu says nothing about where things live.' },
   { id: 'progress', name: 'Progress', idea: 'By how far you are.', places: states,
-    good: 'Good for picking something up again.', bad: 'Things move by themselves. To find a film you have to remember if you finished it.' },
+    good: 'Good for picking something up again.', bad: 'Things move by themselves. To find a movie you have to remember if you finished it.' },
   { id: 'time', name: 'Time', idea: 'By the time you have.', places: times,
     good: 'Good when you don’t know what you want.', bad: 'Useless when you do. Most things are in two places.' },
   { id: 'stories', name: 'Stories', idea: 'By what it belongs to.', places: stories,
-    good: 'The series, the score, the comic and the game stand together.', bad: 'Most things belong to nothing, and those end up in a heap.' },
+    good: 'The show, the score, the comic and the game stand together.', bad: 'Most things belong to nothing, and those end up in a heap.' },
   { id: 'yours', name: 'Yours', idea: 'Everyone picks their own.', places: yours(picked),
     good: 'Only what you use, in your words.', bad: 'Nobody can say where something is on someone else’s Coast. It needs a good start.' },
 ];
@@ -107,7 +107,7 @@ export const splits: Split[] = [
 /** What is hard to place, and which title stands for it. */
 export const cases = [
   { id: 'long-mooring', name: 'An audiobook' }, { id: 'salt-and-lanterns', name: 'A book you have twice' }, { id: 'slow-harbour', name: 'An album' }, { id: 'choir-live', name: 'A filmed concert' },
-  { id: 'below-the-trees', name: 'A comic' }, { id: 'signal-lost', name: 'A game' }, { id: 'keepers-log', name: 'A comic in a universe' }, { id: 'night-ferry-returns', name: 'A film in a collection' },
+  { id: 'below-the-trees', name: 'A comic' }, { id: 'signal-lost', name: 'A game' }, { id: 'keepers-log', name: 'A comic in a universe' }, { id: 'night-ferry-returns', name: 'A movie in a collection' },
 ];
 export type Way = { place: Place; part?: Place };
 /** Every way to it from the menu. */

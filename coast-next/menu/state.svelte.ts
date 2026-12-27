@@ -13,7 +13,7 @@ export const forms: { id: Form; name: string; idea: string; good: string; bad: s
   { id: 'once', name: 'All at once', idea: 'Everything on one sheet.',
     good: 'One press to any type. For You, Discover, Later and Upcoming share one line, so the types have the rest.', bad: 'Those four are only icons. Discover and Later are for all types together.' },
   { id: 'steps', name: 'Step in', idea: 'Each type has its own pages.',
-    good: 'Closest to today. Discover only films, or keep only books for later.', bad: 'Always two presses, and Discover and Later are there seven times.' },
+    good: 'Closest to today. Discover only movies, or keep only books for later.', bad: 'Always two presses, and Discover and Later are there seven times.' },
   { id: 'pictures', name: 'Pictures', idea: 'A picture of what is in it.',
     good: 'The easiest to tell apart, and the nicest to look at.', bad: 'The tallest of the five, and the names lie on top of the picture.' },
   { id: 'named', name: 'Where you are', idea: 'The button says it.',
@@ -21,18 +21,6 @@ export const forms: { id: Form; name: string; idea: string; good: string; bad: s
   { id: 'strip', name: 'Along the top', idea: 'Always in sight.',
     good: 'No menu to open for the types.', bad: 'Seven words take most of the top. On a phone they stand on the page and scroll sideways, and an eighth type won’t fit.' },
 ];
-/** What artwork a type has in the menu, by letter, and how its icon, name and number stand, by number. People name the two together, like B2. */
-export const arts = [
-  { id: 'side', name: 'One picture', line: 'It fades the way the sidebar’s does' },
-  { id: 'covers', name: 'Several covers', line: 'What is in it, with the same fade' },
-  { id: 'soft', name: 'Out of focus', line: 'The picture blurs under the name' },
-] as const;
-export const lays = [
-  { id: 'line', name: 'One line', line: 'Icon, name and number beside each other' },
-  { id: 'round', name: 'Round icon', line: 'Like the rows in the sidebar' },
-  { id: 'large', name: 'Large name', line: 'No icon' },
-  { id: 'over', name: 'Large name, small icon', line: 'Icon and number above it. The one I would take, with A' },
-] as const;
 const asked = new URLSearchParams(location.search);
 
 export class Menus {
@@ -42,12 +30,6 @@ export class Menus {
   picked = $state(picked);
   at = $state.raw<At>({});
   trail = $state.raw<At[]>([]);
-  /** Which of the `arts` and of the `lays`. `?cell=B2` opens one. */
-  art = $state<string>(arts['ABC'.indexOf((asked.get('cell') ?? '')[0] || '-')]?.id ?? 'side');
-  lay = $state<string>(lays[Number((asked.get('cell') ?? '')[1]) - 1]?.id ?? 'over');
-  /** Another look is being picked while the menu is open, so that press does not close it. */
-  held = $state(false);
-  draw = ({ art = this.art, lay = this.lay }: { art?: string; lay?: string }) => { this.art = art; this.lay = lay; if (this.form !== 'mixed') void this.change('mixed'); else this.open = true; };
   /** The menu is open. */
   open = $state(false);
   options = $state(false);

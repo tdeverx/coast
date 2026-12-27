@@ -68,7 +68,7 @@ export const here = titles.filter(({ away, soon }) => !away && !soon);
 export const title = (id: string) => titles.find((one) => one.id === id)!;
 
 export const kinds: Record<Kind, { name: string; one: string; icon: IconName }> = {
-  film: { name: 'Films', one: 'Film', icon: 'film' }, series: { name: 'Series', one: 'Series', icon: 'party' }, music: { name: 'Music', one: 'Album', icon: 'music' },
+  film: { name: 'Movies', one: 'Movie', icon: 'film' }, series: { name: 'Shows', one: 'Show', icon: 'party' }, music: { name: 'Music', one: 'Album', icon: 'music' },
   audiobook: { name: 'Audiobooks', one: 'Audiobook', icon: 'audiobook' }, book: { name: 'Books', one: 'Book', icon: 'book' }, comic: { name: 'Comics', one: 'Comic', icon: 'comic' }, game: { name: 'Games', one: 'Game', icon: 'gamepad' },
 };
 /** What it is and who made it, for the line under its card. */

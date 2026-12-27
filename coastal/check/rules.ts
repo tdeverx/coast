@@ -66,7 +66,7 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
     // The one blur the browser draws.
-    if (/^((-webkit-)?backdrop-)?filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
+    if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
     // How large subtitles are, their font and what they stand on is up to who reads them.
     if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
