@@ -20,6 +20,8 @@
   import Title from '../card/Title.svelte';
   import type { Clip } from '../card/trailers';
   import { useFoot } from '../foot.svelte';
+  import { meets } from '../makers/leads.svelte';
+  import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
   import { cardOf, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
@@ -236,7 +238,7 @@
     <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
     {#if screen.narrow && lead?.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
   {:else if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
-  {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew">{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : `/people/${one}`} />{/each}</Section>{/if}
+  {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew" href={from.visits || !item ? undefined : castHref(item.id)}>{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : personHref(one)} onclick={from.visits ? undefined : meets({ id: one, name, art, line: as || undefined })} />{/each}</Section>{/if}
   {:else if which === 'trailers'}
     {#if clips.length && item}
       <Section title="Trailers">
