@@ -24,4 +24,6 @@ One of [Tiles](Tiles.md), which draws it. It takes everything it says as one `Ti
 <Tile tile={{ id: 'saltglass', label: 'Saltglass', line: '58 min left', icon: 'film', fit: 'row', art, done: 0.4, opens: true }} onpick={open} />
 ```
 
+A picture `behind` a name makes it only as easy to read as that part of the picture is calm. For a list of places, where the picture says less than the name, let it run out with `fades`, the way a [Surface](Surface.md) has its `art`. With only a number to say, put that `inline`. All of one list do the same.
+
 Give the big fit to the one that is most likely meant. Someone is a `person`, drawn as an [Avatar](Avatar.md) with their status. `bare` is for what lies outside the app. The one you are on is marked with the ink, like any other choice.

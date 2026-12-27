@@ -46,7 +46,7 @@ export const yours: Tab[] = [
   ] },
   { id: 'library', label: 'Library', icon: 'library', groups: [
     { id: 'uses', name: 'What you use', settings: [
-      several('media', 'Media', 'layers', media, { keeps: ['features.screen', 'features.music', 'features.game', 'features.book', 'features.comic'], also: 'movies shows films series tv music games books comics hide' }),
+      several('media', 'Media', 'layers', media, { keeps: ['features.screen', 'features.music', 'features.game', 'features.book', 'features.comic'], also: 'movies films shows series tv music games books comics hide' }),
       onOff('requests', 'Requests', 'ticket', true, { keeps: 'features.requests', also: 'ask for new media seerr' }),
       onOff('planning', 'Upcoming and reminders', 'calendar', true, { keeps: 'features.planning', own, also: 'planning calendar' }),
     ] },
@@ -62,7 +62,7 @@ export const yours: Tab[] = [
   { id: 'friends', label: 'Friends', icon: 'friends', groups: [
     { id: 'sees', name: 'Who sees you', settings: [
       one('audience', 'Who sees you', 'eye', who, { keeps: 'social.audience', start: 'friends', own, near, also: 'profile privacy visibility who sees private public' }),
-      several('seen-media', 'What they see', 'layers', media, { keeps: 'social.media', own, also: 'privacy media share movies shows films series music games books comics' }),
+      several('seen-media', 'What they see', 'layers', media, { keeps: 'social.media', own, also: 'privacy media share movies films shows series music games books comics' }),
       onOff('wishes', 'Show admins what you miss', 'shield', true, { keeps: 'shareDemand', line: 'Titles you want and your requests', own, also: 'share missing titles demand' }),
     ] },
     { id: 'parts', name: 'Part by part', settings: Object.entries(parts).map(([id, [label, icon]]) => one(`sees-${id}`, label, icon, [{ value: 'same', label: 'Same' }, ...who], { keeps: `social.sections.${id}`, own, also: 'privacy profile who sees' })) },

@@ -34,6 +34,7 @@ export const centre: Partial<Record<IconName, readonly [across: number, down: nu
   userCheck: [0.5, -1.2],
   headphones: [0, -0.5],
   book: [0, 0.8],
+  music: [-0.7, 0],
   chat: [0.4, -0.4],
   autoplay: [1.2, 0],
   rain: [0, -0.5],

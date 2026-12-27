@@ -16,10 +16,15 @@
   import Title from '../card/Title.svelte';
   import NotYet from '../NotYet.svelte';
   import { plays } from '../plays.svelte';
+  import { useBar } from '../search/bar.svelte';
   import { factsOf, heroOf, nameOf, shownOf } from '../titles';
   import { day, episodeNote, firstSeason, noteOf, placeOf, screened, seasonName, standsOn, type Detail } from './pages';
   let { id, onname }: { id: string; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const can = $derived(canOf(page.data)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
+
+  // The menu's button says where this lives.
+  const bar = useBar();
+  $effect(() => () => { bar.kind = undefined; });
 
   /** `other`: Coast knows it, and it is not something to watch. `gone`: there is no such title. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'other' | 'gone' | 'failed'>('loading');
@@ -27,7 +32,7 @@
   /** The episodes of each season that was looked at. */
   let episodes = $state.raw<Record<string, MediaView[] | 'failed'>>({});
   let asking: AbortController | undefined;
-  const read = (what: string, signal: AbortSignal) => api<Detail | { reading: unknown }>(`media/${what}`, undefined, 'GET', { signal });
+  const read = (what: string, signal: AbortSignal) => api<Detail | { reading: { kind: string } }>(`media/${what}`, undefined, 'GET', { signal });
   /** `quiet`: something changed, so what is shown stays until the new answer is there. */
   async function load(quiet = false) {
     asking?.abort();
@@ -35,6 +40,7 @@
     if (!quiet) { stage = 'loading'; detail = undefined; episodes = {}; chosen = undefined; season = ''; }
     try {
       let answer = await read(id, signal);
+      bar.kind = 'item' in answer ? answer.item.kind : answer.reading.kind;
       if ('reading' in answer || !screened(answer.item.kind)) { stage = 'other'; return; }
       const at = standsOn(answer);
       if (at.id !== answer.item.id) answer = await read(at.id, signal);
