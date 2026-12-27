@@ -85,6 +85,10 @@
     "tests/igdb-api-db.test.ts": {
       "previous": "559381ae24346604c94d9e70e3e0a20b3d74c08c5e82849deab919afb4753d51",
       "current": "6787839d639a493c8a4901433197116de214b68df0ea68759c972e33cfb27596"
+    },
+    "tests/profile-db.test.ts": {
+      "previous": "1f1a157a47f0739b55991bd4d7bbd0d0b7e2c9df33d1226036fb4a6baf893d69",
+      "current": "c79f65d5d62a7d070a6c00e92e138e3e18c62a0fc9357b37c4b415af3763d9bd"
     }
   }
 }
