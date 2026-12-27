@@ -6,18 +6,23 @@
 -->
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
+  import Cover from '../elements/Cover.svelte';
   import { hops, type Playing } from '../elements/playing';
+  import Verse from '../elements/Verse.svelte';
+  import type { Line } from '../elements/verse';
   import Words from '../elements/Words.svelte';
   import type { Wording } from '../elements/words';
   import { useMotion } from '../materials/linked.svelte';
+  import Blurred from '../materials/Blurred.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
   import Mirror from '../elements/Mirror.svelte';
   import Swap from '../materials/Swap.svelte';
   import { lasts } from '../tokens/hands';
+  import { screen as screenOf } from '../tokens/screen';
   import Edge from './Edge.svelte';
   import Hero from './Hero.svelte';
   import type { Featured } from './featured';
@@ -26,7 +31,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, corner, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -48,6 +53,10 @@
     host?: string;
     /** What is being said right now, for subtitles that are not in the picture. */
     words?: string;
+    /** For what is only heard: all of its words and when each comes, beside its cover. They go along by themselves, and a press on one goes there. A concept. */
+    lines?: Line[];
+    /** Beside the way back: `Button`s of clear glass, like to read on from here. A concept. */
+    corner?: Snippet;
     /** What those look like, as someone set it. See `Words`. */
     look?: Partial<Wording>;
     /** From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. */
@@ -185,6 +194,7 @@
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
       <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+        {#if song && lines?.length}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
@@ -195,9 +205,10 @@
     {#each [false, true] as top (top)}
       <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
-    <div class="all" inert={!there} {@attach focus(() => there)}>
-      <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
-      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img {@attach unbroken} src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
+    <div class="all" class:lined={song && !!lines?.length} class:small={screenOf.phone} inert={!there} {@attach focus(() => there)}>
+      <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} />{@render corner?.()}</div>
+      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}{#if playing.as}<div class="thing" class:disc={playing.as === 'record'}><Cover {art} as={playing.as} /></div>{:else}<div class="square" data-corner><img {@attach unbroken} src={art} alt="" draggable="false" /></div>{/if}{/snippet}</Swap></div>{/if}
+      {#if song && lines?.length}<div class="verse"><Verse label={playing.title} {lines} at={playing.at} size={playing.as === 'book' ? 'title' : 'long'} {onseek} /></div>{/if}
       <div class="pill" {@attach follow('--clear', () => foot, 'push')}></div>
     </div>
   </Plane>
@@ -252,8 +263,10 @@
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .picture > :global(*) { height: 100%; }
   .moving { position: absolute; inset: 0; }
+  .ground { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .shade { position: absolute; inset: 0; background: var(--fill-shade); }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
-  .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
+  .corner { display: flex; gap: var(--space-gap); position: absolute; top: var(--space-edge); left: var(--space-edge); }
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
   .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }
@@ -262,5 +275,17 @@
   /* In the middle of what the controls leave free, as large as a panel or as fits. */
   .cover { container-type: size; margin: var(--reach-blur) var(--space-edge) var(--space-section); }
   .cover :global(.slot) { display: grid; place-content: center; }
+  /* The cover makes room for the words, beside it or over them. by hand: how much each has, and as high as a cover may be on a phone */
+  .lined:not(.small) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .lined:not(.small) > .cover { grid-column: span 2; }
+  .lined:not(.small) > .verse { grid-column: span 3; }
+  .lined > .pill { grid-column: 1 / -1; }
+  .verse { min-height: 0; margin: var(--reach-blur) calc(2 * var(--space-section)) var(--space-edge) 0; } /* by hand: as said above */
+  .lined.small { grid-template: calc(var(--size-panel) * 0.55) minmax(0, 1fr) auto / minmax(0, 1fr); } /* by hand: as said above */
+  .small > .cover { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
+  .small > .verse { margin: var(--space-gap) var(--space-edge); }
+  .lined.small > .pill { grid-row: 3; }
+  .thing { height: min(var(--size-panel) * 1.25, 100cqh, 100cqw * 1.3); } /* by hand: as said below */
+  .disc { height: min(var(--size-panel), 100cqh, 100cqw * 0.72); margin-inline-end: calc(0.3 * min(var(--size-panel), 100cqh, 100cqw * 0.72)); } /* by hand: a book is higher than a square, and what comes out of a sleeve needs room */
   .square { --corner: var(--radius); --side: var(--size-panel); width: min(var(--size-panel), 100cqw, 100cqh); aspect-ratio: var(--shape-square); overflow: hidden; }
 </style>

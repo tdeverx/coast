@@ -17,6 +17,8 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onskip` | `() => void` |  | On to the next song. |
 | `host` | `string` |  | Who has the controls, when that is someone else, like in a party. Then it can be looked at and not be touched. |
 | `words` | `string` |  | What is being said right now, for subtitles that are not in the picture. |
+| `lines` | `Line[]` |  | For what is only heard: all of its words and when each comes, beside its cover. They go along by themselves, and a press on one goes there. A concept. |
+| `corner` | `Snippet` |  | Beside the way back: `Button`s of clear glass, like to read on from here. A concept. |
 | `look` | `Partial<Wording>` |  | What those look like, as someone set it. See `Words`. |
 | `volume` | `number` | `$bindable()` | From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. |
 | `muted` | `boolean` | `$bindable(false)` |  |
@@ -68,3 +70,5 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - `covered` while the side is open: the controls leave and their keys wait.
 - `quiet` while someone writes in a `Chat` over it: the controls stay away whatever the pointer does, and the keys still work. The press that ends it only does that, and the next move brings them back.
 - `F` only works where the browser allows the whole display.
+
+A concept, not approved: `lines` are the words of a song, or of a book that is read out. They stand beside the cover as a [Verse](Verse.md), over them on a phone, and a press on one goes there. With `as` in what plays, the cover is a [Cover](Cover.md). `corner` is one more button at the top, like going on to read.

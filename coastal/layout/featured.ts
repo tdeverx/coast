@@ -12,6 +12,8 @@ export type Featured = {
   face?: Face;
   /** Posters as a leaning wall in place of a picture, for a place that is what it has made. It scrolls while it is pointed at. */
   wall?: string[];
+  /** What has only a cover, like a book or an album: that stands there whole, on the side away from the words, with its own colours behind it. */
+  cover?: { art: string; as?: 'book' | 'comic' | 'record'; thick?: number };
   /** A wide picture, or several to try in turn: the next is only asked for when the one before did not load. Without one there is a glow in its `tint`. */
   art?: string | string[];
   /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */

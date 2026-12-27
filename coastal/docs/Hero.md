@@ -73,3 +73,4 @@ Concepts, not approved.
 
 - **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
 - **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.
+- **`cover`** in a title is a book, a comic or an album standing there as the thing it is, as a [Cover](Cover.md), with the same picture out of focus behind it. On a phone it stands over the words. A concept, not approved.
