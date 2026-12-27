@@ -18,6 +18,10 @@
       "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
       "current": "f32c6bfac03d74b168b255ce0f4a26db0159e5936ea781d32e760dd054b86b40"
     },
+    "src/routes/(classic)/+layout.svelte": {
+      "previous": "a25f9e8e71552b044e5ef2adb2087290859709efda2673ce7613682b2133da99",
+      "current": "83fc913b83c5c2a2fcf74b8d93f7472f30ac420eed94769a752e3e32e2c00e33"
+    },
     "tests/performance-audit-register.test.ts": {
       "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
       "current": "01f09ad65afc93c19e6319406b45b29db440dcf30a075c8f6c69ea453e0cc21b"
