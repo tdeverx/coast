@@ -1162,6 +1162,10 @@ export const mediaRequests = pgTable(
       .default('pending'),
     // Set by the database when the state becomes available and cleared when it leaves; null on older rows means unknown.
     readyAt: timestamp('ready_at', { withTimezone: true }),
+    // Who said yes or no in Coast and when, and what they said with a no. An answer given in Seerr has only its time.
+    answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    declineReason: text('decline_reason'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1169,6 +1173,20 @@ export const mediaRequests = pgTable(
     index('requests_user_idx').on(t.userId, t.createdAt),
     index('requests_destination_idx').on(t.mediaId, t.instanceId),
   ]
+);
+
+/** Shows someone asked for from now on: a season that is new is asked for by itself. */
+export const requestFollows = pgTable(
+  'request_follows',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+    instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+    is4k: boolean('is_4k').notNull().default(false),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.mediaId] })]
 );
 
 /** Last observed provider value and the Coast value agreed with that connection. */

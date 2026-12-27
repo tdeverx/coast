@@ -92,6 +92,7 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
       throw new PermanentActionError('The Seerr connection is unavailable.');
     const { instance } = await connectionFor(action.userId, action.connectionId, 'seerr');
     await refreshRequests(action.userId, instance.id, {connectionId:action.connectionId,accountGeneration:action.accountGeneration!});
+    await (await import('./seerr/follows.server')).askNewSeasons(action.userId, instance.id);
   });
   register('history.remove', async (action) => {
     if (!action.connectionId) throw new PermanentActionError('The connection is unavailable.');
