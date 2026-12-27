@@ -58,7 +58,7 @@
   {:else if signs}
     <Stack center>
       <Stack center gap="tight"><Pin many={6} sent label="Code" onfull={arrival.code} bind:this={pin} />
-        <div role="status"><Swap fit what={wrong}>{#snippet children(error)}<Text>{error}</Text>{/snippet}</Swap></div></Stack>
+        <Swap fit said what={wrong}>{#snippet children(error)}<Text>{error}</Text>{/snippet}</Swap></Stack>
       {#if step === 'code' || arrival.by === 'email'}<Button material="none" icon="retry" label="Send it again" pressed={arrival.resent} whenOn={{ icon: 'check', label: 'Sent' }} onclick={arrival.again} />{/if}
       {#if step === 'second' && arrival.ways.length > 1}<Button material="none" icon="more" label="Another way" menu={others} />{/if}
     </Stack>

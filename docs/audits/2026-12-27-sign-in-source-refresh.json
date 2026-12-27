@@ -1,6 +1,6 @@
 {
   "epoch": "sign-in-2026-12-27",
-  "baseline": "98096c8e2cce1716f76c12ce2f89ace2738e3f87",
+  "baseline": "862e484695700b5fcc3e5f6765ef25306bad022a",
   "blanketAcceptance": false,
   "review": [
     "Coast gets its own ways in: a password, a code or link by email, or a passkey, with a second step after a password, a list of browsers, and letters. Sessions, accounts and passwords from before go on working: migration 0126 only adds tables and columns, a session without a browser is named the next time a page is opened there, and an account without a security row has the defaults. Signing in with a password reads the account's security in one more query and writes one row for the browser; a session read by the gate has one column more and no further query. The hourly renewal of a session also notes when its browser was last seen. Every place that takes a password refuses an account with a second step unless it can ask for it: the classic sign-in asks, and linking someone to a home refuses. Codes are kept as keyed hashes, their tokens and links as hashes, the authenticator secret and the mail password encrypted. A question takes five wrong answers, each counted before it is looked at. Questions nobody answered are pruned with the other transient records. A note about a new sign-in reaches library-only accounts too. An admin's own confirmed address no longer changes from the account list. An invite may go to an address, and its letter carries a link of its own. Tests run these ways against PostgreSQL with a made-up mail server and passkey."
@@ -55,8 +55,8 @@
       "current": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811"
     },
     "src/lib/server/api/index.server.ts": {
-      "previous": "2a07a84cb3880b9af8d520d45b4637a46f337b93048f4c5f4536a1ce497e23ce",
-      "current": "e309fbe1924fa785c8b8453fc56d1d73ed9be03a31adfaceaaa9a58c6601ad99"
+      "previous": "95f30355c930b9d774b900cd9f79ffe16c072ccf220ff7eb57f6d9bbbf7270fd",
+      "current": "8e5f49908b052914e252d509da4cf3c5eaf01a4656bc65cb74a40d3b17db21b6"
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "d31ff39923e11f3c0088eb02f9ff73df766f21f9c209e4a1f62958c6212f9fc1",
@@ -143,8 +143,8 @@
       "current": "52c155f4c9e2ea2e6a290ee4e2802b7fecd9920bd9e3dd1f2f048e2dc01489a9"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "b8a33e05de1da8c2828a40c8ed842ad91140176ca88799874ebdff45f5916b6a",
-      "current": "f6fc0652dafe9bef11eed49fdb8ed96889f3649c1f25d3473a78e084162d8fd0"
+      "previous": "f396a41cb8e158724bb103acddd2daf079469483d2abe0aea7b75a87bd7c33a5",
+      "current": "62cefd32513f9e1bd08b44b9f49ae4df680f357b54b58848d6047b905309e16a"
     },
     "tests/audit-auth-discovery-db.test.ts": {
       "previous": "da1416bf3e9b95fbf057989df6689a321707b9f2b7de33cbf0a9d6935371f398",

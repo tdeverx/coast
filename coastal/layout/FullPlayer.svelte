@@ -1,6 +1,7 @@
 <!--
   What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while.
   Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while.
+  Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player.
   A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
 -->
 <script lang="ts">
@@ -18,12 +19,14 @@
   import Swap from '../materials/Swap.svelte';
   import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
+  import Hero from './Hero.svelte';
+  import type { Featured } from './featured';
   import { useFlight, type Spot } from './flight.svelte';
   import type { Hands } from './hands.svelte';
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -62,31 +65,44 @@
     fresh?: boolean;
     /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
     reel?: HTMLVideoElement;
+    /** What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. */
+    next?: Featured;
+    /** On to the next one now. */
+    onnext?: () => void;
+    /** Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. */
+    onstay?: () => void;
     /** Whether the controls are there, for what comes and goes along with them, like the pill. */
     controls?: boolean;
-    /** How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. */
+    /** How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. */
     stands?: number;
   } = $props();
   const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
 
+  /** What comes next has the screen, and what plays goes on in the small player. */
+  const aside = $derived(open && !!next && !song);
+  /** That is still under the picture while it grows back. */
+  let lead = $state.raw<Featured>(), away = false;
+  $effect.pre(() => { if (aside) lead = next; });
+
   // It is made where the small one is, and only then grows.
-  let up = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
+  let up = $state(false), landed = $state(false), still = $state(untrack(() => fresh)), from = $state.raw<Spot>(), pulled = $state(0), element = $state<HTMLElement>(), before: HTMLElement | undefined;
   onMount(() => {
     before = (document.activeElement as HTMLElement | null) ?? undefined;
     return () => { flight.open = false; flight.out = 0; flight.large = undefined; };
   });
   $effect(() => {
-    const wanted = open;
+    const wanted = open && !aside, beside = aside;
     untrack(() => {
-      still = fresh;
+      still = fresh && !beside && !away;
+      away = beside;
       if (still) from = undefined;
       else if (wanted) from = flight.place?.(false) ?? from; else from = flight.place?.(true) ?? from;
-      if (wanted) { flight.open = true; handKeys(() => element, () => open); wake(); void tick().then(() => { up = open; }); }
+      if (wanted) { landed = false; flight.open = true; handKeys(() => element, () => open); wake(); void tick().then(() => { up = open; }); }
       else flight.open = up = false;
     });
   });
-  const gone = () => { if (!open && element) { ongone?.(); handKeys(() => before); } };
+  const gone = () => { landed = aside; if (!open && !lead && element) { ongone?.(); handKeys(() => before); } };
   const start: Attachment<HTMLElement> = (node) => {
     for (const side of ['left', 'top', 'width', 'height'] as const) {
       if (from) node.style.setProperty(`--${side}`, `${from[side].toFixed(2)}px`);
@@ -98,7 +114,10 @@
   let awake = $state(true), keys = $state(false), timer: ReturnType<typeof setTimeout> | undefined;
   const stays = $derived(song || !!playing.paused || menu() || !!hands.page || hands.keys || hands.moving !== undefined || hands.pointing !== undefined || hands.holds || keys);
   const there = $derived(up && !covered && !quiet && pulled === 0 && (awake || stays));
-  $effect(() => { controls = there; stands = there ? foot : 0; });
+  const foot = $derived(hands.high);
+  /** How high the pill is, also when it is only out for the way past an intro. */
+  const rise = $derived(there || (up && !covered && pulled === 0 && hands.offers) ? foot : 0);
+  $effect(() => { controls = there; stands = rise; });
   $effect(() => { const to = hands; Object.assign(to, { there, full: can ? full : undefined, flip, wake, home: element }); return () => { to.there = false; }; });
   function wake() { awake = true; clearTimeout(timer); timer = setTimeout(() => { awake = false; }, lasts.glance * 1000); }
   $effect(() => { if (!stays) untrack(wake); });
@@ -108,7 +127,6 @@
 
   // by hand: until the film says what it is
   let wide = $state(0), high = $state(0), ratio = $state(16 / 9);
-  const foot = $derived(hands.high);
   const screen: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; high = node.offsetHeight; }, node);
   /** As large as it can be with all of it in sight. */
   const fits: Attachment<HTMLElement> = (node) => {
@@ -123,7 +141,7 @@
   const flip = () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 
   const go = (by: number) => onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
-  const back = () => { if (hands.page) hands.page = undefined; else onclose(); };
+  const back = () => { if (aside) onstay?.(); else if (hands.page) hands.page = undefined; else onclose(); };
   const free: Record<string, () => void> = {
     Escape: back, m: () => { if (volume !== undefined) muted = !muted; }, z: () => { whole = !whole; }, f: () => { if (can) flip(); },
   };
@@ -155,15 +173,17 @@
 <svelte:document onfullscreenchange={() => { full = !!document.fullscreenElement; }} />
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for its keys) -->
-<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !(quiet && awake)} bind:this={element} {@attach screen}
+<section aria-label={`Playing: ${playing.title}`} tabindex="-1" class:away={!there && !aside && !(quiet && awake)} bind:this={element} {@attach screen}
   onfocusin={({ target }) => { keys = target !== element && (target as Element).matches(':focus-visible'); }} onfocusout={() => { keys = false; }}>
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (the keys for the same are on the window) -->
   <div class="hand" onclick={tap} ondblclick={() => { whole = !whole; }} {@attach swipe((far) => { pulled = far; }, onclose, 'down')}></div>
+  <!-- On a sheet of its own, or its blur would show the words of the page that lies under all of this. -->
+  {#if lead}<div class="next" inert={!aside} {@attach fade(() => open, 'push', { gone: () => { lead = undefined; gone(); } })}><Plane past><div class="under"></div><div class="lead"><Hero full titles={[lead]} covered={covered || !aside}>{#snippet actions()}<Button material="clear" icon="play" label="Play now" onclick={onnext} />{/snippet}</Hero></div></Plane></div>{/if}
   <Plane past>
     <div class="screen" {@attach focus(() => !still || up)}>
       <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" class:still data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
@@ -173,7 +193,7 @@
   <Edge at="bottom" by="focus" shade shown={there && song} stands={high} />
   <Plane>
     {#each [false, true] as top (top)}
-      <div class="said" class:top {@attach follow('--rise', () => (there ? foot : 0), 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
+      <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
     <div class="all" inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
@@ -222,6 +242,12 @@
     opacity: 0;
     visibility: hidden;
   }
+  .next { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  /* Past the screen there is nothing of the hero, and its blur would find the page there. */
+  .under { position: absolute; inset: 0; background: var(--canvas); }
+  .lead { position: absolute; inset: var(--space-section); pointer-events: auto; }
+  /* The small player has it now. */
+  .landed { clip-path: circle(0); }
   .picture.still { --at: 1; }
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .picture > :global(*) { height: 100%; }

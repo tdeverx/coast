@@ -201,7 +201,7 @@
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
-    {#snippet beside(room)}<SearchBar {room} />{/snippet}
+    {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
 {/snippet}
 
@@ -211,8 +211,8 @@
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
-  <Player playing={playback.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
+  <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && search.paged) && (!full || picking.open || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
 

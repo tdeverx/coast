@@ -4,7 +4,8 @@
   "blanketAcceptance": false,
   "review": [
     "The parts of v0.2 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is only for files that several of them changed, where no single record knows the merged file.",
-    "A way into the new interface at the bottom right of every classic page (27 December): one button of the kit, drawn by the header only for an account that was granted New interface, never in a home profile, and never over a film or a book. It saves the same choice as Settings → Features and loads a fresh page. Looked at from 320 to 1440 px with a toast, and with a made-up music session: it covers neither the navigation, the bar of what plays nor a toast. Toasts stand higher while it is there. The kit's tokens count only inside the button. The inventory names the new owner, and its usage counts follow."
+    "A way into the new interface at the bottom right of every classic page (27 December): one button of the kit, drawn by the header only for an account that was granted New interface, never in a home profile, and never over a film or a book. It saves the same choice as Settings → Features and loads a fresh page. Looked at from 320 to 1440 px with a toast, and with a made-up music session: it covers neither the navigation, the bar of what plays nor a toast. Toasts stand higher while it is there. The kit's tokens count only inside the button. The inventory names the new owner, and its usage counts follow.",
+    "The new menu of the new interface (27 December): one read-only address, library/types, says per type of the library how many titles someone has and gives one of them for its picture. It asks the same list query as the page of that type, so it shows nothing that page would not, and a source that does not answer takes only its own number along. No schema change. The usage counts follow."
   ],
   "files": {
     "tests/performance-audit-register.test.ts": {
@@ -21,11 +22,15 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "0330c14b38f60b358eb13e602befac7b905322b10197d367f60712e06a89f086",
-      "current": "b8a33e05de1da8c2828a40c8ed842ad91140176ca88799874ebdff45f5916b6a"
+      "current": "f396a41cb8e158724bb103acddd2daf079469483d2abe0aea7b75a87bd7c33a5"
     },
     "src/app.css": {
       "previous": "3b102c616eca528898e491c4c50a1151a44e252990c8538cf73b3c6b8fa00315",
       "current": "66f15f50fe90854f488d0033c900c2a865c0cfda8f2b6a445c24ed9fb7532b57"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "2a07a84cb3880b9af8d520d45b4637a46f337b93048f4c5f4536a1ce497e23ce",
+      "current": "95f30355c930b9d774b900cd9f79ffe16c072ccf220ff7eb57f6d9bbbf7270fd"
     }
   }
 }

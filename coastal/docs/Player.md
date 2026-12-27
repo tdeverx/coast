@@ -10,7 +10,8 @@ The small player. It opens out from behind the pill, which then stands in its co
 | `shown` | `boolean` | `true` | Lets it go back into the pill, like when the side shows what is playing itself. It plays on. |
 | `aside` | `boolean` |  | The side is open: it moves over to the left of it, opened out and without the pill, which is over there. Without room for both it goes back into the pill. |
 | `open` | `boolean` | `$bindable(false)` | Opened out. It does so by itself, under a pointer, a finger or the keyboard. |
-| `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it never stays. |
+| `pinned` | `boolean` | `$bindable(true)` | Keeps it opened out until it is let go. On a small screen it would cover what else is up there, so there it only stays with `lasting`. |
+| `lasting` | `boolean` | `false` | On a small screen too it stays opened out while it is pinned, for as long as this is on, like during the credits. |
 | `width` | `number` | `$bindable(0)` | How wide it is with the pill in it when nobody is at it, in px, to pass on to the `Dock` along the top as `leave`. |
 | `over` | `boolean` | `$bindable(false)` | On a small screen, opened out it takes the whole width: let what else is up there step aside. |
 | `host` | `string` |  | Someone else has the controls, by name: there is nothing to play, pause or go along the line with, so those are not there. |
@@ -39,7 +40,7 @@ Once, in the pill layer, round the `Pill`. It is always there, also when nothing
 - Pinned is how it starts: it stays opened out, also when the hub was open in between, until the pin is let go. The app can keep `pinned` for next time.
 - When something else plays, its name, picture and buttons come into focus in place, and from a film to a song the frame goes to its new height.
 - Let go, it closes to a frame of the picture round the pill. It opens again under a pointer, also one on the pill, and for the keyboard, and closes when the pointer has been away for a moment, on a press outside, and on Escape.
-- On a small screen it would cover the bar, so there it starts closed and has no pin. The first tap opens it, also one on the pill, and the next tap on the pill does what the pill does.
+- On a small screen it would cover the bar, so there it starts closed and has no pin, unless it is `lasting`. Then it stays opened out as anywhere else, until it is let go with the pin. The first tap opens it, also one on the pill, and the next tap on the pill does what the pill does.
 - The player stands in line with everything at the edge of the screen, and its top right corner stays there however it grows. The pill moves in by `--space-nest` to stand in it.
 - Every corner has one thing: the pin top left, the pill top right, play or pause bottom left, with the next song beside it, and stop bottom right. The name and the time stand between them, under the line. While the pill says something, the pin makes way.
 - It answers the hand as one piece of glass: it lifts, takes the tint, gives when it is pressed and stretches when it is pulled, and the picture, the buttons and the pill go along (`materials/whole.svelte.ts`). A button or the pill in it still answers for itself, the way it does anywhere else.

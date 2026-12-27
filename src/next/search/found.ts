@@ -65,7 +65,7 @@ export type Item = {
 };
 
 export const iconOf: Record<SearchSurface, IconName> = { watch: 'film', listen: 'headphones', read: 'book', play: 'gamepad' };
-const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', collection: 'Collection', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
+const kindNames: Record<string, string> = { show: 'Show', movie: 'Movie', collection: 'Collection', album: 'Album', artist: 'Artist', track: 'Song', book: 'Book', comic: 'Comic', game: 'Game' };
 export const about = (title: Title) => [title.by ?? kindNames[title.kind], title.year].filter(Boolean).join(', ');
 export const noteOf = (title: Title) => (title.left ? `${long(title.left)} left` : about(title));
 
@@ -102,7 +102,7 @@ export const sourceOf = (medium: SearchSurface) => sources[medium];
 export const lookOf = ({ medium, kind, tmdb, name }: Title) => (medium === 'watch' && tmdb && at[kind] ? `https://www.themoviedb.org/${at[kind]}/${ask(tmdb)}` : sources[medium].find(name));
 
 /** What it stands under. Every type has its own part, so the pictures in one have one shape and their names line up. */
-const types: Record<string, string> = { movie: 'Films', show: 'Series', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
+const types: Record<string, string> = { movie: 'Movies', show: 'Shows', season: 'Seasons', episode: 'Episodes', album: 'Music', artist: 'Music', track: 'Music', book: 'Books', comic: 'Comics', game: 'Games', collection: 'Collections' };
 const partOf = ({ kind, title }: Item) => (title ? types[title.kind] ?? 'More' : kind === 'person' ? 'People' : 'In Coast');
 /** How many of one part before the next has its turn. */
 const most = (part: string) => (part === 'People' || part === 'In Coast' ? 4 : 3);

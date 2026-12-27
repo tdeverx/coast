@@ -26,6 +26,7 @@
   const { picking } = arrival;
   let helps = $state(false), up = $state(false);
   onMount(() => { up = true; });
+  $effect(() => { document.title = `${arrival.missing ? 'Not found' : arrival.whole ? 'Who’s watching' : arrival.title} · Coast`; });
   /** What stands where the pill is once someone is in. */
   const corner = $derived.by(() => {
     if (arrival.whole) return { icon: 'plus', label: 'Someone else', onclick: arrival.other } as const;
@@ -36,7 +37,6 @@
   });
 </script>
 
-<svelte:head><title>{arrival.missing ? 'Not found' : arrival.whole ? 'Who’s watching' : arrival.title} · Coast</title></svelte:head>
 <svelte:window onkeydown={(event) => { if (event.key !== 'Escape' || arrival.whole || !arrival.backs) return; event.preventDefault(); arrival.back(); }} />
 
 {#snippet hero()}<Hero full titles={[{ id: 'gone', name: 'This page isn’t here', story: 'The link may have been used already, or it’s not right.', sky: 'dusk' }]}>

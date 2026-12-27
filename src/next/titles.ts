@@ -7,6 +7,7 @@ import { thingOf } from './card/menu/catalogue-shape';
 import type { MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
+import { seasonName } from './title/pages';
 
 export type Shown = {
   id: string; name: string; tall: string; wide: string;
@@ -66,12 +67,18 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
   };
 }
 
-const kinds: Record<string, string> = { movie: 'Film', show: 'Series', collection: 'Collection' };
+const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
 /** What the hero shows of it. Only what there is. */
 export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'> = {}): Featured => ({
   id: item.id, name: nameOf(item), logo: item.logo ?? undefined, art: picturesOf(item, true, 'whole'), story: item.overview ?? undefined,
   facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
   ...more,
+});
+
+/** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
+export const upNextOf = (next: MediaView, left?: number): Featured => ({
+  ...heroOf(next, { note: left === undefined ? undefined : left < 1 ? 'Starts now' : `Starts in ${Math.ceil(left)} ${Math.ceil(left) === 1 ? 'second' : 'seconds'}` }),
+  ...(next.kind === 'episode' && { path: next.showTitle, facts: [next.seasonNumber === undefined ? '' : seasonName(next.seasonNumber), next.episodeNumber === undefined ? '' : `Episode ${next.episodeNumber}`, next.runtimeMinutes ? long(next.runtimeMinutes) : ''].filter(Boolean) }),
 });
 
 export const facesOf = (social: WorkSocial | undefined): Face[] | undefined => social?.friends.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined }));

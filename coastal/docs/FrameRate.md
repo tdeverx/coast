@@ -36,7 +36,7 @@ With `all` every number stands in the bottom left corner, each with a Dot. Green
 | Glass, on the page | a quarter of a picture on average, 60% at most | half on average, all of it at most |
 | Slowest request, 10 s, until it answers | 500 ms | 2 s |
 | Pictures of this page | 10 MB | 25 MB |
-| Film | 1% dropped, 10 s ahead | 5% dropped, 3 s ahead |
+| Video | 1% dropped, 10 s ahead | 5% dropped, 3 s ahead |
 
 A page at rest draws no glass, and that is green. The limits are in `tools/severity.ts` and nowhere else.
 

@@ -2,19 +2,20 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, a whole one is as wide as the page, and cards stand under each other in as many rows as they need.
+One titled part of a page. A row runs past both edges and always settles on a card, a list fills the width in columns, and a whole one is as wide as the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `title` | `string` | required |  |
 | `href` | `string` |  | The whole of it is there, and the title leads to it. |
-| `list` | `boolean \| 'whole' \| 'cards'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: as many `Card`s beside each other as fit, never fewer than three round or square ones. |
+| `list` | `boolean \| 'whole' \| 'cards'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. `cards`: `Card`s of one shape, side by side across the whole width. |
 | `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
+| `onend` | `() => void` |  | Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. For a `list`. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
 <!-- /options -->
@@ -29,9 +30,13 @@ One row of a page. Put any pieces in it, they line up and scroll together. Howev
 
 `list` is for rows, like notes or settings: all of them in view, in as many columns as fit.
 
-`list="whole"` is one column as wide as the page, for what places itself, like a few `Stack`s.
+`list="cards"` is for all of something, like a whole library: `Card`s of one shape from edge to edge. As many stand beside each other as come closest to their usual size, all a little smaller or larger. When there are more than were asked for, `onend` hears that its end comes near. Leave it out while they are on their way and once all are there.
 
-`list="cards"` is for many cards that are all worth seeing at once, like the pictures to choose from. In the side three round ones stand beside each other, a little smaller than in a row there.
+```svelte
+<Section title="Movies" list="cards" onend={busy || all ? undefined : more}>{#each titles as title}<Card art={title.art} name={title.name} />{/each}</Section>
+```
+
+`list="whole"` is one column as wide as the page, for what places itself, like a few `Stack`s.
 
 With `href` the title leads to the whole of it, and a quiet arrow says so.
 

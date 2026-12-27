@@ -36,8 +36,8 @@
     view: string;
     /** The id of the one the keys are on, for a screen reader. The page keeps it in sight. */
     active?: string;
-    /** At rest only the magnifying glass, for where something else stands beside it and there is little room. */
-    small?: boolean;
+    /** At rest only the magnifying glass, for where something else stands beside it and there is little room. `true` takes in what stands before it, `'beside'` leaves that where it is. */
+    small?: boolean | 'beside';
     /** How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. */
     room?: number;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
@@ -58,7 +58,7 @@
   } = $props();
   const id = $props.id(), { focus, follow, share } = useMotion();
   let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), found = $state<HTMLElement>();
-  const takes = $derived(open || small), shows = $derived(open && list !== undefined), tiny = $derived(small && !open);
+  const takes = $derived(open || small === true), shows = $derived(open && list !== undefined), tiny = $derived(!!small && !open);
   /** What stands before it takes of the room. */
   let lead = $state(0);
   /** How wide the words in it are at rest. */

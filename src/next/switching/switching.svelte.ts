@@ -33,7 +33,7 @@ export class Switching {
   value = (you: Person) => this.#next ?? you.id;
 
   /** The page is there, so what it started with goes. */
-  arrive = async () => { if (!this.picking.open) return; await tick(); requestAnimationFrame(() => requestAnimationFrame(() => { this.picking.open = false; })); };
+  arrive = async () => { if (!this.picking.open) return; await tick(); setTimeout(() => { this.picking.open = false; }); };
   read = async () => { try { this.picking.take(await readWho()); return true; } catch (cause) { told.failed('Your home', cause); return false; } };
   /** The same choice, on the whole screen. */
   widen = async () => {

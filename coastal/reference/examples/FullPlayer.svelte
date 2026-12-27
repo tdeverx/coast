@@ -1,9 +1,10 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [] };
+  import { saltglass } from '../made-up';
+  export const about: About = { screen: true, base: { open: true, of: 'film', volume: 70 }, more: [{ title: 'next', all: { 'What comes next': { of: 'film', next: { id: saltglass.id, name: 'Saltglass', art: saltglass.wide, facts: ['Movie', '2026', '1 h 54'], story: 'A lamp keeper finds the sea has kept a copy of every light she ever lit.', note: 'Starts in 12 seconds' } } } }] };
 </script>
 <script lang="ts">
-  import { Chat, Frame, FullPlayer, Hands, type Held, type Playing } from '../../index';
+  import { Chat, Frame, FullPlayer, Hands, Icon, Pill, Player, type Held, type Playing } from '../../index';
   import Behind from '../parts/Behind.svelte';
   import { film, song } from '../made-up';
   import type { Shown } from '../examples';
@@ -20,6 +21,8 @@
 
 {#snippet content()}<Behind />{/snippet}
 {#snippet stage()}<FullPlayer {...rest} {hands} open={!!options.open} playing={now} bind:controls bind:volume={() => options.volume, (volume) => change('volume', volume)} bind:muted={() => !!options.muted, (muted) => change('muted', muted)}
-  onclose={stop} onplay={flip} onstop={stop} onseek={seek} onskip={() => (own = {})} onback={() => (own = {})} />{/snippet}
-{#snippet pill()}<Chat lines={[]} {player} alone at="middle" shown={!!player && controls} onsend={() => {}} onreact={() => {}} ongone={() => {}} />{/snippet}
-<Frame {content} {stage} player={pill} />
+  onclose={stop} onplay={flip} onstop={stop} onseek={seek} onskip={() => (own = {})} onback={() => (own = {})} onnext={() => change('next', undefined)} onstay={() => change('next', undefined)} />{/snippet}
+<!-- Where the picture comes from, and where it plays on while what comes next has the screen. -->
+{#snippet pill()}<Player playing={options.open ? now : undefined} onplay={flip} onstop={stop} onseek={seek} onfull={() => change('next', undefined)}><Pill label="Your hub"><Icon name="user" /></Pill></Player>{/snippet}
+{#snippet talk()}<Chat lines={[]} {player} alone at="middle" shown={!!player && controls} onsend={() => {}} onreact={() => {}} ongone={() => {}} />{/snippet}
+<Frame {content} {stage} {pill} player={talk} />
