@@ -17,8 +17,9 @@
     instead?: Pick<ComponentProps<typeof Button>, 'icon' | 'label' | 'onclick'>;
   } = $props();
   const told = $derived(hub.told()), fresh = $derived(hub.news), status = $derived(hub.may().social ? statuses.find(({ value }) => value === userStatus.preference) : undefined);
-  /** An invite runs out, so it goes before the party you are in. */
-  const ongoing = $derived(told?.invite ? told.here(told.invite) : hub.going.party);
+  const coming = $derived(hub.requests.coming && { ...hub.requests.coming, open: () => hub.ask('list', `one:${hub.requests.coming!.id.replace('coming-', '')}`) });
+  /** An invite runs out, so it goes before the party you are in, and that before a title that comes in. */
+  const ongoing = $derived(told?.invite ? told.here(told.invite) : hub.going.party ?? coming);
   /** What is for right now stands over the page, once that is built. Until then the pill says it too. */
   const notes = $derived(told?.notes ?? []);
   const label = $derived(['Your hub', status?.label, ongoing?.line, fresh && `${fresh} new`].filter(Boolean).join(', '));

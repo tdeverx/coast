@@ -90,14 +90,17 @@ const requests: [says: RegExp, state: string][] = [
 function request(entry: NotificationEntry, can: Can): Told {
   const { title: known, art } = knownOf(entry), title = known || 'What you asked for';
   const state = requests.find(([says]) => says.test(entry.title))?.[1] ?? entry.requestState;
-  const told = (words: Words, more: Partial<Told> = {}): Told => ({ side: 'activity', open: entry.media?.href ?? entry.destination ?? undefined, words, from: { kind: 'requests' }, same: entry.subjectId ? `request ${entry.subjectId}` : undefined, about: known || undefined, ...more });
+  // Pressed, it opens that request beside the page.
+  const told = (words: Words, more: Partial<Told> = {}): Told => ({ side: 'activity', open: entry.subjectId ? `/requests?one=${entry.subjectId}` : entry.media?.href ?? entry.destination ?? undefined, words, from: { kind: 'requests' }, same: entry.subjectId ? `request ${entry.subjectId}` : undefined, about: known || undefined, ...more });
+  /** What an admin wrote with a no comes after the title. */
+  const why = entry.body?.split(' · ').slice(1).join(' · ');
   switch (state) {
     // You asked a moment ago, so you know.
     case 'pending': return told({ art, title: `Asked for ${title}`, line: 'Waiting for a yes' }, { out: true });
     case 'approved': return told({ art, title: `${title} is approved`, line: 'Coast tells you when it’s ready' });
     case 'processing': return told({ art, title: `${title} is coming`, line: 'Coast tells you when it’s ready' });
     case 'available': return told({ art, title: `${title} is ready`, line: 'You asked for it' }, { kin: 'ready', answers: play(entry, title, can) });
-    case 'declined': return told({ art, title: `${title} has to wait`, line: 'Your request was declined' });
+    case 'declined': return told({ art, title: `${title} has to wait`, line: why || 'Your request was declined' }, { answers: entry.media ? [{ text: 'Ask again', does: { go: `/requests?ask=${entry.media.id}` } }] : undefined });
     case 'failed': return told({ icon: 'warning', tone: 'warning', title: `${title} didn’t arrive`, line: 'Something went wrong on the way' });
     case 'cancelled': return told({ art, title: 'Your request was cancelled', line: known || undefined });
     default: return told(plain(entry));

@@ -14,6 +14,7 @@
   import { long } from '../card/badges';
   import { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { asking as asks } from '../requests/asking';
   import { changed } from '../card/menu/changed.svelte';
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Title from '../card/Title.svelte';
@@ -193,10 +194,10 @@
   {:else if about && item}
     {#key about.id}
       <TitleMenu title={shownOf(about)} now={facts} {can} ahead={!about.available && can.request}>
-        {#snippet children(menu, behind, _, screenOf)}
+        {#snippet children(menu, behind, request, screenOf)}
           {#if goes && can.play && !facts.comes}<Button material="clear" icon="play" {label} onclick={play} />
           {:else if facts.comes && screenOf}<Button material="clear" icon="bell" label="Tell me" pressed={screenOf.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={screenOf.working} onclick={() => screenOf.keep('watchlist')} />
-          {:else if behind.request && !about.available}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} menu={behind.request} />{/if}
+          {:else if behind.request && !about.available}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={request ?? (() => asks.open(about.id))} />{/if}
           {#if screenOf}
             {#if stars}<Rating label="Your stars" value={own.rating ?? 0} disabled={screenOf.working} onchange={(rating) => screenOf.rate(rating || null)} />{/if}
             <!-- Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. -->

@@ -159,6 +159,8 @@ export async function enqueueAction(input: {
   payload: Record<string, unknown>;
   compactionKey?: string;
   purpose?: JobPurpose;
+  /** Seconds before it may run, so that it can still be taken back. */
+  waits?: number;
 }): Promise<string> {
   if (
     !/^[a-z0-9][a-z0-9._-]{1,79}$/.test(input.kind) ||
@@ -210,8 +212,8 @@ export async function enqueueAction(input: {
         await sql`DELETE FROM notifications WHERE user_id = ${input.userId} AND source_key = ${`outbox:${old.id}`}`;
     }
     const [row] =
-      await sql`INSERT INTO outbox_actions (user_id, connection_id, kind, payload, compaction_key, created_at, correlation_id)
-      VALUES (${input.userId}, ${input.connectionId || null}, ${input.kind}, ${{...input.payload,_manual:(input.purpose ?? defaultJobPurpose(input.kind)) !== 'scheduled' && (input.purpose ?? defaultJobPurpose(input.kind)) !== 'live',_jobPurpose:input.purpose ?? defaultJobPurpose(input.kind)}}::jsonb, ${input.compactionKey || null}, clock_timestamp(), ${correlationId(context.getStore())}) RETURNING id`;
+      await sql`INSERT INTO outbox_actions (user_id, connection_id, kind, payload, compaction_key, next_attempt_at, created_at, correlation_id)
+      VALUES (${input.userId}, ${input.connectionId || null}, ${input.kind}, ${{...input.payload,_manual:(input.purpose ?? defaultJobPurpose(input.kind)) !== 'scheduled' && (input.purpose ?? defaultJobPurpose(input.kind)) !== 'live',_jobPurpose:input.purpose ?? defaultJobPurpose(input.kind)}}::jsonb, ${input.compactionKey || null}, clock_timestamp() + make_interval(secs => ${input.waits ?? 0}), clock_timestamp(), ${correlationId(context.getStore())}) RETURNING id`;
     return row.id;
   });
 }
