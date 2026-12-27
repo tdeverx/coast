@@ -17,6 +17,7 @@
     {:else if title.here}<Button material="clear" icon="play" label={now.left ? 'Resume' : now.watched ? 'Watch again' : 'Play'} onclick={() => does.play(title)} />
     {:else}<Button material="clear" icon={asked ? 'check' : 'download'} label={asked ? 'Requested' : 'Request'} menu={behind.request} onclick={behind.request ? undefined : () => mine.set(title.id, { request: 'asked' })} />{/if}
     {@render extra?.()}
+    {#if does.plan}<Button bare material="none" icon="party" label="Plan a party" onclick={does.plan} />{/if}
     <Button bare material="none" icon="bookmark" label="Keep for later" pressed={now.saved} whenOn={{ label: 'Kept for later' }} onclick={() => does.keep(title.id)} />
     <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(title.id, { liked: !now.liked })} />
     {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}

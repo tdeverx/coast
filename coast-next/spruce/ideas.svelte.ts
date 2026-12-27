@@ -3,7 +3,7 @@ import type { Snippet } from 'svelte';
 import type { Title } from '../search/brain/library';
 import type { Pick } from '../title/play';
 
-export type Does = { saved: (id: string) => boolean; keep: (id: string) => void; open: (id: string) => void; play: (title: Title, start?: boolean, pick?: Pick) => void; go: (number: number) => void; meet: (name: string) => void };
+export type Does = { saved: (id: string) => boolean; keep: (id: string) => void; open: (id: string) => void; play: (title: Title, start?: boolean, pick?: Pick) => void; go: (number: number) => void; meet: (name: string) => void; /** Plans a party around it, where the page can. */ plan?: () => void };
 /** How far someone is in a movie, for the pages that go by it. */
 export type Where = 'new' | 'half' | 'seen';
 export type Idea = { number: number; page: 'Movie' | 'Show' | 'Collection'; as: string; name: string; /** Can be looked at before, halfway and after. */ where?: boolean };
