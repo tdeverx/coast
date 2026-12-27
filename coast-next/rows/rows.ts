@@ -119,6 +119,17 @@ export const splits = ([['amber-route', 1, 5], ['kestrel-station', 5, 2], ['glas
 /** Who wants what tonight, by the places of `people`. The first of them is you. */
 export const votes = ([['night-ferry', [1, 3]], ['low-sun', [4]], ['parallax-motel', [2]], ['winterkeep', []]] as const).map(([id, who]) => ({ id, title: titleOf(id), who: who.map((at) => people[at]!) }));
 
+/** Made-up studios, people and prizes. */
+export const studios = ([['Lantern', '12 movies', 'saltglass'], ['Oak Street', '31 movies', 'understory'], ['Paperboat', '9 movies, 2 shows', 'paper-astronomers'], ['Tenfold', '18 movies', 'parallax-motel'], ['Low Tide', '7 movies', 'hollow-tide']] as const).map(([name, line, id]) => ({ id, name, line, art: of(id).wide! }));
+export const reel = ([['understory', 1974], ['night-ferry', 1981], ['amber-route', 1988], ['saltglass', 1996], ['winterkeep', 2003], ['emberline', 2011], ['low-sun', 2019], ['kestrel-station', 2025]] as const).map(([id, year]) => ({ id, title: titleOf(id), art: of(id).wide!, year: String(year) }));
+export const directors = ([['Ada Finch', '7 movies, 5 you’ve seen', 'night-ferry', 0], ['Theo Marsh', '4 movies, 4 you’ve seen', 'parallax-motel', 4], ['Ines Calder', '9 movies, 2 you’ve seen', 'low-sun', 3], ['Wren Okoro', '3 movies, 1 you’ve seen', 'emberline', 1], ['Nils Aker', '11 movies, 6 you’ve seen', 'kestrel-station', 2]] as const).map(([name, line, id, face]) => ({ who: { name, art: people[face]!.face }, line, art: of(id).wide! }));
+export const palette = ['low-sun', 'saltglass', 'parallax-motel', 'glasshouse-nine', 'winterkeep', 'emberline', 'understory'].map((id) => ({ id, title: titleOf(id), art: of(id).wide! }));
+export const letters = ([['night-ferry', 'Best picture'], ['low-sun', 'Best director'], ['kestrel-station', 'Best actress'], ['winterkeep', 'Best actor'], ['glasshouse-nine', 'Best animation'], ['hollow-tide', 'Best song']] as const).map(([id, prize]) => ({ id, title: titleOf(id), name: of(id).name, prize, art: of(id).tall! }));
+/** Who was up for it each year, the winner in the middle. */
+export const stages: Record<string, { id: string; title: Title; won: boolean }[]> = Object.fromEntries(([['2026', ['understory', 'amber-route', 'night-ferry', 'winterkeep', 'low-sun']], ['2025', ['saltglass', 'emberline', 'kestrel-station', 'hollow-tide', 'parallax-motel']], ['2024', ['night-ferry', 'glasshouse-nine', 'low-sun', 'paper-astronomers', 'understory']]] as const).map(([year, ids]) => [year, ids.map((id, i) => ({ id, title: titleOf(id), won: i === 2 }))]));
+export const decorated = ([['night-ferry', 8], ['low-sun', 6], ['kestrel-station', 5], ['saltglass', 4], ['winterkeep', 3], ['emberline', 2], ['understory', 1]] as const).map(([id, many]) => ({ id, title: titleOf(id), many }));
+export const should = ([['2026', 'night-ferry', 'low-sun'], ['2025', 'kestrel-station', 'saltglass'], ['2024', 'low-sun', 'glasshouse-nine'], ['2023', 'winterkeep', 'emberline']] as const).map(([year, won, yours]) => ({ name: `${of(yours).name}, not ${of(won).name}`, line: `Best picture, ${year}`, arts: [of(yours).wide!, of(won).wide!] }));
+
 /** All of them, as the menu of the page has them. The ones with a star are my picks. */
 const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Ranked', from: 1, all: ['Window numbers*', 'Votes*', 'Front runner', 'Skyline', 'Steps', 'Fan'] },
@@ -130,6 +141,9 @@ const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Universes', from: 51, all: ['Two ways through*', 'Worlds*', 'Where it splits', 'Where worlds meet*', 'Before it is back*'] },
   { name: 'Networks', from: 56, all: ['Through the channels*', 'A wall for each*', 'Tonight’s guide'] },
   { name: 'Friends', from: 59, all: ['What they said*', 'Where they laughed*', 'You don’t agree', 'Tonight’s vote*'] },
+  { name: 'Studios', from: 63, all: ['Through the name*', 'One long reel*'] },
+  { name: 'Directors', from: 65, all: ['Clapperboards*', 'In their colours*'] },
+  { name: 'Awards', from: 67, all: ['The envelope*', 'On the stage*', 'What it won', 'It should have won*'] },
 ];
 /** Approved by Taylor, so no idea any more. The others keep their numbers. */
 const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 27, 29, 34, 39, 42];

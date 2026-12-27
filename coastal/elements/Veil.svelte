@@ -1,20 +1,21 @@
 <!--
   A picture that holds something back until it is `open`: the `picture` of a `Card`. The card stays the same card, only what is on it changes.
-  Seen from too near, in a sleeve with a few words on it, as the letters of a line, as the shape of a sound, with another picture on its back, run together with the ones beside it, under snow like a channel that is not tuned in yet, or with what people felt along it.
+  Seen from too near, in a sleeve with a few words on it, as the letters of a line, as the shape of a sound, with another picture on its back, run together with the ones beside it, under snow like a channel that is not tuned in yet, with what people felt along it, as nothing but its colours, or in an envelope.
 -->
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
+  import Blurred from '../materials/Blurred.svelte';
   import Shade from '../materials/Shade.svelte';
   import Text from './Text.svelte';
   let { art, as = 'close', open = false, shape = 'poster', text = '', back, peaks = [], felt = [], at = [0.5, 0.5] }: {
     art: string;
-    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. `snow`: under snow, as between two channels. `felt`: with what people felt standing along its foot, where in it they did. */
-    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt' | 'snow' | 'felt';
+    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. `snow`: under snow, as between two channels. `felt`: with what people felt standing along its foot, where in it they did. `through`: only through the letters of `text`, and nearer until it is all there. `stripes`: only its colours, from side to side. `letter`: in an envelope with `text` on it. */
+    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt' | 'snow' | 'felt' | 'through' | 'stripes' | 'letter';
     /** All of the picture is there. For a `turn`, its back. */
     open?: boolean;
     /** The same as the card has. */
     shape?: 'poster' | 'wide' | 'square';
-    /** What stands on a `sleeve`, one thing on each line, the line of `words`, or what the back of a `turn` is called. */
+    /** What stands on a `sleeve`, one thing on each line, the line of `words`, a name to look `through`, what the `letter` is about, or what the back of a `turn` is called. */
     text?: string;
     /** The other picture of a `turn`. */
     back?: string;
@@ -25,6 +26,7 @@
     /** Which part `close` shows, from the left and from the top, from 0 to 1. */
     at?: [number, number];
   } = $props();
+  const id = $props.id();
   const { share, fade } = useMotion(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** by hand: more do not fit under the picture */
   const PILE = 6;
@@ -55,6 +57,8 @@
       <span class="sleeve"><img class="field" src={art} alt="" draggable="false" /><span class="cover shade"></span><span class="said">{#each text.split('\n') as line (line)}<Text role="title">{line}</Text>{/each}</span></span>
     {:else if as === 'snow'}<span class="snow" {@attach fade(() => !open, 'push')}><canvas width="240" height="135" {@attach snows}></canvas></span>
     {:else if as === 'felt'}<span class="cover foot"><Shade edge="bottom" /></span>{#each felt as one (one.at)}<span class="pile" {@attach put({ '--at': one.at })}>{#each { length: Math.min(PILE, one.many) }, i}<span class="feels" {@attach put({ '--deep': i })}><Text role="title">{one.sign}</Text></span>{/each}</span>{/each}
+    {:else if as === 'through'}<svg class="name" viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-lg-ignore><mask {id}><rect width="160" height="90" fill="white" fill-opacity="0.82" /><text x="80" y="45" fill="black">{text}</text></mask><rect class="sheet" width="160" height="90" mask="url(#{id})" /></svg>
+    {:else if as === 'letter'}<span class="envelope"><Blurred {art} /><span class="paper"></span><span class="said middle"><Text role="title">{text}</Text></span></span><span class="flap"><Blurred {art} /><span class="paper"></span></span>
     {:else if as === 'words' || as === 'sound'}
       <img class="again" src={art} alt="" draggable="false" data-lg-ignore />
       <!-- The glass cannot draw how one layer colours another, so it only sees the picture itself. -->
@@ -102,4 +106,20 @@
   /* They lie on each other along the foot, and jump up when it is pointed at, the upper ones furthest. by hand: how far, and how close they lie */
   .pile { --at: 0; position: absolute; bottom: var(--space-nest); left: calc(var(--space-nest) + var(--at) * (100% - var(--size-control))); }
   .feels { --deep: 0; position: absolute; bottom: 0; transform: translateY(calc(-1 * var(--deep) * (0.65 + 0.6 * var(--open)) * var(--size-icon))); } /* by hand: as said above */
+
+  /* Nearer and nearer, until one is through the letter in the middle. */
+  .name { position: absolute; inset: 0; width: 100%; height: 100%; transform: scale(calc(1 + var(--open) * var(--open) * 40)); } /* by hand: until no letter is left in sight */
+  .sheet { fill: var(--canvas); }
+  text { font: var(--text-title); letter-spacing: var(--tracking-tight); text-anchor: middle; dominant-baseline: central; }
+
+  /* A thin line out of the middle of it, drawn out over its whole height. by hand: so thin that nothing in it can be told apart */
+  [data-as='stripes'] > img { transform: scaleY(calc(1 + (1 - var(--open)) * (1 - var(--open)) * 120)); }
+
+  /* The flap opens first, and then what is in it comes out. */
+  [data-as='letter'] { --first: min(1, calc(2 * var(--open))); --then: max(0, calc(2 * var(--open) - 1)); }
+  .envelope, .flap { position: absolute; inset: 0; overflow: hidden; transform: translateY(calc(var(--then) * 100%)); }
+  .paper { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) calc(0.16 * 100%), transparent); } /* by hand: paper, in the colours of the picture */
+  .middle { align-content: center; justify-items: center; text-align: center; inset: calc(100% / 2) var(--space-gap) 0; }
+  .flap { --down: calc(0.5 * 100%); clip-path: polygon(0 0, 100% 0, calc(0.5 * 100%) var(--down)); transform-origin: top; transform: translateY(calc(var(--then) * 2 * 100%)) scaleY(calc(1 - 2 * var(--first))); } /* by hand: down to the middle */
+  .flap > .paper { background: color-mix(in srgb, var(--ink) calc(0.36 * 100%), transparent); } /* by hand: a little lighter than what it lies on */
 </style>

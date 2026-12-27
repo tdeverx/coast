@@ -1,11 +1,11 @@
 <!-- For You with every idea for a row that is not approved yet on it, among the rows it has today, as if all of them were in. Each has its number after its title, and the button at the foot of the left side goes to any of them. -->
 <script lang="ts">
   import { onDestroy, onMount, type ComponentProps, type Snippet } from 'svelte';
-  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Guide, Heads, Icon, Pad, Rank, Section, Segmented, Sign, Slider, Spine, Stack, Strip, Swap, Text, Veil, Voice, Way, World, type Corners } from '../../coastal';
+  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Film, Guide, Heads, Icon, Pad, Prize, Rank, Section, Segmented, Sign, Slate, Slider, Spine, Stack, Strip, Swap, Text, Veil, Voice, Way, World, type Corners } from '../../coastal';
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { before, begun, books, cast, chain, chart, dates, clock, colours, evening as tonight, evenings, faceOf, felt, fits, forks, heardOf, ideas, lasts, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, people, places, quotes, rated, riddles, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
+  import { before, begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evening as tonight, evenings, faceOf, felt, fits, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, studios, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -73,6 +73,7 @@
   let tuning: ReturnType<typeof setTimeout>;
   const tune = (way: number) => { clearTimeout(tuning); snow = true; tuning = setTimeout(() => { channel = (channel + way + networks.length) % networks.length; tuning = setTimeout(() => { snow = false; }, 260); }, 160); }; // by hand: as long as a television takes
   onDestroy(() => clearTimeout(tuning));
+  let year = $state('2026');
   // When it is over: starting at ten past nine.
   let over23 = $state(23 * 60);
   const overAt = (minutes: number) => 21 * 60 + 10 + minutes;
@@ -137,6 +138,25 @@
 
   {#snippet voteEnd()}<Text quiet>{voted ? 'Everyone has voted' : 'You haven’t voted'}</Text>{/snippet}
   <Section title="What are we watching tonight?" mark={markOf(62)} end={voteEnd} foot size="large">{#each counted as one (one.id)}<Rank as="votes" faces={one.faces} size={0.5 + 0.5 * (one.faces.length / Math.max(3, most))}>{@render card(one.title, { corners: bare, onclick: () => { voted = voted === one.id ? '' : one.id; } })}</Rank>{/each}</Section>
+
+  <Section title="Studios" mark={markOf(63)} steps>{#each studios as one (one.name)}{#snippet picture()}<Veil as="through" shape="wide" art={one.art} text={one.name} open={heard === one.name} />{/snippet}<Card name={one.name} line={one.line} {picture} shape="wide" caption onclick={none} onpoint={(is) => { heard = is ? one.name : ''; }} />{/each}</Section>
+
+  {#snippet reelSays()}{@render words('Fifty years of')}<Cutout text="Oak Street" art={titleOf('understory').wide ?? undefined} onclick={none} />{/snippet}
+  <Section title="Fifty years of Oak Street" mark={markOf(64)} says={reelSays} steps>{#each reel as one (one.id)}<Film art={one.art} edge={one.year}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: bare })}{/snippet}</Film>{/each}</Section>
+
+  <Section title="Directors you come back to" mark={markOf(65)} steps>{#each directors as one (one.who.name)}<Slate {...one} onclick={none} />{/each}</Section>
+
+  {#snippet paletteSays()}{@render words('In the colours of')}<Heads faces={[{ name: 'Ines Calder', art: people[3]!.face }]} />{@render words('Ines Calder')}{/snippet}
+  <Section title="In the colours of Ines Calder" mark={markOf(66)} says={paletteSays} steps>{#each palette as one (one.id)}{#snippet picture()}<Veil as="stripes" shape="wide" art={one.art} open={heard === one.id} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, corners: bare, onpoint: (is) => { heard = is ? one.id : ''; } })}{/each}</Section>
+
+  <Section title="And the winner is" mark={markOf(67)} steps>{#each letters as one (one.id)}{@const out = opened.includes(`won-${one.id}`)}{#snippet picture()}<Veil as="letter" art={one.art} text={one.prize} open={out} />{/snippet}{@render card(one.title, { picture, caption: true, name: out ? one.name : 'Press to open', line: out ? one.prize : undefined, corners: bare, ...shut(out), onclick: () => reveal(`won-${one.id}`, () => does.open(one.id)) })}{/each}</Section>
+
+  {#snippet yearEnd()}<Segmented label="Which year" options={Object.keys(stages).toReversed().map((one) => ({ value: one, label: one }))} bind:value={year} />{/snippet}
+  <Section title="Best picture" mark={markOf(68)} end={yearEnd} shown={year}>{#snippet children(which)}{#each stages[which]! as { id, title, won } (id)}<Prize {won}>{@render card(title, { corners: bare, caption: true, line: won ? 'Won' : 'Nominated' })}</Prize>{/each}{/snippet}</Section>
+
+  <Section title="Most decorated" mark={markOf(69)} steps>{#each decorated as { id, title, many } (id)}<Prize {many}>{@render card(title, { corners: bare })}</Prize>{/each}</Section>
+
+  <Section title="You’d have picked another" mark={markOf(70)} foot steps>{#each should as one (one.line)}<Deck as="pair" {...one} onclick={none} />{/each}</Section>
 
   <Section title="One long night" mark={markOf(41)} steps>{#each night as one (one.id)}{#snippet picture()}<Veil as="melt" shape="wide" art={one.art} open={split} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.hour, corners: bare, onpoint: (is) => { split = is; } })}{/each}</Section>
 
