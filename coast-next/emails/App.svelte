@@ -6,7 +6,7 @@
   import Mail from './Mail.svelte';
 
   const files = import.meta.glob('./art/*.jpg', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
-  const sky = (name: string, tall = false) => files[`./art/${`${name}${tall ? ' tall' : ''}`.replace(' ', '-')}.jpg`]!;
+  const sky = (name: string) => files[`./art/${name.replaceAll(' ', '-')}.jpg`]!;
   const read = () => ideas.find(({ number }) => String(number) === location.hash.slice(1))?.number ?? 0;
   const start = new URLSearchParams(location.search);
   let alone = $state(read()), letter = $state(start.get('email') ?? 'invite'), width = $state(start.get('width') ?? 'phone'), app = $state(start.get('app') ?? 'light');

@@ -14,6 +14,6 @@ const made = await page.evaluate(() => window.drawn), at = mkdtempSync(join(tmpd
 for (const [name, picture] of Object.entries(made)) {
   const png = join(at, `${name}.png`);
   writeFileSync(png, Buffer.from(picture.split(',')[1], 'base64'));
-  execFileSync('convert', [png, '-quality', '82', '-sampling-factor', '4:2:0', '-strip', join(import.meta.dirname, 'art', `${name.replace(' ', '-')}.jpg`)]);
+  execFileSync('convert', [png, '-quality', '82', '-sampling-factor', '4:2:0', '-strip', join(import.meta.dirname, 'art', `${name.replaceAll(' ', '-')}.jpg`)]);
 }
 await browser.close();

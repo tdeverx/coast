@@ -8,6 +8,8 @@ export type Letter = {
   /** The one thing it says, large, and the sentence under it. */
   title: string; line: string;
   code?: string; button?: string;
+  /** An invite is a ticket: the code on it, and what is on the part that tears off. */
+  ticket?: { code: string; once: string; until: string };
   /** Until when it works, and what to do when it was somebody else. */
   after?: string;
   who: { name: string; art: string };
@@ -18,7 +20,7 @@ export type Letter = {
 };
 const me = { name: 'Morgan', art: morgan }, from = { name: 'Rowan', art: rowan };
 export const letters: Letter[] = [
-  { id: 'invite', label: 'Invite', subject: 'Rowan invited you to Coast', title: 'Rowan invited you to Coast', line: 'To watch together.', button: 'Join Coast', after: 'Works once, until 3 January.', who: from,
+  { id: 'invite', label: 'Invite', subject: 'Rowan invited you to Coast', title: 'Rowan invited you to Coast', line: 'To watch together.', button: 'Join Coast', ticket: { code: 'K7QP M3XD', once: 'Works once', until: 'Until 3 January' }, who: from,
     facts: [['From', 'Rowan'], ['Works', 'Once'], ['Until', '3 January']], sky: 'dawn', tone: 'accent' },
   { id: 'code', label: 'Sign in', subject: 'Sign in to Coast', title: 'Sign in as Morgan', line: 'Type this code, or press the button.', code: '482 913', button: 'Sign in', after: 'Works once, for ten minutes. If you didn’t ask for it, leave it: nobody gets in without it.', who: me,
     facts: [['For', 'Morgan'], ['Works', 'Once, for ten minutes']], sky: 'dusk', tone: 'ink' },
