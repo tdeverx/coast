@@ -8,13 +8,18 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
+| `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Guide`. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `size` | `'card' \| 'large'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. |
+| `size` | `'card' \| 'large' \| 'alone'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. |
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
+| `does` | `Snippet` |  | `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. |
+| `aloud` | `Snippet` |  | A `Button` at the other end of that line, like the sound of its trailer. |
+| `trailer` | `{ src: string; part?: Part; play: boolean; sound?: boolean; onplay?: () => void; onend?: () => void; onfail?: () => void }` |  | Plays over its picture while `play` is on, on a `large` one. See `Trailer`. |
+| `hushed` | `boolean` |  | Everything on the picture steps aside, so there is only the picture or its trailer. Taken away again, it comes back into focus. Leave it out for one that never does. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
@@ -23,10 +28,13 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `kind` | `string` |  | What it is, like Movie. A search finds all sorts, so there it says so. |
 | `picked` | `boolean` |  | Whether it is one of those picked. Leave it out while nothing is being picked. |
 | `aside` | `boolean` |  | Another one beside it is pointed at. Cards in a `Section` know that by themselves. |
+| `same` | `string` |  | Two in a row with the same word here are the same title: pointed at one, the other does not step back either. |
 | `as` | `'near' \| 'held'` |  | Looks as if it is pointed at or held down, for a page that shows how that looks. |
 | `href` | `string` |  |  |
 | `onclick` | `(event: MouseEvent) => void` |  |  |
 | `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. It is still there while a menu of the card is open. |
+| `onrest` | `(picture: HTMLElement, on?: HTMLElement) => void` |  | Someone stays on it for two seconds: a pointer that lies still, or the keyboard. Hears its picture, and what was under the pointer if that does something itself. |
+| `out` | `boolean` | `false` | It is out of its row, larger, see `Grows`. Its place stays as it was, and there is nothing of it to see there. |
 
 <!-- /options -->
 
@@ -46,6 +54,15 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - While a menu of it is open, from its button, a badge or a right click, the card stays as it was: lifted, with its glass and its buttons.
 - `caption` is for a picture that does not say its own name, like a still or an album. A poster does.
 
+### Alone
+
+```svelte
+<Card size="alone" shape="circle" {name} art={face} action={{ icon: 'image', label: 'Change the picture', onclick: change }} onclick={change} />
+```
+
+- The one at the top of what is about it, in place of a [Profile](Profile.md) where the picture itself is what someone came for. It has no name under it: that is a line further down.
+- A finger never sees the `action`, so let a press on the card do the same.
+
 ### Large
 
 ```svelte
@@ -57,10 +74,13 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - `size="large"` is for a few worth stopping at between the rows, or for many titles as one, like a collection. It is the same card as high as a panel, so it lifts, is picked and has its badges and its menu like every other. On a phone it is as wide as the page has room for.
 - Its name always stands in its foot, as its `logo` where it has one, and the `line` under it stays: that is what is always true, like its year and how long it is.
 - One title across the whole page is a [Hero](Hero.md).
+- With a `trailer` it plays that over its picture. What else to do with the title then goes beside `leads`, as `does`, so nothing stands in the middle of the trailer, and the button for its sound is `aloud`. `hushed` takes the words and buttons off while someone only watches.
+- Any size hears `onrest` when someone stays on it. A card in a row can then grow into a large one, see [Grows](Grows.md).
 
 ### In a row, in a list and picked
 
 - How it answers and says it is picked is the same on every shape, see [Look](Look.md). While one is pointed at, the others of its [Section](Section.md) step back by themselves. Where cards stand in something else, the page sets `aside` on those, and `onpoint` says which one it is.
+- `same` is for a title that stands in a row twice, like in the top ten of two people: pointed at in one place, it stays lit in the other.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
 - A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
 - `picked` is only there while someone picks several.

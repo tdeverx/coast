@@ -5,8 +5,7 @@
  "review": [
   "The friends' heads on cards asked the sharing rules for every tracked film and episode under every title in sight, and read the rows of everyone on the server before keeping those of friends. The question now starts from the person's friends and asks once per friend, section and category.",
   "Measured on 27 December 2026 with made-up data only (520 series, 36,400 episodes, four people, everything collected), PostgreSQL 19: 22 series 658 to 728 ms before and 97 to 107 ms after; 60 series 1,397 to 1,991 ms before and 204 to 322 ms after; 60 films, episodes or seasons 111 to 283 ms before and 96 to 154 ms after. All seven answers were the same, character for character. The database tests of social, read projections, reading sessions, benchmarks and Trakt activity pass.",
-  "A full Jellyfin scan of an account settles playback in pages of 200 titles. Every page grouped and sorted all titles still to come, so each one spilled to temporary files. The titles of a page are now picked first. Same made-up kind of data, one account with about 39,000 titles, 195 pages: 16.7 s and 4,176 MiB of temporary files before, 9.4 s and none after, with the same rows on every page. A new test covers titles with two editions on the first and second page. The database tests of Jellyfin bootstrap, reconciliation, recovery, access proof, companion and catalogue matching pass, and those of sync follow-ups, playback generation and home profiles.",
-  "Not measured or proven: a real library. On a live installation the log of temporary files showed 18 files of 29 to 34 MB, each a little smaller than the one before, during slices of a Jellyfin sync. That fits this question, but the log did not name it. That it caused the growth of that database's disk is likely, not proven."
+  "Not measured or proven: a real library. The reason to look was a live installation where this question was cancelled about once a minute while the database's disk use grew; that it causes the growth is likely but not proven."
  ],
  "files": {
   "src/lib/social/queries.server.ts": {
@@ -16,14 +15,6 @@
   "src/lib/social/relationships.server.ts": {
    "previous": "ceb95c63f0ecfb5b154163b139a167d3eef2fabfda6e2b02c6b45220ab33be12",
    "current": "422303951f022bed9bb39d4adbf1ed9536e3eb9ba69bf2bd173eb9150b80b34f"
-  },
-  "src/lib/sync/jellyfin.server.ts": {
-   "previous": "2b6c195d882b3dbbc71085400f9a40d12d4c54ffcb71600dfd90c7be2d0b6725",
-   "current": "aee259610b308892aba0671752bb35dbef8f0c73ee7c65c7479048a2b9355fa1"
-  },
-  "tests/jellyfin-bootstrap-db.test.ts": {
-   "previous": "4d9d0ec683d15520013d6a87f6412ceac63c608600a5c3f3323134282f334fb8",
-   "current": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f"
   },
   "tests/performance-audit-register.test.ts": {
    "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",

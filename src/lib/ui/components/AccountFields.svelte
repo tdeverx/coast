@@ -16,7 +16,7 @@
  const passwordHint = 'Use 8 to 128 characters. Include one uppercase letter, one lowercase letter, and one symbol.';
  let username = $state(''), password = $state(''), displayName = $state(''), confirmation = $state('');
  let passwordInput = $state<HTMLInputElement>(), confirmationInput = $state<HTMLInputElement>();
- const usernameReady = $derived(username.trim().length > 0 && username.length <= 32);
+ const usernameReady = $derived(username.trim().length > 0 && username.length <= (signIn ? 254 : 32));
  const passwordLocked = $derived(disabled || (progressive && signIn && !usernameReady));
  const usernameChecks = $derived(progressive && !signIn && !disabled ? usernameRequirements.map(rule => ({
    ...rule, met: safeParse(rule.schema, username).success,
@@ -79,7 +79,7 @@
 {/snippet}
 
 {#snippet usernameControl()}
-  <input name="username" bind:value={username} {disabled} required minlength={signIn ? undefined : 3} maxlength="32" pattern={signIn ? undefined : '[A-Za-z0-9][A-Za-z0-9_.\\-]{2,31}'} autocomplete="username"
+  <input name="username" bind:value={username} {disabled} required minlength={signIn ? undefined : 3} maxlength={signIn ? 254 : 32} pattern={signIn ? undefined : '[A-Za-z0-9][A-Za-z0-9_.\\-]{2,31}'} autocomplete="username"
     onchange={event => { username = event.currentTarget.value; }}
     placeholder={menuRows ? 'Username' : undefined} title={menuRows && !signIn ? usernameHint : undefined} aria-describedby={menuRows && !signIn ? `${hintId}-username` : undefined} />
 {/snippet}

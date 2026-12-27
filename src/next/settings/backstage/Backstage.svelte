@@ -18,6 +18,7 @@
   import Connection from './Connection.svelte';
   import { Connections } from './connections.svelte';
   import Machine from './Machine.svelte';
+  import Mail from './Mail.svelte';
   import { Server } from './installation.svelte';
   import Services from './Services.svelte';
   import { page } from '$app/state';
@@ -45,6 +46,7 @@
   });
   /** What is open of joining: a form, all invites, or one of them. */
   const joins = $derived(tab === 'people' && ['invite', 'invites', 'account'].includes(path[1] ?? '') ? { page: path[1]!, id: path[1] === 'invites' ? path[2] : undefined } : undefined);
+  const mails = $derived(tab === 'server' && path[1] === 'mail' && stage === 'ready');
   const people = (...to: string[]) => onpath(['people', ...to]);
   const services = () => onpath(['services']);
 </script>
@@ -60,18 +62,19 @@
 {#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
 {:else if tab === 'automations'}<Automations path={path.slice(1)} onpath={(to) => onpath(['automations', ...to])} {end} />
 {:else}
-<Swap by="push" id={at?.id ?? (joins ? path.join('/') : 'tabs')} what={{ at, joins }}>{#snippet children({ at, joins })}
+<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : 'tabs')} what={{ at, joins, mails }}>{#snippet children({ at, joins, mails })}
   <Page>
     {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} onperson={(id: string) => people('person', id)} ongroup={(id: string) => people('group', id)} />
     {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
     {:else if joins?.page === 'invite'}<Inviting {joining} ondone={() => people('invites')} />
     {:else if joins}<Account {joining} ondone={(id?: string) => (id ? people('person', id) : people())} />
+    {:else if mails}<Section title="Mail server" list><Mail /></Section>
     {:else if at}
       <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
     {:else}
       <Section title="Backstage" list alone {end} shown={tab} instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>{#snippet children(tab)}
         {#if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
-        {:else}<Machine {settings} />{/if}
+        {:else}<Machine {settings} onopen={(id) => onpath(['server', id])} />{/if}
       {/snippet}</Section>
     {/if}
   </Page>

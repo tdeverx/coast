@@ -6,7 +6,7 @@ import { asks, everything, from, type Claim, type Details, type Group, type Invi
 
 type Stage = 'loading' | 'ready' | 'failed';
 const get = <T>(path: string) => api<T>(path, undefined, 'GET');
-const linkOf = (code: string) => location.origin + invitePath(code);
+const linkOf = (code: string) => location.origin + invitePath(code, true);
 
 /** Something Coast is asked for. What is there stays until the new answer is, and only the last one asked counts. */
 export class Read<T> {
@@ -53,7 +53,7 @@ export class Joining {
   readonly open = new Pile<Invite>((before) => get(`admin/invites?${asks({ ...everything, status: 'open' }, before)}`));
   readonly groups = new Read<Group[]>(() => get('admin/invites/presets'));
   readonly servers = new Read<Server[]>(() => get('admin/invites/servers'));
-  readonly came = new Read<{ funnel: { event: string; total: number }[] }>(() => get('admin/invites/overview'));
+  readonly came = new Read<{ letters: boolean; funnel: { event: string; total: number }[] }>(() => get('admin/invites/overview'));
 
   which = $state.raw<Which>({ ...everything });
   /** Everyone who sent one, of the ones that were looked at. */

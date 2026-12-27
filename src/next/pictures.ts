@@ -23,6 +23,8 @@ export function picturesOf(item: Pictured, wide: boolean, as: 'card' | 'large' |
   const mine = wide ? [item.artwork?.backdrop, item.artwork?.thumb] : [item.artwork?.primary];
   return [...new Set([own, ...mine, ...same, other, ...rest].filter((src): src is string => !!src).map((src) => (as === 'whole' ? src : as === 'large' ? wideOf(src) : cardOf(src))))];
 }
+/** It has a wide picture of its own, so there is something to show when its card gets wide. */
+export const isWide = ({ backdrop, artwork, artworkSources }: Pictured) => !!(backdrop ?? artwork?.backdrop ?? artwork?.thumb) || levels.some((level) => !!(artworkSources?.[level]?.backdrop ?? artworkSources?.[level]?.thumb));
 const wideOf = (src: string) => src.replace(largest, '$1/w1280/');
 /** One picture as large as a card shows it. From a source the server keeps no copies of, it comes as wide as a card needs. */
 export const cardOf = (src: string) => sizedArtwork(wideOf(src), 'card') ?? wideOf(src);

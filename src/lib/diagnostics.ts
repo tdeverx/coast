@@ -81,7 +81,7 @@ const requestActions = [
 ] as const;
 export type DiagnosticRequestAction = typeof requestActions[number];
 export const diagnosticOperations = new Set([
-  'application', 'artwork', 'auth', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
+  'application', 'artwork', 'auth', 'mail', 'sign-in', 'security', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
   'for-you', 'games', 'library', 'lists', 'media', 'music', 'notifications', 'people', 'planning',
   'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'requests',
   'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'up-next', 'webhooks', 'other',

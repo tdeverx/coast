@@ -5,6 +5,7 @@ import {
   offerHomePromotion, revokeManagedHomeSessions, saveHomeProfile, syncManagedHomeProfile, unlinkHomeMember, verifyHomeMember,
 } from '#lib/server/auth/home-profiles.server.js';
 import { SESSION_COOKIE, setSessionCookie } from '#lib/server/auth/cookies.js';
+import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { authArtwork } from '#lib/auth/artwork.server.js';
 import { requireAdmin } from '#lib/server/auth/index.js';
 import { getFeatureConfig } from '#lib/server/features.js';
@@ -36,7 +37,8 @@ export const load: PageServerLoad = async ({ locals, url, depends }) => {
 };
 
 export const actions = {
-  command: async ({ locals, request, cookies, url, getClientAddress }) => {
+  command: async (event) => {
+    const { locals, request, cookies, url, getClientAddress } = event;
     const home = locals.home, user = locals.user, token = cookies.get(SESSION_COOKIE);
     if (!home || !user || !token) return fail(401, { error:'Sign in to manage profiles.' });
     try {
@@ -53,7 +55,7 @@ export const actions = {
       const managedProfiles = async () => (await homeProfilePicker(ownerId,true,home)).filter(profile=>!adminOwner || !!profile.access);
       if (command === 'choose') {
         const session = await chooseHomeProfile(home,token,fields.get('id'),fields.get('pin'),
-          String(fields.get('password') ?? ''));
+          String(fields.get('password') ?? ''),visitorOf(event));
         setSessionCookie(cookies,session.token,session.expiresAt,url);
         const next = new URL(String(fields.get('next') || '/for-you'),url);
         return { destination:session.managed ? '/library' : next.origin===url.origin && !next.pathname.startsWith('/home-profiles')

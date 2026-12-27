@@ -34,4 +34,4 @@ export const goingOf = ({ id }: Pick<Title, 'id'>): Going => going[id] ?? unseen
 /** What is on your list before you touch anything, for a page that keeps that itself. */
 export const savedAtFirst = Object.entries({ ...going, ...unseen }).filter(([, { facts }]) => facts.saved).map(([id]) => id);
 /** The line under it: which episode, or what it is. */
-export const lineOf = ({ type, year, at }: Going, episode: boolean) => (episode && at) || `${type === 'film' ? 'Film' : 'Series'}, ${year}`;
+export const lineOf = ({ type, year, at }: Going, episode: boolean) => (episode && at) || `${type === 'film' ? 'Movie' : 'Show'}, ${year}`;

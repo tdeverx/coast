@@ -9,6 +9,7 @@ Things one after another. The gap is a name, never a number.
 | `gap` | `'tight' \| 'nest' \| 'gap' \| 'section'` | `'gap'` |  |
 | `across` | `boolean \| 'wrap' \| 'columns'` | `false` | Side by side. `wrap` goes on to the next line when there is no more room, `columns` are as many as fit, each at least one panel wide. |
 | `spread` | `boolean` | `false` | Pushes the first and the last to either end. |
+| `center` | `boolean` | `false` | Everything in the middle, its words too. For the one thing a screen asks. |
 | `onsend` | `(what: FormData) => void` |  | Makes it a form: Enter in a `Field` or a `Button` with `submit` sends it. The page stays, what happens next is up to you. |
 | `children` | `Snippet` | required |  |
 

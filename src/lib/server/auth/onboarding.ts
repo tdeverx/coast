@@ -1,13 +1,18 @@
 import { sql } from 'drizzle-orm';
+import type { SQL } from 'bun';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import * as v from 'valibot';
 import { getSql } from '../db';
 import { inviteDefaultsSchema } from '#lib/auth/invites.js';
-import { registrationSchema } from '#lib/auth/registration.js';
+import { registrationFields } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
 import { startTraktAuthorization, type TraktAuthorizationContext } from '#lib/providers/trakt/connection.server.js';
 import { initialTraktSync, traktPreferences, traktSyncSchema } from '#lib/providers/trakt/access.js';
-import { hashToken, newSession, checkLoginRate, type SessionUser } from './index';
+import { hashPassword, hashToken, newSession, checkLoginRate, randomToken, type SessionUser, type Visitor } from './index';
+import { mailReady } from '../mail/index.server';
+import { answer } from './challenges.server';
+import { keepPasskey, madeAnswer, verifyMade, type Made } from './passkeys.server';
+import { takeAddress } from './security.server';
 import { AppError } from '../security/errors';
 import { connectJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { libraryScanProgress } from '#lib/sync/jellyfin.server.js';
@@ -17,51 +22,70 @@ import { findRedeemableInvite, recordAccountEvent } from './invites.server';
 import { lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { addInviterFriend } from '#lib/social/service.server.js';
 
-export async function registerAccount(input: unknown, client: string, inviteOnly = false) {
+const joiningSchema = v.pipe(v.object({
+  ...registrationFields, password: v.optional(registrationFields.password), passwordConfirmation: v.optional(registrationFields.passwordConfirmation),
+  code: v.optional(v.pipe(v.string(), v.trim()), ''), addInviter: v.optional(v.union([v.literal('on'), v.pipe(v.literal(true), v.transform(() => 'on' as const))])), passkey: v.optional(madeAnswer),
+}), v.forward(v.check((data) => data.password === data.passwordConfirmation, 'Passwords must match.'), ['passwordConfirmation']));
+const badInvite = 'This invite code has expired, was used, or is invalid.';
+
+/**
+ * Makes an account. It needs a password, a passkey, or an invite that went to an address: whoever has the link out of
+ * that letter reads the address, so it is theirs, and codes by email let them in.
+ */
+export async function registerAccount(input: unknown, client: string, inviteOnly = false, visitor?: Visitor, url?: URL) {
   checkLoginRate(`register:${client}`);
-  const data = v.parse(registrationSchema, input);
-  const choices=v.parse(v.object({addInviter:v.optional(v.literal('on'))}),input);
+  const data = v.parse(joiningSchema, input), { passkey } = data;
+  if (passkey && !(url && visitor)) throw new AppError(400, 'A passkey can’t be used here.');
   const config = await getConfig();
   if ((inviteOnly || config.registrationMode === 'invite' || data.code) && !/^[A-Za-z0-9_-]{43}$/.test(data.code))
     throw new AppError(400,'Enter a valid invite code.');
   const tokenHash = data.code ? await hashToken(data.code) : '';
-  const db = getSql();
-  if (data.code && !await findRedeemableInvite(db,tokenHash)) throw new AppError(400,'This invite code has expired, was used, or is invalid.');
-  const passwordHash = await Bun.password.hash(data.password, { algorithm:'argon2id',memoryCost:19456,timeCost:2 });
+  const db = getSql(), found = data.code ? await findRedeemableInvite(db,tokenHash) : undefined;
+  if (data.code && !found) throw new AppError(400,badInvite);
+  const mail = await mailReady();
+  if (!data.password && !passkey && !(found?.byMail && mail)) throw new AppError(400, 'Choose a password.', 'password_needed');
+  // Without a password nobody knows this one, and the account still counts as one that signs in by itself.
+  const passwordHash = await hashPassword(data.password ?? randomToken());
+  const make = async (sql: SQL, joined?: { userId: string; made: Made }) => {
+    const current = await getConfig(sql);
+    const invite = data.code ? await findRedeemableInvite(sql,tokenHash,true) : undefined;
+    if ((data.code || inviteOnly || current.registrationMode === 'invite') && !invite) throw new AppError(400,badInvite);
+    const defaults = invite?.defaults ? v.parse(inviteDefaultsSchema,invite.defaults) : null;
+    const [row] = await sql`insert into users (id,username,password_hash,role,settings,access_defaults,membership_expires_at)
+      values (${joined?.userId ?? crypto.randomUUID()},${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName}}}::jsonb,
+      ${defaults?.access ?? {}}::jsonb,now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
+      returning id,username,email,role,settings,access_defaults`;
+    await sql`insert into user_onboarding(user_id,required_provider)
+      values(${row.id},${invite?.provision_generation ? 'jellyfin' : current.registrationProvider})`;
+    if (invite?.provision_generation) {
+      if (!invite?.provision_connection_id&&!invite?.provision_instance_id) throw new AppError(409,'This invitation’s Jellyfin authority is unavailable.');
+      await sql`insert into onboarding_provisioning(user_id,connection_id,authority_instance_id,account_generation,folders)
+        values(${row.id},${invite.provision_connection_id},${invite.provision_instance_id},${invite.provision_generation},${invite.provision_folders}::jsonb)`;
+    }
+    if (invite) {
+      await sql`update registration_invites set claim_count=claim_count+1,used_at=coalesce(used_at,now()),used_by=coalesce(used_by,${row.id})
+        where id=${invite.id}`;
+      await sql`insert into invite_claims(invite_id,user_id,username,add_inviter)
+        values(${invite.id},${row.id},${data.username},${data.addInviter==='on' && !!invite.inviter})`;
+      await recordAccountEvent(sql,'invite.claimed',row.id,invite.id);
+    }
+    await sql`insert into account_security(user_id,has_password,password_changed_at) values(${row.id},${!!data.password},${data.password ? new Date() : null})`;
+    if (joined) await keepPasskey(sql,row.id,joined.made,visitor!);
+    if (invite?.byMail && invite.email) await takeAddress(sql,row.id,invite.email);
+    const {access_defaults:access,...user}=row;
+    return {...user,access,...invite?.byMail&&{email:invite.email}} as SessionUser;
+  };
   let registered: SessionUser;
   try {
-    registered = await db.begin(async sql => {
-      const current = await getConfig(sql);
-      const invite = data.code ? await findRedeemableInvite(sql,tokenHash,true) : undefined;
-      if ((data.code || inviteOnly || current.registrationMode === 'invite') && !invite)
-        throw new AppError(400,'This invite code has expired, was used, or is invalid.');
-      const defaults = invite?.defaults ? v.parse(inviteDefaultsSchema,invite.defaults) : null;
-      const [row] = await sql`insert into users (username,password_hash,role,settings,access_defaults,membership_expires_at)
-        values (${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName}}}::jsonb,
-        ${defaults?.access ?? {}}::jsonb,now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
-        returning id,username,email,role,settings,access_defaults`;
-      await sql`insert into user_onboarding(user_id,required_provider)
-        values(${row.id},${invite?.provision_generation ? 'jellyfin' : current.registrationProvider})`;
-      if (invite?.provision_generation) {
-        if (!invite?.provision_connection_id&&!invite?.provision_instance_id) throw new AppError(409,'This invitation’s Jellyfin authority is unavailable.');
-        await sql`insert into onboarding_provisioning(user_id,connection_id,authority_instance_id,account_generation,folders)
-          values(${row.id},${invite.provision_connection_id},${invite.provision_instance_id},${invite.provision_generation},${invite.provision_folders}::jsonb)`;
-      }
-      if (invite) {
-        await sql`update registration_invites set claim_count=claim_count+1,used_at=coalesce(used_at,now()),used_by=coalesce(used_by,${row.id})
-          where id=${invite.id}`;
-        await sql`insert into invite_claims(invite_id,user_id,username,add_inviter)
-          values(${invite.id},${row.id},${data.username},${choices.addInviter==='on' && !!invite.inviter})`;
-        await recordAccountEvent(sql,'invite.claimed',row.id,invite.id);
-      }
-      const {access_defaults:access,...user}=row;
-      return {...user,access} as SessionUser;
-    });
+    let made: Made;
+    registered = passkey
+      ? await answer('passkey-join', passkey.token, async (open) => { made = await verifyMade(url!, open, passkey.response); return true; }, (open, sql) => make(sql, { userId: String(open.data.userId), made }))
+      : await db.begin((sql) => make(sql));
   } catch (cause) {
-    if ((cause as { errno?: string }).errno === '23505') throw new AppError(409,'That username is already in use.');
+    if ((cause as { errno?: string }).errno === '23505') throw new AppError(409,'That username is already in use.','username_taken');
     throw cause;
   }
-  return newSession(registered);
+  return newSession(registered, visitor, 'invite');
 }
 
 export async function onboardingPending(userId: string) {

@@ -1,0 +1,24 @@
+{
+ "epoch": "jellyfin-playback-pages-2026-12-27",
+ "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+ "blanketAcceptance": false,
+ "review": [
+  "A full Jellyfin scan of an account settles playback in pages of 200 titles. Every page grouped and sorted all titles still to come, so on a large library each one spilled to temporary files. The titles of a page are now picked first.",
+  "Measured on 27 December 2026 with made-up data only, one account with about 39,000 titles, 195 pages, PostgreSQL 19: 16.7 s and 4,176 MiB of temporary files before, 9.4 s and none after, with the same rows on every page. A new test covers titles with two editions on the first and second page.",
+  "Not measured or proven: a real library. In 30 minutes of logging, a live installation wrote 386 temporary files of 10 MB or more, 8.4 GiB in all, every one during a Jellyfin sync. The log did not name the question. That database's disk did not grow meanwhile, so this is wasted writing and not a proven cause of its earlier growth."
+ ],
+ "files": {
+  "src/lib/sync/jellyfin.server.ts": {
+   "previous": "2b6c195d882b3dbbc71085400f9a40d12d4c54ffcb71600dfd90c7be2d0b6725",
+   "current": "aee259610b308892aba0671752bb35dbef8f0c73ee7c65c7479048a2b9355fa1"
+  },
+  "tests/jellyfin-bootstrap-db.test.ts": {
+   "previous": "4d9d0ec683d15520013d6a87f6412ceac63c608600a5c3f3323134282f334fb8",
+   "current": "a8a15c88db72d198242472e1e4e35fb6da38c3835e0b409dfe0d3c7fc8408d6f"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+   "current": "d97036acc0ee6a1bc05d4bccd4b16ce1d9956c3f33ffb14fd31b4b2e1b99b161"
+  }
+ }
+}

@@ -27,7 +27,7 @@
     /** Leave it out for one that cannot stand there. */
     onfeature?: (id: string) => (() => void) | undefined;
   } = $props();
-  const TYPES: { id: Type; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'film', label: 'Films' }, { id: 'series', label: 'Series' }];
+  const TYPES: { id: Type; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'film', label: 'Movies' }, { id: 'series', label: 'Shows' }];
   const now = (title: Known) => { const facts = { ...goingOf(title).facts, ...mine.of(title.id) }; return saved ? { ...facts, saved: saved(title.id) } : facts; };
   const all = $derived(titles.map(now)), views = $derived(viewsOf(profile));
   let view = $state<View>(untrack(() => firstOf(views, all) ?? 'continue'));
