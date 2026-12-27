@@ -216,7 +216,7 @@ test('a piece gives itself no name that is never read, and no other value to a t
   expect(idle(css('--ink: var(--danger); color: var(--ink)'), ['ink'])).toHaveLength(0);
 });
 test('a page comes in through a door', () => {
-  expect(file("<script>import { a } from '../../coastal';import { b } from '../../coastal/tools';</script>", 'page')).toBe(0);
+  expect(file("<script>import { a } from '../../coastal';import { b } from '../../coastal/tools';import { c } from '../../coastal/apart';</script>", 'page')).toBe(0);
   expect(file("<script>import a from '../../coastal/layout/Bar.svelte';</script>", 'page')).toBe(1);
   expect(file('const note = { stays: 4 };', 'page', 'x.ts')).toBe(1);
 });

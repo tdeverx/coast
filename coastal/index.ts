@@ -1,4 +1,5 @@
 export { default as Frame } from './layout/Frame.svelte';
+export { default as Apart } from './layout/Apart.svelte';
 export { default as Page } from './layout/Page.svelte';
 export { default as Hero } from './layout/Hero.svelte';
 export type { Featured } from './layout/featured';

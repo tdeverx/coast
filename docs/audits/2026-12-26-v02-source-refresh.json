@@ -3,12 +3,25 @@
   "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
   "blanketAcceptance": false,
   "review": [
-    "The parts of v0.2 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is only for files that several of them changed, where no single record knows the merged file."
+    "The parts of v0.2 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is only for files that several of them changed, where no single record knows the merged file.",
+    "A way into the new interface on the classic header (27 December): one button of the kit, drawn only for an account that was granted New interface, and never in a home profile. It saves the same choice as Settings → Features and loads a fresh page. The header is otherwise the same: nothing else moved at 1440, 390 and 320 px, and the kit's tokens count only inside the button. The inventory names the new owner, and its usage counts follow."
   ],
   "files": {
     "tests/performance-audit-register.test.ts": {
       "previous": "e4468aeacc9c77ba44758f29fab4cf8781bda000f67129550dfeda1678874e78",
       "current": "9d8183476e346d1274090243d1b58c79cdee224eafac1549404c6964e5a778bb"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "94574f3e63655ffc63649b0f0453de7b33a1d87b01689bcccf8f5003f45645c5",
+      "current": "fe5983ed296e135cccc20b1d34489b53d958fe7c9fd032b5d3a5857e8484b029"
+    },
+    "src/lib/ui/components/Header.svelte": {
+      "previous": "ce68424d692269d081c0e03ae3deb6a94acd684f48fa854412145d573224cf61",
+      "current": "b12b0fd466dd01816ebb7052d37faaa27674372ef2a2d952040e9c68fc8d156c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "0330c14b38f60b358eb13e602befac7b905322b10197d367f60712e06a89f086",
+      "current": "b8a33e05de1da8c2828a40c8ed842ad91140176ca88799874ebdff45f5916b6a"
     }
   }
 }
