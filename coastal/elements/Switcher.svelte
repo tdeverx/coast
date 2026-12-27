@@ -45,26 +45,28 @@
   let top = $state.raw<HTMLElement>();
   $effect(() => { aside.face = top; return () => { aside.face = undefined; }; });
   const answer = useAnswer(() => !open, () => false);
-  let front = $state(untrack(() => value)), asking = $state(false), wrong = $state(false), near = $state(false), long = $state(false);
+  let front = $state(untrack(() => value)), wrong = $state(false), near = $state(false), long = $state(false);
   let faces = $state<ReturnType<typeof Faces>>(), pin = $state<ReturnType<typeof Pin>>(), name = $state<HTMLButtonElement>(), high = $state(0), root = $state<HTMLElement>();
   const me = $derived(people.find((person) => person.id === value)!);
   const middle = $derived(people.find((person) => person.id === front) ?? me);
   const mine = $derived(front === value);
+  /** The PIN stands there for whoever has one, and the button for anyone else. */
+  const asking = $derived(open && !mine && !!middle.lock);
   const said = $derived(statuses?.find((option) => option.value === status));
   const word = $derived(said?.label ?? me.line);
   const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(!mine ? 'switch' : statuses ? 'status' : 'nothing');
 
   $effect(() => {
-    // Someone else in the middle, or closed: whoever was asked for a PIN no longer is.
+    // Someone else is looked at, or it is closed: what was typed was not for them.
     void [front, open];
-    asking = wrong = false;
+    wrong = false;
     untrack(() => pin?.clear());
   });
   $effect(() => {
     if (!open) near = false;
   });
   $effect(() => root?.style.setProperty('--faces', `${high.toFixed(1)}px`));
-  const words = $derived(asking ? (wrong ? 'Wrong PIN, try again' : 'Enter PIN') : turns ? middle.line : undefined);
+  const words = $derived(asking && wrong ? 'Wrong PIN, try again' : !turns ? undefined : asking ? 'Enter PIN' : middle.line);
   // A name too long for a title is said in body, so it stays whole for longer.
   $effect(() => {
     void me.name;
@@ -89,30 +91,24 @@
     await tick();
     name?.focus({ preventScroll: true });
   }
-  async function pick(id: string) {
-    if (!people.find((person) => person.id === id)?.lock) {
-      value = id;
-      return hide();
-    }
-    // The ones before this belong to whoever was in the middle until now.
-    await tick();
-    asking = true;
-    await tick();
-    pin?.focus();
+  function change(id: string) {
+    value = id;
+    hide();
   }
+  /** A press only looks at someone. A PIN can be typed at once. */
+  const look = (id: string) => { if (id !== value && people.find((person) => person.id === id)?.lock) void pin?.focus(); };
   async function check(digits: string) {
     const id = front;
     const right = await unlock(id, digits);
     if (!asking || front !== id) return;
     if (!right) return void (wrong = true);
-    value = id;
-    hide();
+    change(id);
   }
   function key(event: KeyboardEvent) {
     if (event.key !== 'Escape' || !open) return;
     event.stopPropagation();
-    if (!asking) return hide();
-    asking = false;
+    if (mine) return hide();
+    front = value;
     faces?.focus();
   }
 </script>
@@ -128,17 +124,17 @@
   <div class="body" class:open class:named={!turns} inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
     <div class="who" data-arrives aria-live="polite">
       {#if as === 'dial'}<Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>{/if}
-      <Swap fit="high" what={words}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
+      <Swap fit="high" what={words}>{#snippet children(line)}<div class="word"><Text role="small" quiet>{line}</Text></div>{/snippet}</Swap>
     </div>
     <div class="answer" data-arrives>
       <div class="status" inert={showing !== 'status'} {@attach focus(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
-      <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}><Pin wide size="control" label={`PIN for ${middle.name}`} button={{ label: 'Switch', icon: middle.lock ? 'key' : undefined, onclick: () => pick(front) }} asks={asking} onfull={check} bind:this={pin} /></div>
+      <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}><Pin wide size="control" label={`PIN for ${middle.name}`} asks={asking} onfull={check} bind:this={pin}>{#snippet button(connected, from)}<Button wide label="Switch" {connected} {from} onclick={() => change(front)} />{/snippet}</Pin></div>
     </div>
     {@render children?.()}
   </div>
 
   <!-- Last, so the faces pass over everything else on their way. -->
-  <div class="faces"><Faces bind:this={faces} {people} {value} {as} {open} {near} bind:front bind:top bind:high asks={asking ? front : undefined} away={aside.away} label="Profiles" onopen={show} /></div>
+  <div class="faces"><Faces bind:this={faces} {people} {value} {as} {open} {near} bind:front bind:top bind:high away={aside.away} label="Profiles" onopen={show} onpick={look} /></div>
 </div>
 
 <style>
@@ -186,7 +182,11 @@
     visibility: hidden;
   }
   /* Every face has its name under it already, so nothing stands between those and what is under them. */
-  .named { top: calc(var(--space-edge) + var(--size-control) + var(--faces) + var(--space-gap)); }
+  .named { top: calc(var(--space-edge) + var(--size-control) + var(--faces) + 2 * var(--space-gap)); }
+  /* What went wrong is said under the PIN there. */
+  .named .answer { order: -1; }
+  .named .who { margin-top: calc(-1 * var(--space-gap)); }
+  .named .word { padding-top: var(--space-nest); }
   .body.open { pointer-events: auto; }
   .who { display: grid; text-align: center; }
   .answer { display: grid; min-height: var(--size-control); }

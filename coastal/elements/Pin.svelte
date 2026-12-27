@@ -1,14 +1,13 @@
 <!-- Four digits, or as many as a code has, each in a piece of glass, hidden as you type or not. The next one to fill is lit. It says when all of them are there.
-  With a `button` it is one before it is asked for, as wide as all of it: the glass splits into the pieces, and they flow back into it. -->
+  A `button` can stand in its place for whoever has no PIN: its glass pulls apart to both sides into the pieces, and they flow back to the middle. -->
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import Group from '../materials/Group.svelte';
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import Stack from '../layout/Stack.svelte';
+  import { resized } from '../materials/resized';
   import Surface from './Surface.svelte';
   import Dot from './Dot.svelte';
-  import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   // by hand: a PIN has four digits
   let { label, size = 'row', many = 4, sent = false, button, asks = !button, wide = false, onfull }: {
@@ -20,9 +19,9 @@
     many?: 4 | 6;
     /** A code that was sent or that an app shows, good for one time only. So it can be read as it is typed, and the browser fills it in from a message. */
     sent?: boolean;
-    /** The button it is until it `asks`. What a press on it does is up to you: ask, or go on for whoever has no PIN. */
-    button?: { label: string; icon?: IconName; onclick: () => void };
-    /** With `button`: it has split into its pieces and can be typed in. Off, they are one button again. */
+    /** A `Button` that stands there while nothing is asked. Hand it what this gets as `connected` and `from`. */
+    button?: Snippet<[connected: boolean, from: HTMLElement | undefined]>;
+    /** With `button`: the pieces are there to type in. Off, they are one with the button. */
     asks?: boolean;
     /** As wide as there is room, and the pieces share it. */
     wide?: boolean;
@@ -30,7 +29,13 @@
     onfull: (digits: string) => Promise<unknown>;
   } = $props();
   const { share } = useMotion();
-  let one = $state<HTMLElement>();
+  let pin = $state<HTMLElement>();
+  const middle = $state<HTMLElement[]>([]);
+  /** How wide the button is, for the two halves of it. */
+  const measure = (node: HTMLElement) => {
+    const glass = node.firstElementChild as HTMLElement;
+    return resized(() => pin?.style.setProperty('--across', `${glass.offsetWidth}px`), glass);
+  };
   let busy = false, typing = $state(false), digits = $state(''), field = $state<HTMLInputElement>();
   async function type() {
     if (busy) return void (field && (field.value = digits));
@@ -56,34 +61,45 @@
 
 {#snippet digit(place: number)}<Swap fit={false} what={digits.length > place ? (sent ? digits[place] : 'typed') : undefined}>{#snippet children(digit)}<div class="dot">{#if sent}<Text role="title" counts>{digit}</Text>{:else}<Dot full />{/if}</div>{/snippet}</Swap>{/snippet}
 <!-- by hand: as many as a code has, and fewer for a PIN -->
-{#snippet places(from: number)}{#each [0, 1, 2, 3, 4, 5].slice(from, many) as place (place)}<div class="place"><Surface material="glass" {size} connected={button && !asks} from={one} pointed={typing && digits.length === place}>{@render digit(place)}</Surface></div>{/each}{/snippet}
+{#snippet places()}{#each [0, 1, 2, 3, 4, 5].slice(0, many) as place (place)}<div class="place"><Surface material="glass" {size} pointed={typing && digits.length === place}>{@render digit(place)}</Surface></div>{/each}{/snippet}
+<!-- The two in the middle are the halves of the button. They pull apart, and the others split off them to either side. by hand: half of them on each -->
+{#snippet halves()}{#each [0, 1, 2, 3, 4, 5].slice(0, many) as place (place)}{@const right = place >= many / 2}<div class="place">{#if place === many / 2 - 1 || place === many / 2}<div class="half" class:right><Surface material="glass" connected={false} shape={asks ? 'corner' : 'round'} tinted={!asks} pointed={asks && typing && digits.length === place} bind:element={middle[Number(right)]}>{@render digit(place)}</Surface></div>{:else}<Surface material="glass" {size} connected={!asks} from={middle[Number(right)]} pointed={typing && digits.length === place}>{@render digit(place)}</Surface>{/if}</div>{/each}{/snippet}
 
-<div class="pin" class:wide data-size={size}>
-  {#if button}
-    <Group>
-      <!-- The button turns into the first piece, and the others split off it. by hand: a code has six -->
-      <div class="place"><div class="one" class:six={many === 6} {@attach share('--whole', () => !asks)}><Surface material="glass" {size} shape={asks ? 'corner' : 'round'} holds tinted={!asks} pointed={asks && typing && !digits.length} label={button.label} bind:element={one} onclick={asks ? undefined : button.onclick}>
-        <Swap fit={false} id={asks ? 'digit' : 'button'} what={{ label: button.label, icon: button.icon, split: asks }}>{#snippet children({ label, icon, split })}{#if split}{@render digit(0)}{:else}<div class="says"><Stack across gap="nest">{#if icon}<Icon name={icon} size={size === 'row' ? 'large' : 'normal'} />{/if}<Text>{label}</Text></Stack></div>{/if}{/snippet}</Swap>
-      </Surface></div></div>
-      {@render places(1)}
-    </Group>
-  {:else}{@render places(0)}{/if}
+<div class="pin" class:wide data-size={size} bind:this={pin}>
+  {#if button}<div class="both" {@attach share('--whole', () => !asks)}><Group>{@render halves()}<div class="button" {@attach measure}>{@render button(asks, pin)}</div></Group></div>{:else}{@render places()}{/if}
   <input bind:this={field} inert={!asks} type={sent ? 'text' : 'password'} inputmode="numeric" autocomplete={sent ? 'one-time-code' : 'off'} aria-label={label} oninput={type} onfocus={() => (typing = true)} onblur={() => (typing = false)} />
 </div>
 
 <style>
-  .pin { position: relative; display: flex; justify-content: center; gap: var(--space-nest); width: max-content; max-width: 100%; margin-inline: auto; cursor: text; pointer-events: auto; }
+  .pin { --across: 0px; position: relative; display: flex; justify-content: center; gap: var(--space-nest); width: max-content; max-width: 100%; margin-inline: auto; cursor: text; pointer-events: auto; }
   /* A code gives up some of its width where a side is too narrow for six. */
   .place { position: relative; flex: 0 1 var(--height-row); min-width: 0; }
-  [data-size='control'] > .place { flex-basis: var(--size-control); }
+  [data-size='control'] .place { flex-basis: var(--size-control); }
   .wide { width: 100%; }
   .wide .place { flex: 1; }
-  .pin > :global(.coastal-group) { width: 100%; }
+  .both { --whole: 0; position: relative; width: 100%; }
+  .both > :global(.coastal-group) { width: 100%; }
+  .both .place { --tall: var(--height-row); --place: 100%; width: var(--tall); height: var(--tall); }
+  [data-size='control'] .both .place { --tall: var(--size-control); }
   .place > :global([data-lg-piece]) { width: 100%; }
-  /* Whole it reaches over the places of all the others, up to the end of the last. */
-  .one { --whole: 0; position: relative; width: calc(100% + var(--whole) * 3 * (100% + var(--space-nest))); } /* by hand: a PIN has three more */
-  .six { width: calc(100% + var(--whole) * 5 * (100% + var(--space-nest))); } /* by hand: a code has five */
-  .says { display: grid; align-content: center; justify-content: center; height: 100%; white-space: nowrap; }
+  /* From half of the button to a place of its own. While the button is whole they are not there: glass in glass would make it thicker than it is. */
+  .half {
+    --left: max(0, var(--whole));
+    /* by hand: gone in the last fifth of the way */
+    --sunk: clamp(0, (var(--whole) - 0.8) * 5, 1);
+    --full: calc((1 - var(--left)) * var(--place) + var(--left) * var(--across) / 2);
+    --outer-height: calc((1 - var(--sunk)) * (var(--tall) - var(--left) * (var(--tall) - var(--size-control))));
+    --in: calc(var(--sunk) * var(--full) / 2 - var(--left) * var(--space-nest) / 2);
+    position: absolute;
+    top: calc((100% - var(--outer-height)) / 2);
+    right: var(--in);
+    width: calc((1 - var(--sunk)) * var(--full));
+  }
+  .right { right: auto; left: var(--in); }
+  .half > :global([data-lg-piece]) { width: 100%; }
+  /* In the middle of where they stand. */
+  .button { position: absolute; inset: 0; display: grid; align-items: center; justify-items: center; pointer-events: none; }
+  .wide .button > :global(*) { width: 100%; }
   .dot { display: grid; align-content: center; justify-items: center; height: 100%; }
   /* Over the glass, so a press anywhere on it gets here. The lit one shows where the keyboard is. */
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent; }

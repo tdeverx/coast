@@ -25,12 +25,12 @@
   const instead = $derived.by(() => {
     if (!picking.open) return;
     if (!arrival.whole) return { icon: 'info', label: 'Can’t get in?', onclick: () => (helps = true) } as const;
-    if (picking.asking || arrival.over) return { icon: picking.asking ? 'arrowLeft' : 'close', label: picking.asking ? 'Back' : 'Close', onclick: picking.back } as const;
+    if (arrival.over) return { icon: 'close', label: 'Close', onclick: picking.leave } as const;
     return { icon: 'plus', label: 'Someone else', onclick: () => arrival.start('fresh') } as const;
   });
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key !== 'Escape' || !picking.open) return; event.preventDefault(); if (picking.asking || arrival.over) picking.back(); else if (!arrival.whole) arrival.back(); }} />
+<svelte:window onkeydown={(event) => { if (event.key !== 'Escape' || !picking.open) return; event.preventDefault(); if (arrival.over) picking.leave(); else if (!arrival.whole) arrival.back(); }} />
 
 {#snippet tries()}
   <Cell label="Way in" heading />

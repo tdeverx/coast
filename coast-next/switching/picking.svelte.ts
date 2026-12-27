@@ -67,6 +67,8 @@ export class Picking {
     await tick();
     this.open = true;
   }
+  /** A press on a face where the button stands under them. It only looks at someone, and a PIN can be typed at once. */
+  meet = (id: string) => { this.look(id); this.asking = this.locked(id); };
   pick = (id: string, then?: Item) => {
     this.look(id);
     this.#then = then;
@@ -75,11 +77,13 @@ export class Picking {
   check = async (digits: string) => {
     const id = this.front, right = await unlock(id, digits);
     if (this.front !== id || !this.open) return;
-    if (right) this.#enter(); else { this.asking = this.wrong = true; }
+    if (right) this.#enter(); else this.wrong = true;
   };
   #enter() { this.hub.me = this.front; this.inside = true; this.open = false; }
   /** One step back: from the PIN, or to the page. */
   back = () => { if (this.asking) this.asking = this.wrong = false; else if (this.inside) { this.front = this.hub.me; this.open = false; } };
+  /** To the page, whatever was asked. */
+  leave = () => { this.asking = this.wrong = false; this.back(); };
   /** It is out of sight. */
   gone = () => { this.there = false; this.asking = this.wrong = false; const then = this.#then; this.#then = undefined; if (then) this.onplay(then); };
 }

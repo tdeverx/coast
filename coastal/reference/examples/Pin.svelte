@@ -1,13 +1,16 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { base: { label: 'PIN' }, with: { sent: { many: 6, size: 'control' }, asks: { button: { label: 'Continue', icon: 'key' } } } };
+  export const about: About = {
+    base: { label: 'PIN', asks: true }, with: { sent: { many: 6, size: 'control' } },
+    more: [{ title: 'In place of a button', all: { 'Has a PIN': { button: true }, 'Has none': { button: true, asks: false } } }],
+  };
 </script>
 <script lang="ts">
-  import { Pin } from '../../index';
+  import { Button, Pin } from '../../index';
   import { unlock } from '../made-up';
   import type { Shown } from '../examples';
   let { options, change }: Shown = $props();
-  const button = $derived(options.button && { ...options.button, onclick: () => change('asks', true) });
 </script>
 
-<Pin {...options} {button} onfull={async (digits) => { await unlock('', digits); if (options.button) change('asks', false); }} />
+{#snippet button(connected: boolean, from: HTMLElement | undefined)}<Button tinted icon="arrow" label="Continue" {connected} {from} onclick={() => change('asks', true)} />{/snippet}
+<Pin {...options} button={options.button || !options.asks ? button : undefined} onfull={(digits) => unlock('', digits)} />
