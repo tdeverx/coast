@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A list that can get long. Only what is on and near the screen exists, so a thousand things cost as much as twenty. Nothing jumps: what is not there yet has its room kept, and when it turns out to be higher or lower, the scroller goes along.
+A list that can get long. Only what is on and near the screen exists, so a thousand things cost as much as twenty. Nothing jumps: what is not there yet has its room kept, and when it turns out to be higher or lower, the scroller goes along. The browser leaves that to the list: what stands under it, like a row that says more is coming, does not take the page along with it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
