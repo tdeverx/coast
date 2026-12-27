@@ -1,6 +1,8 @@
 // What is yours and not a value: who you are, your home, and what you let in. All made up, and kept for as long as the page is open.
 import { from } from '../for-you/media';
+import { people } from '../hub/people';
 import type { Hours, Window } from '../people/hours';
+import { Security } from './security.svelte';
 import { jellyfinOf, type Values } from './list.svelte';
 
 let next = 1;
@@ -21,8 +23,13 @@ const hours: Record<string, Window[]> = { pip: [{ id: 'school', days: 'Weekday',
 
 export class Mine {
   /** What someone typed over, by who they are. */
-  about = $state<Record<string, { name?: string; username?: string; email?: string; pin?: boolean }>>({});
-  tokens = $state<Token[]>([{ id: 'desk', name: 'Desk widget', may: ['progress:read', 'library:read'], until: '14 March' }]);
+  about = $state<Record<string, { name?: string; nickname?: string; bio?: string; username?: string; face?: string; pin?: boolean }>>({ morgan: { pin: true }, june: { pin: true } });
+  write = (id: string, what: Mine['about'][string]) => { this.about[id] = { ...this.about[id], ...what }; };
+  // All there from the start: what is first made while something reads it, tells that reader nothing of its changes.
+  #safe = new Map(people.map(({ id }) => [id, new Security()]));
+  /** How someone gets in, for whoever has an account of their own. */
+  safe = (id: string) => this.#safe.get(id)!;
+  tokens = $state<Token[]>([{ id: 'desk', name: 'Desk widget', may: ['progress:read', 'library:read'], until: 'until 14 March' }]);
   invites = $state<Invite[]>([{ id: 'ines', name: 'Ines', until: 'Sunday' }, { id: 'theo', name: 'Theo', until: '', used: 'Joined Monday' }]);
   links = $state([{ id: 'ferry', title: 'Night Ferry', art: wide('night-ferry'), until: 'Until tonight, 2 watching' }]);
   /** Which services you are signed in to. */

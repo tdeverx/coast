@@ -15,7 +15,14 @@
   import type { Running } from '../running.svelte';
   import Service from '../Service.svelte';
   import { logins } from '../services';
-  import Account from './Account.svelte';
+  import About from './About.svelte';
+  import Apps from './Apps.svelte';
+  import Devices from './Devices.svelte';
+  import Invites from './Invites.svelte';
+  import Passkeys from './Passkeys.svelte';
+  import Picture from './Picture.svelte';
+  import Security from './Security.svelte';
+  import You from './You.svelte';
   import Automatic from './Automatic.svelte';
   import Credits from './Credits.svelte';
   import Profile from './Profile.svelte';
@@ -34,20 +41,23 @@
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])!), in1 = $derived(path[1]);
   const into = (id: string) => onopen([...path, id]);
-  const who = $derived(path[0] === 'account' ? running.people.one(in1) : undefined), service = $derived(path[0] === 'services' ? logins.find(({ id }) => id === in1) : undefined);
+  const who = $derived(path[0] === 'profile' ? running.people.one(in1) : undefined), service = $derived(path[0] === 'services' ? logins.find(({ id }) => id === in1) : undefined);
 </script>
 
 {#snippet history()}<Cell icon="download" label="Bring everything over again" onclick={() => (asker.now = { title: `Bring everything over again?`, message: 'Coast looks through all of it once more. What is already here stays as it is.', yes: 'Start', run: () => {} })} />{/snippet}
 
-{#if path[2] === 'jellyfin' && who}<Jellyfin values={mine.jellyfin(who.id)} hours={mine.hours(who.id)} instead={mine.homeHours(who, running.people.one(me)) && 'Your own hours count for everyone in your home.'} />
-{:else if who}<Profile {who} {mine} {running} {onback} onjellyfin={() => into('jellyfin')} />
+{#if path[0] === 'profile' && path.includes('picture')}<Picture who={who?.id ?? me} pack={path[path.indexOf('picture') + 1]} {mine} {running} onopen={into} />
+{:else if path[2] === 'jellyfin' && who}<Jellyfin values={mine.jellyfin(who.id)} hours={mine.hours(who.id)} instead={mine.homeHours(who, running.people.one(me)) && 'Your own hours count for everyone in your home.'} />
+{:else if who}<Profile {who} {mine} {running} {onback} onjellyfin={() => into('jellyfin')} onpicture={() => into('picture')} />
 {:else if service}<Service {service} on={!!mine.logins[service.id]} {settings} more={service.groups.length ? history : undefined} onchange={(on) => { mine.logins[service.id] = on; }} />
 {:else if in1 === 'mix'}<Stack>{#each tab.groups.filter(({ id }) => id.startsWith('mix')) as { id } (id)}<Lines of={id} {settings} {managed} />{/each}</Stack>
 {:else if in1 && kinds.some(({ id }) => id === in1)}<Where kind={in1 as Kind} />
 {:else if in1 === 'material'}<Theme {themes} art={from(0)[0]!.wide} path={path.slice(2)} onopen={into} />
 {:else if in1 === 'said'}<Said {settings} />
 {:else if in1 === 'credits'}<Credits />
-{:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
+{:else if path[0] === 'security'}{@const safe = mine.safe(me)}{#if in1 === 'passkeys'}<Passkeys {safe} />{:else if in1 === 'devices'}<Devices {safe} />{:else if in1 === 'apps'}<Apps {mine} {settings} />{:else}<Security {safe} {mine} {settings} onopen={into} />{/if}
+{:else if path[0] === 'about'}<About {settings} onopen={into} />
+{:else if path[0] === 'profile'}<You {me} {mine} {running} {settings} {managed} onsees={() => onopen(['friends'])} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
 {:else if path[0] === 'automations'}<Automatic {me} {running} {along} onopen={onautomation} />
 {:else if path[0] === 'services'}<Services {mine} {settings} onopen={into} />
@@ -66,5 +76,6 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={settings.now.mix ? 'On' : 'Off'} opens disabled={!settings.now.weather} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}
+    {#if path[0] === 'friends' && !managed}<Invites {mine} {running} />{/if}
   </Stack>
 {/if}

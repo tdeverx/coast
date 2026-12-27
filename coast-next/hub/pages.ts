@@ -12,6 +12,6 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'backstage': return { id: 'backstage', title: 'Backstage', href: '#backstage' };
     case 'activity': return { id: 'activity', title: 'Activity', href: '#all-activity' };
-    case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people) } : { id: 'settings', title: 'Settings' };
+    case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at, hub.running.people), named: hub.at[0] === 'profile' && (hub.at.length === 1 || hub.at.at(-1) === 'picture') } : { id: 'settings', title: 'Settings' };
   }
 }
