@@ -25,7 +25,7 @@
     people: Person[];
     /** The id of the one in use. */
     value: string;
-    /** Where the stack of faces opens to, see `Faces`. A press on a `fan` or on `drift` changes at once. */
+    /** Where the stack of faces opens to, see `Faces`. A press on a face looks at someone, the button under it changes to them. */
     as?: ComponentProps<typeof Faces>['as'];
     open?: boolean;
     /** What the one in use can say about themselves. Someone with `line` and no status leaves it out. */
@@ -52,7 +52,7 @@
   const mine = $derived(front === value);
   const said = $derived(statuses?.find((option) => option.value === status));
   const word = $derived(said?.label ?? me.line);
-  const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(asking ? 'pin' : !mine && turns ? 'switch' : statuses ? 'status' : 'nothing');
+  const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(asking ? 'pin' : !mine ? 'switch' : statuses ? 'status' : 'nothing');
 
   $effect(() => {
     // Someone else in the middle, or closed: whoever was asked for a PIN no longer is.
@@ -90,7 +90,6 @@
     name?.focus({ preventScroll: true });
   }
   async function pick(id: string) {
-    if (id === value) return hide();
     if (!people.find((person) => person.id === id)?.lock) {
       value = id;
       return hide();
@@ -114,8 +113,6 @@
     event.stopPropagation();
     if (!asking) return hide();
     asking = false;
-    // Where every face is there to press, nobody else stays in the middle.
-    if (!turns) front = value;
     faces?.focus();
   }
 </script>
@@ -128,7 +125,7 @@
 
   <div class="back" inert={!open} {@attach focus(() => open)}><Button bare icon="left" label="Back" onclick={hide} /></div>
 
-  <div class="body" class:open inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
+  <div class="body" class:open class:named={!turns} inert={!open} {@attach focus(() => open, 'refocus', { rows: true })}>
     <div class="who" data-arrives aria-live="polite">
       {#if as === 'dial'}<Swap id={front} what={middle.name}>{#snippet children(name)}<Text as="h2" role="title">{name}</Text>{/snippet}</Swap>{/if}
       <Swap fit="high" what={words}>{#snippet children(line)}<Text role="small" quiet>{line}</Text>{/snippet}</Swap>
@@ -144,7 +141,7 @@
   </div>
 
   <!-- Last, so the faces pass over everything else on their way. -->
-  <div class="faces"><Faces bind:this={faces} {people} {value} {as} {open} {near} bind:front bind:top bind:high asks={asking ? front : undefined} away={aside.away} label="Profiles" onopen={show} onpick={pick} /></div>
+  <div class="faces"><Faces bind:this={faces} {people} {value} {as} {open} {near} bind:front bind:top bind:high asks={asking ? front : undefined} away={aside.away} label="Profiles" onopen={show} /></div>
 </div>
 
 <style>
@@ -191,6 +188,8 @@
     opacity: 0;
     visibility: hidden;
   }
+  /* Every face has its name under it already, so nothing stands between those and what is under them. */
+  .named { top: calc(var(--space-edge) + var(--size-control) + var(--faces) + var(--space-gap)); }
   .body.open { pointer-events: auto; }
   .who { display: grid; text-align: center; }
   .answer { display: grid; min-height: var(--size-control); }

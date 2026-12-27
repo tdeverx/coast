@@ -13,4 +13,4 @@
   $effect(() => { if (picking.asking && !picking.wrong) pin?.focus(); });
 </script>
 
-<Swap fit id={locked ? `pin ${picking.front}` : 'go'} what={locked ? picking.person : only ? undefined : 'go'}>{#snippet children(what)}{#if typeof what === 'object'}<Pin label={`PIN for ${what.name}`} onfull={picking.check} bind:this={pin} />{:else}<Button label="Continue" onclick={() => picking.pick(picking.front)} />{/if}{/snippet}</Swap>
+<Swap fit id={locked ? `pin ${picking.front}` : 'go'} what={locked ? picking.person : only ? undefined : 'go'}>{#snippet children(what)}{#if typeof what === 'object'}<Pin label={`PIN for ${what.name}`} onfull={picking.check} bind:this={pin} />{:else}<Button size="large" tinted icon="arrow" label="Continue" onclick={() => picking.pick(picking.front)} />{/if}{/snippet}</Swap>

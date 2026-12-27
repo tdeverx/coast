@@ -11,14 +11,13 @@ import { everyone, Picking } from '../switching/picking.svelte';
 export const ways = [
   { id: 'known', name: 'Been here before', first: 'how' },
   { id: 'fresh', name: 'A new device', first: 'door' },
-  { id: 'again', name: 'Still signed in', first: 'who' },
+  { id: 'again', name: 'Still signed in', first: 'how' },
   { id: 'invite', name: 'Invited by email', first: 'invite' },
   { id: 'claim', name: 'Pip gets an own account', first: 'invite' },
-  { id: 'old', name: 'Invite that is used up', first: 'old' },
   { id: 'server', name: 'New server', first: 'you' },
 ] as const;
 export type Way = (typeof ways)[number]['id'];
-export type StepId = 'how' | 'door' | 'password' | 'code' | 'second' | 'recovery' | 'who' | 'invite' | 'old' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready';
+export type StepId = 'how' | 'door' | 'password' | 'code' | 'second' | 'recovery' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready';
 type Key = 'username' | 'password' | 'again' | 'recovery' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'host' | 'hostname' | 'hostpass';
 export type Entry = { key: Key; label: string; icon: ComponentProps<typeof Cell>['icon']; sample: string } & Pick<ComponentProps<typeof Field>, 'kind' | 'autocomplete' | 'note'>;
 
@@ -73,8 +72,10 @@ export class Arrival {
   }
 
   readonly step = $derived(this.trail.at(-1)!);
-  /** The whole screen asks who is watching: Coast knows the home already, or someone opened it from the sidebar. */
-  readonly whole = $derived(this.way === 'again');
+  /** The whole screen asks who is watching: Coast knows the home, because someone just signed in or still was, or someone opened it from the sidebar. */
+  whole = $state(false);
+  /** It stands over the page someone is on, so there is something to close it to. */
+  over = $state(false);
   /** A new server asks for all of it at once. */
   readonly asked = $derived(this.way === 'server' && this.step === 'you' ? [username, ...fresh] : entries[this.step] ?? []);
   /** Whose place a new one takes. */
@@ -91,14 +92,14 @@ export class Arrival {
   /** An invite went to it, so it is theirs already. */
   readonly address = $derived(this.mails && (this.way === 'invite' || this.way === 'claim') ? `${this.guest}@coast.example` : undefined);
 
-  readonly title = $derived(this.titleOf(this.step));
   titleOf = (step: StepId): string => ({
-    how: 'Sign in', door: 'Sign in', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', who: 'Who’s watching?',
-    invite: this.way === 'claim' ? 'This becomes yours' : 'June invited you', old: 'This invite is used up', you: this.way === 'server' ? 'Set up Coast' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
+    how: 'Sign in', door: 'Sign in', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code',
+    invite: this.way === 'claim' ? 'This becomes yours' : 'June invited you', you: this.way === 'server' ? 'Set up Coast' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
     picture: 'Picture', pack: packs.find(({ id }) => id === this.pack)?.name ?? 'Picture', titles: 'Films and series', library: 'Jellyfin', email: 'Email', ready: this.way === 'server' ? 'Coast is ready' : 'You’re in',
   })[step];
+  readonly title = $derived(this.titleOf(this.step));
   lineOf = (step: StepId): string | undefined => ({
-    code: 'Type the code we sent, or open the link in it.', second: 'Type what your authenticator app shows.', recovery: 'One of those you kept. It works once.', old: 'Ask June for a new one.',
+    code: 'Type the code we sent, or open the link in it.', second: 'Type what your authenticator app shows.', recovery: 'One of those you kept. It works once.',
     invite: this.way === 'claim' ? 'Everything you watched comes along.' : 'To watch together.', you: this.way === 'server' ? 'You’ll run this server.' : undefined,
     titles: 'Coast gets its pictures from TMDB, with a free key.', library: 'What you own, ready to play.', email: 'For codes, invites and new devices.',
   } as Partial<Record<StepId, string>>)[step];
@@ -106,11 +107,11 @@ export class Arrival {
   readonly art = $derived.by((): string | undefined => {
     if (this.way === 'server' && !this.lit) return;
     if (this.signed) return this.picking.person.art;
-    if (this.way === 'known') return this.stranger ? art('understory') : everyone.find(({ id }) => id === this.front)!.art;
-    return art({ invite: 'winterkeep', claim: 'winterkeep', old: 'low-sun' }[this.way as string] ?? 'kestrel-station');
+    if (this.way === 'known') return this.stranger ? art('understory') : everyone.find(({ id }) => id === this.front)?.art ?? art('understory');
+    return art({ invite: 'winterkeep', claim: 'winterkeep' }[this.way as string] ?? 'kestrel-station');
   });
   /** Nothing is hooked up, so the lamp is out. It looks round while it asks TMDB, and the clouds come over when that does not work. */
-  readonly weather = $derived(this.busy && this.step === 'titles' ? 'search' : this.error && this.step === 'titles' ? 'overcast' : 'dark');
+  readonly weather = $derived<'search' | 'overcast' | 'dark'>(this.busy && this.step === 'titles' ? 'search' : this.error && this.step === 'titles' ? 'overcast' : 'dark');
   readonly backs = $derived(this.trail.length - 1 > this.#from);
   /** Passkeys only work on an address with https, which a new server at home does not have yet. */
   readonly passkeys = $derived(this.way !== 'server');
@@ -119,7 +120,7 @@ export class Arrival {
     this.run++;
     before.forEach((person) => this.#be(person.id, person));
     this.hub.close();
-    Object.assign(this, { way, trail: [ways.find(({ id }) => id === way)!.first], values: blank(), busy: false, error: undefined, front: way === 'claim' ? 'pip' : 'morgan', signed: way === 'again', brings: false, resent: false, lit: false, done: {} });
+    Object.assign(this, { way, trail: [ways.find(({ id }) => id === way)!.first], values: blank(), busy: false, error: undefined, front: way === 'claim' ? 'pip' : 'morgan', signed: way === 'again', whole: way === 'again', over: false, brings: false, resent: false, lit: false, done: {} });
     this.#from = 0;
     // Someone new has no picture yet.
     if (way === 'invite' || way === 'server') this.#be('morgan', { face: undefined });
@@ -135,7 +136,7 @@ export class Arrival {
     mine.about[id] = { pin: before.find((one) => one.id === id)?.lock };
     mine.safe(id).begin('set');
   }
-  look = (id: string) => { if (id !== 'new' && id !== this.front) { this.front = id; this.error = undefined; } };
+  look = (id: string) => { if (id !== this.front) { this.front = id; this.error = undefined; } };
   go = (to: StepId) => { this.trail = [...this.trail, to]; this.error = undefined; this.resent = false; };
   /** The same, and there is no way back from it. */
   #on(to: StepId) { this.go(to); this.#from = this.trail.length - 1; }
@@ -190,14 +191,12 @@ export class Arrival {
     this.done.picture = true;
     if (this.trail.includes('ready')) this.back(); else this.#on('ready');
   };
-  /** Coast knows them. Morgan has a home, so who is watching comes next. Rowan has nobody else, and goes straight in. */
+  /** Coast knows them, and asks who is watching. Whoever signed in has shown who they are, so their own PIN is not asked for. */
   #in() {
     const id = this.way === 'known' && !this.stranger ? this.front : 'morgan';
     this.hub.me = id;
     this.picking.front = id; this.picking.inside = true;
-    if (id === 'rowan') return this.enter();
-    this.signed = true;
-    this.#on('who');
+    this.signed = this.whole = true;
   }
   /** Into Coast, as who they made of themselves. */
   land = () => {
@@ -215,5 +214,5 @@ export class Arrival {
   secure = () => { this.land(); this.hub.into(['security']); };
   enter = () => { this.picking.inside = true; this.picking.open = false; };
   /** The full screen, from inside Coast. */
-  widen = () => { this.trail = ['who']; this.way = 'again'; this.signed = true; void this.picking.show(true); };
+  widen = () => { this.signed = this.whole = this.over = true; void this.picking.show(true); };
 }

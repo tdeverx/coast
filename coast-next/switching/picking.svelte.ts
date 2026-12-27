@@ -67,6 +67,8 @@ export class Picking {
     await tick();
     this.open = true;
   }
+  /** A press on a face. It only looks at someone, and a PIN can be typed at once. */
+  meet = (id: string) => { this.look(id); if (this.locked(id)) this.asking = true; };
   pick = (id: string, then?: Item) => {
     this.look(id);
     this.#then = then;

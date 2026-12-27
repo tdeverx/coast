@@ -47,9 +47,10 @@
 </label>
 
 <style>
-  .pin { position: relative; display: flex; justify-content: center; gap: var(--space-nest); width: max-content; margin-inline: auto; cursor: text; pointer-events: auto; }
-  .place { width: var(--height-row); }
-  [data-size='control'] > .place { width: var(--size-control); }
+  .pin { position: relative; display: flex; justify-content: center; gap: var(--space-nest); width: max-content; max-width: 100%; margin-inline: auto; cursor: text; pointer-events: auto; }
+  /* A code gives up some of its width where a side is too narrow for six. */
+  .place { flex: 0 1 var(--height-row); min-width: 0; }
+  [data-size='control'] > .place { flex-basis: var(--size-control); }
   .dot { display: grid; align-content: center; justify-items: center; height: 100%; }
   /* Over the glass, so a press anywhere on it gets here. The lit one shows where the keyboard is. */
   input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent; }

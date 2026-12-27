@@ -1,20 +1,18 @@
 <!-- What one step asks for, as a page in the sidebar. The same pieces as in Settings, so what you fill in here looks the same there. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Faces, Field, Heads, Pin, Profile, Stack, Swap, Text } from '../../coastal';
+  import { Button, Card, Cell, Cells, Faces, Field, Pin, Profile, Stack, Swap, Text } from '../../coastal';
   import { rules } from '../settings/security.svelte';
   import Picture from '../settings/yours/Picture.svelte';
   import { people } from '../hub/people';
   import type { Arrival, StepId } from './arrival.svelte';
   let { arrival, step }: { arrival: Arrival; step: StepId } = $props();
-  const { values, picking, hub } = $derived(arrival), line = $derived(arrival.lineOf(step));
+  const { values, hub } = $derived(arrival), line = $derived(arrival.lineOf(step));
   const go: Partial<Record<StepId, string>> = { door: 'Sign in', password: 'Sign in', recovery: 'Sign in', titles: 'Connect', library: 'Connect', email: 'Connect' };
   const signs = $derived(step === 'code' || step === 'second');
   const met = $derived(rules(values.password)), all = $derived(met.every(({ met }) => met));
-  let pin = $state<Pin>(), own = $state<Pin>(), fan = $state<Faces>();
-  // What a step is about can be typed at once, and whoever just typed a code goes on from their own face.
+  let pin = $state<Pin>();
+  // What a step is about can be typed at once.
   $effect(() => { if (signs) void pin?.focus(); });
-  $effect(() => { if (step === 'who') fan?.focus(); });
-  $effect(() => { if (picking.asking && !picking.wrong) void own?.focus(); });
 </script>
 
 {#snippet passkey()}<Cell icon="fingerprint" label="Passkey" busy={arrival.busy} onclick={arrival.passkey} />{/snippet}
@@ -36,8 +34,9 @@
 {:else}<Stack>
   {#if line && step !== 'invite'}<Text quiet>{line}</Text>{/if}
   {#if step === 'how'}
-    <Faces as="fan" whole open people={arrival.faces} value={arrival.person.id} label="Who" bind:front={() => arrival.front, arrival.look} onopen={() => {}} onpick={(id) => { if (id === 'new') arrival.go('door'); }} />
-    <Cells label="Ways to sign in" disabled={arrival.busy} state={arrival.error ? 'wrong' : undefined} message={arrival.error}>{@render passkey()}{@render mail()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>
+    <Faces as="fan" whole open people={arrival.faces} value={arrival.person.id} label="Who" bind:front={() => arrival.front, arrival.look} onopen={() => {}} />
+    {#if arrival.front === 'new'}<Button wide tinted icon="arrow" label="Continue" onclick={() => arrival.go('door')} />
+    {:else}<Cells label="Ways to sign in" disabled={arrival.busy} state={arrival.error ? 'wrong' : undefined} message={arrival.error}>{@render passkey()}{@render mail()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('password')} /></Cells>{/if}
   {:else if step === 'door'}
     {@render fields()}
     <Cells title="Or">{@render passkey()}{@render mail()}</Cells>
@@ -46,22 +45,15 @@
     {@render fields()}
   {:else if signs}
     <Stack center>
-      <Pin many={6} sent size="control" label="Code" onfull={arrival.code} bind:this={pin} />
-      <Swap fit what={arrival.error}>{#snippet children(error)}<Text>{error}</Text>{/snippet}</Swap>
+      <Stack center gap="tight"><Pin many={6} sent label="Code" onfull={arrival.code} bind:this={pin} />
+        <Swap fit what={arrival.error}>{#snippet children(error)}<Text>{error}</Text>{/snippet}</Swap></Stack>
       {#if step === 'code'}<Button material="none" icon="retry" label="Send it again" pressed={arrival.resent} whenOn={{ icon: 'check', label: 'Sent' }} onclick={() => (arrival.resent = true)} />
       {:else}<Button material="none" icon="more" label="Another way" menu={others} />{/if}
     </Stack>
-  {:else if step === 'who'}
-    <Faces as="fan" whole open people={picking.all} value={hub.me} asks={picking.asks} label="Profiles" bind:front={() => picking.front, picking.look} onopen={() => {}} onpick={picking.pick} bind:this={fan} />
-    <Swap fit="high" id={picking.asking ? picking.front : undefined} what={picking.asking ? picking.person : undefined}>{#snippet children(person)}<Stack center>
-      <Pin label={`PIN for ${person.name}`} onfull={picking.check} bind:this={own} />
-      <Text quiet>{picking.wrong ? 'Wrong PIN, try again' : 'Enter PIN'}</Text>
-    </Stack>{/snippet}</Swap>
   {:else if step === 'invite'}
-    <Heads faces={(arrival.way === 'claim' ? [people[2]!, people[0]!] : [people[3]!]).map(({ name, face }) => ({ name, art: face }))} />
-    <Text quiet>{line}</Text>
+    {@const { name, face } = people[arrival.way === 'claim' ? 2 : 3]!}
+    <Stack center gap="nest"><Card shape="circle" {name} art={face} /><Text>{line}</Text></Stack>
     <Button wide tinted icon="arrow" label={arrival.way === 'claim' ? 'Make it yours' : 'Join'} onclick={() => arrival.go('you')} />
-  {:else if step === 'old'}<Button wide icon="user" label="Sign in instead" onclick={() => arrival.start('fresh')} />
   {:else if step === 'safe'}<Cells label="Ways to sign in" disabled={arrival.busy} state={arrival.error ? 'wrong' : undefined} message={arrival.error ?? 'You can add the others later, in Security.'}>{@render passkey()}{@render mail()}<Cell icon="key" label="Password" opens onclick={() => arrival.go('choose')} /></Cells>
   {:else if step === 'ready'}
     <Cells label="More to set up">

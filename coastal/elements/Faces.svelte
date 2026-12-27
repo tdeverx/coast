@@ -1,6 +1,7 @@
 <!--
   Everyone as a small stack of faces, the one in use on top. Opened, the same faces go to a dial you can turn:
   drag it, flick it, use the arrow keys or press a face. Closed again, they land back in the stack.
+  Each is a circle, and answers like a `Card`. A press only looks at someone: what goes in as them, like a button or a PIN, stands under it.
   Or they go somewhere else: `fan` puts everyone next to each other, `wheel` below each other with their names, and on `drift` they gather like a `Crowd` and make room for each other.
   It fills what it is in, and leaves room for nothing else: the stack stands in the top left corner, what it opens to one control lower.
 -->
@@ -29,6 +30,7 @@
   import { moves } from '../tokens/hands';
   import { Gathering, nearer, sizeOf } from './crowd';
   import Icon, { type IconName } from './Icon.svelte';
+  import Look from './Look.svelte';
   import Media from './Media.svelte';
   import Text from './Text.svelte';
   let { people, value, as = 'dial', open = false, near = false, whole = false, front = $bindable(value), asks, label, away: gone = false, top = $bindable(), high = $bindable(0), onopen, onpick }: {
@@ -42,7 +44,7 @@
     near?: boolean;
     /** For a screen of its own: larger, and no stack to go back to. A dial has two on either side then. Keep it `open`. */
     whole?: boolean;
-    /** The id of the one in the middle of the dial or the wheel. On `drift` of the one who is largest. */
+    /** The id of the one who is looked at: in the middle of the dial or the wheel, picked on a `fan`, the largest on `drift`. */
     front?: string;
     /** The id of the one who has to say something first, like a PIN. On a `fan` that one goes to the middle and the others leave. */
     asks?: string;
@@ -56,8 +58,8 @@
     high?: number;
     /** The stack was pressed. */
     onopen: () => void;
-    /** A face on the dial was pressed. */
-    onpick: (id: string) => void;
+    /** A face was pressed, and is looked at now. Leave it out where a button under it does the rest. */
+    onpick?: (id: string) => void;
   } = $props();
 
   // Who is in use changes, and the face with it.
@@ -73,6 +75,10 @@
 
   // On the dial each face is a button of its own. In the stack they are part of the one they stand on, which answers for them.
   const answers = $derived(new Map(people.map((person) => [person.id, useAnswer(() => open, () => false)])));
+
+  /** Who is pointed at, or has the keyboard. */
+  let over = $state<string>(), at = $state<string>();
+  const used = $derived(open ? over ?? at : undefined);
 
   let dial = $state<HTMLDivElement>();
   const link = useLink(), turns = $derived(as === 'dial' || as === 'wheel');
@@ -92,9 +98,9 @@
   const row = $derived(control + 2 * nest);
   // by hand: as many as a side is wide enough for. More go on in a second row
   const FAN = 5;
-  const across = $derived(Math.min(count, FAN)), rows = $derived(Math.ceil(count / FAN));
+  const between = $derived(whole ? gap : nest), across = $derived(Math.min(count, FAN)), rows = $derived(Math.ceil(count / FAN));
   /** The largest there is. On a wheel that is also how far it is to the next. */
-  const large = $derived(as === 'fan' ? Math.min(row, wide / across - nest) : whole ? 2 * row : row);
+  const large = $derived(as === 'fan' ? Math.min(whole ? 2 * row : row, (wide - (across - 1) * between) / across) : whole ? 2 * row : row);
   // by hand: a wheel is four places high and the ends of it are smaller. What gathers has a little less room than a `Crowd`, so what is under it still fits a low window, and more of it on a screen of its own
   const field = $derived(as === 'dial' ? dialed : as === 'fan' ? rows * (large + name) + (rows - 1) * gap : as === 'wheel' ? 4 * large : whole ? 1.25 * panel : panel - 2 * control);
   $effect(() => { high = field; if (as === 'dial') dial?.style.removeProperty('--field'); else dial?.style.setProperty('--field', `${field.toFixed(1)}px`); });
@@ -102,7 +108,7 @@
     const style = getComputedStyle(node), size = (name: string) => parseFloat(style.getPropertyValue(name)) || 0;
     wide = node.clientWidth; control = size('--size-control'); nest = size('--space-nest'); gap = size('--space-gap'); panel = size('--size-panel');
     dialed = node.clientHeight - (whole ? 0 : control + gap);
-    name = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('.name')].map((one) => one.offsetHeight)) + size('--space-tight');
+    name = Math.max(0, ...[...node.querySelectorAll<HTMLElement>('.name')].map((one) => one.offsetHeight));
   }, node);
 
   type Pose = { x: number; y: number; size: number; seen: number };
@@ -116,7 +122,7 @@
     }
     if (as === 'fan') {
       const line = Math.floor(i / FAN), inRow = Math.min(FAN, count - line * FAN), mine = asks === id || (!asks && last === id), share = Math.min(1, Math.max(0, calls.value));
-      const x = (i - line * FAN - (inRow - 1) / 2) * (wide / across), y = line * (large + name + gap) + large / 2 - field / 2;
+      const x = (i - line * FAN - (inRow - 1) / 2) * Math.min((wide - large) / Math.max(1, across - 1), large + gap), y = line * (large + name + gap) + large / 2 - field / 2;
       return mine ? { x: x * (1 - share), y: y * (1 - share) + ((large - field) / 2) * share, size: large, seen: 1 } : { x, y, size: large, seen: 1 - share };
     }
     const one = all.balls.find((ball) => ball.id === id);
@@ -143,6 +149,8 @@
         // Names come out with the faces, and are gone before those are a stack again.
         (node.lastElementChild as HTMLElement).style.opacity = Math.max(0, 2 * out - 1).toFixed(3);
       }
+      // On a whole screen the name of the one in the middle stands by itself, so only the others have theirs under them.
+      else if (whole) (node.lastElementChild as HTMLElement).style.opacity = Math.min(1, Math.abs(at)).toFixed(3);
       // by hand: three in the stack
       const inStack = Number(depth < 3), seen = gone && id === value ? 0 : inStack + (inDial - inStack) * out;
       node.style.setProperty('--at', at.toFixed(4));
@@ -223,7 +231,7 @@
     if (turning.dragged || taken) return void (taken = false);
     if (!open) return onopen();
     turnTo(id);
-    onpick(id);
+    onpick?.(id);
   }
   function key(event: KeyboardEvent) {
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[event.key];
@@ -239,14 +247,17 @@
   const face = (id: string) => dial?.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
   /** Puts the keyboard on the face in the middle, which may be on its way back in. */
   export function focus() { paint(); face(front)?.focus({ preventScroll: true }); }
-  // On a screen of its own whoever is pointed at has the largest face.
-  const looks = (id: string) => (node: HTMLElement) => (as === 'drift' && whole ? pointed(node, (is) => { if (is && !asks && !start) front = id; }) : undefined);
+  const looks = (id: string) => (node: HTMLElement) => pointed(node, (is) => {
+    if (is) over = id; else if (over === id) over = undefined;
+    // On a screen of its own whoever is pointed at has the largest face.
+    if (is && as === 'drift' && whole && !asks && !start) front = id;
+  });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (the faces in it are the controls, this only listens for a drag and the arrows) -->
 <div class="faces" class:open class:whole data-as={as} role="group" aria-label={label} bind:this={dial} {@attach measure} onwheel={as === 'wheel' ? turning.wheel : undefined} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}>
   {#each drawn as person (person.id)}
-    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} {@attach looks(person.id)} tabindex={open && (!turns || person.id === front) ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onclick={() => press(person.id)}><Media art={person.face} name={person.icon && !person.face ? '' : person.name} icon={person.icon} shape="circle" size="fill" large={whole && as === 'dial' && person.id === front} /><i data-tint></i>{#if as !== 'dial'}<span class="name"><Text role={as === 'wheel' ? (whole ? 'hero' : 'title') : as === 'fan' && !whole ? 'small' : 'body'} quiet={as === 'fan' && person.id !== value}>{person.name}</Text>{#if person.lock}<Icon name="key" size={as === 'wheel' ? undefined : 'small'} />{/if}</span>{/if}</button>
+    <button type="button" data-id={person.id} data-answer={answers.get(person.id)!.steps || undefined} {@attach answers.get(person.id)!.watch} {@attach looks(person.id)} tabindex={open && (!turns || person.id === front) ? 0 : -1} aria-hidden={!open} aria-label={person.name} aria-pressed={person.id === value} onfocus={(event) => { if (event.currentTarget.matches(':focus-visible')) at = person.id; }} onblur={() => { if (at === person.id) at = undefined; }} onclick={() => press(person.id)}><Look shape="circle" near={used === person.id} held={answers.get(person.id)!.steps > 2} aside={!!used && used !== person.id && !(turns && person.id === front)} picked={(open && as === 'fan' && person.id === front && !asks) || undefined}><Media art={person.face} name={person.icon && !person.face ? '' : person.name} icon={person.icon} shape="circle" large={whole && as === 'dial' && person.id === front} /></Look>{#if as !== 'dial' || whole}<span class="name"><Text role={as === 'wheel' ? (whole ? 'hero' : 'title') : as === 'fan' && !whole ? 'small' : 'body'}>{person.name}</Text>{#if person.lock}<Icon name="key" size={as === 'wheel' ? undefined : 'small'} />{/if}</span>{/if}</button>
   {/each}
 </div>
 
@@ -266,7 +277,8 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  .whole { --big: var(--size-card); width: 100%; height: var(--field); }
+  /* As large as a card, or as wide as leaves one on either side whole. */
+  .whole { --big: min(var(--size-card), calc((100vw - 2 * var(--space-edge) - 2 * var(--space-gap)) / 2)); width: 100%; height: var(--field); }
   .whole button { --dial-y: calc(var(--field) / 2 + var(--off)); background: none; }
   /* Every way there and back is up to the hand that holds it. */
   [data-as='wheel'], .whole[data-as='drift'] { touch-action: none; }
@@ -300,16 +312,16 @@
     height: var(--size);
     margin: 0;
     padding: var(--size-line);
+    --outer-card: calc(var(--size) - 2 * var(--size-line));
     border: 0;
     border-radius: var(--radius-round);
     background: var(--canvas);
     color: inherit;
     cursor: pointer;
   }
-  i { position: absolute; inset: var(--size-line); border-radius: inherit; pointer-events: none; }
-  .name { position: absolute; top: 100%; left: calc(100% / 2); translate: calc(-100% / 2); display: flex; align-items: center; gap: var(--space-tight); white-space: nowrap; pointer-events: none; }
+  .name { position: absolute; top: 100%; padding-top: var(--space-nest); left: calc(100% / 2); translate: calc(-100% / 2); display: flex; align-items: center; gap: var(--space-tight); white-space: nowrap; pointer-events: none; }
   /* On a wheel it stands beside the face, and is part of what is pressed. */
-  [data-as='wheel'] .name { top: calc(100% / 2); left: calc(100% + var(--space-gap)); translate: 0 calc(-100% / 2); scale: var(--grown); transform-origin: 0 calc(100% / 2); pointer-events: inherit; }
+  [data-as='wheel'] .name { top: calc(100% / 2); left: calc(100% + var(--space-gap)); translate: 0 calc(-100% / 2); padding-top: 0; scale: var(--grown); transform-origin: 0 calc(100% / 2); pointer-events: inherit; }
   .whole[data-as='wheel'] .name { gap: var(--space-gap); }
   /* As a stack they belong to the button they stand on. It spreads under a pointer, so a press could begin on one and end on the other. */
   .open button { pointer-events: auto; }

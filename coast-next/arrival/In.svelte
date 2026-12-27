@@ -10,7 +10,7 @@
 
 {#snippet drawn(_: boolean, page: SidePage)}<Step {arrival} step={page.id as StepId} />{/snippet}
 
-<Side label="Sign in" open={arrival.picking.open} {deeper} back={arrival.backs && arrival.picking.open ? arrival.back : undefined} footed={picks}>
+<Side label="Sign in" open={arrival.picking.open && !arrival.whole} {deeper} back={arrival.backs && arrival.picking.open && !arrival.whole ? arrival.back : undefined} footed={picks}>
   {#snippet foot()}<Button tinted icon="arrow" label={arrival.step === 'pack' ? 'Done' : 'Continue'} onclick={arrival.pictured} />{/snippet}
   <Stack><Text as="h1" role="title">{arrival.titleOf(first)}</Text><Step {arrival} step={first} /></Stack>
 </Side>
