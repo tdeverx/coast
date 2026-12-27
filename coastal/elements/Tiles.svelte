@@ -6,9 +6,7 @@
   import Tile from './Tile.svelte';
   import Waiting from './Waiting.svelte';
   import type { TileContent } from './tile';
-  let { label, tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower, card, carded }: {
-    /** For a screen reader, where they do not stand in a `Search`, which is their list. */
-    label?: string;
+  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower, card, carded }: {
     tiles: T[];
     /** Which one the keys are on. */
     lit?: number;
@@ -40,7 +38,7 @@
 <!-- A name over some of them looks like the title of `Cells`, wherever the two stand. -->
 {#snippet above(text: string, names: boolean)}<div class="above" class:names data-ends {@attach arrive(() => there)}><Text quiet={!names}>{text}</Text></div>{/snippet}
 
-<div class="tiles" role={label ? 'listbox' : undefined} aria-label={label}>
+<div class="tiles">
   {#each tiles as tile, i (tile.id)}
     {#if tile.above}{@render above(tile.above, true)}{/if}
     <div class="slot" data-fit={tile.fit ?? 'line'} {@attach arrive(() => there)}>
