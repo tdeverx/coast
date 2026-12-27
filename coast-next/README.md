@@ -15,7 +15,7 @@ Built on [Coastal](../coastal/README.md) and nothing else. Not connected to the 
 - `hub/`: the top of the hub, with who you are, switching, the bell that breaks off from the pill, and settings in the corner of the foot. Its `vite.config.mjs` says how to run it.
 - `friends/`: your friends in the hub, under those first rows. `who.ts` is who they are and what each is on, `friends.svelte.ts` puts them in order and says what can be done, `One.svelte` is the page of one and `Everyone.svelte` the page of all. The search reads the same list.
 - `hub-rows/`: the first rows under the hub's header: party, requests, and the way Backstage. Its `vite.config.mjs` says how to run it.
-- `asking/`: sixteen numbered ideas for requests, in the sidebar: asking, following, your own list, and answering as an admin. Concepts only, nothing in the app uses them. `ideas.ts` is the list, and the pieces that are not in the kit are in `new/`. Its `vite.config.mjs` says how to run it.
+- `asking/`: sixteen numbered ideas for requests, in the sidebar, and the picked ones as one flow (`Together.svelte`, number 17): asking, following, your own list, and answering as an admin. Concepts only, nothing in the app uses them. `ideas.ts` is the list, and the pieces that are not in the kit are in `new/`. Its `vite.config.mjs` says how to run it.
 - `dialog/`: the dialog in every case Coast has for it, each behind its own button. Its `vite.config.mjs` says how to run it.
 - `pieces/`: the button, the segments and the cells in every state, beside the hub that uses them. Its `vite.config.mjs` says how to run it.
 - `player/`: the small player, which opens out from behind the pill and keeps it in its corner. Its `vite.config.mjs` says how to run it.

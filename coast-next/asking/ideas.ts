@@ -1,5 +1,5 @@
 // Every idea by its number, so one can be named. A number never goes to another idea.
-export type Part = 'Asking' | 'Following' | 'Your list' | 'Answering, for admins';
+export type Part = 'Asking' | 'Following' | 'Your list' | 'Answering, for admins' | 'Your picks';
 export type Idea = { n: number; name: string; part: Part; /** What the page of it is called in the sidebar. */ title: string; says: string; /** Works for a movie too, not only a show. */ both?: boolean; /** Has steps to go through. */ steps?: boolean };
 export const ideas: Idea[] = [
   { n: 1, part: 'Asking', name: 'Seasons as posters', title: 'Winterkeep', both: true, says: 'Tap the seasons you want. What is there already, or on its way, says so on its poster.' },
@@ -18,5 +18,6 @@ export const ideas: Idea[] = [
   { n: 14, part: 'Answering, for admins', name: 'One at a time', title: 'Requests', says: 'One large card with all you need to decide. Swipe right for yes, left for no.' },
   { n: 15, part: 'Answering, for admins', name: 'By person', title: 'Requests', says: 'Everything one person asked for, answered in one go. Tap a poster to leave it out.' },
   { n: 16, part: 'Answering, for admins', name: 'No, because', title: 'Say why', says: 'A no comes with a reason, and you see what they will get to read.' },
+  { n: 17, part: 'Your picks', name: 'All of it together', title: 'How much?', says: 'Your ten picks as one flow, from asking to watching. The button below shows it as an admin.' },
 ];
 export const parts = [...new Set(ideas.map(({ part }) => part))];

@@ -67,11 +67,31 @@ export class Asks {
   drop = (id: string) => { this.mine = this.mine.filter((one) => one.id !== id); };
   again = (id: string) => { this.mine = this.mine.map((one) => (one.id === id ? { ...one, no: undefined, step: 0 } : one)); };
   answer = (ids: string[]) => { this.waits = this.waits.filter(({ id }) => !ids.includes(id)); };
+  /** What was just answered, and for a few seconds it can be taken back. */
+  last = $state.raw<{ says: string; who: string; no?: boolean; ends: NoteContent['ends']; before: Wanting[] }>();
+  #late?: ReturnType<typeof setTimeout>;
+  settle = (ids: string[], says: string, no?: boolean) => {
+    clearTimeout(this.#late);
+    const over = lasts.undo * 1000 * 2, before = this.waits, who = `${before.find(({ id }) => ids.includes(id))!.who} knows`;
+    this.answer(ids);
+    this.last = { says, who, no, before, ends: { at: performance.now() + over, over } };
+    this.#late = setTimeout(() => { this.last = undefined; }, over);
+  };
+  takeBack = () => { clearTimeout(this.#late); if (this.last) this.waits = this.last.before; this.last = undefined; };
+  /** One request a step further. */
+  advance = (id: string) => {
+    this.mine = this.mine.map((one) => {
+      if (one.id !== id) return one;
+      if (one.step === 2 && (one.done ?? 0) < 0.9) return { ...one, done: Math.min(1, (one.done ?? 0) + 0.32) };
+      const step = (one.step + 1) % steps.length;
+      return { ...one, step, done: step === 2 ? 0.28 : undefined, fresh: undefined, ends: undefined };
+    });
+  };
   /** One step further, and from the last back to the first. The download takes a few of them. */
   next = () => {
     if (this.step === 2 && this.done < 0.9) this.done = Math.min(1, this.done + 0.32);
     else { this.step = (this.step + 1) % steps.length; this.done = this.step === 2 ? 0.28 : 0; }
   };
   /** As it was at first, for another idea. */
-  reset = () => { this.picks = [4, 5]; this.sharp = false; this.step = 1; this.done = 0; this.left = 3; clearTimeout(this.#timer); this.mine = mine(); this.waits = waits(); };
+  reset = () => { this.picks = [4, 5]; this.sharp = false; this.step = 1; this.done = 0; this.left = 3; clearTimeout(this.#timer); this.mine = mine(); this.waits = waits(); clearTimeout(this.#late); this.last = undefined; };
 }

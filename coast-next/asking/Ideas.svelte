@@ -6,10 +6,14 @@
   import Ticket from './new/Ticket.svelte';
   import Toss from './new/Toss.svelte';
   import Way from './new/Way.svelte';
-  let { n, asks, onsent, onchange, onback }: {
+  let { n, asks, onsent, onchange, onback, onpick, onopen, wanted }: {
     n: number | 'sent' | 'change'; asks: Asks;
     /** It was sent, so your list comes, with it on top. */
     onsent: () => void; onchange: () => void; onback: () => void;
+    /** Only in 17, where one idea leads to the next: to the seasons, and to one request. */
+    onpick?: () => void; onopen?: (id: string) => void;
+    /** The one an admin answers, in 17. */
+    wanted?: Wanting;
   } = $props();
   const send = (what?: string) => { asks.send(what); onsent(); };
   const badge = (one: Season) => (one.why === 'here' ? [{ id: 'why', label: 'In your library', icon: 'check' as const, bare: true }] : one.who ? [{ id: 'why', label: 'June asked for it', faces: [one.who] }] : []);
@@ -18,7 +22,7 @@
   // Your list.
   const row = (one: Asked, big = false): NoteContent => ({
     id: one.id, title: one.name, line: one.fresh ? `${one.what}. Asked just now` : one.no ? one.no : big ? one.what : one.step === 2 && one.done ? `${one.what}, ${Math.round(one.done * 100)}%` : one.what, art: one.wide, big, done: one.step === 2 ? one.done : undefined,
-    open: one.fresh ? onchange : undefined, ends: one.ends,
+    open: onopen && !one.no ? () => onopen(one.id) : one.fresh ? onchange : undefined, ends: one.ends,
     actions: one.fresh ? [{ text: 'Change', run: onchange }, one.ends ? { text: 'Undo', icon: 'undo', runs: true, run: () => asks.drop(one.id) } : { text: 'Cancel', icon: 'close', tone: 'danger', run: () => asks.drop(one.id) }]
       : one.no ? [{ text: 'Ask again', run: () => asks.again(one.id) }] : one.step === 3 ? [{ text: 'Play', tone: 'success', run: () => {} }]
       : one.step === 0 ? [{ text: `Cancel ${one.name}`, icon: 'close', tone: 'danger', run: () => asks.drop(one.id) }] : undefined,
@@ -31,7 +35,7 @@
   // How much of it.
   const answers = $derived<NoteContent[]>(asks.movie
     ? [{ id: 'one', title: 'Just this one', line: 'Movie, 9 GB', art: asks.title.wide, big: true, open: () => send('Movie') }, { id: 'all', title: 'All three', line: 'The whole collection, 3 requests', art: film('amber-route').wide, big: true, open: () => send('All 3 movies') }]
-    : [{ id: 'next', title: 'Just the next one', line: 'Season 4, 8 episodes', art: film('hollow-tide').wide, big: true, open: () => send('Season 4') }, { id: 'all', title: 'All I don’t have', line: 'Seasons 4 and 5, 16 episodes', art: film('saltglass').wide, big: true, open: () => send('Seasons 4 and 5') }, { id: 'on', title: 'All of it, from now on', line: 'New seasons ask for themselves', art: film('paper-astronomers').wide, big: true, open: () => send('Every season') }]);
+    : [{ id: 'next', title: 'Just the next one', line: 'Season 4, 8 episodes', art: film('hollow-tide').wide, big: true, open: () => { asks.picks = [4]; send('Season 4'); } }, { id: 'all', title: 'All I don’t have', line: 'Seasons 4 and 5, 16 episodes', art: film('saltglass').wide, big: true, open: () => send('Seasons 4 and 5') }, { id: 'on', title: 'All of it, from now on', line: 'New seasons ask for themselves', art: film('paper-astronomers').wide, big: true, open: () => send('Every season') }]);
 
   // One sentence.
   let tell = $state('June');
@@ -50,8 +54,13 @@
   const crowd = $derived([{ ...face('June'), line: 'Asked first' }, face('Rowan'), face('Wren'), ...(joined ? [{ ...face('Morgan'), line: 'You' }] : [])]);
 
   // For admins.
+  // svelte-ignore state_referenced_locally
+  const asker = wanted ?? { id: 'winterkeep', who: 'June', name: 'Winterkeep', watched: 'Watched 12 of the last 14', what: '', room: '', tall: show.tall!, wide: show.wide! };
+  /** Not a show with seasons to choose from. */
+  const whole = asker.id !== 'winterkeep';
+  const approve = () => { const says = whole ? `${asker.name} approved` : `${many(asks.picks.length, 'season')} approved`; if (wanted) { asks.settle([wanted.id], says); onsent(); } else answered = says; };
   let answered = $state<string>(), size = $derived(asks.picks.length * 19);
-  const people = $derived([...new Set(asks.waits.map(({ who }) => who))].map((who) => ({ who, all: asks.waits.filter((one) => one.who === who) })));
+  const people = $derived(['June', 'Rowan', 'Pip'].filter((who) => asks.waits.some((one) => one.who === who)).map((who) => ({ who, all: asks.waits.filter((one) => one.who === who) })));
   let out = $state<string[]>([]);
   let toss = $state<{ toss: (way: 1 | -1) => boolean }>();
   const reasons = ['No room right now', 'You can watch it elsewhere', 'Ask again when it’s out', 'Not for this server'];
@@ -85,7 +94,7 @@
       {@render quality()}
     </Cells>
   </Stack>
-{:else if n === 4}<Rows label="How much of it" notes={answers} />
+{:else if n === 4}<Rows label="How much of it" notes={onpick && !asks.movie ? [...answers, { id: 'pick', title: 'Pick seasons', icon: 'layers', open: onpick }] : answers} />
 {:else if n === 5}
   <Stack gap="section">
     <Stack across="wrap" gap="nest">
@@ -122,11 +131,11 @@
     <Button tinted={!joined} wide size="large" icon={joined ? 'check' : 'plus'} label={joined ? 'You’ll hear when it’s here' : 'I want it too'} onclick={() => (joined = !joined)} />
   </Stack>
 {:else if n === 13}
-  <Stack><Rows label="Who asked" notes={[{ id: 'june', title: 'June', line: 'Watched 12 of the last 14', faces: [face('June')], open: () => {} }]} /></Stack>
-  {@render posters()}
+  <Stack><Rows label="Who asked" notes={[{ id: 'who', title: asker.who, line: asker.watched, faces: [face(asker.who)] }]} /></Stack>
+  {#if whole}<Section title={asker.name} list="cards"><Card art={asker.tall} name={asker.name} caption line={asker.what} /></Section>{:else}{@render posters()}{/if}
   <Stack>
-    <Cells>{@render quality()}<Cell icon="server" label="Room it takes" value={`${size} GB of 1.2 TB`} /></Cells>
-    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide size="large" tone="success" label={asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!asks.picks.length} onclick={() => (answered = `${many(asks.picks.length, 'season')} approved`)} /><Button tinted wide size="large" tone="danger" label="Not this time" onclick={() => (answered = 'Declined')} /></Stack>{/if}{/snippet}</Swap>
+    <Cells>{@render quality()}<Cell icon="server" label="Room it takes" value={`${whole ? asker.room : `${size} GB`} of 1.2 TB`} /></Cells>
+    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide size="large" tone="success" label={whole ? 'Approve' : asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!whole && !asks.picks.length} onclick={approve} /><Button tinted wide size="large" tone="danger" label="Not this time" onclick={() => { if (wanted) onchange(); else answered = 'Declined'; }} /></Stack>{/if}{/snippet}</Swap>
   </Stack>
 {:else if n === 14}
   {#if asks.waits.length}
@@ -138,12 +147,12 @@
   {:else}<Empty icon="check" title="All answered" line="Everyone knows." />{/if}
 {:else if n === 15}
   {#each people as { who, all } (who)}{@const yes = all.filter(({ id }) => !out.includes(id))}
-    <Section title={who} list="cards">{#snippet says()}<Stack across gap="nest"><Heads faces={[face(who)]} /><Stack gap="tight"><Text role="title">{who}</Text><Text quiet>{all[0]!.watched}</Text></Stack></Stack>{/snippet}{#snippet end()}<Button tinted tone="success" disabled={!yes.length} label={yes.length === all.length ? (all.length > 1 ? `Approve all ${all.length}` : 'Approve') : `Approve ${yes.length}`} onclick={() => { asks.answer(yes.map(({ id }) => id)); out = []; }} />{/snippet}{#each all as one (one.id)}<Card name={one.name} art={one.tall} caption line={one.room} picked={!out.includes(one.id)} onclick={() => (out = out.includes(one.id) ? out.filter((id) => id !== one.id) : [...out, one.id])} />{/each}</Section>
+    <Section title={who} list="cards">{#snippet says()}<Stack across gap="nest"><Heads faces={[face(who)]} /><Stack gap="tight"><Text role="title">{who}</Text><Text quiet>{all[0]!.watched}</Text></Stack></Stack>{/snippet}{#snippet end()}<Button tinted tone="success" disabled={!yes.length} label={yes.length === all.length ? (all.length > 1 ? `Approve all ${all.length}` : 'Approve') : `Approve ${yes.length}`} onclick={() => { if (onopen) asks.settle(yes.map(({ id }) => id), yes.length > 1 ? `${yes.length} requests approved` : `${yes[0]!.name} approved`); else asks.answer(yes.map(({ id }) => id)); out = []; }} />{/snippet}{#each all as one (one.id)}<Card name={one.name} art={one.tall} caption line={one.room} picked={onopen ? undefined : !out.includes(one.id)} onclick={() => onopen ? onopen(one.id) : (out = out.includes(one.id) ? out.filter((id) => id !== one.id) : [...out, one.id])} />{/each}</Section>
   {:else}<Empty icon="check" title="All answered" line="Everyone knows." />{/each}
 {:else if n === 16}
   <Stack>
     <Cells label="Why">{#each reasons as one (one)}<Cell label={one} pressed={!own && reason === one} onclick={() => { reason = one; own = ''; }} />{/each}<Cell icon="chat" label="Own words"><Field bind:value={own} placeholder="Optional" /></Cell></Cells>
-    <Rows named label="What June gets" notes={[{ id: 'told', title: 'Winterkeep, not this time', line: own || reason, art: show.wide, actions: [{ text: 'Ask again', run: () => {} }] }]} />
-    <Button tinted wide size="large" tone="danger" label="Decline" onclick={onback} />
+    <Rows named label={`What ${asker.who} gets`} notes={[{ id: 'told', title: `${asker.name}, not this time`, line: own || reason, art: asker.wide, actions: [{ text: 'Ask again', run: () => {} }] }]} />
+    <Button tinted wide size="large" tone="danger" label="Decline" onclick={() => { if (wanted) { asks.settle([wanted.id], `${wanted.name} declined`, true); onsent(); } else onback(); }} />
   </Stack>
 {/if}
