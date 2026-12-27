@@ -54,7 +54,6 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     { row: 'across' },
     ...when(plan.popular, { row: 'top' as const, kind: 'movie' as const }),
     ...when(liked.length > 1, { row: 'because' as const, seeds: from(liked, start(liked.length), 3) }),
-    { row: 'week' },
     { row: 'friends' },
     ...when(plan.nights, { row: 'nights' as const }),
     { row: 'worth' },

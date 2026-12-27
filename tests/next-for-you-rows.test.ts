@@ -14,7 +14,7 @@ test('without a plan the page has the rows it always had', () => expect(names(un
 test('no row comes twice, on any day', () => { for (let day = 0; day < 40; day++) { const keys = spread(plan, day, 20).map(keyOf); expect(new Set(keys).size).toBe(keys.length); } });
 test('a row that cannot be filled is not planned', () => {
   const none: RowPlan = { seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false };
-  expect(names(none)).toEqual(['left-off', 'in-time', 'new', 'across', 'week', 'friends', 'worth', 'tonight']);
+  expect(names(none)).toEqual(['left-off', 'in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
 });
 test('the row about the evening is only there in the evening', () => { expect(names(plan, 0, 9)).not.toContain('in-time'); expect(names(plan, 0, 17)).toContain('in-time'); expect(names(plan, 0, 23)).not.toContain('in-time'); });
 test('no row is held back, whatever the day', () => {
