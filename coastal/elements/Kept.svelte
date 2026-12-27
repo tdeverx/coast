@@ -3,7 +3,7 @@
   It says how far they once came, and never less. What is missed takes nothing away.
 -->
 <script lang="ts">
-  import Cutout from '../materials/Cutout.svelte';
+  import Cutout from './Cutout.svelte';
   import Heads from './Heads.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
