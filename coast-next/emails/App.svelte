@@ -1,4 +1,4 @@
-<!-- Ten looks for the emails Coast sends. One email in all looks, or one look with all its emails: `#4` in the address is the second. -->
+<!-- The looks for the emails Coast sends. One look with all its emails (`#4`, the newest when nothing is asked), or one email in all looks (`#all`). -->
 <script lang="ts">
   import { Button, Dock, Frame, Page, Section, Segmented, Stack, Text, screen } from '../../coastal';
   import { ideas, type Asked } from './ideas';
@@ -7,11 +7,11 @@
 
   const files = import.meta.glob('./art/*.jpg', { eager: true, query: '?inline', import: 'default' }) as Record<string, string>;
   const sky = (name: string) => files[`./art/${name.replaceAll(' ', '-')}.jpg`]!;
-  const read = () => ideas.find(({ number }) => String(number) === location.hash.slice(1))?.number ?? 0;
+  const read = () => ideas.find(({ number }) => String(number) === location.hash.slice(1))?.number ?? (location.hash === '#all' ? 0 : ideas[0]!.number);
   const start = new URLSearchParams(location.search);
   let alone = $state(read()), letter = $state(start.get('email') ?? 'invite'), width = $state(start.get('width') ?? 'phone'), app = $state(start.get('app') ?? 'light');
   const asked = $derived<Omit<Asked, 'letter'>>({ sky, day: app === 'light', phone: width === 'phone' || screen.phone });
-  const go = (to: number) => { alone = to; history.replaceState(null, '', to ? `#${to}` : location.pathname + location.search); scrollTo(0, 0); };
+  const go = (to: number) => { alone = to; history.replaceState(null, '', to ? `#${to}` : '#all'); scrollTo(0, 0); };
   const plain = start.has('plain'), only = $derived(ideas.find(({ number }) => number === alone));
 </script>
 

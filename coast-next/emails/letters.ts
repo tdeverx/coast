@@ -12,6 +12,8 @@ export type Letter = {
   ticket?: { code: string; once: string; until: string };
   /** Until when it works, and what to do when it was somebody else. */
   after?: string;
+  /** Shorter ways to say `line` and `after`, for a look that shows the facts under them. */
+  brief?: { line?: string; after?: string };
   who: { name: string; art: string };
   /** The same as facts, for a look that shows them in rows. */
   facts: [string, string][];
@@ -26,9 +28,9 @@ export const letters: Letter[] = [
     facts: [['For', 'Morgan'], ['Works', 'Once, for ten minutes']], sky: 'dusk', tone: 'ink' },
   { id: 'second', label: 'Second step', subject: 'Your code for Coast', title: 'Is this you?', line: 'Someone signed in as Morgan with the right password. If that’s you, type this code.', code: '073 548', after: 'Works for ten minutes. If it wasn’t you, change your password: someone knows it.', who: me,
     facts: [['For', 'Morgan'], ['Works', 'For ten minutes']], sky: 'night', tone: 'warning' },
-  { id: 'new', label: 'New device', subject: 'New sign-in to Coast', title: 'New sign-in', line: 'Morgan was signed in on a device Coast hasn’t seen before: Firefox on Windows.', button: 'Look at your devices', after: 'If that was you, there’s nothing to do.', who: me,
+  { id: 'new', label: 'New device', subject: 'New sign-in to Coast', title: 'New sign-in', line: 'Morgan was signed in on a device Coast hasn’t seen before: Firefox on Windows.', button: 'Look at your devices', after: 'If that was you, there’s nothing to do.', brief: { line: 'On a device Coast hasn’t seen before.' }, who: me,
     facts: [['Who', 'Morgan'], ['Device', 'Firefox on Windows'], ['When', 'Today, 21:40']], sky: 'night', tone: 'warning' },
-  { id: 'address', label: 'Your address', subject: 'Is this your address?', title: 'Is this your address?', line: 'Morgan on Coast wants to use it. If that’s you, type this code there.', code: '615 200', button: 'Confirm this address', after: 'Works for half an hour. If it wasn’t you, leave it: nothing changes.', who: me,
+  { id: 'address', label: 'Your address', subject: 'Is this your address?', title: 'Is this your address?', line: 'Morgan on Coast wants to use it. If that’s you, type this code there.', code: '615 200', button: 'Confirm this address', after: 'Works for half an hour. If it wasn’t you, leave it: nothing changes.', brief: { after: 'If it wasn’t you, leave it: nothing changes.' }, who: me,
     facts: [['Who', 'Morgan'], ['Works', 'For half an hour']], sky: 'clear', tone: 'info' },
   { id: 'changed', label: 'Changed', subject: 'Your password on Coast changed', title: 'Your password changed', line: 'Every other device has to sign in again.', button: 'Look at your devices', after: 'If that was you, there’s nothing to do.', who: me,
     facts: [['Who', 'Morgan'], ['Changed', 'Password'], ['When', 'Today, 21:40']], sky: 'overcast', tone: 'danger' },

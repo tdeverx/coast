@@ -32,9 +32,9 @@ async function draw() {
     made[`${name} tall`] = ended(sea(name, 1000, 1500), 1000, 1500, 0.42, 0.72);
     made[`${name} day`] = ended(sea(name, 1200, 720), 1200, 720, 0.55, 1, WHITE);
     made[`${name} tall day`] = ended(sea(name, 1000, 1500), 1000, 1500, 0.36, 0.6, WHITE);
+    made[`${name} ticket`] = paper(sea(name, 1200, 600), PAPER); made[`${name} ticket day`] = paper(sea(name, 1200, 600), DAY);
     made[`${name} card`] = sea(name, 1200, 600).toDataURL('image/png');
   }
-  made.ticket = paper(sea('dawn', 1200, 600), PAPER); made['ticket day'] = paper(sea('dawn', 1200, 600), DAY);
   const wall = Object.assign(canvas(), { width: 1200, height: 760 }), pen = wall.getContext('2d')!;
   const arts = await Promise.all(from(0).map(async ({ tall }) => { const image = new Image(); image.src = tall!; await image.decode(); return image; }));
   pen.fillRect(0, 0, 1200, 760); pen.translate(600, 380); pen.rotate(LEAN * 2 * Math.PI);
