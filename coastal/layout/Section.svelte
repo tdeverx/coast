@@ -15,7 +15,10 @@
   import Stack from './Stack.svelte';
   import { useAside } from './aside.svelte';
   import { provideRow } from './row.svelte';
+  import { useSided } from './sided';
+  import Fade from '../materials/Fade.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { runsOutBlurred } from '../materials/materials';
   import Swap from '../materials/Swap.svelte';
   import { pointed } from '../materials/pointed';
   import { nearScreen } from '../materials/near';
@@ -23,6 +26,7 @@
   import { onward, restsOf } from '../materials/rests';
   import { together } from '../materials/together';
   const side = useAside(), { share, scroll } = useMotion();
+  const sided = useSided();
   provideRow();
   let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, instead, onnear, onend, children: content }: {
     title: string;
@@ -60,6 +64,9 @@
     onend?: () => void;
     children: Snippet<[shown: string]>;
   } = $props();
+  /** In a `Side`: how far a row goes on past it, in px, and whether something is there. Until then nothing has to run out. */
+  let lead = $state(0), gone = $state(false);
+  const reach: Attachment<HTMLElement> = (node) => resized(() => { lead = node.offsetWidth; }, node);
   /** Only a row that is new goes to where it starts. Where someone scrolled to stays. */
   const start: Attachment<HTMLElement> = (node) => {
     const first = untrack(() => at);
@@ -132,14 +139,17 @@
 </script>
 
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
+{#snippet across(shown: string)}
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
+  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}</div>
+{/snippet}
 
 <section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" {@attach start} {@attach ends}>{@render content(now.shown)}</div>
+  {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render across(now.shown)}</Fade></div>{:else}{@render across(now.shown)}{/if}
   {/if}{/snippet}</Swap>
 </section>
 
@@ -166,8 +176,8 @@
     /* What scrolls cuts off what stands out of it, so there is room for glass that lifts or is pulled at. It takes no space. */
     margin-block: calc(-1 * var(--space-gap));
     padding-block: var(--space-gap);
-    padding-inline: var(--space-edge) var(--end);
-    scroll-padding-inline: var(--space-edge) var(--end);
+    padding-inline: calc(var(--space-edge) + var(--lead, 0px)) var(--end);
+    scroll-padding-inline: calc(var(--space-edge) + var(--lead, 0px)) var(--end);
     /* It comes to rest with a card at its start, never halfway through one, or at its end. */
     scroll-snap-type: x mandatory;
     overflow-x: auto;
@@ -187,4 +197,8 @@
   [data-high='4'] { grid-template-rows: repeat(4, auto); row-gap: var(--space-tight); }
   /* The one that opens lies over its neighbours on both sides, until it has closed again. by hand: only that a little open counts as open */
   .row > :global(*) { flex: none; scroll-snap-align: start; z-index: calc(var(--near, 0) * 100); }
+  /* In a side it goes on past that, and what runs out takes the room for the glass along. */
+  .leads { position: relative; min-width: 0; margin-block: calc(-1 * var(--space-gap)); margin-inline-start: calc(-1 * var(--lead, 0px)); }
+  .leads .row { margin-block: 0; }
+  .lead { position: absolute; width: var(--lead, 0px); height: 0; }
 </style>
