@@ -6,7 +6,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import { makes, type Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
@@ -85,10 +85,10 @@ export class Asks {
         return all.length < ENOUGH ? undefined : { channels, start: Math.floor(Math.min(...all.map((one) => one.at)) / 30) * 30, cards: all.map((one) => ({ title: shownOf(items.get(one.id)!, true) })) };
       }
       case 'networks': case 'studios': {
-        const studios = own.row === 'studios';
-        if (choice) return { cards: (await this.#get<ItemsAnswer>(studios ? 'for-you/studio' : 'for-you/network', { name: String(choice) })).items.map((item) => card(item, made(item))) };
+        const studios = own.row === 'studios', of = (name: string) => this.#get<ItemsAnswer>(studios ? 'for-you/studio' : 'for-you/network', { name }).then(({ items }) => items);
+        if (choice) return { cards: (await of(String(choice))).map((item) => card(item, made(item))) };
         const { makers } = await this.#get<MakersAnswer>(`for-you/${own.row}`);
-        return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: '' })).filter(({ arts }) => arts.length > 1) };
+        return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: '', more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
       }
       case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {
         const date = new Date(at);
