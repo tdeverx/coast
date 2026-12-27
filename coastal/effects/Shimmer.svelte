@@ -1,9 +1,9 @@
 <!--
   A soft light that passes through text and icons. Inside a control it follows that control by itself: under a pointer, while it is on, while it is busy.
-  Round a whole block it is one light for the block. It moves without repainting the page, and the glass never sees it.
+  Round a whole block it is one light for the block. Only the light moves, never the words, and the glass never sees it.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { band, follow, onScreen, sweep, type Held } from './shimmer';
 
@@ -38,7 +38,8 @@
     void Promise.allSettled(light.getAnimations().map((fade) => fade.finished)).then(() => { if (!back) shown = false; });
     return () => { back = true; };
   });
-  $effect(() => { if (light && box) sweep(light, box, on === undefined && !control.held); });
+  // Placed once, as it appears. Whatever changes while it is in sight, like the pointer leaving or a press, never moves it.
+  $effect(() => { if (light && box) sweep(light, box, untrack(() => on === undefined && !control.held)); });
 </script>
 
 <span class="shimmer" data-ink={alone && lit ? 'over' : undefined} bind:this={root}>
@@ -47,7 +48,7 @@
   <span class="over" data-lg-ignore aria-hidden="true" inert>
     {#if shown}
       <span class="light" class:lit class:tinted={!!colour} bind:this={light} style:--tint={colour}>
-        <span class="band" bind:this={box} style:mask-image={band}><span class="still"><span class="copy">{@render children()}</span></span></span>
+        <span class="band" bind:this={box} style:mask-image={band}><span class="copy">{@render children()}</span></span>
       </span>
     {/if}
   </span>
@@ -66,28 +67,27 @@
   .lit { opacity: 1; }
   @starting-style { .lit { opacity: 0; } }
 
-  /* The band travels and carries a copy of the ink that travels back just as fast, so the ink stands still.
-     Two moves and nothing to repaint: the browser does them without the page. */
+  /* A copy of the ink that never moves, and only the light on it does. So it cannot come loose from its ink: two moves that cancel each other
+     out are cheaper, but a browser may keep one going while the page is busy and hold the other. */
   .band {
     --lean: atan2(var(--space-gap), var(--size-control));
     --turn: atan2(var(--size-control), var(--space-gap));
     /* One size for a line of text. Over something taller it grows along, so it stays soft. */
     --wide: max(var(--size-control) + var(--size-icon), 100cqh);
     --half: calc(var(--wide) / 2 * cos(var(--lean)));
+    --long: calc(var(--wide) + (100cqh + 2 * var(--space-tight)) * tan(var(--lean)));
     position: absolute;
-    /* A little taller than the ink, for letters that hang out of their line. */
-    inset: calc(-1 * var(--space-tight)) auto;
-    left: 0;
-    width: calc(var(--wide) + (100cqh + 2 * var(--space-tight)) * tan(var(--lean)));
+    /* A little larger than the ink, for letters that hang out of their line and words that are longer than their place for a moment. */
+    inset: calc(-1 * var(--space-tight)) calc(-1 * var(--space-gap));
+    mask-size: var(--long) 100%;
+    mask-repeat: no-repeat;
     animation: pass var(--motion-shimmer) linear infinite;
   }
-  .still { position: absolute; inset: 0; animation: stay var(--motion-shimmer) linear infinite; }
-  @keyframes pass { from { transform: translateX(-100%); } to { transform: translateX(100cqw); } }
-  @keyframes stay { from { transform: translateX(100%); } to { transform: translateX(-100cqw); } }
+  @keyframes pass { from { mask-position: calc(var(--space-gap) - var(--long)) 0; } to { mask-position: calc(100% + var(--long) - var(--space-gap)) 0; } }
   .copy {
     position: absolute;
     top: var(--space-tight);
-    left: 0;
+    left: var(--space-gap);
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     width: 100cqw;

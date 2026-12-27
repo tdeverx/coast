@@ -11,13 +11,16 @@
   import { group } from '../list';
   import type { Yours } from '../yours.svelte';
   import Home from './Home.svelte';
+  import Invited from './Invited.svelte';
   import { homes } from './homes.svelte';
   import Lock from './Lock.svelte';
-  let { settings, user, managed, onsees, onopen }: {
+  let { settings, user, managed, invites = false, onsees, onopen }: {
     settings: Yours;
     user: { id: string; username: string; settings: UserSettings };
     /** A profile in someone's home, without an account of its own. */
     managed: boolean;
+    /** What a member may send. An admin does that in Backstage. */
+    invites?: boolean;
     /** To who sees any of this. */
     onsees: () => void;
     onopen: (id: string) => void;
@@ -61,4 +64,5 @@
   </Cells>
   {#if settings.of(group('watching').settings).length || mine}<Lines of="watching" {settings} first={watching} always />{/if}
   {#if home}<Home {onopen} />{/if}
+  {#if invites}<Invited />{/if}
 </Stack>

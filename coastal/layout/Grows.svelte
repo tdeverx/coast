@@ -8,6 +8,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { moves } from '../tokens/hands';
+  import { holds } from './holds';
   let { from, open, art, through, element = $bindable(), ongone, children }: {
     /** The picture it comes out of. */
     from: HTMLElement;
@@ -37,10 +38,14 @@
     end = { left: left - page.left, top: top - page.top, width, height };
     // Only its own line, where cards stand in several.
     const row = from.closest('[role="group"], [data-cards]'), line = ([...(row?.children ?? [])] as HTMLElement[]).filter((node) => { const { top, bottom } = node.getBoundingClientRect(); return node.contains(from) || (top < at.bottom && bottom > at.top); }), mine = line.findIndex((node) => node.contains(from));
-    beside = line.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - at.left : left + width - at.right }]));
+    // Its place in the line, not the picture: that one is a little larger while the pointer is on it.
+    const slot = line[mine]?.getBoundingClientRect() ?? at;
+    beside = line.flatMap((node, i) => (i === mine ? [] : [{ node, by: i < mine ? left - slot.left : left + width - slot.right }]));
+    // A row rests at its cards. When they make way, Firefox would scroll it to where they went, and this one stays.
+    const rests = row instanceof HTMLElement ? holds(row, 'scroll-snap-type', 'none') : undefined;
     place(0);
     queueMicrotask(() => { set = true; });
-    return () => { for (const { node } of beside) node.style.translate = ''; };
+    return () => { for (const { node } of beside) node.style.translate = ''; rests?.(); };
   });
   function place(out: number) {
     if (!body || !inner || !end) return;

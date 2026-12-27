@@ -14,14 +14,14 @@ import { progressExperimentData } from '#lib/server/queries/progress-experiment.
 import { showNext } from '#lib/server/queries/show-next.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, NetworksAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer } from './your-rows';
 
 const MONTH = 30 * 86400000;
 /** Titles that others can be like. A visit shows a few of them. */
-const SEEDS = 12;
+const SEEDS = 40;
 /** A row about fewer than this many is not worth its place. */
 const ENOUGH = 3;
-const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, NETWORKS = 12, WALL = 6, ON_NETWORK = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, BEFORE = 20;
+const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20;
 /** In days: how long before it comes out there is time for all of them. */
 const AHEAD = 120;
 const starsSchema = v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5));
@@ -42,11 +42,13 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'albums': return playedAlbums(userId);
       case 'collections': return collectionCovers(userId, signal);
       case 'before': return beforeNext(userId);
-      case 'networks': return networkWalls(userId);
-      case 'network': return onNetwork(userId, v.parse(nameSchema, url.searchParams.get('name')));
+      case 'networks': case 'studios': return makerWalls(userId, row);
+      case 'network': return ofMaker(userId, 'networks', v.parse(nameSchema, url.searchParams.get('name')));
+      case 'studio': return ofMaker(userId, 'studios', v.parse(nameSchema, url.searchParams.get('name')));
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'nights': return partyNights(userId);
+      case 'loved': return lovedByFriends(userId);
       default: throw new AppError(404, 'This row was not found.');
     }
   });
@@ -55,7 +57,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
 async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const config = await getFeatureConfig(userId), db = getDb();
   const personal = config.features.personalisation;
-  const [interests, sources, given, decades, albums, collections, releases, before, networks, nights] = await Promise.all([
+  const [interests, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved] = await Promise.all([
     personal ? interestWorks(userId, 'screen') : [],
     browseSources('screen', config.enableTrakt),
     db.execute<{ value: number }>(sql`
@@ -66,8 +68,10 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal),
     config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
     beforeOf(userId),
-    networksOf(userId),
+    makersOf(userId, 'networks'),
+    makersOf(userId, 'studios'),
     config.features.parties ? nightsOf(userId) : [],
+    config.features.social ? lovedOf(userId) : [],
   ]);
   signal.throwIfAborted();
   const strength = (work: (typeof interests)[number]) => work.weight * (Date.now() - new Date(work.updated).getTime() < MONTH ? 1.3 : 1);
@@ -88,8 +92,10 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     collections: collections.items.length >= ENOUGH,
     releases: (releases?.items.length ?? 0) >= ENOUGH,
     before: !!before,
-    networks: networks.length >= ENOUGH,
+    networks: Array.from(networks, row => row.name),
+    studios: Array.from(studios, row => row.name),
     nights: nights.length >= ENOUGH,
+    loved: loved.length >= ENOUGH,
   };
 }
 
@@ -203,31 +209,35 @@ async function beforeNext(userId: string): Promise<BeforeAnswer> {
   };
 }
 
-/** The network a show is on: the first one that whoever knows it best names. */
-const networkOf = (show: ReturnType<typeof sql>) => sql`coalesce((
-  select nullif(btrim(snapshot.raw->'facts'->'networks'->0->>'name'),'') from metadata_snapshots snapshot
-  where snapshot.media_id=${show} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->'networks')='array' then snapshot.raw->'facts'->'networks' else '[]'::jsonb end)>0
+type Makers = 'networks' | 'studios';
+type Id = ReturnType<typeof sql>;
+/** The first one that whoever knows the title best names. */
+const makerOf = (media: Id, of: Makers) => sql`(
+  select nullif(btrim(snapshot.raw->'facts'->${of}::text->0->>'name'),'') from metadata_snapshots snapshot
+  where snapshot.media_id=${media} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->${of}::text)='array' then snapshot.raw->'facts'->${of}::text else '[]'::jsonb end)>0
   order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
-),(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
-/** Shows you can play, by network, the network with most of them first. */
-async function networksOf(userId: string) {
+)`;
+const networkOf = (show: Id) => sql`coalesce(${makerOf(show, 'networks')},(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
+/** A show has a network, a movie has a studio. */
+const madeBy = (of: Makers) => (of === 'networks' ? networkOf(sql`${s.media.id}`) : makerOf(sql`${s.media.id}`, of));
+const playable = (userId: string, of: Makers) => and(eq(s.media.kind, of === 'networks' ? 'show' : 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId));
+/** What you can play, by who made it, the one with most of it first. */
+async function makersOf(userId: string, of: Makers) {
   return getDb().execute<{ name: string; many: number; ids: string[] }>(sql`
-    with owned as materialized (
-      select ${s.media.id} as id,${networkOf(sql`${s.media.id}`)} as name from ${s.media}
-      where ${and(eq(s.media.kind, 'show'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))}
+    with owned as materialized (select ${s.media.id} as id,${madeBy(of)} as name from ${s.media} where ${playable(userId, of)}
     ), ordered as (select id,name,row_number() over(partition by name order by md5(name||id::text),id) as place from owned where name is not null)
-    select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${NETWORKS}`);
+    select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${MAKERS}`);
 }
 const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
-async function networkWalls(userId: string): Promise<NetworksAnswer> {
-  const rows = Array.from(await networksOf(userId));
+async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
+  const rows = Array.from(await makersOf(userId, of));
   const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
-  return { networks: rows.map(({ name, many, ids }) => ({ name, many, covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
+  return { makers: rows.map(({ name, many, ids }) => ({ name, many, covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
 }
-async function onNetwork(userId: string, name: string): Promise<ItemsAnswer> {
+async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsAnswer> {
   const rows = await getDb().execute<{ id: string }>(sql`
-    select ${s.media.id} as id from ${s.media} where ${and(eq(s.media.kind, 'show'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${networkOf(sql`${s.media.id}`)}=${name}
-    order by ${s.media.year} desc nulls last,${s.media.id} limit ${ON_NETWORK}`);
+    select ${s.media.id} as id from ${s.media} where ${playable(userId, of)} and ${madeBy(of)}=${name}
+    order by ${s.media.year} desc nulls last,${s.media.id} limit ${OF_MAKER}`);
   return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
 }
 
@@ -273,4 +283,31 @@ async function partyNights(userId: string): Promise<NightsAnswer> {
   const rows = Array.from(await nightsOf(userId));
   const cards = new Map((await mediaViewsForIds(userId, [...new Set(rows.map(row => row.media))])).map(item => [item.id, item]));
   return { nights: rows.flatMap(({ id, at, media, people }) => { const item = cards.get(media); return item ? [{ id, at: new Date(at).toISOString(), item, with: people }] : []; }) };
+}
+
+/** What friends gave at least four stars or a heart and you have not seen. Only what each of them shows you counts. */
+async function lovedOf(userId: string) {
+  return getDb().execute<{ id: string; people: { username: string; avatar: string | null }[] }>(sql`
+    with friends as materialized (
+      select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,
+        social_visible(u.id,${userId}::uuid,'ratings','screen') as ratings,social_visible(u.id,${userId}::uuid,'favourites','screen') as hearts
+      from friendships link join users u on u.id=case when link.user_a=${userId}::uuid then link.user_b else link.user_a end
+      where ${userId}::uuid in (link.user_a,link.user_b) and link.state='accepted' and not u.disabled and coast_feature_enabled(u.id,'social')
+    ), loves as (
+      select f.id as friend,r.media_id,r.updated_at as at from friends f join ratings r on r.user_id=f.id where f.ratings and r.value>=${LOVES}
+      union all
+      select f.id,t.media_id,t.updated_at from friends f join tracking_state t on t.user_id=f.id and t.favourite where f.hearts
+    ), each_one as (select friend,media_id,max(at) as at from loves group by friend,media_id)
+    select one.media_id as id,jsonb_agg(jsonb_build_object('username',f.username,'avatar',f.avatar) order by one.at desc,f.username) as people
+    from each_one one join friends f on f.id=one.friend join media m on m.id=one.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
+    where not exists(select 1 from tracking_state mine where mine.user_id=${userId} and mine.media_id=m.id and (mine.watched or mine.last_watched_at is not null))
+      and not exists(select 1 from ratings mine where mine.user_id=${userId} and mine.media_id=m.id)
+      and not exists(select 1 from episodes e join tracking_state mine on mine.media_id=e.media_id and mine.user_id=${userId} and mine.watched where e.show_id=m.id)
+    group by one.media_id order by count(*) desc,max(one.at) desc,one.media_id limit ${LOVED}`);
+}
+async function lovedByFriends(userId: string): Promise<LovedAnswer> {
+  if (!(await getFeatureConfig(userId)).features.social) return { loved: [] };
+  const rows = Array.from(await lovedOf(userId));
+  const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
+  return { loved: rows.flatMap(({ id, people }) => { const item = cards.get(id); return item ? [{ item, by: people }] : []; }) };
 }

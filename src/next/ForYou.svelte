@@ -3,24 +3,20 @@
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Hero, Page, Section, Waiting, type Featured } from 'coastal';
-  import { api } from '#lib/ui/client.js';
+  import { Button, Hero, Lazy, Page, Section, Waiting, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { PageData } from '../routes/(next)/next/for-you/$types';
-  import type { RowPlan } from '#lib/recommendations/your-rows.js';
   import { Known } from './card/known.svelte';
   import Title from './card/Title.svelte';
-  import { Asks } from './for-you/asks';
   import Own from './for-you/Own.svelte';
-  import { keyOf, spread } from './for-you/spread';
+  import { visitOf, type Item } from './for-you/visit.svelte';
   import { growing } from './card/growing.svelte';
   import type { Film } from './card/film';
   import { trailerOf } from './card/trailers';
   import Marks from './title/Marks.svelte';
   import Progress from './progress/Progress.svelte';
-  import { Row } from './rows.svelte';
   import { heroOf, shownOf } from './titles';
 
   let { data }: { data: PageData } = $props();
@@ -43,24 +39,24 @@
   const filmOf = (id: string): Featured['trailer'] => (!may.playback || trailers[id] === null ? undefined : trailers[id] ?? { wait: true });
   const leads = $derived(picked.map((item) => heroOf(item, { trailer: filmOf(item.id) })));
 
-  // Each row is asked for once, with one order for the whole visit.
-  const seed = Math.random().toString(36).slice(2);
-  type Answer = { items: ShelfItem[] };
-  const fresh = new Row<Answer>(), friends = new Row<Answer>();
-  /** What there is for the rows that are about you. Without an answer the page has the others. */
-  let plan = $state.raw<RowPlan>(), planned = $state(false);
-  const visit = new AbortController(), asks = new Asks(seed, visit.signal);
-  $effect(() => { if (data.screen) void api<RowPlan>('for-you/plan', undefined, 'GET', { signal: visit.signal }).then((answer) => { plan = answer; }, () => {}).finally(() => { planned = true; }); });
-  const rows = $derived(planned ? spread(plan) : []);
-  $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed })}`); });
+  // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
+  const visit = untrack(() => visitOf(me, !!may.personalisation)), { fresh, friends } = visit, plan = $derived(visit.plan), planned = $derived(visit.planned);
+  $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed: visit.seed })}`); });
   $effect(() => { revision; if (data.screen && may.social) void friends.load('social/popular?category=screen', true); });
-  $effect(() => () => { fresh.stop(); friends.stop(); visit.abort(); });
+  // What someone just did changes what comes next, not what is there.
+  const did = $derived(contentRevisionKey(page.data, ['tracking']));
+  let last = untrack(() => did);
+  $effect(() => { if (did !== last) { last = did; void visit.learn(); } });
+  $effect(() => () => { visit.left = Date.now(); });
   const news = $derived(fresh.answer?.items ?? []), shared = $derived(friends.answer?.items ?? []);
   $effect(() => known.show([...news, ...shared].map(({ id }) => id)));
 
   /** Between the rows: what is worth finding out about and does not already stand on top. */
   const worth = $derived([...news, ...shared].filter((item): item is MediaView => !('href' in item) && !!item.backdrop && !item.watched && (item.kind === 'movie' || item.kind === 'show') && !picked.some(({ id }) => id === item.id))
     .filter((item, at, all) => all.findIndex(({ id }) => id === item.id) === at).slice(0, 5));
+  /** A row with nothing in it is not there. */
+  const has = ({ one, line }: Item) => !!line || (one.row === 'new' ? may.personalisation && (fresh.busy || news.length > 0) : one.row === 'across' ? worth.length > 0 : one.row === 'friends' ? may.social && ((friends.busy && !friends.answer) || shared.length > 0) : worth.length > 1);
+  const rows = $derived(visit.items.filter(has));
   const open = (id: string) => void goto(`/media/${id}`);
 
   /** Whether the progress row has anything in it. Not known at first. */
@@ -94,13 +90,14 @@
   <Page hero={bare || leads.length ? hero : undefined}>
     {#if !bare && data.screen}
       <Progress {known} {revision} onfilled={(filled) => (going = filled)} />
-      {#each rows as one (keyOf(one))}
-        {#if one.row === 'new'}{#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
-        {:else if one.row === 'across'}{#if worth[0]}{@render between(worth[0])}{/if}
-        {:else if one.row === 'friends'}{#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
-        {:else if one.row === 'worth'}{#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
-        {:else}<Own own={one} {asks} {known} rated={plan?.stars} />{/if}
-      {/each}
+      <Lazy label="Rows" gap="section" items={rows} key={({ key }) => key} kind={({ one }) => one.row} heights={visit.heights} onend={() => void visit.more()}>{#snippet children({ one, line })}
+        {#if line}<Own {line} {known} onretry={() => void visit.retry(line)} />
+        {:else if one.row === 'new'}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>
+        {:else if one.row === 'across'}{@render between(worth[0]!)}
+        {:else if one.row === 'friends'}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>
+        {:else}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+      {/snippet}</Lazy>
+      {#if visit.coming}<Section title="More" instead={waiting}>{#snippet children()}{/snippet}</Section>{/if}
     {/if}
   </Page>
 {/key}

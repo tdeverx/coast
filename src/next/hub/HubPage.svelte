@@ -21,7 +21,7 @@
 
 {#snippet settings()}<Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} />{/snippet}
 
-{#if id === 'settings'}<Mini settings={hub.settings} onopen={(tab) => (hub.at = [tab])} />
+{#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if party}<Party {hub} {party} {strip} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />

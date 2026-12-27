@@ -5,7 +5,7 @@ import type { SettingsPreferencePolicy } from '#lib/settings/view-data.js';
 import { api } from '#lib/ui/client.js';
 import { told } from '../notes/told';
 import type { Setting, Value } from './kinds';
-import { all, groups } from './list';
+import { all } from './list';
 import { held, merged, options, read, start, there, write, type Account } from './mine';
 import { needs, same, type Sets } from './sets';
 
@@ -44,8 +44,6 @@ export class Yours implements Sets {
   options = (setting: Setting) => options(setting, this.account);
   /** What one is set to, by its name in the list. */
   now = (id: string) => this.value(byId.get(id)!);
-  /** The groups in the sidebar that have something in them for whoever is in use. */
-  get near() { return groups.map((group) => ({ ...group, settings: this.of(group.settings) })).filter(({ settings }) => settings.length); }
 
   set = (setting: Setting, value: Value) => {
     // A line that only comes back to life says what it already is.

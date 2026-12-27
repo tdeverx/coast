@@ -27,6 +27,7 @@ A `window`, a `line`, and one that `spans` before lines are approved. `step` for
 ```
 
 - A large number is a `window`, a small one a badge on the card. Those are the only two ways a number looks. In a `line` it is a title before it.
-- `window` is also for a date or a decade: hand it the day, and the month or weekday as `label`.
+- `window` is also for a date or a decade: hand it the day, and the month or weekday as `label`. A top ten, days and decades all use it, so they look the same.
+- What has no number of its own stands in the group of the one before. The gap between two groups is the same as in them.
 - `step` and `votes` are not as high as each other, so their `Section` is `foot`.
 - `line` holds a `Card` with `place="side"`, in a `Section` with `high={4}`. One that `spans` stands before them as high as all of them.

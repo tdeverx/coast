@@ -4,10 +4,11 @@ import { featureDefinitions } from '../src/lib/features';
 import { jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags } from '../src/lib/auth/jellyfin-preset';
 import { policyPages, preferenceFields } from '../src/lib/settings/sections';
 import { jellyfin } from '../src/next/settings/jellyfin';
-import { all, groups, server, yours } from '../src/next/settings/list';
+import { all, parts, server, yours } from '../src/next/settings/list';
 import { connected, logins } from '../src/next/settings/services';
 import type { Setting, Value } from '../src/next/settings/kinds';
 import { merged, options, read, start, there, write, type Account } from '../src/next/settings/mine';
+import { says } from '../src/next/settings/says';
 import { needs } from '../src/next/settings/sets';
 import { defaultSeasonalPreferences } from '../src/lib/seasonal/preferences';
 import type { UserSettings } from '../src/lib/server/db/schema';
@@ -48,8 +49,14 @@ test('what starts chosen is there to choose', () => {
     if ('options' in one) expect([one.id, start.filter((value) => !one.options.some((option) => option.value === value))]).toEqual([one.id, []]);
   }
 });
-test('the sidebar keeps the few at hand, under the name of their tab', () => {
-  expect(groups.map(({ name, settings }) => [name, settings.map(({ id }) => id)])).toEqual([['Playback', ['next', 'original', 'subtitles']], ['Friends', ['audience', 'notify']], ['Look', ['weather', 'strength']]]);
+test('every tab has one row in the settings', () => {
+  expect(parts.flatMap(({ tabs }) => tabs).sort()).toEqual(yours.map(({ id }) => id).sort());
+});
+test('a row says what is set in it, and nothing that is not known or not there', () => {
+  const now = (values: Record<string, Value>) => (id: string) => values[id];
+  expect(says({ now: now({ audience: 'private', next: false }), theme: 'Mist', twice: false, connected: 0 })).toEqual({ security: 'Second step off', privacy: 'Only you', appearance: 'Mist', playback: 'Autoplay off', services: 'None' });
+  expect(says({ now: now({ audience: 'friends', next: true }), twice: true, connected: 2 })).toEqual({ security: 'Second step on', privacy: 'Friends', appearance: 'Your own', playback: 'Autoplay on', services: '2 connected' });
+  expect(says({ now: now({}), theme: 'Mist' })).toEqual({ security: undefined, privacy: undefined, appearance: 'Mist', playback: undefined, services: undefined });
 });
 
 const account = (settings: UserSettings = {}, more: Partial<Account> = {}): Account => ({ settings, policy: { allowNotificationSilencing: true, subtitleLanguages: ['en'], subtitlesAlways: false, featurePermissions: Object.fromEntries(featureDefinitions.map(([key]) => [key, true])) }, device: {}, managed: false, ...more });

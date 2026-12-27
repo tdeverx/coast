@@ -1,6 +1,7 @@
 <!--
   A list that can get long. Only what is on and near the screen exists, so a thousand things cost as much as twenty.
   Nothing jumps: what is not there yet has its room kept, and when it turns out to be higher or lower, the scroller goes along.
+  The browser leaves that to the list: what stands under it, like a row that says more is coming, does not take the page along with it.
 -->
 <script lang="ts" generics="T">
   import { tick, untrack, type Snippet } from 'svelte';
@@ -9,9 +10,10 @@
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
   import { waits } from '../tokens/hands';
+  import { holds } from './holds';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
 
-  let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, onmove, onlaid, children }: {
+  let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, heights = new Map(), onmove, onlaid, onend, children }: {
     /** For a screen reader. */
     label: string;
     /** All of them, in the order they stand. */
@@ -26,10 +28,14 @@
     scroller?: HTMLElement;
     /** What comes or goes grows and shrinks where it stands, and so does one that gets another place. For pictures alone, not for glass. Without it one that gets another place glides there. */
     grows?: boolean;
+    /** What was measured, for whoever comes back to it later: hand the same one over again, and it is as long as it was right away. */
+    heights?: Map<string, number>;
     /** Something glides to another place right now. For what stands next to one of them. */
     onmove?: () => void;
     /** Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. */
     onlaid?: () => void;
+    /** Less than a screen and a half is left of it, so what is still to come can be asked for. Said again whenever it changed and that is still so. */
+    onend?: () => void;
     /** Draws one. */
     children: Snippet<[item: T]>;
   } = $props();
@@ -38,7 +44,7 @@
 
   let list = $state<HTMLOListElement>(), space = $state(0), first = $state(0);
   // What has been measured, kept for when it comes back.
-  const heights = new Map<string, number>(), like = guesses();
+  const like = guesses();
   let measured = $state(0);
   const laid = $derived.by(() => {
     void measured;
@@ -52,6 +58,8 @@
   let kept = $state<string>();
   /** How far off everything stands from where it should. While someone scrolls that is left alone, and put right after. */
   let off = $state(0), owed = 0;
+  /** What it last said for that its end was near. */
+  let told: Laid | undefined;
   let reach = 0, seen = 0, tall = 0, busy = false, rest: ReturnType<typeof setTimeout> | undefined, alive = false;
 
   /** Came in while someone was looking, and which of those have begun to open. */
@@ -83,6 +91,7 @@
     if (!tall) return;
     const next = around(laid, seen - off, seen - off + tall, reach, made);
     if (next.first !== made.first || next.last !== made.last) made = next;
+    if (onend && told !== laid && laid.at.at(-1)! + off - seen - tall < 1.5 * tall) { told = laid; onend(); } // by hand: as said above
     // At the start there is no room left to be off in.
     if (off && (!busy || next.first === 0 || laid.at[next.first]! + off < 0)) { owed -= off; off = 0; }
   }
@@ -196,7 +205,8 @@
     // Until one has been measured: as high as a row.
     first = parseFloat(style.scrollMarginTop) || 1;
     wide = node.clientWidth;
-    const still = resized(sized, node, found);
+    // Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end.
+    const still = resized(sized, node, found), free = holds(found, 'overflow-anchor', 'none');
     alive = true;
     const quiet = () => { busy = false; look(); };
     const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, waits.pauses); look(); };
@@ -204,9 +214,10 @@
     // First only what can be seen, so it opens at once, and then a little more on both sides. by hand: a quarter of what is in sight, once it lies still
     const more = setTimeout(() => { reach = found.clientHeight / 4; look(); }, waits.settles);
     node.addEventListener('focusin', ({ target }) => { kept = (target as Element).closest<HTMLElement>('[data-key]')?.dataset.key; }, { signal });
-    node.addEventListener('focusout', ({ relatedTarget }) => { if (!node.contains(relatedTarget as Node | null)) kept = undefined; }, { signal });
+    // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
+    node.addEventListener('focusout', ({ relatedTarget }) => { if (!node.contains(relatedTarget as Node | null)) queueMicrotask(() => { if (!node.contains(document.activeElement)) kept = undefined; }); }, { signal });
     untrack(() => { scroller = found; });
-    return () => { alive = false; glides.stop(); quit.abort(); clearTimeout(rest); clearTimeout(more); still(); scroller = undefined; };
+    return () => { alive = false; glides.stop(); quit.abort(); clearTimeout(rest); clearTimeout(more); still(); free(); scroller = undefined; };
   };
 
   // Its room is made closed, and opens from there.

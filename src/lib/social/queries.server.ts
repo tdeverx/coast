@@ -2,7 +2,7 @@ import { eventRewatch } from '#lib/core/tracking/recorded-watches.server.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import {statusesForUsers} from './status.server';
 import {activityAction,activityFiltersSchema,activityTypeEvents,workFriendFilters,workFriendOptions} from './model';
-import {activityRelationships,relationshipReasons,relationshipEventFilter} from './relationships.server';
+import {activityRelationships,relationshipReasonsOf,relationshipEventFilter} from './relationships.server';
 import {getDb} from '#lib/server/db/index.js';
 import {withReadCancellation} from '#lib/server/db/read-cancellation.js';
 import {sql,type SQL} from 'drizzle-orm';
@@ -163,12 +163,18 @@ async function readWorkSocial(userId:string,ids:string[]) {
      union all select season_id from episodes where media_id=a.id and season_id is not null
      union all select show_id from seasons where media_id=a.id
    ) parent
- ), reasons as (${relationshipReasons}), visible_related as materialized (
+ ), friend as materialized (
+ select id from (select case when user_a=${userId}::uuid then user_b else user_a end as id from friendships
+  where state='accepted' and ${userId}::uuid in (user_a,user_b)) friends where coast_feature_enabled(id,'social')
+ ), shared as materialized (
+ -- Sharing depends on the friend, section and category alone, so ask it once per combination, not once per episode.
+ select friend.id as user_id,section,category from friend cross join unnest(array['collection','favourites','activity','progress','ratings']) section
+  cross join (select distinct w.category from descendants d join works w on w.id=d.id) categories
+  where social_visible(friend.id,${userId}::uuid,section,category)
+ ), reasons as (${relationshipReasonsOf(user=>sql`${user} in (select id from friend)`)}), visible_related as materialized (
  select distinct d.root,r.user_id,w.category
  from descendants d join reasons r on r.id=d.id join works w on w.id=d.id
- join users u on u.id=r.user_id and coast_feature_enabled(u.id,'social')
- where exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(${userId}::uuid,u.id) and f.user_b=greatest(${userId}::uuid,u.id))
-   and social_visible(u.id,${userId}::uuid,r.section,w.category)
+ join shared on shared.user_id=r.user_id and shared.section=r.section and shared.category=w.category
  ), visible_friends as (
  select distinct w.root as "workId",u.id as "userId",u.username,
  case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar,

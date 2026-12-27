@@ -73,34 +73,39 @@
     });
   });
 
-  /** Under what opened it, or over it where there is more room, and always on the screen. */
+  /** Under what opened it, or over it where there is more room. What does not fit there moves over what opened it, so it is all to see for as long as the screen is high enough. */
   function place() {
     if (!box) return;
     const at = from(), style = getComputedStyle(box), edge = parseFloat(style.getPropertyValue('--space-edge'));
-    const gap = 'width' in at ? parseFloat(style.getPropertyValue('--space-nest')) : 0;
+    const gap = 'width' in at ? parseFloat(style.getPropertyValue('--space-nest')) : 0, round = 2 * parseFloat(style.getPropertyValue('--space-tight'));
     const { x, y, width: wide, height: high } = { width: 0, height: 0, ...('width' in at ? { x: at.x, y: at.y, width: at.width, height: at.height } : at) };
-    const under = innerHeight - y - high - gap - edge, over = y - gap - edge;
-    // Decided once, so it does not jump while it grows.
+    const under = innerHeight - y - high - gap - edge, over = y - gap - edge, room = Math.max(0, innerHeight - 2 * edge);
     // By all there is to show: the glass is still small while it comes.
-    if (!placed) above = (box.querySelector('.list')?.scrollHeight ?? 0) + 2 * parseFloat(style.getPropertyValue('--space-tight')) > under && over > under;
-    placed = true;
+    const tall = Math.max(0, ...[...box.querySelectorAll<HTMLElement>('.layer:not([data-goes]) .list')].map((list) => list.scrollHeight)) + round;
+    // Decided once, so it does not jump while it grows.
+    if (opened === undefined) { above = tall > under && over > under; opened = tall; }
     // From the side of the screen it is nearer to, or from the end of a line that is wider than it.
     const end = wide > box.offsetWidth || x + wide / 2 > innerWidth / 2;
     const left = Math.max(edge, Math.min(innerWidth - edge - box.offsetWidth, end ? x + wide - box.offsetWidth : x));
+    /** How far one this high stands from the side of the screen it grows away from. */
+    const stands = (height: number) => Math.max(edge, Math.min(innerHeight - edge - Math.min(height, room), above ? innerHeight - y + gap : y + high + gap));
     const put = (name: string, value: number | undefined) => (value === undefined ? box!.style.removeProperty(name) : box!.style.setProperty(name, `${value}px`));
     put('left', left);
-    put('top', above ? undefined : y + high + gap);
-    put('bottom', above ? innerHeight - y + gap : undefined);
-    put('--room', Math.max(0, above ? over : under));
+    put('top', above ? undefined : stands(opened));
+    put('bottom', above ? stands(opened) : undefined);
+    put('--room', room);
+    // One on top that is higher glides to where it fits, and back when it goes.
+    shift = (stands(tall) - stands(opened)) * (above ? -1 : 1);
   }
-  let placed = false;
+  let opened: number | undefined, shift = $state(0);
+  $effect(() => { void live; void tick().then(place); });
   const keepPlace = (node: HTMLElement) => {
     const still = resized(place, node), stop = new AbortController();
     addEventListener('scroll', place, { capture: true, passive: true, signal: stop.signal });
     addEventListener('resize', place, { signal: stop.signal });
     // What was pressed can stop being pressable while it saves, and the browser then takes the focus out of the menu. The keys still belong to it.
     window.addEventListener('keydown', (event) => { if (here && document.activeElement === document.body) key(event); }, { signal: stop.signal });
-    place();
+    untrack(place);
     return () => { still(); stop.abort(); };
   };
 
@@ -135,10 +140,10 @@
 <div class="beside" class:here role="presentation" onpointerdown={onleave} oncontextmenu={(event) => { event.preventDefault(); onleave(); }}></div>
 <div class="menu" class:above role="presentation" bind:this={box} inert={!here} onkeydown={key} {@attach keepPlace} {@attach slide(() => shown, 'carry')}>
   <div class="come" {@attach fade(() => shown, 'carry')}>
-    <div class="pile">
+    <div class="pile" {@attach follow('--shift', () => shift, 'push')}>
       {#each levels as one (one.id)}
         {@const lies = under(one)}
-        <div class="layer" {@attach slide(() => one.here && come.includes(one.id), 'push', { gone: () => gone(one.id) })}>
+        <div class="layer" data-goes={one.here ? undefined : ''} {@attach slide(() => one.here && come.includes(one.id), 'push', { gone: () => gone(one.id) })}>
           <div class="arrives" {@attach fade(() => one.here && come.includes(one.id), 'push')}>
             <!-- A press on what still shows of one underneath goes back to it. What is in it is out of reach then, so the press lands here. -->
             <!-- svelte-ignore a11y_click_events_have_key_events (Escape and the left arrow go back too) -->
@@ -166,7 +171,7 @@
   .above { translate: 0 var(--space-gap); }
   .come { opacity: 0; visibility: hidden; }
   /* All of them in one place, each as wide as the widest. */
-  .pile { display: grid; }
+  .pile { --shift: 0px; display: grid; translate: 0 var(--shift); }
   .layer { grid-area: 1 / 1; align-self: start; min-width: 0; visibility: hidden; translate: 0 var(--space-gap); }
   .above .layer { align-self: end; translate: 0 calc(-1 * var(--space-gap)); }
   .arrives { opacity: 0; visibility: hidden; }

@@ -13,25 +13,33 @@ export type One = {
   seed?: MediaView;
   /** What stands before it: a place, a day or a decade, with a few words over it. */
   place?: number | string; label?: string;
-  /** For a ticket: which evening, when, and who else was there. */
+  /** For a ticket: which evening, when, and who else was there. `faces` is also who loves it. */
   day?: string; hour?: string; faces?: Face[]; key?: string;
 };
 /** Something on television. `at` in minutes since midnight. */
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
 export type Channel = { name: string; all: Slot[] };
-export type Pile = { id: string; name: string; line: string; arts: string[]; href: string };
+export type Pile = { id: string; name: string; line: string; arts: string[]; href: string;
+  /** Others of it, for one that goes on showing something else. */
+  more?: () => Promise<string[]>;
+};
 export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number; next?: MediaView };
-/** What a row has in its title to choose from: how many stars, until when, or which network. */
+/** What a row has in its title to choose from: how many stars, until when, or which network or studio. */
 export type Choice = string | number;
 
+/** Any of them, in any order. */
+export const some = <Item>(all: Item[], many: number) => all.map((one) => [Math.random(), one] as const).sort(([a], [b]) => a - b).slice(0, many).map(([, one]) => one);
 /** Fewer than this is no row. */
-export const ENOUGH = 3, MANY = 20, LINES = 3;
+export const ENOUGH = 3, MANY = 20, LINES = 3, MORE = 18;
 export const known = (item: ShelfItem): item is MediaView => !('href' in item);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** What it has in common with all of these, by what the catalogue says it is. */
 export const shares = (item: MediaView, ...all: MediaView[]) => upper((item.genres ?? []).filter((genre) => all.every(({ genres }) => genres?.includes(genre))).slice(0, 2).join(', ').toLowerCase());
 export const made = ({ genres, runtimeMinutes, year }: MediaView) => [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', ');
 export const card = (item: MediaView, line: string | undefined, more: Omit<One, 'title'> = {}): One => ({ title: { ...shownOf(item), line: line || (item.year ? String(item.year) : undefined) }, ...more });
+
+/** Two by name, more as how many. */
+export const and = (names: string[]) => (names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and '));
 
 /** A day as the calendar has it, whatever the time zone. */
 const dateOf = (item: MediaView) => { const [year, month, day] = (item.releaseDate ?? item.firstAiredAt ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
