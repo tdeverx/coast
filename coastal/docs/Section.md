@@ -20,7 +20,6 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `mark` | `string` |  | A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. |
 | `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. A concept. |
 | `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. |
-| `seen` | `number` | `$bindable()` | Which one stands at its start now, counted from 0, for a `Tracker` under it. A concept. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
@@ -63,11 +62,29 @@ With `alone` what is in `end` stands there without the title, for a page whose t
 
 The cards of a section belong together: while one is pointed at, the others step back.
 
+One that opens under a pointer, like a [Deck](Deck.md), lies over its neighbours on both sides until it has closed. The row does that for every piece that says how open it is in `--near`.
+
+A row never has a progress line under it: a [Tracker](Tracker.md) is only for the page of a title.
+
+Four rows are approved as they stand here:
+
+```svelte
+<!-- A top ten: number one as large as the row, the rest as lines beside it. -->
+<Section title="Top 10 movies" size="large" high={4} steps>
+  <Rank as="step" spans><Card size="large" shape="wide" name={first.name} art={first.wide} /></Rank>
+  {#each others as one}<Rank as="line" place={one.place}><Card place="side" name={one.name} art={one.tall} line={one.length} /></Rank>{/each}
+</Section>
+<Section title="Collections" foot steps>{#each collections as one}<Deck {...one} />{/each}</Section>
+<Section title="Played a lot lately" foot steps>{#each albums as one}<Deck as="record" {...one} />{/each}</Section>
+<!-- Where you left off: it opens at the next episode, and its title is cut out of the artwork of the show. -->
+<Section title={show.name} at={next} steps>{#snippet says()}<Cutout text={show.name} art={show.wide} onclick={open} />{/snippet}…</Section>
+```
+
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.
 
-These are concepts, not approved: `says` draws the title in another way, like with a cover or faces in it. `steps` puts two arrows at the end of it, for as long as someone is at the row. `size="large"` is as high as a panel, for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines. `seen` tells which one stands at the start, and `show(at, true)` brings another there, for a [Tracker](Tracker.md) under it. `mark` is a small number after the title, only for a page where things are tried out.
+Outside those four these are concepts, not approved: `says` draws the title in another way, like with a cover or faces in it. `steps` puts two arrows at the end of it, for as long as someone is at the row. `size="large"` is as high as a panel, for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines. `mark` is a small number after the title, only for a page where things are tried out.
 
 ```svelte
 <Section title="More like Night Ferry" steps>{#snippet says()}<Text role="title">More like</Text><Media size="control" … />{/snippet}…</Section>

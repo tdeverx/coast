@@ -43,9 +43,9 @@
   .card { min-width: 0; }
   [data-spans] { grid-row: 1 / -1; align-self: center; }
 
-  /* The number stands behind its card, on the same foot. by hand: as high as leaves the card the taller of the two */
-  [data-as='window'] { display: flex; align-items: end; }
-  .number { display: grid; gap: var(--space-nest); justify-items: start; }
+  /* The number stands behind its card, on the foot of its picture, whatever is said under that. by hand: as high as leaves the card the taller of the two */
+  [data-as='window'] { display: flex; align-items: start; }
+  .number { display: grid; align-content: end; height: var(--tall); gap: var(--space-nest); justify-items: start; }
   .cut { display: block; height: calc(var(--tall) * 0.72); } /* by hand: as said above */
   [data-as='window'] > .number + .card { position: relative; margin-inline-start: calc(-1 * var(--space-gap)); }
 

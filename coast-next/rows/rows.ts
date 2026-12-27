@@ -33,35 +33,17 @@ const listed = (kind: string) => made.filter((one) => one.kind === kind && one.m
 /** Ten of one kind, for a list that says which. */
 export const movies = listed('movie').slice(-10).map((title, i) => ({ id: title.id, title, place: i + 1, moved: moves[i]! }));
 export const shows = listed('show').slice(0, 10).map((title, i) => ({ id: title.id, title, place: i + 1 }));
-/** Since last week: up, down or new. One that stayed says nothing. */
-export const movedOf = ({ moved }: { moved: number | 'new' }): CardBadge[] => (moved === 'new' ? [{ id: 'moved', label: 'New' }] : moved > 0 ? [{ id: 'moved', label: `Up ${moved}` }] : moved < 0 ? [{ id: 'moved', label: `Down ${-moved}` }] : []);
-
 const art = (...ids: string[]) => ids.map((id) => of(id).tall!);
-export const piles = [
-  { name: 'Lighthouse Trilogy', line: '3 movies', arts: art('saltglass', 'hollow-tide', 'night-ferry') },
-  { name: 'Slow Trains', line: '6 movies', arts: art('kestrel-station', 'low-sun', 'amber-route') },
-  { name: 'Snowed In', line: '4 movies', arts: art('winterkeep', 'glasshouse-nine', 'parallax-motel') },
-  { name: 'Sol’s Sunday list', line: '9 titles', arts: art('emberline', 'understory', 'paper-astronomers') },
-  { name: 'The Long Woods', line: '5 movies', arts: art('understory', 'winterkeep', 'saltglass') },
-  { name: 'Late Shift', line: '7 titles', arts: art('parallax-motel', 'night-ferry', 'emberline') },
-];
 export const pairs = ([['night-ferry', 'hollow-tide'], ['parallax-motel', 'emberline'], ['kestrel-station', 'low-sun'], ['understory', 'winterkeep']] as const).map(([one, two]) => {
   const all = [one, two].map((id) => chart.find((title) => title.id === id)!), both = all[0]!.minutes + all[1]!.minutes;
   return { name: `${all[0]!.name} + ${all[1]!.name}`, line: `${lasts(both)} together`, arts: all.map(({ wide }) => wide!) };
 });
-export const records = ([['slow-harbour', 'Slow Harbour', 'June Alder', 'emberline'], ['glass-weather', 'Glass Weather', 'The Low Tides', 'low-sun'], ['paper-lanterns', 'Paper Lanterns', 'Harbour Choir', 'paper-astronomers'], ['first-frost', 'First Frost', 'Ada Finch', 'winterkeep'], ['night-signals', 'Night Signals', 'Kestrel', 'kestrel-station']] as const).map(([id, name, line, picture]) => ({ id, name, line, arts: [of(picture).wide!] }));
-export const days = ([['saltglass', 28, 'Tomorrow'], ['winterkeep', 29, 'Tuesday'], ['low-sun', 31, 'Thursday'], ['understory', 3, 'January'], ['emberline', 9, 'January'], ['glasshouse-nine', 14, 'January']] as const).map(([id, day, when]) => ({ id, title: titleOf(id), art: of(id).wide!, day, when }));
+export const days = ([['saltglass', 28, 'Tomorrow', 'Season 4 starts'], ['winterkeep', 29, 'Tuesday', 'Last episode'], ['low-sun', 31, 'Thursday', 'Movie'], ['understory', 3, 'January', 'New episode'], ['emberline', 9, 'January', 'Movie'], ['glasshouse-nine', 14, 'January', 'Season 2 starts']] as const).map(([id, day, when, what]) => ({ id, title: titleOf(id), art: of(id).wide!, day, when, what }));
 
 /** The number of a card as a badge on it. */
 export const numberOf = ({ place }: { place: number }): CardBadge[] => [{ id: 'place', label: String(place) }];
 /** What was begun and how far. */
 export const begun = ([['understory', 0.62], ['night-ferry', 0.18], ['winterkeep', 0.45], ['low-sun', 0.86], ['saltglass', 0.31], ['amber-route', 0.72]] as const).map(([id, done]) => { const one = chart.find((title) => title.id === id)!; return { ...one, done, left: `${lasts(Math.round(one.minutes * (1 - done)))} left` }; });
-/** A series in three seasons, and the one episode someone is at. */
-const seasons = [['Low water', 'The keeper', 'Salt', 'Two lamps', 'Fog signal', 'The long night', 'Wreck', 'Spring tide'], ['Nobody’s boat', 'Radio', 'The other shore', 'Undertow', 'Glass', 'A visitor', 'Storm glass', 'Ebb'], ['First light', 'The relief', 'North', 'Drift', 'What the sea kept', 'Harbour', 'The bell', 'Home']];
-const stills = ['saltglass', 'hollow-tide', 'kestrel-station', 'night-ferry', 'low-sun', 'understory', 'winterkeep', 'glasshouse-nine', 'emberline', 'parallax-motel', 'amber-route'];
-export const episodes = seasons.flatMap((all, season) => all.map((name, i) => ({ id: `${season}-${i}`, name, line: `Season ${season + 1}, episode ${i + 1}`, art: of(stills[(season * all.length + i) % stills.length]!).wide! })));
-export const parts = seasons.map((all, i) => ({ at: i * all.length, title: `Season ${i + 1}` }));
-export const next = 11;
 /** A page for each day. */
 export const pages = ([['winterkeep', 25, 'Friday'], ['night-ferry', 26, 'Saturday'], ['hollow-tide', 27, 'Sunday'], ['parallax-motel', 28, 'Monday'], ['saltglass', 29, 'Tuesday'], ['emberline', 30, 'Wednesday'], ['kestrel-station', 31, 'Thursday'], ['paper-astronomers', 1, 'Friday'], ['low-sun', 2, 'Saturday']] as const).map(([id, day, when]) => ({ id, name: of(id).name, art: of(id).tall!, day, when }));
 /** For filling an evening: films, and episodes that take up what is left. */
@@ -81,6 +63,7 @@ export const clock = (minutes: number) => `${String(Math.floor(minutes / 60) % 2
 /** From warm to cold, by the colour of the artwork. By eye: Coast would work this out once for each picture. */
 export const colours = ['emberline', 'amber-route', 'low-sun', 'saltglass', 'paper-astronomers', 'glasshouse-nine', 'understory', 'kestrel-station', 'winterkeep', 'night-ferry', 'hollow-tide', 'parallax-motel'].map((id) => ({ ...of(id), title: titleOf(id) }));
 export const decades = ([['’70s', 'amber-route', ['amber-route', 'kestrel-station']], ['’80s', 'parallax-motel', ['parallax-motel', 'glasshouse-nine', 'emberline']], ['’90s', 'winterkeep', ['winterkeep', 'paper-astronomers']], ['’00s', 'night-ferry', ['night-ferry', 'low-sun', 'understory']], ['’10s', 'saltglass', ['saltglass', 'hollow-tide']]] as const).map(([name, look, ids]) => ({ name, art: of(look).wide!, all: ids.map(titleOf) }));
+export const years: Record<string, number> = { 'amber-route': 1974, 'kestrel-station': 1979, 'parallax-motel': 1983, 'glasshouse-nine': 1986, emberline: 1988, winterkeep: 1993, 'paper-astronomers': 1997, 'night-ferry': 2003, 'low-sun': 2005, understory: 2008, saltglass: 2014, 'hollow-tide': 2017 };
 /** How many episodes are left. */
 export const lefts = ([['kestrel-station', 'Kestrel Station', 2], ['saltglass', 'Saltglass', 5], ['winterkeep', 'Winterkeep', 8], ['understory', 'Understory', 12], ['amber-route', 'The Amber Route', 31]] as const).map(([id, name, many]) => ({ name, many, line: `${many} episodes left`, arts: [of(id).tall!] }));
 export const rated = ([[5, 9, ['night-ferry', 'low-sun', 'saltglass', 'hollow-tide']], [4, 12, ['kestrel-station', 'understory', 'emberline', 'parallax-motel']], [3, 6, ['winterkeep', 'glasshouse-nine', 'paper-astronomers']], [2, 3, ['amber-route', 'emberline', 'winterkeep']], [1, 1, ['glasshouse-nine']]] as const).map(([stars, many, ids]) => ({ stars, name: `${stars} star${stars === 1 ? '' : 's'}`, line: `${many} title${many === 1 ? '' : 's'}`, many, arts: art(...ids) }));
@@ -103,11 +86,13 @@ export function reword<K extends keyof Said>(said: Said, word: K): Said {
 const groups: { name: string; from: number; all: string[] }[] = [
   { name: 'Ranked', from: 1, all: ['Window numbers*', 'Votes*', 'Front runner', 'Skyline', 'Steps', 'Fan'] },
   { name: 'Rows', from: 7, all: ['Slices*', 'Decks*', 'As long as you have*', 'Pick for me', 'Double bill', 'Records', 'Days', 'Bricks', 'Someone’s row'] },
-  { name: 'Titles', from: 16, all: ['Your match*', 'The cover in the title*', 'The reason follows you', 'This meets that', 'Who loves it*', 'What they share', 'Words out of the picture', 'A clock'] },
+  { name: 'Titles', from: 16, all: ['Your match*', 'The name out of its artwork*', 'The reason follows you', 'This meets that', 'Who loves it*', 'What they share', 'Words out of the picture', 'A clock'] },
   { name: 'Today’s, refined', from: 24, all: ['Say why once*', 'Faces in the title*', 'A way along*', 'One row is larger'] },
   { name: 'New', from: 28, all: ['Half seen*', 'Where you left off*', 'A page a day*', 'This or that*', 'A full evening', 'By colour', 'Through the years', 'What is left', 'How you rate*', 'People you keep watching', 'Finish the sentence*', 'Your stars', 'You and a friend'] },
 ];
-export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })) }));
+/** Approved by Taylor, so no idea any more. The others keep their numbers. */
+const approved = [3, 8, 12, 29];
+export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number)) }));
 /** Two ideas that are the same row. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
 export const rowOf = (number: number) => String(shares[number] ?? number);

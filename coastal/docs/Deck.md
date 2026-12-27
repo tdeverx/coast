@@ -18,7 +18,7 @@ Several pictures as one thing to open: a collection as a pile that fans out, as 
 
 ## Use
 
-A concept, not approved. Several pictures that are opened as one. One title is a [Card](Card.md). Their `Section` is `foot`.
+A `pile` and a `record` are approved, the other three are concepts. Several pictures that are opened as one. One title is a [Card](Card.md). Their `Section` is `foot`.
 
 ```svelte
 <Deck name="Lighthouse Trilogy" line="3 films" arts={[one, two, three]} onclick={open} />
@@ -28,5 +28,6 @@ A concept, not approved. Several pictures that are opened as one. One title is a
 <Deck as="record" name="Slow Harbour" line="June Alder" arts={[album.art]} />
 ```
 
+- In a [Section](Section.md) the one that opens lies over what is next to it, on both sides.
 - A `pile` and a `stack` take tall pictures, a `pair` wide ones, a `record` a square one, and a `person` a face and then two tall ones.
 - How many there are goes in `line`: a pile never shows more than three, and a stack gets no thicker than twelve.

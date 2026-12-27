@@ -23,7 +23,7 @@
   import { together } from '../materials/together';
   const side = useAside(), { share, scroll } = useMotion();
   provideRow();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, seen = $bindable(), instead, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -51,8 +51,6 @@
     foot?: boolean;
     /** How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. */
     high?: 1 | 2 | 4;
-    /** Which one stands at its start now, counted from 0, for a `Tracker` under it. A concept. */
-    seen?: number;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
     children: Snippet<[shown: string]>;
@@ -70,18 +68,11 @@
 
   /** Whether there is more to see on either side. */
   let row = $state<HTMLElement>(), before = $state(false), after = $state(false), stop = () => {};
-  /** Asked for by `show`, and too near the end to ever stand at the start. */
-  let asked: number | undefined;
   const ends: Attachment<HTMLElement> = (node) => {
     row = node;
-    if (!untrack(() => steps || seen !== undefined)) return;
+    if (!untrack(() => steps)) return;
     const read = () => {
       before = node.scrollLeft > 1; after = node.scrollLeft < node.scrollWidth - node.clientWidth - 1; // by hand: less than one px is a rounding
-      if (after) asked = undefined;
-      if (seen === undefined) return;
-      const from = node.offsetLeft + node.scrollLeft + parseFloat(getComputedStyle(node).paddingInlineStart), all = [...node.children] as HTMLElement[];
-      const first = all.findIndex((one) => one.offsetLeft + one.offsetWidth / 2 > from);
-      seen = asked ?? Math.max(0, first);
     };
     const off = resized(read, node);
     node.addEventListener('scroll', read, { passive: true });
@@ -100,13 +91,11 @@
   };
   const move = (to: number) => { stop(); if (row && Math.abs(to - row.scrollLeft) >= 1) stop = scroll(row, to - row.scrollLeft, () => {}); }; // by hand: the same
   const turn = (way: number) => { if (row) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + way * (row.clientWidth - parseFloat(getComputedStyle(row).scrollPaddingLeft) * 2))); }; // by hand: without both its sides
-  /** Brings the one at this place into view, counted from 0. With `first` it comes to stand at the start, wherever it was. */
-  export const show = (at: number, first = false) => {
+  /** Brings the one at this place into view, counted from 0. */
+  export const show = (at: number) => {
     const one = row?.children[at]?.getBoundingClientRect(), box = row?.getBoundingClientRect();
     if (!row || !one || !box) return;
-    if (!first) { if (one.left < box.left || one.right > box.right) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left)); return; }
-    asked = at;
-    move(Math.min(row.scrollWidth - row.clientWidth, Math.max(0, row.scrollLeft + one.left - box.left - parseFloat(getComputedStyle(row).paddingInlineStart))));
+    if (one.left < box.left || one.right > box.right) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left));
   };
 </script>
 
@@ -149,6 +138,7 @@
     /* It comes to rest with a card at its start, never halfway through one, or at its end. */
     scroll-snap-type: x mandatory;
     overflow-x: auto;
+    isolation: isolate;
     /* A row moves sideways only. Left to itself the other way becomes `auto` too, and what reaches below a card, like its glass under a pointer, then lets the wheel move the row instead of the page. */
     overflow-y: hidden;
     overscroll-behavior-x: contain;
@@ -162,5 +152,6 @@
   .row > :global([data-spans]) { --outer-card: var(--size-card); }
   [data-tall='large'] > :global([data-spans]) { --outer-card: var(--size-panel); }
   [data-high='4'] { grid-template-rows: repeat(4, auto); row-gap: var(--space-tight); }
-  .row > :global(*) { flex: none; scroll-snap-align: start; }
+  /* The one that opens lies over its neighbours on both sides, until it has closed again. by hand: only that a little open counts as open */
+  .row > :global(*) { flex: none; scroll-snap-align: start; z-index: calc(var(--near, 0) * 100); }
 </style>

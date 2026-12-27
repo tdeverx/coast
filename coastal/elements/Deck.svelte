@@ -60,6 +60,8 @@
 
   /* A pile lies a little askew. Pointed at it opens like a hand of cards, round the foot of the front one. by hand: far enough to see what the others are */
   [data-as='pile'] { padding-block: var(--space-nest) 0; margin-inline: var(--space-gap); }
+  /* They lie over what is next to it, and only the front one is pressed. */
+  .behind, .film, .disc { pointer-events: none; }
   .behind { position: absolute; inset: 0; transform-origin: bottom; }
   .left { transform: translateX(calc(-1 * (var(--space-nest) + var(--near) * var(--space-gap)))) rotate(calc(-0.008turn - var(--near) * 0.022turn)); }
   .right { transform: translateX(calc(var(--space-nest) + var(--near) * var(--space-gap))) rotate(calc(0.008turn + var(--near) * 0.022turn)); }
