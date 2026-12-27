@@ -1,19 +1,22 @@
 import * as v from 'valibot';
-import { primaryProfile, profileArtwork, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
+import { firstPicture, packArtwork, primaryProfile, profileArtwork, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
-import { accountSchema, hashToken, newSession, publicUser, randomToken, requireAdmin, requireChangeOf, requireNoSecondStep, requireUser, verifyPassword, type SessionUser, type Visitor } from './index';
+import { accountSchema, hashToken, newSession, notePassword, publicUser, randomToken, requireAdmin, requireChangeOf, requireNoSecondStep, requireUser, verifyPassword, type SessionUser, type Visitor } from './index';
 import { getSql } from '../db';
 import { featureChoicesSchema, getFeatureConfig, requireFeature } from '../features';
 import { decryptCredential, encryptCredential } from '../security/credentials';
 import { homeProfileFeatures } from '#lib/features.js';
 import { emptyInviteDefaults, memberPreferencesSchema, memberTimeZoneSchema, type InviteDefaults } from '#lib/auth/invites.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinInheritedFlags, homeJellyfinOptionalFlags, homeJellyfinPolicySchema, jellyfinSettingsSchema, syncPlayOptions, provisioningAccessWindows } from '#lib/auth/jellyfin-preset.js';
-import { provisionHouseholdJellyfin, provisioningKeyAuthority } from '#lib/providers/jellyfin/provisioning.server.js';
+import { applyJellyfinPreset, provisionHouseholdJellyfin, provisioningKeyAuthority, validatePresetLibraries } from '#lib/providers/jellyfin/provisioning.server.js';
 import { verifiedScreenLibraries } from '#lib/providers/jellyfin/access-proof.server.js';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import { ProviderHttpError } from '../security/provider-fetch';
 import { ProviderActionError } from '#lib/providers/contracts.js';
 import { queueHouseholdLifecycle, queueHouseholdPolicy, stopHomeMemberSessions } from './account-management.server';
+import { invalidateFeatureSubject } from '../config';
+import { forgetGates } from './gate.server.js';
+import { recordAccountEvent } from './invites.server';
 import { AppError } from '../security/errors';
 import { avatarRequestLimit, chosenAvatar, pruneAvatars, saveChosenAvatar } from '#lib/core/profile/avatar-storage.server.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
@@ -53,10 +56,11 @@ type ProfileRow = {
   id: string; name: string; artwork: string | null; locked: boolean;
   libraries: string[]; maximum_rating: number | null; hide_unrated: boolean;
   linked: boolean; linked_username: string | null; claim_pending: boolean;
-  unavailable: boolean; jellyfin_status: string | null; access: ManagedProfileAccess | null;
+  unavailable: boolean; jellyfin_status: string | null; access: ManagedProfileAccess | null; handover_until: Date | null;
 };
 const profileWait = 'Too many PIN attempts. Try again in 15 minutes.';
 const profileMissing = 'Profile not found.';
+const claimCode = v.pipe(v.string(),v.regex(/^[a-zA-Z0-9_-]{43}$/));
 const invalidPin = 'Incorrect PIN. Try again.';
 
 async function protectProfilePin(pin: string) {
@@ -119,7 +123,7 @@ async function savePin(tx: Sql, userId: string, hash: string) {
 }
 
 /** Serialize changes to who is in which home, so nobody can end up in two. */
-async function lockHomeMembership(tx: Sql) {
+export async function lockHomeMembership(tx: Sql) {
   await tx`SELECT pg_advisory_xact_lock(73001603)`;
 }
 
@@ -144,6 +148,7 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
       member.password_hash IS NOT NULL AS linked,
       member.username AS linked_username,
       p.claim_expires_at > now() AS claim_pending,
+      CASE WHEN ${manage} AND p.handover_until > now() THEN p.handover_until END AS handover_until,
       member.disabled OR p.admin_suspended OR NOT coalesce(member.membership_expires_at>now(),true) AS unavailable,
       CASE WHEN provision.lifecycle='apply-pending' THEN 'applying' ELSE provision.state END AS jellyfin_status,
       CASE WHEN ${manage} AND member.password_hash IS NULL THEN jsonb_build_object(
@@ -169,6 +174,7 @@ export async function homeProfilePicker(ownerId: string, manage=false, session?:
     jellyfinStatus:manage ? row.jellyfin_status ?? undefined : undefined,
     access:row.access ? {...row.access,jellyfinTimeZone:row.access.jellyfinTimeZone ?? undefined} : undefined,
     promotion: row.claim_pending ? 'pending' : undefined,
+    handover: row.handover_until ? new Date(row.handover_until).toISOString() : undefined,
     linkedAccount: manage && row.linked && row.linked_username ? { username: row.linked_username } : undefined,
   }));
   profiles.unshift({
@@ -304,7 +310,7 @@ export async function saveHomeProfile(actor: SessionUser | null, input: unknown,
       if (elsewhere) throw new AppError(409,'Leave the home you’re in before adding profiles to your own.');
       memberId = crypto.randomUUID();
       await tx`INSERT INTO users (id,username,settings,access_defaults) VALUES (${memberId},${'home-' + memberId},
-        ${{featurePermissions:{music:false,book:false,comic:false,game:false,social:false}}}::jsonb,
+        ${{featurePermissions:{music:false,book:false,comic:false,game:false,social:false},profile:{avatar:firstPicture()}}}::jsonb,
         '{"libraryOnly":true,"social":false,"sharing":false,"requests":false,"parties":false}'::jsonb)`;
       const [created] = await tx`INSERT INTO home_profiles (owner_id,member_id,libraries,maximum_rating,hide_unrated)
         VALUES (${owner.id},${memberId},(${{libraries}}::jsonb->'libraries'),${rating},${data.hideUnrated ?? false}) RETURNING id`;
@@ -320,27 +326,25 @@ export async function saveHomeProfile(actor: SessionUser | null, input: unknown,
   return result;
 }
 
-export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,adminOwner?:string) {
-  const owner = await managedOwner(editor,adminOwner);
-  await requireFeature(owner.id,'homeProfiles');
-  const profileId = checked(uuid,id);
+/** What a managed profile may do in Jellyfin right now, within what its owner may do there. */
+async function householdAccess(ownerId:string,profileId:string) {
   const db = getSql();
   const [profile] = await db<{member_id:string;libraries:string[];policy:Pick<ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'jellyfinConfiguration'>;
     state:string|null;authority_instance_id:string|null;disabled:boolean;hide_unrated:boolean}[]>`
     SELECT h.member_id,h.libraries,h.policy,p.state,p.authority_instance_id,u.disabled,h.hide_unrated
     FROM home_profiles h JOIN users u ON u.id=h.member_id AND u.password_hash IS NULL
     LEFT JOIN onboarding_provisioning p ON p.user_id=u.id
-    WHERE h.id=${profileId} AND h.owner_id=${owner.id}`;
+    WHERE h.id=${profileId} AND h.owner_id=${ownerId}`;
   if (!profile) throw new AppError(404,profileMissing);
   if (profile.disabled) throw new AppError(409,'Restore the profile before setting up Jellyfin.');
-  const allowed = new Set((await listHomeLibraries(owner.id)).map(library=>library.id));
+  const allowed = new Set((await listHomeLibraries(ownerId)).map(library=>library.id));
   if (profile.libraries.some(library=>!allowed.has(library)))
     throw new AppError(409,'A selected library is no longer verified. Refresh the shared Jellyfin library, then review this profile’s libraries.');
   const grants = profile.libraries.map(library=>library.split(':'));
   const [connectionId] = grants[0] ?? [];
   if (!connectionId || grants.some(([id])=>id!==connectionId))
     throw new AppError(400,'Choose verified libraries from one Jellyfin server.');
-  const source = await getJellyfin(owner.id,connectionId);
+  const source = await getJellyfin(ownerId,connectionId);
   const authority = await provisioningKeyAuthority(source.instance.id);
   if (profile.authority_instance_id && profile.authority_instance_id!==source.instance.id)
     throw new AppError(409,'Choose libraries on the profile’s existing Jellyfin server.');
@@ -374,7 +378,7 @@ export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,admin
     const value = Math.min(owner, (desired[key] ?? 0)>0 ? desired[key]! : Infinity);
     return Number.isFinite(value) ? value : unlimited;
   };
-  const scope = await homeAccessScope(owner.id);
+  const scope = await homeAccessScope(ownerId);
   function parentalLimit(key:'MaxParentalRating'|'MaxParentalSubRating') {
     const ownerLimit = typeof parent[key]==='number' ? parent[key] : Infinity;
     const limit = Math.min(ownerLimit,desired[key] ?? Infinity);
@@ -417,12 +421,20 @@ export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,admin
       BlockUnratedItems:[...new Set([...parentTags('BlockUnratedItems'),...desired.BlockUnratedItems??[],...(profile.hide_unrated ? ['Movie','Series'] : [])])] as InviteDefaults['jellyfin']['BlockUnratedItems'],
     },
   };
+  return {profile,source,authority,connectionId,defaults};
+}
+
+export async function syncManagedHomeProfile(editor:SessionUser,id:unknown,adminOwner?:string) {
+  const owner = await managedOwner(editor,adminOwner);
+  await requireFeature(owner.id,'homeProfiles');
+  const profileId = checked(uuid,id);
+  const {profile,source,authority,connectionId,defaults} = await householdAccess(owner.id,profileId);
   if (profile.state==='complete') {
     await queueHouseholdPolicy(editor,owner.id,profileId,defaults);
     return;
   }
   const generation = authority.generation;
-  await db.begin(async tx=>{
+  await getSql().begin(async tx=>{
     await requireFeature(owner.id,'homeProfiles',tx);
     // Match the census fence: instance before connection, without relying on a
     // joined query's row-lock order while a scan holds the instance exclusively.
@@ -576,13 +588,15 @@ export async function unlinkHomeMember(actor: SessionUser, id: unknown, asMember
     if (asMember && sessionId) await tx`UPDATE sessions SET home_picker=true,home_profile_id=null,home_owner_verified=false,
       previous_token_hash=null,previous_valid_until=null WHERE id=${sessionId} AND home_profile_id=${profileId}`;
     await tx`DELETE FROM home_profiles WHERE id=${profileId}`;
+    await tx`DELETE FROM notifications WHERE source_key=${'home-handover:'+profileId}`;
   });
 }
 
 // These act on the signed-in account, which on a shared device is the profile open there.
 export async function listOwnHomeProfiles(user: SessionUser): Promise<OwnProfile[]> {
-  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;username:string;displayName:string;nickname:string}[]>`
+  const rows = await getSql()<{id:string;name:string;home:string;avatar:string|null;locked:boolean;managed:boolean;username:string;displayName:string;nickname:string;handover:Date|null}[]>`
     SELECT p.id,coalesce(nullif(member.settings->>'homeNickname',''),nullif(member.settings#>>'{profile,displayName}',''),member.username) AS name,
+      CASE WHEN p.handover_until > now() THEN p.handover_until END AS handover,
       coalesce(nullif(owner.settings#>>'{profile,displayName}',''),owner.username) AS home,
       member.settings#>>'{profile,avatar}' AS avatar,member.password_hash IS NULL AS managed,
       member.username,coalesce(member.settings#>>'{profile,displayName}','') AS "displayName",coalesce(member.settings->>'homeNickname','') AS nickname,
@@ -591,7 +605,7 @@ export async function listOwnHomeProfiles(user: SessionUser): Promise<OwnProfile
     WHERE p.member_id=${user.id}
   `;
   return rows.map(row => ({ id:row.id, name:row.name, home:row.home, artwork:profileArtwork(row.avatar), locked:row.locked,
-    managed:row.managed, account:row.managed ? undefined : { username:row.username, displayName:row.displayName, nickname:row.nickname } }));
+    managed:row.managed, handover:row.handover ? new Date(row.handover).toISOString() : undefined, account:row.managed ? undefined : { username:row.username, displayName:row.displayName, nickname:row.nickname } }));
 }
 
 export async function saveOwnHomeProfile(user: SessionUser, input: unknown) {
@@ -640,35 +654,99 @@ export async function cancelHomePromotion(owner: SessionUser,id: unknown) {
   });
 }
 
+/** The age limit of a managed profile is Coast's own. On an account of its own Jellyfin has to keep it, which counts in years too. */
+function keptAccess(defaults:InviteDefaults,limit:number|null):InviteDefaults {
+  const age = Math.min(limit ?? Infinity,defaults.jellyfin.MaxParentalRating ?? Infinity);
+  return {...defaults,access:{},jellyfin:{...defaults.jellyfin,MaxParentalRating:Number.isFinite(age) ? age : null}};
+}
+type Claimed = { id:string; owner_id:string; member_id:string; maximum_rating:number|null; revision:string|null; state:string|null; lifecycle:string|null; remote_id:string|null };
+const claimable = (db:Sql,claim:string) => db<Claimed[]>`
+  SELECT p.id,p.owner_id,p.member_id,p.maximum_rating,job.xmin::text AS revision,job.state,job.lifecycle,job.remote_id
+  FROM home_profiles p JOIN users member ON member.id=p.member_id AND member.password_hash IS NULL AND NOT member.disabled
+  LEFT JOIN onboarding_provisioning job ON job.user_id=p.member_id
+  WHERE p.claim_hash=${claim} AND p.claim_expires_at>now()`;
+const claimGone = () => new AppError(404,'This profile invite has expired.');
+
+/**
+ * Puts today's limits on the Jellyfin account Coast made for them, before the account is theirs. Without a way to do that
+ * they start without it, which is safer than starting without limits. Jellyfin being silent is no reason: then they try again.
+ */
+async function carryAccess(profile:Claimed):Promise<InviteDefaults|null> {
+  if (profile.state!=='complete' || !profile.remote_id || !['','active','apply-pending'].includes(profile.lifecycle ?? '')) return null;
+  try {
+    const {authority,defaults} = await householdAccess(profile.owner_id,profile.id), kept = keptAccess(defaults,profile.maximum_rating);
+    const remote = await authority.adapter.userForProvisioning(profile.remote_id);
+    if (remote.Policy.IsAdministrator!==false || remote.Policy.IsDisabled===true) return null;
+    await validatePresetLibraries(authority.adapter,kept.folders,kept.jellyfin);
+    await applyJellyfinPreset(authority.adapter,profile.remote_id,remote,kept,profile.member_id);
+    return kept;
+  } catch (cause) {
+    if (cause instanceof AppError && cause.status<500 || cause instanceof ProviderActionError) return null;
+    void logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)});
+    throw new AppError(502,'Jellyfin didn’t answer, so your libraries can’t come along yet. Try again in a moment.');
+  }
+}
+
+/** Who a link is for, so the page can greet them. The link itself is the secret, so this says nothing else about anyone. */
+export async function lookAtClaim(code: unknown) {
+  const claim = await hashToken(checked(claimCode,code)), [profile] = await claimable(getSql(),claim);
+  if (!profile) throw claimGone();
+  const [row] = await getSql()<{name:string;face:string|null;home:string}[]>`SELECT coalesce(m.settings#>>'{profile,displayName}','') AS name,m.settings#>>'{profile,avatar}' AS face,
+    coalesce(nullif(o.settings#>>'{profile,displayName}',''),o.username) AS home FROM users m,users o WHERE m.id=${profile.member_id} AND o.id=${profile.owner_id}`;
+  // A picture they uploaded needs a session to be seen, so before there is one only a picked one shows.
+  return { name:row.name, home:row.home, face:row.face && packArtwork(row.face)?.image };
+}
+
+/**
+ * A managed profile becomes a Coast account with everything it had, and stays in the home as someone with an account of their
+ * own. `kept` says whether their libraries came along, with the limits they had.
+ */
 export async function claimHomeProfile(input: unknown, visitor?: Visitor) {
-  const data = checked(v.object({...accountSchema.entries,code:v.pipe(v.string(),v.regex(/^[a-zA-Z0-9_-]{43}$/))}),input);
-  const claim = await hashToken(data.code), passwordHash = await Bun.password.hash(data.password);
+  const data = checked(v.object({...accountSchema.entries,code:claimCode,pin:v.optional(v.union([v.literal(''),pinSchema]))}),input);
+  const claim = await hashToken(data.code), [profile] = await claimable(getSql(),claim);
+  if (!profile) throw claimGone();
+  const passwordHash = await Bun.password.hash(data.password), pin = data.pin ? await protectProfilePin(data.pin) : null;
+  const [taken] = await getSql()`SELECT 1 FROM users WHERE username=${data.username}`;
+  if (taken) throw new AppError(409,'That username is already in use.','username_taken');
+  const access = await carryAccess(profile);
   try {
     const member = await getSql().begin(async tx => {
-      const [candidate] = await tx`SELECT owner_id FROM home_profiles WHERE claim_hash=${claim} AND claim_expires_at>now()`;
-      if (!candidate) throw new AppError(404,'This profile invite has expired.');
-      await requireFeature(candidate.owner_id,'homeProfiles',tx);
-      const [profile] = await tx`SELECT p.* FROM home_profiles p JOIN users member ON member.id=p.member_id
-        WHERE claim_hash=${claim} AND claim_expires_at>now() AND member.password_hash IS NULL AND NOT member.disabled FOR UPDATE OF p`;
-      if (!profile) throw new AppError(404,'This profile invite has expired.');
+      await requireFeature(profile.owner_id,'homeProfiles',tx);
+      await tx`SELECT id FROM home_profiles WHERE id=${profile.id} FOR UPDATE`;
+      const [now] = await claimable(tx,claim);
+      if (!now) throw claimGone();
+      if (now.owner_id!==profile.owner_id || now.revision!==profile.revision || now.maximum_rating!==profile.maximum_rating)
+        throw new AppError(409,'Something about this profile just changed. Try again.');
       const [member] = await tx`UPDATE users SET username=${data.username},password_hash=${passwordHash},email=${data.email || null},
         settings=(settings-'featurePermissions') || jsonb_build_object('profile',
           coalesce(settings->'profile','{}'::jsonb) || ${data.displayName ? {displayName:data.displayName} : {}}::jsonb),
         access_defaults='{}'::jsonb WHERE id=${profile.member_id} RETURNING *`;
+      await notePassword(tx,profile.member_id);
       await tx`UPDATE playback_sessions SET state='stopped',updated_at=now() WHERE user_id=${profile.member_id} AND state<>'stopped'`;
-      await tx`UPDATE provider_connections SET status='disconnected',credentials=null
-        WHERE user_id=${profile.member_id} AND instance_id IN (
-          SELECT authority_instance_id FROM onboarding_provisioning WHERE user_id=${profile.member_id}
-        )`;
-      await tx`DELETE FROM onboarding_provisioning WHERE user_id=${profile.member_id}`;
-      // The home owner could have set this PIN, so it does not follow a new account.
+      if (access) await tx`UPDATE onboarding_provisioning SET active_defaults=${access}::jsonb,folders=(${{folders:access.folders}}::jsonb->'folders'),
+        lifecycle='active',updated_at=now() WHERE user_id=${profile.member_id}`;
+      else {
+        await tx`UPDATE provider_connections SET status='disconnected',credentials=null
+          WHERE user_id=${profile.member_id} AND instance_id IN (
+            SELECT authority_instance_id FROM onboarding_provisioning WHERE user_id=${profile.member_id}
+          )`;
+        await tx`DELETE FROM onboarding_provisioning WHERE user_id=${profile.member_id}`;
+      }
+      // The home owner could have set this PIN, so it does not follow a new account. One they choose now is theirs.
       await tx`DELETE FROM profile_pins WHERE user_id=${profile.member_id}`;
-      await tx`DELETE FROM home_profiles WHERE id=${profile.id}`;
+      if (pin) await savePin(tx,profile.member_id,pin);
+      await tx`UPDATE home_profiles SET libraries='[]'::jsonb,maximum_rating=NULL,hide_unrated=false,policy='{"jellyfin":{}}'::jsonb,
+        admin_suspended=false,claim_hash=NULL,claim_expires_at=NULL WHERE id=${profile.id}`;
+      // Wherever the profile was open, it asks who is there again.
+      await tx`UPDATE sessions SET home_picker=true,home_profile_id=NULL,home_owner_verified=false,previous_token_hash=NULL,previous_valid_until=NULL
+        WHERE home_profile_id=${profile.id}`;
+      await recordAccountEvent(tx,'account.promoted',profile.member_id,profile.member_id);
       return publicUser(member);
     });
-    return newSession(member,visitor);
+    invalidateFeatureSubject(member.id); forgetGates();
+    return {...await newSession(member,visitor),kept:!!access};
   } catch (error) {
-    if ((error as {errno?:string}).errno === '23505') throw new AppError(409,'That username is already in use.');
+    if ((error as {errno?:string}).errno === '23505') throw new AppError(409,'That username is already in use.','username_taken');
     throw error;
   }
 }

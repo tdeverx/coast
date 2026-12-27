@@ -51,7 +51,7 @@ export const socialSettingsSchema = v.object({
 });
 export const emojis = ['❤️','😂','😮','😢','🔥'] as const;
 export const reactionLabels:Record<typeof emojis[number],string>={'❤️':'Love','😂':'Laugh','😮':'Surprised','😢':'Sad','🔥':'Fire'};
-export type NotificationData = {actorId:string; subjectId:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;feedback?:never}
+export type NotificationData = {actorId?:string; subjectId?:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;feedback?:never}
  | {feedback:{kind:'info'|'error';pending:boolean;occurrence?:string};actorId?:never;subjectId?:never;destination?:never;actions?:never;workId?:never};
 
 export function activityAction(kind:string) {

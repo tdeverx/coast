@@ -63,6 +63,9 @@
     {/if}
   </Cells>
   {#if settings.of(group('watching').settings).length || mine}<Lines of="watching" {settings} first={watching} always />{/if}
-  {#if home}<Home {onopen} />{/if}
+  {#if home || homes.own.length}<Home {onopen} />{/if}
+  {#if homes.more}<Cells title="What you can watch" message={homes.more.asked ? 'An admin looks at it. You hear what they say.' : undefined}>
+    <Cell icon="key" label="Ask for access" line="An admin can give you more libraries" value={homes.more.asked ? 'Asked' : undefined} busy={homes.doing === 'more'} disabled={homes.more.asked} onclick={() => void homes.ask()} />
+  </Cells>{/if}
   {#if invites}<Invited />{/if}
 </Stack>

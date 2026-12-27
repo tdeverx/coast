@@ -10,7 +10,7 @@ import { sampleSlowDatabaseUse } from '#lib/server/diagnostics/runtime.js';
 import { correlationId } from '#lib/diagnostics.js';
 import { featureEnabled } from '#lib/experimental.js';
 import { forgetKept, keepsArtwork, keptArtwork } from '#lib/media/kept-artwork.js';
-import { ARRIVAL_COOKIE, arrivalPath, hintsArrival, hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, INVITE_DOOR, nextPath } from '#lib/interface.js';
+import { ARRIVAL_COOKIE, arrivalPath, CLAIM, CLAIM_DOOR, hintsArrival, hintsNext, INTERFACE_COOKIE, INTERFACE_PROBE, INVITE_DOOR, nextPath } from '#lib/interface.js';
 import { experimentalPathFeature } from '#lib/server/experimental.js';
 
 import {
@@ -84,15 +84,17 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   const signsIn = event.url.pathname === '/api/v1/sign-in' || event.url.pathname.startsWith('/api/v1/sign-in/');
   // The new way in asks who is watching on the page where people sign in.
   const door = hintsArrival(event.request.headers.get('cookie')), asksWho = door && event.url.pathname === '/login';
+  // A link for an account of their own opens over whoever is here too: the profile it is for may be the one that is open.
+  const claims = door && [CLAIM, CLAIM_DOOR].includes(event.url.pathname);
   const hint = { path: '/', httpOnly: false, sameSite: 'lax', secure: event.url.protocol === 'https:' } as const, lasting = { ...hint, maxAge: 60 * 60 * 24 * 400 };
   const homeRoute = event.url.pathname === '/home-profiles' || event.url.pathname === '/api/v1/home-profiles';
   const pickerImage = event.request.method === 'GET' && event.url.pathname.startsWith('/api/v1/profile/avatar/');
-  if (event.locals.home?.choosing && !signsIn && !asksWho && !pickerImage && (!homeRoute || door && event.url.pathname === '/home-profiles' && event.request.method === 'GET' && !event.isDataRequest) && !['/logout','/setup'].includes(event.url.pathname)) {
+  if (event.locals.home?.choosing && !signsIn && !asksWho && !claims && !pickerImage && (!homeRoute || door && event.url.pathname === '/home-profiles' && event.request.method === 'GET' && !event.isDataRequest) && !['/logout','/setup'].includes(event.url.pathname)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'Choose a profile first.'},{status:403});
     const next = homeRoute ? event.url.searchParams.get('next') : event.url.pathname + event.url.search;
     redirect(303,door ? '/login' + (next && next !== '/' ? '?' + new URLSearchParams({ next }) : '') : '/home-profiles');
   }
-  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !asksWho && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
+  if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !asksWho && !claims && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
     if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});
     redirect(303,'/library');
   }
@@ -110,16 +112,16 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   event.locals.needsTmdb = setup.needsTmdb;
   const config = gate?.config ?? await getFeatureConfig(event.locals.user?.id ?? null);
   const publicObservation = event.url.pathname === '/api/v1/analytics/events' && event.request.method === 'POST' && config.siteAccess === 'public-read-only';
-  const isPublic = signsIn || publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite','/home-profiles/claim'].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
+  const isPublic = signsIn || publicObservation || loginPreview || ['/login', '/setup', '/register', '/invite', CLAIM].includes(event.url.pathname) || ['GET', 'HEAD'].includes(event.request.method) && isPublicReadPath(event.url.pathname, config.siteAccess);
   if (!event.locals.user && !isPublic) {
     if (event.url.pathname.startsWith('/api/'))
       return Response.json({ error: 'Your session has expired. Sign in to continue.' }, { status: 401 });
     // The way to the new interface for a browser nobody is signed in to, as /classic is the way back.
     // An invite from the new interface opens its way in too, and the code behind the # stays with the browser.
-    const asked = ['/next', INVITE_DOOR].includes(event.url.pathname);
+    const asked = ['/next', INVITE_DOOR, CLAIM_DOOR].includes(event.url.pathname);
     if (asked) event.cookies.set(ARRIVAL_COOKIE, 'next', lasting);
     if (event.url.pathname === '/classic') event.cookies.delete(ARRIVAL_COOKIE, { ...hint, secure: false });
-    redirect(303, event.locals.setup ? '/setup' : asked && event.url.pathname === INVITE_DOOR ? '/invite' : '/login');
+    redirect(303, event.locals.setup ? '/setup' : asked && event.url.pathname !== '/next' ? event.url.pathname.slice('/next'.length) : '/login');
   }
 
   if (event.locals.setup && !signsIn && event.url.pathname !== '/setup') redirect(303, '/setup');

@@ -90,7 +90,7 @@ import { handleConflicts } from './conflicts.server';
 import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
-import { handleHomeProfiles } from './home-profiles.server';
+import { handleHandover, handleHomeProfiles } from './home-profiles.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -160,6 +160,7 @@ export const handler: RequestHandler = async (event) => {
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }
     if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home,url.searchParams.get('owner')));
+    if(path[0]==='home-profiles'&&path[1]==='handover'&&path.length>2&&path.length<5)return Response.json(await handleHandover(user,locals.home,method,path.slice(2),()=>readBody(request)));
     if(path[0]==='member-invites') {
       await requireFeature(uid,'social');
       if(method==='GET'&&path.length===1)return Response.json(await memberInviteOverview(user,url.searchParams));

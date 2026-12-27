@@ -33,7 +33,7 @@
   const tab = $derived(yours.find(({ id }) => id === path[0])), in1 = $derived(path[1]);
   const about = $derived(user.settings.profile ?? {});
   /** Coast takes a picture with the words round it, so those go along as they are. */
-  const wear = (avatar: string | null) => change('profile', { action: 'edit', displayName: about.displayName ?? '', bio: about.bio ?? '', avatar });
+  const wear = (avatar: string) => change('profile', { action: 'edit', displayName: about.displayName ?? '', bio: about.bio ?? '', avatar });
   const into = (id: string) => onopen([...path, id]);
   /** What shows through a theme's rounds: the largest picture of the page beside it, so a theme is seen on what someone was looking at. Coast's own mark where there is none. */
   const seen = () => [...document.querySelectorAll<HTMLImageElement>('[data-layer="content"] img')].filter((one) => one.currentSrc && one.naturalWidth >= 300).sort((a, b) => b.naturalWidth - a.naturalWidth)[0]?.currentSrc ?? '/coast-mark.png';

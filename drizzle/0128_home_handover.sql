@@ -1,0 +1,2 @@
+ALTER TABLE "home_profiles" ADD COLUMN "handover_until" timestamp with time zone;--> statement-breakpoint
+CREATE UNIQUE INDEX "home_profiles_handover_idx" ON "home_profiles" USING btree ("owner_id") WHERE "home_profiles"."handover_until" is not null;

@@ -1,7 +1,7 @@
 // Who lives in your home: how each profile reads, what is sent when something about it changes, and what Jellyfin holds it to.
 // Coast keeps all of it the way the classic interface does. Pure, so it can be tested.
 import { homeProfileFeatures } from '#lib/features.js';
-import { initialManagedAccess, primaryProfile, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
+import { initialManagedAccess, primaryProfile, type HandoverPreview, type HomeAccessScope, type ManagedProfileAccess, type OwnProfile, type Profile, type ProfileLibrary } from '#lib/auth/home-profile.js';
 import { homeJellyfinConfigurationSchema, homeJellyfinPolicySchema } from '#lib/auth/jellyfin-preset.js';
 import type { Schedule } from '../../people/hours';
 import { jellyfin } from '../jellyfin';
@@ -9,7 +9,7 @@ import type { Setting, Value } from '../kinds';
 import { same } from '../sets';
 
 /** What `GET home-profiles` gives. `profiles` is empty while someone else's profile is open on this device, or the home is not theirs to look after. */
-export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null };
+export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null; /** Unset unless you can ask for more than you have. */ more?: { asked: boolean } | null };
 export type Who = 'you' | 'linked' | 'profile';
 export const whoOf = (one: Pick<Profile, 'id' | 'linkedAccount'>): Who => (one.id === primaryProfile ? 'you' : one.linkedAccount ? 'linked' : 'profile');
 
@@ -23,7 +23,23 @@ export function about(one: Profile, now = Date.now()): string | undefined {
   if (over && Date.parse(over) <= now) return 'Their time is up';
   if (one.unavailable) return 'Can’t sign in now';
   if (one.promotion === 'pending') return 'Gets their own account';
+  if (one.handover) return 'Can take over your home';
   return who === 'linked' ? 'Has their own account' : undefined;
+}
+
+/** Ana. Ana and Theo. Ana, Theo and Wren. */
+const listed = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
+/** What handing over a home does, said to whoever gives it or to whoever gets it. Nothing in it is a surprise after. */
+export function handsOver({ from, to, profiles, linked, stays, locked }: HandoverPreview, giving: boolean): string {
+  const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${linked} ${linked === 1 ? 'person' : 'people'} with an account`;
+  const inside = listed([...profiles.map(({ name }) => name), ...(many ? [many] : [])]);
+  return [
+    inside ? `${giving ? `${to} looks` : 'You look'} after ${inside} from then on.` : `${giving ? `${to} looks` : 'You look'} after the home from then on.`,
+    stays ? `${giving ? 'You stay in it as a profile, and keep your account.' : `${from} stays in it.`}` : giving ? 'You leave it, because an admin or someone with a second step can’t be opened on a shared screen. You keep your account.' : `${from} leaves it.`,
+    less.length ? `${listed(less)} ${less.length === 1 ? 'loses' : 'lose'} the libraries ${giving ? `${to} doesn’t` : 'you don’t'} have.` : '',
+    giving && stays && !locked ? 'Set a PIN first if not everyone there may open your account.' : '',
+    'Shared screens have to sign in again.', giving ? `Nothing changes until ${to} says yes, within a week.` : '',
+  ].filter(Boolean).join(' ');
 }
 
 export const isPin = (text: string) => /^\d{4}$/.test(text);
