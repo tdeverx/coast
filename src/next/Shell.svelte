@@ -89,9 +89,9 @@
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
   /** Opens settings in the sidebar, for an address of the classic ones. Says whether it is one. What stands after the # is a key or what is wrong. */
   function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get'> }) {
-    const [, first, section] = pathname.split('/'), service = searchParams.get('service');
+    const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first !== 'settings') return false;
-    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted ? ['profile'] : ['security']);
+    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
     if (hash === '#stolen') safe.stolen = true;

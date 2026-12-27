@@ -4,6 +4,7 @@ import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import * as v from 'valibot';
 import { getSql } from '../db';
 import { inviteDefaultsSchema } from '#lib/auth/invites.js';
+import { firstPicture } from '#lib/auth/home-profile.js';
 import { registrationFields } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
 import { startTraktAuthorization, type TraktAuthorizationContext } from '#lib/providers/trakt/connection.server.js';
@@ -52,7 +53,7 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
     if ((data.code || inviteOnly || current.registrationMode === 'invite') && !invite) throw new AppError(400,badInvite);
     const defaults = invite?.defaults ? v.parse(inviteDefaultsSchema,invite.defaults) : null;
     const [row] = await sql`insert into users (id,username,password_hash,role,settings,access_defaults,membership_expires_at)
-      values (${joined?.userId ?? crypto.randomUUID()},${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName}}}::jsonb,
+      values (${joined?.userId ?? crypto.randomUUID()},${data.username},${passwordHash},'user',${{...defaults?.preferences,...defaults?.sharingGrant&&{allowPlaybackSharing:true,featurePermissions:{sharing:true}},profile:{displayName:data.displayName,avatar:firstPicture()}}}::jsonb,
       ${defaults?.access ?? {}}::jsonb,now()+${defaults?.membershipDays ?? null}::integer*interval '1 day')
       returning id,username,email,role,settings,access_defaults`;
     await sql`insert into user_onboarding(user_id,required_provider)

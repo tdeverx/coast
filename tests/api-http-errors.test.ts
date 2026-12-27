@@ -5,14 +5,14 @@ import {AppError} from '../src/lib/server/security/errors';
 import {DomainError} from '../src/lib/core/errors';
 import {ProviderActionError} from '../src/lib/providers/contracts';
 import {ProviderHttpError} from '../src/lib/server/security/provider-fetch';
-import {providerApiError} from '../src/lib/server/security/provider-api-error';
+import {plainly,providerApiError} from '../src/lib/server/security/provider-api-error';
 import {classifyFailure,diagnosticErrorCode} from '../src/lib/server/diagnostics';
 import {requestDiagnostics} from '../src/lib/server/diagnostics/request';
 
 // Exercise the current catch owners with real installed error classes. Only the
 // diagnostic write is inert; these authored cases do not exercise HTTP or data.
 const dependencies={json,isHttpError,v,AppError,DomainError,ProviderActionError,ProviderHttpError,
-  providerApiError,classifyFailure,diagnosticErrorCode,requestDiagnostics,logDiagnostic:async()=>{}};
+  plainly,providerApiError,classifyFailure,diagnosticErrorCode,requestDiagnostics,logDiagnostic:async()=>{}};
 const owners={central:'../src/lib/server/api/index.server.ts',
   insights:'../src/routes/api/v1/media/[id]/insights/+server.ts'} as const;
 const catches=Object.fromEntries(await Promise.all(Object.entries(owners).map(async([owner,path])=>{
@@ -60,6 +60,11 @@ test('API catch owners trust Kit errors while preserving redaction, provider map
     const result=await invoke(owner,new AppError(403,'Feature disabled.','feature_disabled'));
     expect(result.status).toBe(403);expect(JSON.parse(result.body)).toEqual({error:'Feature disabled.',code:'feature_disabled'});
   }
+  // A proxy would put its own page in the place of these two.
+  for(const status of [502,504]){
+    const result=await invoke('central',new AppError(status,'Jellyfin did not answer.'));
+    expect(result.status).toBe(503);expect(JSON.parse(result.body).error).toBe('Jellyfin did not answer.');
+  }
   const domain=await invoke('central',new DomainError('Missing work.',404,'not_found'));
   expect(domain.status).toBe(404);expect(JSON.parse(domain.body)).toEqual({error:'Missing work.',code:'not_found'});
   const invalid=v.safeParse(v.string(),42);if(invalid.success)throw Error('Expected invalid input.');
@@ -69,7 +74,7 @@ test('API catch owners trust Kit errors while preserving redaction, provider map
   expect(permission.status).toBe(403);expect(JSON.parse(permission.body)).toEqual({error:'Access denied.',code:'permission'});
   for(const status of [401,403,503]){
     const result=await invoke('central',new ProviderHttpError(status,null,{error:secret}));
-    expect(result.status).toBe(502);
+    expect(result.status).toBe(503);
     expect(JSON.parse(result.body)).toEqual({code:status===503?'provider_unavailable':'provider_rejected',
       error:status===503?'The connected service could not complete this request. Try again later.'
         :'The connected service rejected this request. Check its credentials and permissions.'});

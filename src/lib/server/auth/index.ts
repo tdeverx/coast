@@ -7,6 +7,7 @@ import { queueFeatureTransition } from '#lib/application/feature-transition.serv
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
 import type { SQL } from 'bun';
+import { firstPicture } from '#lib/auth/home-profile.js';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
 import { seasonalPreferencesSchema } from '#lib/seasonal/schema.js';
@@ -204,7 +205,7 @@ export async function createFirstAdmin(input: unknown, visitor?: Visitor): Promi
     const [count] = await sql`SELECT EXISTS (SELECT 1 FROM users) AS exists`;
     if (count.exists) throw new AppError(409, 'Coast has already been set up.');
     const [row] =
-      await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username}}}::jsonb) RETURNING *`;
+      await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username,avatar:firstPicture()}}}::jsonb) RETURNING *`;
     return publicUser(row);
   });
   return newSession(user, visitor);
@@ -351,7 +352,7 @@ export async function createUser(actor: SessionUser | null, input: unknown): Pro
   const passwordHash = await hashPassword(account.password);
   try {
     const [row] =
-      await getSql()`INSERT INTO users (username, password_hash, email, role) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, ${account.role}) RETURNING *`;
+      await getSql()`INSERT INTO users (username, password_hash, email, role, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, ${account.role}, ${{profile:{avatar:firstPicture()}}}::jsonb) RETURNING *`;
     return publicUser(row);
   } catch (error) {
     if ((error as { errno?: string }).errno === '23505')
@@ -604,7 +605,8 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
   return settings;
 }
 
-async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) {
+/** Ends what is open in someone's home: the devices it is shared on, and whatever its managed profiles play. */
+export async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) {
   await tx`DELETE FROM sessions WHERE user_id=${ownerId} AND (home_picker OR home_profile_id IS NOT NULL)`;
   const stopped = await tx`UPDATE playback_sessions s SET state='stopped',updated_at=now()
     FROM home_profiles p JOIN users u ON u.id=p.member_id AND u.password_hash IS NULL

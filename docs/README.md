@@ -21,6 +21,7 @@
 - [Design](design.md): inherited visual language and UI composition.
 - [Chart preview](chart-preview.md): non-approved chart families, fictional fixtures and preview isolation.
 - [Signing in and security](sign-in.md) — ways in, second step, devices, letters and what an older version does not know.
+- [Homes](homes.md) — giving a home to someone else, managed profiles that get an account, asking for access, pictures.
 - [Synced experiences and invitation onboarding](synced-experiences.md) — experimental playback sessions and initial-import registration.
 - [Invitations and experiments](invitations.md): signup links, provisioning, disposable playback and four first passes.
 - [Public API](public-api.md): scoped tokens, reads, writes, signed webhooks, pagination and errors.

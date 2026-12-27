@@ -133,12 +133,16 @@ export const homeProfiles = pgTable('home_profiles', {
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
+  /** The owner offered this linked account the home, until then. */
+  handoverUntil: timestamp('handover_until', { withTimezone: true }),
   createdAt: createdAt(),
 }, t => [
   index('home_profiles_owner_order_idx').on(t.ownerId, t.createdAt, t.id),
   // An account can be in one home at a time.
   uniqueIndex('home_profiles_member_idx').on(t.memberId),
   uniqueIndex('home_profiles_claim_idx').on(t.claimHash).where(sql`${t.claimHash} is not null`),
+  // A home is offered to one person at a time.
+  uniqueIndex('home_profiles_handover_idx').on(t.ownerId).where(sql`${t.handoverUntil} is not null`),
 ]);
 
 /** The PIN that opens an account's profile. It belongs to the account, whichever home it is in. */

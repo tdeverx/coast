@@ -8,7 +8,7 @@ import { dataDirectory } from '#lib/server/security/credentials.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { avatarBackupLease } from '#lib/backups/model.js';
-import { packArtwork } from '#lib/auth/home-profile.js';
+import { firstPicture, firstPictures, packArtwork } from '#lib/auth/home-profile.js';
 
 export const avatarRequestLimit = 7 * 1024 * 1024;
 const directory = () => join(dataDirectory(), 'avatars');
@@ -71,10 +71,18 @@ export function chosenAvatar(avatar:string|null) {
   return !avatar || avatar.startsWith('/api/') || packArtwork(avatar) ? avatar : avatarImage(avatar);
 }
 
+/** Nothing chosen keeps the picture there is, because everyone has one. */
 export async function saveChosenAvatar(userId:string,chosen:ReturnType<typeof chosenAvatar>,current:string|null|undefined) {
   if (typeof chosen === 'object' && chosen) return storeAvatar(userId,chosen);
   if (chosen?.startsWith('/api/') && chosen !== current) throw new AppError(400,'Choose your own profile icon.');
-  return chosen;
+  return chosen || current || firstPicture();
+}
+
+/** Gives a picture to everyone who has none: whoever was here before Coast handed them out, and whoever an older version let in since. */
+export async function dressEveryone() {
+  await getDb().execute(sql`update users set settings = settings || jsonb_build_object('profile', coalesce(settings->'profile', '{}'::jsonb)
+    || jsonb_build_object('avatar', (${JSON.stringify(firstPictures)}::jsonb)->>(floor(random() * ${firstPictures.length})::int)))
+    where coalesce(settings#>>'{profile,avatar}', '') = ''`);
 }
 
 /** Delete only the known previous asset, serialized with any newer profile save.

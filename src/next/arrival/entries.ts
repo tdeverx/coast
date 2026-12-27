@@ -2,8 +2,8 @@
 import type { ComponentProps } from 'svelte';
 import type { Cell, Field } from 'coastal';
 
-export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'bringing' | 'waits';
-export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass';
+export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits';
+export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass' | 'pin';
 export type Entry = { key: Key; label: string; icon: ComponentProps<typeof Cell>['icon'] } & Pick<ComponentProps<typeof Field>, 'kind' | 'autocomplete' | 'note' | 'placeholder' | 'length'>;
 
 const username: Entry = { key: 'username', label: 'Username', icon: 'user', autocomplete: 'username', length: 32 };
@@ -26,10 +26,12 @@ export const entries: Partial<Record<StepId, Entry[]>> = {
 };
 /** A new server asks for all of it at once. */
 export const owner: Entry[] = [username, ...fresh];
+/** Someone who had a profile in a home. The PIN is for the others there. */
+export const claimed: Partial<Record<StepId, Entry[]>> = { you: [username], choose: [...fresh, { key: 'pin', label: 'PIN', icon: 'shield', kind: 'password', note: optional, placeholder: 'Four digits', autocomplete: 'off', length: 4 }] };
 /** The Jellyfin of a new server, and someone's own account in one that is connected. */
 export const servers: Entry[] = [{ key: 'address', label: 'Address', icon: 'globe', kind: 'url', autocomplete: 'off', placeholder: 'http://192.168.1.10:8096' }, { key: 'jellykey', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }];
 export const theirs: Entry[] = [{ key: 'theirs', label: 'Username', icon: 'user', autocomplete: 'off' }, { key: 'theirpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }];
-export const blank = (): Record<Key, string> => ({ username: '', to: '', password: '', again: '', recovery: '', invite: '', nickname: '', tmdb: '', address: '', jellykey: '', theirs: '', theirpass: '', host: '', from: '', hostname: '', hostpass: '' });
+export const blank = (): Record<Key, string> => ({ username: '', to: '', password: '', again: '', recovery: '', invite: '', nickname: '', tmdb: '', address: '', jellykey: '', theirs: '', theirpass: '', host: '', from: '', hostname: '', hostpass: '', pin: '' });
 /** An invite as people paste it: the whole link, or only the code out of it. */
 export const inviteOf = (typed: string) => /(?:^|[#&?](?:invite|code)=)([A-Za-z0-9_-]{43})$/.exec(typed.trim())?.[1];
 /** A mail server as people write it, with a port when it is not the usual one. The usual ones say how it keeps letters private. */

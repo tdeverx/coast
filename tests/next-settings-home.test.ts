@@ -3,7 +3,7 @@ import { initialManagedAccess, primaryProfile, type HomeAccessScope, type Profil
 import { homeJellyfinConfigurationSchema, homeJellyfinPolicySchema } from '../src/lib/auth/jellyfin-preset';
 import type { Setting, Value } from '../src/next/settings/kinds';
 import { same } from '../src/next/settings/sets';
-import { about, bodyOf, changeTo, dayOf, endOf, forget, fresh, hoursTo, idle, inAccess, inside, isPin, read, shelves, speedOf, speedTo, startOf, useOptions, usesOf, using, whoOf } from '../src/next/settings/yours/living';
+import { about, bodyOf, changeTo, dayOf, endOf, forget, fresh, handsOver, hoursTo, idle, inAccess, inside, isPin, read, shelves, speedOf, speedTo, startOf, useOptions, usesOf, using, whoOf } from '../src/next/settings/yours/living';
 import { names } from '../src/next/settings/yours/names';
 import { cameTo, left, mayAsk, says } from '../src/next/settings/yours/sending';
 import { built, titleOf } from '../src/next/settings/yours/tabs';
@@ -112,4 +112,11 @@ test('invites say how many are left, and when you may ask', () => {
   expect([mayAsk({ grant: grant(0), request: null }), mayAsk({ grant: grant(0), request: 'pending' }), mayAsk({ grant: grant(1), request: null }), mayAsk({ grant: null, request: 'denied' })]).toEqual([true, false, false, true]);
   const sent = { id: 'one', label: 'Kai', presetName: null, expiresAt: '2026-12-31T12:00:00Z' }, now = new Date('2026-12-25T12:00:00Z');
   expect((['active', 'claimed', 'expired', 'revoked'] as const).map((status) => cameTo({ ...sent, status }, now))).toEqual(['Until 31 December', 'Used', 'Ran out', 'Taken back']);
+});
+
+test('handing over a home says everything it does before anyone says yes', () => {
+  const preview = { from: 'Ana', to: 'Theo', until: null, profiles: [{ name: 'Kid', libraries: 2, kept: 1 }, { name: 'Pip', libraries: 0, kept: 0 }], linked: 1, stays: true, locked: false };
+  expect(handsOver(preview, true)).toBe('Theo looks after Kid, Pip and 1 person with an account from then on. You stay in it as a profile, and keep your account. Kid loses the libraries Theo doesn’t have. Set a PIN first if not everyone there may open your account. Shared screens have to sign in again. Nothing changes until Theo says yes, within a week.');
+  expect(handsOver(preview, false)).toBe('You look after Kid, Pip and 1 person with an account from then on. Ana stays in it. Kid loses the libraries you don’t have. Shared screens have to sign in again.');
+  expect(handsOver({ ...preview, profiles: [], linked: 0, stays: false }, false)).toBe('You look after the home from then on. Ana leaves it. Shared screens have to sign in again.');
 });
