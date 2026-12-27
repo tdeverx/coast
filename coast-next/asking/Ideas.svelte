@@ -79,11 +79,11 @@
   {@render posters()}
   <Stack>
     <Cells>{@render quality()}<Cell icon="ticket" label="Left this week" value={String(asks.left)} /></Cells>
-    <Button tinted wide size="large" label={asks.movie ? 'Request' : asks.picks.length ? `Request ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!asks.cost || asks.short} onclick={() => send()} />
+    <Button tinted wide label={asks.movie ? 'Request' : asks.picks.length ? `Request ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!asks.cost || asks.short} onclick={() => send()} />
   </Stack>
 {:else if n === 'change'}
   {@render posters()}
-  <Stack><Cells>{@render quality()}</Cells><Button tinted wide size="large" label="Save" disabled={!asks.cost} onclick={() => { asks.change(); onback(); }} /></Stack>
+  <Stack><Cells>{@render quality()}</Cells><Button tinted wide label="Save" disabled={!asks.cost} onclick={() => { asks.change(); onback(); }} /></Stack>
 {:else if n === 2 || n === 'sent' || n === 9}
   <Stack gap="section">{#each groups as { name, all, big } (name)}<Rows label={name || 'Now'} named={!!name} notes={all.map((one) => row(one, big))} />{/each}</Stack>
 {:else if n === 3}
@@ -106,12 +106,12 @@
       <Button label={tell}>{#snippet menu()}{#each ['only me', 'June', 'Rowan', 'June and Rowan'] as one (one)}<Cell label={one} pressed={tell === one} onclick={() => (tell = one)} />{/each}{/snippet}</Button>
       <Text role="title">when it’s here.</Text>
     </Stack>
-    <Button tinted wide size="large" icon="send" label="Request" onclick={() => send(asks.movie ? undefined : much === how[0] ? 'Season 4' : much === how[1] ? 'Seasons 4 and 5' : 'Every season')} />
+    <Button tinted wide icon="send" label="Request" onclick={() => send(asks.movie ? undefined : much === how[0] ? 'Season 4' : much === how[1] ? 'Seasons 4 and 5' : 'Every season')} />
   </Stack>
 {:else if n === 6}
   <Stack>
     <Card size="alone" shape="poster" name="Winterkeep">{#snippet picture()}<Clearing name="Winterkeep" art={show.tall!} clear={clearOf(asks)} />{/snippet}</Card>
-    <Swap fit="high" id={String(asks.step)} what={asks.step}>{#snippet children(step)}<Stack center><Stack center gap="tight"><Text role="title">{steps[step]}</Text><Text quiet counts>{step === 2 ? `${Math.round(asks.done * 100)}%, about 20 minutes` : ['Morgan usually answers within a day', 'It starts by itself', '', 'Seasons 4 and 5'][step]}</Text></Stack>{#if step === 3}<Button tinted size="large" icon="play" label="Play" tone="success" />{:else if step === 0}<Button label="Cancel" />{/if}</Stack>{/snippet}</Swap>
+    <Swap fit="high" id={String(asks.step)} what={asks.step}>{#snippet children(step)}<Stack center><Stack center gap="tight"><Text role="title">{steps[step]}</Text><Text quiet counts>{step === 2 ? `${Math.round(asks.done * 100)}%, about 20 minutes` : ['Morgan usually answers within a day', 'It starts by itself', '', 'Seasons 4 and 5'][step]}</Text></Stack>{#if step === 3}<Button tinted icon="play" label="Play" tone="success" />{:else if step === 0}<Button label="Cancel" />{/if}</Stack>{/snippet}</Swap>
   </Stack>
 {:else if n === 7}<Way steps={way} {at} />
 {:else if n === 10}
@@ -128,21 +128,21 @@
   <Stack>
     <Crowd label="Who wants it" people={crowd} />
     <Stack center gap="tight"><Text role="title">{joined ? 'You and 3 others want this' : '3 people want this'}</Text><Text quiet>Waiting for a yes since Tuesday</Text></Stack>
-    <Button tinted={!joined} wide size="large" icon={joined ? 'check' : 'plus'} label={joined ? 'You’ll hear when it’s here' : 'I want it too'} onclick={() => (joined = !joined)} />
+    <Button tinted={!joined} wide icon={joined ? 'check' : 'plus'} label={joined ? 'You’ll hear when it’s here' : 'I want it too'} onclick={() => (joined = !joined)} />
   </Stack>
 {:else if n === 13}
   <Stack><Rows label="Who asked" notes={[{ id: 'who', title: asker.who, line: asker.watched, faces: [face(asker.who)] }]} /></Stack>
   {#if whole}<Section title={asker.name} list="cards"><Card art={asker.tall} name={asker.name} caption line={asker.what} /></Section>{:else}{@render posters()}{/if}
   <Stack>
     <Cells>{@render quality()}<Cell icon="server" label="Room it takes" value={`${whole ? asker.room : `${size} GB`} of 1.2 TB`} /></Cells>
-    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide size="large" tone="success" label={whole ? 'Approve' : asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!whole && !asks.picks.length} onclick={approve} /><Button tinted wide size="large" tone="danger" label="Not this time" onclick={() => { if (wanted) onchange(); else answered = 'Declined'; }} /></Stack>{/if}{/snippet}</Swap>
+    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide tone="success" label={whole ? 'Approve' : asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!whole && !asks.picks.length} onclick={approve} /><Button tinted wide tone="danger" label="Not this time" onclick={() => { if (wanted) onchange(); else answered = 'Declined'; }} /></Stack>{/if}{/snippet}</Swap>
   </Stack>
 {:else if n === 14}
   {#if asks.waits.length}
     <Stack>
       <Toss bind:this={toss} all={asks.waits} onyes={({ id }) => asks.answer([id])} onno={({ id }) => asks.answer([id])}>{#snippet children(one: Wanting)}<Card size="alone" shape="poster" name={one.name} art={one.tall} />{/snippet}</Toss>
       <Swap fit="high" id={asks.waits[0]!.id} what={asks.waits[0]!}>{#snippet children(one)}<Stack><Stack center gap="tight"><Text role="title">{one.name}</Text><Text quiet>{one.what}, {one.room}</Text></Stack><Rows label="Who asked" notes={[{ id: one.who, title: one.who, line: one.watched, faces: [face(one.who)] }]} /></Stack>{/snippet}</Swap>
-      <Stack across spread><Button bare tinted size="large" tone="danger" icon="close" label="No" onclick={() => toss?.toss(-1)} /><Text quiet counts>{asks.waits.length} to go</Text><Button bare tinted size="large" tone="success" icon="check" label="Yes" onclick={() => toss?.toss(1)} /></Stack>
+      <Stack across spread><Button bare tinted tone="danger" icon="close" label="No" onclick={() => toss?.toss(-1)} /><Text quiet counts>{asks.waits.length} to go</Text><Button bare tinted tone="success" icon="check" label="Yes" onclick={() => toss?.toss(1)} /></Stack>
     </Stack>
   {:else}<Empty icon="check" title="All answered" line="Everyone knows." />{/if}
 {:else if n === 15}
@@ -153,6 +153,6 @@
   <Stack>
     <Cells label="Why">{#each reasons as one (one)}<Cell label={one} pressed={!own && reason === one} onclick={() => { reason = one; own = ''; }} />{/each}<Cell icon="chat" label="Own words"><Field bind:value={own} placeholder="Optional" /></Cell></Cells>
     <Rows named label={`What ${asker.who} gets`} notes={[{ id: 'told', title: `${asker.name}, not this time`, line: own || reason, art: asker.wide, actions: [{ text: 'Ask again', run: () => {} }] }]} />
-    <Button tinted wide size="large" tone="danger" label="Decline" onclick={() => { if (wanted) { asks.settle([wanted.id], `${wanted.name} declined`, true); onsent(); } else onback(); }} />
+    <Button tinted wide tone="danger" label="Decline" onclick={() => { if (wanted) { asks.settle([wanted.id], `${wanted.name} declined`, true); onsent(); } else onback(); }} />
   </Stack>
 {/if}
