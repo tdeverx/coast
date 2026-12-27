@@ -5,7 +5,7 @@
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, makers, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
+  import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -127,9 +127,6 @@
 
   {#snippet voteEnd()}<Text quiet>{voted ? 'Everyone has voted' : 'You haven’t voted'}</Text>{/snippet}
   <Section title="What are we watching tonight?" mark={markOf(62)} end={voteEnd} foot size="large">{#each counted as one (one.id)}<Rank as="votes" faces={one.faces} size={0.5 + 0.5 * (one.faces.length / Math.max(3, most))}>{@render card(one.title, { corners: bare, onclick: () => { voted = voted === one.id ? '' : one.id; } })}</Rank>{/each}</Section>
-
-  <Section title="Studios" mark={markOf(63)} steps>{#each makers.studios as one (one.name)}<World as="through" {...one} onclick={none} />{/each}</Section>
-  <Section title="Networks" steps>{#each makers.networks as one (one.name)}<World as="through" {...one} onclick={none} />{/each}</Section>
 
   {#snippet reelSays()}{@render words('Fifty years of')}<Cutout text="Oak Street" art={titleOf('understory').wide ?? undefined} onclick={none} />{/snippet}
   <Section title="Fifty years of Oak Street" mark={markOf(64)} says={reelSays} steps>{#each reel as one (one.id)}<Film art={one.art} edge={one.year}>{#snippet children(picture)}{@render card(one.title, { picture, shape: 'wide', corners: bare })}{/snippet}</Film>{/each}</Section>
