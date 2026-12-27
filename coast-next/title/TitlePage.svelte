@@ -13,7 +13,7 @@
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import { nextOf, type Episode, type TitlePageOf } from './pages';
   import { yoursOf as of, type Pick } from './play';
-  let { title, page, alike = [], saved, owner = false, featured, covered = false, from, onplace, onsave, onplay, onopen, onfeature }: {
+  let { title, page, alike = [], saved, owner = false, featured, covered = false, from, onplace, onsave, onplay, onopen, onperson, onfeature }: {
     title: Title; page: TitlePageOf;
     /** Others you may like for the same reasons. */
     alike?: Title[];
@@ -28,6 +28,8 @@
     /** With an episode that was picked, or where you are in it. `start` is from the beginning. */
     onplay: (title: Title, pick?: Pick, start?: boolean) => void;
     onopen: (id: string) => void;
+    /** Someone in it was pressed. Without it the picture is a link to their page. */
+    onperson?: (name: string) => void;
     /** Whether a title stands on top of For You, and what puts it there or takes it away. For whoever looks after the server. */
     featured?: (id: string) => boolean; onfeature?: (id: string) => void;
   } = $props();
@@ -110,7 +112,7 @@
   <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
   {#if screen.narrow && lead.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
   {#if page.friends?.length}<Section title="Friends" list>{#each page.friends.slice(0, 3) as friend (friend.id)}<Rows label={friend.title} notes={[friend]} />{/each}</Section>{/if}
-  {#if page.people?.length}<Section title="Cast and crew" href="#people">{#each page.people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} href="#person" />{/each}</Section>{/if}
+  {#if page.people?.length}<Section title="Cast and crew" href="#people">{#each page.people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} {...(onperson ? { onclick: () => onperson(name) } : { href: '#person' })} />{/each}</Section>{/if}
   {#if page.set}<Section title={page.set.name}>{@render posters(page.set.titles)}</Section>{/if}
   {#if page.clips?.length}<Section title="Trailers">{#each page.clips as one (one.id)}<Card shape="wide" caption name={one.name} art={one.art} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => choose(one.id) }} onclick={() => choose(one.id)} />{/each}</Section>{/if}
   {#if alike.length}<Section title="More like this" href="#alike">{@render posters(alike)}</Section>{/if}

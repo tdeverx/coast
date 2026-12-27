@@ -120,6 +120,7 @@ export { default as Rank } from './elements/Rank.svelte';
 export { default as Strip } from './elements/Strip.svelte';
 export { default as Deck } from './elements/Deck.svelte';
 export { default as Pad } from './elements/Pad.svelte';
+export { default as Wall } from './elements/Wall.svelte';
 export { default as World } from './elements/World.svelte';
 export { default as Way } from './elements/Way.svelte';
 export { default as Voice } from './elements/Voice.svelte';

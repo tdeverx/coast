@@ -9,6 +9,7 @@ A number or a few words as a window: the picture shows through the letters. A nu
 | `text` | `string` | required |  |
 | `art` | `string` |  | What shows through. Without it the letters are ink. |
 | `as` | `'words' \| 'number'` | `'words'` | Words stand in a title. A number is cut off right round its digits, so it can stand on the same foot as a card. |
+| `large` | `boolean` | `false` | Words as large as the name of a page, for a page that is made of them. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at. |
 | `href` | `string` |  | Goes there: a real link. |
 | `onclick` | `(event: MouseEvent) => void` |  | Opens what the words name. Pointed at, more ink comes over the picture. |
@@ -29,3 +30,5 @@ A few words in the title of a [Section](Section.md), or the number of a [Rank](R
 - With `onclick` or `href` the words lead to what they name. That is how a title of a row names another title: cut out of the artwork of that title, and a press opens it. So words that are cut out always lead somewhere, and the plain words round them never do.
 - Words in the size of a title beside it stand on the same line. It is heard as its text.
 - A number is as high as what it stands in, so give that a height.
+
+`large` words are a concept, not approved: as large as the name of a page, for a page that is made of them.

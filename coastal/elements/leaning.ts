@@ -8,11 +8,11 @@ const COLUMNS = 3, POSTER = 2 / 3;
 /** by hand: where the first and the others begin, and how far they scroll in a second, all as a share of how high the wall is */
 const STARTS = [-0.2, -0.42], PACE = 0.035;
 
-/** Before it leans, seen from its middle. `went` is how far the columns have scrolled, those beside each other in opposite ways, and without an end. `slot` stays with a poster for as long as it is on the wall. */
-export function spotsOf(width: number, height: number, gap: number, many: number, went = 0): Spot[] {
+/** Before it leans, seen from its middle. `columns` is how many there are, more for a wall as wide as the page. `went` is how far the columns have scrolled, those beside each other in opposite ways, and without an end. `slot` stays with a poster for as long as it is on the wall. */
+export function spotsOf(width: number, height: number, gap: number, many: number, went = 0, columns = COLUMNS): Spot[] {
   if (!many) return [];
-  const wide = (width + 2 * OUT.across * height - (COLUMNS - 1) * gap) / COLUMNS, high = wide / POSTER, step = high + gap, end = height / 2 + OUT.down * height;
-  return Array.from({ length: COLUMNS }, (_, column) => {
+  const wide = (width + 2 * OUT.across * height - (columns - 1) * gap) / columns, high = wide / POSTER, step = high + gap, end = height / 2 + OUT.down * height;
+  return Array.from({ length: columns }, (_, column) => {
     const first = -end + STARTS[column % 2]! * height + (column % 2 ? went : -went), from = Math.floor((-end - first) / step), to = Math.floor((end - first) / step);
     return Array.from({ length: to - from + 1 }, (_, i): Spot => ({ slot: `${column} ${from + i}`, column, x: -width / 2 - OUT.across * height + column * (wide + gap), y: first + (from + i) * step, width: wide, height: high, of: (((column * 2 + from + i) % many) + many) % many }));
   }).flat();
@@ -93,11 +93,18 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
   };
 }
 
-export const wall: Drawing<Spot> = {
+/** by hand: each poster about as wide as a card this many times over the height of the wall */
+const PAGE = 0.36;
+
+const walls = (columns: (width: number, height: number) => number, dark = 0): Drawing<Spot> => ({
   pace: (height) => PACE * height, first: 0,
-  spots: (width, height, went, many, { gap }) => spotsOf(width, height, gap, many, went),
+  spots: (width, height, went, many, { gap }) => spotsOf(width, height, gap, many, went, columns(width, height)),
   paint: ({ pen, look, picture }, spots) => {
     pen.rotate(LEAN * 2 * Math.PI);
-    for (const spot of spots) { const one = picture(spot.of); if (one) pin(pen, spot, look.corner, one); }
+    for (const spot of spots) { const one = picture(spot.of); if (one) pin(pen, spot, look.corner, one, dark); }
   },
-};
+});
+/** As a card. */
+export const wall = walls(() => COLUMNS);
+/** As wide as the page, for what stands behind words. by hand: a little darker, as posters are light and full of words themselves */
+export const page = walls((width, height) => Math.max(COLUMNS, Math.round(width / (height * PAGE))), 0.3);
