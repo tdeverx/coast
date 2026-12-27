@@ -49,7 +49,7 @@
       <span class="side other" data-corner><img src={back ?? art} alt="" draggable="false" />{#if text}<span class="cover"><Shade edge="top" /></span><span class="said"><Text role="title">{text}</Text></span>{/if}</span>
     </span>
   {:else if as === 'melt'}
-    <span class="spread" data-corner><img src={art} alt="" draggable="false" /></span>
+    <span class="spread"><span class="sheet" data-corner><img src={art} alt="" draggable="false" /></span></span>
   {:else}
     <img src={art} alt="" draggable="false" />
     {#if as === 'sleeve'}
@@ -96,7 +96,9 @@
   .other { transform: rotateY(0.5turn); }
 
   /* It reaches past its card on both sides, and comes up softly over the end of the one before. Its own end is under the next one. Once it is open it draws back into the card. */
-  .spread { --shut: calc(1 - var(--open)); --reach: calc(var(--shut) * 2 * var(--space-gap)); --soft: calc(var(--shut) * 3 * var(--space-gap)); --corner: calc(var(--radius) * max(var(--open), 0.05)); position: absolute; inset: 0 calc(-1 * (var(--reach) + var(--soft))) 0 calc(-1 * var(--reach)); overflow: hidden; mask-image: linear-gradient(to right, transparent, var(--canvas) var(--soft), var(--canvas) calc(100% - var(--soft)), transparent); } /* by hand: no corner at all cannot be drawn */
+  .spread { --shut: calc(1 - var(--open)); --reach: calc(var(--shut) * 2 * var(--space-gap)); --soft: calc(var(--shut) * 3 * var(--space-gap)); --corner: calc(var(--radius) * max(var(--open), 0.05)); position: absolute; inset: 0 calc(-1 * (var(--reach) + var(--soft))) 0 calc(-1 * var(--reach)); mask-image: linear-gradient(to right, transparent, var(--canvas) var(--soft), var(--canvas) calc(100% - var(--soft)), transparent); } /* by hand: no corner at all cannot be drawn */
+  /* A box of its own, as Zen draws the corners of one that cuts itself off and has a mask as plain circles. */
+  .sheet { position: absolute; inset: 0; overflow: hidden; }
 
   .snow { position: absolute; inset: 0; opacity: 0; visibility: hidden; background: var(--canvas); }
   canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
