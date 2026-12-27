@@ -1,6 +1,6 @@
 {
   "epoch": "calm-notices-2026-12-27",
-  "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+  "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
   "blanketAcceptance": false,
   "review": [
     "Notices get a choice per kind: said, only kept, or off. It is read with the preferences that were read already, so a write has one boolean more and no further query. Kept notices are written with the time their toast was hidden, which both interfaces already follow. The classic switches for reactions, recommendations and new friends go on meaning the same, in both directions. Without a choice everything is delivered as before. No migration: choices and the end of Busy live in the settings of the account.",
@@ -51,7 +51,7 @@
     },
     "src/lib/social/status.svelte.ts": {
       "previous": "d4aa10f4dce03d0dd5a7540c58bbd3911823e427a799f866b882f8bc228a8f3c",
-      "current": "548414e27b8355b83ecc592caf595c428f2c1a225d8b153e5635f0ad4faeb037"
+      "current": "17627941a46a188226fa63460d43f3bdcffafdddd1b69f04f6f1a45f6c8007a2"
     },
     "src/lib/social/status.ts": {
       "previous": "a33d2f8d0c6a85fb9d96652edef0911c2777b4b85254cbe2ff8a607d95fbb6fc",

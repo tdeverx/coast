@@ -2,7 +2,7 @@ import { api, refreshRouteDependencies } from '#lib/ui/client.js';
 import { invalidateContentRevision } from '#lib/ui/content-revision.svelte.js';
 import type { ActivityStatus, Busy, StatusPreference } from './status';
 export const userStatus = $state<{preference:StatusPreference; status:ActivityStatus; busy:boolean; error:string; sharePresence:boolean;/** When they went Busy and until when, also once that is over. `busy` only says that a change is on its way. */quiet?:Busy|null}>({preference:'automatic',status:'offline',busy:false,error:'',sharePresence:true,quiet:null});
-export function chooseStatus(preference:StatusPreference,until:string|null=null) {return updateStatus('status',{preference,until});}
+export function chooseStatus(preference:StatusPreference,until?:string|null) {return updateStatus('status',{preference,until});}
 export function sharePresence(enabled:boolean) {return updateStatus('presence',{enabled});}
 async function updateStatus(action:string,body:unknown) {
  if(userStatus.busy)return;
