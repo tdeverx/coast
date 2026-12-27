@@ -1,4 +1,4 @@
-<!-- Someone: who they are and what they were in. `known` starts with what they are known for (approved, Taylor, 27 December, without its row of who they are often with), `roles` is everyone they have been. -->
+<!-- Someone: who they are and what they were in. `known` starts with what they are known for (approved, Taylor, 27 December, without its row of who they are often with), `roles` is everyone they have been: not picked, but fun, so kept (Taylor, 27 December). -->
 <script lang="ts">
   import { Button, Cell, Cutout, Hero, Page, Rank, Section, Segmented, Stack, Text } from '../../coastal';
   import Poster from '../title/Poster.svelte';
@@ -13,7 +13,7 @@
   const roleOf = (id: string) => person.roles.find(({ title }) => title.id === id)?.as;
 </script>
 
-{#snippet more()}<Cell icon="link" label="On TMDB" onclick={none} /><Cell icon="list" label="Every role" onclick={() => does.go(3)} />{/snippet}
+{#snippet more()}<Cell icon="link" label="On TMDB" onclick={none} />{/snippet}
 {#snippet actions()}
   <Button material="clear" icon="bell" label="Follow" pressed={follows} whenOn={{ icon: 'check', label: 'Following' }} onclick={() => (follows = !follows)} />
   <Button bare material="none" icon="more" label="More" menu={more} />
@@ -25,7 +25,7 @@
 {#if as === 'known'}
   <Page {hero}>
     <Section title="Known for" steps>{#each person.roles.slice(0, 8) as one (one.title.id)}{@render role(one)}{/each}</Section>
-    <Section title="Through the years" steps href="#3">{#each decadesOf(years.map(({ title }) => title)) as { decade, titles } (decade)}{#each titles as one, i (one.id)}{#snippet card()}<Posters all={[one]} {does} line={({ id, year }) => `${roleOf(id)}, ${year}`} />{/snippet}{#if i}{@render card()}{:else}<Rank place={`${String(decade).slice(2)}s`} art={wide(one)}>{@render card()}</Rank>{/if}{/each}{/each}</Section>
+    <Section title="Through the years" steps>{#each decadesOf(years.map(({ title }) => title)) as { decade, titles } (decade)}{#each titles as one, i (one.id)}{#snippet card()}<Posters all={[one]} {does} line={({ id, year }) => `${roleOf(id)}, ${year}`} />{/snippet}{#if i}{@render card()}{:else}<Rank place={`${String(decade).slice(2)}s`} art={wide(one)}>{@render card()}</Rank>{/if}{/each}{/each}</Section>
     <Section title="Behind the camera" steps><Posters all={person.made} {does} line={() => 'Producer'} /></Section>
   </Page>
 {:else}
