@@ -23,6 +23,14 @@ const states: Record<string, string> = { Available: 'Ready to watch', Pending: '
 /** As many requests as stand in the hub. The rest are behind the row that leads to all of them. */
 const few = 3;
 
+/** Into a party you are asked to, from wherever that was pressed. */
+export async function intoParty(id: string) {
+  // Pressed by hand, so the film may start with its sound.
+  beginPlaybackGesture('video');
+  plays.with?.soon?.();
+  try { await joinSynced(await api<RoomState>(`synced/${id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
+}
+
 export class Going {
   rooms = $state.raw<Room[]>([]);
   asked = $state.raw<Asked>({ total: 0, items: [] });
@@ -123,10 +131,7 @@ export class Going {
   }
   /** Into a party: its film starts here, at the place the others are. */
   #join = async (room: Room) => {
-    // Pressed by hand, so the film may start with its sound.
-    beginPlaybackGesture('video');
-    plays.with?.soon?.();
-    try { await joinSynced(await api<RoomState>(`synced/${room.id}`, undefined, 'GET')); } catch (cause) { told.failed('Joining', cause); }
+    await intoParty(room.id);
     void this.read();
   };
   /** Out of it. The one that plays here goes through the player, which then knows. */

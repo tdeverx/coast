@@ -28,6 +28,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `lit` | `boolean` | `false` | Light keeps passing through it, for a badge that stands out. |
 | `ends` | `Ends` |  | When it goes by itself: a tint in it runs out until then. |
 | `colour` | `string` |  | The colour of its light, like one taken from a picture. |
+| `changes` | `boolean` | `false` | A number in its words turns like a counter when it changes, past every one between. Anything else still goes out of focus. See `Changing`. |
 | `connected` | `boolean \| number` |  | One with its neighbour in a `Group`, or pulled away from it, or held between the two. |
 | `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
 | `onjoin` | `() => void` |  | It has flowed back into what it is `connected` with. |

@@ -8,7 +8,10 @@
   import type { Shown } from '../titles';
   import { facesOf, heroOf } from '../titles';
   import { untrack, type Snippet } from 'svelte';
-  import { badgesOf, type BadgeId, type Kind } from './badges';
+  import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import { intoParty } from '../hub/going.svelte';
+  import { badgesOf, type BadgeId, type Facts, type Kind } from './badges';
+  import { looksUp, minute, parties, playing, told } from './facts.svelte';
   import { filmed, growing, Showing } from './growing.svelte';
   import type { Known } from './known.svelte';
   import { canOf } from './menu/can';
@@ -46,17 +49,24 @@
   } = $props();
   const kind = $derived(title.kind);
   /** The kind whose look and badges it has. */
-  const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' ? kind : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
+  const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' || kind === 'book' || kind === 'game' ? kind : kind === 'comic' || kind === 'volume' ? 'book' : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
   const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
+  const can = $derived(canOf(page.data));
+  // What only some badges need is looked up while one of them has a place on this kind of card.
+  const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
+  const asks = $derived([...mine].some(looksUp)), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social', 'planning']));
+  $effect(() => (asks ? told.show(work, revision) : undefined));
+  $effect(() => { if (mine.has('playing')) playing.look(); });
+  $effect(() => (mine.has('join') ? parties.show() : undefined));
+  const party = $derived(mine.has('join') ? parties.of(work) : undefined);
   // What its menu changed since comes over what the row said.
-  const now = $derived({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id] });
+  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id], playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
-  const told = $derived(large && title.item ? heroOf(title.item) : undefined);
-  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : told?.facts?.join(', ') || title.line);
+  const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
+  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
   /** Said on a large one, where a press goes. */
   const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
-  const can = $derived(canOf(page.data));
   // While several are picked a press picks this one, and nothing else comes up on it.
   const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
   const onpick = $derived(target && (() => picks.start(target)));
@@ -96,8 +106,8 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
-      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+      badges={[...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />

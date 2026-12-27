@@ -83,6 +83,9 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - `same` is for a title that stands in a row twice, like in the top ten of two people: pointed at in one place, it stays lit in the other.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
 - A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
+- A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills. Its `tone` colours it as it does an icon.
+- A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together.
+- A number in a badge turns like a counter when it changes, like 38 min to 37 min. Any other words go out of focus. See [Changing](Changing.md).
 - `picked` is only there while someone picks several.
 - `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
@@ -98,7 +101,7 @@ A badge says something that is different for this person, or now: their rating, 
 
 - `badges` is everything there is to say about this title. `corners` is what a person chose, one for all cards of a kind. A corner shows the first in its list that has something to say.
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
-- `bare: 'tight'` lets a badge drop its words when two beside each other do not fit, like on a small poster. Only for an icon that says enough without them.
+- Two badges beside each other that do not fit, like on a small poster or once the menu button comes up, drop their words step by step: first those with `bare: 'tight'`, whose icon says enough, then the one on the right, then both. One by itself that is wider than its card does the same. The words are still said to who points at it or listens.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.

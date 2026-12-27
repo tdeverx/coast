@@ -114,9 +114,12 @@ const onlyPicture = (swap: Node) => {
   return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
+/** Nothing but a `Swap` or `Changing`: which of the two is a choice someone made, and each changes what it holds by itself. */
+const changesItself = (branch: unknown): boolean => isNode(branch) && ((branch.nodes ?? []) as Node[]).every((node) => (node.type === 'Text' ? !String(node.data).trim() : node.type === 'IfBlock' ? changesItself(node.consequent) && !node.alternate : node.type === 'Component' && /^(Swap|Changing)$/.test(node.name!)));
+
 /**
  * What stands in glass changes in one way: the old goes out of focus, the new comes into it, and the glass only takes
- * the next shape. `Swap` does that. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
+ * the next shape. `Swap` does that, and `Changing` for a few words. So in glass nothing is exchanged by hand. Gives back where it is, and what it is.
  */
 export function swapsByHand(text: string): [at: number, what: string][] {
   const found: [number, string][] = [];
@@ -134,7 +137,7 @@ export function swapsByHand(text: string): [at: number, what: string][] {
       return;
     }
     if (glass && node.type === 'KeyBlock') found.push([node.start, '{#key}']);
-    if (glass && node.type === 'IfBlock' && node.alternate) found.push([node.start, '{#if} with {:else}']);
+    if (glass && node.type === 'IfBlock' && node.alternate && ![node.consequent, node.alternate].every(changesItself)) found.push([node.start, '{#if} with {:else}']);
     if (glass && node.type === 'ExpressionTag' && (node.expression as Node).type === 'ConditionalExpression') found.push([node.start, 'one text or another']);
     const name = glass && node.type === 'Component' && node.name === 'Icon' && attribute('name');
     if (name && /\?.*:/s.test(text.slice(name.start, name.end as number))) found.push([name.start, 'one icon or another']);
@@ -289,7 +292,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   }
   // A level of ink is worked out from the state, never picked, and only text and icons take it.
   if (file !== 'effects/Shimmer.svelte') for (const match of markup.matchAll(/\sdata-ink=(?!\{(?:ink|(?:[\w.]+ && )?inkOf\())/g)) add(match.index, 'data-ink takes inkOf(), so the same state looks the same everywhere');
-  if (!/elements\/(Text|Icon)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text and Icon let their ink through');
+  if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
   // Anything else that runs on its own is something the glass has to chase.

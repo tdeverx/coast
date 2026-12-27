@@ -2,6 +2,16 @@
 <script module lang="ts">
   import {
     Alert02Icon,
+    AudioWave01Icon,
+    FourKIcon,
+    HourglassIcon,
+    FireIcon,
+    Flag02Icon,
+    BubbleChatTranslateIcon,
+    PuzzleIcon,
+    DashboardSpeed01Icon,
+    TrendingUpIcon,
+    ChampionIcon,
     ArrowDown01Icon,
     Delete02Icon,
     File01Icon,
@@ -217,6 +227,16 @@
     globe: GlobeIcon,
     laptop: LaptopIcon,
     phone: SmartPhone01Icon,
+    trophy: ChampionIcon,
+    uhd: FourKIcon,
+    wave: AudioWave01Icon,
+    hourglass: HourglassIcon,
+    fire: FireIcon,
+    flag: Flag02Icon,
+    translate: BubbleChatTranslateIcon,
+    puzzle: PuzzleIcon,
+    speed: DashboardSpeed01Icon,
+    rising: TrendingUpIcon,
   } as const;
   export type IconName = keyof typeof icons;
   /** Every one there is, for something that shows them all. */
@@ -254,9 +274,9 @@
 <svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
 
 <style>
-  /* Alone in a circle it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */
+  /* Alone in a circle, or in the round end of a badge, it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */
   :global(:where(.coastal-surface)) { --round: 0; }
-  :global(.coastal-surface[data-shape='circle']) { --round: 1; }
+  :global(.coastal-surface:is([data-shape='circle'], [data-leads])) { --round: 1; }
   /* A number stands in this one, in the middle of the picture. */
   :global(.badge) g { --round: 0; }
   g { --across: 0px; --down: 0px; transform: translate(calc(var(--round, 0) * var(--across)), calc(var(--round, 0) * var(--down))); }

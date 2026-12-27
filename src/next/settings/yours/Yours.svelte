@@ -62,7 +62,7 @@
       <Lines of={id} {settings} always={id === 'cards' || id === 'theme'}>
         {#if id === 'theme'}<Cell icon="layers" label="Theme" value={themes.now?.name ?? 'Your own'} opens onclick={() => into('theme')} />
         {:else if id === 'links'}<Links disabled={!on('sharing')} />
-        {:else if id === 'cards'}{#each kinds as { id: kind, label } (kind)}<Cell icon={signs[kind]} {label} opens disabled={!on('badges')} onclick={() => into(kind)} />{/each}
+        {:else if id === 'cards'}{#each kinds.filter(({ id }) => id === 'book' ? page.data.experimentalBooks || page.data.experimentalComics : id !== 'game' || page.data.experimentalGaming) as { id: kind, label } (kind)}<Cell icon={signs[kind]} {label} opens disabled={!on('badges')} onclick={() => into(kind)} />{/each}
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>
     {/each}

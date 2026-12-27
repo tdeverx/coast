@@ -1,6 +1,7 @@
 import type { Snippet } from 'svelte';
 import type { Face } from './note';
 import type { IconName } from './Icon.svelte';
+import type { SignOf } from './sign-of';
 
 export const corners = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 export type Corner = (typeof corners)[number];
@@ -16,6 +17,8 @@ export type CardBadge = {
   /** What it says. With only an icon or faces to show, a screen reader still says it. */
   label: string;
   icon?: IconName;
+  /** An icon that shows how much, how far or when, in place of the plain one. See `Sign`. */
+  sign?: SignOf;
   /** The icon says enough: never the words, or only when there is no room for them. */
   bare?: boolean | 'tight';
   /** Fills the icon in, where it can be, like a star. */
@@ -48,8 +51,16 @@ export function placed(badges: readonly CardBadge[], where: Corners): Partial<Re
 
 /** The same without the corners at the foot, where the name stands. What was there comes after what is above it. */
 export const raised = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['bottom-left'] ?? [])], 'top-right': [...(where['top-right'] ?? []), ...(where['bottom-right'] ?? [])] });
+/** A circle has no corners, so it has two places: what stands left and right becomes one list, in the middle on top and in the middle of its foot. */
+export const poles = (where: Corners): Corners => ({ 'top-left': [...(where['top-left'] ?? []), ...(where['top-right'] ?? [])], 'bottom-left': [...(where['bottom-left'] ?? []), ...(where['bottom-right'] ?? [])] });
 
 /** Gives a corner these badges. A badge stands in one corner, so it leaves the one it was in. */
 export function moved(where: Corners, corner: Corner, ids: readonly string[]): Corners {
   return Object.fromEntries(corners.map((one) => [one, one === corner ? [...ids] : (where[one] ?? []).filter((id) => !ids.includes(id))]));
+}
+
+/** Two badges beside each other drop their words step by step until they fit in `room`: 1 those whose icon says enough, 2 the right one, 3 both. `needs` is how wide they were at each step so far. They come back once there is room for the step before. */
+export function closer(needs: number[], step: number, room: number) {
+  if (needs[step]! > room) return Math.min(3, step + 1); // by hand: the last step
+  return step > 0 && needs[step - 1]! <= room ? step - 1 : step;
 }

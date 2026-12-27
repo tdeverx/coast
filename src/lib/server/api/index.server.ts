@@ -16,6 +16,7 @@ import { planningData,createPlan,cancelPlan,completePlan } from '#lib/planning/s
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { cardFacts, cardParents } from '#lib/card-facts.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
 import { keptUp } from '#lib/profile/kept.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
@@ -182,6 +183,10 @@ export const handler: RequestHandler = async (event) => {
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
+    }
+    if(path[0]==='cards'&&method==='GET'){
+      if(path.length===1)return Response.json(await cardFacts(uid,url,request.signal));
+      if(path.length===3&&path[2]==='parents')return Response.json(await cardParents(uuid(path[1])));
     }
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
     if(path[0]==='synced') {
