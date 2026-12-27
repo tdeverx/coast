@@ -36,8 +36,8 @@
     icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
-    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. */
-    size?: 'card' | 'large';
+    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, and as large as on a page wherever it stands, also in the side. */
+    size?: 'card' | 'large' | 'alone';
     /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
     logo?: string;
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
@@ -181,7 +181,7 @@
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -218,7 +218,7 @@
     </span></Surface>
   </div>
 {:else}
-<div class="card" class:large>
+<div class="card" class:large class:alone={size === 'alone'}>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
@@ -227,6 +227,7 @@
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
   .large { --outer-card: var(--size-panel); }
+  .alone { --outer-card: var(--size-card); justify-self: center; }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }
