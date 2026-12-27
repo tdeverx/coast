@@ -70,6 +70,7 @@
   const ways = $derived(evenings(ends - from)), evening = $derived((ways[way % Math.max(1, ways.length)] ?? []).map((one, i, all) => ({ ...one, at: from + all.slice(0, i).reduce((sum, { minutes }) => sum + minutes, 0) })));
   // A sentence someone finishes, and stars that say which row it is.
   let said = $state<Said>({ kind: 'mystery', who: 'June', under: 120 }), stars = $state(5);
+  const watched = ['November', 'March', 'August', 'December', 'May'];
   const starred = $derived(chart.filter((_, i) => !stars || (i * 3) % 5 === Math.ceil(stars) - 1 || i % 5 === Math.ceil(stars) - 1));
 
   /** Without badges, for a card with no room for them. */
@@ -137,7 +138,7 @@
   {#snippet pickEnd()}<Button icon="shuffle" label={picking ? 'Picking' : won ? 'Again' : 'Pick for me'} busy={picking} onclick={pick} />{/snippet}
   <Section title="Can’t choose?" mark={markOf(10)} end={pickEnd} steps bind:this={row}>{#each chart as one (one.id)}{@render card(one.title, { caption: true, line: lasts(one.minutes), as: lit === one.id ? 'near' : undefined, aside: !!lit && lit !== one.id })}{/each}</Section>
 
-  <Section title="Don’t miss" mark={markOf(27)} size="large" steps>{#each movies as one (one.id)}{@render card(one.title)}{/each}</Section>
+  <Section title="Don’t miss" mark={markOf(27)} size="large" steps>{#each movies as one (one.id)}{@render card(one.title, { caption: true, line: [one.title.genres[0], one.title.minutes && lasts(one.title.minutes)].filter(Boolean).join(', ') })}{/each}</Section>
 
   {#snippet artSays()}<Swap id={(at('art') ?? chart[2]!).id} what={at('art') ?? chart[2]!} fit>{#snippet children(one)}<Cutout text="Pink skies" art={one.wide} href="#22" />{/snippet}</Swap>{/snippet}
   <Section title="Pink skies" mark={markOf(22)} says={artSays} steps>{@render posters(chart, 'art')}</Section>
@@ -185,7 +186,7 @@
   <Section title="Over by 23:00" mark={markOf(23)} says={clockSays} steps>{@render posters(chart.filter(({ minutes }) => minutes < 110), '', {}, ({ minutes }) => `Over at ${clock(21 * 60 + 10 + minutes)}`)}</Section>
 
   {#snippet starsSay()}{@render words('You gave these')}<Rating label="Which rating" bind:value={stars} />{/snippet}
-  <Section title={`You gave these ${stars} stars`} mark={markOf(39)} says={starsSay} shown={String(Math.ceil(stars))} steps>{#snippet children()}{@render posters(starred, '', { 'top-left': [], 'bottom-left': [] })}{/snippet}</Section>
+  <Section title={`You gave these ${stars} stars`} mark={markOf(39)} says={starsSay} shown={String(Math.ceil(stars))} steps>{#snippet children()}{@render posters(starred, '', { 'top-left': [], 'bottom-left': [] }, ({ place }) => `Watched in ${watched[place % watched.length]}`)}{/snippet}</Section>
 
   <Section title="Top 10 in your library" mark={markOf(6)} steps>{#each chart as one (one.id)}<Rank as="tuck">{@render card(one.title, only(one))}</Rank>{/each}</Section>
 {/snippet}
