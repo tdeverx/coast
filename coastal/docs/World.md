@@ -21,7 +21,7 @@ A place many titles belong to, as one thing to open: a world with its titles goi
 
 ## Use
 
-The `wall` is approved, for networks and studios. The others are concepts. For a universe or a network in a row, where a [Card](Card.md) is one title and a [Deck](Deck.md) a few that belong together.
+The `wall` is approved, for networks and studios, and the `planet` for universes. The others are concepts. For a universe or a network in a row, where a [Card](Card.md) is one title and a [Deck](Deck.md) a few that belong together.
 
 ```svelte
 <World name="Tidewater" line="9 movies, 3 shows" arts={[world.wide, ...titles.map(({ tall }) => tall)]} onclick={open} />
@@ -29,7 +29,7 @@ The `wall` is approved, for networks and studios. The others are concepts. For a
 <World as="wall" name="Harbour" line="14 shows, 9 movies" arts={posters} onclick={open} />
 ```
 
-- `planet`, `circle` and `wheels` are three takes on one thing, a world with its titles going round it; one of them stays. A `planet` needs a `Section` with `size="large"`, or its titles are too small to know.
+- `planet`, `circle` and `wheels` are three takes on one thing, a world with its titles going round it; the `planet` is the one that was picked. It needs a `Section` with `size="large"`, or its titles are too small to know.
 - A `wall` and `wheels` have their name under them as well, because the one on them is gone while they are pointed at.
 - It scrolls while it is pointed at, those beside each other in opposite ways, and what comes in is any poster that is not on it already. Give it `more` for others than the six it begins with: they are only asked for when someone points at it. For whoever asked their device for less movement it stands still.
 - It is drawn, since glass sets straight what leans. With a picture from a place that does not let it be read, the wall is there without the glass.

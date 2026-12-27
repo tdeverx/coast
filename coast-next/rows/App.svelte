@@ -118,7 +118,6 @@
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
   <Section title="Tidewater" mark={markOf(51)} says={tideSays} end={orderEnd} steps>{#each tale as one (one.id)}<Way by={order === 'set' ? one.by : 0}>{@render card(one.title, { corners: bare, caption: true, line: order === 'set' ? `Set in ${one.set}` : String(one.out) })}</Way>{/each}</Section>
 
-  <Section title="Worlds" mark="52a" size="large" steps>{#each worlds as one (one.name)}<World {...one} onclick={none} />{/each}</Section>
   <Section title="Worlds" mark="52b" steps>{#each worlds as one (one.name)}<World as="circle" {...one} onclick={none} />{/each}</Section>
   <Section title="Worlds" mark="52c" steps>{#each worlds as one (one.name)}<World as="wheels" {...one} onclick={none} />{/each}</Section>
 
