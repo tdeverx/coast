@@ -238,6 +238,8 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
     tidyEmpty(group);
   }
   const own = () => { viewer.inARow = 0; viewer.own = true; return null; };
+  // What their player holds from before the party is unknown. One more piece of their own shows where the next has to follow.
+  if (room.given.get(reader.userId)?.mediaId !== reader.mediaId) return own();
   if (Date.now() < group.restUntil) return own();
   if (group.viewers.size > 1 && !(group.run && covers(group.run, piece)) && !mayStart(group, room, piece)) {
     await settled(room, reader.signal);

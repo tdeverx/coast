@@ -46,6 +46,8 @@ async function pair() {
   const server = jellyfin(), party = place(300);
   seenInParty('ann', party); seenInParty('ben', party);
   expect(await server.shares('ann', 100)).toBe(false);
+  // Chrome opens every film at its start before it goes to the party's place.
+  expect(await server.shares('ben', 0)).toBe(false);
   expect(await server.shares('ben', 100)).toBe(true);
   expect(await server.shares('ann', 101)).toBe(true);
   return server;
@@ -119,7 +121,7 @@ test('requests that arrive together wait for the piece that starts the transcode
   at(start);
   const server = jellyfin(), party = place(300);
   for (const user of ['ann', 'ben', 'cat']) seenInParty(user, party);
-  await server.ask('ann', 100);
+  await server.ask('ann', 100); await server.ask('ben', 0); await server.ask('cat', 0);
   let arrive!: () => void;
   server.answers(() => new Promise(resolve => { arrive = () => resolve(new Response(film(100))); }));
   const opening = server.shares('ben', 100), behind = server.shares('cat', 101);
@@ -188,7 +190,7 @@ test('someone who reads on from a transcode that began with the film never goes 
   };
   await follows(0); await follows(1);
   expect(server.shared()).toHaveLength(0);
-  await server.ask('ben', 2);
+  await server.ask('ben', 0); await server.ask('ben', 2);
   for (let number = 2; number < 6; number++) await follows(number);
   expect(server.shared().filter(({ user }) => user === 'ann')).toHaveLength(4);
   // Back to a transcode of their own, which Jellyfin starts in the middle of the film as well.
@@ -197,6 +199,20 @@ test('someone who reads on from a transcode that began with the film never goes 
   await follows(6); await follows(7);
   // After a jump there is nothing to follow.
   expect((await timeOf(await server.ask('ann', 200))).first).toBe(900_000 + 200 * 270_000);
+});
+
+test('someone who watched before there was a party reads one more piece of their own first', async () => {
+  at(start);
+  const server = jellyfin();
+  server.answers(async (number, session) => new Response(film(number, session === 'session-ann' ? late : 0)));
+  // Pieces 0 to 6 went to their player without a party. Then they invite someone.
+  const party = place(21);
+  seenInParty('ann', party); seenInParty('ben', party);
+  await server.ask('ben', 0); await server.ask('ben', 7);
+  expect(await server.shares('ann', 7)).toBe(false);
+  const next = await timeOf(await server.ask('ann', 8));
+  expect(server.shared().at(-1)!.user).toBe('ann');
+  expect(next.first).toBe(pieceTiming(film(7, late))!.last + frame);
 });
 
 test('the clock of a piece moves as a whole', () => {
