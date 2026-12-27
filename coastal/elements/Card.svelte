@@ -38,7 +38,7 @@
     icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
-    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, and as large as on a page wherever it stands, also in the side. */
+    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. */
     size?: 'card' | 'large' | 'alone';
     /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
     logo?: string;
@@ -233,7 +233,7 @@
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
   .large { --outer-card: var(--size-panel); }
-  .alone { --outer-card: var(--size-card); justify-self: center; }
+  .alone { --outer-card: var(--width-half); justify-self: center; margin-block: var(--space-gap); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }
   .about { flex: 1; min-width: 0; margin-inline-start: var(--space-tight); }

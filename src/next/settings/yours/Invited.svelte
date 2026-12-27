@@ -1,4 +1,4 @@
-<!-- The invites you sent, and how many you have left. One group of what is between you and your friends. -->
+<!-- The invites you sent, and how many you have left. One group of your profile, under who lives with you. -->
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field } from 'coastal';

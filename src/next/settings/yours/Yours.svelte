@@ -14,7 +14,6 @@
   import Mine from '../../automations/Mine.svelte';
   import Credits from './Credits.svelte';
   import Devices from './Devices.svelte';
-  import Invited from './Invited.svelte';
   import Passkeys from './Passkeys.svelte';
   import Picture from './Picture.svelte';
   import Profile from './Profile.svelte';
@@ -45,7 +44,7 @@
 
 {#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} {wear} onopen={into} />
 {:else if path[0] === 'profile' && in1}{#key in1}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/key}
-{:else if path[0] === 'profile'}<You {settings} {user} {managed} onsees={() => onopen(['friends'])} onopen={into} />
+{:else if path[0] === 'profile'}<You {settings} {user} {managed} invites={!managed && page.data.capabilities?.social === true && user.role !== 'admin'} onsees={() => onopen(['privacy'])} onopen={into} />
 {:else if !managed && path[0] === 'security' && in1 === 'passkeys'}<Passkeys who={user.id} />
 {:else if !managed && path[0] === 'security' && in1 === 'devices'}<Devices who={user.id} />
 {:else if !managed && path[0] === 'security' && in1 === 'apps'}<Apps who={user.id} {settings} />
@@ -67,7 +66,5 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>
     {/each}
-    <!-- An admin sends invites in Backstage. The ones here are what a member may send, and are part of having friends. -->
-    {#if path[0] === 'friends' && !managed && page.data.capabilities?.social === true && user.role !== 'admin'}<Invited />{/if}
   </Stack>
 {/if}
