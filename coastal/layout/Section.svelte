@@ -44,7 +44,7 @@
     alone?: boolean;
     /** A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. */
     aside?: boolean;
-    /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. */
+    /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. */
     says?: Snippet;
     /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. */
     steps?: boolean;

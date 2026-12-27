@@ -15,9 +15,6 @@ Where something is, on one line from its start to its end. Press or drag along i
 | `segments` | `Segment[]` | `[]` | An intro and the like, in seconds. The line is cut at both ends of each. |
 | `disabled` | `boolean` | `false` | It still says where it is, and cannot be moved, like when someone else has the controls. |
 | `tall` | `boolean` | `false` | All of what it stands in goes along the line, not only the line itself: the nearest thing around it that is `position: relative`. |
-| `look` | `number` |  | What someone looks at, when that is not where it is: all of the ink goes up to the nearer of the two, and less of it on to the other. A drag and the keys then move this one, and `at` stays. |
-| `step` | `number` |  | How far an arrow key goes, for a line that does not count in seconds. |
-| `says` | `(at: number) => string` |  | A place on it in words, for a screen reader, when it is no time. |
 | `moving` | `number` | `$bindable()` | Where it is being dragged to, in seconds, to say it somewhere. Nothing while nobody drags. |
 | `pointing` | `number` | `$bindable()` | What a mouse points at, in seconds, to say what is there. Nothing while none does. |
 

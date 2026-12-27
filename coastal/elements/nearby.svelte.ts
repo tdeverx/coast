@@ -5,7 +5,7 @@ import { pointed } from '../materials/pointed';
 
 let many = 0;
 /**
- * For what stands in a row of `Card`s and is none itself, like a `Strip` or a `Deck`: whether the pointer or the keyboard is on it, and whether it steps back because they are on another one.
+ * For what stands in a row of `Card`s and is none itself, like a `Guide` or a `Deck`: whether the pointer or the keyboard is on it, and whether it steps back because they are on another one.
  * `silent` is for what stands round a card, like a `Rank`: the card tells the row, and this only steps back with the rest. Call it while the piece is being made.
  */
 export function useNearby(onpoint?: () => ((is: boolean) => void) | undefined, silent = false) {

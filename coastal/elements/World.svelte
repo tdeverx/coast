@@ -98,7 +98,7 @@
 
   /* The wall is all there behind the name, a little lighter so that dark posters still make letters. Nearer and nearer, until one is through the letter in the middle. */
   svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .sheet { fill: var(--canvas); fill-opacity: 0.82; transform-origin: center; transform: scale(calc(1 + var(--open) * var(--open) * 40)); } /* by hand: as dark as in Veil, and until no letter is left in sight */
+  .sheet { fill: var(--canvas); fill-opacity: 0.82; transform-origin: center; transform: scale(calc(1 + var(--open) * var(--open) * 40)); } /* by hand: dark enough to read the name, and until no letter is left in sight */
   .light { fill: var(--ink); fill-opacity: calc(0.3 * (1 - var(--open))); } /* by hand: as in Cutout */
   text { font: var(--text-title); letter-spacing: var(--tracking-tight); text-anchor: middle; dominant-baseline: central; }
   .sign { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
