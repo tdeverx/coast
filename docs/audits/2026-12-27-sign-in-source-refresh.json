@@ -153,7 +153,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f396a41cb8e158724bb103acddd2daf079469483d2abe0aea7b75a87bd7c33a5",
-      "current": "38821c913e81e036f6945cf59d904b6c163ead0131d2a8d9864cb0e54998fbc3"
+      "current": "96e948c81faf9fafe73dfa1d0d0fb8e48b6923c5a8893e57d3d4fca8c4867641"
     },
     "tests/audit-auth-discovery-db.test.ts": {
       "previous": "da1416bf3e9b95fbf057989df6689a321707b9f2b7de33cbf0a9d6935371f398",

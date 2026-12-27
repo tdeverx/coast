@@ -13,8 +13,10 @@ A list that can get long. Only what is on and near the screen exists, so a thous
 | `gap` | `'tight' \| 'nest' \| 'gap' \| 'section'` | `'gap'` | What stands between them. |
 | `scroller` | `HTMLElement` | `$bindable()` | What it scrolls in: the nearest thing round it that does. |
 | `grows` | `boolean` | `false` | What comes or goes grows and shrinks where it stands, and so does one that gets another place. For pictures alone, not for glass. Without it one that gets another place glides there. |
+| `heights` | `Map<string, number>` | `new Map()` | What was measured, for whoever comes back to it later: hand the same one over again, and it is as long as it was right away. |
 | `onmove` | `() => void` |  | Something glides to another place right now. For what stands next to one of them. |
 | `onlaid` | `() => void` |  | Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. |
+| `onend` | `() => void` |  | Less than a screen and a half is left of it, so what is still to come can be asked for. Said again whenever it changed and that is still so. |
 | `children` | `Snippet<[item: T]>` | required | Draws one. |
 
 <!-- /options -->
@@ -38,6 +40,8 @@ It opens with only what can be seen, and makes a quarter of a screen more at bot
 Something new in sight opens its room and comes into focus. What comes in elsewhere is simply there. When the order changes, everything in sight glides to its new place. With `grows`, for pictures alone, what comes, goes or changes places grows and shrinks where it stands, and only the rest glides.
 
 A screen reader is told how many there are and which one this is. The browser's own search on a page only finds what has been made, so an app gives a long list a search of its own.
+
+For a list without an end, ask for more in `onend`. Hand it a `Map` as `heights` that outlives the page, and whoever comes back finds it as long as it was, so the browser can put them back where they were.
 
 To open somewhere else than at the top, scroll there in `onlaid`, which is called before the screen shows anything. `place(key)` says where one stands, there or not:
 
