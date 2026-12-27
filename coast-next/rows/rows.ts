@@ -154,7 +154,7 @@ const groups: { name: string; from: number; all: string[] }[] = [
 /** Two ideas that became the same row go by the first number. */
 const shares: Record<number, number> = { 24: 16, 25: 20 };
 /** Approved by Taylor, so no idea any more. The others keep their numbers. */
-const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63, 20, 52];
+const approved = [1, 3, 8, 12, 13, 17, 18, 19, 22, 23, 27, 29, 34, 39, 42, 55, 57, 58, 63, 20, 52, 93];
 export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })).filter(({ number }) => !approved.includes(number) && !shares[number]) }));
 export const rowOf = (number: number) => String(shares[number] ?? number);
 export const markOf = (number: number) => String(number);

@@ -48,9 +48,3 @@ export const leaves = diary(30, [5, 6, 13, 21, 22, 23]).map((one, i, all) => (i 
 export const days = diary(18, [4, 9, 10]).map((one, i, all) => ({ id: one.id, day: i === all.length - 1 ? 'Today' : one.line, name: i === all.length - 1 ? 'Night Ferry' : one.name, short: i === all.length - 1 ? 'Today' : week[new Date(2026, 11, 27 - (all.length - 1 - i)).getDay()]!.slice(0, 2), art: i === all.length - 1 ? pic('night-ferry').wide! : one.wide || undefined }));
 /** A year so far, by weeks. */
 export const weeks: Film[] = Array.from({ length: 30 }, (_, i) => { const one = chart[(i * 3 + (i >> 1)) % chart.length]!, hours = [6, 9, 4, 12, 7, 0, 3, 10, 5, 8, 14, 2, 6, 0, 0, 5, 11, 7, 4, 9, 13, 6, 3, 8, 5, 0, 7, 10, 12, 6][i]!; return { id: one.id, name: hours ? `${hours} hours, mostly ${one.name}` : 'A quiet week', line: i === 29 ? 'This week' : `${29 - i} week${i === 28 ? '' : 's'} ago`, wide: one.wide!, tall: one.tall!, much: hours / 6 }; });
-export const kept = [
-  { many: 12, name: 'Nights in a row', line: 'Tonight makes 13', art: pic('night-ferry').wide! },
-  { many: 6, name: 'Fridays at the movies', line: 'Next one in 5 days', art: pic('emberline').wide! },
-  { many: 9, name: 'Weeks with June', line: 'Always Saltglass', art: pic('saltglass').wide!, faces: [faceOf(people[0]!), faceOf(people[3]!)] },
-  { many: 31, name: 'New directors this year', line: 'Your widest year yet', art: pic('understory').wide! },
-];

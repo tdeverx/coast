@@ -6,12 +6,11 @@
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
   import Scene from '../places/Scene.svelte';
-  import { cards, days, everyone, hearts, homes, kept, leaves, less, loved, mentions, nights, reviews, saltglass, seats, standing, stills, stops, weeks } from './said';
+  import { cards, days, everyone, hearts, homes, leaves, less, loved, mentions, nights, reviews, saltglass, seats, standing, stills, stops, weeks } from './said';
   import Links from '../places/Links.svelte';
   import Mentions from '../places/Mentions.svelte';
   import Post from '../places/Post.svelte';
   import Quote from '../places/Quote.svelte';
-  import Runs from '../places/Runs.svelte';
   import Spread from '../places/Spread.svelte';
   import Standing from '../places/Standing.svelte';
   import Subtitles from '../places/Subtitles.svelte';
@@ -143,7 +142,6 @@
   <Section title="Every night a light" mark={markOf(90)}><Scene as="lights" all={nights} onopen={does.open} /></Section>
   <Section title="Day after day" mark={markOf(91)} steps><Links {days} onopen={does.open} /></Section>
   <Section title="What you grew this month" mark={markOf(92)}><Scene as="vine" all={leaves} onopen={does.open} /></Section>
-  <Section title="What you keep up" mark={markOf(93)} foot steps>{#each kept as one (one.name)}<Runs {...one} />{/each}</Section>
 
   {#snippet tideSays()}<Cutout text="Tidewater" art={titleOf('hollow-tide').wide ?? undefined} onclick={none} />{/snippet}
   {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
