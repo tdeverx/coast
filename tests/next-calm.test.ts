@@ -146,6 +146,19 @@ test('new this week opens to its episodes, each with Play', async () => {
   expect(played).toEqual(['e1']);
   expect(rows()).toEqual(['New this week', 'Saltglass', 'Playing Hollow Tide']);
 });
+test('new this week in the pill opens Activity at its episodes, and one held back during a movie is only said after it', async () => {
+  const episodes = ['S1 E5', 'S1 E6'].map((line) => ({ id: line, title: 'Saltglass', line, href: `/media/${line}`, artwork: null })) as unknown as NotificationEntry['episodes'];
+  const hushed = () => asked.some(([path]) => path === 'notifications/toast-hidden');
+  let shown = '';
+  hold('film');
+  const told = await open([entry('new-week', '2 new episodes this week', { episodes })], { holds, show: (side) => { shown = side; } });
+  expect(said()).toEqual([]); expect(hushed()).toBe(false);
+  hold(); await Bun.sleep(1050);
+  expect(said()).toEqual(['2 new episodes this week']); expect(hushed()).toBe(true);
+  told.notes[0]!.open!();
+  expect(shown).toBe('activity'); expect(said()).toEqual([]);
+  expect(told.own.length).toBeGreaterThan(2);
+});
 test('a friend near you can only be joined while they are Open', () => {
   const near = (step: 'same' | 'behind', open: boolean) => noteOf(entry('friend-near', 'x', { body: 'Saltglass · S1 E5', actor: someone('Mira'), near: { step, open, show: 'Saltglass' } }), { joins: true });
   expect(near('behind', true)).toMatchObject({ waits: true, words: { title: 'Mira has almost caught up', line: 'Saltglass, 1 episode behind you' }, answers: [{ text: 'Join' }] });

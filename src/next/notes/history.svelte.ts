@@ -67,6 +67,8 @@ export class History {
   answered = $state<string>();
   /** What came while nothing was to be said, the oldest first. */
   #held: string[] = [];
+  /** Notices for whoever comes by that are held back too, so the server hears later that they were said. */
+  #unsaid: string[] = [];
   #holding?: Meanwhile;
   #letting?: ReturnType<typeof setTimeout>;
   /** What of that is one row now. */
@@ -114,7 +116,7 @@ export class History {
       if (local) return [{ ids: [id], note: { ...local, open: local.open ?? (() => this.leave(local)) } }];
       if (!kept || (kept.told.side === 'backstage' && !this.ways.runs())) return [];
       const kin = joins(kept), of = kin ? this.#saying.flatMap((other) => { const one = all.get(other); return one && joins(one) === kin ? [one] : []; }) : [kept];
-      if (of.length === 1) { const { note } = kept.moment; return [{ ids: [id], note: { ...note, open: () => { this.leave(note); note.open?.(); } } }]; }
+      if (of.length === 1) { const { note } = kept.moment, { holds, side } = kept.told; return [{ ids: [id], note: { ...note, open: () => { this.leave(note); if (holds && holds.length > 1) this.#see([id], side); else note.open?.(); } } }]; }
       const ids = of.map((one) => one.id), last = ids.at(-1)!;
       for (const one of ids) taken.add(one);
       return [{ ids, note: { ...headOf(kin!, of), id: last, stays: lasts.read, open: () => { this.leave({ id: last }); this.#see(ids, kept.told.side); } } }];
@@ -270,7 +272,7 @@ export class History {
       }
       // Busy while a movie plays is Busy.
       this.#holding = this.#holding === 'busy' ? 'busy' : why;
-    } else if (this.#holding) this.#letting = setTimeout(() => { const was = this.#holding!, held = this.#held; this.#holding = undefined; this.#held = []; this.#let(held, was); this.#once(); }, 1000);
+    } else if (this.#holding) this.#letting = setTimeout(() => { const was = this.#holding!, held = this.#held; this.#holding = undefined; this.#held = []; this.#let(held, was); this.#hush(this.#unsaid); this.#unsaid = []; this.#once(); }, 1000);
   }
   #passes(id: string) {
     const one = this.#shown.find((shown) => shown.id === id);
@@ -306,7 +308,11 @@ export class History {
       if (told.passing && this.#holding) continue;
       this.#onced.add(entry.id);
       if (told.passing) { const { id } = entry; this.say({ ...told.words, id, stays: lasts.read, open: () => { this.leave({ id }); this.ways.show?.(told.side); } }); void this.#mark([id]); }
-      else { this.#announce(told.same ?? entry.id); this.#hush([entry.id]); }
+      else {
+        this.#announce(told.same ?? entry.id);
+        // Held back it is not said yet, so whoever leaves before the end hears it next time.
+        if (this.#holding && !told.passes) this.#unsaid = [...this.#unsaid, entry.id]; else this.#hush([entry.id]);
+      }
     }
   }
   /** Tells the server these were said, so no other page says them again. */
