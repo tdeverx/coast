@@ -210,14 +210,14 @@ const letAdmins = async (level: 'view' | 'hidden' | 'change') => { await saveAdm
 run('a password, an email and the speed of someone else', async () => {
   const account = async (name: string) => (await person(who.owner, who[name].id)).account;
   const before = (await sql`select password_hash as hash from users where id=${who.ann.id}`)[0].hash;
-  expect(await account('ann')).toEqual({ email: null, password: true, stream: null, shared: null });
+  expect(await account('ann')).toEqual({ email: null, password: true, twice: false, stream: null, shared: null });
   await sql`insert into sessions(user_id, token_hash, expires_at) values(${who.ann.id}, ${`${tag}-session`}, now() + interval '1 day')`;
   await updateUser(who.admin, who.ann.id, { email: 'ann@example.com', personalBitrateMbps: 12.5, sharedBitrateMbps: 30 });
-  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, stream: 12.5, shared: 30 });
+  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, twice: false, stream: 12.5, shared: 30 });
   expect(await sql`select 1 from sessions where user_id=${who.ann.id}`).toHaveLength(1);
   // Nothing leaves it to the server again, and the rest stays.
   await updateUser(who.admin, who.ann.id, { personalBitrateMbps: null });
-  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, stream: null, shared: 30 });
+  expect(await account('ann')).toEqual({ email: 'ann@example.com', password: true, twice: false, stream: null, shared: 30 });
   expect((await sql`select settings ? 'personalBitrateMbps' as kept from users where id=${who.ann.id}`)[0].kept).toBe(false);
   await updateUser(who.admin, who.ann.id, { password: 'Other-pass2' });
   expect((await sql`select password_hash as hash from users where id=${who.ann.id}`)[0].hash).not.toBe(before);

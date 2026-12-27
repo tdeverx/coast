@@ -1,12 +1,12 @@
 import { tmdbArtwork } from '#lib/providers/tmdb/artwork.js';
 import { getSql } from '#lib/server/db/index.js';
 
-let cached: { until: number; urls: Promise<string[]> } | undefined;
-export function authArtwork() {
+let cached: { until: number; paths: Promise<string[]> } | undefined;
+export async function authArtwork(size: 'w780' | 'w1280' = 'w780'): Promise<string[]> {
   if (!cached || cached.until <= Date.now()) {
-    cached = { until: Date.now() + 60_000, urls: loadArtwork().catch(() => []) };
+    cached = { until: Date.now() + 60_000, paths: loadArtwork().catch(() => []) };
   }
-  return cached.urls;
+  return (await cached.paths).map(path => tmdbArtwork(path, size)).filter(url => url !== undefined);
 }
 
 async function loadArtwork() {
@@ -20,5 +20,5 @@ async function loadArtwork() {
     order by random()
     limit 8
   `;
-  return rows.map(({ path }) => tmdbArtwork(path, 'w780')).filter(url => url !== undefined);
+  return rows.map(({ path }) => path);
 }

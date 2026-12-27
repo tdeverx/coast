@@ -22,7 +22,7 @@
   let links: string[] = $state.raw([]), next = $state('');
   const renew = async () => { try { const made = await one.renew(); next = made.id; links = [made.link]; } catch (cause) { told.failed('The new link', cause); } };
   const seen = () => { links = []; if (next === id) void one.load(); else onrenewed(next); };
-  const askNew = ({ maxUses, claimCount }: Details) => { const left = maxUses - claimCount; asker.now = { title: 'Make a new link?', message: `The old one stops working. The new one is good for the ${left} that ${left === 1 ? 'is' : 'are'} left.`, yes: 'Make a new link', run: () => void renew() }; };
+  const askNew = ({ maxUses, claimCount, email }: Details) => { const left = maxUses - claimCount; asker.now = { title: 'Make a new link?', message: `The old one stops working. The new one is good for the ${left} that ${left === 1 ? 'is' : 'are'} left.${email ? ` It also goes to ${email}.` : ''}`, yes: 'Make a new link', run: () => void renew() }; };
   const askBack = (invite: Details) => { asker.now = { title: `Take back ${nameOf(invite)}?`, message: 'The link stops working. Whoever joined with it stays.', yes: 'Take it back', danger: true, run: () => void one.takeBack() }; };
 
   const tones = { ready: 'success', setting: undefined, look: 'warning', failed: 'danger', gone: undefined } as const;
@@ -50,6 +50,7 @@
         <Cell icon="info" tone={invite.hasSetupFailure ? 'warning' : undefined} label="Now" value={invite.hasSetupFailure ? `${statusLabel(invite)}, setup failed` : statusLabel(invite)} />
         <Cell icon="ticket" label="Used" value={usedOf(invite)} />
         <Cell icon="calendar" label={ends(invite)} value={until(invite)} />
+        {#if invite.email}<Cell icon="mail" label="Sent to" value={invite.email} />{/if}
         <Cell icon="user" label="From" value={invite.issuer ?? 'Someone who left'} opens={!!issuerId && !!onperson} onclick={issuerId && onperson ? () => onperson(issuerId) : undefined} />
       </Cells>
       <Cells title="What it gives">

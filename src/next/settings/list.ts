@@ -6,13 +6,10 @@ import type { Group, Setting } from './kinds';
 import { jellyfin } from './jellyfin';
 import { server } from './installation';
 import { connected, logins } from './services';
-import { yours } from './yours';
+import { parts, yours } from './yours';
 
 export type { Choice, Group, Setting, Tab, Value } from './kinds';
-export { jellyfin, server, yours };
-
-/** The few that are worth changing on the way to something else, under the name of the tab the rest is in. */
-export const groups = yours.map(({ label, groups }) => ({ name: label, settings: groups.flatMap(({ settings }) => settings).filter(({ near }) => near) })).filter(({ settings }) => settings.length);
+export { jellyfin, parts, server, yours };
 
 export type Found = Setting & {
   /** The tab it is in, and how to get there. */

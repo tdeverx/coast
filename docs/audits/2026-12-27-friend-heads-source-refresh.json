@@ -1,0 +1,28 @@
+{
+ "epoch": "friend-heads-2026-12-27",
+ "baseline": "6ff22134890bc823c8e95e8101ec2a70648496c8",
+ "blanketAcceptance": false,
+ "review": [
+  "The friends' heads on cards asked the sharing rules for every tracked film and episode under every title in sight, and read the rows of everyone on the server before keeping those of friends. The question now starts from the person's friends and asks once per friend, section and category.",
+  "Measured on 27 December 2026 with made-up data only (520 series, 36,400 episodes, four people, everything collected), PostgreSQL 19: 22 series 658 to 728 ms before and 97 to 107 ms after; 60 series 1,397 to 1,991 ms before and 204 to 322 ms after; 60 films, episodes or seasons 111 to 283 ms before and 96 to 154 ms after. All seven answers were the same, character for character. The database tests of social, read projections, reading sessions, benchmarks and Trakt activity pass.",
+  "Not measured or proven: a real library. The reason to look was a live installation where this question was cancelled about once a minute while the database's disk use grew; that it causes the growth is likely but not proven."
+ ],
+ "files": {
+  "src/lib/social/queries.server.ts": {
+   "previous": "2d3c2716919e4bdfec41effdcedd349899a20db0967763589ad503621005086c",
+   "current": "c76473118a56a6002a5cb19cadf220c85e610c53ef8714efdb741519a1b57d39"
+  },
+  "src/lib/social/relationships.server.ts": {
+   "previous": "ceb95c63f0ecfb5b154163b139a167d3eef2fabfda6e2b02c6b45220ab33be12",
+   "current": "422303951f022bed9bb39d4adbf1ed9536e3eb9ba69bf2bd173eb9150b80b34f"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",
+   "current": "fde5afae1fb3fc4b2b91b68a224b0892ca0848b3c5dfed9c55c943badc93ccc2"
+  },
+  "tests/read-projections.test.ts": {
+   "previous": "e7ae92dfa5f0e437108fe53ee4dd8ff4bed87fa623d431a8375150d80c023722",
+   "current": "0f0a06f18f86f0e2c010f1e0ee7c4061e6a21271b94fe29d1f63ac4b58b142da"
+  }
+ }
+}

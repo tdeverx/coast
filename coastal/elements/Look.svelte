@@ -13,7 +13,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, onroom, children }: {
+  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
@@ -34,12 +34,17 @@
     line?: string;
     /** What is in the foot of a large one stands above a button there. */
     raised?: boolean;
+    /** Something comes up in its middle once it is pointed at, so the letter, name or icon that stands there without a picture makes way. */
+    clears?: boolean;
+    /** What is in the foot steps aside, with its dark. Leave it out for one that never does. */
+    hushed?: boolean;
     /** How much of a large one is free above what is in its foot, in px. */
     onroom?: (px: number) => void;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
-  const { share, focus } = useMotion();
+  const { share, focus, fade } = useMotion();
+  const quiets = $derived(hushed !== undefined);
   /** The glass is made while there is nothing to see of it yet, and then it comes. */
   const wants = $derived(!small && (near || !!picked));
   let made = $state(false), here = $state(false), much = $state(0), frosts = $state(0), gives = $state(0);
@@ -51,17 +56,17 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
+<span class="look" class:small class:round class:clears data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
   <span class="face">
     {@render children()}
     <span class="over dim" data-corner={corner}></span>
-    {#if inside && !small}<span class="over" data-corner={corner}><Shade edge="bottom" /></span>{/if}
+    {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" /></span>{/if}
   </span>
   {#if made}
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large class:raised {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>
@@ -71,6 +76,7 @@
   .look { --tall: var(--side); }
   .small { --side: var(--outer-height, var(--size-control)); }
   .face { position: relative; display: block; }
+  .clears :global(.media > :not(img)) { --stays: color-mix(in srgb, var(--canvas) calc((1 - var(--near)) * 100%), transparent); mask-image: linear-gradient(var(--stays), var(--stays)); }
   .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
   .round .over { border-radius: var(--radius-round); }
   .dim { background: color-mix(in srgb, var(--canvas) calc(var(--dark) * 100% / 100), transparent); --dark: calc(max(var(--aside) * 60, var(--held) * 12, 0)); } /* by hand: the shade. Held down, the glass over it answers, so only a touch of it */
@@ -81,6 +87,7 @@
   .sheet :global(.coastal-surface) { pointer-events: none; }
 
   .foot { position: absolute; inset: auto var(--space-gap) var(--space-gap); pointer-events: none; }
+  .quiets { opacity: 0; visibility: hidden; }
   .foot.large { display: grid; gap: var(--space-gap); }
   .foot.raised { bottom: calc(var(--size-control) + 2 * var(--space-gap)); }
   .round .foot { inset-inline: calc(100% / 5); text-align: center; } /* by hand: where a circle is still wide enough for words */

@@ -1,13 +1,13 @@
-<!-- Who lives in your home, and the two ways to add someone. One group of the page of your account. -->
+<!-- Who lives in your home, and the two ways to add someone. One group of the page about you. -->
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
   import { Button, Cell, Cells, Dialog, Field } from 'coastal';
   import type { HomeMemberProof } from '#lib/auth/home-profile.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { homes } from './homes.svelte';
-  import { about, isPin } from './living';
-  let { who, onopen }: { /** Whose home it is. */ who: string; onopen: (id: string) => void } = $props();
-  onMount(() => { void homes.read(untrack(() => who)); });
+  import { about, isPin, whoOf } from './living';
+  let { onopen }: { onopen: (id: string) => void } = $props();
+  /** Everyone but you, who the page is about already. */
+  const others = $derived(homes.profiles.filter((one) => whoOf(one) !== 'you'));
 
   let doing = $state<'new' | 'link'>('new'), open = $state(false), sending = createOperation();
   let name = $state(''), password = $state(''), pin = $state(''), member = $state.raw<HomeMemberProof>();
@@ -34,9 +34,9 @@
 
 <Cells title="Your home" state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
   {#if homes.own.length}
-    {#each homes.own as one (one.id)}<Cell icon="home" label={`${one.home}’s home`} line={`You are ${one.name} there`} opens onclick={() => onopen(one.id)} />{/each}
+    {#each homes.own as one (one.id)}<Cell icon="home" label={`${one.home}’s home`} opens onclick={() => onopen(one.id)} />{/each}
   {:else}
-    {#each homes.profiles as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line={about(one)} opens onclick={() => onopen(one.id)} />{/each}
+    {#each others as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line={about(one)} opens onclick={() => onopen(one.id)} />{/each}
     {#if homes.profiles.length}<Cell icon="plus" label="Add someone" menu={add} />{/if}
   {/if}
   {#if homes.failed}<Cell icon="refresh" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
