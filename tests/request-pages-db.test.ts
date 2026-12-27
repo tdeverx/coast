@@ -88,7 +88,7 @@ run('what waits is by person, and an answer can be taken back until it leaves', 
   const one = await ask(), two = await ask({ mediaId: movie, seasons: [] });
   await expect(waitingRequests(ann.user)).rejects.toMatchObject({ status: 403 });
   const waits = await waitingRequests(boss.user);
-  expect(waits).toMatchObject({ may: true, people: [{ person: { name: 'Ann' }, watched: 0, of: 0 }] });
+  expect(waits).toMatchObject({ may: true, people: [{ person: { name: 'Ann' }, watched: 0, of: 0, before: false }] });
   expect(waits.people[0]!.requests).toHaveLength(2);
   await manageRequest(boss.user.id, one.id, 'approve', boss.user, { undo: true });
   expect((await waitingRequests(boss.user)).people[0]!.requests.map(({ id }) => id)).toEqual([two.id]);

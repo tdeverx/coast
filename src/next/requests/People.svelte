@@ -13,11 +13,11 @@
 {#if requests.last}{@const { last } = requests}
   <Stack><Rows label="Answered" notes={[{ id: last.ids.join(), title: last.says, line: last.line || undefined, icon: last.no ? 'close' : 'check', tone: last.no ? 'danger' : 'success', ends: last.ends, actions: last.ends && [{ text: 'Undo', icon: 'undo', runs: true, run: () => void requests.takeBack() }] }]} /></Stack>
 {/if}
-{#each people as { person, watched, of, requests: all } (person.id)}
+{#each people as one (one.person.id)}{@const { person, requests: all } = one}{@const habit = watchedSaid(one)}
   <Section title={person.name} list="cards">
-    {#snippet says()}<Stack across gap="nest"><Heads faces={[{ name: person.name, art: person.avatar ?? undefined }]} /><Stack gap="tight"><Text role="title">{person.name}</Text><Text quiet>{watchedSaid(watched, of)}</Text></Stack></Stack>{/snippet}
+    {#snippet says()}<Stack across gap="nest"><Heads faces={[{ name: person.name, art: person.avatar ?? undefined }]} /><Stack gap="tight"><Text role="title">{person.name}</Text>{#if habit}<Text quiet>{habit}</Text>{/if}</Stack></Stack>{/snippet}
     {#snippet end()}{#if may}<Button tinted tone="success" label={all.length > 1 ? `Approve all ${all.length}` : 'Approve'} busy={busy === person.id} disabled={!!busy} onclick={async () => { busy = person.id; try { await requests.answer(all, 'approve'); } finally { busy = undefined; } }} />{/if}{/snippet}
-    {#each all as one (one.id)}{@const title = shownOf(one.item)}<Card name={title.name} art={title.talls} caption line={whatOf(one)} onclick={() => go(`answer:${one.id}`)} />{/each}
+    {#each all as wanted (wanted.id)}{@const title = shownOf(wanted.item)}<Card name={title.name} art={title.talls} caption line={whatOf(wanted)} onclick={() => go(`answer:${wanted.id}`)} />{/each}
   </Section>
 {:else}
   <Stack>{#if requests.failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast did not answer."><Button icon="refresh" label="Try again" onclick={() => void requests.readWaits()} /></Empty>

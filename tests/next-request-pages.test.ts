@@ -1,0 +1,74 @@
+import { expect, test } from 'bun:test';
+import type { RequestDestination } from '../src/lib/media/requests';
+import type { RequestAbout, RequestEntry } from '../src/lib/media/request-pages';
+import { answersOf, clearOf, groupsOf, lineOf, openSeasons, placeOf, roomSaid, said, seasonLine, stageOf, stepsOf, untilOf, watchedSaid, when } from '../src/next/requests/words';
+
+const now = new Date(2026, 5, 10, 18, 0), at = (...time: [number, number, number, number]) => new Date(2026, ...time).toISOString();
+const ask = (more: Partial<RequestEntry> = {}) => ({ id: 'one', item: { id: 'm', title: 'Winterkeep', kind: 'show' }, state: 'pending', seasons: [1], is4k: false, asked: at(5, 10, 14, 2), follows: false, sent: true, ...more }) as RequestEntry;
+const season = (number: number, more: object = {}) => ({ number, requested: false, mine: false, available: false, ...more });
+const home = (seasons: ReturnType<typeof season>[], more: object = {}) => ({ id: 'home', name: 'Home', variants: { standard: { serverId: 1, requestable: true, available: false, requested: false, seasons, ...more }, fourK: null } }) as RequestDestination;
+const about = (more: object) => ({ item: { id: 'm', kind: 'show' }, seasons: [], follows: false, ...more }) as unknown as RequestAbout;
+
+test('seasons are said the short way', () => {
+  expect([[], [4], [5, 4], [1, 2, 3], [1, 3, 5]].map(said)).toEqual(['Movie', 'Season 4', 'Seasons 4 and 5', 'Seasons 1 to 3', 'Seasons 1, 3 and 5']);
+});
+
+test('a request stands where it is, and its picture gets sharper on the way', () => {
+  const moves = { done: 0.5 }, all = [ask(), ask({ state: 'approved' }), ask({ state: 'processing' }), ask({ state: 'available' })];
+  expect(all.map((one) => stageOf(one))).toEqual([0, 1, 2, 3]);
+  expect(stageOf(ask({ state: 'approved' }), moves)).toBe(2);
+  const clear = [clearOf(all[0]!), clearOf(all[1]!), clearOf(all[2]!), clearOf(all[2]!, moves), clearOf(all[3]!)];
+  expect(clear).toEqual([...clear].sort()); expect([clear[0], clear.at(-1)]).toEqual([0, 1]);
+  expect(clearOf(ask({ state: 'declined' }))).toBe(0);
+  expect(placeOf(all[2]!, moves)).toBe(2.5);
+});
+
+test('its steps say who and when, and nothing that is not known', () => {
+  const steps = stepsOf(ask({ state: 'approved', answer: { at: at(5, 10, 14, 20), by: 'Morgan' } }), { done: 0.679, ends: at(5, 10, 18, 21) }, now);
+  expect(steps.map(({ name, line }) => [name, line])).toEqual([['You asked', 'Today at 14:02'], ['Morgan said yes', 'Today at 14:20'], ['On its way', '67%, about 20 minutes'], ['Ready to watch', undefined]]);
+  expect(stepsOf(ask({ held: 'quiet hours' }), undefined, now)[1]).toMatchObject({ name: 'An answer', line: 'Coast holds on to it for now' });
+  expect(stepsOf(ask({ state: 'approved' }), undefined, now)[1]).toMatchObject({ name: 'Approved', line: undefined });
+});
+
+test('times are said as people say them', () => {
+  expect([at(5, 10, 17, 59), at(5, 10, 9, 5), at(5, 9, 23, 0), at(5, 1, 9, 0)].map((time) => when(time, now))).toEqual(['Today at 17:59', 'Today at 09:05', 'Yesterday at 23:00', '1 June']);
+  expect(untilOf(undefined, now)).toBeUndefined();
+  expect(untilOf(at(5, 10, 21, 0), now)).toBe('about 3 hours');
+});
+
+test('your list goes by what can be done, with what was just asked for on top', () => {
+  const all = [ask({ id: 'waits' }), ask({ id: 'fresh' }), ask({ id: 'here', state: 'available' }), ask({ id: 'comes', state: 'processing' }), ask({ id: 'no', state: 'declined', answer: { at: at(5, 9, 9, 0), reason: 'No room right now' } })];
+  expect(groupsOf(all, ['fresh']).map(({ name, all }) => [name, all.map(({ id }) => id)])).toEqual([['Now', ['fresh', 'here']], ['On its way', ['comes']], ['Waiting for a yes', ['waits']], ['Not this time', ['no']]]);
+  expect(lineOf(all[4]!)).toBe('No room right now');
+  expect(lineOf(all[3]!, { done: 0.67 })).toBe('Season 1, 67%');
+  expect(lineOf(ask({ state: 'failed' }))).toBe('It never arrived');
+});
+
+test('how much there is to ask for goes by what is there already', () => {
+  const seasons = [1, 2, 3].map((number) => ({ number, episodes: 8 })), server = home([season(1, { available: true }), season(2), season(3)]);
+  expect(answersOf(about({ seasons }), server, false).map(({ id, title, line, seasons }) => [id, title, line, seasons])).toEqual([
+    ['next', 'Just the next one', 'Season 2, 8 episodes', [2]], ['all', 'All I don’t have', 'Seasons 2 and 3, 16 episodes', [2, 3]], ['on', 'All of it, from now on', 'New seasons ask for themselves', [2, 3]],
+  ]);
+  expect(answersOf(about({ seasons, follows: true }), home([season(1, { available: true })]), false)).toEqual([]);
+  expect(answersOf(about({ seasons }), home([season(1), season(2)]), false)[0]!.title).toBe('Just the first one');
+  expect(openSeasons(home([season(1, { requested: true, mine: true }), season(2)]), false, [1])).toEqual([1, 2]);
+});
+
+test('a movie brings the rest of its collection along', () => {
+  const items = ['m', 'n', 'o'].map((id) => ({ id, available: false })), item = { id: 'm', kind: 'movie', year: 2024 };
+  const all = answersOf(about({ item, collection: { id: 'c', title: 'Emberline', items } }), home([]), false);
+  expect(all.map(({ title, items }) => [title, items])).toEqual([['Just this one', undefined], ['All three', ['m', 'n', 'o']]]);
+  expect(answersOf(about({ item }), home([]), false).map(({ title, line }) => [title, line])).toEqual([['This movie', 'Movie, 2024']]);
+});
+
+test('a season says when it comes, or what stands in the way', () => {
+  expect(seasonLine({ number: 4, airs: '2027-03-12' }, undefined, false, now)).toBe('12 Mar 2027');
+  expect(seasonLine({ number: 3, episodes: 8 }, undefined, false, now)).toBe('8 episodes');
+});
+
+test('whoever answers sees the room it takes and how earlier ones turned out', () => {
+  expect(roomSaid({ 1: 20e9, 2: 18e9 }, 1.2e12, [1, 2])).toBe('About 38 GB of 1.2 TB');
+  expect(roomSaid({ 1: 20e9 }, 1.2e12, [1, 2])).toBe('1.2 TB free');
+  expect(roomSaid(undefined, undefined, [1])).toBeUndefined();
+  expect([{ watched: 12, of: 14, before: true }, { watched: 3, of: 3, before: true }, { watched: 0, of: 0, before: true }, { watched: 0, of: 0, before: false }].map(watchedSaid)).toEqual(['Watched 12 of the last 14', 'Watched all of the last 3', undefined, 'First request']);
+});

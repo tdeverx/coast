@@ -100,7 +100,7 @@ export { serversFor, startOf, stateOf };
 export function seasonLine(season: RequestAbout['seasons'][number], why: string | undefined, own: boolean, now = new Date()): string {
   if (why && !own) return season.by && why.startsWith('Requested') ? `${season.by.name} asked` : why === 'Requested by you' ? 'You asked' : why === 'Requested by someone else' ? 'Asked for' : why;
   const airs = season.airs ? new Date(season.airs) : undefined;
-  return airs && airs > now ? day(airs, now) : season.episodes ? many(season.episodes, 'episode') : 'No date yet';
+  return airs && airs > now ? airs.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: airs.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) : season.episodes ? many(season.episodes, 'episode') : 'No date yet';
 }
 
 /** 38 GB. 1.2 TB. */
@@ -110,6 +110,6 @@ export function roomSaid(each: Record<string, number> | undefined, free: number 
   return [all ? `About ${room(all)}` : '', free ? all ? `of ${room(free)}` : `${room(free)} free` : ''].filter(Boolean).join(' ') || undefined;
 }
 /** How someone's requests turned out before. */
-export const watchedSaid = (watched: number, of: number) => (of ? watched === of && of > 1 ? `Watched all of the last ${of}` : `Watched ${watched} of the last ${of}` : 'First request');
+export const watchedSaid = ({ watched, of, before }: { watched: number; of: number; before: boolean }) => (of ? watched === of && of > 1 ? `Watched all of the last ${of}` : `Watched ${watched} of the last ${of}` : before ? undefined : 'First request');
 /** by hand: what is said most often, so nobody has to type it */
 export const reasons = ['No room right now', 'You can watch it elsewhere', 'Ask again when it’s out', 'Not for this server'];

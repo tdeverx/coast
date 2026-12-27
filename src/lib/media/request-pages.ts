@@ -30,7 +30,7 @@ export type RequestAbout = {
   collection?: { id: string; title: string; items: MediaView[] };
   follows: boolean;
 };
-export type RequestsWaiting = { may: boolean; /** Why nothing can be answered from here, if it can't. */ why?: string; people: { person: RequestPerson; watched: number; of: number; requests: RequestEntry[] }[] };
+export type RequestsWaiting = { may: boolean; /** Why nothing can be answered from here, if it can't. */ why?: string; people: { person: RequestPerson; watched: number; of: number; /** Whether they asked for anything else, ever. */ before: boolean; requests: RequestEntry[] }[] };
 /** In bytes, and only what Coast can know. */
 export type RequestRoom = { /** For each season, or for all of a movie. */ each?: Record<string, number>; free?: number };
 

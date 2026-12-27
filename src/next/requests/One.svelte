@@ -18,7 +18,7 @@
 
 <Stack>
   {#if one && title}
-    <Card size="alone" shape="poster" name={title.name}>{#snippet picture()}<Media size="fill" name={title.name} art={title.talls} clear={clearOf(one, moves)} />{/snippet}</Card>
+    <Card size="alone" shape="poster" name={title.name}>{#snippet picture()}<Media name={title.name} art={title.talls} clear={clearOf(one, moves)} />{/snippet}</Card>
     <Stack center gap="tight"><Text role="title">{isOut(one) ? 'Not this time' : stages[stage]}</Text><Text quiet>{isOut(one) && one.answer?.reason ? one.answer.reason : whatOf(one)}</Text></Stack>
     {#if stage === 3}<Button tinted wide tone="success" icon="play" label="Play" onclick={() => void plays.media(one.item.id)} />
     {:else if stage === 0 && !isOut(one)}<Stack across gap="nest" center><Button label="Change" onclick={() => go(`change:${id}`)} /><Button tinted tone="danger" label="Cancel" onclick={() => { void requests.cancel([id]); onout(); }} /></Stack>{/if}

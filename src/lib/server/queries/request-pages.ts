@@ -76,9 +76,11 @@ export async function waitingRequests(user: SessionUser): Promise<RequestsWaitin
   ]);
   const may = answers && accounts.some(({ permissions }) => seerrAllows(permissions ?? 0, SeerrPermission.MANAGE_REQUESTS));
   const known = await entries(user.id, all, true), order = [...new Map(known.toReversed().map(({ person }) => [person!.id, person!])).values()];
+  const counts = await db<{ id: string; total: number }[]>`select user_id as id, count(*)::int as total from media_requests where user_id = any(${`{${order.map(({ id }) => id).join(',')}}`}::uuid[]) group by 1`;
+  const total = new Map(counts.map(({ id, total }) => [id, total]));
   return {
     may, why: may ? undefined : !answers ? 'You may look at requests, not answer them.' : accounts.length ? 'Your Seerr account can’t manage requests.' : 'Connect your Seerr account to answer requests.',
-    people: await Promise.all(order.map(async (person) => ({ person, ...(await habitOf(db, person.id, 14, 7, 0.5)), requests: known.filter((one) => one.person!.id === person.id) }))),
+    people: await Promise.all(order.map(async (person) => ({ person, ...(await habitOf(db, person.id, 14, 7, 0.5)), before: total.get(person.id)! > known.filter((one) => one.person!.id === person.id).length, requests: known.filter((one) => one.person!.id === person.id) }))),
   };
 }
 

@@ -31,14 +31,14 @@
 {#if gone}<Stack><Empty icon="info" title="This request is gone" line="It was cancelled or answered meanwhile." /></Stack>
 {:else if !one || !title}<Stack><Waiting as="note" /><Waiting caption /></Stack>
 {:else}
-  <Stack><Rows label="Who asked" notes={[{ id: 'who', title: one.person?.name ?? 'You', line: habit ? watchedSaid(habit.watched, habit.of) : when(one.asked), faces: one.person && [{ name: one.person.name, art: one.person.avatar ?? undefined }] }]} /></Stack>
+  <Stack><Rows label="Who asked" notes={[{ id: 'who', title: one.person?.name ?? 'You', line: habit && watchedSaid(habit), faces: one.person && [{ name: one.person.name, art: one.person.avatar ?? undefined }] }]} /></Stack>
   {#if about}<Seasons {about} {server} sharp={one.is4k} own={[...one.seasons]} bind:picks fixed={!may} />
   {:else}<Section title={title.name} list="cards"><Card art={title.talls} name={title.name} caption line={title.line} /></Section>{/if}
   <Stack>
     <Cells>
       <Cell icon="clock" label="Asked" value={when(one.asked)} />
       {#if one.is4k}<Cell icon="hd" label="In 4K" value="Yes" />{/if}
-      {#if takes}<Cell icon="server" label="Room it takes" value={takes} />{/if}
+      {#if takes}<Cell icon="server" label="Room" value={takes} />{/if}
     </Cells>
     {#if one.state !== 'pending'}<Text as="p" quiet>It was answered already.</Text>
     {:else if may}
