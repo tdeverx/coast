@@ -19,8 +19,8 @@ const settingsSchema = v.strictObject({
   port: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)),
   security: v.picklist(mailSecurity),
   username: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(254)), ''),
-  /** Left out, the one Coast has stays. */
-  password: v.optional(v.pipe(v.string(), v.maxLength(1024))),
+  /** Left out, the one Coast has stays. A copied one easily brings a space along. */
+  password: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(1024))),
   from: emailSchema,
 });
 const WAIT_MS = 10_000, AGAIN_MS = [5_000, 30_000];
