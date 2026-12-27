@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- How long the page is held by handing one picture to the graphics card while the card is busy, by the way it is handed over.
+  Open it and read `await run()` from the console or a script: ms per way, median and worst. `busy` is how much the card has to do per picture. -->
+<meta charset="utf-8" />
+<canvas id="glass" width="2880" height="1824" style="width: 100%"></canvas>
+<script type="module">
+  const gl = document.getElementById('glass').getContext('webgl2', { alpha: true, antialias: false });
+  const shader = (type, text) => { const made = gl.createShader(type); gl.shaderSource(made, text); gl.compileShader(made); return made; };
+  const program = gl.createProgram();
+  gl.attachShader(program, shader(gl.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);gl_Position=vec4(p,0,1);}'));
+  gl.attachShader(program, shader(gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float;uniform sampler2D t;uniform int n;out vec4 o;void main(){vec4 s=vec4(0);for(int i=0;i<n;i++)s+=texture(t,gl_FragCoord.xy/3000.+float(i)*.0013);o=s/float(n);}'));
+  gl.linkProgram(program); gl.useProgram(program);
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 2048, 2048);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  const next = () => new Promise(requestAnimationFrame);
+  const draw = (busy) => { gl.uniform1i(gl.getUniformLocation(program, 'n'), busy); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  const give = (...what) => gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ...what);
+
+  // A picture nobody has seen before, so nothing of it is kept from the last time.
+  const picture = async (seed) => {
+    const canvas = new OffscreenCanvas(960, 540), ink = canvas.getContext('2d');
+    for (let i = 0; i < 400; i++) { ink.fillStyle = `hsl(${(i * 37 + seed * 11) % 360} 70% 50%)`; ink.fillRect((i * 97 + seed * 31) % 960, (i * 53) % 540, 120, 80); }
+    const image = new Image();
+    image.src = URL.createObjectURL(await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.8 }));
+    await image.decode();
+    return image;
+  };
+  const W = 720, H = 405;
+  const drawn = (options, made = new OffscreenCanvas(W, H)) => made.getContext('2d', options);
+  const words = (ink) => { ink.fillStyle = '#fff'; ink.font = '600 28px sans-serif'; for (let i = 0; i < 12; i++) ink.fillText('Words on a sheet of their own', 8, 30 + i * 32); };
+  /** Each gets the picture ready, waits for the next one the screen shows as the glass does, and gives back what hands it over. */
+  const ways = {
+    'bitmap, sized (now)': async (image) => { const bitmap = await createImageBitmap(image, { resizeWidth: W, resizeHeight: H, resizeQuality: 'high', premultiplyAlpha: 'premultiply' }); return () => give(gl.RGBA, gl.UNSIGNED_BYTE, bitmap); },
+    'bitmap, own size': async (image) => { const bitmap = await createImageBitmap(image, { premultiplyAlpha: 'premultiply' }); return () => give(gl.RGBA, gl.UNSIGNED_BYTE, bitmap); },
+    'the image itself': async (image) => () => give(gl.RGBA, gl.UNSIGNED_BYTE, image),
+    'canvas kept for reading': async (image) => { const ink = drawn({ willReadFrequently: true }); ink.drawImage(image, 0, 0, W, H); return () => give(gl.RGBA, gl.UNSIGNED_BYTE, ink.canvas); },
+    'canvas kept for reading, as numbers': async (image) => { const ink = drawn({ willReadFrequently: true }); ink.drawImage(image, 0, 0, W, H); return () => give(W, H, gl.RGBA, gl.UNSIGNED_BYTE, ink.getImageData(0, 0, W, H).data); },
+    'words, snapshot (now)': async () => { const ink = drawn(); words(ink); const bitmap = ink.canvas.transferToImageBitmap(); return () => give(gl.RGBA, gl.UNSIGNED_BYTE, bitmap); },
+    'words, canvas kept for reading': async () => { const ink = drawn({ willReadFrequently: true }); words(ink); return () => give(gl.RGBA, gl.UNSIGNED_BYTE, ink.canvas); },
+    'words, as numbers': async () => { const ink = drawn({ willReadFrequently: true }); words(ink); return () => give(W, H, gl.RGBA, gl.UNSIGNED_BYTE, ink.getImageData(0, 0, W, H).data); },
+  };
+  window.run = async ({ busy = 24, times = 12 } = {}) => {
+    const out = Object.fromEntries(Object.keys(ways).map((name) => [name, { ready: [], held: [], total: [] }]));
+    for (let turn = 0; turn < times; turn++) for (const [name, way] of Object.entries(ways)) {
+      const image = await picture(turn * 100 + name.length);
+      for (let i = 0; i < 4; i++) { await next(); draw(busy); }
+      const from = performance.now(), hand = await way(image), ready = performance.now();
+      await next(); draw(busy);
+      const at = performance.now(); hand(); const held = performance.now() - at;
+      draw(busy); await next();
+      out[name].ready.push(ready - from); out[name].held.push(held); out[name].total.push(performance.now() - from);
+    }
+    const sum = (all) => { const s = [...all].sort((a, b) => a - b); return `${s[s.length >> 1].toFixed(1)} / ${s.at(-1).toFixed(1)}`; };
+    return Object.fromEntries(Object.entries(out).map(([name, { ready, held, total }]) => [name, { ready: sum(ready), held: sum(held), total: sum(total) }]));
+  };
+</script>

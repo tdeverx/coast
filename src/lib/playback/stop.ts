@@ -11,7 +11,8 @@ export function createPlaybackStop(changed: (state: StopSaveState) => void) {
   let state: StopSaveState = 'idle';
   function publish(next: StopSaveState) {
     state = next;
-    changed(next);
+    // Saying so must never stop the save itself.
+    try { changed(next); } catch { /* the save goes on */ }
   }
   function attempt(save: Save): Promise<boolean> {
     if (save.attempt) return save.attempt;

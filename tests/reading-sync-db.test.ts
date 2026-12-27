@@ -19,6 +19,8 @@ import {libraryContent} from '../src/lib/server/queries/library-content';
 import {OpenLibraryAdapter} from '../src/lib/providers/openlibrary/adapter.server';
 import {registerProviderActions} from '../src/lib/providers/actions.server';
 import {enqueueAction,runQueueOnce} from '../src/lib/server/queue';
+import {encryptCredential} from '../src/lib/server/security/credentials';
+import {epub} from './support/epub';
 import * as jellyfin from '../src/lib/providers/jellyfin/connection.server';
 import * as readingProviders from '../src/lib/providers/reading.server';
 import {AppError} from '../src/lib/server/security/errors';
@@ -356,4 +358,91 @@ run('reading matching normalizes file IDs, holds corrected identities, and advan
   expect(metadata.mock.calls.some(call=>call[1]==='4000-999000004')).toBe(false);
   expect((await getSql()`select indexname from pg_indexes where indexname='provider_items_instance_guid_idx'`)).toHaveLength(1);
  }finally{metadata.mockRestore();}
+});
+
+run('an EPUB without identifiers is matched by the ISBN inside it, once per file version',async()=>{
+ const {db,user,instance,connection,book}=await outageFixture('OL9812401W');
+ const sql=getSql();
+ const credentials=await encryptCredential(JSON.stringify({accessToken:'synthetic'}));
+ const account={...connection,credentials};
+ let allowed=true,policyReads=0;
+ const adapter=new JellyfinAdapter(async path=>{
+  expect(path).toBe('/Users/Me');
+  policyReads++;
+  return {Id:connection.externalUserId,ServerId:instance.serverIdentity,Policy:{IsDisabled:false,EnableContentDownloading:allowed}};
+ },user.id,'synthetic');
+ const context={adapter,connection:account,instance};
+ const files=new Map<string,Uint8Array|number>();
+ const ranges:string[]=[];
+ const download=spyOn(transport,'secureProviderFetch').mockImplementation(async(_config,path,init)=>{
+  const id=/^\/Items\/([a-f0-9]{32})\/Download$/.exec(path)![1],file=files.get(id)!;
+  const range=new Headers(init?.headers).get('range')!;
+  ranges.push(range);
+  if(file===0)throw new TypeError('offline');
+  if(typeof file==='number')return new Response(null,{status:file});
+  const [,from,to]=/^bytes=(\d*)-(\d+)$/.exec(range)!;
+  const start=from?Number(from):Math.max(0,file.length-Number(to));
+  const body=file.slice(start,from?Number(to)+1:undefined);
+  return new Response(body,{status:206,headers:{'content-range':`bytes ${start}-${start+body.length-1}/${file.length}`}});
+ });
+ const works:Record<string,string|null>={'9780000000002':'OL9812401W','9780000000064':null};
+ const lookup=spyOn(readingProviders,'readingWorkForEdition').mockImplementation(async isbn=>works[isbn]);
+ const details=spyOn(readingProviders,'readingProviderDetails').mockImplementation(async(_,externalId)=>({provider:'openlibrary',externalId,kind:'book',title:'Inside',sourceUrl:`https://openlibrary.org/works/${externalId}`,authors:[],subjects:[]}));
+ const file=(content:Uint8Array|number,extra:Partial<JellyfinBook>={}):JellyfinBook=>{
+  const Id=crypto.randomUUID().replaceAll('-','');
+  files.set(Id,content);
+  return {...book,Id,Path:'/books/inside.epub',ProviderIds:{GoogleBooks:'synthetic'},...extra};
+ };
+ const identifier=(isbn:string)=>`<dc:identifier>${isbn}</dc:identifier>`;
+ const sync=(books:JellyfinBook[])=>importJellyfinReading(context,books,{access:true});
+ try{
+  const matched=file(epub(identifier('9780000000002'),200_000)),unknown=file(epub(identifier('9780000000064')));
+  const empty=file(epub('')),damaged=file(new Uint8Array(500)),pdf=file(500,{Path:'/books/inside.pdf'});
+  const books=[matched,unknown,empty,damaged,pdf];
+  expect(await sync(books)).toBe(1);
+  // Three parts of the large book and one of each small one; the PDF is never opened.
+  expect(ranges).toHaveLength(6);
+  expect(policyReads).toBe(1);
+  expect(await db.select().from(s.workEditions).where(eq(s.workEditions.instanceId,instance.id))).toMatchObject([{externalId:matched.Id,format:'epub'}]);
+  expect(await db.select().from(s.availability).where(eq(s.availability.connectionId,connection.id))).toMatchObject([{state:'available'}]);
+  ranges.length=0;lookup.mockClear();
+  expect(await sync(books)).toBe(1);
+  expect(ranges).toEqual([]);
+  expect(lookup).not.toHaveBeenCalled();
+  expect(policyReads).toBe(1);
+  // An unknown ISBN is asked about again after a month, without opening the file.
+  await sql`update sync_checkpoints set updated_at=now()-interval '31 days' where connection_id=${connection.id} and kind=${`reading-isbn:${unknown.Id}`}`;
+  works['9780000000064']='OL9812402W';
+  expect(await sync(books)).toBe(2);
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(ranges).toEqual([]);
+  // A changed file is opened again, unless Coast already knows its work.
+  files.set(empty.Id,epub(identifier('9780000000002')));
+  expect(await sync([{...empty,Etag:'v2'},{...matched,Etag:'v2'}])).toBe(2);
+  expect(ranges).toHaveLength(1);
+  // An account that may not download skips quietly and remembers nothing.
+  ranges.length=0;allowed=false;
+  const later=file(epub(identifier('9780000000002')));
+  expect(await sync([later,file(epub(''))])).toBe(0);
+  expect(ranges).toEqual([]);
+  expect(policyReads).toBe(3);
+  allowed=true;
+  // One missing file does not hide the next; an unreachable server stops the attempts.
+  expect(await sync([file(404),later])).toBe(1);
+  expect(ranges).toHaveLength(2);
+  ranges.length=0;
+  expect(await sync([file(0),file(0)])).toBe(0);
+  expect(ranges).toHaveLength(1);
+  // A metadata outage is still reported, and the file is not opened again for the retry.
+  ranges.length=0;
+  const failure=new ProviderHttpError(503),retried=file(epub(identifier('9780000000002')));
+  lookup.mockRejectedValueOnce(failure);
+  await expect(sync([retried])).rejects.toBe(failure);
+  expect(await sync([retried])).toBe(1);
+  expect(ranges).toHaveLength(1);
+ }finally{
+  download.mockRestore();
+  lookup.mockRestore();
+  details.mockRestore();
+ }
 });

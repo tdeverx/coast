@@ -3,8 +3,9 @@ import ts from 'typescript';
 
 /** Execute the production handler bodies against disposable preview-only owners. */
 async function handler(file: string, name: string, scope: Record<string, unknown>) {
-  const source = await Bun.file(new URL(`../src/lib/ui/components/${file}`, import.meta.url)).text();
-  const script = source.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
+  // A module's handlers are read as they stand; a component's from its script.
+  const source = await Bun.file(new URL(file.endsWith('.ts') ? `../src/lib/${file}` : `../src/lib/ui/components/${file}`, import.meta.url)).text();
+  const script = file.endsWith('.ts') ? source : source.match(/<script[^>]*>([\s\S]*?)<\/script>/)![1];
   const tree = ts.createSourceFile(file + '.ts', script, ts.ScriptTarget.Latest, true);
   let expression = '';
   function visit(node: ts.Node) {
@@ -41,7 +42,7 @@ test('friend preview invite and join refuse before observing or commanding the r
 
 test('closing a preview controller never cancels live preparation or invalidates tracking', async () => {
   const player = { session: { id: 'preview' } as {id:string}|null, role: 'playback', paused: false, subtitlePrompt: true };
-  const close = await handler('PersistentPlayer.svelte', 'close', {
+  const close = await handler('playback/engine.svelte.ts', 'close', {
     preview: true, player, cancelPlaybackPreparation: forbidden,
     syncedPlayer: live, leaveSynced: forbidden, refreshAfterChange: forbidden,
   });
@@ -52,13 +53,13 @@ test('closing a preview controller never cancels live preparation or invalidates
 test('preview controller toggles only its local state and skips engine, fullscreen and diagnostics work', async () => {
   const player = { paused: false };
   const scope = { preview: true, player, media: live, syncedPlayer: live, document: live, browserDiagnostic: forbidden };
-  await (await handler('PersistentPlayer.svelte', 'toggle', scope))();
+  await (await handler('playback/engine.svelte.ts', 'toggle', scope))();
   expect(player.paused).toBe(true);
-  await (await handler('PersistentPlayer.svelte', 'toggle', scope))();
+  await (await handler('playback/engine.svelte.ts', 'toggle', scope))();
   expect(player.paused).toBe(false);
-  await (await handler('PersistentPlayer.svelte', 'pause', scope))();
+  await (await handler('playback/engine.svelte.ts', 'pause', scope))();
   expect(player.paused).toBe(true);
-  for (const name of ['switchEdition', 'ended', 'fullscreen', 'tracePlayback']) await (await handler('PersistentPlayer.svelte', name, scope))();
+  for (const name of ['switchEdition', 'ended', 'fullscreen', 'tracePlayback']) await (await handler('playback/engine.svelte.ts', name, scope))();
 });
 
 test('party menu preview preferences/settings/ready state stay on its disposable room', async () => {

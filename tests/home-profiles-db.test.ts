@@ -381,7 +381,10 @@ test.skipIf(!enabled)('managed profiles stay within the owner’s Jellyfin, Seer
   const [action]=await getDb().select().from(outboxActions).where(and(
     eq(outboxActions.userId,subject.member_id),eq(outboxActions.kind,'seerr.request')));
   ownerMovieRemaining=0;
-  await expect(executeSeerrRequest(action)).rejects.toThrow('quota');
+  // Requests are queued by default: one the home has no quota for is not failed, it waits its turn.
+  await executeSeerrRequest(action);
+  expect((await getSql()`select why from request_holds where request_id=${requested.id} and released_at is null`)[0]?.why).toBe('quota');
+  expect((await getSql()`select state from media_requests where id=${requested.id}`)[0]?.state).toBe('pending');
   expect(seerrCalls.find(call=>call.path==='/api/v1/request')).toBeUndefined();
   ownerMovieRemaining=2;
   await executeSeerrRequest(action);

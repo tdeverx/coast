@@ -299,7 +299,7 @@ run('reading files share metadata but never grant another account cached availab
   expect((await collectionData(users[0],{category:'reading',activity:'paused'})).items.map(item=>item.id)).toContain(work);
   await updateReading(users[0],work,{state:'reading'});
   expect((await collectionData(users[0],{category:'reading',activity:'reading'})).items.map(item=>item.id)).toContain(work);
-  const {load}=await import('../src/routes/library/+page.server');
+  const {load}=await import('../src/routes/(classic)/library/+page.server');
   const request=new Request(`http://coast/library?view=read&collection=true&activity=reading&scope=available&source=${connections[0]}`);
   const event={locals:{user:{id:users[0]}},depends:()=>{},request,url:new URL(request.url)};
   const page=await load(event as Parameters<typeof load>[0]);

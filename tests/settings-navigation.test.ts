@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { catalogueReviewHref, connectionPageHref, integrationPageHref, memberPageHref, quickAccessHome, settingsPage, settingsTarget, settingsTargetAllowed } from '../src/lib/settings/navigation';
+import { catalogueReviewHref, connectionPageHref, integrationPageHref, quickAccessHome, settingsPage, settingsTarget, settingsTargetAllowed } from '../src/lib/settings/navigation';
 import { layoutSettingsData, settingsUsesLayout } from '../src/lib/settings/view-data';
 import { analyticsHref, analyticsQuery } from '../src/lib/analytics/navigation';
 
@@ -47,14 +47,13 @@ test('personal and admin share one settings entry point while admin sections ret
   expect(settingsPage(new URL(quick.href, base))).toMatchObject({ title: 'Quick access', key: quickAccessHome, quick: true, admin: false });
   expect(admin).toEqual(personal);
 
-  for (const href of ['/settings/accounts', '/settings/maintenance']) {
-    const target = settingsTarget(href, base)!;
-    expect(settingsTargetAllowed(target, viewer)).toBe(false);
-    expect(settingsTargetAllowed(target, { role: 'admin' })).toBe(true);
-    expect(settingsTargetAllowed(target, { role: 'admin', access: { libraryOnly: true } })).toBe(false);
-    expect(settingsPage(new URL(target.href, base))).toMatchObject({ parent: '/settings', depth: 1, admin: true });
-  }
+  const maintenance = settingsTarget('/settings/maintenance', base)!;
+  expect(settingsTargetAllowed(maintenance, viewer)).toBe(false);
+  expect(settingsTargetAllowed(maintenance, { role: 'admin' })).toBe(true);
+  expect(settingsTargetAllowed(maintenance, { role: 'admin', access: { libraryOnly: true } })).toBe(false);
+  expect(settingsPage(new URL(maintenance.href, base))).toMatchObject({ parent: '/settings', depth: 1, admin: true });
   expect(settingsTarget('/settings/general', base)).toBeNull();
+  for (const href of ['/settings/accounts', '/settings/users', '/settings/users?view=invites']) expect(settingsTarget(href, base)).toBeNull();
 });
 
 test('sidebar subpages keep their parent and do not animate when only pagination changes', () => {
@@ -68,7 +67,6 @@ test('sidebar subpages keep their parent and do not animate when only pagination
     expect(page(`/settings/${section}`)).toMatchObject({ parent: '/settings', depth: 1 });
   }
   expect(page('/settings/api')).toMatchObject({ parent: '/settings/account?view=advanced', depth: 3 });
-  expect(page('/settings/users?view=invites')).toMatchObject({ parent: '/settings/accounts', title: 'Invitations' });
   expect(page('/settings/backups')).toMatchObject({ parent: '/settings/maintenance', depth: 2 });
   expect(page('/settings/policies?view=playback')).toMatchObject({ parent: '/settings/policies', policy: 'playback' });
   expect(page('/settings/policies#metadata')).toMatchObject({ policy: 'library', key: '/settings/policies?view=library' });
@@ -80,7 +78,6 @@ test('sidebar subpages keep their parent and do not animate when only pagination
 
 test('new settings destinations retain their position and access boundaries', () => {
   const id = '36c57e64-e15d-44f8-b9ed-ce05292e227e';
-  const cursor = 'f37cf337-9d84-46e9-9ff6-f4e278b08d4e';
   const page = (href: string) => settingsPage(new URL(href, base));
   const managed = { role: 'user', access: { libraryOnly: true } };
 
@@ -89,17 +86,12 @@ test('new settings destinations retain their position and access boundaries', ()
   expect(page(catalogueReviewHref('trakt', id, 2))).toMatchObject({
     reviewSource: id, parent: integrationPageHref(id), key: catalogueReviewHref('trakt', id),
   });
-  expect(page(memberPageHref(id, 'access', cursor))).toMatchObject({ member: id, parent: memberPageHref(id, undefined, cursor), depth: 4 });
-  const permissions = memberPageHref(id, 'features', cursor);
-  expect(page(permissions)).toMatchObject({ member: id, parent: memberPageHref(id, undefined, cursor), title: 'Feature permissions', depth: 4 });
-  expect(settingsTargetAllowed(settingsTarget(permissions, base)!, { role: 'user' })).toBe(false);
-  expect(settingsTargetAllowed(settingsTarget(permissions, base)!, { role: 'admin' })).toBe(true);
   expect(settingsTarget('/settings/features-policy', base)).toBeNull();
   expect(page('/settings/admin?view=announcements')).toMatchObject({ parent: '/settings/admin', title: 'Announcements' });
   for (const href of ['/settings/privacy', '/settings/notifications', '/settings/language', '/settings/playback', '/settings/seasonal-effects']) {
     expect(settingsTargetAllowed(settingsTarget(href, base)!, managed)).toBe(true);
   }
-  for (const href of ['/settings/sync', '/settings/playback-invitations', connectionPageHref(id), integrationPageHref(id), memberPageHref(id, 'access')]) {
+  for (const href of ['/settings/sync', '/settings/playback-invitations', connectionPageHref(id), integrationPageHref(id)]) {
     expect(settingsTargetAllowed(settingsTarget(href, base)!, managed)).toBe(false);
   }
 });
@@ -120,7 +112,7 @@ test('preference pages reuse the layout snapshot while live data pages still nee
     expect(settingsUsesLayout(page(href), false)).toBe(true);
   }
   for (const href of ['/settings/personalise', '/settings/connections', '/settings/account?view=security', '/settings/sync',
-    '/settings/pending', '/settings/playback-invitations', '/settings/api', '/settings/users', '/settings/policies?view=network']) {
+    '/settings/pending', '/settings/playback-invitations', '/settings/api', '/settings/policies?view=network']) {
     expect(settingsUsesLayout(page(href), false)).toBe(false);
   }
   expect(settingsUsesLayout(page('/settings/account'), true)).toBe(false);

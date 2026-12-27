@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { createPreviewTransport, id } from '../src/routes/ui-preview/demo/fixtures';
+import { createPreviewTransport, id } from '../src/routes/(classic)/ui-preview/demo/fixtures';
 
 test('preview transport refuses unknown commands and external paths without a network fallback', async () => {
   const transport = createPreviewTransport('FriendsPanel', 'friends');

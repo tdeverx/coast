@@ -19,7 +19,7 @@ import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { effectiveReleaseDate, snapshotRank } from '../src/lib/catalogue/metadata/release-date.server';
 import { mediaViewsForIds, screenWorkSummaries } from '../src/lib/server/queries/media';
 import { media, mediaRequests, metadataSnapshots, providerInstances, traktCatalogueIssues, works } from '../src/lib/server/db/schema';
-import { GET as openSettings } from '../src/routes/settings/[[section]]/+server';
+import { GET as openSettings } from '../src/routes/(classic)/settings/[[section]]/+server';
 import { GET as loadSidebar } from '../src/routes/api/v1/settings/sidebar/+server';
 import { listHomeProfiles, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 import { loadSettingsData } from '../src/lib/settings/data.server';
@@ -89,13 +89,14 @@ describe.skipIf(!enabled)('settings persistence', () => {
     const direct = async (user: SessionUser, target: string) => openSettings({
       locals:{user},url:new URL(target,'https://coast.fixture'),
     } as Parameters<typeof openSettings>[0]);
-    await expect(direct(admin,'/settings/users?view=invites')).rejects.toMatchObject({
-      status:303,location:'/for-you?detail=%2Fsettings%2Fusers%3Fview%3Dinvites',
+    await expect(direct(admin,'/settings/admin?view=announcements')).rejects.toMatchObject({
+      status:303,location:'/for-you?detail=%2Fsettings%2Fadmin%3Fview%3Dannouncements',
     });
     await expect(direct(managed,'/settings/appearance')).rejects.toMatchObject({
       status:303,location:'/library?detail=%2Fsettings%2Fappearance',
     });
     await expect(direct(member,'/settings/integrations')).rejects.toMatchObject({status:403});
+    await expect(direct(admin,'/settings/users')).rejects.toMatchObject({status:404});
     await expect(direct(admin,'/settings/unknown')).rejects.toMatchObject({status:404});
   });
 

@@ -1,0 +1,75 @@
+{
+ "epoch": "server-speed-and-restore-2026-12-26",
+ "baseline": "fe20bbd3df7ca2fded3059b50440504e41b44afd",
+ "blanketAcceptance": false,
+ "review": [
+  "Four things changed together. Switching a connected account and back moved every synced value through one large JSON document; the values now stay rows in parked_sync_values and parked_sync_list_values (migration 0125 carries old documents over and drops the column). Bun's pool puts a query behind a busy connection once more questions are open than it has connections; src/lib/server/db/turns.ts now lets at most ten pieces of work out at once, in arrival order, so each goes to a free connection. Three reads asked the same permission question for every event, signal or title and now ask it once per person, section and category: friends' popular titles, taste signals, and the progress row. The image gained coast-restore, and COAST_BACKUP_COPY_DIR keeps a checked second copy of each backup.",
+  "Measured on 26 December 2026 with made-up data only, PostgreSQL 19 held to two CPUs and the production build to two others. Switching an account with 81,200 synced values: away 4.07 s and 2,301 MB of memory in one database process before, 0.68 s and 5 MB after; back 6.78 s and 4,346 MB before, 2.13 s and 11 MB after. Every row had the same checksum before the switch, after the round trip and after the migration.",
+  "For You's eleven requests in a made-up library of 2,000 films, 520 series and 36,400 episodes with 110,850 history events for four friends. One person: the last answer started after 4.3 to 4.5 s before and 1.1 s after. Four people at once, three rounds: 21.6 to 25.1 s before, 3.0 s after. Small reads that take 10 to 100 ms alone took up to 20 s before with four people, and at most 1.4 s after. The friends' popular question alone: 5,205 ms before, 70 ms after. Sixteen addresses for two accounts gave byte for byte the same answer from both builds, apart from the time stamp in the notifications list.",
+  "Tests written first and failing on the old pool: twenty to sixty quick questions beside three or nine slow ones, straight after transactions and after failures; also reserved connections, cancelled questions still waiting, and fragments (tests/database-turns-db.test.ts). All 164 database test files pass; the backup suite was run with PostgreSQL 19 client tools.",
+  "Restore practised on a throwaway installation started by the real entrypoint: backup made by Coast's own scheduler, restored by coast-restore in 9 to 11 s, 141 tables compared by checksum, all equal except the settings row that records the backup itself. Coast then started on the restored folder with no network and answered For You, the library and the session. A wrong key, a changed byte, a missing passphrase and a folder in use were each refused and left nothing behind. A second copy on another folder was made, checked and restored; an unwritable folder is reported.",
+  "Not measured or proven: a real library and the live machine, the real image build (its package host is blocked where this was made; the scripts ran in the postgres:19 image with the same files), a restore of a real backup, and a backup copy to a real second drive. OpenSSL needed 2.6 GB of memory to open a 950 MB archive. The progress row still takes about a second for one person with 472 series under way; that is work over their episodes and was left alone."
+ ],
+ "files": {
+  "Dockerfile": {
+   "previous": "573adc7b0a268aeed3c496aea4f98d75354619fb2fb520670043a7d9e5707030",
+   "current": "0face502dd491cd8724511b1901c309349e60dd023241fa75481e6ace13457e5"
+  },
+  "docs/deployment.md": {
+   "previous": "6ddf1402498783209fffabf6d59f14bdd5050ba1e0c8bbb9493abeae3ade653a",
+   "current": "34db48de3773e054d0a0d3515bc77c7f8895b87f0dccbef1abb826a2f2ce67e3"
+  },
+  "drizzle/meta/_journal.json": {
+   "previous": "2e1840cb3cfc062600c9c7a7edc98a1cb44725eef0c7d57028022aa56e189645",
+   "current": "93a8243397bbd01eca05acf67891b648dd18d12f9b650c353c813a5f8912ab84"
+  },
+  "scripts/benchmarks/job-performance/real-cold-prepare.ts": {
+   "previous": "23af1dbd2aa127aa2831c4b5edb4fea009b48bf7e212ab85036fddc567f79a17",
+   "current": "e7943ed0654af3173fcbd14f31d821b1b348610786e04f61f5300e12f0cb4f58"
+  },
+  "src/lib/backups/archive.server.ts": {
+   "previous": "dcb7515eb9b92e853cfdc7ce06376495d7fb5be2a59a4593d8c1f54e037505e6",
+   "current": "dd430f77fb319a7d32e676b9bf7d96af589808075bced2245dc17fb376ca4a96"
+  },
+  "src/lib/backups/service.server.ts": {
+   "previous": "49b07007c30f42c35d9dfc9ba0059be14e21d0009d2f587ac34238e435e398ef",
+   "current": "39fea1c74cd218ce938a0908551c048d5efbecf98000319659ad89b59f8cce1f"
+  },
+  "src/lib/diagnostics.ts": {
+   "previous": "33510320c909393bfc02838395c551c7e6d41890c713cd7ef2690a8637915614",
+   "current": "8560a1f24cfe3bc848837d525012765888f57a013d08528c42df74d54787af14"
+  },
+  "src/lib/recommendations/interests.server.ts": {
+   "previous": "29939b8d5429770ef4f1cd6f5e0af955ac83b5736d1439f3e58907c15c5b9133",
+   "current": "76959f728c74c0c1f86e6260367ccf28a16b803fb53d8b8763ceb7afad878e3b"
+  },
+  "src/lib/server/db/index.ts": {
+   "previous": "4d4ff55d50f9f68186f87a0a774aa05974e790145c425cb01322705dcd879f03",
+   "current": "f1194290fa4839469f0dc599b91b2f82bdc895293813ab559b46dd1969746145"
+  },
+  "src/lib/server/db/schema.ts": {
+   "previous": "b9e8a47d86ceeb0da7c55d49b2d325ebaf89df1615a848c6306564a267c5ea0f",
+   "current": "b6312300bb8cb7ad478218d634c1e5d12c000f6e21a3e1c1916d00da891f26b0"
+  },
+  "src/lib/server/queries/progress-experiment.ts": {
+   "previous": "6ebcdaacb44fa49606c56259081623ffacbe2c4182f8e03ac4ad04a13a827ead",
+   "current": "bbc01c3c52a966f553b01863f660f217bed1a821de465e747d594254d23471fa"
+  },
+  "src/lib/social/insights.server.ts": {
+   "previous": "d2883826dd3bb2904ec7297969035f13effe68cc8c259b08f35dd65937e25f19",
+   "current": "4bcae37c2011c57bd1b82a0a627ee82a54efa857dea6e1fde6aaca0cb8dad87a"
+  },
+  "tests/coast-backup-db.test.ts": {
+   "previous": "480a3a598c51a813ba1d2f45f866c6767c8e997a79de1072dc390e52784c3db0",
+   "current": "4b3b67965765200688232675aa02ef75707686b648271739a9bf57b7cc1df092"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "2d93593ff9192a8c40f6fe9346577e4f4e8846e422cd91bf4d2e296b5ed51b2c",
+   "current": "35786662d77d0fc65e9e05b5c65058497abd5fefb11ca1fa5b08b4d9857f53c0"
+  },
+  "tests/progress-experiment-query.test.ts": {
+   "previous": "ab75a9718c078eb1db7139b1d0e6a5e82156fd9b9f5ffd7e8c57c03a37403fde",
+   "current": "ca4a1d8880ee72d877f41d99d7d94b03ead58f1c6026e201cb7097a447b20044"
+  }
+ }
+}

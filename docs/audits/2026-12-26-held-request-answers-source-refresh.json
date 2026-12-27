@@ -1,0 +1,19 @@
+{
+  "epoch": "held-request-answers-2026-12-26",
+  "baseline": "e1dcc1eaa123badbe5444c979d93e101332405a4",
+  "blanketAcceptance": false,
+  "review": [
+    "A request that waits its turn in Coast has no job and no number at Seerr yet, so answering it failed. manageRequest now asks first whether such a request is held and, if so, answers it there: its own person takes it back, an admin who gets to requests sends it on or declines it. The request row stays in every case. The request list takes the state 'all', which the query already knew, so a member's sidebar shows what they asked for whatever became of it.",
+    "Measured on a stand-in with made-up people and 93 requests, the commit before against this one, the middle of 12 runs in two passes: a member cancelling their own queued request 14.1 and 13.4 ms and 8 statements before, 12.8 and 13.7 ms and 9 after, the one more being the question whether it is held; an admin approving one Seerr has 14.5 and 14.2 ms before, 13.2 and 13.0 ms after, 13 statements both times; the admin's pending list 6.0 and 5.3 ms before, 5.6 and 5.4 ms after, 26 statements; a member's default list 1.8 and 1.9 ms before, 1.7 and 1.9 ms after, 9 statements. New: a member cancelling a held request 10.7 and 11.6 ms in 10 statements, an admin approving one 14.2 and 15.7 ms in 14, a member's list of all states 4.2 and 4.8 ms in 25."
+  ],
+  "files": {
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "04dc03953ca73fa30dfa9d27eccf954802980f70adfb19e113d383428d8a3c67",
+      "current": "c941cbcc1323a8fc79b65d388b7460dde08d0b04184c3a10d3c1baac88b81d48"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c074cf33bb97c9613eab34e63cb09bb027b98815119c04a9a4465fe3c020750a",
+      "current": "e3a93f9be6c8fbf89acc2178a647f43c8aba25ef2fc3714a7025452a949aef35"
+    }
+  }
+}

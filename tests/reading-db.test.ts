@@ -19,15 +19,15 @@ import { collectionData, workAssessments } from '../src/lib/collection/query.ser
 import { readingProviderConfigured } from '../src/lib/providers/reading.server';
 import { OpenLibraryAdapter } from '../src/lib/providers/openlibrary/adapter.server';
 import { addReading } from '../src/lib/application/reading.server';
-import { load as loadMediaPage } from '../src/routes/media/[id]/+page.server';
+import { load as loadMediaPage } from '../src/routes/(classic)/media/[id]/+page.server';
 import { readingSearch, readingSearchInitial, type ReadingSearchContent } from '../src/lib/server/queries/search';
 import { mediaDetailData } from '../src/lib/application/work-details.server';
 import { discoveryContent } from '../src/lib/server/queries/discovery';
 import * as readingProviders from '../src/lib/providers/reading.server';
-import { load as loadSearchPage } from '../src/routes/search/+page.server';
-import { load as loadDiscoverPage } from '../src/routes/discover/+page.server';
-import { load as loadLibraryPage } from '../src/routes/library/+page.server';
-import { load as loadProgressPage } from '../src/routes/progress/+page.server';
+import { load as loadSearchPage } from '../src/routes/(classic)/search/+page.server';
+import { load as loadDiscoverPage } from '../src/routes/(classic)/discover/+page.server';
+import { load as loadLibraryPage } from '../src/routes/(classic)/library/+page.server';
+import { load as loadProgressPage } from '../src/routes/(classic)/progress/+page.server';
 import { isHttpError } from '@sveltejs/kit';
 
 const target = process.env.TEST_DATABASE_URL;

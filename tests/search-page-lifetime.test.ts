@@ -5,7 +5,7 @@ import { compileRunes, componentScript, moduleUrl, svelteUrl } from './fixtures/
 import { searchSelection, searchDemand, searchSelectionUrl } from '../src/lib/search-selection';
 import { rankSearch } from '../src/lib/search';
 
-const script = (await componentScript('src/routes/search/+page.svelte')).replace('let { data } = $props();', 'let data=$state.raw(initial);');
+const script = (await componentScript('src/routes/(classic)/search/+page.svelte')).replace('let { data } = $props();', 'let data=$state.raw(initial);');
 const source = compileRunes(`import {untrack} from ${JSON.stringify(svelteUrl)};
  export function create(initial,page,go,rankSearch,searchSelectionUrl){
   const cleanups=[],navigation=[],nativeHistory=new EventTarget(),window={location:{href:page.url.href},addEventListener:(...args)=>nativeHistory.addEventListener(...args),removeEventListener:(...args)=>nativeHistory.removeEventListener(...args)},beforeNavigate=fn=>navigation.push(fn),onDestroy=fn=>cleanups.push(fn),onMount=fn=>cleanups.push(fn()),reportFailure=()=>{},goto=go;

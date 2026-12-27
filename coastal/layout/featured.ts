@@ -1,0 +1,38 @@
+import type { Part } from '../elements/crop';
+import type { SkyName } from '../tokens/sky';
+
+/** What a `Hero` shows of one thing. Only what there is: what is left out leaves no gap. */
+export type Featured = {
+  id: string;
+  name: string;
+  /** Its name as a picture, see-through round it. */
+  logo?: string;
+  /** A wide picture, or several to try in turn: the next is only asked for when the one before did not load. Without one there is a glow in its `tint`. */
+  art?: string | string[];
+  /** A `Sky` in place of a picture, for a page that has something to say about itself: that it is empty, or did not load. Its story is there on a phone too. */
+  sky?: SkyName;
+  /** It is on its way: empty shapes stand where its words and its buttons will. Its name is what a screen reader says meanwhile. */
+  loading?: boolean;
+  /** Which part of the picture stays in sight, like `50% 20%`. */
+  focus?: string;
+  /** A colour out of its picture, for the dark under the words. */
+  tint?: string;
+  /** What it belongs to, like the show of an episode. */
+  path?: string;
+  /** Short, and the most important first. What does not fit on one line is left out. */
+  facts?: string[];
+  /** What it is about, in a few sentences. Three lines of it are shown, and none on a phone. */
+  story?: string;
+  /** A few words beside the buttons, like why it is here or how far in you are. */
+  note?: string;
+  trailer?: {
+    /** Left out while it is still being looked up. */
+    src?: string;
+    /** The part of the video that is film, in px of the video itself. The rest are black bars, and stays out of sight. */
+    part?: Part;
+    /** Its address, or where its film is, is still being looked up. The picture stays until that is known. */
+    wait?: boolean;
+    /** Where it goes on, in seconds, when some of it was seen elsewhere. */
+    from?: number;
+  };
+};

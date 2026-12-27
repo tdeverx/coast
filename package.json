@@ -5,6 +5,9 @@
   "type": "module",
   "license": "AGPL-3.0-only",
   "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "coastal"
+  ],
   "engines": {
     "bun": ">=1.4.5"
   },
@@ -22,6 +25,7 @@
     "test:recovery": "bun scripts/test-recovery.ts",
     "code:style": "bun scripts/source-style.ts",
     "code:inventory": "bun scripts/code-inventory.ts --check",
+    "kit:check": "cd coastal && bun run docs && git diff --exit-code -- docs && bun run check && bun check/check.ts ../src/next && bun run test && cd .. && bun test ./coast-next",
     "navigation:check": "bun scripts/check-navigation-runtime.ts",
     "reading:native": "bun scripts/build-reading-extractor.ts",
     "adapter:check": "bun scripts/check-bun-adapter.ts",
@@ -33,7 +37,6 @@
     "@hugeicons/svelte": "^1.1.6",
     "@zip.js/zip.js": "^2.25.1",
     "drizzle-orm": "^0.45.4",
-    "epubjs": "^0.3.93",
     "hls.js": "^1.7.5",
     "libarchive-wasm": "1.2.0",
     "pdfjs-dist": "^6.5.438",
@@ -50,13 +53,15 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.4.5",
     "@types/three": "^0.187.0",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@xmldom/xmldom": "^0.9.12",
+    "coastal": "workspace:*",
     "drizzle-kit": "^0.31.11",
     "svelte": "^5.60.2",
     "svelte-check": "^4.7.9",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.2",
-    "@typescript/native": "npm:typescript@7.0.2"
+    "vite": "^8.4.2"
   },
   "imports": {
     "#lib": "./src/lib/index.js",

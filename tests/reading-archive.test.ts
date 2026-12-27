@@ -1,6 +1,6 @@
 import {test,expect} from 'bun:test';
-import {ZipReader,ZipWriter,BlobReader,BlobWriter,TextReader,TextWriter,type FileEntry} from '@zip.js/zip.js';
-import {extractEpubEntry,prepareEpubArchive} from '../src/lib/reading/reader/epub-archive';
+import {ZipWriter,BlobWriter,TextReader,type FileEntry} from '@zip.js/zip.js';
+import {extractEpubEntry,openEpubArchive} from '../src/lib/reading/reader/epub-archive';
 
 test('EPUB extraction enforces actual output and aggregate limits before retaining chunks',async()=>{
  const signal=new AbortController().signal;
@@ -14,14 +14,22 @@ test('EPUB extraction enforces actual output and aggregate limits before retaini
  await expect(extractEpubEntry(entry(1),closed.signal,{used:0})).rejects.toMatchObject({name:'AbortError'});
 });
 
-test('EPUB preparation preserves legitimate assets in a verified stored archive',async()=>{
+async function zipped(files:Record<string,string>){
  const writer=new ZipWriter(new BlobWriter(),{useWebWorkers:false,level:0});
- const files={'META-INF/container.xml':'container','OPS/package.opf':'package','OPS/chapter.xhtml':'<html><body>Read me</body></html>','OPS/style.css':'p { color: red }'};
  for(const [name,text] of Object.entries(files))await writer.add(name,new TextReader(text));
- const data=await prepareEpubArchive(await writer.close(),new AbortController().signal,async read=>{
-  expect(await read('META-INF/container.xml')).toBe('container');expect(await read('OPS/package.opf')).toBe('package');
- });
- const archive=new ZipReader(new BlobReader(new Blob([data])));
- try{for(const entry of await archive.getEntries())if(!entry.directory){expect(entry.compressionMethod).toBe(0);expect(await entry.getData(new TextWriter(),{useWebWorkers:false})).toBe(files[entry.filename as keyof typeof files]);}}
- finally{await archive.close();}
+ return writer.close();
+}
+test('an EPUB gives every file as it is, once it is asked for',async()=>{
+ const files={'META-INF/container.xml':'container','OPS/package.opf':'package','OPS/chapter.xhtml':'<html><body>Read me</body></html>','OPS/style.css':'p { color: red }'};
+ const archive=await openEpubArchive(await zipped(files),new AbortController().signal);
+ try{
+  for(const [name,text] of Object.entries(files)){expect(archive.has(name)).toBe(true);expect(archive.size(name)).toBe(text.length);expect(await(await archive.read(name)).text()).toBe(text);}
+  expect(archive.has('OPS/other.xhtml')).toBe(false);await expect(archive.read('OPS/other.xhtml')).rejects.toThrow('invalid package');
+  expect(archive.read('OPS/style.css')).toBe(archive.read('OPS/style.css'));
+ }finally{await archive.close();}
+});
+test('an EPUB with paths that lead out of it is refused, and a closed one gives nothing',async()=>{
+ for(const name of ['../outside.xhtml','/root.xhtml','a:b.xhtml'])await expect(openEpubArchive(await zipped({[name]:'x'}),new AbortController().signal)).rejects.toThrow(/invalid archive path|Unsafe filename/);
+ const owner=new AbortController();owner.abort();
+ await expect(openEpubArchive(await zipped({'a.xhtml':'x'}),owner.signal)).rejects.toMatchObject({name:'AbortError'});
 });

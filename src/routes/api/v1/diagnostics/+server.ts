@@ -8,7 +8,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   try {
     requireUser(locals.user);
     if (!url.searchParams.has('download')) return Response.json({ level: diagnosticStore.level });
-    requireAdmin(locals.user);
+    requireAdmin(locals.user, 'server', 'view');
     const chunks = diagnosticStore.download();
     const encoder = new TextEncoder();
     return new Response(new ReadableStream({

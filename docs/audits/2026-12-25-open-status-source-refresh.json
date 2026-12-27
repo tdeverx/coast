@@ -1,0 +1,41 @@
+{
+  "epoch": "open-status-2026-12-25",
+  "baseline": "588a97edaaa77235e823f5b59be860e1240e4625",
+  "blanketAcceptance": false,
+  "review": [
+    "A fifth status, Open: friends may join what someone watches without an invite. It is stored as the status preference 'open', which the classic interface cannot set and shows as Online. The roster gains one field, open. POST synced/open makes a party of the host's live playback on the host's behalf (friends only, the title in the viewer's own library, never while the host sits in somebody else's party), invites the viewer without a notification, and remembers the party in memory for two minutes; the status heartbeat hands it to the host's browser, which takes it up without stopping. Such a party starts with the catch-up rule, so the host's film never waits for someone who is still loading. The party polling timer in both interfaces now restarts only when the party changes, not on every pause, play or seek.",
+    "Timed on the offline copy's machine against a stand-in media server with made-up people, before 205eeee3 and after 8d1a2d20, the middle of 8 runs each, then again in swapped order. Status heartbeat 1.6 ms before and after, also while Open, 8 SQL statements both. Friends roster with 12 friends 12.0 ms before and after (19.9 and 20.0 ms in the second round for both builds), 6 statements both, rows identical apart from the new field. Party heartbeat host and guest 3.8 and 4.3 ms before, 3.8 and 4.1 to 4.6 ms after, 16 and 17 statements both. Pause, play and seek 6.2 ms before, 6.0 to 6.1 ms after, 23 statements both. All 157 database test files pass on the after build.",
+    "Two browsers on that machine: a friend's film ran 0.36 to 1.6 s after pressing Join in Chromium and 6.7 to 6.8 s in WebKit, the two films were 0.01 to 0.14 s apart after ten seconds, and with normal loading the host's film neither stopped nor jumped. With the friend's film held back, the host's film stopped for 2 to 6 s under the waiting rule; that is what the catch-up rule for these parties, added after the timing, removes, with one more statement when such a party is made and none on the timed paths. A stranger, a friend without the title and a host who is Busy are refused with 403, a host who plays nothing with 409.",
+    "The pins for tests and generated files in this record carry no timing of their own."
+  ],
+  "files": {
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "d50555149308f8d8b2593ae1a2e5597fc031a7d2f25d5a21ca4c902360961f38",
+      "current": "804d75a62f73b5052af0de15359993edf7ce384fda4e120541633f75e6f5fc1a"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "2010e1e3fb98e8678eabed85a9ec3b29b7096d0bf048b9fb115d6b889b4757ea",
+      "current": "38e94b2b9b598166aa2a508bb014844916d9ded88f4308d138c3b6604b29b037"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "97793d4417e39e766baee01303af2f1cf6fc341686c790bec388a5bf0af523fc",
+      "current": "52fbb8fbae6269b3324130c391989382f51a5d6bdf84043530b15000e5099550"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "eb179bc58814103047ab75379cb034a70a01b8020262c3b04b6172b495ec396c",
+      "current": "b84cf7127bfa346d36ee29737d454ffcf9e0e1cd04f03da6faa136a0c09b87a0"
+    },
+    "src/routes/(classic)/+layout.svelte": {
+      "previous": "76c2c43f17fb6594473b1e2beb8be700886c4a786e49fe7b36913cae2b97de32",
+      "current": "a25f9e8e71552b044e5ef2adb2087290859709efda2673ce7613682b2133da99"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9428ef2d39ff57ff4f4d629dc2f27c8fef26a97ca0bae6ac241b4ec15b8ce59f",
+      "current": "4fab3bac96b26e8af3de01e2b84150969226061e08632aa9847e9bd57be526f8"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "3b3b602a2394f29cc4cabb060747465ab97cd7477f828b32822d170113e0fa86",
+      "current": "5515a4bbdea852cf364581237605a16fff52445ab9a80c5265a58e6c6d372327"
+    }
+  }
+}

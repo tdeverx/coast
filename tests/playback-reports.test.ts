@@ -23,7 +23,7 @@ test('coalescing never crosses lifecycle or session boundaries and a failed repo
  expect(calls).toEqual(['start','latest','pause','after pause','b','ended','stop']);
 });
 test('actual player report preserves start acknowledgement retry and final listening accounting',async()=>{
- const source=await Bun.file(new URL('../src/lib/ui/components/PersistentPlayer.svelte',import.meta.url)).text();
+ const source=await Bun.file(new URL('../src/lib/playback/engine.svelte.ts',import.meta.url)).text();
  const handler=source.slice(source.indexOf('  async function report('),source.indexOf('  function playing()'));
  const calls:{event:string;positionSeconds:number;playedSeconds?:number}[]=[];
  let fail=true;const request=async(_path:string,payload:any)=>{calls.push(payload);if(fail){fail=false;throw Error('offline');}};
@@ -41,7 +41,7 @@ test('actual player report preserves start acknowledgement retry and final liste
 });
 
 test('the actual player stops at a withdrawn report acknowledgement without submitting the next position',async()=>{
- const source=await Bun.file(new URL('../src/lib/ui/components/PersistentPlayer.svelte',import.meta.url)).text();
+ const source=await Bun.file(new URL('../src/lib/playback/engine.svelte.ts',import.meta.url)).text();
  const handler=source.slice(source.indexOf('  async function report('),source.indexOf('  function playing()'));
  for(const replaced of [false,true]){
   const calls:string[]=[],closed:unknown[]=[],pauses:boolean[]=[];

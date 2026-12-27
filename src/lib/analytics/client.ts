@@ -1,3 +1,4 @@
+import { randomId } from '#lib/random-id.js';
 import { observationSurfaces, type AnalyticsObservation, type MediaIdentity, type ObservationInput } from './observations';
 
 let actor: string | null | undefined;
@@ -15,15 +16,7 @@ let visit = '';
 let detail: {key:string;id:string;journeyId?:string} | undefined;
 const endpoint = '/api/v1/analytics/events';
 
-// Self-hosted HTTP on a LAN can provide getRandomValues without randomUUID.
-function observationId() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  const bytes=crypto.getRandomValues(new Uint8Array(16));
-  bytes[6]=(bytes[6]! & 15) | 64;
-  bytes[8]=(bytes[8]! & 63) | 128;
-  const hex=Array.from(bytes,value=>value.toString(16).padStart(2,'0')).join('');
-  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
-}
+const observationId = randomId;
 
 export function collectionActive() { return actor !== undefined; }
 export function whenCollectionChanges(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }

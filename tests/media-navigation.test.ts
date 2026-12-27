@@ -68,7 +68,7 @@ test('nested detail links keep underlying route and filter values in their URL, 
 });
 test('settings deep links honor permissions and close back to the original detail', async () => {
  boundary.reset();
- expect(navigation.openMediaDetails('/settings/users')).toBe(false);
+ expect(navigation.openMediaDetails('/settings/integrations')).toBe(false);
  expect(navigation.openMediaDetails('https://outside.invalid/settings')).toBe(false);
  boundary.page.data.user={id:'viewer',access:{libraryOnly:true}};
  expect(navigation.openMediaDetails('/settings/connections')).toBe(false);
@@ -79,7 +79,7 @@ test('settings deep links honor permissions and close back to the original detai
  await navigation.navigateMedia('/profile/alice');
  await navigation.navigateMedia('/settings/policies#features');
  expect(boundary.page.url.searchParams.get('detail')).toBe('/settings/policies#features');
- await navigation.navigateMedia('/settings/users?view=invites');
+ await navigation.navigateMedia('/settings/admin?view=announcements');
  await navigation.closeMediaDetails();
  expect(boundary.page.url.searchParams.get('detail')).toBe('/profile/alice');
  await navigation.closeMediaDetails();

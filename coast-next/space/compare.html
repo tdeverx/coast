@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Padding, before and after</title>
+<meta name="claude:search" content="A dark interface with glass notes, cells, buttons and a sidebar, shown twice in the same place. Flip between before and after to compare the padding, and turn on distances to see every one in pixels. All people and titles are made up.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+*{box-sizing:border-box}
+html{color-scheme:dark}
+body{margin:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr);background:#000;color:#f1f3f7;font:650 14px/1.4 Inter,system-ui,sans-serif}
+nav{display:flex;justify-content:center;gap:16px;padding:8px 16px}
+nav div{display:flex}
+button{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:none;color:inherit;font:inherit;opacity:.7;cursor:pointer}
+button[aria-pressed=true]{background:rgb(241 243 247/.15);opacity:1}
+button:focus-visible{outline:2px solid #b3c6ff;outline-offset:-2px}
+main{position:relative}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;visibility:hidden}
+iframe.on{visibility:visible}
+</style>
+</head>
+<body>
+<nav>
+<div role="group" aria-label="Version"><button id="before" aria-pressed="false">Before</button><button id="after" aria-pressed="true">After</button></div>
+<button id="measure" aria-pressed="false">Show distances</button>
+</nav>
+<main><iframe data-of="before" src="before/index.html" title="Before"></iframe><iframe class="on" data-of="after" src="after/index.html" title="After"></iframe></main>
+<script>
+{
+  const frames = [...document.querySelectorAll('iframe')], measure = document.getElementById('measure');
+  let shown = 'after', at = 0, measured = false;
+  const tell = () => frames.forEach((frame) => frame.contentWindow.postMessage(frame.dataset.of === shown ? { measured } : { measured, at }, '*'));
+  const show = (next) => {
+    frames.find((frame) => frame.dataset.of === next).contentWindow.postMessage({ at }, '*');
+    shown = next;
+    for (const frame of frames) frame.classList.toggle('on', frame.dataset.of === shown);
+    for (const id of ['before', 'after']) document.getElementById(id).setAttribute('aria-pressed', id === shown);
+  };
+  for (const id of ['before', 'after']) document.getElementById(id).addEventListener('click', () => show(id));
+  measure.addEventListener('click', () => { measured = !measured; measure.setAttribute('aria-pressed', measured); tell(); });
+  addEventListener('message', (event) => {
+    if (event.source === frames.find((frame) => frame.dataset.of === shown).contentWindow && typeof event.data?.at === 'number') at = event.data.at;
+  });
+}
+</script>
+</body>
+</html>

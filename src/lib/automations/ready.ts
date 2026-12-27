@@ -1,0 +1,109 @@
+// The automations that come with Coast, as they are before anyone changes them. The server and the browser read the same list.
+// Coast's own tasks are here by name only: when they run comes from the timing each service already has, so the update changes none of it.
+import { flat, made, type Step } from './steps';
+
+export type How = 'try' | 'ask' | 'does';
+export type Skips = { people: string[]; titles: string[] };
+export type Automation = {
+  id: string; name: string; icon: string;
+  /** Whose it is, when a member made it. It then only ever acts for them. */
+  by?: string;
+  /** Where it stands. Your own have none. */
+  about?: 'requests' | 'playback' | 'tasks';
+  on: boolean;
+  /** Only writes down what it would do, asks an admin each time, or does it. */
+  how: How;
+  /** Came with Coast, so it can be put back to how it was, and not deleted. */
+  ready?: true;
+  /** Only the owner changes it. An admin sees all of it. */
+  locked: boolean;
+  /** Coast can't do without it: whenever this does not run it, Coast does, on its default timing. */
+  needed?: true;
+  skips: Skips;
+  steps: Step[];
+};
+
+/** The same names every time, so what waits at a step finds it again after a restart. */
+export function named(steps: Step[]): Step[] {
+  const seen = new Map<string, number>();
+  for (const step of flat(steps)) {
+    const nth = (seen.get(step.block) ?? 0) + 1;
+    seen.set(step.block, nth);
+    if (step.id.startsWith(`${step.block}-`)) step.id = nth === 1 ? step.block : `${step.block}.${nth}`;
+  }
+  return steps;
+}
+const one = (id: string, name: string, icon: string, steps: Step[], rest: Partial<Automation> = {}): Automation =>
+  ({ id, name, icon, on: true, how: 'does', ready: true, locked: false, skips: { people: [], titles: [] }, ...rest, steps: named(steps) });
+
+/** How often a task runs, as the choices of "Every so often" say it. Anything else stays the minutes it was. */
+const often: Record<number, string> = { 1: 'minute', 5: '5-minutes', 10: '10-minutes', 30: '30-minutes', 60: 'hour', 360: '6-hours', 1440: 'day', 10080: 'week' };
+export const oftenOf = (minutes: number) => often[minutes] ?? `${minutes}-minutes`;
+export const minutesOf = (value: string) => +(Object.entries(often).find(([, name]) => name === value)?.[0] ?? /^(\d+)-minutes$/.exec(value)?.[1] ?? 60);
+
+/** Coast's own tasks: the name people know them by, and the task the "Run a task" block calls it. */
+export const tasks = [
+  { id: 'library', name: 'Library', icon: 'library', which: 'library', needed: true, locked: true },
+  { id: 'history', name: 'Watch history', icon: 'history', which: 'watch-history', needed: true, locked: true },
+  { id: 'requests', name: 'Requests', icon: 'ticket', which: 'requests', needed: true, locked: false },
+  { id: 'trakt', name: 'Trakt', icon: 'refresh', which: 'trakt', locked: false },
+  { id: 'picks', name: 'Recommendations', icon: 'sparkle', which: 'recommendations', locked: false },
+  { id: 'details', name: 'Details and artwork', icon: 'image', which: 'details-and-artwork', locked: false },
+  { id: 'steam', name: 'Steam', icon: 'gamepad', which: 'steam', locked: false },
+  { id: 'achievements', name: 'Game achievements', icon: 'star', which: 'game-achievements', locked: false },
+  { id: 'live', name: 'Live activity', icon: 'broadcast', which: 'live-activity', locked: false },
+  { id: 'streams', name: 'Server streams', icon: 'server', which: 'server-streams', locked: false },
+  { id: 'updates', name: 'Changes from Jellyfin', icon: 'refresh', which: 'changes-from-jellyfin', locked: false },
+  { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
+  { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
+] as const;
+export type TaskId = (typeof tasks)[number]['id'];
+/** When a task runs today, read from the service it belongs to. */
+export type Timing = { on: boolean; minutes?: number; at?: string };
+/** A task as an automation: how often or at what time, then the task itself, at once and at full speed, as it has always run. */
+export function taskOf(id: TaskId, { on, minutes, at }: Timing): Automation {
+  const task = tasks.find((one) => one.id === id)!;
+  const start = at ? made('time', { set: { often: 'day', at }, plain: { often: 'Every', at: 'At' } }) : made('every', { set: { often: oftenOf(minutes ?? 60) }, plain: { often: 'Every' } });
+  return one(id, task.name, task.icon, [start, made('job', { set: { which: task.which, speed: 'full' } })], { about: 'tasks', on, locked: task.locked, ...('needed' in task ? { needed: true } : {}) });
+}
+
+/** Everything but the tasks. Whatever sends people something new, or changes what they may do, starts off or in "Try out". */
+export const ready = (): Automation[] => [
+  one('queue', 'Queue requests', 'ticket', [made('request'), made('quota', { ways: { yes: [made('approve')], no: [made('until-quota'), made('approve')] } })], { about: 'requests' }),
+  one('watch', 'Watch first', 'eye', [made('request'), made('started', { plain: { open: 'Not started, at most' }, ways: {
+    yes: [made('approve')],
+    no: [made('note', { set: { words: 'Start one of your last requests first' } }), made('until-watched'), made('approve')],
+  } })], { about: 'requests', how: 'try' }),
+  one('fair', 'Fair use', 'userCheck', [made('person'), made('habit', { plain: { last: 'Requests to look at', days: 'A request counts after', one: 'One episode counts as' }, ways: {
+    most: [made('set', { set: { level: 'good' } }), made('limit')],
+    some: [made('set', { set: { level: 'reduced' } }), made('limit', { set: { share: 'half' }, plain: { share: 'Quota at Reduced' } })],
+    few: [made('set', { set: { level: 'low' } }), made('limit', { set: { share: 'a-quarter' }, plain: { share: 'Quota at Low' } })],
+  } })], { about: 'requests', how: 'try' }),
+  one('unwatched', 'Unwatched titles', 'eyeOff', [made('quiet', { plain: { days: 'Ask after' } }), made('keep', { plain: { days: 'Time to answer', last: 'Last reminder before' }, ways: {
+    'keep-it': [made('save', { plain: { days: 'Ask again after' } })],
+    'let-it-go': [made('remove')],
+    'no-answer': [made('set', { set: { level: 'down' } }), made('remove')],
+  } })], { about: 'requests', how: 'try' }),
+  one('share', 'Share the bandwidth', 'broadcast', [made('audience'), made('share', { plain: { cap: 'For everyone together', most: 'Each, at most', least: 'Each, at least', split: 'Shared', full: 'When it’s full', when: 'Changes a stream', home: 'Leave out people at home' } })], { about: 'playback', how: 'try', locked: true }),
+  one('more', 'Bitrate on request', 'hd', [made('access'), made('standing', { plain: { level: 'By itself from standing' }, ways: {
+    yes: [made('bitrate', { plain: { to: 'Raised to', days: 'For' } })],
+    no: [made('admin', { ways: { approve: [made('bitrate')], decline: [made('note', { set: { words: 'Not this time' } })] } })],
+  } })], { about: 'playback', on: false }),
+  one('episode', 'Next episode is ready', 'play', [made('playable'), made('note')], { on: false }),
+  one('failed', 'Tell admins when something fails', 'warning', [made('fails'), made('note', { set: { who: 'admins' } })]),
+  one('asleep', 'Still watching?', 'eye', [made('audience'), made('wait', { set: { for: '4' } }), made('still', { ways: { 'no-answer': [made('stop')] } })], { on: false }),
+  one('round-up', 'Weekly round-up', 'mail', [made('time'), made('round-up', { set: { who: 'everyone', of: ['new-titles', 'requests'] } })], { on: false }),
+];
+
+/** What never waits, slows down or turns off, so there is nothing to set. */
+export const always: { label: string; icon: string }[] = [
+  { label: 'Playback and progress', icon: 'play' }, { label: 'What people mark and rate', icon: 'check' }, { label: 'Sign-in and access', icon: 'key' }, { label: 'Clean-up', icon: 'trash' },
+];
+
+/** Something to start your own with. */
+export const starters: { id: string; name: string; icon: string; steps: () => Step[] }[] = [
+  { id: 'way', name: 'Run a task when it’s quiet', icon: 'moon', steps: () => [made('every', { set: { often: 'day' } }), made('until-quiet'), made('job')] },
+  { id: 'ends', name: 'A membership is about to end', icon: 'key', steps: () => [made('member'), made('note', { set: { who: 'admins' } })] },
+  { id: 'asked', name: 'Ask an admin about every request', icon: 'shield', steps: () => [made('request'), made('admin', { ways: { approve: [made('approve')], decline: [made('decline')] } })] },
+  { id: 'night', name: 'A note on Friday', icon: 'calendar', steps: () => [made('time'), made('note', { set: { who: 'me', words: 'Film night?' } })] },
+];

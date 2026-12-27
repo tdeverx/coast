@@ -15,7 +15,7 @@ function receipt(row:CommandRecord):TaskControlCommand {
   return {id:row.id,kind:row.kind,instanceId:row.instance_id,action:row.action,status:row.status,revision:row.revision,updated:row.updated,skipped:row.skipped,total:row.total,remaining:row.total-row.updated-row.skipped,hasMore:row.has_more,blocked:row.blocked,error:row.last_error,compacted:!!row.compacted_at};
 }
 async function authorize(sql:SQL,actor:SessionUser|null) {
-  const user=requireAdmin(actor);
+  const user=requireAdmin(actor, 'server');
   const [current]=await sql`select id from users where id=${user.id} and role='admin' and disabled=false`;
   if(!current)throw new AppError(403,'Administrator access is required.');
   return user;
@@ -32,7 +32,7 @@ function same(row:CommandRecord,spec:TaskControlSpec) {
 /** Admission is bounded and has no queue effects. The supplied identity is fixed
  * before the first request; replay never selects a second batch. */
 export async function updateTaskActions(actor:SessionUser|null,kind:string,instanceId:string|null,action:TaskControlAction,id:string) {
-  const spec=v.parse(input,{kind,instanceId,action});v.parse(uuid,id);requireAdmin(actor);
+  const spec=v.parse(input,{kind,instanceId,action});v.parse(uuid,id);requireAdmin(actor, 'server');
   return getSql().begin(async sql=>{
     const user=await authorize(sql,actor);
     await sql`select pg_advisory_xact_lock(hashtextextended(${`task-command:${id}`},0))`;
@@ -58,7 +58,7 @@ export async function readTaskCommand(actor:SessionUser|null,id:string) {
  * requests return current receipts without advancing another target. Each target
  * commits its native effect and receipt together; errors stop without a cursor. */
 export async function resumeTaskCommand(actor:SessionUser|null,id:string,revision:number,signal?:AbortSignal) {
-  v.parse(uuid,id);v.parse(v.pipe(v.number(),v.integer(),v.minValue(0)),revision);requireAdmin(actor);
+  v.parse(uuid,id);v.parse(v.pipe(v.number(),v.integer(),v.minValue(0)),revision);requireAdmin(actor, 'server');
   let latest:CommandRecord|undefined;
   for(let count=0;count<taskControlLimit;count++){
     if(signal?.aborted)break;
@@ -94,7 +94,7 @@ export async function resumeTaskCommand(actor:SessionUser|null,id:string,revisio
 /** Missing admission can also be abandoned: a terminal tombstone prevents a
  * delayed first request from creating new work after the user abandoned it. */
 export async function abandonTaskCommand(actor:SessionUser|null,id:string,spec:TaskControlSpec) {
-  v.parse(uuid,id);v.parse(input,spec);requireAdmin(actor);
+  v.parse(uuid,id);v.parse(input,spec);requireAdmin(actor, 'server');
   return getSql().begin(async sql=>{
     const user=await authorize(sql,actor);
     await sql`select pg_advisory_xact_lock(hashtextextended(${`task-command:${id}`},0))`;

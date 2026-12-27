@@ -135,8 +135,14 @@ export class OpenLibraryAdapter {
   async workForEdition(id:string):Promise<string|null> {
     const identifier=v.parse(v.pipe(v.string(),v.regex(/^(?:OL[1-9][0-9]{0,19}M|[0-9]{9}[0-9X]|[0-9]{13})$/)),id);
     try {
-      const result=v.parse(v.object({key:editionKey,works:v.optional(v.pipe(v.array(v.object({key:workKey})),v.maxLength(10)),[])}),await this.request(`${identifier.startsWith('OL')?'/books/':'/isbn/'}${identifier}.json`,{headers:{accept:'application/json','User-Agent':this.userAgent}}));
-      if(identifier.startsWith('OL')&&result.key.replace(/^\/books\//,'')!==identifier)throw new AppError(502,'Open Library returned a different edition identity.','openlibrary_invalid_data');
+      if(!identifier.startsWith('OL')){
+        // `/isbn/<isbn>.json` always answers with a redirect, which provider requests refuse.
+        const found=await this.searchRequest(`isbn:${identifier}`,1,2,undefined,undefined,'key,title');
+        const ids=[...new Set(found.docs.map(document=>canonicalWorkId(document.key)))];
+        return ids.length===1?ids[0]:null;
+      }
+      const result=v.parse(v.object({key:editionKey,works:v.optional(v.pipe(v.array(v.object({key:workKey})),v.maxLength(10)),[])}),await this.request(`/books/${identifier}.json`,{headers:{accept:'application/json','User-Agent':this.userAgent}}));
+      if(result.key.replace(/^\/books\//,'')!==identifier)throw new AppError(502,'Open Library returned a different edition identity.','openlibrary_invalid_data');
       const ids=[...new Set(result.works.map(work=>canonicalWorkId(work.key)))];return ids.length===1?ids[0]:null;
     }catch(cause){if(cause instanceof ProviderHttpError&&cause.status===404)return null;providerError(cause);}
   }

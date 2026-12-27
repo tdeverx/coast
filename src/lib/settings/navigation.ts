@@ -1,12 +1,12 @@
 import { canViewAnalytics } from '#lib/analytics/access.js';
-import { administratorSettings, libraryOnlySettings, policyPages, settingsSections, settingsTitles, type SettingsSection } from './sections.js';
+import { administratorSettings, libraryOnlySettings, personalSettings, policyPages, settingsTitles, type SettingsSection } from './sections.js';
 
 export const settingsHome = '/settings';
 export const quickAccessHome = '/settings?area=quick';
 export const personaliseSettings = '/settings/personalise';
 
 function settingsSection(pathname: string) {
-  return settingsSections.find(([id]) => pathname === `/settings/${id}`)?.[0];
+  return [...personalSettings, ...administratorSettings].find(([id]) => pathname === `/settings/${id}`)?.[0];
 }
 
 function administratorSection(section: SettingsSection | undefined) {
@@ -34,7 +34,7 @@ export function settingsTarget(href: string, base: Pick<URL, 'href' | 'origin'>)
   };
 }
 
-export function settingsCapability(section: SettingsSection | undefined) {
+export function settingsCapability(section: string | undefined) {
   if (section === 'insights' || section === 'library-insights') return 'analyticsDashboard';
   if (section === 'personalise') return 'cardLayouts';
 }
@@ -61,7 +61,6 @@ const sectionParents: Partial<Record<SettingsSection, string>> = {
   api: '/settings/account?view=advanced',
   'playback-invitations': '/settings/playback',
   pending: '/settings/sync', sync: '/settings/connections', personalise: '/settings/appearance',
-  users: '/settings/accounts',
   'seasonal-effects': '/settings/appearance',
   'ui-reference': '/settings/developer',
   jobs: '/settings/maintenance', backups: '/settings/maintenance', activity: '/settings/maintenance',
@@ -75,16 +74,6 @@ export const accountPages = {
   advanced: { label: 'Advanced', icon: 'sliders' },
   about: { label: 'About Coast', icon: 'info' },
 } as const;
-
-export const memberPages = {
-  identity: { label: 'Account details & limits', icon: 'user' },
-  access: { label: 'Libraries & access', icon: 'library' },
-  sessions: { label: 'Membership & sessions', icon: 'clock' },
-  invites: { label: 'Invite permissions', icon: 'ticket' },
-  features: { label: 'Feature permissions', icon: 'shield' },
-} as const;
-
-export type MemberPage = keyof typeof memberPages;
 
 export const adminOverviewPages = {
   requests: { label: 'Requests needing attention', icon: 'request' },
@@ -103,13 +92,6 @@ export function catalogueReviewHref(provider: 'jellyfin' | 'trakt', source?: str
   if (source) query.set('source', source);
   if (page && page > 1) query.set('page', String(page));
   return `/settings/integrations?${query}`;
-}
-
-export function memberPageHref(id: string, view?: MemberPage, before?: string | null) {
-  const query = new URLSearchParams({member: id});
-  if (view) query.set('view', view);
-  if (before) query.set('before', before);
-  return `/settings/users?${query}`;
 }
 
 function definedView<T extends Record<string, unknown>>(pages: T, view: string | null): (keyof T & string) | undefined {
@@ -143,10 +125,6 @@ export function settingsPage(url: URL) {
     : undefined;
   const reviewSource = review === 'unmatched' || review === 'unmatched-trakt'
     ? settingsInstanceId(url.searchParams.get('source')) : undefined;
-  const member = section === 'users' ? settingsInstanceId(url.searchParams.get('member')) : undefined;
-  const memberView = member ? definedView(memberPages, view) : undefined;
-  const invitationView: 'invites' | 'defaults' | undefined =
-    section === 'users' && !member && (view === 'invites' || view === 'defaults') ? view : undefined;
   const demand = section === 'admin' && !adminView && ['demand', 'page', 'userId', 'itemsPage'].some(key => url.searchParams.has(key));
 
   let parent = sectionParents[section] ?? home;
@@ -173,14 +151,6 @@ export function settingsPage(url: URL) {
     key = review === 'catalogue-review' ? `${url.pathname}?view=${review}`
       : catalogueReviewHref(review === 'unmatched-trakt' ? 'trakt' : 'jellyfin', reviewSource);
     title = review === 'catalogue-review' ? 'Catalogue review' : review === 'unmatched' ? 'Unmatched Jellyfin items' : 'Unmatched Trakt items';
-  } else if (member) {
-    const before = settingsInstanceId(url.searchParams.get('before'));
-    parent = memberView ? memberPageHref(member, undefined, before) : before ? `${url.pathname}?before=${before}` : url.pathname;
-    key = memberPageHref(member, memberView);
-    title = memberView ? memberPages[memberView].label : 'Member';
-  } else if (invitationView) {
-    key = `${url.pathname}?view=${invitationView}`;
-    title = invitationView === 'invites' ? 'Invitations' : 'Access presets';
   } else if (demand) {
     parent = url.pathname;
     key = '/settings/admin?demand=1';
@@ -188,10 +158,13 @@ export function settingsPage(url: URL) {
   }
 
   const depth = parent === home ? 1
-    : section === 'api' || section === 'pending' || section === 'ui-reference' || review && review !== 'catalogue-review' || member && !memberView ? 3
-    : memberView ? 4 : 2;
+    : section === 'api' || section === 'pending' || section === 'ui-reference' || review && review !== 'catalogue-review' ? 3 : 2;
 
-  return { key, title, depth, admin, quick, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource, member, memberView, invitationView } as const;
+  return {
+    key, title, depth, admin, quick, home, parent, section, policy, demand, accountView, adminView, service, integration, review, reviewSource,
+    // The settings loader still reads these two names. No address sets them.
+    member: undefined, invitationView: undefined,
+  } as const;
 }
 
 export type SettingsPage = ReturnType<typeof settingsPage>;

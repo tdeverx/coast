@@ -1,0 +1,14 @@
+/* The one corner, for every box that is not glass: continuous, the same curve the glass draws (`corners.glsl`).
+   A piece says how round it is (`--corner`) and how long its shorter side is (`--side`), and puts `data-corner` on the box.
+   `--corner` is the radius of a circle that touches the corner in the same place, so nesting still subtracts the gap from it.
+   Glass has no need for it, and what is round by name stays round: there, no side is long enough for the curve to ease into. */
+[data-corner][data-corner] { border-radius: var(--corner); }
+
+@supports (corner-shape: superellipse(calc(log(1px / 1px, 2)))) {
+  [data-corner][data-corner] {
+    /* How far past the circle the curve leaves the edge, as much as the glass does or as much as there is room for. */
+    --ease: clamp(0, var(--side) / (2 * var(--corner)) - 1, 0.8125);
+    border-radius: calc(var(--corner) * (1 + var(--ease)));
+    corner-shape: superellipse(calc(log(log(2) / (-1 * log(1 - 0.292893 / (1 + var(--ease)))), 2)));
+  }
+}

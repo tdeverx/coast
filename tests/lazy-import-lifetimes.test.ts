@@ -3,13 +3,14 @@ import {expect,test} from 'bun:test';
 import * as runtime from 'svelte/internal/client';
 import {compileRunes,componentScript,eraseTypeScript,moduleUrl,resourceUrl} from './fixtures/ui-script';
 
-const paths=['src/routes/+layout.svelte','src/routes/for-you/+page.svelte','src/lib/ui/components/PersistentPlayer.svelte'];
+const paths=['src/routes/(classic)/+layout.svelte','src/routes/(classic)/for-you/+page.svelte','src/lib/playback/engine.svelte.ts'];
 const feedbackPaths=['src/lib/ui/controls/ModalToastHost.svelte','src/lib/ui/components/NotificationToasts.svelte'];
 const feedbackComponents=await Promise.all(feedbackPaths.map(path=>Bun.file(new URL('../'+path,import.meta.url)).text()));
 const rootScript=(await componentScript(paths[0])).split('const watching =')[0].replace('let { data, children } = $props();','');
 // Vite supplies this constant in the app; the standalone development fixture has no Vite environment.
 const feedScript=eraseTypeScript(await componentScript(paths[1])).replace('let { data } = $props();','').replaceAll('import.meta.env.DEV','true');
-const playerScript=await componentScript(paths[2]);
+// The player's inner workings are a module; its imports are taken off like a component's.
+const playerScript=(await Bun.file(new URL('../'+paths[2],import.meta.url)).text()).replace(/^\s*import[\s\S]*?from ['"][^'"]+['"];?/gm, '');
 const startupStart=playerScript.indexOf('$effect(() => {\n    if (preview) return;\n    const url = src,');
 const startup=playerScript.slice(startupStart,playerScript.indexOf('\n  $effect(',startupStart + 1));
 if(!startup.includes('ownsStartup')||!startup.includes('void start().catch'))throw Error('Actual player startup fixture boundary changed');

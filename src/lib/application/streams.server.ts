@@ -39,7 +39,7 @@ async function streamSources(){return getSql()<Source[]>`select i.id,i.name,i.se
  where i.enabled and i.provider='jellyfin' order by i.name,i.id`;}
 function fresh(source:Source){return source.valid&&!source.last_error&&!!source.checked_at&&Date.now()-new Date(source.checked_at).getTime()<=Math.max(3,providerSchedule('jellyfin',source.settings.schedule).streamsIntervalMinutes*2)*60000;}
 export async function streamCount(actor:SessionUser|null){
- const user=requireAdmin(actor);const sources=await streamSources();
+ const user=requireAdmin(actor, 'server', 'view');const sources=await streamSources();
  if(sources.some(source=>!fresh(source)))return {active:null};
  const shared=await sharedStreamCount()+await readingStreamCount(user.id);
  const ids=sources.map(source=>source.id);if(!ids.length)return {active:shared};
@@ -48,7 +48,7 @@ export async function streamCount(actor:SessionUser|null){
 }
 const querySchema=v.object({view:v.optional(v.picklist(['now','history']),'now'),before:v.optional(v.pipe(v.string(),v.check(value=>{const [date,id,...rest]=value.split('|');return !rest.length&&v.safeParse(v.pipe(v.string(),v.isoTimestamp()),date).success&&v.safeParse(v.pipe(v.string(),v.uuid()),id).success;})))});
 export async function activeStreams(actor:SessionUser|null,input:unknown={}):Promise<StreamsSnapshot>{
- const user=requireAdmin(actor),query=v.parse(querySchema,input),sources=await streamSources(),sql=getSql();
+ const user=requireAdmin(actor, 'server', 'view'),query=v.parse(querySchema,input),sources=await streamSources(),sql=getSql();
  const snapshot:StreamsSnapshot={streams:[],issues:[],scanning:false,checkedAt:null,nextCursor:null,view:query.view};
  snapshot.streams.push(...await readingStreamRows(user.id,query.view,query.before));
  for(const source of sources){
@@ -84,7 +84,7 @@ export async function activeStreams(actor:SessionUser|null,input:unknown={}):Pro
  return snapshot;
 }
 export async function refreshStreams(actor:SessionUser|null){
- const user=requireAdmin(actor),sources=await streamSources();let queued=0,needsAttention=0,unavailable=0;
+ const user=requireAdmin(actor, 'server'),sources=await streamSources();let queued=0,needsAttention=0,unavailable=0;
  for(const source of sources){
   if(!source.eligible){unavailable++;continue;}
   if(source.job_state==='failed'){needsAttention++;continue;}

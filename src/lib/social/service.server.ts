@@ -9,7 +9,7 @@ import {enqueueTraktChangeInTransaction,enqueueCollectionProjectionInTransaction
 import {notify,notifyMany,resolveNotification} from '#lib/server/notifications/index.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {emojis} from './model';
-import {friendLastActiveSql,friendStatusSql} from './status.server';
+import {friendLastActiveSql,friendOpenSql,friendStatusSql} from './status.server';
 import {categoryEnabled} from '#lib/experimental.js';
 import {enabledCategories} from '#lib/server/experimental.js';
 const uuid=v.pipe(v.string(),v.uuid());
@@ -19,7 +19,7 @@ export async function incomingFriendRequests(userId:string){
 }
 export async function friends(userId:string,page=1,state:'all'|'accepted'|'pending'='all',userIds?:string[]):Promise<import('./model').FriendEntry[]> {
  return await getSql()`select f.id,f.state,f.requested_by as "requestedBy",f.created_at as "createdAt",u.id as "userId",u.username,
- case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar, (coast_feature_enabled(u.id,'personalisation') and coast_feature_enabled(${userId}::uuid,'personalisation') and social_visible(u.id,${userId}::uuid,'insights')) as "canCompare", ${friendStatusSql(userId)} as "activityStatus",
+ case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar, (coast_feature_enabled(u.id,'personalisation') and coast_feature_enabled(${userId}::uuid,'personalisation') and social_visible(u.id,${userId}::uuid,'insights')) as "canCompare", ${friendStatusSql(userId)} as "activityStatus", (f.state='accepted' and ${friendOpenSql(userId)}) as open,
  ${friendLastActiveSql(userId)} as "lastActiveAt",
  case when social_visible(u.id,${userId}::uuid,'details') then case when u.settings->'profile'->>'backgroundMediaId' is null or u.settings->'profile'->>'backgroundMode'='activity' then
  (select a.work_id::text from social_activity a join works w on w.id=a.work_id where a.user_id=u.id and a.date_known and a.event_kind in ('watch','listen','play','played','session','reading-reading','reading-completed') and a.occurred_at<=now() and social_visible(u.id,${userId}::uuid,a.section,w.category) order by a.occurred_at desc,a.id desc limit 1)

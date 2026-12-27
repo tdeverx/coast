@@ -6,7 +6,7 @@ import { getSql } from '#lib/server/db/index.js';
 import { dataDirectory } from '#lib/server/security/credentials.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
-import { captureBackup, pruneBackups, recipientCertificate } from './archive.server';
+import { captureBackup, copyBackup, pruneBackups, pruneSnapshots, recipientCertificate } from './archive.server';
 import { avatarBackupLease, defaultBackupPolicy, dueBackupDay, type BackupPolicy, type BackupStatus } from './model';
 
 const policyKey = 'backup-policy';
@@ -54,7 +54,7 @@ async function saveValue(database: SQL, key: string, value: BackupPolicy | Job) 
 }
 
 export async function backupStatus(actor: SessionUser | null): Promise<BackupStatus> {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server', 'view');
   const { policy, job } = await readState(getSql());
   return {
     available: Boolean(backupDatabase()), policy, state: job.state,
@@ -63,7 +63,7 @@ export async function backupStatus(actor: SessionUser | null): Promise<BackupSta
 }
 
 export async function configureBackups(actor: SessionUser | null, body: unknown) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   if (!backupDatabase()) throw new AppError(409, 'Backups require Coast’s bundled PostgreSQL.');
   const policy = v.parse(policySchema, body);
   try {
@@ -85,7 +85,7 @@ export async function configureBackups(actor: SessionUser | null, body: unknown)
 }
 
 export async function queueBackup(actor: SessionUser | null) {
-  requireAdmin(actor);
+  requireAdmin(actor, 'server');
   if (!backupDatabase()) throw new AppError(409, 'Backups require Coast’s bundled PostgreSQL.');
   await getSql().begin(async (database) => {
     const [lock] = await database`select pg_try_advisory_xact_lock(hashtextextended(${lease}, 0)) as acquired`;
@@ -169,6 +169,21 @@ async function work(signal: AbortSignal) {
       void logDiagnostic('warn', 'job.failed', {
         operation: 'backup', stage: 'backup-retention', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause),
       });
+    }
+    const target = process.env.COAST_BACKUP_COPY_DIR;
+    if (target) {
+      try {
+        await copyBackup({
+          data: dataDirectory(), name: snapshot.name, target,
+          signal: AbortSignal.any([signal, AbortSignal.timeout(20 * 60_000)]),
+        });
+        await pruneSnapshots(target, policy.keep, snapshot.name);
+      } catch (cause) {
+        warning = 'The copy on the other drive failed. Check that it is connected, writable and has free space.';
+        void logDiagnostic('error', 'job.failed', {
+          operation: 'backup', stage: 'backup-copy', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause),
+        });
+      }
     }
     await saveValue(connection, jobKey, { ...running, state: 'completed', latest: snapshot, error: warning });
     void logDiagnostic('info', 'job.complete', {
