@@ -9,9 +9,11 @@ import { friends } from '#lib/social/service.server.js';
 import { statusesForUsers } from '#lib/social/status.server.js';
 import { defaultNotificationFilters,notificationKinds,notificationDestination,type NotificationFilters,type NotificationEntry } from '#lib/notifications/model.js';
 import { causeOpenSql, inbox, notificationJobSql } from './index.js';
+import { nearLiveSql } from '#lib/social/near-live.server.js';
+import { friendOpenSql } from '#lib/social/status.server.js';
 import type { ToastNotification } from '#lib/ui/controls/notification-toasts.js';
 
-const socialKinds = ['friend-request','friend-accepted','recommendation','reaction','synced-invite'];
+const socialKinds = ['friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite'];
 function notificationActors(userId: string, ids: string[]) {
  const db = getSql();
  return ids.length ? db<{id:string;username:string;avatar:string|null}[]>`select u.id,u.username,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar from users u where u.id in ${db(ids)} and not u.disabled` : [];
@@ -68,10 +70,11 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  where n.user_id=${userId} and (not ${user.access?.libraryOnly===true} or n.kind in ('membership-expiry','action-feedback','sign-in')) and n.kind<>'friend-request' and n.dismissed_at is null and coast_notification_visible(${userId}::uuid,n.kind,n.data,n.source_key)
  and (${user.role==='admin'} or (n.source_key is null or n.source_key not like 'job-attention:%' and n.source_key not like 'admin-attention:%'))
  and (job.id is null or job.state not in ('cancelled','succeeded') or ${getSql().unsafe(causeOpenSql('n','job'))})
+ and (n.kind<>'friend-near' or ${getSql().unsafe(nearLiveSql('n'))})
  ), visible as (
  select n.*,w.category
  from context n left join works w on w.id=n.work_id
- where (${filters.segment}='all' or case when n.kind in ('friend-request','friend-accepted','recommendation','reaction','synced-invite') then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
+ where (${filters.segment}='all' or case when n.kind in ('friend-near','friend-request','friend-accepted','recommendation','reaction','synced-invite') then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
  and (w.id is null or coast_category_enabled(${userId}::uuid,w.category))
@@ -83,6 +86,23 @@ async function notificationSummary(actor:SessionUser|null){
  return {unread:Number(row.count),snapshot:String(row.snapshot)};
 }
 export async function notificationUnread(actor:SessionUser|null){return (await notificationSummary(actor)).unread;}
+/** Whose episode can be joined right now: they are Open, and it is in the library of whoever looks. */
+async function joinable(userId:string,rows:any[]){
+ const near=rows.filter(row=>row.kind==='friend-near'&&row.work_id);
+ if(!near.length)return new Set<string>();
+ const db=getSql(),found=await db<{key:string}[]>`select distinct u.id||' '||a.media_id as key from users u join user_presence up on up.user_id=u.id cross join availability a join provider_connections c on c.id=a.connection_id
+ where u.id in ${db(near.map(row=>row.data.actorId))} and ${friendOpenSql(userId)} and a.user_id=${userId} and a.media_id in ${db(near.map(row=>row.work_id))} and a.state='available' and c.status='connected' and coast_feature_enabled(${userId}::uuid,'parties')`;
+ return new Set(found.map(({key})=>key));
+}
+/** The episodes of a week, each with its show and when it came out. */
+async function episodesOf(userId:string,rows:any[]){
+ const ids=[...new Set(rows.flatMap(row=>row.kind==='new-week'?(row.data?.workIds??[]) as string[]:[]))];
+ if(!ids.length)return new Map<string,NonNullable<NotificationEntry['episodes']>[number]>();
+ const db=getSql(),found=await db<{id:string;show_id:string;title:string;season:number;episode:number;at:string|null}[]>`select e.media_id as id,e.show_id,m.title,e.season_number as season,e.episode_number as episode,to_char(own.release_date,'YYYY-MM-DD') as at
+ from episodes e join media own on own.id=e.media_id join media m on m.id=e.show_id where e.media_id in ${db(ids)}`;
+ const cards=await workCardsById(userId,userId,[...new Set(found.map(row=>row.show_id))]);
+ return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,at:row.at}];}));
+}
 async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>{
  const userId=user.id;
  if(!rows.length)return [];
@@ -93,8 +113,9 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  const parents:{id:string;root_id:string|null}[]=ids.length?await db`select w.id,coalesce(e.show_id,s.show_id) as root_id from works w left join episodes e on e.media_id=w.id left join seasons s on s.media_id=w.id where w.id in ${db(ids)} and w.kind in ('episode','season')`:[];
  const friendIds=[...new Set(rows.flatMap(row=>row.kind==='friend-accepted'&&row.data?.actorId?[String(row.data.actorId)]:[]))];
  const friendCards=friendIds.length?await friends(userId,1,'accepted',friendIds):[];
- const artworkIds=[...new Set([...ids,...friendCards.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]),...parents.flatMap(parent=>parent.root_id?[String(parent.root_id)]:[])])];
+ const artworkIds=[...new Set([...rows.flatMap(row=>row.kind==='friend-near'&&row.data?.subjectId?[String(row.data.subjectId)]:[]),...ids,...friendCards.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]),...parents.flatMap(parent=>parent.root_id?[String(parent.root_id)]:[])])];
  const [cards,assessments,actors,statuses,activity,reactions]=await Promise.all([workCardsById(userId,userId,artworkIds),workAssessments(userId,userId,ids),notificationActors(userId,actorIds),statusesForUsers(userId,actorIds),activityIds.length?activityFeed(userId,{},activityIds):{items:[]},activityIds.length?db`select target_id,user_id,emoji from social_reactions where target_kind='activity' and target_id in ${db(activityIds)}`:[]]);
+ const [open,episodes]=await Promise.all([joinable(userId,rows),episodesOf(userId,rows)]);
  return rows.map(row=>{
   const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
@@ -105,14 +126,16 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
     ? '/settings/connections':row.data?.destination;
   const jobDestination=destination==='/settings/jobs'&&row.job_instance&&task?`/settings/jobs#job-${row.job_instance}-${task.id}`:null;
   const href=card?('href' in card?card.href:`/media/${card.id}`):null;
-  return {id:row.id,kind:row.kind,title:row.title,body:row.body,createdAt:new Date(row.created_at).toISOString(),readAt:row.read_at?new Date(row.read_at).toISOString():null,locked:row.locked,actor:actor?{username:actor.username,avatar:actor.avatar,status:statuses[actor.id]??'offline'}:null,
+  return {id:row.id,kind:row.kind,title:row.title,body:row.body,createdAt:new Date(row.created_at).toISOString(),readAt:row.read_at?new Date(row.read_at).toISOString():null,locked:row.locked,said:!!row.toast_hidden_at,actor:actor?{id:actor.id,username:actor.username,avatar:actor.avatar,status:statuses[actor.id]??'offline'}:null,
    reaction:row.kind==='reaction'?reactions.find((reaction:{target_id:string;user_id:string;emoji:string})=>reaction.target_id===row.data?.subjectId&&reaction.user_id===row.data?.actorId)?.emoji??null:null,
    activity:row.kind==='reaction'?activity.items.find(item=>item.captionActivity?.id===row.data?.subjectId)??null:null,
    friend:row.kind==='friend-accepted'?(()=>{const friend=friendCards.find(friend=>friend.userId===row.data?.actorId);const background=friend?.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return friend?{...friend,backgroundArtwork:background?.backdrop??background?.poster??undefined}:null;})():null,
    media:card&&!['friend-request','friend-accepted'].includes(row.kind)?{card:artworkCard??card,id:row.work_id,title:card.title,href:href!,artwork:artworkCard?.artwork?.thumb??artworkCard?.backdrop??artworkCard?.poster??null,availability:assessment?.availability??'unknown',stale:assessment?.stale??false}:null,
    sourceLabel:row.service_name?`${row.service_name}${task?' · '+task.title:''}`:null,
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,
-   actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null};
+   actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null,
+   near:row.kind==='friend-near'?{step:row.data?.step==='behind'?'behind':'same',open:open.has(`${row.data?.actorId} ${row.work_id}`),show:cards.get(row.data?.subjectId)?.title??''}:null,
+   episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null};
  });
 }
 export async function notificationInbox(actor:SessionUser|null,input:unknown={}){

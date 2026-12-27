@@ -10,7 +10,7 @@ Says one thing at the foot of the screen, with no box, like a subtitle. The rest
 | `above` | `boolean \| number` | `false` | Leaves the strip along the bottom free, for the player. Or this much of it, in px, like what the controls of a `FullPlayer` take. |
 | `aside` | `boolean` | `false` | Leaves the right side free while it is open. Where that leaves no room at all, it waits. |
 | `waits` | `boolean` | `false` | Something else stands in its place for a moment, like the time over the line of a player (`shows` of its `Hands`). It says nothing until that is gone. |
-| `onleave` | `(note: NoteContent) => void` | required | This one has been said, or was sent away. Take it out of `notes`. |
+| `onleave` | `(note: NoteContent, sent: boolean) => void` | required | This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `notes`. |
 | `saying` | `NoteContent` | `$bindable()` | The one on screen right now, to pass on to the `Edge` it stands on. |
 | `stands` | `number` | `$bindable(0)` | How high it is, in px, to pass on as well. |
 

@@ -10,6 +10,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'party': { const party = hub.going.page(hub.at[0]!); return party && { id: `party/${party.room.id}`, title: 'Party', named: true, art: party.art, ...hub.going.rowOf(party.room.id) }; }
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'activity': return { id: 'activity', title: 'Activity' };
+    case 'backstage': return { id: 'backstage', title: 'Backstage', href: '/backstage' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };
   }
 }

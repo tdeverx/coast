@@ -1,14 +1,14 @@
 import { api, refreshRouteDependencies } from '#lib/ui/client.js';
 import { invalidateContentRevision } from '#lib/ui/content-revision.svelte.js';
-import type { ActivityStatus, StatusPreference } from './status';
-export const userStatus = $state<{preference:StatusPreference; status:ActivityStatus; busy:boolean; error:string; sharePresence:boolean}>({preference:'automatic',status:'offline',busy:false,error:'',sharePresence:true});
-export function chooseStatus(preference:StatusPreference) {return updateStatus('status',{preference});}
+import type { ActivityStatus, Busy, StatusPreference } from './status';
+export const userStatus = $state<{preference:StatusPreference; status:ActivityStatus; busy:boolean; error:string; sharePresence:boolean;/** When they went Busy and until when, also once that is over. `busy` only says that a change is on its way. */quiet?:Busy|null}>({preference:'automatic',status:'offline',busy:false,error:'',sharePresence:true,quiet:null});
+export function chooseStatus(preference:StatusPreference,until:string|null=null) {return updateStatus('status',{preference,until});}
 export function sharePresence(enabled:boolean) {return updateStatus('presence',{enabled});}
 async function updateStatus(action:string,body:unknown) {
  if(userStatus.busy)return;
  userStatus.busy=true;userStatus.error='';
  try {
-  const result=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean}>(`session/${action}`,body);
+  const result=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean;quiet:Busy|null}>(`session/${action}`,body);
   Object.assign(userStatus,result);
   invalidateContentRevision(['social']);
   await refreshRouteDependencies(['session','social']);
@@ -27,7 +27,7 @@ export function startPresence(isPlaying:()=>boolean,refreshFriends:()=>boolean,i
   inFlight=true;lastBeat=Date.now();
   const observedInput=lastInput;
   try {
-   const {party,...result}=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean;party?:string}>('session/heartbeat',{active:isPlaying()||observedInput>acknowledgedInput},'POST',{signal:controller.signal});
+   const {party,...result}=await api<{preference:StatusPreference;status:ActivityStatus;sharePresence:boolean;quiet:Busy|null;party?:string}>('session/heartbeat',{active:isPlaying()||observedInput>acknowledgedInput},'POST',{signal:controller.signal});
    if(stopped||controller.signal.aborted)return;
    acknowledgedInput=observedInput;
    if(!userStatus.busy)Object.assign(userStatus,result);

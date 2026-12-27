@@ -24,7 +24,7 @@
   const label = $derived(['Your hub', status?.label, ongoing?.line, fresh && `${fresh} new`].filter(Boolean).join(', '));
 </script>
 
-<Pill {notes} activity={ongoing} onleave={(note) => told?.leave(note)} you={{ ...you, status }} {label} pressed={hub.open || !!instead} onclick={upright ? hub.press : hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
+<Pill {notes} activity={ongoing} onleave={(note, sent) => told?.leave(note, sent)} you={{ ...you, status }} {label} pressed={hub.open || !!instead} onclick={upright ? hub.press : hub.flip} {shown} {upright} bind:width={hub.rest} bind:reach={hub.room} bind:over={hub.over}>
   {#snippet beside(connected)}
     {#if !instead}<Button bare icon="bell" label={fresh ? `Activity, ${fresh} new` : 'Activity'} news={fresh > 0} {connected} pressed={hub.place === 'activity'} onclick={() => hub.go('activity')} />{/if}
     <Button bare icon={instead?.icon ?? 'close'} label={instead?.label ?? 'Close'} {connected} onclick={instead?.onclick ?? hub.close} />

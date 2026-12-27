@@ -84,6 +84,9 @@ export type UserSettings = {
   autoplayNext?: boolean;
   autoplayCountdownSeconds?: number;
   notificationsSilenced?: boolean;
+  notices?: import('../../notifications/calm').NoticeSettings;
+  /** Busy with an end, or the last time that was: since when, until when, and what they were before. */
+  busy?: import('../../social/status').Busy;
   notificationLevel?: 'silent' | 'normal' | 'persistent' | null;
 };
 

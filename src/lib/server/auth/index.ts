@@ -12,6 +12,7 @@ import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
 import { seasonalPreferencesSchema } from '#lib/seasonal/schema.js';
 import { socialNotificationSettingsSchema, socialSettingsSchema } from '#lib/social/model.js';
 import * as v from 'valibot';
+import { noticeSettingsSchema } from '#lib/notifications/calm.js';
 import { and, eq } from 'drizzle-orm';
 import { getDb, getSql } from '../db';
 import { users, providerConnections, providerInstances, type UserSettings } from '../db/schema';
@@ -543,6 +544,8 @@ const userSettingsPatchSchema = v.partial(v.object({
   theme: v.optional(v.picklist(['dark', 'light', 'system'])),
   notificationLevel: v.nullable(v.picklist(['normal', 'persistent'])),
   notificationsSilenced: v.boolean(),
+  // How much they hear of each kind of thing, and from whom less.
+  notices: noticeSettingsSchema,
   subtitleLanguages: v.array(v.string()),
   subtitlesAlways: v.boolean(),
   subtitlePrompt: v.boolean(),
@@ -583,9 +586,10 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
     if (config && Object.keys(settings.features ?? {}).some(key =>
       !(key==='requests' && before?.homeRequestsGranted) && !userFeatureGrant(config, current, key as Feature)))
       throw new AppError(403, 'One of these features is unavailable to your account.', 'feature_disabled');
-    const { social, socialNotifications, ...preferences } = settings;
+    const { social, socialNotifications, notices, ...preferences } = settings;
     const patch = {
       ...preferences,
+      ...(notices ? { notices: { ...current.settings.notices, ...notices, ...(notices.how ? { how: { ...current.settings.notices?.how, ...notices.how } } : {}) } } : {}),
       ...(settings.features ? { features: { ...current.settings.features, ...settings.features } } : {}),
       ...(social || socialNotifications ? { social: {
         ...current.settings.social,
