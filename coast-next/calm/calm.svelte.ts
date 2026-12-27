@@ -42,6 +42,8 @@ export class Calm {
   until = $state<string>();
   how = $state<Record<string, How>>(Object.fromEntries(all.map((id) => [id, sets.calm!(id)])));
   answered = $state<string>();
+  /** What in Backstage can't wait, for its row in the sidebar. */
+  urgent = $state.raw<NoteContent>();
   #yours = $state.raw<Entry[]>([]);
   #servers = $state.raw<Entry[]>([]);
   #open = $state.raw<string[]>([]);
@@ -88,7 +90,7 @@ export class Calm {
     this.#clear();
     this.idea = idea; this.film = false; this.until = undefined; this.now = Date.now();
     this.#said = []; this.#open = []; this.#servers = []; this.#yours = this.#before();
-    this.answered = undefined;
+    this.answered = undefined; this.urgent = undefined;
     hub.me = 'morgan'; hub.status = 'online'; hub.beside = undefined;
     hub.looked = { activity: this.now, backstage: this.now };
     if (idea) (this.#ideas[idea] ?? (() => {}))();
@@ -211,10 +213,27 @@ export class Calm {
     13: () => {
       this.#closed();
       const { now } = this, row = (id: string, ago: number): Moment => ({ at: now - ago, note: this.#trouble(id) });
-      const of = [row('scan', 7 * hour), row('games', 5 * hour), row('subtitles', 3 * hour), row('key', 2 * hour)];
+      const of = [row('scan', 7 * hour), row('match', 3 * hour)];
       const head: NoteContent = { id: 'morning', icon: 'server', title: 'Backstage, last night', line: '41 jobs ran, 2 need you', news: 2 };
+      const backstage = (open?: string) => { this.#said = []; if (open) this.#open = [open]; const hub = this.hub(); hub.open = true; hub.place = 'backstage'; hub.at = ['activity']; };
+      const came = (moment: Omit<Moment, 'at'>) => { this.now = Date.now(); this.#servers = [...this.#servers, { at: this.now, ...moment }]; };
       this.#servers = [{ head: { ...head, news: undefined }, of }];
-      this.#after(0.8, () => this.#say({ id: 'morning', words: head }, { open: () => { this.leave(head); this.#open = ['morning']; const hub = this.hub(); hub.open = true; hub.place = 'backstage'; hub.at = ['activity']; } }));
+      // Once a day, what happened meanwhile.
+      this.#after(0.8, () => this.#say({ id: 'morning', words: head }, { open: () => backstage('morning') }));
+      this.#after(5.6, () => this.leave(head));
+      // Nobody else can fix this one, so it is said right away, and stands on the row until it is done.
+      this.#after(6.8, () => {
+        const key = this.#trouble('key'), done = () => { this.leave(key); this.urgent = undefined; this.#servers = this.#servers.map((entry) => ('note' in entry && entry.note.id === 'key' ? { at: this.hub().looked.backstage, note: { ...key, title: 'Comic Vine has a new key', line: 'New comics are coming in', actions: undefined } } : entry)); };
+        const note = { ...key, actions: [{ text: 'Add key', run: done }] };
+        came({ waits: true, note });
+        this.urgent = note;
+        this.#say({ id: 'key', words: note }, { stays: undefined, open: () => backstage() });
+      });
+      this.#after(11.5, () => { this.leave({ id: 'key' }); const hub = this.hub(); hub.open = true; hub.place = undefined; });
+      // In the background: nothing is said, only the number on the row goes up.
+      this.#after(13.5, () => came({ note: { id: 'covers', icon: 'image', title: '12 covers came late', line: 'IGDB was slow' } }));
+      this.#after(15.2, () => came({ note: this.#trouble('games') }));
+      this.#after(16.9, () => came({ note: this.#trouble('subtitles') }));
     },
     14: () => {},
     15: () => {
@@ -256,9 +275,16 @@ export class Calm {
       this.#inActivity();
     },
     19: () => {
-      const note: NoteContent = { id: 'same', faces: [face('Mira')], art: art('saltglass'), title: 'Mira is on your episode', line: 'Saltglass, S1 E5', actions: [{ text: 'Join', tone: 'success', run: () => {} }] };
-      this.#inActivity();
-      this.#after(1.2, () => this.#add({ at: Date.now(), note }));
+      this.#closed();
+      const id = 'same', join = [{ text: 'Join', tone: 'success' as const, run: () => this.leave({ id }) }];
+      // The same note moves along: first there is still time to wait, then both are at the same one.
+      const steps = [{ title: 'Mira has almost caught up', line: 'Saltglass, 1 episode behind you' }, { title: 'Mira is on your episode', line: 'Saltglass, S1 E5' }];
+      steps.forEach((step, i) => this.#after(0.8 + i * 6, () => {
+        const words = { faces: [face('Mira')], art: art('saltglass'), actions: join, ...step };
+        this.now = Date.now();
+        this.#yours = [...this.#before(), { at: this.now, note: { id, ...words } }];
+        this.#say({ id, words }, { stays: undefined });
+      }));
     },
   };
 
@@ -266,6 +292,7 @@ export class Calm {
     return ({
       scan: { id, icon: 'warning', tone: 'danger', title: 'A library scan failed', line: 'Jellyfin, 3 times now', actions: [{ text: 'Run again', run: () => {} }] },
       games: { id, icon: 'gamepad', title: '4 games need a match', line: 'Steam and IGDB disagree' },
+      match: { id, icon: 'warning', title: 'A file has no match', line: 'low.sun.2023' },
       subtitles: { id, icon: 'subtitles', title: 'Subtitles never arrived', line: 'Low Sun' },
       key: { id, icon: 'key', title: 'Comic Vine needs a new key', line: 'New comics wait until then', actions: [{ text: 'Add key', run: () => {} }] },
     } as Record<string, NoteContent>)[id]!;

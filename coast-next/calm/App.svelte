@@ -17,6 +17,9 @@
     hub.running.pending = [];
     hub.running.failed = [];
     hub.running.people.asked = [];
+    // What can't wait stands on the row for Backstage. The number is for the rest.
+    const pinned = hub.going.pinned.bind(hub.going);
+    hub.going.pinned = (...now) => pinned(...now).map((row) => (row.id === 'server' && calm.urgent ? { ...row, line: calm.urgent.title, actions: calm.urgent.actions, news: Math.max((row.news ?? 0) - 1, 0) || undefined } : row));
     hub.going.parties = hub.going.parties.filter(({ how }) => how === 'planned');
   });
   // The sidebar stays open beside the list, so the next idea takes one press.
@@ -68,7 +71,7 @@
     <Section title="Calmer notifications" list aside={hub.open}>
       {#each parts as part (part.title)}
         <Cells title={part.title} message={part.message}>
-          {#each part.ideas as { n, name, says, pick } (n)}<Cell label={`${n}. ${name}`} line={says} value={pick && 'Our pick'} opens open={calm.idea === n} onclick={() => play(n)} />{/each}
+          {#each part.ideas as { n, name, says, pick } (n)}<Cell label={`${n}. ${name}`} line={says} value={pick} opens open={calm.idea === n} onclick={() => play(n)} />{/each}
         </Cells>
       {/each}
     </Section>
