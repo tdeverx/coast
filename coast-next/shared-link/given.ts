@@ -34,9 +34,11 @@ export const given: Record<Sort, Given> = {
   comic: { id: 'shared-comic', sort: 'comic', name: comic.name, of: comic.of, place: comic.place, facts: all('Comic', comic.year, comic.pages && `${comic.pages} pages`), tall: comic.tall, soft: comic.soft, does: reads },
   song: { id: 'shared-song', sort: 'song', name: song.name, of: song.by, facts: all('Song', song.year, min(song.minutes)), tall: song.tall, soft: song.soft, minutes: song.minutes ?? undefined, does: plays },
 };
+/** Its cover, many times over, behind its words. For an episode that is the poster of its show, so nothing of what happens in it is given away. */
+export const walled = (one: Given): Partial<Featured> => ({ art: undefined, wall: Array.from({ length: 14 }, () => one.tall) });
 /** As the hero takes it. What only has a cover stands before a wall of it. */
 export const shown = (one: Given, more: Partial<Featured> = {}): Featured => ({
-  id: one.id, name: one.name, logo: one.logo, ...(one.large ? { art: one.large } : { wall: Array.from({ length: 14 }, () => one.tall) }), tint: one.tint, path: one.sort === 'movie' ? undefined : one.sort === 'comic' ? undefined : one.of, facts: one.facts, story: one.story, focus: '30% 50%',
+  id: one.id, name: one.name, logo: one.logo, ...(one.large ? { art: one.large } : walled(one)), tint: one.tint, path: one.sort === 'movie' ? undefined : one.sort === 'comic' ? undefined : one.of, facts: one.facts, story: one.story, focus: '30% 50%',
   // The clip that stands in for trailers only goes with a made-up title.
   trailer: one.sort === 'movie' && !real ? { src: clip, part: film } : undefined, ...more,
 });
@@ -49,6 +51,8 @@ export const toPlay = (one: Given): Item | undefined => {
 
 const face = (id: string): Face => { const one = people.find((person) => person.id === id)!; return { name: one.name, art: one.face! }; };
 export const sender = face('rowan'), others = [face('rowan'), face('june')];
+/** The pictures a guest can pick from, the same as everyone in Coast has. Made-up people without real ones. */
+export const pictures: { name: string; of: string; art: string }[] = real?.faces ?? people.filter(({ id, face }) => face && !['rowan', 'june'].includes(id)).map(({ name, face }) => ({ name, of: 'Drawings', art: face! }));
 /** What the sender thought of it, said once you have said it too. */
 export const answer = { stars: 4.5, felt: '😮', words: 'Told you. I was not ready for that ending either.' };
 export const words: Record<Sort, string> = {

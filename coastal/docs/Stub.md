@@ -26,3 +26,4 @@ Approved, for a watch party and nothing else. Stands round a [Card](Card.md) in 
 - `art` gives it its colour. Without it the paper is plain grey.
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.
 - What it says starts at its left, also where the ticket itself stands in the middle.
+- A card that is `alone` makes it a large one, for the ticket a page is about. The paper is as wide round it as round a small one.

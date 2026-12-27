@@ -11,6 +11,7 @@ Something someone keeps up, like nights in a row, as the large number of a list:
 | `line` | `string` |  | When it was, or something good about it. Never what is about to be lost. |
 | `art` | `string` | required | What shows through the number. |
 | `faces` | `Face[]` | `[]` | Who it is kept up with. |
+| `marks` | `boolean` | `true` | A mark for every time under the number. Without them it is only how much, like stars that were given. |
 
 <!-- /options -->
 
@@ -26,3 +27,4 @@ Approved, for a profile. Stands in a [Section](Section.md) with `foot`, one for 
 - `line` says when that was, like “In November”. No countdown, and nothing about what will be lost.
 - Two or three times is not yet something someone keeps up, so leave it out until there is more. A row with none of them stays away.
 - Up to sixty times there is a mark for each, after that only the number.
+- Without `marks` it is only how much, like the stars two people gave the same thing. Then it may stand outside a row, in the middle of the screen.

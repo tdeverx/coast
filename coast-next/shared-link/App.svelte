@@ -1,7 +1,7 @@
 <!-- What someone gets who opens a link to one movie, episode, comic or song, idea by idea, and 13, the picked ones as one design. Whoever opens it has no account here, so there is no search and no menu, except for someone who has Coast. A bar at an end of the screen goes from one to the next. `#5` in the address is where a link can go. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Avatar, Button, Caption, Card, Cell, Cells, Dock, Edge, Field, Frame, Hands, Hero, Page, Pill, Player, Rating, Rows, Section, Side, Stack, Stage, Stub, Surface, Swap, Text, screen, type Featured, type NoteContent } from '../../coastal';
+  import { Avatar, Button, Caption, Card, Cell, Cells, Dock, Edge, Field, Frame, Hands, Hero, Page, Pill, Player, Rating, Rows, Section, Side, Stack, Stage, Stub, Surface, Swap, Text, lasts, screen, type Featured, type NoteContent } from '../../coastal';
   import real from 'virtual:shared';
   import PartyChat from '../chat/PartyChat.svelte';
   import { Talk } from '../chat/talk.svelte';
@@ -16,9 +16,10 @@
   import { alike, pageOf } from '../title/library';
   import { begin } from '../title/play';
   import TitlePage from '../title/TitlePage.svelte';
-  import { given, others, sender, shown, sorts, toPlay, until, words, type Sort } from './given';
+  import { given, others, sender, shown, sorts, toPlay, until, walled, words, type Sort } from './given';
   import { ideas } from './ideas';
   import { SharedLink, type Moment } from './link.svelte';
+  import LinkEnd from './LinkEnd.svelte';
   import LinkSide from './LinkSide.svelte';
 
   const asked = new URLSearchParams(location.search), clean = asked.has('clean');
@@ -66,16 +67,23 @@
     full: { id: 'full', name: 'It’s full right now', sky: 'night', story: 'Everyone this link has room for is watching. Try again when someone leaves.' },
     failed: { id: 'failed', name: 'No answer', sky: 'overcast', story: 'The server it is on didn’t answer. Your link is fine.' },
   };
-  const top = $derived<Featured>((moment ?? which)! in skies ? skies[(moment ?? which)!]! : one ? shown(it, { note: moment === 'after' ? 'Just finished' : moment === 'tonight' ? (link.ready ? 'Everyone is ready' : 'Tonight at 21:00') : open }) : number === 9 ? shown(it, { note: which === 'hours' ? open : which === 'hour' ? 'Open for 42 more minutes' : `Closes in ${clock(left)}. Start now and you can finish it`, trailer: undefined })
+  const top = $derived<Featured>((moment ?? which)! in skies ? skies[(moment ?? which)!]! : one ? shown(it, { ...(it.sort === 'movie' ? {} : walled(it)), note: moment === 'after' ? 'Just finished' : moment === 'tonight' ? (link.ready ? 'Everyone is ready' : 'Tonight at 21:00') : open }) : number === 9 ? shown(it, { note: which === 'hours' ? open : which === 'hour' ? 'Open for 42 more minutes' : `Closes in ${clock(left)}. Start now and you can finish it`, trailer: undefined })
     : number === 7 ? shown(it, { face: sender, story: `“${words[it.sort]}”`, note: open, trailer: undefined }) : shown(it, { note: open }));
   /** The sides, the card and the ticket stand on the picture itself, or on its colours. */
-  const ground = $derived(({ 2: it.large ?? it.soft, 3: it.soft, 6: screen.phone ? it.tall : it.large ?? it.soft, 8: it.large ?? it.soft, 10: it.large ?? it.soft } as Record<number, string>)[number]);
+  const ground = $derived(ending ? it.soft : ({ 2: it.large ?? it.soft, 3: it.soft, 6: screen.phone ? it.tall : it.large ?? it.soft, 8: it.large ?? it.soft, 10: it.large ?? it.soft } as Record<number, string>)[number]);
   const told = $derived<NoteContent[]>(waiting ? [{ id: 'start', title: whole, line: open, actions: [{ text: it.does.label, icon: 'play', tone: 'success', run: play }] }]
     : playback.there ? [] : link.ready && moment === 'tonight' && !link.open ? [{ id: 'ready', title: 'Everyone is ready', line: it.name, faces: others, actions: [{ text: 'Join', tone: 'success', run: play }] }]
     : number === 6 ? [{ id: `sent ${sort}`, title: `${sender.name} sent you ${it.name}`, line: [it.sort === 'episode' && it.of, open].filter(Boolean).join(', '), faces: [sender], actions: [{ text: it.does.label, tone: 'success', run: play }] }] : []);
+  /** For someone who has Coast it is like any title a friend sends: pressed it leads to its page, which this is, and Save keeps it. */
+  let seen = $state<'saved' | 'gone'>();
+  $effect(() => { if (coast) seen = undefined; });
+  const news = $derived<NoteContent[]>(seen === 'gone' ? [] : seen === 'saved' ? [{ id: 'sent', title: 'Saved for later', line: `${it.name}, from ${sender.name}`, faces: [sender], stays: lasts.brief }]
+    : [{ id: 'sent', title: `${sender.name} sent you this`, line: it.name, faces: [sender], open: () => { seen = 'gone'; scrollTo({ top: 0, behavior: 'smooth' }); }, actions: [{ text: 'Save', icon: 'bookmark', tone: 'success', run: () => { if (!search.later.includes(it.id)) search.later = [...search.later, it.id]; seen = 'saved'; } }] }]);
   /** Where the bar of this page is out of the way of what it shows. */
   const foot = $derived(number === 4 || number === 12 || one);
   const coast = $derived(number === 12 || moment === 'coast'), skied = $derived(!!moment && moment in skies);
+  /** The end has the whole screen, until it is closed. Then the page is back. */
+  const ending = $derived(moment === 'after' && link.open);
   const beside = $derived([2, 8, 10].includes(number));
   const cast = $derived(real?.people ?? pageOf(it.id)?.page.people ?? []), page = $derived(pageOf(it.id)?.page ?? {}), theirs = $derived(title(it.id));
 </script>
@@ -90,12 +98,12 @@
   {:else if moment === 'tonight' && !link.ready}<Button material="clear" icon="ticket" label="I’ll be there" pressed={link.joined} whenOn={{ icon: 'check', label: 'You’re in' }} onclick={() => { if (link.joined) link.joined = false; else link.join(); }} />
   {:else}{@render main()}{#if number === 1 && it.sort === 'movie'}<Button bare material="none" icon="info" label="More about it" onclick={() => go(5)} />{/if}{/if}
 {/snippet}
-{#snippet hero()}<Hero full={number !== 5 && (!one || skied || it.sort === 'comic' || it.sort === 'song')} hold={number === 5 && trailer ? 0 : undefined} titles={[top]} covered={playback.there} {actions} />{/snippet}
+{#snippet hero()}<Hero full={number !== 5 && (!one || skied || it.sort !== 'movie')} hold={number === 5 && trailer ? 0 : undefined} titles={[top]} covered={playback.there} {actions} />{/snippet}
 {#snippet content()}
   <Swap id={`${number} ${sort} ${coast} ${skied && moment}`} what={{ number, it, coast, skied }}>
     {#snippet children({ number, it, coast, skied }, here)}
       {#if coast && theirs}<TitlePage title={theirs} {page} alike={alike(theirs)} saved={(id) => search.later.includes(id)} covered={search.open || playback.there || !here} onplace={() => {}} onsave={(id) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; }} onplay={(...what) => { begin(playback, ...what); playback.full(); }} onopen={() => {}} />
-      {:else if number === 5 || (number === 13 && !skied && it.large)}
+      {:else if number === 5 || (number === 13 && !skied && it.sort === 'movie')}
         <Page {hero}>
           {#if screen.narrow && it.story}<Section title="Story" list><Text as="p" role="read">{it.story}</Text></Section>{/if}
           {#if cast.length && it.sort === 'movie'}<Section title="Cast and crew" steps>{#each cast as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} art={art ?? undefined} />{/each}</Section>{/if}
@@ -115,6 +123,7 @@
       <Card size={it.large ? 'large' : 'alone'} shape={it.large ? 'wide' : it.sort === 'song' ? 'square' : 'poster'} caption name={it.name} logo={it.logo} line={it.facts.slice(0, 4).join(', ')} art={it.large ?? it.tall} leads={it.large ? it.does : undefined} action={it.large ? undefined : { ...it.does, onclick: play }} onclick={play} />
       <Text quiet>{open}</Text>
     </Stack></Dock>{/if}
+    {#if ending}<LinkEnd {link} {it} onplay={play} />{/if}
   </Stage>{/if}
 {/snippet}
 {#snippet side()}
@@ -141,8 +150,8 @@
   </Side>{/if}
 {/snippet}
 {#snippet bar()}{#if coast}<Dock at="top" shown={!hub.over && !over && !playback.whole} whole={alone} leave={hub.open ? hub.rest : wide}>{#snippet beside(room)}<SearchBar {room} />{/snippet}</Dock>{/if}{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={beside ? !playback.there : one && !coast ? link.open && !skied && !playback.there : hub.open} /><Edge at="bottom" by="focus" shade shown={!!said && !controls} above={!clean && foot} stands={high} />{/snippet}
-{#snippet pill()}{#if coast}<Player playing={playback.playing} shown={!hub.open && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}><HubPill {hub} notes={[{ id: 'sent', title: `${sender.name} sent you this`, line: it.name, faces: [sender] }]} shown={!alone && (!playback.whole || controls || hub.open)} /></Player>
+{#snippet blur()}<Edge at="right" shade shown={beside ? !playback.there : one && !coast ? link.open && !skied && !ending && !playback.there : hub.open} /><Edge at="bottom" by="focus" shade shown={!!said && !controls} above={!clean && foot} stands={high} />{/snippet}
+{#snippet pill()}{#if coast}<Player playing={playback.playing} shown={!hub.open && !alone} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}><HubPill {hub} notes={news} onleave={() => (seen = 'gone')} shown={!alone && (!playback.whole || controls || hub.open)} /></Player>
   {:else if one && !skied}<Pill notes={moment === 'after' ? [] : [{ id: `from ${which}`, title: moment === 'tonight' ? `${sender.name} invited you` : `${sender.name} sent you this`, line: moment === 'tonight' ? 'Tonight at 21:00' : it.name, faces: moment === 'tonight' ? others : [sender] }]} label={link.open ? 'Close' : `From ${sender.name}`} pressed={link.open} onclick={() => (link.open = !link.open)} shown={!playback.there}>{#if link.open}<Button bare material="none" icon="close" label="Close" />{:else}<Avatar {...sender} />{/if}</Pill>{/if}{/snippet}
 {#snippet player()}<PartyChat {hub} {talk} party={undefined} {playback} {hands} bind:volume shown={controls && !waiting} />{/snippet}
 {#snippet list()}{#each ideas as { number: to, name } (to)}<Cell label={`${to}. ${name}`} pressed={to === number} onclick={() => go(to)} />{/each}{/snippet}
