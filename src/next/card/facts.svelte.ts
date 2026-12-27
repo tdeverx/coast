@@ -56,7 +56,7 @@ class Playing {
     const now = player.session?.mediaId;
     if (!now || this.#asked === now) return;
     this.#asked = now;
-    void api<{ ids: string[] }>(`cards/${now}/parents`).then(({ ids }) => { if (this.#asked === now) this.#part = { id: now, of: ids }; }, () => { if (this.#asked === now) this.#asked = ''; });
+    void api<{ ids: string[] }>(`cards/${now}/parents`, undefined, 'GET').then(({ ids }) => { if (this.#asked === now) this.#part = { id: now, of: ids }; }, () => { if (this.#asked === now) this.#asked = ''; });
   }
 }
 export const playing = new Playing();
@@ -65,7 +65,7 @@ class Parties {
   #rooms = $state.raw<Room[]>([]);
   #seen = 0;
   #clock = 0;
-  #read = () => { if (!document.hidden) void api<Room[]>('synced').then((rooms) => { this.#rooms = rooms; }, () => {}); };
+  #read = () => { if (!document.hidden) void api<Room[]>('synced', undefined, 'GET').then((rooms) => { this.#rooms = rooms; }, () => {}); };
   /** A card is there that would say so. */
   show() {
     if (!this.#seen++) { this.#read(); this.#clock = window.setInterval(this.#read, EVERY); }

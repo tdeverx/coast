@@ -11,8 +11,9 @@
   const names: Record<Corner, string> = { 'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' };
   const called: Record<Shape, string> = { poster: 'Poster', wide: 'Wide', square: 'Square', circle: 'Circle' };
   const now = $derived(places.now[kind]), look = $derived(places.looks(kind));
-  /** Where it is by now, for one that would leave another corner. */
+  /** What has a place and an icon that can take a colour. */
   const here = $derived(badges.filter(({ id, tone }) => tone && corners.some((corner) => now[corner]?.includes(id))));
+  /** Where it is by now, for one that would leave another corner. */
   const elsewhere = (id: string, corner: Corner) => { const at = corners.find((one) => one !== corner && now[one]?.includes(id)); return at && names[at]; };
 </script>
 

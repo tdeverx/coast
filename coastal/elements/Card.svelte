@@ -3,7 +3,7 @@
   Under a pointer or the keyboard it lifts, and what you can do with it comes up.
 -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useOpener } from '../layout/menus.svelte';
   import { useRow } from '../layout/row.svelte';
@@ -16,7 +16,7 @@
   import { useWhole } from '../materials/whole.svelte';
   import { lasts, moves } from '../tokens/hands';
   import Button from './Button.svelte';
-  import { corners as all, placed, poles, raised, type CardBadge, type Corner, type Corners } from './card';
+  import { closer, corners as all, placed, poles, raised, type CardBadge, type Corner, type Corners } from './card';
   import Icon, { type IconName } from './Icon.svelte';
   import Heads from './Heads.svelte';
   import Plane from '../materials/Plane.svelte';
@@ -161,24 +161,34 @@
   let wide = $state(0);
   const reach: Attachment<HTMLElement> = (node) => { const stop = resized(() => { wide = node.offsetWidth; }, node); return () => { stop(); wide = 0; }; };
 
-  /** Two badges beside each other that do not fit: those with an icon that says enough drop their words. */
-  let tight = $state<Record<'top' | 'bottom', boolean>>({ top: false, bottom: false });
+  /** How many steps of words the badges beside each other have dropped, because they did not fit. See `closer`. */
+  let tight = $state({ top: 0, bottom: 0 });
+  // by hand: those with an icon that says enough go first, then the right one, then both
+  const drops = (it: CardBadge, where: Corner) => !!(it.icon || it.sign) && (it.bare === true || tight[where.startsWith('top') ? 'top' : 'bottom'] >= (it.bare === 'tight' ? 1 : where.endsWith('right') ? 2 : 3));
+  const measures: Partial<Record<'top' | 'bottom', () => void>> = {};
   const fits = (side: 'top' | 'bottom', pair: (CardBadge | undefined)[]): Attachment<HTMLElement> | undefined => {
-    if (!pair.every(Boolean) || !pair.some((badge) => badge!.bare === 'tight')) return;
+    if (!pair.some(Boolean)) return;
     return (node) => {
-      const parts = [...node.children] as HTMLElement[];
-      let whole = 0;
-      const stop = resized(() => {
-        const room = node.clientWidth, wide = parts.reduce((sum, part) => sum + part.offsetWidth, parseFloat(getComputedStyle(node).columnGap));
-        if (!tight[side]) whole = wide;
-        tight[side] = whole > room;
-      }, node, ...parts);
-      return () => { stop(); tight[side] = false; };
+      const parts = [...node.children] as HTMLElement[], needs: number[] = [];
+      const measure = measures[side] = () => {
+        const gap = parseFloat(getComputedStyle(node).columnGap) || 0, button = side === 'top' && here && more ? more.offsetWidth + gap : 0;
+        needs[tight[side]] = parts.reduce((sum, part) => sum + part.offsetWidth, gap);
+        const step = closer(needs, tight[side], node.clientWidth - button);
+        if (step === tight[side]) return;
+        tight[side] = step;
+        // A step may change nothing here, and then nothing else says to look again.
+        void tick().then(() => { if (measures[side] === measure) measure(); });
+      };
+      const stop = resized(measure, node, ...parts);
+      return () => { stop(); measures[side] = undefined; tight[side] = 0; };
     };
   };
+  // The menu button that comes up takes room as well.
+  $effect(() => { void here; untrack(() => measures.top?.()); });
 </script>
 
-{#snippet badge(it: CardBadge, close: boolean, where: Corner)}
+{#snippet badge(it: CardBadge, where: Corner)}
+  {@const short = drops(it, where)}
   {@const press = it.menu ? () => show(where) : it.onclick}
   {#if it.faces?.length}
     {@const many = it.faces.length > 2}
@@ -187,15 +197,15 @@
       {#if many}<span class="count"><Text role="small" counts>+{it.faces.length - 1}</Text></span>{/if}
     </Surface>
   {:else if it.sign}
-    <Surface material="clear" shape={it.bare === true || (it.bare === 'tight' && close) ? 'circle' : 'round'} size="small" fit={!(it.bare === true || (it.bare === 'tight' && close))} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
-      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} tone={it.tone} size="small" />{#if !(it.bare === true || (it.bare === 'tight' && close))}<Changing text={it.label} role="small" />{/if}</Stack></Shimmer>
+    <Surface material="clear" shape={short ? 'circle' : 'round'} size="small" fit={!short} leads label={press && it.label} hint={it.label} tells={{ opens: it.menu ? 'menu' : undefined, open: it.menu ? doors[where].open : undefined }} onclick={press}>
+      <Shimmer on={it.lit || undefined}><Stack across gap="tight"><Sign {...it.sign} tone={it.tone} size="small" />{#if !short}<Changing text={it.label} role="small" />{/if}</Stack></Shimmer>
     </Surface>
   {:else}
-    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={!!it.icon && (it.bare === true || (it.bare === 'tight' && close))} pressed={it.on} tone={it.tone} changes lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
+    <Button size="small" material="clear" icon={it.icon} label={it.label} bare={short} pressed={it.on} tone={it.tone} changes lit={it.lit} colour={it.colour} opens={it.menu ? 'menu' : undefined} open={it.menu ? doors[where].open : undefined} onclick={press} />
   {/if}
 {/snippet}
 
-{#snippet corner(where: Corner, close: boolean)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, close, where)}{/snippet}</Swap>{/snippet}
+{#snippet corner(where: Corner)}<Swap id={shown[where]?.id} what={shown[where]}>{#snippet children(it)}{@render badge(it, where)}{/snippet}</Swap>{/snippet}
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
@@ -203,13 +213,13 @@
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
-      <div class="top" class:quiets {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
-        <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu, 'carry')} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left', tight.top)}</div>
-        {#if !round}<div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right', tight.top)}</div>{/if}
+      <div class="top" class:quiets class:both={!!shown['top-left'] && !!shown['top-right']} {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
+        <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu, 'carry')} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>
+        {#if !round}<div class="corner aside" bind:this={spots['top-right']} {@attach share('--aside', () => here && !!menu, 'carry')}>{@render corner('top-right')}</div>{/if}
       </div>
-      <div class="bottom" class:quiets {@attach quietly} {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
-        <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left', tight.bottom)}</div>
-        {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right', tight.bottom)}</div>{/if}
+      <div class="bottom" class:quiets class:both={!!shown['bottom-left'] && !!shown['bottom-right']} {@attach quietly} {@attach fits('bottom', [shown['bottom-left'], shown['bottom-right']])}>
+        <div class="corner" bind:this={spots['bottom-left']}>{@render corner('bottom-left')}</div>
+        {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right')}</div>{/if}
       </div>
     {/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
@@ -258,7 +268,8 @@
   .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
-  .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }
+  .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; }
+  .both { gap: var(--space-tight); }
   .top { top: var(--in); }
   .bottom { bottom: var(--in); align-items: end; }
   .corner { flex: none; }

@@ -101,7 +101,7 @@ A badge says something that is different for this person, or now: their rating, 
 
 - `badges` is everything there is to say about this title. `corners` is what a person chose, one for all cards of a kind. A corner shows the first in its list that has something to say.
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
-- `bare: 'tight'` lets a badge drop its words when two beside each other do not fit, like on a small poster. Only for an icon that says enough without them.
+- Two badges beside each other that do not fit, like on a small poster or once the menu button comes up, drop their words step by step: first those with `bare: 'tight'`, whose icon says enough, then the one on the right, then both. One by itself that is wider than its card does the same. The words are still said to who points at it or listens.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.

@@ -58,3 +58,9 @@ export const poles = (where: Corners): Corners => ({ 'top-left': [...(where['top
 export function moved(where: Corners, corner: Corner, ids: readonly string[]): Corners {
   return Object.fromEntries(corners.map((one) => [one, one === corner ? [...ids] : (where[one] ?? []).filter((id) => !ids.includes(id))]));
 }
+
+/** Two badges beside each other drop their words step by step until they fit in `room`: 1 those whose icon says enough, 2 the right one, 3 both. `needs` is how wide they were at each step so far. They come back once there is room for the step before. */
+export function closer(needs: number[], step: number, room: number) {
+  if (needs[step]! > room) return Math.min(3, step + 1); // by hand: the last step
+  return step > 0 && needs[step - 1]! <= room ? step - 1 : step;
+}
