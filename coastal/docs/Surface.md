@@ -58,6 +58,8 @@ A button is tinted by one step of `--opacity-hover` when it is pointed at or on,
 
 With `tinted` it holds three steps by itself, one while it is off or busy, and answers on top of that. In a colour it holds two and answers in one step more: it is only a tint of what is behind it, and livelier when pointed at. Clear glass takes this one too.
 
+On a plain body as light as paper no colour can be read. There the colour is the whole button, 70% of it and more with each step, and its words and icons have the dark ink all else there has. By itself: nothing has to be said for it.
+
 Its text and icons follow by themselves: 70% at rest, 80% when pointed at or on, 60% and out of focus when held down, 40% when disabled or busy. With a tint in a colour they are whole until they are held down, or they would sink into it. See [Text](Text.md). A control that is not a `Surface` puts `data-ink={inkOf(answer.steps, off)}` on itself.
 
 `interactive` is the touch of the system: glass stretches along with the hand, gives a little and springs back. Buttons of glass have it by themselves, `interactive={false}` takes it away, and `interactive` gives it to glass that is not a button. `connected` is explained in [Group](Group.md).
