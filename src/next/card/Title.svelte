@@ -18,7 +18,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, onopen }: {
+  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -31,12 +31,18 @@
     known?: Known;
     /** It is what stands at the top of the page. */
     here?: boolean;
+    /** In a line of a row that has several, or in the side: a small card with its name beside it. */
+    place?: 'side';
+    /** Drawn in place of its picture, for a row that shows its cards in another way. */
+    picture?: Snippet;
     /** Nothing happens when someone stays on it, where a row has no room for a card that grows. */
     still?: boolean;
     /** It is out of its row, with its trailer. `there`: large enough for what is on it. */
     shows?: { showing: Showing; there: boolean; open: boolean; onpoint: (is: boolean) => void };
     /** A press does this where it should not go to the title's own page, like an episode on the page of its series. */
     onopen?: () => void;
+    /** The pointer or the keyboard comes to it, or leaves. */
+    onpoint?: (is: boolean) => void;
   } = $props();
   const kind = $derived(title.kind);
   /** The kind whose look and badges it has. */
@@ -63,7 +69,7 @@
     if (growing.covered || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (own) { own.look(film); rests = true; growing.inPlace = me; } else growing.grow(me, { get title() { return title; }, get known() { return known; } }, picture, on);
   };
-  const point = (is: boolean) => { shows?.onpoint(is); if (!is) growing.left(me); if (!is && rests) { rests = false; own?.stops(); if (growing.inPlace === me) growing.inPlace = undefined; } };
+  const point = (is: boolean) => { shows?.onpoint(is); onpoint?.(is); if (!is) growing.left(me); if (!is && rests) { rests = false; own?.stops(); if (growing.inPlace === me) growing.inPlace = undefined; } };
   $effect(() => () => { growing.gone(me); if (untrack(() => growing.inPlace) === me) growing.inPlace = undefined; });
   /** Its trailer is on it, so what to do with it stands at its foot and not in the middle. */
   const plain = $derived(!!shows || (rests && !!own?.film));
@@ -90,9 +96,9 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
       badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
-      corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} onclick={go}
+      corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />
   {/snippet}

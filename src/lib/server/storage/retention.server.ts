@@ -13,7 +13,10 @@ export async function pruneTransientRecords() {
     // Redeemed invites remain as onboarding evidence. Keep expired/revoked unused codes for 30 days.
     const invites = await tx.execute(sql`delete from registration_invites where id in (select id from registration_invites where used_at is null and (expires_at < now()-interval '30 days' or revoked_at < now()-interval '30 days') order by created_at limit 500 for update skip locked) returning id`);
     const expired = await tx.execute(sql`update synced_rooms set ended_at=now(), paused=true, revision=revision+1 where id in (select id from synced_rooms where ended_at is null and created_at < now()-interval '24 hours' order by created_at limit 500 for update skip locked) returning id`);
-    const rooms = await tx.execute(sql`delete from synced_rooms where id in (select id from synced_rooms where ended_at < now()-interval '7 days' order by ended_at limit 500 for update skip locked) returning id`);
+    // The room goes, who was there stays. Someone who was only invited never sent a heartbeat.
+    const rooms = await tx.execute(sql`with old as materialized (select id,media_id,created_at from synced_rooms where ended_at < now()-interval '7 days' order by ended_at limit 500 for update skip locked),
+      nights as (insert into party_nights(room_id,user_id,media_id,started_at) select old.id,p.user_id,old.media_id,old.created_at from old join synced_participants p on p.room_id=old.id and p.heartbeat_at is not null where old.media_id is not null on conflict do nothing)
+      delete from synced_rooms where id in (select id from old) returning id`);
     const diagnostics = await tx.execute(sql`delete from diagnostics where id in (select id from diagnostics where created_at < now()-interval '7 days' order by created_at limit 500 for update skip locked) returning id`);
     // Recoverable imports retain their snapshot and cursor together. Expire only
     // terminal observations; account effects and history remain permanent.

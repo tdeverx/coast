@@ -1693,6 +1693,13 @@ export const syncedParticipants = pgTable('synced_participants', {
   unavailable: boolean('unavailable').notNull().default(false),
   heartbeatAt: timestamp('heartbeat_at', { withTimezone: true }),
 }, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('synced_participants_user_idx').on(t.userId)]);
+/** Who was at a party and what it showed last: written down just before its room is deleted, so an evening with friends can be found again. */
+export const partyNights = pgTable('party_nights', {
+  roomId: uuid('room_id').notNull(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  mediaId: uuid('media_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+}, t => [primaryKey({ columns: [t.roomId, t.userId] }), index('party_nights_user_idx').on(t.userId, t.startedAt), index('party_nights_media_idx').on(t.mediaId)]);
 /**
  * What people said and how they reacted in a party. Kept for good: the room row is deleted a week after
  * it ended, so its id, the title and the second stay here without a reference to it.

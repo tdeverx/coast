@@ -4,13 +4,18 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Button, Hero, Page, Section, Waiting, type Featured } from 'coastal';
+  import { api } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { PageData } from '../routes/(next)/next/for-you/$types';
-  import { growing } from './card/growing.svelte';
+  import type { RowPlan } from '#lib/recommendations/your-rows.js';
   import { Known } from './card/known.svelte';
   import Title from './card/Title.svelte';
+  import { Asks } from './for-you/asks';
+  import Own from './for-you/Own.svelte';
+  import { keyOf, spread } from './for-you/spread';
+  import { growing } from './card/growing.svelte';
   import type { Film } from './card/film';
   import { trailerOf } from './card/trailers';
   import Marks from './title/Marks.svelte';
@@ -41,14 +46,16 @@
   // Each row is asked for once, with one order for the whole visit.
   const seed = Math.random().toString(36).slice(2);
   type Answer = { items: ShelfItem[] };
-  const fresh = new Row<Answer>(), friends = new Row<Answer>(), collections = new Row<Answer>();
+  const fresh = new Row<Answer>(), friends = new Row<Answer>();
+  /** What there is for the rows that are about you. Without an answer the page has the others. */
+  let plan = $state.raw<RowPlan>(), planned = $state(false);
+  const visit = new AbortController(), asks = new Asks(seed, visit.signal);
+  $effect(() => { if (data.screen) void api<RowPlan>('for-you/plan', undefined, 'GET', { signal: visit.signal }).then((answer) => { plan = answer; }, () => {}).finally(() => { planned = true; }); });
+  const rows = $derived(planned ? spread(plan) : []);
   $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed })}`); });
   $effect(() => { revision; if (data.screen && may.social) void friends.load('social/popular?category=screen', true); });
-  $effect(() => { if (data.screen) void collections.load(`library?${new URLSearchParams({ surface: 'watch', selection: 'all', kind: 'collection', scope: 'all', page: '1' })}`); });
-  $effect(() => () => { fresh.stop(); friends.stop(); collections.stop(); });
+  $effect(() => () => { fresh.stop(); friends.stop(); visit.abort(); });
   const news = $derived(fresh.answer?.items ?? []), shared = $derived(friends.answer?.items ?? []);
-  /** A collection is worth a row from two titles on. */
-  const sets = $derived((collections.answer?.items ?? []).filter((item) => item.kind === 'collection'));
   $effect(() => known.show([...news, ...shared].map(({ id }) => id)));
 
   /** Between the rows: what is worth finding out about and does not already stand on top. */
@@ -59,7 +66,7 @@
   /** Whether the progress row has anything in it. Not known at first. */
   let going: boolean | undefined = $state();
   /** Nothing at all to show: an account that has not started, on a server with nothing on it yet. */
-  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && !collections.busy && !news.length && !shared.length && !sets.length);
+  const bare = $derived(!picked.length && going === false && !fresh.busy && !friends.busy && planned && !news.length && !shared.length && !plan?.collections);
 </script>
 
 {#snippet actions(it: Featured)}
@@ -87,11 +94,13 @@
   <Page hero={bare || leads.length ? hero : undefined}>
     {#if !bare && data.screen}
       <Progress {known} {revision} onfilled={(filled) => (going = filled)} />
-      {#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
-      {#if worth[0]}{@render between(worth[0])}{/if}
-      {#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
-      {#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
-      {#if sets.length}<Section title="Collections">{#each sets as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+      {#each rows as one (keyOf(one))}
+        {#if one.row === 'new'}{#if may.personalisation && (fresh.busy || news.length)}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>{/if}
+        {:else if one.row === 'across'}{#if worth[0]}{@render between(worth[0])}{/if}
+        {:else if one.row === 'friends'}{#if may.social && (friends.busy && !friends.answer || shared.length)}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>{/if}
+        {:else if one.row === 'worth'}{#if worth.length > 1}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+        {:else}<Own own={one} {asks} {known} rated={plan?.stars} />{/if}
+      {/each}
     {/if}
   </Page>
 {/key}

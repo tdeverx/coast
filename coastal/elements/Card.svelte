@@ -27,11 +27,13 @@
   import Text from './Text.svelte';
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
-  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
     art?: string | string[];
+    /** In place of `art`: what draws the picture, for a card that is cut another way, like in a `Guide`. */
+    picture?: Snippet;
     /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
     icon?: IconName;
     /** A circle is for a person. */
@@ -70,6 +72,8 @@
     picked?: boolean;
     /** Another one beside it is pointed at. Cards in a `Section` know that by themselves. */
     aside?: boolean;
+    /** Two in a row with the same word here are the same title: pointed at one, the other does not step back either. */
+    same?: string;
     /** Looks as if it is pointed at or held down, for a page that shows how that looks. */
     as?: 'near' | 'held';
     href?: string;
@@ -101,9 +105,9 @@
   const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
   const used = $derived(as !== undefined || live && (over || at || kept || out));
   const down = $derived(as === 'held' || answer.steps > 2);
-  const id = $props.id(), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
+  const own = $props.id(), id = $derived(same ?? own), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
   $effect(() => { const is = over || at || kept || out; untrack(() => { onpoint?.(is); row?.point(id, is); }); });
-  $effect(() => () => row?.point(id, false));
+  $effect(() => () => row?.point(untrack(() => id), false));
   const attend: Attachment<HTMLElement> = (node) => {
     const stop = new AbortController(), { signal } = stop;
     const past = pointed(node, (is) => { over = is; });
@@ -181,7 +185,7 @@
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}

@@ -204,8 +204,9 @@
     "src/next/card/menu/TitleAsk.svelte": 1,
     "src/next/card/menu/TitleMenu.svelte": 3,
     "src/next/card/Picking.svelte": 1,
-    "src/next/card/Title.svelte": 9,
+    "src/next/card/Title.svelte": 13,
     "src/next/card/Where.svelte": 1,
+    "src/next/for-you/Own.svelte": 1,
     "src/next/ForYou.svelte": 1,
     "src/next/hub/Everyone.svelte": 1,
     "src/next/hub/HubPage.svelte": 2,
@@ -713,7 +714,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 44,
+    "clear": 45,
     "glassDark": 4
   },
   "charts": {

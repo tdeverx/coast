@@ -1,0 +1,276 @@
+import * as v from 'valibot';
+import { and, eq, inArray, sql } from 'drizzle-orm';
+import { categoryEnabled } from '#lib/experimental.js';
+import { workCards } from '#lib/collection/query.server.js';
+import { planningData } from '#lib/planning/service.server.js';
+import { getDb } from '#lib/server/db/index.js';
+import * as s from '#lib/server/db/schema.js';
+import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
+import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
+import { AppError } from '#lib/server/security/errors.js';
+import { libraryData } from '#lib/server/queries/library.js';
+import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
+import { progressExperimentData } from '#lib/server/queries/progress-experiment.js';
+import { showNext } from '#lib/server/queries/show-next.js';
+import { browseSources } from './browse-sources.server';
+import { interestWorks } from './interests.server';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, NetworksAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer } from './your-rows';
+
+const MONTH = 30 * 86400000;
+/** Titles that others can be like. A visit shows a few of them. */
+const SEEDS = 12;
+/** A row about fewer than this many is not worth its place. */
+const ENOUGH = 3;
+const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, NETWORKS = 12, WALL = 6, ON_NETWORK = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, BEFORE = 20;
+/** In days: how long before it comes out there is time for all of them. */
+const AHEAD = 120;
+const starsSchema = v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5));
+const minutesSchema = v.pipe(v.number(), v.integer(), v.minValue(20), v.maxValue(600));
+const nameSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(250));
+const momentSchema = v.pipe(v.string(), v.isoTimestamp());
+const seedSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[a-zA-Z0-9-]+$/));
+
+/** The rows of For You that are about one person: which there are, and what is in each. */
+export async function yourRows(userId: string, row: string, url: URL, signal: AbortSignal) {
+  await requireFeature(userId, 'screen');
+  return withReadCancellation(signal, async () => {
+    switch (row) {
+      case 'plan': return rowPlan(userId, signal);
+      case 'left-off': return leftOff(userId, signal);
+      case 'years': return throughTheYears(userId, v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
+      case 'rated': return ratedTitles(userId, v.parse(starsSchema, Number(url.searchParams.get('stars'))));
+      case 'albums': return playedAlbums(userId);
+      case 'collections': return collectionCovers(userId, signal);
+      case 'before': return beforeNext(userId);
+      case 'networks': return networkWalls(userId);
+      case 'network': return onNetwork(userId, v.parse(nameSchema, url.searchParams.get('name')));
+      case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
+      case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
+      case 'nights': return partyNights(userId);
+      default: throw new AppError(404, 'This row was not found.');
+    }
+  });
+}
+
+async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
+  const config = await getFeatureConfig(userId), db = getDb();
+  const personal = config.features.personalisation;
+  const [interests, sources, given, decades, albums, collections, releases, before, networks, nights] = await Promise.all([
+    personal ? interestWorks(userId, 'screen') : [],
+    browseSources('screen', config.enableTrakt),
+    db.execute<{ value: number }>(sql`
+      select r.value from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
+      where r.user_id=${userId} group by r.value having count(*)>=${ENOUGH} order by r.value desc`),
+    yearsOf(userId, userId),
+    categoryEnabled(config, 'music') ? listenedAlbums(userId) : [],
+    libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal),
+    config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
+    beforeOf(userId),
+    networksOf(userId),
+    config.features.parties ? nightsOf(userId) : [],
+  ]);
+  signal.throwIfAborted();
+  const strength = (work: (typeof interests)[number]) => work.weight * (Date.now() - new Date(work.updated).getTime() < MONTH ? 1.3 : 1);
+  const liked = interests.filter(work => work.weight > 0 && work.genres.length && (work.kind === 'movie' || work.kind === 'show'))
+    .sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
+  const genres = new Map<string, number>();
+  for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
+  const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));
+  const cards = await mediaViewsForIds(userId, [...chosen.keys()]);
+  return {
+    // Its name is cut out of its wide picture, so one without that cannot stand in a title.
+    seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),
+    genres: [...genres].filter(([, score]) => score >= ENOUGH).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
+    popular: sources.screen,
+    stars: Array.from(given, row => Number(row.value)),
+    years: decades.length >= ENOUGH,
+    albums: albums.length >= ENOUGH,
+    collections: collections.items.length >= ENOUGH,
+    releases: (releases?.items.length ?? 0) >= ENOUGH,
+    before: !!before,
+    networks: networks.length >= ENOUGH,
+    nights: nights.length >= ENOUGH,
+  };
+}
+
+/** A few titles you can play from each decade that has at least two, another few with another seed. */
+async function yearsOf(userId: string, seed: string) {
+  return getDb().execute<{ decade: number; ids: string[] }>(sql`
+    with owned as materialized (
+      select ${s.media.id} as id, (${s.media.year}/10)*10 as decade from ${s.media}
+      where ${and(inArray(s.media.kind, ['movie', 'show']), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.year}>=1880
+    ), ordered as (
+      select id,decade,row_number() over(partition by decade order by md5(${seed}||id::text),id) as place,count(*) over(partition by decade) as many from owned
+    ) select decade::int as decade,array_agg(id order by place) as ids from ordered where place<=${PER_DECADE} and many>=2 group by decade order by decade`);
+}
+async function throughTheYears(userId: string, seed: string): Promise<DecadesAnswer> {
+  const rows = Array.from(await yearsOf(userId, seed));
+  const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
+  return { decades: rows.map(row => ({ from: row.decade, items: row.ids.flatMap((id: string) => cards.get(id) ?? []) })).filter(({ items }) => items.length) };
+}
+
+async function ratedTitles(userId: string, stars: number): Promise<RatedAnswer> {
+  // A show has no date of its own: it was last watched when an episode of it was.
+  const rows = Array.from(await getDb().execute<{ id: string; watched: Date | string | null }>(sql`
+    select r.media_id as id,coalesce(t.last_watched_at,(
+      select max(seen.last_watched_at) from episodes e join tracking_state seen on seen.media_id=e.media_id and seen.user_id=${userId} where e.show_id=r.media_id
+    )) as watched
+    from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
+    left join tracking_state t on t.media_id=r.media_id and t.user_id=${userId}
+    where r.user_id=${userId} and r.value=${stars} order by watched desc nulls last,r.updated_at desc,r.media_id limit 60`));
+  return {
+    items: await mediaViewsForIds(userId, rows.map(row => row.id)),
+    watched: Object.fromEntries(rows.flatMap(row => row.watched ? [[row.id, new Date(row.watched).toISOString()]] : [])),
+  };
+}
+
+/** Only what you played yourself, and only with a known date. */
+async function listenedAlbums(userId: string) {
+  return getDb().execute<{ id: string; plays: number }>(sql`
+    select album.id,count(*)::int as plays from music_listens l
+    join lateral (
+      select w.id from media_relationships r join works w on w.id=r.parent_id and w.kind='album'
+      where r.child_id=l.track_id and r.kind='contains' order by r.position,r.parent_id limit 1
+    ) album on true
+    where l.user_id=${userId} and l.occurred_at_known and l.occurred_at>=now()-interval '30 days'
+    group by album.id order by count(*) desc,max(l.occurred_at) desc,album.id limit ${ALBUMS}`);
+}
+async function playedAlbums(userId: string): Promise<AlbumsAnswer> {
+  if (!categoryEnabled(await getFeatureConfig(userId), 'music')) return { items: [], plays: {} };
+  const rows = Array.from(await listenedAlbums(userId));
+  return { items: await workCards(userId, userId, rows.map(row => row.id)), plays: Object.fromEntries(rows.map(row => [row.id, row.plays])) };
+}
+
+async function collectionCovers(userId: string, signal: AbortSignal): Promise<CollectionsAnswer> {
+  const { items: all } = await libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal);
+  const items = all.slice(0, COLLECTIONS);
+  if (!items.length) return { items, covers: {}, counts: {} };
+  const rows = Array.from(await getDb().execute<{ id: string; ids: string[]; count: number }>(sql`
+    with members as (
+      select r.parent_id as id,r.child_id,row_number() over(partition by r.parent_id order by r.position,r.child_id) as place
+      from media_relationships r join media m on m.id=r.child_id and not m.catalogue_excluded
+      where r.kind='collection' and r.parent_id in (${sql.join(items.map(item => sql`${item.id}::uuid`), sql`, `)})
+    ) select id,count(*)::int as count,array_agg(child_id order by place) filter(where place<=${COVERS}) as ids from members group by id`));
+  signal.throwIfAborted();
+  const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
+  return {
+    items,
+    covers: Object.fromEntries(rows.map(row => [row.id, row.ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; })])),
+    counts: Object.fromEntries(rows.map(row => [row.id, row.count])),
+  };
+}
+
+/** The show you watched last that has another episode ready for you, from around that episode. */
+async function leftOff(userId: string, signal: AbortSignal): Promise<LeftOffAnswer> {
+  for (const view of ['continue', 'next'] as const) {
+    const { items } = await progressExperimentData(userId, { category: 'screen', view, kind: 'show', scope: 'available' }, { preview: true, signal });
+    const first = items.find(item => !('href' in item) && (item.kind === 'show' || item.showId));
+    if (!first || 'href' in first) continue;
+    const showId = first.kind === 'show' ? first.id : first.showId!;
+    const [episodes, [show]] = await Promise.all([showNext(userId, showId, undefined, true), mediaViewsForIds(userId, [showId])]);
+    const at = episodes.items.findIndex(item => item.id === episodes.focusId);
+    if (show?.backdrop && at >= 0 && episodes.items.length >= ENOUGH) return { show, items: episodes.items, at };
+  }
+  return { show: null, items: [], at: 0 };
+}
+
+/** The next movie you want that comes out soon and belongs to others, with those of them that you can play and that came before it. */
+async function beforeOf(userId: string) {
+  const db = getDb(), series = sql`snapshot.raw->'collection'->>'id'`;
+  const soon = Array.from(await db.execute<{ id: string; series: string }>(sql`
+    select distinct on (m.release_date,m.id) m.id,${series} as series from tracking_state t join media m on m.id=t.media_id and m.kind='movie' and not m.catalogue_excluded
+    join metadata_snapshots snapshot on snapshot.media_id=m.id and snapshot.provider='tmdb' and ${series} is not null
+    where t.user_id=${userId} and t.watchlist and not t.dropped and m.release_date between current_date and current_date+${AHEAD}::int order by m.release_date,m.id limit 10`));
+  if (!soon.length) return undefined;
+  const had = Array.from(await db.execute<{ id: string; series: string; seen: boolean; watched: Date | string | null }>(sql`
+    select ${s.media.id} as id,min(${series}) as series,coalesce(bool_or(t.watched),false) as seen,max(t.last_watched_at) as watched from ${s.media}
+    join metadata_snapshots snapshot on snapshot.media_id=${s.media.id} and snapshot.provider='tmdb' and ${series} in (${sql.join(soon.map(one => sql`${one.series}`), sql`, `)})
+    left join tracking_state t on t.media_id=${s.media.id} and t.user_id=${userId}
+    where ${and(eq(s.media.kind, 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.releaseDate}<current_date
+    group by ${s.media.id} order by ${s.media.releaseDate},${s.media.id}`));
+  for (const { id, series } of soon) {
+    const all = had.filter(one => one.series === series).slice(-BEFORE);
+    if (all.length >= ENOUGH) return { id, all };
+  }
+}
+async function beforeNext(userId: string): Promise<BeforeAnswer> {
+  const found = await beforeOf(userId);
+  if (!found) return { next: null, items: [], watched: {} };
+  const cards = new Map((await mediaViewsForIds(userId, [found.id, ...found.all.map(one => one.id)])).map(item => [item.id, item]));
+  return {
+    next: cards.get(found.id) ?? null, items: found.all.flatMap(one => cards.get(one.id) ?? []),
+    watched: Object.fromEntries(found.all.filter(one => one.seen).map(one => [one.id, one.watched ? new Date(one.watched).toISOString() : null])),
+  };
+}
+
+/** The network a show is on: the first one that whoever knows it best names. */
+const networkOf = (show: ReturnType<typeof sql>) => sql`coalesce((
+  select nullif(btrim(snapshot.raw->'facts'->'networks'->0->>'name'),'') from metadata_snapshots snapshot
+  where snapshot.media_id=${show} and jsonb_array_length(case when jsonb_typeof(snapshot.raw->'facts'->'networks')='array' then snapshot.raw->'facts'->'networks' else '[]'::jsonb end)>0
+  order by (snapshot.provider='tmdb') desc,snapshot.updated_at desc,snapshot.id limit 1
+),(select nullif(btrim(named.network),'') from shows named where named.media_id=${show}))`;
+/** Shows you can play, by network, the network with most of them first. */
+async function networksOf(userId: string) {
+  return getDb().execute<{ name: string; many: number; ids: string[] }>(sql`
+    with owned as materialized (
+      select ${s.media.id} as id,${networkOf(sql`${s.media.id}`)} as name from ${s.media}
+      where ${and(eq(s.media.kind, 'show'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))}
+    ), ordered as (select id,name,row_number() over(partition by name order by md5(name||id::text),id) as place from owned where name is not null)
+    select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${NETWORKS}`);
+}
+const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
+async function networkWalls(userId: string): Promise<NetworksAnswer> {
+  const rows = Array.from(await networksOf(userId));
+  const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
+  return { networks: rows.map(({ name, many, ids }) => ({ name, many, covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
+}
+async function onNetwork(userId: string, name: string): Promise<ItemsAnswer> {
+  const rows = await getDb().execute<{ id: string }>(sql`
+    select ${s.media.id} as id from ${s.media} where ${and(eq(s.media.kind, 'show'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${networkOf(sql`${s.media.id}`)}=${name}
+    order by ${s.media.year} desc nulls last,${s.media.id} limit ${ON_NETWORK}`);
+  return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
+}
+
+/** Movies you can play and have not seen that are over within so many minutes. Those that take the time you have come first, others in another order with another seed. */
+async function inTime(userId: string, minutes: number, seed: string): Promise<ItemsAnswer> {
+  const rows = await getDb().execute<{ id: string }>(sql`
+    select ${s.media.id} as id from ${s.media} left join tracking_state t on t.media_id=${s.media.id} and t.user_id=${userId}
+    where ${and(eq(s.media.kind, 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.runtimeMinutes} between 40 and ${minutes}
+      and not coalesce(t.watched,false) and not coalesce(t.dropped,false)
+    order by (${s.media.runtimeMinutes}>=${minutes}-45) desc,md5(${seed}||${s.media.id}::text),${s.media.id} limit ${IN_TIME}`);
+  return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
+}
+
+/** What is on television between two moments, as far as its hour is known. Trakt's calendar names it. */
+async function tonight(userId: string, from: string, to: string): Promise<TonightAnswer> {
+  const rows = Array.from(await getDb().execute<{ id: string; at: Date | string; network: string }>(sql`
+    with airing as materialized (
+      select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
+      where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${new Date(new Date(from).getTime() - 86400000).toISOString().slice(0, 10)} and snapshot.raw->>'firstAiredAt'<=${new Date(new Date(to).getTime() + 86400000).toISOString().slice(0, 10)}
+      group by snapshot.media_id
+    ), named as (
+      select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
+      where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
+    ) select * from named where network is not null order by at,network,id limit ${AIRING}`));
+  const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
+  return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
+}
+
+/** Parties you were at with someone else, whether their room is still there or only what was kept of it. */
+async function nightsOf(userId: string) {
+  return getDb().execute<{ id: string; at: Date | string; media: string; people: { username: string; avatar: string | null }[] }>(sql`
+    with nights as (
+      select room_id as id,user_id,media_id,started_at from party_nights
+      union
+      select r.id,p.user_id,r.media_id,r.created_at from synced_rooms r join synced_participants p on p.room_id=r.id and p.heartbeat_at is not null where r.ended_at is not null and r.media_id is not null
+    ), mine as (select nights.* from nights join media m on m.id=nights.media_id and not m.catalogue_excluded where nights.user_id=${userId})
+    select mine.id,mine.started_at as at,mine.media_id as media,jsonb_agg(jsonb_build_object('username',u.username,'avatar',case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end) order by u.username) as people
+    from mine join nights other on other.id=mine.id and other.user_id<>mine.user_id join users u on u.id=other.user_id and not u.disabled
+    group by mine.id,mine.started_at,mine.media_id order by mine.started_at desc,mine.id limit ${NIGHTS}`);
+}
+async function partyNights(userId: string): Promise<NightsAnswer> {
+  if (!(await getFeatureConfig(userId)).features.parties) return { nights: [] };
+  const rows = Array.from(await nightsOf(userId));
+  const cards = new Map((await mediaViewsForIds(userId, [...new Set(rows.map(row => row.media))])).map(item => [item.id, item]));
+  return { nights: rows.flatMap(({ id, at, media, people }) => { const item = cards.get(media); return item ? [{ id, at: new Date(at).toISOString(), item, with: people }] : []; }) };
+}
