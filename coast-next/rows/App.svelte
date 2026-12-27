@@ -5,7 +5,7 @@
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import Scene from './Scene.svelte';
+  import Scene from '../places/Scene.svelte';
   import { begun, books, cast, chain, chart, dates, decorated, directors, clock, colours, evenings, faceOf, felt, fits, forked, forks, heardOf, ideas, lasts, letters, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, palette, people, placed, places, quotes, rated, reel, riddles, should, stages, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;

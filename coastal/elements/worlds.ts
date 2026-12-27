@@ -11,8 +11,8 @@ const round = (places: number, went: number, many: number): Round[] => Array.fro
 /** Nearest is 1, farthest 0. */
 const nearness = ({ angle }: Round) => (Math.sin(angle) + 1) / 2;
 
-/** by hand: how far out its titles go, how the round tips, how large they are, the far ones less, and how many places there are */
-const OUT = 0.6, TIPS = 0.13, DOWN = 0.17, TITLE = 0.36, FAR = 0.62, PLACES = 7;
+/** by hand: how far out its titles go, how the orbit tips and how flat it lies, so that the far ones pass behind the planet, how large they are, the far ones less, how many places there are, and how far on it begins, so that none hides another at the sides */
+const OUT = 0.63, TIPS = 0.19, DOWN = 0.1, TITLE = 0.32, FAR = 0.48, PLACES = 7, BEGIN = 1 / 28;
 
 /** The world's picture round a ball. Each pixel of the ball knows once and for all where it looks, so a turn is only another place to begin. */
 function ball() {
@@ -57,7 +57,7 @@ export const planet = (): Drawing<Round> => {
   const turns = ball();
   return {
     pace: () => 0.05, first: 1, // by hand: once round in 20 seconds
-    spots: (_, __, went, many) => round(PLACES, went, many),
+    spots: (_, __, went, many) => round(PLACES, went + BEGIN, many),
     paint: ({ pen, part, width, height, went, picture, look }, spots) => {
       if (part === 'world') { const art = picture(0); if (art) turns(pen, art, width, look.sharp, -went * 0.5); return; }
       for (const one of [...spots].sort((a, b) => nearness(a) - nearness(b))) {

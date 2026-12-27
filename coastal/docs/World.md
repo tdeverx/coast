@@ -10,7 +10,7 @@ A place many titles belong to, as one thing to open: a world with its titles goi
 | `line` | `string` |  |  |
 | `arts` | `string[]` | required | For a `planet`, a `circle` or `wheels` the wide picture of the world and then its posters, for a `meet` the title and then a wide picture of each world, for a `wall` six posters. |
 | `more` | `() => Promise<string[]>` |  | More posters for all but a `meet`, asked for once it is pointed at. Without it, it goes on with the ones it has. |
-| `as` | `'planet' \| 'circle' \| 'wheels' \| 'meet' \| 'wall'` | `'planet'` | `planet`: the world turns with its titles round it. `circle`: they go round its name. `wheels`: they turn past each other behind its name. `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. |
+| `as` | `'planet' \| 'circle' \| 'wheels' \| 'meet' \| 'wall'` | `'planet'` | `planet`: the world turns, and its titles are in orbit, before it and then behind it. `circle`: they go round its name. `wheels`: they turn past each other behind its name. `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. |
 | `onclick` | `() => void` |  |  |
 
 <!-- /options -->

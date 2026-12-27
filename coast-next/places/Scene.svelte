@@ -1,6 +1,6 @@
 <!--
   A row that is a place instead of cards, drawn on one canvas as wide as the page. It moves only while someone is there, and what counts right now has its name under it.
-  An idea: once one is approved it moves into the kit.
+  Only an idea, so like `card-looks` it stands outside what the check of the kit reads. What is approved moves into the kit, by its rules.
 -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
