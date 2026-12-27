@@ -33,7 +33,7 @@
   {#if stands}
     <div class="lines">
       <!-- Six is more than subtitles ever are, and whatever is over stands in the last. -->
-      {#each lines.slice(0, wording.lines) as line, i (i)}
+      {#each lines.slice(0, 6) as line, i (i)}
         <div class="on" class:dark={on === 'dark'} data-corner={on === 'dark' ? '' : undefined}><Surface material={on === 'glass' || on === 'clear' ? on : 'none'} size="panel" nest fit><p style:color={colour}>{line}</p></Surface></div>
       {/each}
     </div>
