@@ -30,7 +30,7 @@ Sign-ins from before this version keep working. Coast names their browser the ne
 
 ## Letters
 
-An admin sets up the mail server through `/api/v1/admin/mail`. Coast sends a test letter first and keeps the settings only if the server takes it. If not, the admin sees why, with what the mail server said. iCloud and Gmail want an app password, and a sender address that belongs to the account. The password is stored encrypted and never leaves Coast. `ORIGIN` must be set, because letters carry links to it. Without a mail server everything that needs one is left out.
+An admin sets up the mail server through `/api/v1/admin/mail`. Coast sends a test letter first and keeps the settings only if the server takes it. If not, the admin sees why, with what the mail server said. iCloud and Gmail want an app password, and a sender address that exists there. One on your own domain has to be made in the iCloud settings first. The password is stored encrypted and never leaves Coast. `ORIGIN` must be set, because letters carry links to it. Without a mail server everything that needs one is left out.
 
 Coast does not track letters, and they load nothing from anywhere.
 

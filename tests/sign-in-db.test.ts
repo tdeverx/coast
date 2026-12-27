@@ -393,7 +393,7 @@ run('the mail server is tried before it is kept, and its password never comes ba
 
 test('an admin hears why a mail server said no', () => {
   expect(refusal({ code: 'EAUTH', response: '535 5.7.8 Error: authentication failed' }, 587)).toBe('The mail server didn’t take the username or password. iCloud and Gmail want an app password, not the one you sign in with. It said: 535 5.7.8 Error: authentication failed');
-  expect(refusal({ code: 'EMESSAGE', response: '550 5.7.0 From address is not\r\n one of your addresses' }, 587)).toContain('may not send from this address. It said: 550 5.7.0 From address is not one of your addresses');
+  expect(refusal({ code: 'EMESSAGE', response: '550 5.7.0 From address is not\r\n one of your addresses' }, 587)).toContain('on your own domain too. It said: 550 5.7.0 From address is not one of your addresses');
   expect(refusal({ code: 'ETIMEDOUT' }, 465)).toBe('The mail server didn’t answer on port 465.');
   expect(refusal(undefined, 25)).toBe('The mail server didn’t answer on port 25.');
 });

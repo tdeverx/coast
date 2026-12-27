@@ -49,7 +49,7 @@ export function refusal(cause: unknown, port: number): string {
   switch (code) {
     case 'EAUTH': return `The mail server didn’t take the username or password. iCloud and Gmail want an app password, not the one you sign in with.${its}`;
     // Some refuse the sender only once they have the whole letter.
-    case 'EENVELOPE': case 'EMESSAGE': return `The mail server didn’t take the letter. It may not send from this address.${its}`;
+    case 'EENVELOPE': case 'EMESSAGE': return `The mail server didn’t take the letter. The address it’s sent from has to exist there first, on your own domain too.${its}`;
     case 'EDNS': case 'ENOTFOUND': return 'There is no mail server by that name.';
     case 'ETLS': return 'The mail server couldn’t keep the connection private this way. Try another one, with its own port.';
     default: return said ? `The mail server said no: ${said}` : `The mail server didn’t answer on port ${port}.`;
