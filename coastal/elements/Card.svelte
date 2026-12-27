@@ -20,17 +20,14 @@
   import Heads from './Heads.svelte';
   import Look from './Look.svelte';
   import Media from './Media.svelte';
-  import Mirror from './Mirror.svelte';
   import Options from './Options.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { name, art, reel, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
+  let { name, art, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, badges = [], corners = {}, action, menu, place = 'page', kind, picked, aside: told = false, as, href, onclick, onpoint }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
     art?: string | string[];
-    /** What plays, from a `Reel`: it moves over the picture, and plays on wherever else it is shown. */
-    reel?: HTMLVideoElement;
     /** What it is, like a film or a book. It stands where the picture is missing, and without one the name does. */
     icon?: IconName;
     /** A circle is for a person. */
@@ -148,7 +145,7 @@
 
 {#snippet picture()}
   <div class="picture" data-shape={shape} {@attach whole} {@attach attend} {@attach watch}>
-    <Look {shape} {large} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{#if reel}<span class="moving" data-corner><Mirror of={reel} /></span>{/if}</Look>
+    <Look {shape} {large} near={used} held={down} {picked} {aside} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} onroom={(px) => { room = px; }}><Media {art} {name} {shape} {icon} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} /></Look>
     {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
@@ -204,7 +201,6 @@
   .picture[data-shape='circle'] { --in: calc(100% * 0.146); }
   .open { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
-  .moving { --corner: var(--radius); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; overflow: hidden; }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; gap: var(--space-tight); }
   .top { top: var(--in); }

@@ -147,11 +147,8 @@ export class Playback {
   /** The last thing that played, which stays drawn while its picture leaves. */
   #last = $state.raw<Playing>();
   get last(): Playing | undefined { return this.#now ?? this.#last; }
-  /** An episode by its own name, for the card it becomes while the next one has the screen. The series is what that is about already. */
-  readonly itself = $derived.by((): { name?: string; line?: string } => {
-    const session = this.engine.player.session, one = this.engine.currentCard;
-    return session?.nowPlaying?.seriesTitle ? { name: session.title, line: (one?.id === session.mediaId && placeOf(one, true)) || session.nowPlaying.episodeCode } : {};
-  });
+  /** What the small player shows. Between one and the next, while that already has the screen, the last one stays there. */
+  readonly small = $derived.by((): Playing | undefined => this.#now ?? (this.upNext && this.#last && { ...this.#last, loading: true }));
   /** What is being said right now. */
   readonly words = $derived(this.engine.captions.map((cue) => cue.text.replace(/<[^>]+>/g, '')).join('\n') || undefined);
   readonly next = $derived(this.engine.audioMode ? undefined : this.engine.next ?? undefined);
@@ -259,7 +256,7 @@ export class Playback {
   /** The queue that was kept, in place of this one. */
   saved = () => void playSavedMusicQueue().catch((cause) => told.failed('Playing', cause));
   stop = () => { this.fresh = true; this.whole = false; void this.engine.close(); };
-  full = () => { this.fresh = false; this.whole = true; };
+  full = () => { if (this.upNext) this.stay(); this.fresh = false; this.whole = true; };
   leave = () => { this.fresh = false; this.whole = false; };
 
   /** In the hub it is the first thing going on. */

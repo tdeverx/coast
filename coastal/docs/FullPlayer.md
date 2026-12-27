@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while. Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while. Near its end `next` can take the screen, as a `Hero`: what plays becomes a `Card` in the corner and plays on there. A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
+What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while. Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while. Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player. A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -26,11 +26,9 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |
-| `next` | `Featured` |  | What comes after it, once it is time for that. It takes the screen, and what plays goes on as a card in the corner. Its `note` says when it starts. Keep it until the next one plays. |
-| `name` | `string` |  | What that card says, like the name of the episode and where it is in its series. Without them its title and line. |
-| `line` | `string` |  |  |
+| `next` | `Featured` |  | What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. |
 | `onnext` | `() => void` |  | On to the next one now. |
-| `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: a press on the card, or Escape. Leave out `next` from then on. |
+| `onstay` | `() => void` |  | Someone wants what plays back on the whole screen: Escape. Leave out `next` from then on, and do that too when the picture in the small player is pressed. |
 | `controls` | `boolean` | `$bindable(false)` | Whether the controls are there, for what comes and goes along with them, like the pill. |
 | `stands` | `number` | `$bindable(0)` | How high the controls are, in px, or 0 while they are away. For what stands above them, like a `Caption`. |
 
@@ -60,8 +58,8 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or one of the pill's pages is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
 - It draws none of them itself: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. `Hands` goes between the two. What a film can be set to and what comes next are `pages` of that pill.
 - While that `Chat` stands where the subtitles do, in the middle or on a phone, those come up at the top.
-- With `next` the one that comes after it has the whole screen, as a [Hero](Hero.md) with Play now (`onnext`) and its `note`, like when it starts. What plays shrinks into a wide [Card](Card.md) at the bottom right, on a narrow screen at the top right, and plays on in there with its `reel`. The card says `name` and `line`, and which of its `segments` it is in, like Credits. A press on it or Escape is `onstay`: leave out `next` then and the picture grows back. Meanwhile there are no controls, no subtitles and nothing to pull down.
-- Keep `next` until that one is `playing`. The new picture then comes into focus over the whole screen.
+- With `next` the one that comes after it has the whole screen, as a [Hero](Hero.md) with Play now (`onnext`) and its `note`, like when it starts. What plays goes back into the small [Player](Player.md) and plays on there, so keep a pill in that meanwhile. Escape is `onstay`, and a press on the picture in the small player is the same to you: leave out `next` then and the picture grows back. Meanwhile there are no controls here, no subtitles and nothing to pull down.
+- Keep `next` until that one is `playing`. The picture then grows out of the small player over it.
 - `size` is how large those are: the sizes of a `title`, a `long` text and a `hero`, so no size of their own.
 - Under a song stand the blur and the dark of an `Edge`. A film has neither.
 - Keys: Space or K plays and pauses, the arrows go 10 seconds back and 30 on, M mutes, Z fills, F takes the whole display, Escape goes back. Escape first closes what is open in it.
