@@ -3,7 +3,7 @@
   import { Stack, Swap, Text } from '../../coastal';
   import type { Picking } from './picking.svelte';
   let { picking, large = false }: { picking: Picking; large?: boolean } = $props();
-  const line = $derived(picking.wrong ? 'Wrong PIN, try again' : picking.locked(picking.front) ? 'Enter PIN' : picking.person.line);
+  const line = $derived(picking.wrong ? 'Wrong PIN, try again' : picking.asking ? 'Enter PIN' : picking.person.line);
 </script>
 
 <Stack center gap={large ? 'nest' : 'tight'}>

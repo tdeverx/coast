@@ -9,7 +9,7 @@
 
 <Edge at="bottom" shade stands={high * 0.7} />
 <Plane><Dock at="center" wide><Stack gap="section">
-  <Faces whole open people={picking.all} value={picking.hub.me} label="Profiles" bind:front={() => picking.front, picking.look} onopen={() => {}} onpick={picking.meet} />
+  <Faces whole open people={picking.all} value={picking.hub.me} label="Profiles" bind:front={() => picking.front, picking.look} onopen={() => {}} />
   <Name {picking} large />
   <Stack center><Answer {picking} /></Stack>
 </Stack></Dock></Plane>

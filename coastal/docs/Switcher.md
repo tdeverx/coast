@@ -31,7 +31,7 @@ Goes in the `header` of a `Side`. Tell the side it is `covered` while this is op
 </Side>
 ```
 
-- Only Switch changes who is in use. Pressing a face or turning the dial looks at someone. Someone with `lock` is asked for a PIN first, and only `unlock` saying yes lets them in.
+- Only Switch changes who is in use. Pressing a face or turning the dial looks at someone. For someone with `lock` it splits into the PIN first, see [Pin](Pin.md), and only `unlock` saying yes lets them in.
 - Only people are in it. A place, like the one for running the server, is a row in the side.
 - What is in it comes into focus while the content goes out of it, like a `page` of the [Side](Side.md). It has no background of its own: the blur and the shade behind the side stay as they are.
 - Close it when the side closes. Escape goes back one step at a time: the PIN, then the dial, then the side.

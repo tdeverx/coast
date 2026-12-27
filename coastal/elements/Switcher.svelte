@@ -52,7 +52,7 @@
   const mine = $derived(front === value);
   const said = $derived(statuses?.find((option) => option.value === status));
   const word = $derived(said?.label ?? me.line);
-  const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(asking ? 'pin' : !mine ? 'switch' : statuses ? 'status' : 'nothing');
+  const turns = $derived(as === 'dial' || as === 'wheel'), showing = $derived(!mine ? 'switch' : statuses ? 'status' : 'nothing');
 
   $effect(() => {
     // Someone else in the middle, or closed: whoever was asked for a PIN no longer is.
@@ -132,10 +132,7 @@
     </div>
     <div class="answer" data-arrives>
       <div class="status" inert={showing !== 'status'} {@attach focus(() => showing === 'status')}>{#if statuses && status !== undefined}<Segmented label="Your status" options={statuses} bind:value={status} />{/if}</div>
-      <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}>
-        <Button wide icon={middle.lock ? 'key' : undefined} label="Switch" onclick={() => pick(front)} />
-      </div>
-      <div inert={showing !== 'pin'} {@attach focus(() => showing === 'pin')}><Pin size="control" label={`PIN for ${middle.name}`} onfull={check} bind:this={pin} /></div>
+      <div inert={showing !== 'switch'} {@attach focus(() => showing === 'switch')}><Pin wide size="control" label={`PIN for ${middle.name}`} button={{ label: 'Switch', icon: middle.lock ? 'key' : undefined, onclick: () => pick(front) }} asks={asking} onfull={check} bind:this={pin} /></div>
     </div>
     {@render children?.()}
   </div>
