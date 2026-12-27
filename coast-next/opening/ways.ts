@@ -1,4 +1,4 @@
-// The ways to choose from. What each does is told here once: the page reads how it opens, and the button in the bar reads the words.
+// The ways to choose from. What each does is told here once: the page reads how it opens, and the switcher reads the words.
 import type { IconName, OpensAs } from '../../coastal';
 
 /** Over the page as an `Opens`, or in the page itself: as a page of its own, in the side, under its row, on top, or in its row. */
