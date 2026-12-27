@@ -100,7 +100,9 @@ export const loved = pick('17', 8);
 
 // More like one title
 export const like = (isReal && one('one 41')) || watch[2]!;
-export const likes = { all: isReal ? pick('18', 18) : watch.filter(({ id }) => id !== like.id), world: pick('19', 3), people: pick('20', 5), feeling: pick('21', 7) };
+export const likes = { all: isReal ? pick('18', 18) : watch.filter(({ id }) => id !== like.id), world: pick('19', 3), people: pick('20', 5), feeling: pick('21', 7),
+  years: watch.filter((one) => one.id !== like.id && one.genres.some((genre) => genre === like.genres[0]) && Math.abs((one.year ?? 0) - (like.year ?? 0)) <= 3).slice(0, 12),
+  away: watch.filter((one) => !one.here && one.genres.includes(like.genres[0]!)).slice(0, 12) };
 
 // Profiles
 const faceOf = ({ name, face }: (typeof home)[number]): Face => ({ name, art: face });
