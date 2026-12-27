@@ -4,6 +4,7 @@
  "blanketAcceptance": false,
  "review": [
   "The page of a movie changes with whether you have seen it, are in the middle of it or have seen all of it, and the page of a show has every episode in one row with one line for all of them. On the server two reads are new. media/{id}/episodes gives every episode of a show with the same fields and the same rules as any other list of titles, without the pictures of the show and its seasons that would repeat for each of them. media/{id}/scenes gives the chapters of a movie or an episode from the person's own Jellyfin, for a copy that is available to them, with names that say nothing left out and pictures through Coast's own picture address. It asks for the screen feature, and answers with none when the server can't be reached. The chapters that skipping uses are unchanged.",
+  "The page can also be handed what it shows by someone else, for a shared link. It then asks for nothing itself and offers nothing of its own. No shared link uses it yet, and no new read is open to visitors.",
   "Playing takes a second to begin at, as joining a party already did. A second that was asked for is no longer ignored when the same title already plays.",
   "Tried on 27 December 2026 in Chromium, WebKit and Firefox with made-up titles and a stand-in for Jellyfin, with shows of 32 and 960 episodes. 960 episodes are 1.2 MB and took 0.4 to 0.6 seconds to read there.",
   "Not tried: a real Jellyfin with real chapter pictures, really playing from a chosen second, and a real phone."

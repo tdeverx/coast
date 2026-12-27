@@ -4,10 +4,10 @@
   A movie's page is another one before you see it, in the middle of it and after. A show is one row and one line, however many seasons it has.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
   import { Button, Card, Cell, Cells, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
-  import { ApiError, api } from '#lib/ui/client.js';
+  import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { MediaInsights } from '#lib/media/details.js';
   import type { MediaView } from '#lib/ui/types.js';
@@ -17,7 +17,7 @@
   import { changed } from '../card/menu/changed.svelte';
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Title from '../card/Title.svelte';
-  import { clipsOf, cropOf, type Clip } from '../card/trailers';
+  import type { Clip } from '../card/trailers';
   import { useFoot } from '../foot.svelte';
   import NotYet from '../NotYet.svelte';
   import { cardOf, picturesOf } from '../pictures';
@@ -32,12 +32,21 @@
   import { afterOf, lookNote, momentOf, placeAt, rowsOf, setOf, type Row, type Scene } from './scenes';
   import { allOf, counted, reached } from './seasons';
   import ShowLine from './ShowLine.svelte';
-  let { id, onname }: { id: string; /** Hears what the page is about, for the name of the tab. */ onname?: (name: string) => void } = $props();
-  const can = $derived(canOf(page.data)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
+  import { coast, type Source } from './source';
+  let { id, onname, from = coast, does }: {
+    id: string;
+    /** Hears what the page is about, for the name of the tab. */
+    onname?: (name: string) => void;
+    /** Where it gets what it says, for a page that is not for someone who is signed in. */
+    from?: Source;
+    /** The buttons at the top for someone who came by a link, in place of the page's own. `back`: from a trailer to the title. */
+    does?: Snippet<[item: MediaView, back: (() => void) | undefined]>;
+  } = $props();
+  const can = $derived(canOf(from.visits ? {} : page.data)), revision = $derived(contentRevisionKey(page.data, ['tracking']));
 
   // The menu's button says where this lives.
-  const bar = useBar();
-  $effect(() => () => { bar.kind = undefined; });
+  const bar: ReturnType<typeof useBar> | undefined = useBar(), lives = (kind?: string) => { if (bar) bar.kind = kind; };
+  $effect(() => () => lives());
 
   /** `other`: Coast knows it, and it is not something to watch. `gone`: there is no such title. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'other' | 'gone' | 'failed'>('loading');
@@ -52,18 +61,17 @@
   /** The second of the movie someone looks at, when that is not where they stopped. */
   let look = $state<number>();
   let asking: AbortController | undefined;
-  const read = (what: string, signal: AbortSignal) => api<Detail | { reading: { kind: string } }>(`media/${what}`, undefined, 'GET', { signal });
   /** `quiet`: something changed, so what is shown stays until the new answer is there. */
   async function load(quiet = false) {
     asking?.abort();
     const mine = asking = new AbortController(), { signal } = mine;
     if (!quiet) { stage = 'loading'; detail = undefined; episodes = undefined; opened = watched = chosen = look = undefined; }
     try {
-      let answer = await read(id, signal);
-      bar.kind = 'item' in answer ? answer.item.kind : answer.reading.kind;
+      let answer = await from.read(id, signal);
+      lives('item' in answer ? answer.item.kind : answer.reading.kind);
       if ('reading' in answer || !screened(answer.item.kind)) { stage = 'other'; return; }
-      const at = standsOn(answer);
-      if (at.id !== answer.item.id) answer = await read(at.id, signal);
+      const at = from.visits ? { id: answer.item.id } : standsOn(answer);
+      if (at.id !== answer.item.id) answer = await from.read(at.id, signal);
       if ('reading' in answer) { stage = 'other'; return; }
       detail = answer; stage = 'ready';
       onname?.(nameOf(answer.item));
@@ -83,7 +91,7 @@
     void round;
     if (!which) return;
     const going = new AbortController();
-    api<{ episodes: MediaView[] }>(`media/${which}/episodes`, undefined, 'GET', { signal: going.signal }).then(({ episodes: list }) => {
+    from.episodes(which, going.signal).then((list) => {
       if (going.signal.aborted) return;
       // It begins with the one you came for, or are in the middle of.
       if (!Array.isArray(untrack(() => episodes))) {
@@ -101,51 +109,50 @@
     scenes = [];
     if (!which) return;
     const going = new AbortController();
-    api<{ scenes: Scene[] }>(`media/${which}/scenes`, undefined, 'GET', { signal: going.signal }).then((answer) => { if (!going.signal.aborted) scenes = answer.scenes; }, () => {});
+    from.scenes(which, going.signal).then((answer) => { if (!going.signal.aborted) scenes = answer; }, () => {});
     return () => going.abort();
   });
-  const others = new Known(() => ({ friends: !!page.data.capabilities.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
+  const others = new Known(() => ({ friends: !from.visits && !!page.data.capabilities.social, taste: !from.visits && !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => others.stop);
-  $effect(() => (known ? others.show([known]) : undefined));
+  $effect(() => (known && !from.visits ? others.show([known]) : undefined));
 
   // What others know about it, and its trailers, come after the page itself.
   let tmdb = $state.raw<MediaInsights | null>(), trakt = $state.raw<MediaInsights | null>(), clips = $state.raw<Clip[]>([]);
-  const known = $derived(detail && (detail.item.kind === 'movie' || detail.item.kind === 'show') ? detail.item.id : undefined), playable = $derived(!!detail?.item.available && can.play);
+  const known = $derived(detail && (detail.item.kind === 'movie' || detail.item.kind === 'show' || from.visits) ? detail.item.id : undefined), playable = $derived(!!detail?.item.available && (can.play || !!from.visits));
   $effect(() => {
     const which = known;
     tmdb = trakt = undefined;
     if (!which) return;
     const going = new AbortController(), { signal } = going;
-    const ask = (source: string) => api<MediaInsights | null>(`media/${which}/insights?source=${source}`, undefined, 'GET', { signal });
-    ask('tmdb').then((answer) => { if (!signal.aborted) tmdb = answer; }, () => {});
-    ask('trakt').then((answer) => { if (!signal.aborted) trakt = answer; }, () => {});
+    from.insights(which, 'tmdb', signal).then((answer) => { if (!signal.aborted) tmdb = answer; }, () => {});
+    from.insights(which, 'trakt', signal).then((answer) => { if (!signal.aborted) trakt = answer; }, () => {});
     return () => going.abort();
   });
   $effect(() => {
     const which = known;
     let here = true;
     clips = [];
-    if (which && playable) clipsOf(which).then((all) => { if (here) clips = all; }, () => {});
+    if (which && playable) from.clips(which).then((all) => { if (here) clips = all; }, () => {});
     return () => { here = false; };
   });
 
   const item = $derived(detail?.item), seasons = $derived(detail?.seasons ?? []), many = $derived(seasons.filter(({ seasonNumber }) => seasonNumber > 0).length > 1);
   const list = $derived(Array.isArray(episodes) ? allOf(episodes, seasons, (one) => changed.of(one)) : []), line = $derived(counted(list)), at = $derived(reached(line, detail?.next));
-  const episode = $derived(chosen ? list.find(({ item: one }) => one.id === chosen)?.item : undefined);
+  const episode = $derived(from.visits && item?.kind === 'episode' ? item : chosen ? list.find(({ item: one }) => one.id === chosen)?.item : undefined);
   const clip = $derived(clips.find((one) => one.id === chosen));
   /** Which part of each trailer is film, once that is known. */
   let parts = $state.raw<Record<string, { part?: Part }>>({});
-  const measure = (one: Clip) => { if (!parts[one.id]) void cropOf(one).then((part) => { parts = { ...parts, [one.id]: { part } }; }); };
+  const measure = (one: Clip) => { if (!parts[one.id]) void from.crop(one).then((part) => { parts = { ...parts, [one.id]: { part } }; }); };
   const screenClip = (one: Clip) => { measure(one); choose(one.id); };
   const choose = (which: string) => { chosen = chosen === which ? undefined : which; look = undefined; whole?.top(); };
   const own = $derived(item ? { ...factsOf(item), ...changed.of(item.id) } : {});
   // A movie: before you see it, in the middle of it, or after.
-  const moment = $derived(item?.kind === 'movie' && item.available ? momentOf(own) : undefined), here = $derived(item?.progress ?? 0), length = $derived(item?.duration || (item?.runtimeMinutes ?? 0) * 60);
+  const moment = $derived(item?.kind === 'movie' && item.available ? (from.visits ? 'new' : momentOf(own)) : undefined), here = $derived(item?.progress ?? 0), length = $derived(item?.duration || (item?.runtimeMinutes ?? 0) * 60);
   const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined), match = $derived(item && others.matches[item.id]);
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(can.use && !own.comes && moment !== 'seen');
   const stars = $derived(moment === 'seen' && !clip);
-  const set = $derived(item?.kind === 'movie' ? setOf(item.id, detail?.collections) : undefined), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
+  const set = $derived(item?.kind === 'movie' && !from.visits ? setOf(item.id, detail?.collections) : undefined), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
   const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'].filter((one) => one !== 'set' || !after.length) : ['story', 'friends', 'cast', 'trailers', 'about']);
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
@@ -159,16 +166,16 @@
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
+    if (!episode) return { ...plain, note: from.visits ? undefined : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
-      id: episode.id, name: episode.title, art: episode.backdrop ?? plain.art, path: [item.title, placeOf(episode, many).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
-      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: episodeNote(episode),
+      id: episode.id, name: episode.title, art: episode.backdrop ?? plain.art, path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
+      facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: from.visits ? undefined : episodeNote(episode),
     };
   });
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
   const about = $derived(episode ?? item), goes = $derived(episode ?? detail?.next ?? undefined);
-  const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), scores = $derived(scoresOf(tmdb, trakt)), reviews = $derived(reviewsOf(tmdb, trakt)), details = $derived(detail && known ? detailsOf(detail, tmdb) : []);
+  const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), scores = $derived(scoresOf(tmdb, trakt)), reviews = $derived(reviewsOf(tmdb, trakt)), details = $derived(detail && known ? detailsOf(from.visits ? { ...detail, availability: [] } : detail, tmdb) : []);
   const facts = $derived(about ? { ...factsOf(about), ...changed.of(about.id) } : {});
   const halfway = $derived(!!goes && !!factsOf(goes).left);
   const play = () => { if (goes && item) void plays.media(goes.id, { continuationId: goes.id === item.id ? undefined : item.id, startSeconds: look }); };
@@ -182,7 +189,8 @@
 </script>
 
 {#snippet actions(it: Featured)}
-  {#if about && item}
+  {#if does && from.visits && item}{@render does(item, clip && (() => (chosen = undefined)))}
+  {:else if about && item}
     {#key about.id}
       <TitleMenu title={shownOf(about)} now={facts} {can} ahead={!about.available && can.request}>
         {#snippet children(menu, behind, _, screenOf)}
@@ -226,8 +234,8 @@
   {#if which === 'story'}
     <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
     {#if screen.narrow && lead?.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
-  {:else if which === 'friends'}{#if item}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
-  {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew">{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={`/people/${one}`} />{/each}</Section>{/if}
+  {:else if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
+  {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew">{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : `/people/${one}`} />{/each}</Section>{/if}
   {:else if which === 'trailers'}
     {#if clips.length && item}
       <Section title="Trailers">
@@ -258,7 +266,7 @@
   <Page {hero} bind:this={whole}>
     {#if stage === 'ready' && item}
       {#if show}<Episodes bind:this={row} all={episodes === 'failed' ? 'failed' : episodes && list} from={begins} {chosen} bind:opened onlook={(one) => (watched = one)} onchoose={choose} />
-      {:else if detail?.members.length}
+      {:else if detail?.members.length && !from.visits}
         <Section title="In this collection">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
       {/if}
       {#if after.length}<Section title="What comes next" size="large" steps>{#each after as one (one.id)}<Title large title={shownOf(one)} />{/each}</Section>{/if}
