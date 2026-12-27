@@ -122,11 +122,11 @@
 
   /* The planet stands in the middle, and its titles go past it on both sides. by hand: how wide that is */
   [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc((100vw - 2 * var(--space-edge)) / 1.55)); } /* by hand: as said above, and never wider than the page */
-  [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); } /* by hand: as said above */
-  [data-as='planet'] > .words { position: relative; margin-top: calc(var(--tall) * -0.17); } /* by hand: right under the planet, not under all the room its orbit may need */
-  .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: calc(var(--tall) * 0.17); left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
+  /* It is as high as the planet, so what is above and below stands as near as it does to a card. The orbit goes on past that, over the name too. */
+  [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); height: calc(var(--tall) * 0.66); } /* by hand: as said above, and the size of the planet */
+  .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: 0; left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
   .core .round { width: var(--outer-card); height: var(--outer-card); }
-  .round-it { position: absolute; inset: 0; --seen: color-mix(in srgb, var(--canvas) calc((1 - var(--aside) * 0.6) * 100%), transparent); mask-image: linear-gradient(var(--seen), var(--seen)); pointer-events: none; } /* by hand: steps back as far as a card */
+  .round-it { position: absolute; top: calc(var(--tall) * -0.17); left: 0; height: var(--tall); --seen: color-mix(in srgb, var(--canvas) calc((1 - var(--aside) * 0.6) * 100%), transparent); mask-image: linear-gradient(var(--seen), var(--seen)); pointer-events: none; } /* by hand: steps back as far as a card, and half of what is past the planet is above it */
 
   /* Pointed at, the two come closer, so there is more of what they share. by hand: how far they stand apart */
   [data-as='meet'] > .body { --off: calc(var(--tall) * (0.52 - 0.3 * var(--near))); width: calc(var(--tall) * 1.6); } /* by hand: as said above */
