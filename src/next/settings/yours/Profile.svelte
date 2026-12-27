@@ -1,7 +1,7 @@
 <!-- One profile in your home, or in the one an admin looks at: who it is, and how much of what you can do is theirs. One with an account says what they are themselves. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { Cell, Cells, Field, Picker, Stack, Switch } from 'coastal';
+  import { Card, Cell, Cells, Field, Picker, Stack, Switch } from 'coastal';
   import { profileArtwork, ratings, type Profile } from '#lib/auth/home-profile.js';
   import { asker } from '../../ask.svelte';
   import Hours from '../../people/Hours.svelte';
@@ -31,6 +31,7 @@
   const all = $derived(shelves(homes.libraries ?? [], one?.libraries ?? [], whose));
   const none = $derived(homes.libraries && !homes.libraries.length ? (whose ? `${whose} has no libraries to share yet. That takes their own Jellyfin account, and the server’s key.` : 'You have no libraries to share yet. That takes your own Jellyfin account, and an admin who gave Coast the server’s key.') : undefined);
 
+  const picture = () => onopen('picture');
   const wear = (image: string | null) => homes.wear(id, profileArtwork(image));
   const rename = (name: string) => { if (name.trim() && name.trim() !== one?.name) void homes.change(id, 'Their name', (now) => ({ ...now, name: name.trim() })); };
 
@@ -66,8 +67,8 @@
   <Stack>{#each inside as { id: group } (group)}<Lines of={group} settings={sets} disabled={held} />{/each}</Stack>
 {:else if access}
   <Stack>
+    <Card size="alone" shape="circle" name={one.name} art={one.artwork?.image} action={held ? undefined : { icon: 'image', label: 'Change the picture', onclick: picture }} onclick={held ? undefined : picture} />
     <Cells label={one.name} message={waiting ? `They have a link to make their own account. Until they do, or ${whose ?? 'you'} ${whose ? 'takes' : 'take'} it back, nothing here can change.` : undefined}>
-      <Cell icon="user" art={one.artwork?.image} label="Picture" opens disabled={held} onclick={() => onopen('picture')} />
       <Cell icon="user" label="Name" disabled={held}><Field required length={60} autocomplete="off" value={one.name} ondone={rename} /></Cell>
       {#if !whose}<Lock locked={one.locked} disabled={held} onset={(lock) => void homes.change(id, 'Their PIN', (now) => ({ ...now, locked: lock.locked }), lock)} />{/if}
     </Cells>

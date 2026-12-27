@@ -18,6 +18,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `logo` | `string` |  | Its name as a picture, for a large one. |
 | `line` | `string` |  |  |
 | `raised` | `boolean` | `false` | What is in the foot of a large one stands above a button there. |
+| `clears` | `boolean` | `false` | Something comes up in its middle once it is pointed at, so the letter, name or icon that stands there without a picture makes way. |
 | `hushed` | `boolean` |  | What is in the foot steps aside, with its dark. Leave it out for one that never does. |
 | `onroom` | `(px: number) => void` |  | How much of a large one is free above what is in its foot, in px. |
 | `children` | `Snippet` | required | The picture: a `Media`. |
