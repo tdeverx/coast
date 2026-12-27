@@ -1,5 +1,6 @@
 <!-- Everything of your own, by where you are in it. It stands in the sidebar, but it knows nothing of that: it is only lines, one group under the other. -->
 <script lang="ts">
+  import { page } from '$app/state';
   import { Cell, Stack } from 'coastal';
   import type { SessionUser } from '#lib/server/auth/index.js';
   import { kinds, signs, type Kind } from '../../card/badges';
@@ -7,14 +8,22 @@
   import Lines from '../Lines.svelte';
   import { yours } from '../list';
   import type { Yours } from '../yours.svelte';
-  import Account from './Account.svelte';
+  import { change } from '#lib/ui/client.js';
+  import About from './About.svelte';
+  import Apps from './Apps.svelte';
   import Mine from '../../automations/Mine.svelte';
   import Credits from './Credits.svelte';
+  import Devices from './Devices.svelte';
+  import Invited from './Invited.svelte';
+  import Passkeys from './Passkeys.svelte';
+  import Picture from './Picture.svelte';
   import Profile from './Profile.svelte';
   import Links from './Links.svelte';
+  import Security from './Security.svelte';
   import Services from './Services.svelte';
   import Theme from './Theme.svelte';
   import type { Themes } from '../themes.svelte';
+  import You from './You.svelte';
   let { path, user, settings, themes, managed, onopen }: {
     path: string[];
     /** Whose they are. */
@@ -23,6 +32,9 @@
     onopen: (path: string[]) => void;
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])), in1 = $derived(path[1]);
+  const about = $derived(user.settings.profile ?? {});
+  /** Coast takes a picture with the words round it, so those go along as they are. */
+  const wear = (avatar: string | null) => change('profile', { action: 'edit', displayName: about.displayName ?? '', bio: about.bio ?? '', avatar });
   const into = (id: string) => onopen([...path, id]);
   /** What shows through a theme's rounds: the largest picture of the page beside it, so a theme is seen on what someone was looking at. Coast's own mark where there is none. */
   const seen = () => [...document.querySelectorAll<HTMLImageElement>('[data-layer="content"] img')].filter((one) => one.currentSrc && one.naturalWidth >= 300).sort((a, b) => b.naturalWidth - a.naturalWidth)[0]?.currentSrc ?? '/coast-mark.png';
@@ -31,9 +43,15 @@
   const on = (id: string) => !settings.of([one(id)]).length || !!settings.value(one(id));
 </script>
 
-{#if path[0] === 'account' && in1 === 'credits'}<Credits />
-{:else if path[0] === 'account' && in1}{#key in1}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['account'])} />{/key}
-{:else if path[0] === 'account'}<Account {settings} {user} {managed} onopen={into} />
+{#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} {wear} onopen={into} />
+{:else if path[0] === 'profile' && in1}{#key in1}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/key}
+{:else if path[0] === 'profile'}<You {settings} {user} {managed} onsees={() => onopen(['friends'])} onopen={into} />
+{:else if !managed && path[0] === 'security' && in1 === 'passkeys'}<Passkeys who={user.id} />
+{:else if !managed && path[0] === 'security' && in1 === 'devices'}<Devices who={user.id} />
+{:else if !managed && path[0] === 'security' && in1 === 'apps'}<Apps who={user.id} {settings} />
+{:else if !managed && path[0] === 'security'}<Security who={user.id} {settings} onopen={into} />
+{:else if path[0] === 'about' && in1 === 'credits'}<Credits />
+{:else if path[0] === 'about'}<About who={user.id} onopen={into} />
 {:else if path[0] === 'requests'}<Mine />
 {:else if path[0] === 'services'}<Services {settings} path={path.slice(1)} onopen={into} />
 {:else if tab && in1 === 'theme'}<Theme {themes} art={seen()} path={path.slice(2)} onopen={into} />
@@ -49,5 +67,7 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={on('mix') ? 'On' : 'Off'} opens disabled={!on('weather')} onclick={() => into('mix')} />{/if}
       </Lines>
     {/each}
+    <!-- An admin sends invites in Backstage. The ones here are what a member may send, and are part of having friends. -->
+    {#if path[0] === 'friends' && !managed && page.data.capabilities?.social === true && user.role !== 'admin'}<Invited />{/if}
   </Stack>
 {/if}

@@ -8,7 +8,7 @@
   import { softened } from '../materials/softer';
   import { firstOf, missed } from './missing';
   import Text from './Text.svelte';
-  let { art, name, shape = 'poster', size = 'card', icon, says }: {
+  let { art, name, shape = 'poster', size = 'card', large = false, icon, says }: {
     /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
     art?: string | string[];
     /** Without a picture, a circle shows its first letter. */
@@ -17,7 +17,9 @@
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** A card, as high as a control, to stand in a row, or as big as the piece it is in. */
     size?: 'card' | 'control' | 'fill';
-    /** What it is, like a film or a book, drawn where no picture is or none loaded. */
+    /** Its letter is as large as the name of a page, for the one face a screen is about. */
+    large?: boolean;
+    /** What it is, like a film or a book, drawn where no picture is or none loaded. In a circle only without a name, for someone nobody knows yet. */
     icon?: IconName;
     /** Words in its place where it has neither a picture nor an icon: a name, or its first letter. */
     says?: string;
@@ -32,7 +34,7 @@
 
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
   {#if picture}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}
-  {:else if shape === 'circle'}{#if name}<Text role={size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>{/if}
+  {:else if shape === 'circle' && name}<Text role={large ? 'hero' : size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
   {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}
 </div>

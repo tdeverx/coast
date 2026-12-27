@@ -43,8 +43,8 @@ const days = (id: string, label: string, start: string, icon: IconName = 'clock'
 const streams = (label: string, start: string): Option => ({ id: 'streams', label, icon: 'play', kind: 'number', min: 0, max: 100, start });
 /** The things Coast does by itself, by the name people know them by. */
 export const jobs = list('Library', 'Watch history', 'Requests', 'Trakt', 'Recommendations', 'Details and artwork', 'Steam', 'Game achievements', 'Live activity', 'Server streams', 'Changes from Jellyfin', 'New titles and airtimes', 'Backup');
-const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: list('Films', 'Series', 'Music', 'Books'), start: [], empty: 'Everything' };
-const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: list('Up next', 'Film night', 'Watched'), start: 'up-next' };
+const kinds: Option = { id: 'kinds', label: 'Kind', icon: 'film', alone: true, kind: 'several', options: [{ value: 'films', label: 'Movies' }, { value: 'series', label: 'Shows' }, ...list('Music', 'Books')], start: [], empty: 'Everything' };
+const which: Option = { id: 'which', label: 'List', icon: 'list', alone: true, kind: 'choice', options: [...list('Up next'), { value: 'film-night', label: 'Movie night' }, ...list('Watched')], start: 'up-next' };
 const whose: Option & { kind: 'choice' } = { id: 'whose', label: 'Whose', icon: 'friends', alone: true, kind: 'choice', options: list('Everyone', 'Members', 'Managed profiles'), start: 'everyone' };
 /** The same, for what someone may also have for themselves alone. */
 const mine: Option = { ...whose, options: [...whose.options.map((one) => ({ ...one, scope: 'people' as const })), { value: 'me', label: 'Mine' }] };
@@ -100,7 +100,7 @@ export const blocks: Block[] = [
   { id: 'list', as: 'Then', scope: 'lists', label: 'Add it to a list', icon: 'list', needs: 'title', options: [which] },
   { id: 'unlist', as: 'Then', scope: 'lists', label: 'Take it off a list', icon: 'minusCircle', needs: 'title', options: [which] },
   { id: 'sort', as: 'Then', scope: 'lists', label: 'Sort a list', icon: 'sliders', options: [which, { id: 'by', label: 'By', icon: 'sliders', kind: 'choice', options: list('Newest first', 'Shortest first', 'Best match first'), start: 'newest-first' }] },
-  { id: 'plan', as: 'Then', scope: 'people', label: 'Plan a film night', icon: 'party', options: [{ id: 'who', label: 'With', icon: 'friends', kind: 'choice', options: list('Friends', 'Home'), start: 'friends' }] },
+  { id: 'plan', as: 'Then', scope: 'people', label: 'Plan a movie night', icon: 'party', options: [{ id: 'who', label: 'With', icon: 'friends', kind: 'choice', options: list('Friends', 'Home'), start: 'friends' }] },
   { id: 'set', as: 'Then', scope: 'people', label: 'Set their standing', icon: 'userCheck', needs: 'person', options: [{ id: 'level', label: 'To', icon: 'star', kind: 'choice', options: [...list('Good', 'Reduced', 'Low'), { value: 'down', label: 'One lower' }], start: 'good' }] },
   { id: 'limit', as: 'Then', scope: 'people', label: 'Set their Seerr quota', icon: 'ticket', needs: 'person', options: [{ id: 'share', label: 'To', icon: 'sliders', kind: 'choice', options: list('All of it', 'Half', 'A quarter'), start: 'all-of-it' }] },
   { id: 'bitrate', as: 'Then', scope: 'people', label: 'Raise their bitrate', icon: 'hd', needs: 'person', options: [{ id: 'to', label: 'To', icon: 'hd', kind: 'number', note: 'Mbps', min: 1, max: 400, start: '80' }, days('days', 'For', '3')] },

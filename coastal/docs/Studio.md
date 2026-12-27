@@ -34,7 +34,7 @@ For anything someone sets up while they look at it: a card and what stands on it
 ```svelte
 <script>import { Studio } from '../../coastal/studio';</script>
 
-<Studio id={kind} title="Films" full art={film.wide} open={hub.open} onbeside={(beside) => (hub.beside = beside)}>
+<Studio id={kind} title="Movies" full art={film.wide} open={hub.open} onbeside={(beside) => (hub.beside = beside)}>
   {#snippet options()}<Cells title="Badges">…</Cells>{/snippet}
   <Card art={film.tall} name={film.name} {badges} {corners} />
 </Studio>

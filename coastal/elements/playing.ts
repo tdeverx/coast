@@ -36,16 +36,19 @@ export type Chapter = { at: number; title: string };
 /** `type` is one of Jellyfin's: `Intro`, `Recap`, `Preview`, `Commercial` or `Outro`. Others are left alone. */
 export type Segment = { type: string; start: number; end: number };
 
+/** A stretch that can be skipped: `name` is what it is, `label` what a press does. `last` when nothing of this one comes after it, so past it is the next one. */
+export type Skippable = Segment & { name: string; label: string; last?: true };
+
 const skips: Record<string, string> = { Intro: 'Skip intro', Recap: 'Skip recap', Preview: 'Skip preview', Commercial: 'Skip ads', Outro: 'Skip credits' };
 /** How far one press goes in a film, in seconds: back, on, and a page at a time. */
 // by hand: what people know from every other player
 export const hops = { back: 10, on: 30, page: 60 };
 /** Too short to be worth a press, and how near its end counts as the end. by hand: seconds in a film, not on the screen */
 const SHORT = 3, NEAR = 2;
-/** What can be skipped where it is now, and what a button for that says. Nothing where it would only end: what comes next is offered in its own way. */
-export function skippable({ at, length, segments = [] }: Pick<Playing, 'at' | 'length' | 'segments'>): (Segment & { label: string }) | undefined {
-  const now = segments.findLast(({ type, start, end }) => Object.hasOwn(skips, type) && end - start >= SHORT && at >= start && at < end && end < length - NEAR);
-  return now && { ...now, label: skips[now.type]! };
+/** What can be skipped where it is now, what that is called and what a button for it says. Where it would only end, nothing, unless `on`: something comes after it. */
+export function skippable({ at, length, segments = [] }: Pick<Playing, 'at' | 'length' | 'segments'>, on = false): Skippable | undefined {
+  const now = segments.findLast(({ type, start, end }) => Object.hasOwn(skips, type) && end - start >= SHORT && at >= start && at < end && (on || end < length - NEAR));
+  return now && { ...now, name: names[now.type]!, label: skips[now.type]!, ...(now.end >= length - NEAR && { last: true as const }) };
 }
 
 const names: Record<string, string> = { Intro: 'Intro', Recap: 'Recap', Preview: 'Preview', Commercial: 'Ads', Outro: 'Credits' };

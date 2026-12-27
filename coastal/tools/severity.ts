@@ -41,7 +41,7 @@ export function readings({ fps, period, worst, pauses, glass, answer, pictures, 
   ];
   if (film) all.push({
     id: 'film', tone: worse(upTo(film.shown ? film.dropped / film.shown : 0, 0.01, 0.05), film.whole || film.ahead >= 10 ? 'success' : film.ahead >= 3 ? 'warning' : 'danger'),
-    said: `Film ${film.dropped} dropped, ${Math.round(film.ahead)} s ahead`,
+    said: `Video ${film.dropped} dropped, ${Math.round(film.ahead)} s ahead`,
   });
   return all;
 }

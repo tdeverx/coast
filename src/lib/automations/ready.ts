@@ -105,5 +105,5 @@ export const starters: { id: string; name: string; icon: string; steps: () => St
   { id: 'way', name: 'Run a task when it’s quiet', icon: 'moon', steps: () => [made('every', { set: { often: 'day' } }), made('until-quiet'), made('job')] },
   { id: 'ends', name: 'A membership is about to end', icon: 'key', steps: () => [made('member'), made('note', { set: { who: 'admins' } })] },
   { id: 'asked', name: 'Ask an admin about every request', icon: 'shield', steps: () => [made('request'), made('admin', { ways: { approve: [made('approve')], decline: [made('decline')] } })] },
-  { id: 'night', name: 'A note on Friday', icon: 'calendar', steps: () => [made('time'), made('note', { set: { who: 'me', words: 'Film night?' } })] },
+  { id: 'night', name: 'A note on Friday', icon: 'calendar', steps: () => [made('time'), made('note', { set: { who: 'me', words: 'Movie night?' } })] },
 ];

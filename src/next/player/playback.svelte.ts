@@ -3,7 +3,7 @@
 // being made, once, and hand `reel` the elements.
 import { untrack } from 'svelte';
 import { page } from '$app/state';
-import { Hands, type Chapter, type NoteContent, type Playing } from 'coastal';
+import { Hands, type Chapter, type Featured, type NoteContent, type Playing } from 'coastal';
 import { advanceMusic, playMedia, playMusic, playMusicArtist, playMusicQueue, playSavedMusicQueue } from '#lib/playback/client.svelte.js';
 import { createPlaybackEngine } from '#lib/playback/engine.svelte.js';
 import { videoAutoplayReached } from '#lib/playback/listening.js';
@@ -15,6 +15,7 @@ import type { MediaView, PlaybackView } from '#lib/ui/types.js';
 import { Subtitles } from '../card/asks/subtitles.svelte';
 import { told } from '../notes/told';
 import { largeOf } from '../pictures';
+import { upNextOf } from '../titles';
 import type { How } from '../plays.svelte';
 import { placeOf, seasonName, type Detail } from '../title/pages';
 
@@ -77,7 +78,7 @@ export class Playback {
       // With its credits known it goes on that long after they began. Without them, or with nobody at the whole screen to say no, at its end.
       if (ended ? !(engine.saved || engine.saving) : !this.#credits || engine.player.paused || engine.current < this.#until) return;
       this.#went = session.id;
-      void engine.playContinuation(next);
+      void untrack(() => this.#on(next));
     });
     $effect(() => {
       const { outro, player } = this.engine, id = player.session?.id, at = this.engine.current;
@@ -99,6 +100,13 @@ export class Playback {
         if (season && all && !('reading' in all) && !going.signal.aborted) this.among = { title: seasonName(season.seasonNumber ?? 1), show: 'reading' in one ? undefined : one.parents.find(({ kind }) => kind === 'show')?.id, list: all.episodes };
       })().catch(() => { /* Without the list there is no page for it, and the film plays on. */ });
       return () => going.abort();
+    });
+    // Nothing comes after this one. As its credits begin it goes on in the small player, so there is a page to find something else on. Once for each, so who opens it again keeps it. When it is over it stops.
+    $effect(() => {
+      const { engine } = this, id = engine.player.session?.id;
+      if (!id || engine.audioMode || engine.partyRoom || engine.sharedMode || engine.nextBusy || engine.nextError || this.next) return;
+      if (this.#over) { if (!engine.saving) untrack(this.stop); }
+      else if (engine.outro && this.whole && this.#left !== id) { this.#left = id; untrack(this.leave); }
     });
     // Whoever asks for the whole screen, there is something on it.
     $effect.pre(() => { if (this.whole) this.there = true; });
@@ -139,6 +147,8 @@ export class Playback {
   /** The last thing that played, which stays drawn while its picture leaves. */
   #last = $state.raw<Playing>();
   get last(): Playing | undefined { return this.#now ?? this.#last; }
+  /** What the small player shows. Between one and the next, while that already has the screen, the last one stays there. */
+  readonly small = $derived.by((): Playing | undefined => this.#now ?? (this.upNext && this.#last && { ...this.#last, loading: true }));
   /** What is being said right now. */
   readonly words = $derived(this.engine.captions.map((cue) => cue.text.replace(/<[^>]+>/g, '')).join('\n') || undefined);
   readonly next = $derived(this.engine.audioMode ? undefined : this.engine.next ?? undefined);
@@ -161,15 +171,39 @@ export class Playback {
   /** Where in this one that is, in seconds. */
   readonly #until = $derived.by(() => { const length = this.#now?.length ?? 0; return this.#credits ? Math.min(length, this.#credits.at + (page.data.user?.settings?.autoplayCountdownSeconds ?? 15)) : length; });
 
+  /** The next one can be offered now, and someone is looking who may say yes to it. */
+  readonly #offers = $derived.by(() => {
+    const now = this.#now, session = this.engine.player.session;
+    if (!this.whole || !now || !session || now.kind === 'song' || this.host || !this.next?.available || this.#stays === session.id) return false;
+    return this.#over || !!this.engine.outro || now.length - now.at <= NEXT;
+  });
+  /** Which one went back to the small player at its credits. */
+  #left = $state<string>();
+  /** Going on to it, until that plays. What was shown of it stays meanwhile. */
+  #going = $state.raw<{ from: string; to: Featured }>();
+  /**
+   * What comes next, once this one has nothing more to tell: at its credits, or when it is over. It then has the whole screen.
+   * For one nobody marked the credits of it is only a note before that, see `offer`, and one that then starts by itself just starts.
+   */
+  readonly upNext = $derived.by((): Featured | undefined => {
+    const now = this.#now ?? this.#last, next = this.next;
+    if (this.#going && this.#going.from === now?.id && this.whole) return this.#going.to;
+    // In a party it stays a note: the others are still at the credits, and the chat is over the film.
+    if (this.engine.partyRoom || this.engine.sharedMode || !this.#offers || !next || !now || !(this.engine.outro || (this.#over && (!this.#goes || this.engine.credits.reason === 'terminal')))) return;
+    return upNextOf(next, this.#goes && !this.#over ? this.#until - now.at : undefined);
+  });
+
+  /** Its credits are what the small player is there for now, so it stays in sight. */
+  readonly rolls = $derived(!!this.upNext || (!this.whole && !!this.#left && this.#left === this.engine.player.session?.id));
+
   /** Near the end of an episode, the next one, and once it is over what can be done then. Only on the whole screen, where someone is looking. */
   readonly offer = $derived.by((): NoteContent[] => {
     const now = this.#now, next = this.next, session = this.engine.player.session;
     if (!this.whole || !now || !session || now.kind === 'song' || this.host) return [];
     const ready = !!next?.available, stays = this.#stays === session.id;
     if (this.#over && (!ready || stays)) return this.#ending(now, session.id);
-    if (!ready || stays) return [];
+    if (!next || !this.#offers || this.upNext) return [];
     const left = this.#until - now.at;
-    if (!this.#over && now.length - now.at > NEXT && !this.engine.outro) return [];
     return [{ id: `next-${next.id}`, title: next.kind === 'episode' ? 'Next episode' : 'Up next', line: [placeOf(next, true), next.title].filter(Boolean).join('  '), art: largeOf(next.backdrop ?? next.poster), left: this.#goes && !this.#over ? Math.max(0, left) : undefined,
       actions: [{ text: 'Play now', icon: 'play', tone: 'success', run: this.skip }, { text: 'Stay', icon: 'close', run: this.stay }] }];
   });
@@ -207,7 +241,13 @@ export class Playback {
   skip = () => {
     if (this.engine.audioMode) return void advanceMusic().catch((cause) => told.failed('Playing', cause));
     const next = this.next;
-    if (next) void this.engine.playContinuation(next);
+    if (next) void this.#on(next);
+  };
+  /** On to that one. Where it had the screen already, it keeps it until it plays, or until that went wrong. */
+  #on = async (next: MediaView) => {
+    const to = this.upNext, from = this.#now?.id, going = to && from ? { from, to: { ...to, note: undefined } } : undefined;
+    this.#going = going;
+    try { await this.engine.playContinuation(next); } finally { if (this.#going === going && this.last?.id === from) this.#going = undefined; }
   };
   /** Back to its start, or right at the start to the one before. */
   back = () => {
@@ -220,7 +260,7 @@ export class Playback {
   /** The queue that was kept, in place of this one. */
   saved = () => void playSavedMusicQueue().catch((cause) => told.failed('Playing', cause));
   stop = () => { this.fresh = true; this.whole = false; void this.engine.close(); };
-  full = () => { this.fresh = false; this.whole = true; };
+  full = () => { if (this.upNext) this.stay(); this.fresh = false; this.whole = true; };
   leave = () => { this.fresh = false; this.whole = false; };
 
   /** In the hub it is the first thing going on. */

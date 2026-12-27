@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { iconOf, picturesOf, softerOf } from '../src/next/pictures';
+import { iconOf, isWide, picturesOf, softerOf } from '../src/next/pictures';
 
 const episode = {
   poster: '/own/still', backdrop: null, kind: 'episode',
@@ -41,4 +41,10 @@ test('every picture Coast keeps copies of has smaller ones under one address, an
   expect(softerOf(own)).toEqual([`${own}&size=card`, `${own}&size=tiny`]);
   for (const other of ['https://image.tmdb.org/t/p/original/a.jpg', '/api/v1/artwork/tmdb/w780/a.png?variant=logo-crop-v1', '/api/v1/profile/avatar/a', '/api/v1/artwork/05ef39fa-13b9-4c07-a1a6-fd355f852d46/item/logo?tag=a', '/drawn.webp'])
     expect(softerOf(other)).toEqual([]);
+});
+
+test('only what has a wide picture somewhere counts as wide', () => {
+  expect(isWide(episode)).toBe(true);
+  expect(isWide({ poster: '/own/poster', backdrop: null })).toBe(false);
+  expect(isWide({ poster: '/own/poster', backdrop: '/own/backdrop' })).toBe(true);
 });

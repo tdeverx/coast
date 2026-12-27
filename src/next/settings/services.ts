@@ -64,7 +64,7 @@ export const connected: Service[] = [
       one('jellyfin-search', 'Who looks for subtitles', 'subtitles', choices({ viewer: 'Whoever watches', server: 'The server' }), { keeps: 'integration.subtitleSearch' }),
     ] },
   ] },
-  { id: 'tmdb', name: 'TMDB', icon: 'film', for: 'Films and series', asks: [secret()], groups: [] },
+  { id: 'tmdb', name: 'TMDB', icon: 'film', for: 'Movies and shows', asks: [secret()], groups: [] },
   { id: 'seerr', name: 'Seerr', icon: 'ticket', for: 'Requests', asks: [address, secret()], groups: [
     { id: 'server-seerr', name: 'What it may do', settings: [
       onOff('seerr-private', 'On your own network', 'home', false, { keeps: 'integration.privateNetwork', also: 'private address' }),
