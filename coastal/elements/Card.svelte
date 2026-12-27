@@ -32,8 +32,8 @@
     icon?: IconName;
     /** A circle is for a person. */
     shape?: 'poster' | 'wide' | 'square' | 'circle';
-    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. */
-    size?: 'card' | 'large';
+    /** `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `small` is for where very many stand together, as in a side. */
+    size?: 'small' | 'card' | 'large';
     /** Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. */
     logo?: string;
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
@@ -182,7 +182,7 @@
     </span></Surface>
   </div>
 {:else}
-<div class="card" class:large>
+<div class="card" class:small={size === 'small' && place === 'page'} class:large>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
   {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
 </div>
@@ -190,6 +190,7 @@
 
 <style>
   .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
+  .small { --outer-card: var(--size-dial); }
   .large { --outer-card: var(--size-panel); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */
   .row { --outer-height: calc(var(--height-row) - var(--space-nest)); flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); }

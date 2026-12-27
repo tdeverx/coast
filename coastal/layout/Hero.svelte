@@ -43,7 +43,7 @@
     place?: 'top' | 'across';
     /** Something lies over it, like a film or an open search. Everything in it waits. */
     covered?: boolean;
-    /** As high as the screen, for a page that has nothing under it, like one that did not load. */
+    /** As high as the screen, for a page that has nothing under it, like one that did not load, or for one `across` whose `row` is the rest of the page. */
     full?: boolean;
     /** How long a picture stays, before its trailer and after it, in seconds. */
     hold?: number;
@@ -251,7 +251,7 @@
 
 <style>
   header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
-  [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
+  [data-place='across'] { height: max(calc(var(--width-name) + var(--more)), calc(100svh * var(--full))); }
   .scene { position: absolute; inset: 0; }
   .open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
