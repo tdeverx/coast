@@ -1,6 +1,6 @@
 <!-- Who you are: your picture, what you are called and where, and who lives with you. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Field, Profile, Stack, Switch, Swap } from '../../../coastal';
+  import { Button, Card, Cell, Cells, Dialog, Field, Stack, Switch, Swap } from '../../../coastal';
   import { people as faces } from '../../hub/people';
   import type { Settings } from '../list.svelte';
   import Lines from '../Lines.svelte';
@@ -16,6 +16,7 @@
   const name = $derived(about.name ?? face.name), write = (what: Mine['about'][string]) => mine.write(me, what);
   /** The profiles in your home, which have no account of their own. */
   const home = $derived(running.people.all.filter(({ home }) => home?.of === someone?.name));
+  const picture = () => onopen('picture');
   let open = $state(false), other = $state('');
   const sees = $derived({ public: 'Everyone', friends: 'Friends', private: 'Only you' }[settings.now.audience as string]);
 </script>
@@ -26,9 +27,8 @@
 {/snippet}
 
 <Stack>
-  <Profile {name} art={about.face ?? face.face} line={about.bio || (managed ? 'In Morgan’s home' : `@${about.username ?? me}`)} href="#profile-{me}" />
+  <Card size="alone" shape="circle" {name} art={about.face ?? face.face} action={{ icon: 'image', label: 'Change the picture', onclick: picture }} onclick={picture} />
   <Cells label="You">
-    <Cell icon="image" label="Picture" opens onclick={() => onopen('picture')} />
     <Cell icon="user" label="Name"><Field required length={60} value={name} ondone={(name) => name.trim() && write({ name })} /></Cell>
     {#if !managed}
       <Cell icon="atSign" label="Username"><Field required value={about.username ?? me} ondone={(username) => username.trim() && write({ username })} /></Cell>

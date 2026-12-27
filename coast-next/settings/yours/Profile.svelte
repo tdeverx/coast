@@ -1,6 +1,6 @@
 <!-- Someone in your home: who they are, and how much of what you can do is theirs. -->
 <script lang="ts">
-  import { Cell, Cells, Field, Stack, Switch } from '../../../coastal';
+  import { Card, Cell, Cells, Field, Stack, Switch } from '../../../coastal';
   import { rightOf } from '../../people/access';
   import { sum } from '../../people/hours';
   import type { Someone } from '../../people/people.svelte';
@@ -16,8 +16,8 @@
 </script>
 
 <Stack>
+  <Card size="alone" shape="circle" name={who.name} art={about.face ?? who.face} action={{ icon: 'image', label: 'Change the picture', onclick: onpicture }} onclick={onpicture} />
   <Cells label={who.name}>
-    <Cell art={about.face ?? who.face} label="Picture" opens onclick={onpicture} />
     <Cell icon="user" label="Name"><Field required value={who.name} ondone={(name) => { if (name.trim()) who.name = name; }} /></Cell>
     <Cell icon="key" label="PIN"><Field kind="password" pattern="[0-9]{4}" autocomplete="off" placeholder={about.pin ? 'Set' : 'None'} ondone={(pin) => { mine.about[who.id] = { ...about, pin: !!pin }; }} /></Cell>
   </Cells>
