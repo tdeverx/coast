@@ -1,22 +1,24 @@
-<!-- What stands in the menu, as lines: a step in, all at once, or with a picture. -->
+<!-- What stands in the menu, as lines: a step in, all at once, with a picture, or the last two together. -->
 <script lang="ts">
-  import { Button, Cell, Divider, Stack, Swap, Tiles } from '../../coastal';
+  import { Button, Cell, Divider, Icon, Stack, Swap, Tiles } from '../../coastal';
   import type { Menus } from './state.svelte';
   import { inside, type Place } from './splits';
   let { menus, into = $bindable(), leave }: { menus: Menus; /** The place that is a step in. */ into?: string; leave: () => void } = $props();
-  const deep = $derived(menus.places.find(({ id }) => id === into)), once = $derived(menus.form === 'once' && !menus.own), pictures = $derived(menus.form === 'pictures');
+  const deep = $derived(menus.places.find(({ id }) => id === into)), once = $derived((menus.form === 'once' || menus.form === 'mixed') && !menus.own), pictures = $derived(menus.form === 'pictures' || menus.form === 'mixed');
   const go = (place?: string, part?: string) => { leave(); menus.go({ place, part }); };
   const count = (place: Place) => String(inside(place).length);
   const here = (place?: string, part?: string) => !menus.at.title && menus.at.place === place && (part === undefined || menus.at.part === part);
   const tile = (place: Place, part?: Place) => { const of = part ?? place, items = inside(of), opens = !part && !!place.opens; return { id: `menu-${of.id}`, label: of.name, icon: of.icon, line: of.line ? `${of.line}, ${items.length}` : String(items.length), fit: 'row' as const, art: (items[0])?.wide, shape: 'behind' as const, here: here(place.id, part?.id), opens, run: () => (opens ? (into = place.id) : go(place.id, part?.id)) }; };
 </script>
 
+<!-- Over a picture a tint is hard to see, so the one you are in has the check of any line. -->
+{#snippet current({ here }: { here: boolean })}{#if here}<Icon name="check" />{/if}{/snippet}
 {#snippet lines(place: Place)}{#each place.parts ?? [] as part (part.id)}<Cell icon={part.icon} label={part.name} value={part.page ? undefined : count(part)} pressed={here(place.id, part.id)} onclick={() => go(place.id, part.id)} />{/each}{/snippet}
 
 <Swap id={deep?.id ?? 'all'} what={{ deep }}>{#snippet children({ deep }, now)}<Stack gap="tight">
   {#if deep}
     <Cell icon="left" label={deep.name} onclick={() => (into = undefined)} />
-    {#if pictures}<Tiles tiles={deep.parts!.map((part) => tile(deep, part))} {now} empty="" onpick={({ run }) => run()} />{:else}{@render lines(deep)}{/if}
+    {#if pictures}<Tiles tiles={deep.parts!.map((part) => tile(deep, part))} {now} empty="" onpick={({ run }) => run()} end={current} />{:else}{@render lines(deep)}{/if}
   {:else}
     {#if once}
       <!-- What is not part of the split takes one line, so the places have the rest. -->
@@ -27,7 +29,7 @@
       <Divider />
     {:else if !menus.split.own && menus.form !== 'strip'}<Cell icon="home" label="For You" pressed={here()} onclick={() => go()} />{/if}
     {#if menus.form !== 'strip'}
-      {#if pictures}<Tiles tiles={menus.places.map((place) => tile(place))} {now} empty="" onpick={({ run }) => run()} />
+      {#if pictures}<Tiles tiles={menus.places.map((place) => tile(place))} {now} empty="" onpick={({ run }) => run()} end={current} />
       {:else}{#each menus.places as place (place.id)}
         {#if place.opens && once}<Cell heading label={place.name} />{@render lines(place)}
         {:else}<Cell icon={place.icon} label={place.name} line={place.line} value={place.opens ? undefined : count(place)} pressed={place.opens ? undefined : here(place.id)} opens={place.opens} onclick={() => (place.opens ? (into = place.id) : go(place.id))} />{/if}

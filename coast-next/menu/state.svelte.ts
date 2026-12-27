@@ -5,10 +5,12 @@ import { title, titles, about, type Title } from './titles';
 
 /** `find` is what someone came for: it stands first. */
 export type At = { place?: string; part?: string; title?: string; find?: string };
-export type Form = 'steps' | 'once' | 'pictures' | 'named' | 'strip';
+export type Form = 'mixed' | 'steps' | 'once' | 'pictures' | 'named' | 'strip';
 /** What each is good and bad at is about the types, seven lines of them. */
-export const forms: { id: Form; name: string; idea: string; good: string; bad: string; /** The one I would take. */ mine?: boolean }[] = [
-  { id: 'once', name: 'All at once', idea: 'Everything on one sheet.', mine: true,
+export const forms: { id: Form; name: string; idea: string; good: string; bad: string; /** The one that was picked. */ picked?: boolean }[] = [
+  { id: 'mixed', name: 'Combined', idea: 'Says where you are, icons on top, pictures below.', picked: true,
+    good: 'You always see which type you are in, and any other is one press more. The same pill opens and closes it.', bad: 'For You, Discover, Later and Upcoming are only icons.' },
+  { id: 'once', name: 'All at once', idea: 'Everything on one sheet.',
     good: 'One press to any type. For You, Discover, Later and Upcoming share one line, so the types have the rest.', bad: 'Those four are only icons. Discover and Later are for all types together.' },
   { id: 'steps', name: 'Step in', idea: 'Each type has its own pages.',
     good: 'Closest to today. Discover only films, or keep only books for later.', bad: 'Always two presses, and Discover and Later are there seven times.' },
@@ -22,7 +24,7 @@ export const forms: { id: Form; name: string; idea: string; good: string; bad: s
 const asked = new URLSearchParams(location.search);
 
 export class Menus {
-  form = $state<Form>(forms.find(({ id }) => id === asked.get('menu'))?.id ?? 'once');
+  form = $state<Form>(forms.find(({ id }) => id === asked.get('menu'))?.id ?? 'mixed');
   id = $state(splits.find(({ id }) => id === asked.get('split'))?.id ?? 'types');
   /** What stands in a menu of your own. */
   picked = $state(picked);
@@ -47,6 +49,8 @@ export class Menus {
   readonly always = $derived(this.own ? [] : always);
   readonly place = $derived(this.one(this.at));
   readonly name = $derived(this.nameOf(this.at));
+  /** What a title is stands on the button too, so that never gets longer than the longest type. */
+  readonly stands = $derived(this.at.title ? this.ways(title(this.at.title))[0]?.place : this.place);
   readonly icon = $derived(this.place?.icon ?? 'home');
   readonly before = $derived(this.trail.length ? this.nameOf(this.trail.at(-1)!) : undefined);
 
@@ -64,10 +68,10 @@ export class Menus {
   /** A type with pages of its own opens on its library. */
   whole(at: At): At { return this.paged && !at.part && this.places.some(({ id }) => id === at.place) ? { ...at, part: `${at.place}-library` } : at; }
   /** Another menu on the same page, and open, since that is what there is to see. */
-  change = async (form: Form) => {
+  change = async (form: Form, open = true) => {
     this.open = false; this.form = form;
     this.at = this.at.title ? this.at : this.whole({ place: this.at.place }); this.trail = [];
-    await tick(); this.open = form !== 'strip' && form !== 'named';
+    await tick(); this.open = open && form !== 'strip' && form !== 'named';
   };
   /** Another split starts at the front, with its menu open, since that is what there is to see. */
   take = async (id: string, open = true) => {
@@ -75,7 +79,7 @@ export class Menus {
     if (!open) return;
     await tick(); this.open = this.form !== 'strip' && this.form !== 'named';
   };
-  ways = (one: Title) => waysTo(one, one.away || one.soon ? always : this.places);
+  ways(one: Title) { return waysTo(one, one.away || one.soon ? always : this.places); }
   /** To where it stands, with it in front. */
   find = (one: Title) => { const way = this.ways(one)[0]; if (way) this.go({ place: way.place.id, part: way.part?.id, find: one.id }); };
 

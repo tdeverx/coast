@@ -2,7 +2,7 @@
 <script lang="ts">
   import { Cell, Cells, Stack, Switch, screen } from '../../coastal';
   import { cases, pool, said, splits } from './splits';
-  import type { Menus } from './state.svelte';
+  import { forms, type Menus } from './state.svelte';
   import { title } from './titles';
   let { menus }: { menus: Menus } = $props();
   const split = $derived(menus.split), kind = $derived(menus.kind);
@@ -19,7 +19,7 @@
 
 <Stack>
   <!-- What is said of a menu is said with the types in it. -->
-  {#if split.picked}{@render verdict(kind.name, kind, kind.mine ? 'The one I would take' : undefined)}{:else}{@render verdict(split.name, split)}{/if}
+  {#if split.picked}{@render verdict(kind.name, kind, kind.picked ? 'Picked' : undefined)}{:else}{@render verdict(split.name, split)}{/if}
   {#if split.id === 'yours'}
     <Cells title="Your places">{#each pool as { id, name, icon } (id)}<Cell {icon} label={name}><Switch label={name} on={menus.picked.includes(id)} onchange={(on) => (menus.picked = on ? [...menus.picked, id] : menus.picked.filter((one) => one !== id))} /></Cell>{/each}</Cells>
   {/if}
@@ -29,5 +29,6 @@
       <Cell art={title(id).tall} label={name} line={ways.map(said).join(' and ')} value={ways.length > 1 ? `${ways.length} places` : undefined} opens onclick={() => { menus.find(title(id)); done(); }} />
     {/each}
   </Cells>
+  <Cells title="Kind of menu">{#each forms as { id, name, idea, picked } (id)}<Cell label={name} line={idea.slice(0, -1)} value={picked ? 'Picked' : undefined} pressed={menus.form === id} onclick={() => { done(); menus.change(id, false); }} />{/each}</Cells>
   <Cells title="How it is split">{#each splits as { id, name, idea, picked } (id)}<Cell label={name} line={idea.slice(0, -1)} value={picked ? 'Picked' : undefined} pressed={menus.id === id} onclick={() => { menus.take(id, false); done(); }} />{/each}</Cells>
 </Stack>
