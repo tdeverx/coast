@@ -490,6 +490,10 @@ export function createPlaybackEngine(options: {
     streamFailure = reason;
     if (!failureTimer) failureTimer = setInterval(checkStreamFailure, 1000);
   }
+  function nativeFailure() {
+    if (media?.error && [3,4].includes(media.error.code)) void failure({ code: media.error.code });
+    else streamInterrupted({ code: media?.error?.code });
+  }
   // Alone someone sees that it loads and can leave. In a party everyone waits for them.
   const waitsInParty = $derived(!!partyRoom && !sharedMode && !!src && !error && player.role === 'playback');
   $effect(() => {
@@ -498,10 +502,6 @@ export function createPlaybackEngine(options: {
     const timer = setInterval(() => { if (media && loading(media, performance.now()) >= stuckAfterMs) void failure(); }, 1000);
     return () => clearInterval(timer);
   });
-  function nativeFailure() {
-    if (media?.error && [3,4].includes(media.error.code)) void failure({ code: media.error.code });
-    else streamInterrupted({ code: media?.error?.code });
-  }
   async function failure(reason: { status?: number; code?: number } = {}) {
     const session = player.session;
     if (preview || !src || !session || session.id === failedSessionId || player.role !== 'playback') return;
