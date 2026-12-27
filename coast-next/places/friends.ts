@@ -50,7 +50,7 @@ export const sofa = (): Scene => {
       // The light of what is on falls on the wall and the floor.
       if (show.soft) { pen.globalAlpha = 0.5 * flick; pen.drawImage(show.soft, mid - h * 1.9, -h * 0.35, h * 3.8, h * 1.7); pen.globalAlpha = 1; } glow(pen, tone, mid, h * 1.02, h * 1.2, 0.22 * flick);
       // The poster over the sofa.
-      if (show.full) { const high = h * 0.34, broad = high * 1.78, spot = { x: mid - broad / 2, y: h * 0.035, width: broad, height: high }; pen.save(); pen.shadowColor = 'rgba(0,0,0,.7)'; pen.shadowBlur = h * 0.05; pen.shadowOffsetY = h * 0.015; cornered(pen, spot, corner); pen.fillStyle = '#000'; pen.fill(); pen.restore(); pin(pen, spot, corner, show.full); }
+      if (show.full) { const high = h * 0.34, broad = high * 1.78, spot = { x: mid - broad / 2, y: h * 0.035, width: broad, height: high }; pen.save(); pen.shadowColor = 'rgba(0,0,0,.7)'; pen.shadowBlur = h * 0.05; pen.shadowOffsetY = h * 0.015; cornered(pen, spot, corner * 2); pen.fillStyle = '#000'; pen.fill(); pen.restore(); pin(pen, spot, corner * 2, show.full); }
       const cloth = (y: number, y2: number, up: number, down: number) => { const fill = pen.createLinearGradient(0, y, 0, y2), of = (n: number) => rgb([26 + tone[0] * n * flick, 26 + tone[1] * n * flick, 34 + tone[2] * n * flick]); fill.addColorStop(0, of(up)); fill.addColorStop(1, of(down)); return fill; };
       pen.fillStyle = 'rgba(0,0,0,.6)'; pen.beginPath(); pen.ellipse(mid, foot + h * 0.012, wide * 0.53, h * 0.028, 0, 0, TURN); pen.fill();
       for (let i = 0; i < SEATS; i++) { cornered(pen, { x: x + arm + i * one + 2, y: top, width: one - 4, height: seat - top + h * 0.05 }, corner * 1.6); pen.fillStyle = cloth(top, seat, i === lit ? 0.42 : 0.3, 0.12); pen.fill(); }

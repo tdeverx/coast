@@ -1,35 +1,45 @@
-<!-- What someone said, large, on the artwork out of focus. Pressed, it opens and has all of it. One that gives something away stays out of focus until it is pressed. -->
+<!--
+  What someone said, on the same blurred paper as a ticket, and as large as any wide card. It answers like one. Pressed, it goes on to the rest of what they said.
+  One that gives something away says so first, and only a press brings the words into focus. With `behind` it lies on a pile, as a `Deck` does, and a press brings up the next.
+-->
 <script lang="ts">
-  import { Avatar, Blurred, Text } from './kit';
+  import { Avatar, Blurred, Look, Plane, Swap, Text, useAnswer, useMotion, useNearby } from './kit';
   import Stars from './Stars.svelte';
   import type { Review } from '../rows/said';
-  let { one, open = false, onclick }: { one: Review; open?: boolean; onclick?: () => void } = $props();
+  let { one, open = false, behind = [], line, onclick }: { one: Review; open?: boolean; /** The pictures of those under it. */ behind?: string[]; /** Stands under it, for a pile. */ line?: string; onclick?: () => void } = $props();
+  const { share } = useMotion(), here = useNearby(), answer = useAnswer(() => true, () => false);
+  /** by hand: held down is three steps. Two lines leave room for the rest of it */
+  const HELD = 3, held = $derived(answer.steps >= HELD), LINES = { all: 2, best: 3, rest: 3 } as const;
   let told = $state(false);
-  const shut = $derived(!!one.spoils && !told);
+  const shut = $derived(!!one.spoils && !told), says = $derived(shut ? 'shut' as const : open ? 'all' as const : 'best' as const);
 </script>
-<button class="quote" class:open class:shut data-corner onclick={() => { if (shut) told = true; else onclick?.(); }}>
-  <Blurred art={one.art} />
-  <span class="shade"></span>
-  <span class="words"><span class="line"><Text role="title">{one.best}</Text></span><span class="all" aria-hidden={!open}><span><Text role="read">{one.text}</Text></span></span></span>
-  {#if one.spoils}<span class="warns"><Text>{one.spoils}</Text></span>{/if}
-  <span class="by"><Avatar name={one.name} art={one.face} /><span class="who"><Text lines={1}>{one.name}</Text><Text role="small" quiet lines={1}>{one.when}</Text></span><Stars value={one.value} /></span>
-</button>
+{#snippet paper(art: string)}<span class="paper" data-corner><Blurred {art} paper hides /></span>{/snippet}
+<div class="quote" class:pile={behind.length} {@attach here.watch} {@attach share('--near', () => here.near, 'push')}>
+  <div class="body">
+    {#each behind.slice(0, 2) as art, i (i)}<span class={['under', i ? 'left' : 'right']}><Look shape="wide" aside={here.aside}>{@render paper(art)}</Look></span>{/each}
+    <Look shape="wide" near={here.near} held={held} aside={here.aside}>{@render paper(one.art)}</Look>
+    <Plane><div class="on">
+      <div class="words"><Swap id="{one.name} {says}" what={one}>{#snippet children(now)}{#if says === 'shut'}<Text role="title">{now.spoils}</Text>{:else}<div class="said"><Text role="title" lines={LINES[says]}>{now.best}</Text>{#if says === 'all'}<Text role="read" lines={LINES.rest}>{now.text}</Text>{/if}</div>{/if}{/snippet}</Swap></div>
+      <div class="name"><Swap id={one.name} what={one}>{#snippet children(now)}<div class="by"><Avatar name={now.name} art={now.face} /><span class="who"><Text lines={1}>{now.name}</Text>{#if now.when}<Text role="small" quiet lines={1}>{now.when}</Text>{/if}</span><Stars value={now.value} /></div>{/snippet}</Swap></div>
+    </div></Plane>
+    <button class="hit" type="button" data-corner aria-label="{one.name}: {shut ? one.spoils : one.best}" onclick={() => { if (shut) told = true; else onclick?.(); }} {@attach answer.watch}></button>
+  </div>
+  {#if line}<Text lines={1}>{line}</Text>{/if}
+</div>
 <style>
-  .quote { --corner: var(--radius); --side: var(--size-card); position: relative; isolation: isolate; flex: none; display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-gap); width: calc(var(--size-card) * 1.45); height: calc(var(--size-card) * 1.2); padding: var(--space-gap); border: 0; background: none; color: var(--ink); text-align: start; overflow: hidden; cursor: pointer; transition: width var(--motion), scale var(--motion); }
-  .quote.open { width: var(--width-name); }
-  .quote:active { scale: 0.98; }
-  .shade { position: absolute; inset: 0; background: var(--canvas); opacity: 0.45; transition: opacity var(--motion); }
-  .quote:hover .shade { opacity: 0.3; }
-  .words, .by, .warns { position: relative; }
-  .words { min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; transition: filter var(--motion), opacity var(--motion); }
-  .line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; overflow: hidden; }
-  .open .line { -webkit-line-clamp: 2; line-clamp: 2; }
-  .all { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows var(--motion), opacity var(--motion), margin var(--motion); }
-  .all > span { min-height: 0; overflow: hidden; width: calc(var(--width-name) - 2 * var(--space-gap)); }
-  .open .all { grid-template-rows: 1fr; opacity: 1; margin-top: var(--space-nest); }
-  .shut .words { filter: blur(9px); opacity: 0.7; }
-  .warns { position: absolute; inset: 0 0 calc(var(--size-control) + var(--space-gap)); display: grid; place-items: center; opacity: 0; transition: opacity var(--motion); pointer-events: none; }
-  .shut .warns { opacity: 1; }
-  .by { display: flex; align-items: center; gap: var(--space-nest); }
-  .who { flex: 1; min-width: 0; }
+  .quote { --near: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
+  .body { position: relative; width: max-content; }
+  .paper { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; background: var(--fill-quiet); }
+  .on { position: absolute; inset: var(--space-gap); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-nest); }
+  .words { flex: 1; min-height: 0; }
+  .name { flex: none; height: var(--size-control); }
+  .said { display: grid; gap: var(--space-nest); }
+  .by { display: flex; min-height: var(--size-control); align-items: center; gap: var(--space-nest); }
+  .who { flex: 1; min-width: 0; display: grid; }
+  .hit { --corner: var(--radius); --side: var(--tall); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+  /* The pile of a `Deck`: by hand: half the turn, as a wide card is about twice as wide, and the same way out. */
+  .pile { gap: var(--space-edge); padding-block-start: var(--space-gap); margin-inline-end: var(--space-edge); }
+  .under { position: absolute; inset: 0; transform-origin: bottom; pointer-events: none; }
+  .left { transform: translateX(calc(-1 * (var(--space-nest) + var(--near) * var(--space-gap)))) rotate(calc(-0.004turn - var(--near) * 0.004turn)); } /* by hand: as said above, less far as it is wider */
+  .right { transform: translateX(calc(var(--space-nest) + var(--near) * var(--space-gap))) rotate(calc(0.004turn + var(--near) * 0.004turn)); } /* by hand: as said above */
 </style>

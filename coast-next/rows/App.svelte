@@ -31,7 +31,7 @@
 
   // As long as it takes: what does not fit steps back.
   let room = $state(120), slice = $state(places[3]!.id), seen = $state(places.slice(0, 3).map(({ id }) => id)), hue = $state(colours[3]!.id);
-  let quote = $state('');
+  let quote = $state(''), stop = $state(10);
   // Someone's row.
   let whose = $state(people[4]!.id);
   const who = $derived(people.find(({ id }) => id === whose)!);
@@ -129,10 +129,10 @@
   <Section title="What people say" mark={markOf(79)} steps>{#each reviews as one (one.name)}<Quote {one} open={quote === one.name} onclick={() => (quote = quote === one.name ? '' : one.name)} />{/each}</Section>
   <Section title="Reviews" mark={markOf(80)}><Spread all={everyone} art={saltglass} /></Section>
   <Section title="In their words" mark={markOf(81)}><Subtitles all={reviews.filter((one) => !one.spoils)} {stills} /></Section>
-  <Section title="What they all mention" mark={markOf(82)}><Mentions all={mentions} art={saltglass} /></Section>
-  <Section title="For and against" mark={markOf(83)}><Versus {loved} {less} /></Section>
+  <Section title="What they all mention" mark={markOf(82)}><Mentions all={mentions} /></Section>
+  <Section title="For and against" mark={markOf(83)} steps><Versus all={loved} line="31 loved it" /><Versus all={less} line="9 did not" /></Section>
 
-  <Section title="Where your friends are" mark={markOf(84)}><Standing all={stops} who={standing} you={10} onopen={none} /></Section>
+  <Section title="Where your friends are" mark={markOf(84)} at={10} foot steps>{#each stops as one, i (one.id)}<Standing faces={standing.filter(({ at }) => at === i)}><Strip name={one.name} line={`Season ${one.season}, episode ${one.at}`} short={String(one.at)} art={one.art} open={stop === i} sealed={i > 10}>{#snippet children(picture)}<Card shape="wide" name={one.name} {picture} slim={stop !== i} onpoint={(is) => { if (is && i <= 10) stop = i; }} onclick={() => (stop = i)} />{/snippet}</Strip></Standing>{/each}</Section>
   <Section title="Friends who know it" mark={markOf(85)}><Scene as="drift" all={hearts} onopen={none} /></Section>
   <Section title="Who’s in?" mark={markOf(86)}><Scene as="sofa" all={seats} onopen={none} action="Ask everyone" /></Section>
   <Section title="Postcards" mark={markOf(87)} steps>{#each cards as one (one.place)}<Post {...one} />{/each}</Section>
@@ -141,7 +141,7 @@
   <!-- Days in a row. None of them takes anything away for a day off. -->
   <Section title="Your year in rings" mark={markOf(89)}><Scene as="rings" all={weeks} onopen={does.open} /></Section>
   <Section title="Every night a light" mark={markOf(90)}><Scene as="lights" all={nights} onopen={does.open} /></Section>
-  <Section title="Day after day" mark={markOf(91)}><Links {days} onopen={does.open} /></Section>
+  <Section title="Day after day" mark={markOf(91)} steps><Links {days} onopen={does.open} /></Section>
   <Section title="What you grew this month" mark={markOf(92)}><Scene as="vine" all={leaves} onopen={does.open} /></Section>
   <Section title="What you keep up" mark={markOf(93)} foot steps>{#each kept as one (one.name)}<Runs {...one} />{/each}</Section>
 

@@ -23,7 +23,7 @@ export const rings = (): Scene => {
       });
       const dusk = pen.createLinearGradient(0, 0, 0, h * 0.5); for (let i = 0; i <= 6; i++) dusk.addColorStop(i / 6, `rgba(0,0,0,${soft(1 - i / 6)})`); pen.fillStyle = dusk; pen.fillRect(0, 0, w, h * 0.5);
       // What it was, where the ring is touched.
-      const film = films[on]; if (on >= 0 && film?.much && film.poster) { const much = soft(light[on]!), high = h * 0.42 * (0.9 + 0.1 * much), broad = high / 1.5; pen.globalAlpha = much; pen.save(); pen.shadowColor = 'rgba(0,0,0,.6)'; pen.shadowBlur = 30; pen.restore(); pin(pen, { x: clamp(hand.x + 22, 12, w - view.end - broad - 12), y: clamp(hand.y - high / 2, 8, h - high - 8), width: broad, height: high }, corner, film.poster); pen.globalAlpha = 1; }
+      const film = films[on]; if (on >= 0 && film?.much && film.poster) { const much = soft(light[on]!), high = h * 0.42 * (0.9 + 0.1 * much), broad = high / 1.5; pen.globalAlpha = much; pen.save(); pen.shadowColor = 'rgba(0,0,0,.6)'; pen.shadowBlur = 30; pen.restore(); pin(pen, { x: clamp(hand.x + 22, 12, w - view.end - broad - 12), y: clamp(hand.y - high / 2, 8, h - high - 8), width: broad, height: high }, corner * 2, film.poster); pen.globalAlpha = 1; }
     },
     press: () => (on >= 0 ? on : undefined),
   };

@@ -1,6 +1,6 @@
-<!-- What someone gave, in one star and a number, or a cross-section of five. -->
+<!-- What someone gave, as one star and a number. -->
 <script lang="ts">
-  import { Icon, Text } from '../../coastal';
+  import { Icon, Text } from './kit';
   let { value }: { value: number } = $props();
 </script>
 <span class="stars"><Icon name="star" size="small" tone="warning" on /><Text counts>{value}</Text></span>
