@@ -17,11 +17,6 @@ A picture that holds something back until it is `open`: the `picture` of a `Card
 
 <!-- /options -->
 
-# Veil
-
-<!-- options -->
-<!-- /options -->
-
 ## Use
 
 A concept, not approved. The `picture` of a [Card](Card.md) that does not show all of itself at first.

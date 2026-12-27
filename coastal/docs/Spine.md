@@ -17,11 +17,6 @@ A book on a shelf: its back until it is `open`, and then it turns and shows its 
 
 <!-- /options -->
 
-# Spine
-
-<!-- options -->
-<!-- /options -->
-
 ## Use
 
 A concept, not approved. For what has a back, like books and comics. A film has none.

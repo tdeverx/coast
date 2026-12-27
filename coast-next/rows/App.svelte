@@ -96,7 +96,7 @@
 
   <Section title="One long night" mark={markOf(41)} steps>{#each night as one (one.id)}{#snippet picture()}<Veil as="melt" shape="wide" art={one.art} open={split} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.hour, corners: bare, onpoint: (is) => { split = is; } })}{/each}</Section>
 
-  <Section title="Your ticket stubs" mark={markOf(42)} steps>{#each stubs as { id, title, ...one } (id)}<Stub {...one}>{@render card(title, { corners: bare })}</Stub>{/each}</Section>
+  <Section title="Your ticket stubs" mark={markOf(42)} steps>{#each stubs as { id, title, ...one } (id)}<Stub {...one} art={title.tall ?? undefined}>{@render card(title, { corners: bare })}</Stub>{/each}</Section>
 
   <Section title="Read next" mark={markOf(43)} foot steps>{#each books as { id, ...one } (id)}<Spine {...one} open={book === id} onpoint={(is) => { if (is) book = id; }} onclick={() => { if (book !== id) book = id; }} />{/each}</Section>
 
