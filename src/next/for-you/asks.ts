@@ -1,17 +1,18 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WeekAnswer } from '#lib/recommendations/your-rows.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, eveningsOf, inTurns, known, made, minuteOf, shares, some, watchedIn, weekOf, type Choice, type Filled, type Pile } from './cards';
 import { makes, type Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
 export class Asks {
   #likes = new Map<string, Promise<MediaView[]>>();
+  #before?: Promise<BeforeAnswer>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
   #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
@@ -66,8 +67,10 @@ export class Asks {
       case 'miss': return { cards: (await this.#items('experiments/recommendations', { category: 'screen', available: 'true', page: '1', seed: this.seed })).slice(0, 6).map((item) => card(item, made(item))) };
       case 'releases': return { cards: daysOf((await this.#get<{ items: ShelfItem[] }>('planning', { view: 'releases', category: 'screen' })).items) };
       case 'before': {
-        const { next, items, watched } = await this.#get<BeforeAnswer>('for-you/before');
-        return next ? { next, cards: items.map((item) => card(item, item.id in watched ? watchedIn(watched[item.id] ?? undefined) ?? 'Watched' : 'Not seen yet')) } : undefined;
+        const asked = this.#before ??= this.#get<BeforeAnswer>('for-you/before');
+        asked.catch(() => { this.#before = undefined; });
+        const it = (await asked).all[own.at];
+        return it && { next: it.next, on: dateOf(it.on), minutes: it.minutes, ready: it.items.every(({ id }) => id in it.watched), cards: it.items.map((item) => (item.kind === 'episode' ? { title: shownOf(item) } : card(item, item.id in it.watched ? watchedIn(it.watched[item.id] ?? undefined) ?? 'Watched' : 'Not seen yet'))) };
       }
       case 'years': return { cards: (await this.#get<DecadesAnswer>('for-you/years', { seed: this.seed })).decades.flatMap(({ from, items }) => items.map((item, at) => card(item, item.year ? String(item.year) : undefined, at ? {} : { place: `${from}s` }))) };
       case 'stars': {
@@ -77,6 +80,10 @@ export class Asks {
       case 'in-time': {
         const now = minuteOf(new Date()), { items } = await this.#get<ItemsAnswer>('for-you/in-time', { minutes: String(Number(choice) - now), seed: this.seed });
         return { cards: items.map((item) => card(item, `Over at ${clock(now + (item.runtimeMinutes ?? 0))}`)) };
+      }
+      case 'week': {
+        const now = new Date(), { from, to } = weekOf(now), week = eveningsOf((await this.#get<WeekAnswer>('for-you/week', { from: from.toISOString(), to: to.toISOString() })).coming, now);
+        return week.channels.length ? week : undefined;
       }
       case 'tonight': {
         const today = new Date(), at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour);

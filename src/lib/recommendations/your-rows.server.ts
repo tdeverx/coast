@@ -14,22 +14,23 @@ import { progressExperimentData } from '#lib/server/queries/progress-experiment.
 import { showNext } from '#lib/server/queries/show-next.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WeekAnswer } from './your-rows';
 
-const MONTH = 30 * 86400000;
+const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
 /** A row about fewer than this many is not worth its place. */
 const ENOUGH = 3;
-const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20;
-/** In days: how long before it comes out there is time for all of them. */
-const AHEAD = 120;
+const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20, BEFORES = 3, WEEK = 120;
+/** In days: how long before it comes out there is time for all of them, and how long a week can be, with a clock that changes in it. */
+const AHEAD = 120, LONGEST = 8;
 const starsSchema = v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5));
 const minutesSchema = v.pipe(v.number(), v.integer(), v.minValue(20), v.maxValue(600));
 const nameSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(250));
 const momentSchema = v.pipe(v.string(), v.isoTimestamp());
 const seedSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/^[a-zA-Z0-9-]+$/));
 
+type Id = ReturnType<typeof sql>;
 /** The rows of For You that are about one person: which there are, and what is in each. */
 export async function yourRows(userId: string, row: string, url: URL, signal: AbortSignal) {
   await requireFeature(userId, 'screen');
@@ -47,6 +48,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'studio': return ofMaker(userId, 'studios', v.parse(nameSchema, url.searchParams.get('name')));
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
+      case 'week': return week(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'nights': return partyNights(userId);
       case 'loved': return lovedByFriends(userId);
       default: throw new AppError(404, 'This row was not found.');
@@ -91,7 +93,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     albums: albums.length >= ENOUGH,
     collections: collections.items.length >= ENOUGH,
     releases: (releases?.items.length ?? 0) >= ENOUGH,
-    before: !!before,
+    before: before.length,
     networks: Array.from(networks, row => row.name),
     studios: Array.from(studios, row => row.name),
     nights: nights.length >= ENOUGH,
@@ -180,37 +182,68 @@ async function leftOff(userId: string, signal: AbortSignal): Promise<LeftOffAnsw
   return { show: null, items: [], at: 0 };
 }
 
-/** The next movie you want that comes out soon and belongs to others, with those of them that you can play and that came before it. */
-async function beforeOf(userId: string) {
+/** A show counts as followed once you kept, collected, started or saw any of it, until you drop it. `t` is what is known of the show itself. */
+const follows = (userId: string, show: Id) => sql`not coalesce(t.dropped,false) and (t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0
+  or exists(select 1 from episodes other join tracking_state mine on mine.media_id=other.media_id and mine.user_id=${userId} where other.show_id=${show} and (mine.watched or mine.position_seconds>0)))`;
+
+type Found = { id: string; on: string; minutes: number; all: { id: string; seen: boolean; watched: Date | string | null }[] };
+/** Movies you want that come out soon and belong to others, with those of them that you can play and that came before. */
+async function moviesBefore(userId: string): Promise<Found[]> {
   const db = getDb(), series = sql`snapshot.raw->'collection'->>'id'`;
-  const soon = Array.from(await db.execute<{ id: string; series: string }>(sql`
-    select distinct on (m.release_date,m.id) m.id,${series} as series from tracking_state t join media m on m.id=t.media_id and m.kind='movie' and not m.catalogue_excluded
+  const soon = Array.from(await db.execute<{ id: string; on: string; series: string }>(sql`
+    select distinct on (m.release_date,m.id) m.id,m.release_date::text as on,${series} as series from tracking_state t join media m on m.id=t.media_id and m.kind='movie' and not m.catalogue_excluded
     join metadata_snapshots snapshot on snapshot.media_id=m.id and snapshot.provider='tmdb' and ${series} is not null
     where t.user_id=${userId} and t.watchlist and not t.dropped and m.release_date between current_date and current_date+${AHEAD}::int order by m.release_date,m.id limit 10`));
-  if (!soon.length) return undefined;
-  const had = Array.from(await db.execute<{ id: string; series: string; seen: boolean; watched: Date | string | null }>(sql`
-    select ${s.media.id} as id,min(${series}) as series,coalesce(bool_or(t.watched),false) as seen,max(t.last_watched_at) as watched from ${s.media}
+  if (!soon.length) return [];
+  const had = Array.from(await db.execute<{ id: string; series: string; minutes: number | null; seen: boolean; watched: Date | string | null }>(sql`
+    select ${s.media.id} as id,min(${series}) as series,${s.media.runtimeMinutes} as minutes,coalesce(bool_or(t.watched),false) as seen,max(t.last_watched_at) as watched from ${s.media}
     join metadata_snapshots snapshot on snapshot.media_id=${s.media.id} and snapshot.provider='tmdb' and ${series} in (${sql.join(soon.map(one => sql`${one.series}`), sql`, `)})
     left join tracking_state t on t.media_id=${s.media.id} and t.user_id=${userId}
     where ${and(eq(s.media.kind, 'movie'), eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))} and ${s.media.releaseDate}<current_date
     group by ${s.media.id} order by ${s.media.releaseDate},${s.media.id}`));
-  for (const { id, series } of soon) {
-    const all = had.filter(one => one.series === series).slice(-BEFORE);
-    if (all.length >= ENOUGH) return { id, all };
-  }
+  const told = new Set<string>();
+  return soon.flatMap(({ id, on, series }): Found[] => {
+    const all = had.filter(one => one.series === series).slice(-BEFORE).map(({ id, minutes, seen, watched }) => ({ id: id as string, minutes: minutes as number | null, seen: seen as boolean, watched: watched as Date | string | null }));
+    if (all.length < ENOUGH || told.has(series)) return [];
+    told.add(series);
+    return [{ id, on, all, minutes: all.reduce((sum, one) => sum + (one.seen ? 0 : one.minutes ?? 0), 0) }];
+  });
+}
+/** Shows you follow that come back soon with another season, with the episodes before it that you can play and have not seen. */
+async function showsBefore(userId: string): Promise<Found[]> {
+  const db = getDb();
+  const soon = Array.from(await db.execute<{ id: string; on: string; season: number }>(sql`
+    select back.* from (
+      select distinct on (e.show_id) e.show_id as id,m.release_date::text as on,e.season_number as season from episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
+      join media show on show.id=e.show_id and not show.catalogue_excluded left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId}
+      where e.episode_number=1 and e.season_number>1 and m.release_date between current_date and current_date+${AHEAD}::int and ${follows(userId, sql`e.show_id`)}
+      order by e.show_id,m.release_date
+    ) back order by back.on,back.id limit 10`));
+  if (!soon.length) return [];
+  const left = Array.from(await db.execute<{ id: string; show: string; season: number; minutes: number | null }>(sql`
+    select ${s.media.id} as id,e.show_id as show,e.season_number as season,${s.media.runtimeMinutes} as minutes from ${s.media} join episodes e on e.media_id=${s.media.id}
+    left join tracking_state t on t.media_id=${s.media.id} and t.user_id=${userId}
+    where e.show_id in (${sql.join(soon.map(one => sql`${one.id}`), sql`, `)}) and e.season_number>0 and not coalesce(t.watched,false)
+      and ${and(eq(s.media.catalogueExcluded, false), hasPermittedMediaSource(userId))}
+    order by e.season_number,e.episode_number,${s.media.id}`));
+  return soon.flatMap(({ id, on, season }): Found[] => {
+    const all = left.filter(one => one.show === id && one.season < season);
+    return all.length < ENOUGH ? [] : [{ id, on, minutes: all.reduce((sum, one) => sum + (one.minutes ?? 0), 0), all: all.slice(0, BEFORE).map(one => ({ id: one.id, seen: false, watched: null })) }];
+  });
+}
+async function beforeOf(userId: string) {
+  return (await Promise.all([moviesBefore(userId), showsBefore(userId)])).flat().sort((a, b) => a.on.localeCompare(b.on) || a.id.localeCompare(b.id)).slice(0, BEFORES);
 }
 async function beforeNext(userId: string): Promise<BeforeAnswer> {
   const found = await beforeOf(userId);
-  if (!found) return { next: null, items: [], watched: {} };
-  const cards = new Map((await mediaViewsForIds(userId, [found.id, ...found.all.map(one => one.id)])).map(item => [item.id, item]));
-  return {
-    next: cards.get(found.id) ?? null, items: found.all.flatMap(one => cards.get(one.id) ?? []),
-    watched: Object.fromEntries(found.all.filter(one => one.seen).map(one => [one.id, one.watched ? new Date(one.watched).toISOString() : null])),
-  };
+  const cards = new Map((await mediaViewsForIds(userId, [...new Set(found.flatMap(({ id, all }) => [id, ...all.map(one => one.id)]))])).map(item => [item.id, item]));
+  return { all: found.flatMap(({ id, on, minutes, all }) => {
+    const next = cards.get(id);
+    return next ? [{ next, on, minutes, items: all.flatMap(one => cards.get(one.id) ?? []), watched: Object.fromEntries(all.filter(one => one.seen).map(one => [one.id, one.watched ? new Date(one.watched).toISOString() : null])) }] : [];
+  }) };
 }
 
 type Makers = 'networks' | 'studios';
-type Id = ReturnType<typeof sql>;
 /** The first one that whoever knows the title best names. */
 const makerOf = (media: Id, of: Makers) => sql`(
   select nullif(btrim(snapshot.raw->'facts'->${of}::text->0->>'name'),'') from metadata_snapshots snapshot
@@ -264,6 +297,23 @@ async function tonight(userId: string, from: string, to: string): Promise<Tonigh
     ) select * from named where network is not null order by at,network,id limit ${AIRING}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
+}
+
+/** Episodes of the shows you follow between two moments, by their hour where Trakt's calendar has it and else by the day they come out. Which day that is where someone lives, only they know, so one more on both sides comes along. */
+async function week(userId: string, from: string, to: string): Promise<WeekAnswer> {
+  const start = Date.parse(from), end = Date.parse(to), day = (at: number) => new Date(at).toISOString().slice(0, 10);
+  if (end <= start || end - start > LONGEST * DAY) throw new AppError(400, 'Choose at most a week.');
+  const rows = Array.from(await getDb().execute<{ id: string; at: Date | string | null; on: string | null }>(sql`
+    with aired as materialized (
+      select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
+      where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${day(start - DAY)} and snapshot.raw->>'firstAiredAt'<=${day(end + 2 * DAY)}
+      group by snapshot.media_id
+    ) select e.media_id as id,aired.at,m.release_date::text as on from episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
+      join media show on show.id=e.show_id and not show.catalogue_excluded left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId} left join aired on aired.id=e.media_id
+      where ${follows(userId, sql`e.show_id`)} and (aired.at>=${from}::timestamptz and aired.at<${to}::timestamptz or aired.at is null and m.release_date between ${day(start - DAY)}::date and ${day(end + DAY)}::date)
+      order by coalesce(aired.at,m.release_date::timestamptz),e.show_id,e.season_number,e.episode_number,e.media_id limit ${WEEK}`));
+  const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
+  return { coming: rows.flatMap(({ id, at, on }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), item }] : []; }) };
 }
 
 /** Parties you were at with someone else, whether their room is still there or only what was kept of it. */

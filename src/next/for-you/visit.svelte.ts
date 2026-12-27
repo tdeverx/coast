@@ -32,7 +32,7 @@ export class Line {
     this.filled = undefined;
     try {
       let answer = await this.asks.fill(this.own, which, this.round);
-      if (answer && this.seen && !answer.piles) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH ? undefined : { ...answer, cards }; }
+      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH ? undefined : { ...answer, cards }; }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
       // Nothing for what it begins with is no row. Once someone chose, it says so.

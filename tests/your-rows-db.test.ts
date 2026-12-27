@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer } from '../src/lib/recommendations/your-rows';
+import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, WeekAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -34,8 +34,9 @@ run('an empty account gets an answer to every row, and no row is planned', async
   const nobody = crypto.randomUUID();
   await getDb().insert(s.users).values({ id: nobody, username: `rows-${nobody}` });
   const plan = await ask<RowPlan>('plan', {}, nobody);
-  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: false, networks: [], studios: [], nights: false, loved: false });
-  expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ next: null, items: [], watched: {} });
+  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false });
+  expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ all: [] });
+  expect(await ask<WeekAnswer>('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' }, nobody)).toEqual({ coming: [] });
   expect(await ask<MakersAnswer>('networks', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<MakersAnswer>('studios', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<NightsAnswer>('nights', {}, nobody)).toEqual({ nights: [] });
@@ -83,14 +84,47 @@ run('before the next one has the ones that came before it, in order, once there 
   await facts(next, { collection: { id: '7', name: 'Tide' } }); await facts(other, { collection: { id: '8', name: 'Alone' } });
   const old = [await add('movie', 'B', { releaseDate: '2001-01-01' }), await add('movie', 'A', { releaseDate: '1999-01-01' })];
   for (const id of old) await facts(id, { collection: { id: '7', name: 'Tide' } });
-  expect((await ask<BeforeAnswer>('before')).next).toBeNull();
+  expect((await ask<BeforeAnswer>('before')).all).toEqual([]);
   const last = await add('movie', 'C', { releaseDate: '2010-01-01' });
   await facts(last, { collection: { id: '7', name: 'Tide' } });
   await db.insert(s.trackingState).values([{ userId: me, mediaId: old[0]!, watched: true }, { userId: me, mediaId: last, watched: true, lastWatchedAt: new Date('2026-02-03T20:00:00Z') }]);
-  const answer = await ask<BeforeAnswer>('before');
-  expect([answer.next?.id, answer.items.map(({ title }) => title)]).toEqual([next, ['A', 'B', 'C']]);
+  await getSql()`update media set runtime_minutes=100 where id in ${getSql()([...old, last])}`;
+  const [answer] = (await ask<BeforeAnswer>('before')).all as [Before];
+  expect([answer.on, answer.minutes]).toEqual([day(12), 100]);
+  expect([answer.next.id, answer.items.map(({ title }) => title)]).toEqual([next, ['A', 'B', 'C']]);
   expect(answer.watched).toEqual({ [old[0]!]: null, [last]: '2026-02-03T20:00:00.000Z' });
-  expect((await ask<RowPlan>('plan')).before).toBe(true);
+  expect((await ask<RowPlan>('plan')).before).toBe(1);
+});
+async function series(title: string, parts: [season: number, episode: number, date: string | null, at?: string, here?: boolean][]) {
+  const show = await add('show', title, {}, false), seasons = new Map<number, string>(), db = getDb(), ids: string[] = [];
+  await db.insert(s.shows).values({ mediaId: show });
+  for (const [seasonNumber, episodeNumber, releaseDate, at, here = false] of parts) {
+    if (!seasons.has(seasonNumber)) { const id = await add('season', `Season ${seasonNumber}`, {}, false); seasons.set(seasonNumber, id); await db.insert(s.seasons).values({ mediaId: id, showId: show, seasonNumber }); }
+    const id = await add('episode', `${title} ${seasonNumber}.${episodeNumber}`, { releaseDate, runtimeMinutes: 50 }, here);
+    await db.insert(s.episodes).values({ mediaId: id, showId: show, seasonId: seasons.get(seasonNumber)!, seasonNumber, episodeNumber });
+    if (at) await facts(id, { firstAiredAt: at }, 'trakt');
+    ids.push(id);
+  }
+  return { show, ids };
+}
+run('before a show is back there are the episodes of it you have not seen, for a show you follow', async () => {
+  const parts = [1, 2, 3, 4].map((n) => [1, n, '2020-01-01', undefined, true] as [number, number, string, undefined, boolean]);
+  const back = await series('Harbour', [...parts, [1, 5, '2020-01-01'], [2, 1, day(5)], [2, 2, day(12)]]), db = getDb();
+  const of = async () => (await ask<BeforeAnswer>('before')).all.find(({ next }) => next.id === back.show);
+  expect(await of()).toBeUndefined();
+  await db.insert(s.trackingState).values({ userId: me, mediaId: back.ids[0]!, watched: true });
+  const answer = (await of())!;
+  expect([answer.on, answer.minutes, answer.items.map(({ episodeNumber }) => episodeNumber)]).toEqual([day(5), 150, [2, 3, 4]]);
+  await db.insert(s.trackingState).values({ userId: me, mediaId: back.show, dropped: true });
+  expect(await of()).toBeUndefined();
+});
+run('the week has what you follow, by its hour or else its day, and nothing you dropped', async () => {
+  const one = await series('Weekly', [[1, 1, '2026-03-01', '2026-03-02T04:59:00.000Z'], [1, 2, '2026-03-03', '2026-03-04T02:00:00.000Z'], [1, 3, '2026-03-05'], [1, 4, '2026-03-20'], [1, 5, null, '2026-03-06T20:00:00.000Z']]), other = await series('Not mine', [[1, 1, '2026-03-04']]), gone = await series('Dropped', [[1, 1, '2026-03-04']]);
+  await getDb().insert(s.trackingState).values([{ userId: me, mediaId: one.show, watchlist: true }, { userId: me, mediaId: gone.show, watchlist: true, dropped: true }]);
+  const { coming } = await ask<WeekAnswer>('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' });
+  expect(coming.map(({ at, on, item }) => [at ?? on, item.id])).toEqual([['2026-03-04T02:00:00.000Z', one.ids[1]!], ['2026-03-05', one.ids[2]!], ['2026-03-06T20:00:00.000Z', one.ids[4]!]]);
+  expect(coming.some(({ item }) => other.ids.includes(item.id))).toBe(false);
+  expect(ask('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-04-09T05:00:00.000Z' })).rejects.toThrow();
 });
 run('a party stays a night with friends once its room is gone, without whoever was only invited', async () => {
   const film = await add('movie', 'Together', {}, false), sql = getSql(), room = crypto.randomUUID();
