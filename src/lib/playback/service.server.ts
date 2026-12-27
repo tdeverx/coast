@@ -46,7 +46,7 @@ import {
   enqueueTraktChangeInTransaction,
   enqueuePlaybackActionsInTransaction,
 } from '#lib/sync/changes.server.js';
-import { partySegment } from './synced/transcodes.server';
+import { streamPiece } from './synced/transcodes.server';
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
 import { subtitlePath, subtitleTrack, textSubtitle } from './subtitles';
@@ -1063,9 +1063,9 @@ export async function streamPlayback(
   const requestedPlaylist = /\.m3u8(?:\?|$)/i.test(path);
   request.signal.throwIfAborted();
   const fetchConfig = { ...(await instanceFetchConfig(instance)), timeoutMs: 20000 };
-  const shared = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
-    ? await partySegment({
-        userId, mediaId: session.mediaId, instanceId: instance.id, path, signal: request.signal,
+  const piece = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
+    ? await streamPiece({
+        userId, mediaId: session.mediaId, sessionId: session.id, instanceId: instance.id, path, signal: request.signal,
         read: (path, signal) => secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
         stop: (deviceId, playSessionId) => adapter.stopEncoding(deviceId, playSessionId),
         stopOwn: () => adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId!),
@@ -1073,7 +1073,7 @@ export async function streamPlayback(
       })
     : null;
   request.signal.throwIfAborted();
-  const response = shared ?? await secureProviderFetch(
+  const response = piece ?? await secureProviderFetch(
     fetchConfig,
     path,
     { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers, signal: request.signal },

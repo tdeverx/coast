@@ -1,6 +1,6 @@
 import { afterEach, expect, setSystemTime, test } from 'bun:test';
-import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/synced/timing.js';
-import { forgetRoom, leftParty, partyPiece, partySegment, seenInParty, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
+import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/timing.js';
+import { forgetRoom, leftParty, partyPiece, seenInParty, streamPiece, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
 
 const start = Date.parse('2026-12-26T12:00:00Z');
 let revision = 0, clock = start;
@@ -26,13 +26,15 @@ function film(number: number, delay = 0) {
 const timeOf = async (response: Response | null) => pieceTiming(new Uint8Array(await response!.arrayBuffer()))!;
 const sessionOf = (path: string) => new URL(path, 'http://x').searchParams.get('PlaySessionId')!;
 
+let runs = 0;
 function jellyfin() {
+  const run = ++runs;
   const asked: { user: string; session: string; path: string }[] = [], stopped: string[] = [], own: string[] = [], pinged: string[] = [];
   let answer: (number: number, session: string) => Promise<Response> = async number => new Response(film(number));
   /** What came from the party's transcode. */
   const shared = () => asked.filter(({ session }) => !session.startsWith('session-'));
-  const ask = (user: string, number: number, extra = '', signal = new AbortController().signal) => partySegment({
-    userId: user, mediaId: 'film', instanceId: 'jellyfin', path: piece(user, number, extra), signal,
+  const ask = (user: string, number: number, extra = '', signal = new AbortController().signal) => streamPiece({
+    userId: user, mediaId: 'film', sessionId: `${run}-${user}`, instanceId: 'jellyfin', path: piece(user, number, extra), signal,
     read: async path => { asked.push({ user, session: sessionOf(path), path }); return answer(partyPiece(path)!.number, sessionOf(path)); },
     stop: async (_device, session) => { stopped.push(session); }, stopOwn: async () => { own.push(user); }, ping: async session => { pinged.push(session); },
   } satisfies PartyReader);
@@ -201,18 +203,29 @@ test('someone who reads on from a transcode that began with the film never goes 
   expect((await timeOf(await server.ask('ann', 200))).first).toBe(900_000 + 200 * 270_000);
 });
 
-test('someone who watched before there was a party reads one more piece of their own first', async () => {
+test('a host who watched before there was a party goes on in time', async () => {
   at(start);
   const server = jellyfin();
   server.answers(async (number, session) => new Response(film(number, session === 'session-ann' ? late : 0)));
-  // Pieces 0 to 6 went to their player without a party. Then they invite someone.
+  for (let number = 0; number < 8; number++) await server.ask('ann', number);
+  expect(server.shared()).toHaveLength(0);
   const party = place(21);
   seenInParty('ann', party); seenInParty('ben', party);
-  await server.ask('ben', 0); await server.ask('ben', 7);
-  expect(await server.shares('ann', 7)).toBe(false);
+  await server.ask('ben', 0); await server.ask('ben', 8);
   const next = await timeOf(await server.ask('ann', 8));
   expect(server.shared().at(-1)!.user).toBe('ann');
   expect(next.first).toBe(pieceTiming(film(7, late))!.last + frame);
+});
+
+test('someone alone goes on in time after a pause in which Jellyfin ended their transcode', async () => {
+  const server = jellyfin();
+  server.answers(async number => new Response(film(number, number < 9 ? late : 0)));
+  let last = -Infinity;
+  for (let number = 0; number < 14; number++) {
+    const { first, last: end } = await timeOf(await server.ask('ann', number));
+    expect(first - last).toBeGreaterThan(0); last = end;
+  }
+  expect(server.shared()).toHaveLength(0);
 });
 
 test('the clock of a piece moves as a whole', () => {
