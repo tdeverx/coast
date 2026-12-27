@@ -125,6 +125,7 @@
   const aided: Attachment<HTMLElement> = (node) => resized(() => { wide = node.offsetWidth; node.closest<HTMLElement>('.one')?.style.setProperty('--its', `${wide}px`); }, node);
   let tallest = $state(0), size = $state({ wide: 0, high: 0 });
   const sized: Attachment<HTMLElement> = (node) => resized(() => { tallest = node.offsetHeight; }, node), broad: Attachment<HTMLElement> = (node) => resized(() => { size = { wide: node.offsetWidth, high: node.offsetHeight }; }, node);
+  $effect(() => { const to = hands; if (!to) return; to.shows = !!ahead.what; return () => { to.shows = false; }; });
   /** Right over that place, in the same frame as the hand, and never past the ends of the pill. */
   const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
