@@ -11,6 +11,7 @@
   import type { MediaView } from '#lib/ui/types.js';
   import { long } from '../card/badges';
   import { canOf } from '../card/menu/can';
+  import { asking as asks } from '../requests/asking';
   import { changed } from '../card/menu/changed.svelte';
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Title from '../card/Title.svelte';
@@ -96,10 +97,10 @@
   {#if about && item}
     {#key about.id}
       <TitleMenu title={shownOf(about)} now={facts} {can} ahead={!about.available && can.request}>
-        {#snippet children(menu, behind, _, screenOf)}
+        {#snippet children(menu, behind, request, screenOf)}
           {#if goes && can.play && !facts.comes}<Button material="clear" icon="play" label={halfway ? 'Resume' : 'Play'} onclick={play} />
           {:else if facts.comes && screenOf}<Button material="clear" icon="bell" label="Tell me" pressed={screenOf.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={screenOf.working} onclick={() => screenOf.keep('watchlist')} />
-          {:else if behind.request && !about.available}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} menu={behind.request} />{/if}
+          {:else if behind.request && !about.available}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={request ?? (() => asks.open(about.id))} />{/if}
           {#if screenOf}
             {#if episode}<Button bare material="none" icon="check" label="Mark as watched" pressed={screenOf.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={screenOf.working || !!facts.comes} onclick={() => (screenOf.active.watched ? screenOf.unwatched() : screenOf.watched('now'))} />
             {:else}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={screenOf.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={screenOf.working} onclick={() => screenOf.keep('watchlist')} />{/if}

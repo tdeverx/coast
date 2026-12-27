@@ -2,12 +2,13 @@
 import { api } from '#lib/ui/client.js';
 import { Friends } from './friends.svelte';
 import { Going } from './going.svelte';
+import { Requests } from '../requests/requests.svelte';
 import type { History } from '../notes/history.svelte';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import type { Yours } from '../settings/yours.svelte';
 import type { Themes } from '../settings/themes.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'requests';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -18,7 +19,7 @@ export class Hub {
   who = $state(false);
   /** The page it is on, when it is not on its own rows. */
   place = $state<HubPlace>();
-  /** How far into that place: in the settings what is open, with the friends whose page it is, with a party which one. */
+  /** How far into that place: in the settings what is open, with the friends whose page it is, with a party which one, with requests each page on the way there. */
   at = $state.raw<string[]>([]);
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
@@ -34,17 +35,19 @@ export class Hub {
   readonly told: () => History | undefined;
   friends: Friends;
   going: Going;
+  requests: Requests;
   /** Got to a friend by way of the page with everyone, so that is where back leads. */
   #through = false;
 
   /** `me` is the id of whoever looks, `may` what they may see. `told` is what Coast told them, once that is known. `leads` opens a page outside the hub. */
-  constructor(me: () => string | undefined, may: () => May, told: () => History | undefined, leads: { requests: () => void; backstage: () => void },
+  constructor(me: () => string | undefined, may: () => May, told: () => History | undefined, leads: { backstage: () => void },
     /** Their own settings, and who they are, for the settings pages. */
     readonly settings: Yours, readonly user: () => SessionUser | undefined,
     /** What everything is made of, and the themes there are. */
     readonly themes: Themes) {
     this.may = may; this.told = told;
-    this.going = new Going(may, me, leads);
+    this.requests = new Requests(may, () => void this.going.read());
+    this.going = new Going(may, me, { ...leads, requests: (at) => this.ask(...(at ?? [may().admin ? 'people' : 'list'])) });
     this.going.see = this.party; this.going.ongone = (id) => { if (this.place === 'party' && this.at[0] === id) this.home(); };
     this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id),
       { join: (id) => void this.going.along(id), inside: (id) => !may().parties || this.going.with(id) });
@@ -90,8 +93,10 @@ export class Hub {
   party = (id: string) => { this.who = false; this.place = 'party'; this.at = [id]; };
   /** Beside the strip a party you are in starts with who is there. This is for the rest. */
   more = () => { this.at = [this.at[0]!, 'more']; };
+  /** A page about requests, with those before it that back leads to. */
+  ask = (...at: string[]) => { this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */
@@ -104,7 +109,7 @@ export class Hub {
   watch = (strip: () => boolean) => {
     this.#looked = Date.now();
     const seen = () => this.open || strip(), { social } = this.may();
-    const stops = [this.going.watch(seen, () => this.open), ...(social ? [this.friends.watch(seen)] : [])];
+    const stops = [this.going.watch(seen, () => this.open), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(social ? [this.friends.watch(seen)] : [])];
     return () => stops.forEach((stop) => stop());
   };
 }

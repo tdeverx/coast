@@ -8,7 +8,6 @@
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
-  import { requestQualityStatus, requestSeasonChoices, requestSeasonStatus } from '#lib/media/requests.js';
   import { emojis, reactionLabels } from '#lib/social/model.js';
   import { asker } from '../../ask.svelte';
   import { Subtitles } from '../asks/subtitles.svelte';
@@ -16,6 +15,7 @@
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import { nameOf, type Shown } from '../../titles';
+  import { asking } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
   import Opens from './Opens.svelte';
@@ -33,7 +33,7 @@
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
-    /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away where that is one question. Without `can.use` there is no menu. */
+    /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu. */
     children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
@@ -60,13 +60,11 @@
     said: (text, wrong) => (wrong ? told.failed('Those subtitles', new Error(text)) : told.say({ icon: 'subtitles', title: 'Subtitles added', line: it.active.title })),
   }) : undefined);
 
-  let ask = $state.raw<{ what: Ask; sharp?: boolean; seasons?: number[]; tongue?: string }>();
-  let picked = $state<{ standard: number[]; fourK: number[] }>({ standard: [], fourK: [] });
-  // A button can go on to another title, and what was picked for the last one stays behind.
-  $effect(() => { void title.id; picked = { standard: [], fourK: [] }; });
+  let ask = $state.raw<{ what: Ask; tongue?: string }>();
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
   const day = (date?: string | Date | null) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : undefined);
-  const flip = (season: number, which: 'standard' | 'fourK') => { const all = picked[which]; picked = { ...picked, [which]: all.includes(season) ? all.filter((one) => one !== season) : [...all, season] }; };
+  /** How much of it, on the page in the sidebar. A season begins with its own poster picked. */
+  const wants = () => asking.open(it!.active.id, it!.active.kind === 'season' && it!.active.seasonNumber ? { seasons: [it!.active.seasonNumber] } : undefined);
   const sure = (title: string, message: string, yes: string, run: () => unknown, danger = false) => { asker.now = { title, message, yes, danger, run: () => void run() }; };
 </script>
 
@@ -161,16 +159,6 @@
   {/snippet}
 
   <!-- Asking for it. -->
-  {#snippet seasons(which: 'standard' | 'fourK')}
-    {@const choices = requestSeasonChoices(it.options ?? [], which, active.kind === 'season' ? active.seasonNumber : undefined)}
-    {@const all = picked[which].filter((season) => choices.some((one) => one.number === season && one.selectable))}
-    {#each choices as one (one.number)}<Cell label={`Season ${one.number}`} value={one.selectable ? undefined : requestSeasonStatus(one) ?? 'Unavailable'} disabled={!one.selectable} pressed={all.includes(one.number)} keeps onclick={() => flip(one.number, which)} />{/each}
-    {#if choices.length}
-      <Divider />
-      <Cell icon="download" label={all.length > 1 ? `Request ${all.length} seasons` : 'Request season'} opens disabled={!all.length} onclick={() => open('request', { sharp: which === 'fourK', seasons: all })} />
-    {/if}
-  {/snippet}
-  {#snippet sharpSeasons()}{@render seasons('fourK')}{/snippet}
   {#snippet answer(one: Asked)}
     {@const scope = `${it.wanted?.title ?? name}, ${it.scopeOf(one)}.`}
     <Cell icon="info" label={requestStatusLabel(one.state)} disabled onclick={() => {}} />
@@ -186,28 +174,11 @@
     {/each}
   {/snippet}
   {#snippet requests()}
-    {@const series = it.wanted?.kind === 'show'}
-    {@const standard = !!it.options?.some((one) => one.variants.standard)}
-    {@const fourK = !!it.options?.some((one) => one.variants.fourK)}
-    {@const plain = !!it.options?.some((one) => one.variants.standard?.requestable)}
-    {@const sharp = !!it.options?.some((one) => one.variants.fourK?.requestable)}
-    <Opens onopen={() => void it.lookRequest()} />
-    {#if it.optionsBusy || (it.loading && !it.data)}<Cell label="Looking where it can go" busy disabled onclick={() => {}} />
-    {:else if it.unaskable && !it.asks.length}<Cell icon="info" label={it.unaskable} disabled onclick={() => {}} />
-    {:else if it.optionsFailed}<Cell icon="info" label="Requests can’t be reached" disabled onclick={() => {}} />{/if}
-    {#if standard}
-      {#if series}{@render seasons('standard')}
-      {:else}<Cell icon="film" label="Standard" value={plain ? undefined : requestQualityStatus(it.options ?? [], 'standard')} opens={plain} disabled={!plain} onclick={() => open('request', { sharp: false })} />{/if}
-    {/if}
-    {#if fourK}
-      {#if standard}<Divider />{/if}
-      {#if series}<Cell icon="hd" label="Request 4K" menu={sharpSeasons} />
-      {:else}<Cell icon="hd" label="4K" value={sharp ? undefined : requestQualityStatus(it.options ?? [], 'fourK')} opens={sharp} disabled={!sharp} onclick={() => open('request', { sharp: true })} />{/if}
-    {/if}
-    {#if it.asks.length}
-      {#if standard || fourK}<Divider />{/if}
-      <Cell icon="list" label="Manage requests" value={String(it.asks.length)} menu={answers} />
-    {:else if !standard && !fourK && it.options && !it.optionsBusy}<Cell icon="info" label="Nothing to request" disabled onclick={() => {}} />{/if}
+    <Opens onopen={() => { if (!it.data) void it.load(); }} />
+    {#if it.loading && !it.data}<Cell label="Looking where it can go" busy disabled onclick={() => {}} />
+    {:else if it.unaskable}<Cell icon="info" label={it.unaskable} disabled onclick={() => {}} />
+    {:else}<Cell icon="plus" label={it.asks.length ? 'Ask for more' : 'Request'} opens onclick={wants} />{/if}
+    {#if it.asks.length}<Divider />{@render answers()}{/if}
   {/snippet}
 
   <!-- Keeping track. -->
@@ -290,7 +261,7 @@
     {#if active.watched || it.again || it.rewatching}<Cell icon="replay" label={it.rewatching ? 'Rewatch' : 'Start rewatch'} value={it.rewatching ? `Since ${day(it.rewatching)}` : undefined} disabled={it.busy} menu={agains} />{/if}
     {#if can.social}<Cell icon="smile" label="Reaction" value={it.reaction ?? undefined} menu={reactions} />{/if}
     {#if active.kind !== 'collection' && can.request && active.seasonNumber !== 0}
-      {#if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} disabled={it.busy} menu={requests} />
+      {#if it.answers || !it.unaskable}<Cell icon="download" label={whole ? 'Request' : 'Request season'} value={now.request === 'asked' ? 'Requested' : now.request === 'coming' ? 'On its way' : undefined} disabled={it.busy} opens={!it.answers} menu={it.answers ? requests : undefined} onclick={it.answers ? undefined : wants} />
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}
     <Cell icon="sliders" label="Manage" disabled={it.loading} menu={manage} />
@@ -319,6 +290,6 @@
 
   {@render children(can.use ? menu : undefined,
     can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
-    can.use && can.request && title.kind === 'film' && !now.request ? () => open('request', { sharp: false }) : undefined, can.use ? it : undefined)}
-  {#if ask}<TitleAsk {it} {ask} {can} {now} {subs} onclose={() => { ask = undefined; picked = { standard: [], fourK: [] }; }} />{/if}
+    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined)}
+  {#if ask}<TitleAsk {it} {ask} {can} {now} {subs} onclose={() => (ask = undefined)} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined)}{/if}

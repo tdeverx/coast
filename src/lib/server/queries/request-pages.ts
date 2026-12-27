@@ -83,8 +83,11 @@ export async function waitingRequests(user: SessionUser): Promise<RequestsWaitin
 }
 
 /** All there is to ask for of a title: its seasons with their pictures, who asked for which, and the other movies of its collection. */
-export async function requestAbout(userId: string, mediaId: string): Promise<RequestAbout> {
-  const db = getSql(), [item] = await mediaViewsForIds(userId, [mediaId]);
+export async function requestAbout(userId: string, id: string): Promise<RequestAbout> {
+  const db = getSql();
+  // A season or an episode is asked for with its show.
+  const [of] = await db<{ show: string }[]>`select show_id as show from seasons where media_id = ${id} union all select coalesce(e.show_id, s.show_id) from episodes e left join seasons s on s.media_id = e.season_id where e.media_id = ${id} limit 1`;
+  const mediaId = of?.show ?? id, [item] = await mediaViewsForIds(userId, [mediaId]);
   if (!item) throw new AppError(404, 'This title is unavailable in your library.');
   const [seasons, asked, [group], [follow]] = await Promise.all([
     db<{ id: string; number: number; episodes: number; airs: string | null }[]>`select s.media_id as id, s.season_number as number, count(e.media_id)::int as episodes, min(m.release_date)::text as airs

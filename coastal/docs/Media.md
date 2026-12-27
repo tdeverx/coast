@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one.
+One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this. A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture. One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one. One of something that is still on its way can come into focus as that comes nearer, see `clear`.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -13,6 +13,7 @@ One picture. As a card it is the same height everywhere, and the shape sets the 
 | `large` | `boolean` | `false` | Its letter is as large as the name of a page, for the one face a screen is about. |
 | `icon` | `IconName` |  | What it is, like a film or a book, drawn where no picture is or none loaded. In a circle only without a name, for someone nobody knows yet. |
 | `says` | `string` |  | Words in its place where it has neither a picture nor an icon: a name, or its first letter. |
+| `clear` | `number` |  | How near it is, from 0, only its colours, to 1, sharp. Leave it out for one that is there. |
 
 <!-- /options -->
 
@@ -33,3 +34,11 @@ softer.of = (src) => [`${src}?size=card`, `${src}?size=tiny`];
 That counts for every picture in the kit, the ones in a `Hero`, a `Stage` or a `Surface` too.
 
 `size="control"` is the same picture small, in a row or a pill. A person is always a `circle`.
+
+`clear` is for something that is still on its way, like a title someone asked for: only its colours at first, and sharper with each step until it is there. It moves from one to the next by itself.
+
+```svelte
+<Media art={title.art} name={title.name} clear={0.6} />
+```
+
+In a [Card](Card.md) it goes into `picture`.
