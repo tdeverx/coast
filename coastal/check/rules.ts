@@ -236,7 +236,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 
   if (where === 'page') {
     // The kit has a few doors, and what is behind them can move.
-    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools or coastal/plain`);
+    for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|apart|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools, coastal/apart or coastal/plain`);
     const style = text.search(/<style[\s>]/);
     if (style >= 0) add(style, 'a page has no styling of its own, use or extend a piece');
     if (file.endsWith('.css')) add(0, 'a page has no styling of its own, use or extend a piece');

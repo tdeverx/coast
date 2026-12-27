@@ -19,7 +19,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 1. A value comes from `tokens/`. If it is not there, it does not exist. That goes for a size that is a token times a number and for every wait, distance and share in a script too. What is only worked out in one place, like half of a star or the steps of a curve, says so in a comment above it, `by hand:` and why. `bun run why` reads all of those out.
 2. Values can move. A new token needs a good reason and Taylor's yes, then its name goes in `tokens/approved.json`. Until that yes it waits in `tokens/proposed.json`, and every check says so.
-3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte) and `coastal/tokens.css`. Nothing else is a door.
+3. Apps and pages take the kit from `coastal`, `coastal/studio`, `coastal/tools`, `coastal/plain` (only code, for scripts and tests without Svelte), `coastal/apart` (a piece or two on a page that is not built with the kit, see [Apart](docs/Apart.md)) and `coastal/tokens.css`. Nothing else is a door.
 4. Only `Frame` stacks things, in the order of `tokens/layers.ts`.
 5. Everything is reusable. A page only arranges pieces and has no styling of its own.
 6. A piece that changes takes its docs along.
