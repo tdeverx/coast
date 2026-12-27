@@ -231,7 +231,8 @@
 {/if}
 
 <style>
-  .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; }
+  /* Its words start where its picture does, also in the middle of something that centres its own. */
+  .card { display: grid; gap: var(--space-nest); width: max-content; pointer-events: auto; text-align: start; }
   .large { --outer-card: var(--size-panel); }
   .alone { --outer-card: var(--width-half); justify-self: center; margin-block: var(--space-gap); }
   /* The picture has the nested gap round it on all sides, so the corners run side by side, and the row grows round it. Its words are a step further from it than that. */

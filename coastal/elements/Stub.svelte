@@ -33,7 +33,7 @@
 </div>
 
 <style>
-  .ticket { --near: 0; --aside: 0; width: max-content; }
+  .ticket { --near: 0; --aside: 0; width: max-content; text-align: start; }
   .part { position: relative; }
   /* The card has the nested gap round it, so the corner of the paper runs along with its own. */
   .main { padding: var(--space-nest) 0; }

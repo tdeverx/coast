@@ -103,3 +103,4 @@ A badge says something that is different for this person, or now: their rating, 
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.
+- Its name and line start where the picture does, also in the middle of something that centres its words.
