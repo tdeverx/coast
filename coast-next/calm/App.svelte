@@ -1,6 +1,6 @@
 <!-- Calmer notifications: every idea by its number, played in the real hub and pill. -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Button, Cell, Cells, Dock, Edge, Frame, Page, Picker, Section, Segmented, Stack, Stage } from '../../coastal';
   import { film } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
@@ -19,6 +19,8 @@
     hub.running.people.asked = [];
     hub.going.parties = hub.going.parties.filter(({ how }) => how === 'planned');
   });
+  // The sidebar stays open beside the list, so the next idea takes one press.
+  hub.along = 'ideas';
   $effect(() => () => hub.stop());
 
   /** The two that are a page of their own in the sidebar. */
@@ -28,6 +30,13 @@
     if (beside[n]) hub.beside = beside[n];
     if (location.hash !== `#${n}`) history.replaceState(null, '', `#${n}`);
   }
+  /** The movie's layer locks the page under it, so it is only there while there is a movie: put up closed, then opened, and gone once it has left. */
+  let there = $state(false), up = $state(false);
+  $effect(() => {
+    if (!calm.film) { if (!untrack(() => up)) there = false; up = false; return; }
+    there = true;
+    void tick().then(() => { up = calm.film; });
+  });
   const step = (by: number) => play(ideas[(ideas.findIndex(({ n }) => n === calm.idea) + by + ideas.length) % ideas.length]!.n);
   const read = () => { const n = Number(location.hash.slice(1)); if (ideas.some((idea) => idea.n === n)) play(n); else calm.start(0); };
   $effect(() => untrack(read));
@@ -65,7 +74,7 @@
     </Section>
   </Page>
 {/snippet}
-{#snippet stage()}<Stage art={film.wide} label={film.name} open={calm.film} />{/snippet}
+{#snippet stage()}<Stage art={film.wide} label={film.name} open={up} ongone={() => { there = calm.film; }} />{/snippet}
 {#snippet bar()}
   <Dock at="top" leave={hub.rest} shown={!hub.over}>{#snippet start()}<Stack across>
     {#if calm.film}<Button icon="stop" label="End the movie" onclick={calm.ends} />
@@ -80,4 +89,4 @@
 {#snippet side()}<HubSide {hub} />{/snippet}
 {#snippet pill()}<HubPill {hub} shown={!calm.film} />{/snippet}
 
-<Frame {content} {stage} {bar} {blur} hub={side} {pill} />
+<Frame {content} stage={there ? stage : undefined} {bar} {blur} hub={side} {pill} />
