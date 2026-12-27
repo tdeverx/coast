@@ -38,6 +38,8 @@ One row of a page. Put any pieces in it, they line up and scroll together. Howev
 
 `list="whole"` is one column as wide as the page, for what places itself, like a few `Stack`s.
 
+In a [Side](Side.md) a row runs on past it too: what scrolls away goes out of focus and runs out where the blur behind the side does, instead of being cut off.
+
 With `href` the title leads to the whole of it, and a quiet arrow says so.
 
 With `shown` one section holds several rows and shows one of them, like the seasons of a series. What chooses goes in `end`, and `at` is where a new row starts, so nobody scrolls to the episode they are at.
