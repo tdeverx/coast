@@ -1,15 +1,15 @@
 <!--
   A picture that holds something back until it is `open`: the `picture` of a `Card`. The card stays the same card, only what is on it changes.
-  Seen from too near, in a sleeve with a few words on it, as the letters of a line, as the shape of a sound, with another picture on its back, or run together with the ones beside it.
+  Seen from too near, in a sleeve with a few words on it, as the letters of a line, as the shape of a sound, with another picture on its back, run together with the ones beside it, under snow like a channel that is not tuned in yet, or with what people felt along it.
 -->
 <script lang="ts">
   import { useMotion } from '../materials/linked.svelte';
   import Shade from '../materials/Shade.svelte';
   import Text from './Text.svelte';
-  let { art, as = 'close', open = false, shape = 'poster', text = '', back, peaks = [], at = [0.5, 0.5] }: {
+  let { art, as = 'close', open = false, shape = 'poster', text = '', back, peaks = [], felt = [], at = [0.5, 0.5] }: {
     art: string;
-    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. */
-    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt';
+    /** `close`: a small part of it, very large. `sleeve`: in a sleeve in its own colours. `words`: only through the letters of `text`. `sound`: only through bars as high as `peaks`. `turn`: what is on its `back`. `melt`: it runs over into the pictures on both sides. `snow`: under snow, as between two channels. `felt`: with what people felt standing along its foot, where in it they did. */
+    as?: 'close' | 'sleeve' | 'words' | 'sound' | 'turn' | 'melt' | 'snow' | 'felt';
     /** All of the picture is there. For a `turn`, its back. */
     open?: boolean;
     /** The same as the card has. */
@@ -20,11 +20,25 @@
     back?: string;
     /** How loud it is, one for each bar, from 0 to 1. */
     peaks?: number[];
+    /** What was felt in it: `at` from its beginning to its end, from 0 to 1, by how `many`. */
+    felt?: { sign: string; at: number; many: number }[];
     /** Which part `close` shows, from the left and from the top, from 0 to 1. */
     at?: [number, number];
   } = $props();
-  const { share } = useMotion();
+  const { share, fade } = useMotion(), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** by hand: more do not fit under the picture */
+  const PILE = 6;
   const put = (values: Record<string, number>) => (node: HTMLElement) => { for (const [name, much] of Object.entries(values)) node.style.setProperty(name, String(much)); };
+  /** Every grain is ink, and only how much of it differs. It is drawn anew for as long as there is any of it. */
+  const snows = (canvas: HTMLCanvasElement) => {
+    const brush = canvas.getContext('2d')!, { width, height } = canvas, ink = new Option().style;
+    ink.color = getComputedStyle(canvas).color; brush.fillStyle = getComputedStyle(canvas).color;
+    const draw = () => { brush.clearRect(0, 0, width, height); for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) { brush.globalAlpha = Math.random() ** 2; brush.fillRect(x, y, 1, 1); } }; // by hand: more dark than light
+    draw();
+    if (still) return;
+    const timer = setInterval(() => { if (!open) draw(); }, 60); // by hand: as fast as a real one flickers
+    return () => clearInterval(timer);
+  };
 </script>
 
 <span class="veil" data-as={as} data-shape={shape} data-corner={as === 'turn' || as === 'melt' ? undefined : ''} {@attach share('--open', () => open, as === 'turn' ? 'carry' : 'push')} {@attach put({ '--x': at[0], '--y': at[1] })}>
@@ -39,6 +53,8 @@
     <img src={art} alt="" draggable="false" />
     {#if as === 'sleeve'}
       <span class="sleeve"><img class="field" src={art} alt="" draggable="false" /><span class="cover shade"></span><span class="said">{#each text.split('\n') as line (line)}<Text role="title">{line}</Text>{/each}</span></span>
+    {:else if as === 'snow'}<span class="snow" {@attach fade(() => !open, 'push')}><canvas width="240" height="135" {@attach snows}></canvas></span>
+    {:else if as === 'felt'}<span class="cover foot"><Shade edge="bottom" /></span>{#each felt as one (one.at)}<span class="pile" {@attach put({ '--at': one.at })}>{#each { length: Math.min(PILE, one.many) }, i}<span class="feels" {@attach put({ '--deep': i })}><Text role="title">{one.sign}</Text></span>{/each}</span>{/each}
     {:else if as === 'words' || as === 'sound'}
       <img class="again" src={art} alt="" draggable="false" data-lg-ignore />
       <!-- The glass cannot draw how one layer colours another, so it only sees the picture itself. -->
@@ -79,4 +95,11 @@
 
   /* It reaches past its card on both sides, and comes up softly over the end of the one before. Its own end is under the next one. Once it is open it draws back into the card. */
   .spread { --shut: calc(1 - var(--open)); --reach: calc(var(--shut) * 2 * var(--space-gap)); --soft: calc(var(--shut) * 3 * var(--space-gap)); --corner: calc(var(--radius) * max(var(--open), 0.05)); position: absolute; inset: 0 calc(-1 * (var(--reach) + var(--soft))) 0 calc(-1 * var(--reach)); overflow: hidden; mask-image: linear-gradient(to right, transparent, var(--canvas) var(--soft), var(--canvas) calc(100% - var(--soft)), transparent); } /* by hand: no corner at all cannot be drawn */
+
+  .snow { position: absolute; inset: 0; opacity: 0; visibility: hidden; background: var(--canvas); }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+
+  /* They lie on each other along the foot, and jump up when it is pointed at, the upper ones furthest. by hand: how far, and how close they lie */
+  .pile { --at: 0; position: absolute; bottom: var(--space-nest); left: calc(var(--space-nest) + var(--at) * (100% - var(--size-control))); }
+  .feels { --deep: 0; position: absolute; bottom: 0; transform: translateY(calc(-1 * var(--deep) * (0.65 + 0.6 * var(--open)) * var(--size-icon))); } /* by hand: as said above */
 </style>

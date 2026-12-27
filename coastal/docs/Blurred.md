@@ -17,7 +17,7 @@ A picture out of focus, as a ground for something in its colours. The browser bl
 
 ## Use
 
-A concept, not approved. The ground of something that belongs to one picture and is too often on the screen to be glass, like a [Stub](Stub.md).
+The ground of something that belongs to one picture and is too often on the screen to be glass, like a [Stub](Stub.md).
 
 ```svelte
 <Blurred art={film.tall} />

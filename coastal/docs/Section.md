@@ -21,6 +21,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. |
 | `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
+| `onnear` | `() => void` |  | It is about to be on the screen, said once. The moment to ask for what is in it, with a `Waiting` in its place until then. |
 | `onend` | `() => void` |  | Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. For a `list`. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
@@ -67,6 +68,12 @@ With `alone` what is in `end` stands there without the title, for a page whose t
 <Section title="Carry on" instead={loading ? waiting : undefined}>…</Section>
 ```
 
+A long page asks for a row when it comes near: `onnear` says so once, half a screen ahead. Until then the row holds its place with a `Waiting`.
+
+```svelte
+<Section title="Through the years" {onnear} instead={titles ? undefined : waiting}>…</Section>
+```
+
 The cards of a section belong together: while one is pointed at, the others step back.
 
 One that opens under a pointer, like a [Deck](Deck.md), lies over its neighbours on both sides until it has closed. The row does that for every piece that says how open it is in `--near`.
@@ -96,6 +103,8 @@ These rows are approved as they stand here. What stands under a card is its name
 <!-- The one row of a page that counts most. -->
 <Section title="Don’t miss" size="large" steps>{#each few as one}<Card caption name={one.name} art={one.tall} line="Drama, 1 hr 54 min" />{/each}</Section>
 <Section title="You gave these 5 stars" shown={String(stars)} steps>{#snippet says()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={stars} />{/snippet}…</Section>
+<!-- A ticket for every watch party someone was at. -->
+<Section title="Nights with friends" steps>{#each parties as { title, ...one }}<Stub {...one} art={title.tall}><Card name={title.name} art={title.tall} onclick={open} /></Stub>{/each}</Section>
 ```
 
 While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.

@@ -19,7 +19,7 @@
     art?: string;
     /** A few words over a `window`, like which month, or under who is `joined`. */
     label?: string;
-    /** How large the card is, where 1 is as large as any in this row. Only for `step`. */
+    /** How large the card is, where 1 is as large as any in this row. For `step` and `votes`. */
     size?: number;
     /** Who chose it. */
     faces?: Face[];
@@ -31,7 +31,7 @@
   const { follow, share } = useMotion(), here = useNearby(undefined, true);
 </script>
 
-<div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach as === 'step' && follow('--much', () => size, 'push', '')}>
+<div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
   {#if as === 'window' && place !== undefined}<span class="number">{#if label}<Text>{label}</Text>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
@@ -50,7 +50,7 @@
   .cut { display: block; height: calc(var(--tall) * 0.72); } /* by hand: as said above */
   [data-as='window'] > .number + .card { position: relative; margin-inline-start: calc(-1 * var(--space-gap)); }
 
-  [data-as='step'] > .card { --outer-card: calc(var(--tall) * var(--much)); }
+  [data-as='step'] > .card, [data-as='votes'] > .card { --outer-card: calc(var(--tall) * var(--much)); }
 
   /* What is after it moves out of the way of the one pointed at, so that one never moves under the hand. by hand: under half of each is covered */
   [data-as='tuck'] { margin-inline-end: calc((1 - var(--near)) * -0.3 * var(--tall)); }

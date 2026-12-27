@@ -1,11 +1,11 @@
 <!-- For You with every idea for a row that is not approved yet on it, among the rows it has today, as if all of them were in. Each has its number after its title, and the button at the foot of the left side goes to any of them. -->
 <script lang="ts">
   import { onDestroy, onMount, type ComponentProps, type Snippet } from 'svelte';
-  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Heads, Pad, Rank, Section, Segmented, Sign, Slider, Spine, Stack, Strip, Stub, Swap, Text, Veil, type Corners } from '../../coastal';
+  import { Avatar, Button, Card, Cell, Cutout, Deck, Dock, Guide, Heads, Icon, Pad, Rank, Section, Segmented, Sign, Slider, Spine, Stack, Strip, Swap, Text, Veil, Voice, Way, World, type Corners } from '../../coastal';
   import ForYou, { type Does } from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
   import Poster from '../title/Poster.svelte';
-  import { begun, books, cast, chain, chart, dates, clock, colours, evenings, faceOf, fits, ideas, lasts, lefts, markOf, movies, numberOf, night, pages, pairs, people, places, quotes, rated, riddles, reword, rowOf, shows, songs, stubs, titleOf, twice, twins, type Made, type Said, type Title } from './rows';
+  import { before, begun, books, cast, chain, chart, dates, clock, colours, evening as tonight, evenings, faceOf, felt, fits, forks, heardOf, ideas, lasts, lefts, markOf, meets, movies, networks, numberOf, night, pages, pairs, people, places, quotes, rated, riddles, reword, rowOf, shows, songs, splits, tale, titleOf, twice, twins, votes, worlds, type Made, type Said, type Title } from './rows';
 
   review.rate = false;
   type Extra = ComponentProps<typeof Card>;
@@ -68,6 +68,18 @@
   let book = $state(books[3]!.id), read = $state('movie'), opened = $state<string[]>([]), split = $state(false), heard = $state('');
   const reveal = (id: string, then: () => void) => { if (opened.includes(id)) then(); else opened = [...opened, id]; };
 
+  // The latest: one world in two orders, one channel after another, and a vote.
+  let order = $state('out'), channel = $state(0), snow = $state(false), voted = $state('');
+  let tuning: ReturnType<typeof setTimeout>;
+  const tune = (way: number) => { clearTimeout(tuning); snow = true; tuning = setTimeout(() => { channel = (channel + way + networks.length) % networks.length; tuning = setTimeout(() => { snow = false; }, 260); }, 160); }; // by hand: as long as a television takes
+  onDestroy(() => clearTimeout(tuning));
+  // When it is over: starting at ten past nine.
+  let over23 = $state(23 * 60);
+  const overAt = (minutes: number) => 21 * 60 + 10 + minutes;
+  /** Which title each of tonight's is. */
+  const aired = Object.fromEntries(tonight.flatMap(({ all }) => all.map((one) => [one.id, one.of])));
+  const counted = $derived(votes.map((one) => ({ ...one, faces: [...(voted === one.id ? [people[0]!] : []), ...one.who].map(faceOf) }))), most = $derived(Math.max(...counted.map(({ faces }) => faces.length)));
+
   /** Without badges, for a card with no room for them. */
   const bare: Corners = { 'top-left': [], 'top-right': [], 'bottom-left': [], 'bottom-right': [] };
   /** Nothing on it gives away what it is. The menu stays away, since its name is in there. */
@@ -94,9 +106,39 @@
   <!-- With `line` each has its name under it and why it is in this row, for what neither its picture nor the title of the row says. -->
   {#snippet posters(all: Made[], row = '', corners: Corners = {}, line?: (one: Made) => string)}{#each all as one (one.id)}{@render card(one.title, { corners, onpoint: point(row, one), ...(line && { caption: true, line: line(one) }) })}{/each}{/snippet}
 
-  <Section title="One long night" mark={markOf(41)} steps>{#each night as one (one.id)}{#snippet picture()}<Veil as="melt" shape="wide" art={one.art} open={split} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.hour, corners: bare, onpoint: (is) => { split = is; } })}{/each}</Section>
+  {#snippet tideSays()}<Cutout text="Tidewater" art={titleOf('hollow-tide').wide ?? undefined} onclick={none} />{/snippet}
+  {#snippet orderEnd()}<Segmented label="In which order" options={[{ value: 'out', label: 'As it came out' }, { value: 'set', label: 'As it happens' }]} bind:value={order} />{/snippet}
+  <Section title="Tidewater" mark={markOf(51)} says={tideSays} end={orderEnd} steps>{#each tale as one (one.id)}<Way by={order === 'set' ? one.by : 0}>{@render card(one.title, { corners: bare, caption: true, line: order === 'set' ? `Set in ${one.set}` : String(one.out) })}</Way>{/each}</Section>
 
-  <Section title="Your ticket stubs" mark={markOf(42)} steps>{#each stubs as { id, title, ...one } (id)}<Stub {...one} art={title.tall ?? undefined}>{@render card(title, { corners: bare })}</Stub>{/each}</Section>
+  <Section title="Worlds" mark={markOf(52)} size="large" steps>{#each worlds as one (one.name)}<World {...one} onclick={none} />{/each}</Section>
+
+  <Section title="Where it splits" mark={markOf(53)} size="large" high={2} steps>{#each forks as { id, title, line, ...one } (id)}<Way {...one}>{@render card(title, { corners: bare, caption: true, line }, !one.spans)}</Way>{/each}</Section>
+
+  <Section title="Where worlds meet" mark={markOf(54)} steps>{#each meets as one (one.name)}<World as="meet" {...one} onclick={none} />{/each}</Section>
+
+  {#snippet backSays()}{@render words('Before')}<Cutout text="Winterkeep" art={titleOf('winterkeep').wide ?? undefined} onclick={() => does.open('winterkeep')} />{@render words('is back')}{/snippet}
+  {#snippet backEnd()}<Text quiet>In 12 days</Text>{/snippet}
+  <Section title="Before Winterkeep is back" mark={markOf(55)} says={backSays} end={backEnd} foot steps>{#each before as one (one.id)}<Rank as="step" size={one.size}>{@render card(one.title, { corners: bare, caption: true, line: one.line })}</Rank>{/each}</Section>
+
+  {#snippet onSays()}{@render words('On')}<Swap what={networks[channel]!.name} fit>{#snippet children(name)}<Text role="title">{name}</Text>{/snippet}</Swap>{/snippet}
+  {#snippet tuneEnd()}<Stack across><Button icon="left" label="Channel before" bare onclick={() => tune(-1)} /><Text role="title" counts>{channel + 1}</Text><Button icon="right" label="Next channel" bare onclick={() => tune(1)} /></Stack>{/snippet}
+  <Section title={`On ${networks[channel]!.name}`} mark={markOf(56)} says={onSays} end={tuneEnd}>{#each networks[channel]!.ids as id, i (i)}{@const one = titleOf(id)}{#snippet picture()}<Veil as="snow" shape="wide" art={one.wide!} open={!snow} />{/snippet}{@render card(one, { picture, shape: 'wide', caption: true, corners: bare })}{/each}</Section>
+
+  <Section title="Networks" mark={markOf(57)} steps>{#each networks as { name, line, arts } (name)}<World as="wall" {name} {line} {arts} onclick={none} />{/each}</Section>
+
+  <Section title="On tonight" mark={markOf(58)}><Guide channels={tonight} start={1140} now={1222} says={clock}>{#snippet children(one, picture)}{@render card(titleOf(aired[one.id]!), { name: one.name, picture, shape: 'wide', corners: bare })}{/snippet}</Guide></Section>
+
+  <Section title="What friends said" mark={markOf(59)} foot steps>{#each heardOf as { id, title, ...one } (id)}<Voice {...one}>{@render card(title, { corners: bare, caption: true }, true)}</Voice>{/each}</Section>
+
+  <Section title="Where everyone laughed, or didn’t" mark={markOf(60)} steps>{#each felt as one (one.id)}{#snippet picture()}<Veil as="felt" shape="wide" art={one.art} felt={one.felt} open={heard === one.id} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.line, corners: bare, onpoint: (is) => { heard = is ? one.id : ''; } })}{/each}</Section>
+
+  {#snippet splitSays()}<Heads faces={[people[0]!, people[3]!].map(faceOf)} />{@render words('You and June don’t agree')}{/snippet}
+  <Section title="You and June don’t agree" mark={markOf(61)} says={splitSays} steps>{#each splits as { id, title, given } (id)}<Voice {given} who={[people[0]!, people[3]!].map(faceOf)}>{@render card(title, { corners: bare })}</Voice>{/each}</Section>
+
+  {#snippet voteEnd()}<Text quiet>{voted ? 'Everyone has voted' : 'You haven’t voted'}</Text>{/snippet}
+  <Section title="What are we watching tonight?" mark={markOf(62)} end={voteEnd} foot size="large">{#each counted as one (one.id)}<Rank as="votes" faces={one.faces} size={0.5 + 0.5 * (one.faces.length / Math.max(3, most))}>{@render card(one.title, { corners: bare, onclick: () => { voted = voted === one.id ? '' : one.id; } })}</Rank>{/each}</Section>
+
+  <Section title="One long night" mark={markOf(41)} steps>{#each night as one (one.id)}{#snippet picture()}<Veil as="melt" shape="wide" art={one.art} open={split} />{/snippet}{@render card(one.title, { picture, shape: 'wide', caption: true, line: one.hour, corners: bare, onpoint: (is) => { split = is; } })}{/each}</Section>
 
   <Section title="Read next" mark={markOf(43)} foot steps>{#each books as { id, ...one } (id)}<Spine {...one} open={book === id} onpoint={(is) => { if (is) book = id; }} onclick={() => { if (book !== id) book = id; }} />{/each}</Section>
 
@@ -182,8 +224,14 @@
     {/each}
   </Section>
 
-  {#snippet clockSays()}{@render words('Over by')}<Stack across gap="tight"><Sign as="clock" value={23} size="title" />{@render words('23:00')}</Stack>{/snippet}
-  <Section title="Over by 23:00" mark={markOf(23)} says={clockSays} steps>{@render posters(chart.filter(({ minutes }) => minutes < 110), '', {}, ({ minutes }) => `Over at ${clock(21 * 60 + 10 + minutes)}`)}</Section>
+  <!-- Three ways to say when it is over. -->
+  {#snippet early()}{@render posters(chart.filter(({ minutes }) => overAt(minutes) <= over23), '', {}, ({ minutes }) => `Over at ${clock(overAt(minutes))}`)}{/snippet}
+  {#snippet overA()}{@render words('Over by')}<Button icon="clock" label={clock(over23)} onclick={() => (over23 = over23 >= 1440 ? 1350 : over23 + 30)} />{/snippet}
+  <Section title={`Over by ${clock(over23)}`} mark="23a" says={overA} steps shown={String(over23)}>{#snippet children()}{@render early()}{/snippet}</Section>
+  {#snippet overB()}<Icon name="clock" size="large" />{@render words('Over by 23:00')}{/snippet}
+  <Section title="Over by 23:00" mark="23b" says={overB} steps>{@render early()}</Section>
+  {#snippet overC()}{@render words('Over by')}<Stack across gap="tight"><Icon name="moon" on />{@render words('23:00')}</Stack>{/snippet}
+  <Section title="Over by 23:00" mark="23c" says={overC} steps>{@render early()}</Section>
 
   <Section title="Top 10 in your library" mark={markOf(6)} steps>{#each chart as one (one.id)}<Rank as="tuck">{@render card(one.title, only(one))}</Rank>{/each}</Section>
 {/snippet}

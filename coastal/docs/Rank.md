@@ -10,7 +10,7 @@ A place in a row, for the one `Card` in it: which number it is, and how the row 
 | `as` | `'window' \| 'step' \| 'tuck' \| 'votes' \| 'line' \| 'joined'` | `'window'` | `window`: a number nearly as large as the card, with a picture showing through it. `step`: the card is as large as its `size`. `tuck`: each card lies over the one before. `votes`: whoever chose it stands on top. `line`: the number before a card that is a line. `joined`: whoever is in this one and in the next stands between the two. |
 | `art` | `string` |  | What shows through the number. |
 | `label` | `string` |  | A few words over a `window`, like which month, or under who is `joined`. |
-| `size` | `number` | `1` | How large the card is, where 1 is as large as any in this row. Only for `step`. |
+| `size` | `number` | `1` | How large the card is, where 1 is as large as any in this row. For `step` and `votes`. |
 | `faces` | `Face[]` | `[]` | Who chose it. |
 | `spans` | `boolean` | `false` | As high as all the lines of a row that has several. |
 | `children` | `Snippet` | required | The `Card`. |

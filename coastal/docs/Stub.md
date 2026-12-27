@@ -16,12 +16,12 @@ A ticket round the one `Card`: when someone saw it, and with whom. Its paper is 
 
 ## Use
 
-A concept, not approved. Stands round a [Card](Card.md) in a row of what someone has seen.
+Approved, for a watch party and nothing else. Stands round a [Card](Card.md) in a row of the parties someone was at, and on its own for one that is planned.
 
 ```svelte
 <Stub day="25 Dec" line="21:10" art={film.tall} {faces}><Card name={film.name} art={film.tall} {menu} onclick={open} /></Stub>
 ```
 
-- `faces` are only the others. Someone who saw it alone has none.
+- `faces` are only the others. What someone saw alone gets no ticket.
 - `art` gives it its colour. Without it the paper is plain grey.
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.

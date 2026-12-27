@@ -24,7 +24,7 @@
   import { together } from '../materials/together';
   const side = useAside(), { share, scroll } = useMotion();
   provideRow();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, instead, onend, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, instead, onnear, onend, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -54,6 +54,8 @@
     high?: 1 | 2 | 4;
     /** Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. */
     instead?: Snippet;
+    /** It is about to be on the screen, said once. The moment to ask for what is in it, with a `Waiting` in its place until then. */
+    onnear?: () => void;
     /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. For a `list`. */
     onend?: () => void;
     children: Snippet<[shown: string]>;
@@ -118,13 +120,18 @@
     fill();
     return resized(fill, node);
   };
+  const first: Attachment<HTMLElement> = (node) => {
+    if (!untrack(() => onnear)) return;
+    const stop = nearScreen(node, (near) => { if (near) { stop(); onnear?.(); } });
+    return stop;
+  };
   /** What stands behind all of it. */
   const last = (tell: () => void): Attachment<HTMLElement> => (node) => nearScreen(node, (near) => { if (near) tell(); });
 </script>
 
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
 
-<section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
+<section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
