@@ -1,6 +1,6 @@
 <!-- What you can do with a title or an episode, on its hero: the same in every way of opening it. -->
 <script lang="ts">
-  import { Button } from '../../coastal';
+  import { Button, screen } from '../../coastal';
   import { mine } from '../card/yours.svelte';
   import { useBar } from '../search/brain/bar.svelte';
   import { factsAt } from '../title/library';
@@ -27,7 +27,7 @@
   <Button bare material="none" icon="skip" label="Next episode" onclick={() => going.step(1)} />
 {:else}
   <Button material="clear" icon={title.here ? 'play' : 'download'} label={title.here ? (factsAt(title).left ? 'Resume' : 'Play') : 'Request'} onclick={() => title.here && onplay(title)} />
-  {#if whole}<Button material="clear" label="See all" onclick={() => going.go(title.id, { as: 'grow', row: step.row, name: step.name })} />{/if}
+  {#if whole}<Button material="clear" bare={screen.phone} icon={screen.phone ? 'fullscreen' : undefined} label="See all" onclick={() => going.go(title.id, { as: 'grow', row: step.row, name: step.name })} />{/if}
   <Marks {title} {saved} onplay={(start) => onplay(title, undefined, start)} onsave={save} />
 {/if}
 {#if shut}<Button bare material="none" icon="close" label={at ? `Back to ${title.name}` : 'Close'} onclick={going.back} />{/if}

@@ -5,6 +5,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { useLink } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
+  import { reveal } from './reveal';
   let { id, what, row, children }: {
     /** Which one is open. Another one takes its place. */
     id?: string;
@@ -19,12 +20,8 @@
   const is = $derived(what === undefined ? undefined : id);
   $effect(() => {
     if (is === undefined || !node) return;
-    const from = node, page = document.scrollingElement as HTMLElement;
-    // Down until its foot is in sight, never so far that its own top is under the strip along the top. Not up: it is under what was pressed.
-    return untrack(() => {
-      const first = page.scrollTop;
-      return link.glideTo(page, () => { const { top, bottom } = from.getBoundingClientRect(), clear = parseFloat(getComputedStyle(from).scrollMarginTop) || 0; return Math.max(first, page.scrollTop + Math.min(bottom - innerHeight, top - clear)); });
-    });
+    const from = node;
+    return untrack(() => reveal(link, from));
   });
 </script>
 
@@ -36,6 +33,6 @@
 
 <style>
   .unfolds { min-width: 0; }
-  .under { overflow: clip; scroll-margin-top: var(--reach-blur); }
+  .under { overflow: clip; scroll-margin-block: var(--reach-blur) var(--outer-foot, 0px); }
   .in { padding-block-start: var(--space-section); }
 </style>

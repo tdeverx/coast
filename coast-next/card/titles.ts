@@ -38,7 +38,7 @@ const known: Record<Kind, Known[]> = {
     { line: 'Season 1, episode 9', facts: { left: 41 } },
     { line: 'Season 3, episode 1', facts: { comes: ahead(5), friends: who('sol', 'rowan') } },
     { line: 'Season 1, episode 2', facts: { rating: 4, watched: true, friends: who('pip', 'june', 'sol') } },
-    { line: 'Film', facts: { left: 72 } },
+    { line: 'Movie', facts: { left: 72 } },
     { line: 'Season 4, episode 6', facts: { left: 8, friends: who('rowan') } },
     { line: 'Season 2, episode 1', facts: {} },
   ],

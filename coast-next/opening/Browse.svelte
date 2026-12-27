@@ -1,12 +1,12 @@
 <!-- For You as it is, with one difference: what a press on a title does is up to the way that is picked. -->
 <script lang="ts">
-  import { Button, Hero, Page, Section, Unfolds, type Featured } from '../../coastal';
+  import { untrack } from 'svelte';
+  import { Button, Hero, Page, Section, Swap, Unfolds, type Featured } from '../../coastal';
   import { from } from '../for-you/media';
   import Progress from '../progress/Progress.svelte';
   import { goingOf, unseen } from '../progress/titles';
   import { useBar } from '../search/brain/bar.svelte';
   import { featured, heroOf, made, title as known, type Title } from '../search/brain/library';
-  import Feature from '../title/Feature.svelte';
   import { pageOf } from '../title/library';
   import Marks from '../title/Marks.svelte';
   import type { Pick } from '../title/play';
@@ -27,7 +27,11 @@
   const leads = featured.filter(({ id }) => pageOf(id)).map((item) => heroOf(titleOf(item.id), { note: item.why }));
   let lead = $state(0), page = $state<Page>();
   const save = (id: string) => { bar.later = bar.later.includes(id) ? bar.later.filter((one) => one !== id) : [...bar.later, id]; };
-  const open = (id: string, name: string, row: string[]) => going.go(id, { name, row, afresh: true });
+  const open = (id: string, name: string, row: string[], widens = false) => going.go(id, { name, row, afresh: true, widens });
+  const wide = $derived(going.wide(false));
+  // Something to go to for whoever did not press anything yet: the first show there.
+  const first = rows.at(-1)!.list.find(({ id }) => pageOf(id)?.page.seasons?.length);
+  untrack(() => { if (first) going.last ??= { id: first.id, row: rows.at(-1)!.list.map(({ id }) => id), name: rows.at(-1)!.name }; });
   // The top shows it: the page goes up to that, and back down once it is closed.
   let down = 0;
   $effect(() => { if (own) { const was = document.scrollingElement!.scrollTop; if (was > innerHeight / 2 && !own.episode) down = was; page?.top(); return; } if (down) { page?.top(down); down = 0; } });
@@ -50,16 +54,23 @@
 {/snippet}
 {#snippet opened(layer: Layer, here: boolean)}{@render unfolded(layer.steps.at(-1)!, here)}{/snippet}
 
+<!-- A press can open one up where it stands, and then it is a large one until another is pressed. -->
+{#snippet posters(name: string, list: Title[], large = false)}
+  {#each list as title (title.id)}
+    {#snippet card(large: boolean)}<Poster {title} {large} saved={bar.later.includes(title.id)} onopen={(id) => open(id, name, list.map((one) => one.id), true)} onplay={(title, start) => onplay(title, undefined, start)} onsave={save} />{/snippet}
+    {#if going.way.as === 'row' && !large}<Swap fit what={wide?.id === title.id && wide.name === name ? 'wide' : 'small'}>{#snippet children(now)}{@render card(now === 'wide')}{/snippet}</Swap>{:else}{@render card(large)}{/if}
+  {/each}
+{/snippet}
 {#snippet progress()}<Progress {titles} saved={(id) => bar.later.includes(id)} onopen={(id) => open(id, 'Progress', titles.map((title) => title.id))} onplay={(id, start) => onplay(titleOf(id), undefined, start)} onsave={save} />{/snippet}
 
 <Page {hero} aside={!!going.in('side')} bind:this={page}>
   {#if own}<Rest step={own} {going} brief {onplay} />{/if}
   {@render folds('Progress', progress)}
   {#each rows as { name, list }, i (name)}
-    {#snippet row()}<Section title={name}>{#each list as title (title.id)}<Poster {title} saved={bar.later.includes(title.id)} onopen={(id) => open(id, name, list.map((one) => one.id))} onplay={(title, start) => onplay(title, undefined, start)} onsave={save} />{/each}</Section>{/snippet}
+    {#snippet row()}<Section title={name} open={wide?.name === name ? list.findIndex(({ id }) => id === wide.id) : undefined}>{@render posters(name, list)}</Section>{/snippet}
     {@render folds(name, row)}
     {#if i === 1 && worth.length}
-      {#snippet large()}<Section title="Worth a look">{#each worth as title (title.id)}<Feature {title} place="card" saved={bar.later.includes(title.id)} onopen={() => open(title.id, 'Worth a look', worth.map(({ id }) => id))} onplay={(start) => onplay(title, undefined, start)} onsave={() => save(title.id)} />{/each}</Section>{/snippet}
+      {#snippet large()}<Section title="Worth a look">{@render posters('Worth a look', worth, true)}</Section>{/snippet}
       {@render folds('Worth a look', large)}
     {/if}
   {/each}

@@ -27,7 +27,7 @@
     /** Leave it out for one that cannot stand there. */
     onfeature?: (id: string) => (() => void) | undefined;
   } = $props();
-  const TYPES: { id: Type; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'film', label: 'Films' }, { id: 'series', label: 'Series' }];
+  const TYPES: { id: Type; label: string }[] = [{ id: 'all', label: 'All' }, { id: 'film', label: 'Movies' }, { id: 'series', label: 'Shows' }];
   const now = (title: Known) => { const facts = { ...goingOf(title).facts, ...mine.of(title.id) }; return saved ? { ...facts, saved: saved(title.id) } : facts; };
   const all = $derived(titles.map(now)), views = $derived(viewsOf(profile));
   let view = $state<View>(untrack(() => firstOf(views, all) ?? 'continue'));
@@ -47,7 +47,7 @@
 
 {#snippet types()}{#each TYPES as { id, label } (id)}<Cell {label} pressed={filter.type === id} onclick={() => set({ type: id })} />{/each}{/snippet}
 {#snippet choices()}
-  <Cell icon="film" label="Show" value={TYPES.find(({ id }) => id === filter.type)!.label} menu={types} />
+  <Cell icon="film" label="Kind" value={TYPES.find(({ id }) => id === filter.type)!.label} menu={types} />
   <Cell icon="play" label="Available only" pressed={filter.here} keeps onclick={() => set({ here: !filter.here })} />
   <Cell icon="refresh" label="Show everything" disabled={!filtered} onclick={() => set(everything)} />
 {/snippet}

@@ -261,7 +261,8 @@
   img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
   /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
-  .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }
+  /* What it stands in can keep more free with `--outer-foot`, when something stands along the foot of the screen. */
+  .more { position: absolute; inset: auto 0 0; padding-block-end: var(--outer-foot, var(--space-edge)); pointer-events: auto; }
   /* Clear of a `Rail`, which the picture goes on under. */
   .railed .on { padding-inline-end: calc(2 * var(--space-edge) + var(--size-control)); }
   .says { min-height: 0; }

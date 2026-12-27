@@ -19,7 +19,7 @@
   import { screen } from '../tokens/screen';
   import Edge from './Edge.svelte';
   import { handKeys } from './keyboard';
-  let { as, open, label, id, what, covered = false, from, art, list, foot, onclose, onback, onstep, ongone, children }: {
+  let { as, open, label, id, what, covered = false, above = false, half = false, reel, from, art, list, foot, onclose, onback, onstep, ongone, children }: {
     as: OpensAs;
     /** While it goes back it is still drawn, until `ongone`. */
     open: boolean;
@@ -31,6 +31,12 @@
     what: T;
     /** Something further in lies over it. It waits, and steps back where the way it opens has that. */
     covered?: boolean;
+    /** Leaves the strip along the foot free, for what stands there in another layer. */
+    above?: boolean;
+    /** For `sheet`: it comes up to the middle of the screen, and goes on to the top once someone scrolls in it or presses its grip. */
+    half?: boolean;
+    /** Each thing in it is one screen, like a `full` `Hero`, and it always comes to rest on one. It starts `at` this one, counted from 0, and `onreach` hears where it came to rest. */
+    reel?: { at: number; onreach: (at: number) => void };
     /** For `grow` and `peek`: the picture that was pressed. It is asked again on the way back, since it may have moved. Without it this comes up where it is. */
     from?: () => HTMLElement | null | undefined;
     /** The picture on top of it, which the small one turns into on the way. */
@@ -73,6 +79,8 @@
     return () => { give(undefined); if (before?.isConnected) handKeys(() => before); };
   });
 
+  /** It came all the way up. */
+  let raised = $state(false), low = 0;
   let out = 0, back = 0;
   const clamp = (share: number) => Math.min(1, Math.max(0, share));
   /** Written down in the same step as everything else that moves, or the glass would see it a moment later. */
@@ -84,7 +92,8 @@
     if (as === 'sheet') {
       style.opacity = '1';
       // One under another steps up and gets a little smaller, like a menu does.
-      style.translate = `0 calc(${((1 - out) * 100).toFixed(3)}% - ${back.toFixed(4)} * var(--space-gap))`;
+      // by hand: about the middle, since its own foot is past the screen
+      style.translate = `0 calc(${((1 - out + out * low * 0.4) * 100).toFixed(3)}% - ${back.toFixed(4)} * var(--space-gap))`;
       // by hand: the same as in Menu
       style.scale = back ? (1 - back * 0.035).toFixed(4) : '';
       return;
@@ -113,6 +122,7 @@
   }
   const gone = () => { if (set && !open) { give(undefined); ongone?.(); } };
   const comes = share('--out', () => here, 'push', { gone, hear: (now) => { out = now; there = now > 0.5; place(); } });
+  const rises = share('--low', () => half && !raised, 'push', { hear: (now) => { low = now; place(); } });
   const steps = share('--back', () => covered, 'push', { hear: (now) => { back = now; place(); } });
   const sharp = focus(() => set && open, 'refocus', { came: () => { there = true; }, gone });
   const away = $derived(swipe((far) => { pulled = far; }, () => (onback ?? onclose)(), 'right')), down = $derived(swipe((far) => { pulled = far; }, () => onclose(), 'down'));
@@ -123,8 +133,17 @@
   const keep = (): Attachment<HTMLElement> => (node) => {
     const mine = untrack(() => id), stop = new AbortController();
     views.push(node);
-    node.scrollTop = tops.get(mine) ?? 0;
-    node.addEventListener('scroll', () => { if (node.checkVisibility({ visibilityProperty: true })) tops.set(mine, node.scrollTop); }, { passive: true, signal: stop.signal });
+    const first = untrack(() => reel?.at ?? 0), screens = [...node.children] as HTMLElement[];
+    node.scrollTop = tops.get(mine) ?? (first ? (screens[first]?.offsetTop ?? 0) : 0);
+    let was = first;
+    node.addEventListener('scroll', () => {
+      if (!node.checkVisibility({ visibilityProperty: true })) return;
+      tops.set(mine, node.scrollTop);
+      if (node.scrollTop > 0) raised = true;
+      if (!reel) return;
+      const now = [...node.children].findIndex((one) => one instanceof HTMLElement && Math.abs(one.offsetTop - node.scrollTop) < one.offsetHeight / 2);
+      if (now >= 0 && now !== was) reel.onreach(was = now);
+    }, { passive: true, signal: stop.signal });
     return () => { stop.abort(); views = views.filter((one) => one !== node); };
   };
   /** Goes up to its hero, for when something further down changed what that shows. */
@@ -140,19 +159,19 @@
   <!-- A press beside it goes back. The keyboard has Escape. -->
   <div class="beside" role="presentation" onclick={onclose}></div>
   <Plane past>
-    <div class="screen" class:phone={screen.phone} data-as={as}>
+    <div class="screen" class:phone={screen.phone} class:above class:half data-as={as}>
       <div class="home" bind:this={home} {@attach room}></div>
-      <div class="body" class:whole data-corner bind:this={body} {@attach as === 'focus' ? sharp : comes} {@attach steps} {@attach whole && away} {@attach follow('--full-wide', () => (wide || undefined), 'push')} {@attach follow('--full-high', () => (high || undefined), 'push')}>
+      <div class="body" class:whole data-corner bind:this={body} {@attach as === 'focus' ? sharp : comes} {@attach steps} {@attach as === 'sheet' && rises} {@attach whole && away} {@attach follow('--full-wide', () => (wide || undefined), 'push')} {@attach follow('--full-high', () => (high || undefined), 'push')}>
         <div class="all" class:lists={list && !screen.narrow} class:footed={foot} {@attach follow('--stands', () => stands, 'push')}>
           {#if list && !screen.narrow}<div class="list">{@render list(what)}</div>{/if}
           <div class="levels"><Swap {id} {what} by="push">{#snippet children(what, now)}
             <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-            <div class="column" role="group" aria-label={label} tabindex="0" {@attach keep()}>{@render children(what, now && open && !covered)}</div>
+            <div class="column" class:reels={reel} role="group" aria-label={label} tabindex="0" {@attach keep()}>{@render children(what, now && open && !covered)}</div>
           {/snippet}</Swap></div>
         </div>
         {#if springs && small && art}<div class="flier" aria-hidden="true" bind:this={flier}><img src={small} alt="" draggable="false" /><img class="large" src={art} alt="" draggable="false" /></div>{/if}
         {#if !whole}
-          <div class="hand" {@attach down}><div class="grip"></div></div>
+          <div class="hand" role="presentation" onclick={() => { if (half) raised = !raised; }} {@attach down}><div class="grip"></div></div>
           <div class="corner"><Button bare material="clear" icon="close" label="Close" onclick={onclose} /></div>
           <div class="corner start" inert={!onback} {@attach focus(() => !!onback)}><Button bare material="clear" icon="left" label="Back" onclick={() => onback?.()} /></div>
         {/if}
@@ -161,7 +180,7 @@
   </Plane>
   {#if foot}
     <Edge at="bottom" by="focus" shade shown={open && there} {stands} />
-    <Plane><div class="foot" inert={!there} {@attach measure} {@attach focus(() => open && there)}>{@render foot(what)}</div></Plane>
+    <Plane><div class="foot" class:above inert={!there} {@attach measure} {@attach focus(() => open && there)}>{@render foot(what)}</div></Plane>
   {/if}
   {#if onstep && !screen.narrow}<Plane><div class="steps" {@attach focus(() => open && there)}><Button bare icon="left" label="Previous" onclick={() => onstep(-1)} /><Button bare icon="right" label="Next" onclick={() => onstep(1)} /></div></Plane>{/if}
 </section>
@@ -171,11 +190,12 @@
   .behind { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .beside { position: absolute; inset: 0; pointer-events: auto; }
   /* The sheet goes on past the screen. What is on it keeps to the screen. */
-  .screen { --x: calc(100% / 2); --y: calc(100% / 2); position: absolute; inset: var(--space-section); }
+  .screen { --x: calc(100% / 2); --y: calc(100% / 2); --clear: 0px; position: absolute; inset: var(--space-section); }
+  .screen.above, .foot.above { --clear: calc(var(--size-control) + var(--space-gap)); --outer-foot: calc(var(--space-edge) + var(--clear)); }
   .home { visibility: hidden; }
   .home, .body { position: absolute; inset: 0; }
   .body {
-    --out: 0; --full-wide: 100%; --full-high: 100%; --corner: var(--radius); --side: var(--size-panel);
+    --out: 0; --low: 0; --full-wide: 100%; --full-high: 100%; --corner: var(--radius); --side: var(--size-panel);
     overflow: clip;
     background: var(--canvas);
     opacity: 0;
@@ -191,22 +211,24 @@
   [data-as='sheet'] > :is(.home, .body) { inset: var(--reach-blur) var(--space-section) calc(-1 * var(--space-section)); }
   [data-as='sheet'].phone > :is(.home, .body) { inset-inline: 0; }
   /* The room on either side is for its buttons. */
-  [data-as='window'] > :is(.home, .body) { inset: var(--reach-blur) max(var(--reach-blur), (100% - var(--width-wide) - var(--size-panel)) / 2) var(--space-section); }
-  [data-as='window'].phone > :is(.home, .body) { inset: var(--reach-blur) var(--space-edge) var(--space-edge); }
-  /* As wide as a hero that is a card, with room under that for a row. Round what was pressed, as far as the screen lets it. */
+  [data-as='window'] > :is(.home, .body) { inset: var(--reach-blur) max(var(--reach-blur), (100% - var(--width-wide) - var(--size-panel)) / 2) calc(var(--space-section) + var(--clear)); }
+  [data-as='window'].phone > :is(.home, .body) { inset: var(--reach-blur) var(--space-edge) calc(var(--space-edge) + var(--clear)); }
+  /* With a picture as high as a large card, and room under that for a row. Round what was pressed, as far as the screen lets it. */
   [data-as='peek'] > :is(.home, .body) {
     --wide: min(100% - 2 * var(--space-edge), var(--size-panel) * var(--shape-wide));
-    --high: min(100% - var(--reach-blur) - var(--space-edge), var(--size-panel) + 2 * var(--size-dial) + var(--space-gap));
-    inset: clamp(var(--reach-blur), var(--y) - var(--high) / 2, 100% - var(--high) - var(--space-edge)) auto auto clamp(var(--space-edge), var(--x) - var(--wide) / 2, 100% - var(--wide) - var(--space-edge));
+    --high: min(100% - var(--reach-blur) - var(--space-edge) - var(--clear), var(--size-panel) + 2 * var(--size-dial) + var(--space-gap));
+    inset: clamp(var(--reach-blur), var(--y) - var(--high) / 2, 100% - var(--high) - var(--space-edge) - var(--clear)) auto auto clamp(var(--space-edge), var(--x) - var(--wide) / 2, 100% - var(--wide) - var(--space-edge));
     width: var(--wide);
     height: var(--high);
   }
   /* The seasons stand under the name there, so a row is higher. */
-  [data-as='peek'].phone > :is(.home, .body) { --high: min(100% - var(--reach-blur) - var(--space-edge), var(--size-panel) + 2 * var(--size-dial) + var(--space-section) + var(--space-gap)); }
+  [data-as='peek'].phone > :is(.home, .body) { --high: min(100% - var(--reach-blur) - var(--space-edge) - var(--clear), var(--size-panel) + 2 * var(--size-dial) + var(--space-section) + var(--space-gap)); }
   /* As large as it will be from the start, and what it stands in shows more and more of it. */
   .all { --stands: 0px; position: absolute; inset: 0 auto auto calc(100% / 2); translate: calc(-100% / 2); width: var(--full-wide); height: var(--full-high); }
   /* Its hero ends where the foot begins, so no button of it is under that or in its blur. */
   .footed { --outer-hero: min(var(--size-hero), 100svh - var(--stands) - var(--space-section)); }
+  /* What comes after the hero starts under the foot, so nothing shows through that until someone scrolls. */
+  .footed .column > :global(header) { margin-block-end: var(--stands); }
   .levels, .list { position: absolute; inset: 0; overflow: clip; }
   .lists > .levels { left: var(--width-side); }
   .list { right: auto; width: var(--width-side); padding: var(--reach-blur) var(--space-edge); overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box; }
@@ -217,15 +239,18 @@
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     gap: var(--space-section);
-    padding-block-end: calc(var(--reach-blur) + var(--stands));
+    padding-block-end: calc(var(--reach-blur) + var(--stands) + var(--clear));
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
     touch-action: pan-y;
   }
-  .screen:is([data-as='window'], [data-as='peek'], [data-as='sheet']) .column { padding-block-end: var(--space-section); }
+  .screen:is([data-as='window'], [data-as='sheet']) .column { padding-block-end: calc(var(--space-section) + var(--clear)); }
+  [data-as='sheet'].half .column { --outer-hero: var(--size-panel); padding-block-end: calc(2 * var(--space-section) + var(--clear)); }
+  .screen .reels { display: block; padding-block-end: 0; scroll-snap-type: y mandatory; }
+  .reels > :global(*) { scroll-snap-align: start; scroll-snap-stop: always; }
   /* A row in a small one is as low as in a side, so all of it is there. */
-  [data-as='peek'] .column { --outer-card: var(--size-dial); gap: var(--space-gap); }
+  [data-as='peek'] .column { --outer-card: var(--size-dial); --outer-hero: var(--size-panel); padding-block-end: var(--space-section); gap: var(--space-gap); }
   .flier { position: absolute; inset: 0 0 auto; height: 100%; overflow: hidden; pointer-events: none; }
   .flier img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* A hero goes on past its left side, for its blur, and so does this. */
@@ -235,6 +260,6 @@
   .grip { width: var(--size-control); height: var(--space-tight); margin: var(--space-nest) auto; border-radius: var(--radius-round); background: color-mix(in srgb, var(--ink) var(--opacity-rest), transparent); }
   .corner { position: absolute; top: var(--space-gap); right: var(--space-gap); }
   .start { right: auto; left: var(--space-gap); opacity: 0; visibility: hidden; }
-  .foot { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); opacity: 0; visibility: hidden; pointer-events: auto; }
+  .foot { position: absolute; inset: auto 0 0; padding-block-end: calc(var(--space-edge) + var(--clear, 0px)); opacity: 0; visibility: hidden; pointer-events: auto; }
   .steps { position: absolute; inset: 0 max(var(--space-edge), (100% - var(--width-wide) - var(--size-panel)) / 2 - var(--size-control) - var(--space-gap)); display: flex; align-items: center; justify-content: space-between; opacity: 0; visibility: hidden; }
 </style>

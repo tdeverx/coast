@@ -12,12 +12,13 @@
   import Link from '../elements/Link.svelte';
   import { useAside } from './aside.svelte';
   import { provideRow } from './row.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import { together } from '../materials/together';
-  const side = useAside(), { share } = useMotion();
+  import { reveal, revealIn } from './reveal';
+  const side = useAside(), { share } = useMotion(), link = useLink();
   provideRow();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, instead, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, open, end, alone = false, aside = false, instead, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -27,6 +28,8 @@
     shown?: string;
     /** What a row starts at, counted from 0. What comes before it is there to scroll back to. */
     at?: number;
+    /** Which one in a row just got larger where it stands, counted from 0. The row and the page go along until all of it is in sight. */
+    open?: number;
     /** What chooses between the rows, beside the title. Under it where that is too narrow. */
     end?: Snippet;
     /** What chooses says it all, so the title is only heard. */
@@ -47,9 +50,20 @@
       if (one instanceof HTMLElement) node.scrollLeft = one.offsetLeft - node.offsetLeft - parseFloat(getComputedStyle(node).paddingInlineStart);
     });
   };
+  let whole = $state<HTMLElement>();
+  $effect(() => {
+    if (open === undefined || !whole) return;
+    const from = whole, now = open;
+    return untrack(() => {
+      const row = [...from.querySelectorAll<HTMLElement>('.row')].find((one) => !one.closest('[inert]')), one = row?.children[now];
+      if (!row || !(one instanceof HTMLElement)) return;
+      const stops = [reveal(link, from), revealIn(link, row, one)];
+      return () => { for (const stop of stops) stop(); };
+    });
+  });
 </script>
 
-<section class:railed={side.rail} aria-label={title} {@attach share('--beside', () => aside, 'push')}>
+<section bind:this={whole} class:railed={side.rail} aria-label={title} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
@@ -61,7 +75,7 @@
 
 <style>
   /* It ends clear of a `Rail`, where there is one. A row goes on under it. */
-  section { --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
+  section { scroll-margin-block: var(--reach-blur); --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   h2 { margin: 0; font: inherit; }
   .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }

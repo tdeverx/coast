@@ -11,6 +11,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `list` | `boolean \| 'whole'` | `false` | As many columns one panel wide as fit, all in view, instead of a row that scrolls. `whole`: one column, for things that place themselves. |
 | `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
+| `open` | `number` |  | Which one in a row just got larger where it stands, counted from 0. The row and the page go along until all of it is in sight. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |

@@ -76,19 +76,19 @@ export function linkTo(scene: () => GlassScene | undefined) {
     /** For a scroll that glides: each step scrolls and then says `moved`, which draws the glass. */
     glide: frames,
     /**
-     * Scrolls down or up to a place, on push. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. `done` hears when it has stopped by itself. Gives back a way to stop early.
+     * Scrolls down or up to a place, on push, or along a row with `side`. `to` is asked again with every step, for a place that moves meanwhile. Someone else who scrolls takes over. `done` hears when it has stopped by itself. Gives back a way to stop early.
      */
-    glideTo(scroller: HTMLElement, to: () => number, done = () => {}) {
-      let from = scroller.scrollTop, before = shifted(scroller);
+    glideTo(scroller: HTMLElement, to: () => number, done = () => {}, side: 'scrollTop' | 'scrollLeft' = 'scrollTop') {
+      let from = scroller[side], before = shifted(scroller);
       const clock = springClock('push');
-      const place = (top: number) => { scroller.scrollTo({ top, behavior: 'instant' }); link.moved([scroller]); return scroller.scrollTop; };
+      const place = (top: number) => { scroller.scrollTo({ [side === 'scrollTop' ? 'top' : 'left']: top, behavior: 'instant' }); link.moved([scroller]); return scroller[side]; };
       if (link.still) { place(to()); done(); return () => {}; }
       clock.to(1, scroller);
       let at = from;
       return frames((dt) => {
-        const by = shifted(scroller) - before;
+        const by = side === 'scrollTop' ? shifted(scroller) - before : 0;
         before += by; from += by; at += by;
-        if (Math.abs(scroller.scrollTop - at) > 1) { done(); return false; }
+        if (Math.abs(scroller[side] - at) > 1) { done(); return false; }
         const on = clock.step(dt);
         at = place(from + (to() - from) * clock.value);
         if (!on) done();
