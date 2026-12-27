@@ -13,6 +13,7 @@ export const band = `linear-gradient(var(--turn), ${steps
 /**
  * Puts the sweep on the clock. Everything that shimmers for a while runs on one clock, whenever it began,
  * so it moves together. Under a pointer it starts at once instead, with the light already on the leading edge.
+ * Only for a light that has just appeared: on one in sight this is a jump.
  */
 export function sweep(light: HTMLElement, box: HTMLElement, now: boolean) {
   const running = light.getAnimations({ subtree: true }).filter((animation) => 'animationName' in animation);

@@ -3,7 +3,7 @@
   Round a whole block it is one light for the block. It moves without repainting the page, and the glass never sees it.
 -->
 <script lang="ts">
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { band, follow, onScreen, sweep, type Held } from './shimmer';
 
@@ -38,7 +38,8 @@
     void Promise.allSettled(light.getAnimations().map((fade) => fade.finished)).then(() => { if (!back) shown = false; });
     return () => { back = true; };
   });
-  $effect(() => { if (light && box) sweep(light, box, on === undefined && !control.held); });
+  // Placed once, as it appears. Whatever changes while it is in sight, like the pointer leaving or a press, never moves it.
+  $effect(() => { if (light && box) sweep(light, box, untrack(() => on === undefined && !control.held)); });
 </script>
 
 <span class="shimmer" data-ink={alone && lit ? 'over' : undefined} bind:this={root}>

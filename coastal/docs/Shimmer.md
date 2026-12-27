@@ -32,5 +32,6 @@ In the colour of a picture: `<Shimmer on colour={accent}>`.
 
 - What is inside is drawn a second time, hidden from screen readers. Text, icons and empty shapes only, never a button or glass.
 - Where the light passes there is 20 points more ink: 80% becomes whole, and busy goes from 40% to 60%. On its own, outside a control, the ink steps back to 80% first.
+- It is placed once, as it lights up. A press or the pointer leaving never moves it: it goes on from where it is, or fades there.
 - What loads still says so itself, with `aria-busy`. With reduced motion there is no light at all.
 - Glass over a shimmer shows the ink without the light.
