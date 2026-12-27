@@ -7,8 +7,8 @@
   import { sourceOf, type Item } from './found';
   import Links from './Links.svelte';
   let { small = false, back = true, room, nothing }: {
-    /** Only the magnifying glass, until it opens. */
-    small?: boolean;
+    /** Only the magnifying glass, until it opens. `beside`: the menu keeps its place next to it. */
+    small?: boolean | 'beside';
     /** The way back stands before the pages, once there is one. */
     back?: boolean;
     /** How wide it can be, from its `Dock`. */

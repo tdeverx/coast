@@ -14,5 +14,5 @@
 
 <Cells title="Try it" message="An example, not who is watching now.">
   <Cell icon="friends" label="Watching" value={`${many}`}><Slider min={1} max={example.length} marks says={(value) => `${value} watching`} bind:value={many} /></Cell>
-  {#each example as one, i (one.id)}<Cell icon="film" label={`A film of ${one.wants} Mbps`} line={by ? `Standing ${levelWord(one.standing).toLowerCase()}` : undefined} value={i < many ? words(gets.get(one.id)!) : 'Not watching'} disabled={i >= many} />{/each}
+  {#each example as one, i (one.id)}<Cell icon="film" label={`A movie of ${one.wants} Mbps`} line={by ? `Standing ${levelWord(one.standing).toLowerCase()}` : undefined} value={i < many ? words(gets.get(one.id)!) : 'Not watching'} disabled={i >= many} />{/each}
 </Cells>
