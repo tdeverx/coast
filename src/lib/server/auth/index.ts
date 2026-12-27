@@ -514,6 +514,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
   });
 }
 
+const isTimeZone = (zone: string) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return false; } };
 const userSettingsPatchSchema = v.partial(v.object({
   syncConflictWinner: v.union([
     v.literal('manual'),
@@ -531,6 +532,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   miniSidebar: v.boolean(),
   pinnedFriends: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60), v.check((ids) => new Set(ids).size === ids.length, 'A friend is pinned once.')),
   playerPillSide: v.picklist(['middle', 'right', 'left']),
+  timeZone: v.pipe(v.string(), v.maxLength(64), v.check(isTimeZone, 'Send a time zone by its name, such as Europe/London.')),
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),

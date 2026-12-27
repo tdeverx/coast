@@ -17,6 +17,7 @@ import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recomme
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
+import { keptUp } from '#lib/profile/kept.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
 import * as synced from '#lib/playback/synced/service.server.js';
@@ -134,7 +135,7 @@ export const handler: RequestHandler = async (event) => {
     if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
     const subjectId =
       method === 'GET' &&
-      (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section'].includes(path[1]))) &&
+      (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section', 'kept'].includes(path[1]))) &&
       url.searchParams.has('username')
         ? (await profileUser(url.searchParams.get('username')!)).id
         : uid;
@@ -257,6 +258,7 @@ export const handler: RequestHandler = async (event) => {
     // Collection, Progress and mixed favourites enforce actual category privacy in their read models.
     if(subjectId!==uid && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
       await requireVisible(subjectId,uid,path[1]==='activity'?'activity':'insights','screen');
+    if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
     if(path[0]==='music' && path[2]==='history' && path.length===4 && method==='DELETE')return Response.json(await removeMusicListen(uid,uuid(path[1]),uuid(path[3])));

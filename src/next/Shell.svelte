@@ -11,7 +11,7 @@
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
-  import { refreshRouteDependencies } from '#lib/ui/client.js';
+  import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
   import { keepPictures } from './kept';
   import { softerOf } from './pictures';
@@ -63,6 +63,12 @@
 
   // How the cards look is kept with the account, and read from it whenever that is.
   $effect(() => cards.take(user?.settings.cards));
+
+  // Nights and weeks are counted where someone is, and only their browser knows where that is.
+  $effect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (user && zone && user.settings.timeZone !== zone) untrack(() => void api('settings', { timeZone: zone }).catch(() => {}));
+  });
 
   // Everything Coast tells whoever looks: the pill says it, and Activity keeps it. Read anew when the count of what is unread changes.
   // One for each account: `user` is another object after every look at the session, and a new one takes what just came as already there.
