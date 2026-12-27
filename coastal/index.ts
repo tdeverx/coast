@@ -116,6 +116,7 @@ export { default as Deck } from './elements/Deck.svelte';
 export { default as Wall } from './elements/Wall.svelte';
 export { default as World } from './elements/World.svelte';
 export { default as Guide } from './elements/Guide.svelte';
+export { default as Strip } from './elements/Strip.svelte';
 export { default as Stub } from './elements/Stub.svelte';
 export { default as Changing } from './elements/Changing.svelte';
 export { default as Sign } from './elements/Sign.svelte';

@@ -4,7 +4,7 @@ import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEn
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { lifecycle } from '#lib/media/model.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
-import type { CastMember } from '#lib/providers/contracts.js';
+import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -764,9 +764,12 @@ export async function nextPlayable(userId: string, item: MediaView): Promise<Med
 }
 
 /** Who was saved with a title, from the first of these that has anyone. */
-export async function savedCast(ids: string[]): Promise<CastMember[]> {
+export async function savedCast(ids: string[]): Promise<{ cast: CastMember[]; credits: NonNullable<CatalogueFacts['credits']> }> {
   const [saved] = await getDb()
-    .select({ cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'` })
+    .select({
+      cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'`,
+      credits: sql<CatalogueFacts['credits'] | null>`${s.metadataSnapshots.raw}->'facts'->'credits'`,
+    })
     .from(s.metadataSnapshots)
     .where(
       and(
@@ -780,7 +783,7 @@ export async function savedCast(ids: string[]): Promise<CastMember[]> {
       desc(s.metadataSnapshots.updatedAt)
     )
     .limit(1);
-  return saved?.cast ?? [];
+  return { cast: saved?.cast ?? [], credits: saved?.credits ?? [] };
 }
 
 export async function detailsData(userId: string, id: string, includeChildren = true) {
@@ -899,7 +902,8 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     return card ? [applySequenceEntry(card, entry, source)] : [];
   });
   const cacheArtwork = (await getConfig()).cacheTmdbArtwork;
-  const cast = (await savedCast([id, contextId])).map((person) => ({
+  const saved = await savedCast([id, contextId]);
+  const cast = saved.cast.map((person) => ({
     ...person,
     portrait: tmdbArtworkUrl(person.portrait, cacheArtwork) ?? undefined,
   }));
@@ -909,6 +913,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     members,
     parents: parents.sort((a, b) => Number(b.kind === 'show') - Number(a.kind === 'show')),
     cast,
+    credits: saved.credits,
     seasons: seasonRows.map((season) => ({
       ...season,
       title: childById.get(season.mediaId)?.title,

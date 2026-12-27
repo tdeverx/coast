@@ -41,6 +41,7 @@ async function insightSummary(request: ProviderTransport, path: string, language
       next_episode_to_air: v.nullish(
         v.object({ name: text, air_date: text, season_number: num, episode_number: num })
       ),
+      created_by: v.optional(v.array(person), []),
       credits: v.optional(v.object({ crew: v.optional(v.array(person), []) })),
     }),
     await request(`/3/${path}?${query}`)
@@ -82,7 +83,8 @@ async function insightSummary(request: ProviderTransport, path: string, language
       [data.next_episode_to_air.name, data.next_episode_to_air.air_date].filter(Boolean).join(' · ')
     );
   const crew = new Map<number, MediaInsights['crew'][number]>();
-  for (const p of data.credits?.crew ?? []) {
+  // TMDB keeps who made a show apart from its crew.
+  for (const p of [...data.created_by.map((one) => ({ ...one, job: 'Creator' })), ...(data.credits?.crew ?? [])]) {
     const old = crew.get(p.id);
     if (old) {
       if (p.job && !old.character.split(' · ').includes(p.job)) old.character += ` · ${p.job}`;

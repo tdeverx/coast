@@ -82,7 +82,7 @@ export async function titlePeople(userId: string, id: string, signal: AbortSigna
   if (!item) throw new AppError(404, 'This title was not found.');
   let people: CreditedPeople | undefined;
   if (found && adapter) try { people = await creditsCache(`${adapter.cacheScope}:${found.path}`, () => adapter.people(found.path)); } catch { signal.throwIfAborted(); }
-  if (!people?.cast.length && !people?.crew.length) people = { cast: await savedCast([id, found?.child?.showId ?? id]), crew: [] };
+  if (!people?.cast.length && !people?.crew.length) people = { cast: (await savedCast([id, found?.child?.showId ?? id])).cast, crew: [] };
   const seen = (all: CreditedPeople['cast']) => all.map(person => ({ ...person, portrait: tmdbArtworkUrl(person.portrait, cacheTmdbArtwork) ?? undefined }));
   return { item, cast: seen(people.cast), crew: seen(people.crew) };
 }
