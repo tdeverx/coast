@@ -1,0 +1,52 @@
+{
+  "epoch": "maker-pages-2026-12-27",
+  "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
+  "blanketAcceptance": false,
+  "review": [
+    "The new interface gets pages for a person, for everyone in a title, and for a network or a studio. New read-only addresses answer them: /api/v1/makers, /api/v1/media/:id/cast and /api/v1/people/:id. Each asks for the screen feature and for what the viewer may see before it answers. TMDB is asked for a list of what a network or studio made, for its facts and for the full cast and crew of a title; the lists have no viewer in them and are kept in the caches rows from TMDB already use. The top of a maker's page asks TMDB for up to six answers at once and saves only the titles its rows have room for; everything of it is read a page at a time as someone scrolls, at most five TMDB pages for one answer. Without TMDB the pages are made of the library alone.",
+    "Reading the saved cast of a title moved out of its details into a function both use, with the same query. The two tests that run the details apart from the database are given that function as another edge; what they expect is unchanged. A person's credits take one more choice, roles, that leaves out talk shows, news and appearances as themselves; without it the answer is as before.",
+    "Tests cover the library part against PostgreSQL and the questions to TMDB with made-up answers. The pages were tried in Chromium at the sizes of a Mac and a phone with a stand-in for TMDB. Not measured or proven: real TMDB lists, a large library, Safari and Firefox."
+  ],
+  "files": {
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "a4a07f8f71d3b8a10b235d7635f86a6d3fb63458589d054b3512297b03c71d4b",
+      "current": "6e3de6fca4d20ea828e0bf0e899154e5c28c67884de9feb562104296c06139ae"
+    },
+    "src/lib/media/details.ts": {
+      "previous": "63506f6a0d8ee5bc4e1a02b30a31bd065a4bfdfbf7ae3fe5417cb7f9cb24ed68",
+      "current": "64dd87176ea840c395f9d9fa31ee30594db99df9a11a4ceae8aae0ee484df9ac"
+    },
+    "src/lib/providers/tmdb/adapter.server.ts": {
+      "previous": "f43d9a70f4dc8a8a62d1ee4d8d4f95a5367e4e8e81237fec4574f96538b8aa95",
+      "current": "642b20db85b359ff0c0bf5bbe1af959cad125681c12abcfa48fe67c24b8d885b"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "503c166023b424dd80e3873dbb0849ffddf3453aab54ac760d72973f2510676e",
+      "current": "e8fc915d458c05e2ac8e2be67d0da9672d29e8a92a427f4c964277919905f726"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181",
+      "current": "4878c09df282439dd7c839dc0ff6414ed67012971224ed5f562dff62a5257297"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "6cb7d686eae1016225aba9b477392ab2632d2d13d8636601a133b441be3c8318",
+      "current": "beb8ed4d9fbfc4447d029457cf22c9d9269738b114f4c269069af604a3c1ee7e"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+      "current": "e730a69f0df79a24a2a0747a521f1ab52828aed48dfb92effa4042a23ba081c1"
+    },
+    "src/routes/api/v1/people/[id]/credits/+server.ts": {
+      "previous": "0990585e69632c54e2b6e51b96f80cd8fc79947bf06ee60f6b6f8cac747c4b79",
+      "current": "5dd3b2c9c736fe45450039f19fbba46166cd102649bdceb3a088b5335bbcabb1"
+    },
+    "tests/media-detail-hydration.test.ts": {
+      "previous": "fbd82b258ab43979be25f9c287b3709f2c950386c7c49e441152427f849fffab",
+      "current": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "d84c901248b894e9b8f1ff1a51c81404dd7219f4875c109a8b830ded92e850b1"
+    }
+  }
+}
