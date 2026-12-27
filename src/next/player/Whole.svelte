@@ -52,7 +52,8 @@
     if (!playback.whole || !now) return;
     const song = now.kind === 'song';
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
-      onback: song ? playback.back : undefined, onskip: song || playback.next ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
+      onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
+      onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
       pages: song ? (engine.sharedMode ? [] : [{ id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
   const held = $derived(read ?? film);

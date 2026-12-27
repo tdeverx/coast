@@ -32,7 +32,7 @@
   import Controls from './Controls.svelte';
   import { Feed, MOST } from './feed.svelte';
   import { lasts, waits } from '../tokens/hands';
-  import { Drop, type Held } from './hands.svelte';
+  import { Drop, pass, type Held } from './hands.svelte';
 
   let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
     /** Everything said, the newest last. What someone is still writing stands after that, with `writing`. */
@@ -105,7 +105,7 @@
   $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
   // A way past an intro and the like, for as long as that is on. The controls have it among them, see `Controls`. With the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
-  const aid = new Drop<{ label: string; end: number; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing) : undefined), label = $derived(past?.label), end = $derived(past?.end), news = $derived(past && `${player!.playing.id} ${past.start}`);
+  const aid = new Drop<{ label: string; end: number; last?: true; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing, !!player.onskip) : undefined), label = $derived(past?.label), end = $derived(past?.end), last = $derived(past?.last), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
   // It brings the pill along at first. After that the two come and go together.
   $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, lasts.read * 1000); return () => { clearTimeout(waits); offering = false; }; });
@@ -118,7 +118,7 @@
   /** Where it stands now. */
   const aids = $derived(aid.what?.beside);
   $effect.pre(() => {
-    const next = label && end !== undefined && up && held && form !== 'basic' && form !== 'all' && (beside || !(opened || aim !== undefined)) ? { label, end, beside } : undefined, now = aids;
+    const next = label && end !== undefined && up && held && form !== 'basic' && form !== 'all' && (beside || !(opened || aim !== undefined)) ? { label, end, last, beside } : undefined, now = aids;
     // To its other place it goes through the pill.
     untrack(() => aid.set(now !== undefined && next && now !== next.beside ? undefined : next));
   });
@@ -286,7 +286,7 @@
             <div class="when" class:short={!ahead.what.still}><Text counts>{said(player?.playing.kind ?? 'film', ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
-          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player?.onseek(aid.what!.end)} /></div></div>{/if}
+          {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player && pass(player, aid.what!)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}

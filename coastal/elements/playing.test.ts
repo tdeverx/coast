@@ -13,6 +13,8 @@ test('says what it is too, for beside its line', () => {
 test('credits only with something after them', () => {
   expect(at(910, of('Outro', 900, 950))).toBe('Skip credits');
   expect(at(910, of('Outro', 900, 999))).toBeUndefined();
+  expect(skippable({ at: 910, length: 1000, segments: [of('Outro', 900, 999)] }, true)).toMatchObject({ label: 'Skip credits', last: true });
+  expect(skippable({ at: 910, length: 1000, segments: [of('Outro', 900, 950)] }, true)?.last).toBeUndefined();
 });
 test('leaves out what is too short or has no name', () => {
   expect(at(10, of('Intro', 10, 12))).toBeUndefined();

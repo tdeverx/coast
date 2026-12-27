@@ -17,7 +17,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
-  import { Drop, type Held } from './hands.svelte';
+  import { Drop, pass, type Held } from './hands.svelte';
   import Swap from '../materials/Swap.svelte';
   import { waits } from '../tokens/hands';
   import { screen } from '../tokens/screen';
@@ -49,12 +49,14 @@
   const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!book || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || screen.narrow || near));
   // On a phone there is only so much room: while the way past is there, the whole display goes, and with the chat in the pill the jump on too, which goes the same way.
   const crowds = $derived(screen.phone && over.out), backs = $derived(jumps && !(crowds && social && pages.length > 1)), ons = $derived(jumps && !(crowds && social));
+  // Between those it goes to the next chapter, and comes and goes with the jumps as one of them.
+  const ahead = $derived(playing.kind === 'film' ? playing.chapters?.find(({ at }) => at > playing.at) : undefined), skips = $derived(jumps && !!ahead && !over.out && !(screen.phone && social));
   const flips = $derived(hands.full !== undefined && !(screen.phone && social && pages.length > 1) && !(crowds && (social || pages.length > 1)));
   // What is seen stands equally far apart: a button of glass is all of its circle, one without is only its sign. On a narrow screen the row has all of the width, so what is left of that goes evenly between them.
   let sizes = $state.raw({ width: 0, control: 0, icon: 0, gap: 0, nest: 0 });
   const between = $derived.by(() => {
     if (!screen.narrow || !sizes.width) return sizes.gap;
-    const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + pages.length + Number(player.volume !== undefined) + Number(flips);
+    const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
     return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1);
   });
   $effect(() => { if (between) hands.between = between; });
@@ -105,7 +107,7 @@
   {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
-{#snippet jump(back: boolean)}{@const there = back ? backs : ons}<div class="jump" inert={!there} {@attach share('--near', () => there, 'push')}><div class="in" {@attach focus(() => there && (back || !loud || pages.length > 1), 'push')}>{@render step(back)}</div></div>{/snippet}
+{#snippet jump(back: boolean)}{@const there = back ? backs : ons}<div class="jump" inert={!there} {@attach share('--near', () => there, 'push')}><div class="in" {@attach focus(() => there, 'push')}>{@render step(back)}</div></div>{/snippet}
 {#snippet where()}<div class="line">
   <div class="lead">
     <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
@@ -125,7 +127,8 @@
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
         {@render jump(false)}
-        {#if over.what}<div class="jump round" inert={!over.out || loud} {@attach share('--near', () => over.out, 'push', { gone: over.joined })}><div class="in" {@attach focus(() => over.out, 'push')}><Button bare icon="skip" label={over.what.label} tinted onclick={() => player.onseek(over.what!.end)} /></div></div>{/if}
+        {#if playing.kind === 'film'}<div class="jump" inert={!skips} {@attach share('--near', () => skips, 'push')}><div class="in" {@attach focus(() => skips, 'push')}><Button bare material="none" icon="skip" label="Next chapter" onclick={() => ahead && player.onseek(ahead.at)} /></div></div>{/if}
+        {#if over.what}<div class="jump round" inert={!over.out || loud} {@attach share('--near', () => over.out, 'push', { gone: over.joined })}><div class="in" {@attach focus(() => over.out, 'push')}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></div></div>{/if}
       </div>
     </div>
     <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
@@ -142,7 +145,7 @@
 {:else if past}<div class="row rest past" data-at={at}>
   <span class="hole"></span>
   <div class="run"><Text lines={1}>{past.name}</Text><span class="way" aria-hidden="true" data-lg-ignore {@attach follow('--done', () => Math.min(1, Math.max(0, (playing.at - past.start) / (past.end - past.start))), 'push', '')}><i></i></span><Text quiet counts>{clock(Math.max(0, past.end - playing.at))}</Text></div>
-  <Button bare icon="skip" label={past.label} tinted onclick={() => player.onseek(past.end)} />
+  <Button bare icon="skip" label={past.label} tinted onclick={() => pass(player, past)} />
   {#if social}<span class="hole" data-more="2"></span>{/if}
 </div>
 {:else}<div class="row rest" data-at={at}>{#if plays}<span class="hole"></span>{/if}<span class="time"><Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}

@@ -1,6 +1,6 @@
 import { tick, type Snippet } from 'svelte';
 import type { IconName } from '../elements/Icon.svelte';
-import type { Playing } from '../elements/playing';
+import type { Playing, Skippable } from '../elements/playing';
 
 /**
  * Between a `FullPlayer` and the pill that holds its controls, which stand in two layers. Make one and hand it to both.
@@ -49,6 +49,7 @@ export type Held = {
   onstop: () => void;
   onseek: (seconds: number) => void;
   onback?: () => void;
+  /** On to the next one. For a film it is also what the way past its last credits does, so without it there is none. */
   onskip?: () => void;
   onvolume?: (to: number) => void;
   onmute?: () => void;
@@ -75,3 +76,5 @@ export class Drop<T> {
   }
   joined = () => { if (!this.out && !this.#waits) this.what = undefined; };
 }
+/** Past an intro and the like: to its end, or on to the next one where that is the end of all of it. */
+export const pass = (player: Held, { end, last }: Pick<Skippable, 'end' | 'last'>) => (last ? player.onskip?.() : player.onseek(end));
