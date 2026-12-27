@@ -4,6 +4,7 @@ export { default as Page } from './layout/Page.svelte';
 export { default as Hero } from './layout/Hero.svelte';
 export type { Featured } from './layout/featured';
 export { default as Section } from './layout/Section.svelte';
+export { default as Grows } from './layout/Grows.svelte';
 export { default as Flow } from './layout/Flow.svelte';
 export { flat, passed, type FlowPlace, type FlowStep, type FlowWay } from './layout/flow';
 export { default as Side, type SidePage } from './layout/Side.svelte';
@@ -95,7 +96,8 @@ export type { MaterialName } from './materials/materials';
 export { blurs } from './materials/materials';
 export { swatchOf, theme, untouched, type Finish, type Slot, type Theme, type Tint } from './materials/theme';
 export { extras, plain as plainFinish, tinting } from './tokens/materials';
-export { lasts } from './tokens/hands';
+export { lasts, waits } from './tokens/hands';
+export { useDialogs } from './layout/dialogs.svelte';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';

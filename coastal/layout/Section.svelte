@@ -137,7 +137,7 @@
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
-  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
+  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
   <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" {@attach start} {@attach ends}>{@render content(now.shown)}</div>
   {/if}{/snippet}</Swap>

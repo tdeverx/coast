@@ -79,7 +79,7 @@
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load()} /></Empty>
   {:else}<Empty caption sky="clear" title="Nothing with this many stars" />{/if}
 {/snippet}
-{#snippet one(it: One)}<Title title={it.title} caption {known} onpoint={point(it)} />{/snippet}
+{#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss'} {known} onpoint={point(it)} />{/snippet}
 
 {#if filled !== 'none' || own.row === 'stars'}
   <Section title={name} {says} steps onnear={() => (near = true)} at={all?.at ?? 0} shown={own.row === 'stars' ? String(stars) : ''} size={lines || own.row === 'miss' ? 'large' : 'normal'} high={lines ? 4 : 1} foot={!!all?.piles}
@@ -87,7 +87,7 @@
     {#if all?.piles}
       {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
     {:else if lines}
-      {#each cards as it, at (it.title.id)}<Rank as={at ? 'line' : 'step'} spans={!at} place={at ? it.place : undefined}><Title title={it.title} large={!at} place={at ? 'side' : undefined} {known} /></Rank>{/each}
+      {#each cards as it, at (it.title.id)}<Rank as={at ? 'line' : 'step'} spans={!at} place={at ? it.place : undefined}><Title title={it.title} large={!at} still={!!at} place={at ? 'side' : undefined} {known} /></Rank>{/each}
     {:else if own.row === 'left-off'}
       {#each cards as it (it.title.id)}<Title guide wide caption title={it.title} {known} />{/each}
     {:else}

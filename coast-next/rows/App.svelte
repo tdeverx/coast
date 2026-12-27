@@ -98,7 +98,7 @@
 
 {#snippet rows(does: Does, across: Snippet)}
   <!-- The same card as everywhere, with its badges, its menu and what a press does. A row only says what it changes. -->
-  {#snippet card(title: Title, extra: Partial<Extra> = {}, wide = false, large = false)}<Poster {title} {wide} {large} card={extra} owner={does.owner} saved={does.saved(title.id)} onopen={does.open} onplay={({ id }, start) => does.play(id, start)} onsave={does.keep} />{/snippet}
+  {#snippet card(title: Title, extra: Partial<Extra> = {}, wide = false, large = false)}<Poster {title} {wide} {large} more={extra} owner={does.owner} saved={does.saved(title.id)} onopen={does.open} onplay={({ id }, start) => does.play(id, start)} onsave={does.keep} />{/snippet}
   <!-- What the title of the row says is not said again on every card. -->
   <!-- With `line` each has its name under it and why it is in this row, for what neither its picture nor the title of the row says. -->
   {#snippet posters(all: Made[], row = '', corners: Corners = {}, line?: (one: Made) => string)}{#each all as one (one.id)}{@render card(one.title, { corners, onpoint: point(row, one), ...(line && { caption: true, line: line(one) }) })}{/each}{/snippet}

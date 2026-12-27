@@ -4,12 +4,12 @@
   import { heroOf, madeOf, type Title } from '../search/brain/library';
   import Card from '../card/Title.svelte';
   import { factsAt } from './library';
-  let { title, wide = false, large = false, card, saved, owner = false, featured, onopen, onplay, onsave, onfeature }: {
+  let { title, wide = false, more, large = false, saved, owner = false, featured, onopen, onplay, onsave, onfeature }: {
     title: Title; saved: boolean;
     /** Its wide picture, with its name under it. */
     wide?: boolean;
-    /** For a row that shows its cards in another way, see `Title`. */
-    card?: ComponentProps<typeof Card>['card'];
+    /** Handed on to the card. */
+    more?: ComponentProps<typeof Card>['more'];
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
     large?: boolean;
     /** Looks after the server, so its menu has more in it. */
@@ -22,5 +22,5 @@
   } = $props();
 </script>
 
-<Card title={{ id: title.id, name: title.name, tall: title.tall ?? title.wide ?? '', wide: title.wide ?? title.tall ?? '', facts: factsAt(title), ...(large && { logo: title.logo ?? undefined, line: heroOf(title).facts?.join(', ') }) }} {wide} caption={wide} {large} {card} kind={madeOf(title)} away={!title.here} {saved} {owner} {featured}
+<Card title={{ id: title.id, name: title.name, tall: title.tall ?? title.wide ?? '', wide: title.wide ?? title.tall ?? '', facts: factsAt(title), ...(large && { logo: title.logo ?? undefined, line: heroOf(title).facts?.join(', ') }) }} {wide} caption={wide} {large} {more} kind={madeOf(title)} away={!title.here} {saved} {owner} {featured}
   onopen={() => onopen(title.id)} onplay={(start) => onplay(title, start)} onsave={() => onsave(title.id)} {onfeature} />

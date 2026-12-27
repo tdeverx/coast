@@ -10,8 +10,10 @@
   import TitleMenu from './TitleMenu.svelte';
   import type { Shown } from './titles';
   import { mine } from './yours.svelte';
-  let { title, kind = 'film', wide: lies = false, large = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, can, entry, picks, card = {}, featured, onopen, onplay = () => {}, onsave, onfeature }: {
+  let { title, more = {}, kind = 'film', wide: lies = false, large = false, caption = false, guide = false, here: top = false, away = false, saved, owner = false, can, entry, picks, featured, onopen, onplay = () => {}, onsave, onfeature }: {
     title: Shown; kind?: Made;
+    /** What only the card has to know, like what happens when someone stays on it. */
+    more?: Partial<ComponentProps<typeof Card>>;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     /** One of a few worth stopping at. */
@@ -64,6 +66,6 @@
     {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line} leads={large ? { icon: 'info', label: 'Learn more' } : undefined}
       badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
-      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} {...rest} />
+      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} {...more} />
   {/snippet}
 </TitleMenu>

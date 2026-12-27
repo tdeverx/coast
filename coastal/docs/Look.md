@@ -18,6 +18,7 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 | `logo` | `string` |  | Its name as a picture, for a large one. |
 | `line` | `string` |  |  |
 | `raised` | `boolean` | `false` | What is in the foot of a large one stands above a button there. |
+| `hushed` | `boolean` |  | What is in the foot steps aside, with its dark. Leave it out for one that never does. |
 | `onroom` | `(px: number) => void` |  | How much of a large one is free above what is in its foot, in px. |
 | `children` | `Snippet` | required | The picture: a `Media`. |
 
@@ -32,5 +33,6 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 ```
 
 - `large` makes the name in its foot a title, or its `logo`, and keeps the line under it. A large [Card](Card.md) uses it.
+- `hushed` takes the words in its foot and the shade behind them away, for a trailer that plays in it.
 - Give it the shape of the `Media` in it, so the glass follows the picture.
 - `picked` is only there while someone picks several: with `false` it steps back, with `true` it frosts over.
