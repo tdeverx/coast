@@ -19,6 +19,8 @@ export const daysTo = (date: string) => Math.round((+new Date(date) - +new Date(
 const find = (u: Universe, ref: string) => { const [name, year] = ref.split('@'); return u.titles.find((title) => title.name === name && (!year || title.out.startsWith(year)))!; };
 const posters = import.meta.glob('./art/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const tall = (title: Title) => posters[`./art/${title.id}.webp`]!, wide = (title: Title) => posters[`./art/${title.id}-w.webp`]!;
+/** A drawn stand-in. In the app it is the logo picture of the Jellyfin collection, or else the company's from TMDB. */
+export const logoOf = (u: Universe) => posters[`./art/logo-${u.id}.webp`]!;
 /** A stretch of the line that belongs together, like a phase, an era or a decade. */
 export type Part = { id: string; name: string; list: Title[] };
 /** Another part of the universe that runs into a title, and what is in it by then. */
@@ -91,6 +93,13 @@ export class Verse {
     const ready = this.line.filter((title) => this.state(title) === 'ready');
     return ready.find(({ weight }) => weight !== 'optional') ?? ready[0] ?? this.line.find((title) => this.state(title) !== 'seen') ?? this.line.at(-1)!;
   });
+  /** How many hours of the line come before a title. */
+  from = (title: Title) => longOf(this.line.slice(0, this.line.indexOf(title)));
+  /** Where you are on the line, in hours: in the middle of the one that is next. */
+  place = $derived(this.from(this.next) + hours(this.next) / 2);
+  /** What is there on the line. */
+  there = (hour: number) => this.line.findLast((title) => this.from(title) <= hour) ?? this.line[0]!;
+  chapters = $derived(this.parts.map(({ name, list }) => ({ title: name, at: this.from(list[0]!) })));
   /** What is still to come, the first one first. */
   coming = $derived(this.u.titles.filter(({ out }) => out > today));
 

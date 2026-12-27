@@ -7,6 +7,7 @@ The whole screen. Takes one snippet per layer and stacks them in the order of to
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `highlight` | `string` |  | The colour of what is chosen under clear glass, and of what that glass passes over, for a person who wants their own. White without it. |
+| `page` | `{ colour: string; much: keyof typeof pages }` |  | A colour for the page itself while it is about something with one, like a franchise, and how much of it there is. Pictures run out into it. Words, buttons and states keep theirs. Black without it. |
 | `…` | `Partial<Record<LayerName, Snippet>>` |  |  |
 
 <!-- /options -->

@@ -1,6 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
-  export const about: About = { screen: true, base: { at: 'center' }, more: [{ title: 'Along the top', all: { 'Two ends': { at: 'top', ends: true } } }] };
+  export const about: About = { screen: true, base: { at: 'center' }, more: [{ title: 'Tracker the top', all: { 'Two ends': { at: 'top', ends: true } } }] };
 </script>
 <script lang="ts">
   import { Button, Dock, Frame, Surface, Stack, Text } from '../../index';
