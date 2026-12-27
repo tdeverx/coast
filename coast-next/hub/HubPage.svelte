@@ -22,7 +22,7 @@
 
 {#snippet settings()}<Yours path={path.slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} themes={hub.themes} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} onmake={hub.makes} along={hub.along} onautomation={hub.opens && ((id) => { hub.opens?.(id); if (screen.narrow) hub.open = false; })} />{/snippet}
 <!-- Rows of cards run past the margins, which they cannot do in a `Stack`. -->
-{#if id === 'settings'}<Mini settings={hub.settings} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />
+{#if id === 'settings'}<Mini settings={hub.settings} mine={hub.mine} me={hub.me} theme={hub.themes.now?.name} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings'}{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if party}<Party {hub} {party} {strip} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />

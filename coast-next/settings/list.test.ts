@@ -4,7 +4,7 @@ import { featureDefinitions } from '../../src/lib/features';
 import { jellyfinPermissionFlags, jellyfinPlaybackFlags, jellyfinPreferenceFlags } from '../../src/lib/auth/jellyfin-preset';
 import { policyPages, preferenceFields } from '../../src/lib/settings/sections';
 import { jellyfin } from './jellyfin';
-import { all, groups, server, Settings, yours } from './list.svelte';
+import { all, parts, server, Settings, yours } from './list.svelte';
 import { connected, logins } from './services';
 
 // Outside of Svelte a value is only a value.
@@ -45,8 +45,8 @@ test('what starts chosen is there to choose', () => {
     if ('options' in one) expect([one.id, start.filter((value) => !one.options.some((option) => option.value === value))]).toEqual([one.id, []]);
   }
 });
-test('the sidebar keeps the few at hand, under the name of their tab', () => {
-  expect(groups.map(({ name, settings }) => [name, settings.map(({ id }) => id)])).toEqual([['Playback', ['next', 'original', 'subtitles']], ['Friends', ['audience', 'notify']], ['Look', ['weather', 'strength']]]);
+test('every tab has one row in the settings', () => {
+  expect(parts.flatMap(({ tabs }) => tabs).sort()).toEqual(yours.map(({ id }) => id).sort());
 });
 test('what needs something is off without it, however far up', () => {
   const settings = new Settings(), rain = all.find(({ id }) => id === 'mix-rain')!;

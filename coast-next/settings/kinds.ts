@@ -25,7 +25,7 @@ export type Setting = Kind & {
   own?: boolean;
   /** Only means something while this one is on. */
   needs?: string;
-  /** Changed so often that it is in the sidebar too, in the group of the same name. */
+  /** Changed so often that the search has it before anything is typed. */
   near?: true;
   /** What else it sets when it is picked, for one that several others start from. */
   fills?: (value: string) => Record<string, Value>;

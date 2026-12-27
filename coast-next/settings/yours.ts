@@ -10,7 +10,7 @@ const own = true, near = true;
 const icons = { screen: 'film', game: 'gamepad', music: 'headphones', book: 'book', comic: 'layers' } as const;
 const media = choices({ screen: 'Films & TV', music: 'Music', game: 'Games', book: 'Books', comic: 'Comics' });
 const who = choices({ public: 'Everyone', friends: 'Friends', private: 'Only you' });
-const parts = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Favourites', 'heart'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
+const sections = { details: ['About you', 'user'], collection: ['Collection', 'collection'], activity: ['Activity', 'history'], progress: ['Progress', 'play'], favourites: ['Favourites', 'heart'], ratings: ['Ratings', 'star'], presence: ['What you’re doing', 'broadcast'], reactions: ['Reactions', 'smile'], insights: ['Stats', 'sparkle'] } as const;
 
 const effects = (from: readonly { id: string; label: string; group?: string }[]): Choice[] => from.map(({ id, label, group }) => ({ value: id, label, group }));
 /** One part of someone's own mix. */
@@ -76,24 +76,26 @@ export const yours: Tab[] = [
     ] },
     { id: 'history', name: 'History', settings: [onOff('unwatch', 'Unwatched forgets every watch', 'undo', false, { keeps: 'clearPlaysOnUnwatch', line: 'Also on services that allow it', own, also: 'clear watch history marking unwatched' })] },
   ] },
-  { id: 'friends', label: 'Friends', icon: 'friends', groups: [
+  { id: 'privacy', label: 'Privacy', icon: 'eye', groups: [
     { id: 'sees', name: 'Who sees you', settings: [
       one('audience', 'Who sees you', 'eye', who, { keeps: 'social.audience', start: 'friends', own, near, also: 'profile privacy visibility who sees private public' }),
       several('seen-media', 'What they see', 'layers', media, { keeps: 'social.media', own, also: 'privacy media share films music games books comics' }),
       onOff('wishes', 'Show admins what you miss', 'shield', true, { keeps: 'shareDemand', line: 'Titles you want and your requests', own, also: 'share missing titles demand' }),
     ] },
-    { id: 'parts', name: 'Part by part', settings: Object.entries(parts).map(([id, [label, icon]]) => one(`sees-${id}`, label, icon, [{ value: 'same', label: 'Same' }, ...who], { keeps: `social.sections.${id}`, own, also: 'privacy profile who sees' })) },
+    { id: 'parts', name: 'Part by part', settings: Object.entries(sections).map(([id, [label, icon]]) => one(`sees-${id}`, label, icon, [{ value: 'same', label: 'Same' }, ...who], { keeps: `social.sections.${id}`, own, also: 'privacy profile who sees' })) },
     { id: 'together', name: 'Together', settings: [
       onOff('social', 'Friends', 'friends', true, { keeps: 'features.social', own, also: 'social recommendations reactions' }),
       onOff('presence', 'Show when you’re here', 'broadcast', true, { keeps: 'features.presence', own, needs: 'social', also: 'online status live activity presence' }),
       onOff('parties', 'Parties', 'party', true, { keeps: 'features.parties', own, needs: 'social', also: 'watch together synced' }),
     ] },
+  ] },
+  { id: 'notifications', label: 'Notifications', icon: 'bell', groups: [
     { id: 'hear', name: 'What you hear about', settings: [
       several('notify', 'Notifications', 'bell', choices({ 'friend-accepted': 'New friends', recommendation: 'Recommendations', reaction: 'Reactions', 'synced-invite': 'Party invites' }), { keeps: 'socialNotifications', own, near, also: 'notify alerts quiet silent' }),
       one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
     ] },
   ] },
-  { id: 'look', label: 'Look', icon: 'sparkle', groups: [
+  { id: 'appearance', label: 'Appearance', icon: 'sparkle', groups: [
     { id: 'titles', name: 'Titles', settings: [
       onOff('original-titles', 'Original titles', 'uppercase', false, { keeps: 'originalTitles', also: 'language foreign name' }),
       one('region', 'Region', 'globe', choices({ auto: 'Automatic', GB: 'United Kingdom', US: 'United States', DE: 'Germany', FR: 'France', NL: 'Netherlands', JP: 'Japan' }), { keeps: 'region', line: 'For dates and age ratings', also: 'country release' }),
@@ -149,4 +151,12 @@ export const yours: Tab[] = [
     ] },
   ] },
   { id: 'about', label: 'About', icon: 'info', groups: [] },
+];
+
+/** How they stand under each other in the settings: what is about you, what Coast is like for you, what it does for you, and the rest. */
+export const parts = [
+  { name: 'You', tabs: ['profile', 'security', 'privacy'] },
+  { name: 'Coast', tabs: ['appearance', 'playback', 'library', 'notifications'] },
+  { name: 'For you', tabs: ['requests', 'automations', 'services'] },
+  { name: 'More', tabs: ['about'] },
 ];

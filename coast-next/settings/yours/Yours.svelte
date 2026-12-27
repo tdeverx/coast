@@ -18,7 +18,6 @@
   import About from './About.svelte';
   import Apps from './Apps.svelte';
   import Devices from './Devices.svelte';
-  import Invites from './Invites.svelte';
   import Passkeys from './Passkeys.svelte';
   import Picture from './Picture.svelte';
   import Security from './Security.svelte';
@@ -57,7 +56,7 @@
 {:else if in1 === 'credits'}<Credits />
 {:else if path[0] === 'security'}{@const safe = mine.safe(me)}{#if in1 === 'passkeys'}<Passkeys {safe} />{:else if in1 === 'devices'}<Devices {safe} />{:else if in1 === 'apps'}<Apps {mine} {settings} />{:else}<Security {safe} {mine} {settings} onopen={into} />{/if}
 {:else if path[0] === 'about'}<About {settings} onopen={into} />
-{:else if path[0] === 'profile'}<You {me} {mine} {running} {settings} {managed} onsees={() => onopen(['friends'])} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
+{:else if path[0] === 'profile'}<You {me} {mine} {running} {settings} {managed} onsees={() => onopen(['privacy'])} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
 {:else if path[0] === 'automations'}<Automatic {me} {running} {along} onopen={onautomation} />
 {:else if path[0] === 'services'}<Services {mine} {settings} onopen={into} />
@@ -76,6 +75,5 @@
         {:else if id === 'season'}<Cell icon="sliders" label="Your own mix" value={settings.now.mix ? 'On' : 'Off'} opens disabled={!settings.now.weather} onclick={() => into('mix')} />{/if}
       </Lines>{/if}
     {/each}
-    {#if path[0] === 'friends' && !managed}<Invites {mine} {running} />{/if}
   </Stack>
 {/if}

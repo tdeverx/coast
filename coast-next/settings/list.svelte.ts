@@ -4,17 +4,14 @@ import type { Group, Setting, Value } from './kinds';
 import { jellyfin } from './jellyfin';
 import { server } from './server';
 import { connected, logins } from './services';
-import { yours } from './yours';
+import { parts, yours } from './yours';
 
 /**
  * Every setting there is. Everything that shows one takes it from here, like the settings page, the sidebar and the
  * search bar, so it has the same name, icon and choices everywhere. `keeps` says which of Coast's preferences it is.
  */
 export type { Group, Setting } from './kinds';
-export { server, yours };
-
-/** The few that are worth changing on the way to something else, under the name of the tab the rest is in. */
-export const groups = yours.map(({ label, groups }) => ({ name: label, settings: groups.flatMap(({ settings }) => settings).filter(({ near }) => near) })).filter(({ settings }) => settings.length);
+export { parts, server, yours };
 
 export type Found = Setting & {
   /** The tab it is in, and how to get there. */
@@ -51,8 +48,6 @@ export class Settings extends Values {
   status = $state('online');
   /** What was set before everything went back to how it started. */
   before = $state.raw<Record<string, Value>>();
-  /** The groups in the sidebar that have something in them for whoever is in use. */
-  for = (managed: boolean) => groups.map((group) => ({ ...group, settings: this.of(group.settings, managed) })).filter((group) => group.settings.length);
   constructor() { super(all); }
   /** Everything someone set for themselves, back to how it started. Doing it again brings it all back. */
   over = () => {

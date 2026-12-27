@@ -1,4 +1,4 @@
-<!-- For You with the settings open in the sidebar, or `?at=server/people` for a page in Backstage and `?at=you/look` for a page in the sidebar. -->
+<!-- For You with the settings open in the sidebar, or `?at=server/people` for a page in Backstage and `?at=you/appearance` for a page in the sidebar. -->
 <script lang="ts">
   import ForYou from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';

@@ -22,6 +22,8 @@ export class Times implements Hours {
 const hours: Record<string, Window[]> = { pip: [{ id: 'school', days: 'Weekday', from: 16, to: 19.5 }, { id: 'free', days: 'Weekend', from: 9, to: 20 }] };
 
 export class Mine {
+  /** How the rows of the settings are shown, for whoever compares them. */
+  rows = $state<'plain' | 'named' | 'set'>('plain');
   /** What someone typed over, by who they are. */
   about = $state<Record<string, { name?: string; nickname?: string; bio?: string; username?: string; face?: string; pin?: boolean }>>({ morgan: { pin: true }, june: { pin: true } });
   write = (id: string, what: Mine['about'][string]) => { this.about[id] = { ...this.about[id], ...what }; };

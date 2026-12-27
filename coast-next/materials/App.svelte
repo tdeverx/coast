@@ -5,4 +5,4 @@
 
 <!-- Nothing to try things with along the foot: the themes stand there. -->
 {#snippet panel()}{/snippet}
-<ForYou playing at={['you', 'look', 'material']} {panel} />
+<ForYou playing at={['you', 'appearance', 'material']} {panel} />

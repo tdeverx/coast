@@ -3,6 +3,7 @@
   import { Button, Card, Cell, Cells, Dialog, Field, Stack, Switch, Swap } from '../../../coastal';
   import { people as faces } from '../../hub/people';
   import type { Settings } from '../list.svelte';
+  import Invites from './Invites.svelte';
   import Lines from '../Lines.svelte';
   import type { Mine } from '../mine.svelte';
   import type { Running } from '../running.svelte';
@@ -41,7 +42,8 @@
     <Cells title="Your home">
       {#each home as one (one.id)}<Cell art={mine.about[one.id]?.face ?? one.face} label={one.name} opens onclick={() => onopen(one.id)} />{/each}
       <Cell icon="plus" label="Add someone" menu={add} />
-    </Cells>{/if}
+    </Cells>
+    <Invites {mine} {running} />{/if}
 </Stack>
 
 {#snippet watching()}

@@ -1,4 +1,4 @@
-<!-- The people you ask to join, among your friends. -->
+<!-- The people you ask to join. -->
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Field, Picker } from '../../../coastal';
   import { another, type Mine } from '../mine.svelte';
