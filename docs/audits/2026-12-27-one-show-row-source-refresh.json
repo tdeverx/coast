@@ -1,0 +1,45 @@
+{
+ "epoch": "one-show-row-2026-12-27",
+ "baseline": "1199470bc16bac12aa43c764c019df4821885e39",
+ "blanketAcceptance": false,
+ "review": [
+  "The page of a movie changes with whether you have seen it, are in the middle of it or have seen all of it, and the page of a show has every episode in one row with one line for all of them. On the server two reads are new. media/{id}/episodes gives every episode of a show with the same fields and the same rules as any other list of titles, without the pictures of the show and its seasons that would repeat for each of them. media/{id}/scenes gives the chapters of a movie or an episode from the person's own Jellyfin, for a copy that is available to them, with names that say nothing left out and pictures through Coast's own picture address. It asks for the screen feature, and answers with none when the server can't be reached. The chapters that skipping uses are unchanged.",
+  "Playing takes a second to begin at, as joining a party already did. A second that was asked for is no longer ignored when the same title already plays.",
+  "Tried on 27 December 2026 in Chromium, WebKit and Firefox with made-up titles and a stand-in for Jellyfin, with shows of 32 and 960 episodes. 960 episodes are 1.2 MB and took 0.4 to 0.6 seconds to read there.",
+  "Not tried: a real Jellyfin with real chapter pictures, really playing from a chosen second, and a real phone."
+ ],
+ "files": {
+  "src/lib/playback/client.svelte.ts": {
+   "previous": "b6d372995850255fcc4cd08a50edfe445ba3adff6a919b0119900e9ab7224999",
+   "current": "1affb5053f3d45ee348769256ca231d027be6c457b11bb7647d50e3e6d2ab867"
+  },
+  "src/lib/providers/jellyfin/adapter.server.ts": {
+   "previous": "6435d4c34f85ba1e5357954b117c6e6780b5d5ccffac6265df965af13190d3ca",
+   "current": "712b342e525d3f75bda24664cda1aef4d2b098018dae3c98e28c64d23ed89ca2"
+  },
+  "src/lib/server/api/media.server.ts": {
+   "previous": "5bdf13ecc3eb0d40cd6edf6a9fe68a936097d260a1bb10e5454315662774e5ec",
+   "current": "1d3af7832295b355dc469c4937ad3276e4e82c6227cd4152e7cec28d55200ab4"
+  },
+  "src/lib/server/queries/media.ts": {
+   "previous": "6e9a4014b60089de8b5724d2a86a7ad8d3652c34170dd48e196d4bac0247c258",
+   "current": "deacd7d23f3079570e1cf7641e089ac86f610f3c14f211cb42e0bbfc930ea0cc"
+  },
+  "src/lib/ui/social-enrichment.ts": {
+   "previous": "fce4f9c2ba2dd1d57851e5f07ae141b39df5e269619135040044639b4f03ab13",
+   "current": "efe28058a8d7b2a67873ee74ac4a43dff0a24ded09506ee645f5222520057eef"
+  },
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "f6a412bef6ba0c1d7c6752e208d2cb779fc893f8dd70df95a627247d641dd8b1",
+   "current": "56e2a9dd10e093d75e1c66f0c47ad03dfe1f8f6ba18b5be054e5ed9ef9d72b6f"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "3be742660c3739fe5f09f45e8732048150127a49a5557f14118c584a79c4c50d",
+   "current": "c3c6ea2f685ce98c24ba6a0135f79a47421079e9bdcf8751a689fe4d6caee4a9"
+  },
+  "tests/provider-contracts.test.ts": {
+   "previous": "9a427aa3e884f124d0914da778787a9f1cec6945a10365dbd5a0ad70ad8683f8",
+   "current": "03102b5ec185b3e3db2ec4172ad47cf2069288e7519c4391c82b3da19e392310"
+  }
+ }
+}

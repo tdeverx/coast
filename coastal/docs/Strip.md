@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A narrow slice of a picture round the one `Card`, for a row where all the parts of one thing stand side by side, like the episodes of a season. One of them can be open, and is as wide as any wide card. It is only the size, and what stands under it. The card stays the same card, and answers as it does anywhere.
+A narrow slice of a picture round the one `Card`, for a row where all the parts of one thing stand side by side, like the episodes of a season. One of them can be open, and is as wide as any wide card. It is only the size, and what stands under it. The card stays the same card, and answers as it does anywhere. It is made once it comes near, so a row can hold every episode there is.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -31,3 +31,4 @@ Stands round a [Card](Card.md), in a row that shows all the parts of one thing a
 - Pointing at one that has been seen opens it too. One nobody has seen yet is `sealed`: only its colours show, also in the glass over it, and it opens by a press alone, never because it is pointed at.
 - Closed it is as wide as a button with the nested gap round it, and its ends are round. So a badge that is `large` fits in its end, and the card is `slim` until it is open.
 - It has room for one badge while it is closed.
+- Its card is made when it is half a screen away and stays from then on. So one row can hold a whole show, hundreds of episodes long, and each of them has its room from the start.

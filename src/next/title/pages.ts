@@ -8,6 +8,8 @@ import { long } from '../card/badges';
 export type Detail = {
   item: MediaView; episodes: MediaView[]; members: MediaView[]; parents: MediaView[]; next: MediaView | null;
   seasons: { mediaId: string; seasonNumber: number; title?: string; item?: MediaView }[];
+  /** The collections it is in, each with all of its titles in order. */
+  collections?: { id: string; title: string; items: MediaView[] }[];
   cast?: CastMember[]; credits?: NonNullable<CatalogueFacts['credits']>;
   /** Which copies of it there are for you. */
   availability?: { width?: number | null }[];
@@ -20,9 +22,6 @@ export function standsOn({ item, parents }: Detail): { id: string; season?: numb
   return { id: show, season: item.seasonNumber ?? undefined, episode: item.kind === 'episode' ? item.id : undefined };
 }
 export const seasonName = (number: number) => (number === 0 ? 'Specials' : `Season ${number}`);
-/** The season to begin with: the one you are in, else the first that is not the specials. */
-export const firstSeason = ({ seasons, next }: Pick<Detail, 'seasons' | 'next'>, asked?: number) =>
-  seasons.find(({ seasonNumber }) => seasonNumber === (asked ?? next?.seasonNumber)) ?? seasons.find(({ seasonNumber }) => seasonNumber > 0) ?? seasons[0];
 /** Where an episode is, as words. With one season the season goes unsaid. */
 export const placeOf = ({ seasonNumber, episodeNumber }: Pick<MediaView, 'seasonNumber' | 'episodeNumber'>, many: boolean) =>
   [many && seasonNumber !== undefined && seasonNumber !== null ? seasonName(seasonNumber) : undefined, episodeNumber !== undefined && episodeNumber !== null ? `${many ? 'episode' : 'Episode'} ${episodeNumber}` : undefined].filter(Boolean).join(', ');
