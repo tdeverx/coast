@@ -21,7 +21,7 @@ export type Slot = { id: string; name: string; line?: string; art: string; at: n
 export type Channel = { name: string; all: Slot[] };
 export type Pile = { id: string; name: string; line: string; arts: string[]; href: string };
 export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number; next?: MediaView };
-/** What a row has in its title to choose from: how many stars, until when, or which network. */
+/** What a row has in its title to choose from: how many stars, until when, or which network or studio. */
 export type Choice = string | number;
 
 /** Fewer than this is no row. */
