@@ -5,7 +5,7 @@ import type { RowPlan, RowSeed } from '#lib/recommendations/your-rows.js';
 export type Kind = 'movie' | 'show';
 
 export type Own =
-  | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'week' } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
@@ -17,7 +17,7 @@ export type Fixed = { row: 'new' } | { row: 'across' } | { row: 'friends' } | { 
 export type Spread = Own | Fixed;
 /** Walls of what someone made. One of them fills the row with its titles. */
 export const makes = (own: Own) => own.row === 'networks' || own.row === 'studios';
-export const keyOf = (one: Spread) => [one.row, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'name' in one && `${one.of} ${one.name}`, 'seed' in one && one.seed.item.id, 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
+export const keyOf = (one: Spread) => [one.row, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'name' in one && `${one.of} ${one.name}`, 'at' in one && one.at > 0 && one.at, 'seed' in one && one.seed.item.id, 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
 
 /** The same for a whole day, so coming back to the page does not shuffle it. */
 export const dayOf = (now = new Date()) => Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000);
@@ -54,6 +54,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     { row: 'across' },
     ...when(plan.popular, { row: 'top' as const, kind: 'movie' as const }),
     ...when(liked.length > 1, { row: 'because' as const, seeds: from(liked, start(liked.length), 3) }),
+    { row: 'week' },
     { row: 'friends' },
     ...when(plan.nights, { row: 'nights' as const }),
     { row: 'worth' },
@@ -61,7 +62,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     { row: 'tonight' },
     ...when(plan.loved, { row: 'loved' as const }),
     ...when(plan.releases, { row: 'releases' as const }),
-    ...when(plan.before, { row: 'before' as const }),
+    ...when(plan.before, { row: 'before' as const, at: 0 }),
     ...(one ? [one] : []),
     ...when(plan.popular, { row: 'top' as const, kind: 'show' as const }),
     ...(knownTwo ? [knownTwo] : []),
@@ -92,7 +93,7 @@ export function onward(plan: RowPlan | undefined, said: DynamicRow[], round: num
   // The server knows more than the page can draw a title for, so the ones it can are all in.
   rows.push(...seeds.map((seed) => ({ row: 'like' as const, seed })).filter((one) => !known.has(keyOf(one))));
   const meets = Array.from({ length: Math.floor(seeds.length / 4) }, (_, i) => ({ row: 'meets' as const, seeds: from(seeds, i * 4 + round + 1, 4) }));
-  const by = [(plan?.networks ?? []).map((name) => ({ row: 'by' as const, of: 'network' as const, name })), (plan?.studios ?? []).map((name) => ({ row: 'by' as const, of: 'studio' as const, name })), meets], between: Own[] = [];
+  const by = [(plan?.networks ?? []).map((name) => ({ row: 'by' as const, of: 'network' as const, name })), (plan?.studios ?? []).map((name) => ({ row: 'by' as const, of: 'studio' as const, name })), meets, Array.from({ length: Math.max(0, (plan?.before ?? 0) - 1) }, (_, i) => ({ row: 'before' as const, at: i + 1 }))], between: Own[] = [];
   for (let i = 0; i < Math.max(...by.map(({ length }) => length)); i++) for (const all of by) if (all.length > i) between.push(all[(i + round) % all.length]!);
   const all: Own[] = [];
   while (rows.length || between.length) { all.push(...rows.splice(0, PLAIN)); const next = between.shift(); if (next) all.push(next); }

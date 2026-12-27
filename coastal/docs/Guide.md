@@ -27,3 +27,4 @@ Approved. The one thing in a [Section](Section.md), which scrolls it.
 ```
 
 - Its cards have no `caption`: the name stands under each, as wide as it is long.
+- A line can also be an evening of a week, with `name` as its day. Then leave `now` out, since it is only now on one of them. On a phone a week is a row of wide `Card`s that say their own day and hour.
