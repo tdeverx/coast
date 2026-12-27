@@ -31,3 +31,9 @@ export function describeDevice(agent: string | null | undefined): { name: string
   ] as const).find(([looks]) => looks.test(says)) ?? [];
   return { name: browser && system ? `${browser} on ${system}` : browser ?? system ?? 'Unknown device', kind: kind ?? 'unknown' };
 }
+
+/** Where a form of the classic sign-in goes. An action takes the place of all that was asked for, so where to go after comes along. */
+export function signInAction(action: 'password' | 'step' | 'other' | 'link', { searchParams }: { searchParams: Pick<URLSearchParams, 'get'> }) {
+  const next = searchParams.get('next');
+  return `?/${action}${next ? `&next=${encodeURIComponent(next)}` : ''}`;
+}

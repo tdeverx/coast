@@ -42,6 +42,10 @@
       "previous": "e677a8b7d3e100cc644ed9c4fdecbefc9e6ca1e7dc9567636a911de2cd377c0d",
       "current": "79b8fdecbaf6c618314bcd3621f5d2b01e3c58a3340805ab52af6ebe5928486b"
     },
+    "src/lib/auth/ui/AccountAccess.svelte": {
+      "previous": "7fe57164625d761e61419c661dfadde2a6975c9fb943e34e1a309f41c7d84adf",
+      "current": "b3e44fad5909a2a5c9deff306b1be1c034b435f9fdbd434560e84b3e80b0008e"
+    },
     "src/lib/auth/ui/MemberInvites.svelte": {
       "previous": "db209d35c7291aa5df6a5ba14717bf02c93fb5a86448afeee41a89c6500afe1f",
       "current": "d5cfbb22329698ee91ed52d8009d7e88e5dd14ba12112b8108f189aeadd1b5d5"
@@ -124,11 +128,11 @@
     },
     "src/routes/(classic)/login/+page.server.ts": {
       "previous": "54f7477fdb94f8fa7f2eed85072fad941ad8f2bcb9f7bbd003cb802b4129abb1",
-      "current": "a1760d9c8499fc53937f3ecbde42192b56c2d1dbf572ae117f112f126bcff6d6"
+      "current": "b8cdfe9f02863a383e16d0a9361e69369e939a971df08898ab406b7befcbe82f"
     },
     "src/routes/(classic)/login/+page.svelte": {
       "previous": "d5fabe2defadfee540afb18a09c51c35da47cd669e878009b9a97458c276501c",
-      "current": "6825f1ee103a10ae4d82a6f0032d2b26e00159fc51998f20004d9779a7b30ec1"
+      "current": "cf403f9329aeacd80f054b2ff688023180aa0ebe381644b8fa02eb81531ceeef"
     },
     "src/routes/(classic)/register/+page.server.ts": {
       "previous": "415af7cfdaf02e861474524c8c976466fa5610cb11b114755db08fd6496cf8a7",
