@@ -23,6 +23,7 @@
   import Theirs from './Theirs.svelte';
   import Ticket from './Ticket.svelte';
   import Together from './Together.svelte';
+  import Whole from './Whole.svelte';
   import { ideas } from './ideas';
   import { Plan, and, clocked, type From } from './plan.svelte';
 
@@ -36,7 +37,11 @@
 
   const numberIn = () => { const asked = Number(location.hash.slice(1)); return ideas.some(({ number }) => number === asked) ? asked : 1; };
   let number = $state(numberIn()), from = $state<From>(untrack(() => ideas[numberIn() - 1]!.from)), plan = $state.raw(untrack(() => made())), many = 0;
-  const idea = $derived(ideas[number - 1]!);
+  /** Whose side of it is up, once everyone is asked: yours, or that of the first who is. */
+  let whose = $state<'you' | 'friend'>('you');
+  const idea = $derived(ideas[number - 1]!), theirs = $derived(idea.as === 'theirs' || (whose === 'friend' && plan.asked)), friend = $derived(idea.as === 'theirs' ? 'Joss' : plan.who[0]!);
+  /** Asked, with the time settled. The joined one is a party as soon as it is asked. */
+  const party = $derived(plan.asked && (idea.as === 'whole' || !plan.offers.length));
   /** What each idea starts with. The last two are further on, so theirs is filled in. */
   function made() {
     const { as } = ideas[number - 1]!, plan = new Plan(from);
@@ -44,21 +49,25 @@
     return plan;
   }
   const opens = () => {
-    const theirs = idea.as === 'theirs', id = `plan ${number} ${from} ${plan.asked && !plan.offers.length} ${many}`;
-    hub.beside = { id, title: theirs ? `${me.name} asks you along` : plan.asked && !plan.offers.length ? 'Your party' : 'Plan a party', content: planner, foot: asks };
+    const id = `plan ${number} ${from} ${party} ${theirs} ${many}`;
+    hub.beside = { id, title: theirs ? `${me.name} asks you along` : party ? 'Your party' : 'Plan a party', content: planner, foot: asks };
   };
   /** Begins again, with what the place it starts from knows. */
-  const start = () => { plan.stop(); plan = made(); many += 1; if (idea.as === 'after') plan.ask(); opens(); };
+  const start = () => { plan.stop(); plan = made(); many += 1; whose = 'you'; if (idea.as === 'after') plan.ask(); opens(); };
   const go = (to: number) => { number = ((to - 1 + ideas.length) % ideas.length) + 1; from = ideas[number - 1]!.from; history.replaceState(null, '', `#${number}`); scrollTo(0, 0); start(); };
   $effect(() => { untrack(start); return () => plan.stop(); });
   // Asked, or gone back to: another page of the same sidebar.
-  $effect(() => { void [plan.asked, plan.offers.length > 0]; untrack(() => { if (hub.beside) opens(); }); });
+  $effect(() => { void [party, theirs]; untrack(() => { if (hub.beside) opens(); }); });
   $effect(() => { const hear = () => { if (numberIn() !== number) go(numberIn()); }; addEventListener('hashchange', hear); return () => removeEventListener('hashchange', hear); });
   const ends = () => { hub.beside = undefined; plan.stop(); plan = made(); };
 
   const does: Does = { saved: (id) => search.later.includes(id), keep: (id) => { search.later = search.later.includes(id) ? search.later.filter((one) => one !== id) : [...search.later, id]; }, open: () => {}, play: (one, begins, pick) => begin(playback, one, pick, begins), go: () => {}, meet: () => {}, plan: () => (plan.asked ? opens() : start()) };
+  /** Whether whoever is asked can make any of the times. */
+  const can = $derived(Object.values(plan.votes).some((who) => who.includes(friend)));
+  /** To the other side of the same party. Whoever is asked first has not answered yet. */
+  const turns = (to: string) => { if (to === 'friend') plan.forgets(friend); whose = to as typeof whose; };
   /** In the sidebar's own rows: the way in, and once everyone is asked the party itself. */
-  const row = $derived<NoteContent>(plan.asked && !plan.offers.length ? { id: 'plan', title: plan.name, line: plan.when, art: plan.titles[0] && pictureOf(plan.titles[0]), faces: [me, ...plan.faces], big: true, open: opens } : { id: 'plan', icon: 'party', title: 'Plan a party', open: () => { from = 'nothing'; start(); } });
+  const row = $derived<NoteContent>(party ? { id: 'plan', title: plan.name, line: plan.when, art: plan.titles[0] && pictureOf(plan.titles[0]), faces: [me, ...plan.faces], big: true, open: opens } : { id: 'plan', icon: 'party', title: 'Plan a party', open: () => { from = 'nothing'; start(); } });
   const switches = $derived(!clean && !playback.there && !alone && (!hub.open || !screen.narrow));
   const froms = [{ value: 'movie', label: 'A movie' }, { value: 'friend', label: 'A friend' }, { value: 'nothing', label: 'The sidebar' }, { value: 'set', label: 'A collection' }];
 </script>
@@ -66,8 +75,9 @@
 <svelte:window onkeydown={(event) => { search.shortcut(event); if (event.target !== document.body || search.open || playback.there) return; const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) go(number + by); }} />
 
 {#snippet planner()}
-  {#if idea.as === 'theirs'}<Theirs {plan} host={me} />
-  {:else if plan.asked && !plan.offers.length}<After {plan} you={me} onend={ends} />
+  {#if theirs}<Theirs {plan} host={me} who={friend} />
+  {:else if party}<After {plan} you={me} onend={ends} />
+  {:else if idea.as === 'whole'}<Whole {plan} {from} />
   {:else if idea.as === 'evening'}<Evening {plan} />
   {:else if idea.as === 'together'}<Together {plan} />
   {:else if idea.as === 'steps'}<Steps {plan} />
@@ -77,10 +87,11 @@
 {/snippet}
 <!-- The one button everything leads to. It says what is still open. -->
 {#snippet asks()}
-  {#if idea.as === 'theirs'}
-    {#if plan.answers.Joss === 'yes'}<Button tinted tone="danger" danger label="Can’t go" onclick={() => (plan.answers = {})} />{:else}<Button tinted tone="success" label="I’m in" onclick={() => (plan.answers = { Joss: 'yes' })} />{/if}
-  {:else if plan.asked && plan.offers.length}<Button tinted tone="success" label={plan.best && Object.keys(plan.votes).length ? `Make it ${clocked(plan.best).replace(/^T/, 't').replace(/^t(ue|hu)/, 'T$1')}` : 'Waiting for answers'} disabled={!Object.keys(plan.votes).length} onclick={() => plan.best && plan.settle(plan.best)} />
+  {#if theirs}
+    {#if plan.answers[friend] === 'yes'}<Button tinted tone="danger" danger label="Can’t go" onclick={() => plan.says(friend, 'no')} />{:else}<Button tinted tone="success" label={plan.offers.length && !can ? 'Pick what you can make' : 'I’m in'} disabled={!!plan.offers.length && !can} onclick={() => plan.says(friend, 'yes')} />{/if}
+  {:else if plan.asked && plan.offers.length}<Button tinted tone="success" label={plan.best && plan.voted ? `Make it ${clocked(plan.best).replace(/^T/, 't').replace(/^t(ue|hu)/, 'T$1')}` : 'Waiting for answers'} disabled={!plan.voted} onclick={() => plan.best && plan.settle(plan.best)} />
   {:else if plan.asked}<Button icon="play" label="Start now" onclick={() => { if (plan.titles[0]) does.play(plan.titles[0]); }} />
+  {:else if idea.as === 'whole' && plan.missing}<Button label={plan.has(plan.step) ? 'Next' : { who: 'Pick who comes', what: 'Pick something to watch', when: plan.choose ? 'Pick some times' : 'Pick a time' }[plan.step]} disabled={!plan.has(plan.step)} onclick={() => { if (plan.next) plan.step = plan.next; }} />
   {:else if idea.as === 'steps' && (plan.next || !plan.answered)}<Button label="Next" disabled={!plan.answered} onclick={() => { if (plan.next) plan.step = plan.next; }} />
   {:else}<Button tinted tone="success" disabled={!!plan.missing} label={plan.missing ?? `${plan.now ? 'Start with' : 'Ask'} ${and(plan.who)}`} onclick={plan.ask} />{/if}
 {/snippet}
@@ -100,7 +111,7 @@
 {/snippet}
 {#snippet list()}{#each ideas as { number: to, name } (to)}<Cell label={`${to}. ${name}`} pressed={to === number} onclick={() => go(to)} />{/each}{/snippet}
 {#snippet toast()}{#if switches}<Dock at={screen.narrow ? 'bottom' : 'left'}><Stack center={screen.narrow} gap="nest">
-  {#if number < 7}<Segmented label="Where it starts" options={froms} bind:value={() => from, (to) => { from = to as From; start(); }} />{/if}
+  {#if idea.as === 'whole' && plan.asked}<Segmented label="Whose side" options={[{ value: 'you', label: 'Yours' }, { value: 'friend', label: `${friend}’s` }]} bind:value={() => whose, turns} />{:else if number < 7 || idea.as === 'whole'}<Segmented label="Where it starts" options={froms} bind:value={() => from, (to) => { from = to as From; start(); }} />{/if}
   <Surface fit><Button bare icon="left" label="Idea before" onclick={() => go(number - 1)} /><Button label={`${number}. ${idea.name}`} menu={list} /><Button bare icon="right" label="Next idea" onclick={() => go(number + 1)} /></Surface>
 </Stack></Dock>{/if}{/snippet}
 

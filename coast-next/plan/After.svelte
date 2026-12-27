@@ -2,6 +2,8 @@
 <script lang="ts">
   import { Cell, Cells, Crowd, Rows, Stack, type NoteContent } from '../../coastal';
   import { clock } from '../spruce/data';
+  import Blocks from './Blocks.svelte';
+  import Offers from './Offers.svelte';
   import Paper from './Paper.svelte';
   import { faceOf, friends, type Plan } from './plan.svelte';
   let { plan, you, onend }: { plan: Plan; you: { name: string; art?: string }; onend: () => void } = $props();
@@ -16,8 +18,9 @@
 {#snippet asks()}{#each others as { name, art } (name)}<Cell {art} label={name} onclick={() => ask(name)} />{/each}{/snippet}
 <Stack>
   <Paper {plan} faces={[]} />
-  <Crowd label="Who comes" {people} />
+  {#if plan.offers.length}<Offers {plan} alone />{:else}<Crowd label="Who comes" {people} />{/if}
   <Rows label="What they say" {notes} />
+  {#if plan.titles.length > 1}<Blocks {plan} still />{/if}
   <Cells>
     <Cell icon="clock" label="Change it" onclick={plan.change} />
     {#if others.length}<Cell icon="friends" label="Ask someone else" details={asks} bind:open={more} />{/if}

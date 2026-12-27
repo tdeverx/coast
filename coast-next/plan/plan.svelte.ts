@@ -27,8 +27,10 @@ export const times = [19 * 60, 19 * 60 + 30, 20 * 60, 20 * 60 + 30, 21 * 60, 21 
 /** From when someone is usually around that day. In Coast that comes from when they watch, for friends who share it. */
 export const freeFrom = (name: string, day: number) => { const i = friends.findIndex((one) => one.name === name), hours = [18.25, 19.25, 20.25, 21.25, 22.25]; return hours[(i + day * 2) % hours.length]! * 60; };
 export const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
-/** What several would all like: from the lists they share. */
-export const liked = (who: string[]) => { const by = who.length * 3; return [...here.slice(by % here.length), ...here.slice(0, by % here.length)].filter((one) => one.id !== movie.id).slice(0, 9); };
+/** Whether it is on someone's list. Made up, but the same every time. */
+export const wanting = (name: string, id: string) => { const who = friends.findIndex((one) => one.name === name), which = here.findIndex((one) => one.id === id); return (which * 5 + who * 3 + ((which * who) % 4)) % 7 < 3; };
+/** What is on the lists of whoever is picked: what most of them want comes first, so it changes with everyone who comes or goes. */
+export const liked = (who: string[]) => { const many = ({ id }: Title) => who.filter((name) => wanting(name, id)).length; return here.filter((one) => one.id !== movie.id && many(one)).toSorted((one, other) => many(other) - many(one)).slice(0, 9); };
 
 export class Plan {
   titles = $state.raw<Title[]>([]);
@@ -38,6 +40,8 @@ export class Plan {
   at = $state<number>();
   /** Between two movies, in minutes. */
   pause = $state(15);
+  /** They choose the time, out of `offers`. */
+  choose = $state(false);
   /** Several moments to choose from, in place of one. */
   offers = $state.raw<Slot[]>([]);
   asked = $state(false);
@@ -58,19 +62,21 @@ export class Plan {
   readonly faces = $derived(this.who.map(faceOf));
   readonly name = $derived(!this.titles.length ? 'A movie' : this.titles.length === 1 ? this.titles[0]!.name : `${this.titles.length} movies`);
   readonly set = $derived(this.now || this.at !== undefined);
-  readonly when = $derived(this.now ? 'Right now' : this.at === undefined ? 'When?' : `${days[this.day]!.label} at ${clock(this.at)}`);
+  readonly when = $derived(this.offers.length ? (this.offers.length === 1 ? clocked(this.offers[0]!) : `${this.offers.length} times to choose`) : this.now ? 'Right now' : this.at === undefined ? 'When?' : `${days[this.day]!.label} at ${clock(this.at)}`);
   readonly over = $derived(this.now ? `${spoken(this.minutes || LONG)} together` : this.at === undefined ? spoken(this.minutes || LONG) : `Over at ${clock(this.at + (this.minutes || LONG))}`);
-  #has = (step: Step) => (step === 'who' ? !!this.who.length : step === 'what' ? !!this.titles.length : this.set);
+  /** Whether that question has its answer. */
+  has = (step: Step) => (step === 'who' ? !!this.who.length : step === 'what' ? !!this.titles.length : this.set || !!this.offers.length);
   /** What is answered, apart from the question that is up. */
-  readonly done = $derived((['who', 'what', 'when'] as Step[]).filter((step) => step !== this.step && this.#has(step)));
-  readonly next = $derived((['who', 'what', 'when'] as Step[]).find((step) => step !== this.step && !this.#has(step)));
-  readonly answered = $derived(this.#has(this.step));
+  readonly done = $derived((['who', 'what', 'when'] as Step[]).filter((step) => step !== this.step && this.has(step)));
+  readonly next = $derived((['who', 'what', 'when'] as Step[]).find((step) => step !== this.step && !this.has(step)));
+  readonly answered = $derived(this.has(this.step));
   /** What is still open, in the order it is asked for. */
   readonly missing = $derived(!this.titles.length ? 'Pick something to watch' : !this.set && !this.offers.length ? 'Pick a time' : !this.who.length ? 'Pick who comes' : undefined);
 
   brings = (name: string) => { this.who = this.who.includes(name) ? this.who.filter((one) => one !== name) : [...this.who, name]; };
   /** One title, or with `more` one after another. */
   shows = (one: Title, more = false) => { const has = this.titles.some(({ id }) => id === one.id); this.titles = has ? this.titles.filter(({ id }) => id !== one.id) : more ? [...this.titles, one] : [one]; };
+  chooses = (on: boolean) => { this.choose = on; if (on) { this.at = undefined; this.now = false; } else this.offers = []; };
   offer = (slot: Slot) => { const has = this.offers.some((one) => keyOf(one) === keyOf(slot)); this.offers = has ? this.offers.filter((one) => keyOf(one) !== keyOf(slot)) : [...this.offers, slot]; };
 
   /** They answer one after another. The last of three or more would like it half an hour later. */
@@ -84,7 +90,12 @@ export class Plan {
   };
   /** The moment most can make. */
   readonly best = $derived(this.offers.toSorted((one, other) => (this.votes[keyOf(other)]?.length ?? 0) - (this.votes[keyOf(one)]?.length ?? 0))[0]);
-  settle = (slot: Slot) => { const can = this.votes[keyOf(slot)] ?? []; this.day = slot.day; this.at = slot.at; this.answers = Object.fromEntries(this.who.map((name) => [name, can.includes(name) ? 'yes' : 'no'])); this.offers = []; };
+  settle = (slot: Slot) => { const can = this.votes[keyOf(slot)] ?? []; this.day = slot.day; this.at = slot.at; this.answers = Object.fromEntries(this.who.map((name) => [name, can.includes(name) ? 'yes' : 'no'])); this.offers = []; this.choose = false; };
+  says = (name: string, answer: Answer) => { this.answers = { ...this.answers, [name]: answer }; if (this.wish?.name === name && answer === 'no') this.wish = undefined; };
+  /** Someone answers again, or for the first time. */
+  forgets = (name: string) => { this.answers = Object.fromEntries(Object.entries(this.answers).filter(([one]) => one !== name)) as Record<string, Answer>; this.votes = Object.fromEntries(Object.entries(this.votes).map(([slot, who]) => [slot, who.filter((one) => one !== name)])); if (this.wish?.name === name) this.wish = undefined; };
+  vote = (slot: Slot, name: string) => { const who = this.votes[keyOf(slot)] ?? []; this.votes = { ...this.votes, [keyOf(slot)]: who.includes(name) ? who.filter((one) => one !== name) : [...who, name] }; };
+  readonly voted = $derived(Object.values(this.votes).some((who) => who.length));
   /** Everyone who said yes hears the new time. */
   moves = () => { const { wish } = this; if (!wish) return; this.at = wish.at; this.answers = { ...this.answers, [wish.name]: 'yes' }; this.wish = undefined; };
   keeps = () => { const { wish } = this; if (wish) this.answers = { ...this.answers, [wish.name]: 'no' }; this.wish = undefined; };

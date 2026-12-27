@@ -2,9 +2,11 @@
 <script lang="ts">
   import { Cutout, Segmented, Slider, Cell, Cells, Swap, Text } from '../../coastal';
   import { LONG, clock, scenes } from '../spruce/data';
-  import { days, times, type Plan } from './plan.svelte';
+  import { days, times as evenings, type Plan } from './plan.svelte';
   let { plan, large = false, now = true }: { plan: Plan; /** Two beside each other, with when it is over. */ large?: boolean; /** It can start right away. */ now?: boolean } = $props();
   const options = $derived([...(now ? [{ value: 'now', label: 'Now' }] : []), ...days.map(({ day, label }) => ({ value: String(day), label: day < 2 ? label : label.slice(0, 3) }))]);
+  /** Several movies begin earlier. */
+  const times = $derived(plan.titles.length > 1 ? evenings.map((at) => at - 4 * 60) : evenings);
   const pick = (value: string) => { if (value === 'now') { plan.now = true; return; } plan.now = false; plan.day = Number(value); };
 </script>
 

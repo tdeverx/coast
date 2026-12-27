@@ -2,8 +2,8 @@
 <script lang="ts">
   import { Card, Section } from '../../coastal';
   import type { Title } from '../search/brain/library';
-  import type { Plan } from './plan.svelte';
-  let { title, all, plan, more = false, whole = false, alone = false }: { title: string; /** The title is said over it already. */ alone?: boolean; all: Title[]; plan: Plan; /** Several, one after another. */ more?: boolean; /** All in view, in place of a row. */ whole?: boolean } = $props();
+  import { faceOf, type Plan } from './plan.svelte';
+  let { title, all, plan, wants, onpick, more = false, whole = false, alone = false }: { title: string; /** The title is said over it already. */ alone?: boolean; all: Title[]; plan: Plan; /** Who has it on their list, shown on it. */ wants?: (id: string) => string[]; /** One is picked, not taken away again. */ onpick?: () => void; /** Several, one after another. */ more?: boolean; /** All in view, in place of a row. */ whole?: boolean } = $props();
 </script>
 
-<Section {title} {alone} list={whole ? 'cards' : false}>{#each all as one (one.id)}<Card name={one.name} art={one.tall ?? undefined} picked={plan.titles.length ? plan.titles.some(({ id }) => id === one.id) : undefined} onclick={() => plan.shows(one, more)} />{/each}</Section>
+<Section {title} {alone} list={whole ? 'cards' : false}>{#each all as one (one.id)}{@const by = wants?.(one.id) ?? []}<Card name={one.name} badges={by.length ? [{ id: 'wants', label: `On the list of ${by.join(', ')}`, faces: by.map(faceOf) }] : []} corners={{ 'top-left': ['wants'] }} art={one.tall ?? undefined} picked={plan.titles.length ? plan.titles.some(({ id }) => id === one.id) : undefined} onclick={() => { plan.shows(one, more); if (plan.titles.some(({ id }) => id === one.id)) onpick?.(); }} />{/each}</Section>

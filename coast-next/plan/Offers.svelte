@@ -4,8 +4,8 @@
   import { clock, movie, wide } from '../spruce/data';
   import People from './People.svelte';
   import { days, faceOf, keyOf, type Plan, type Slot } from './plan.svelte';
-  let { plan }: { plan: Plan } = $props();
-  const rows = days.slice(0, 6), columns = [19 * 60 + 30, 20 * 60 + 30, 21 * 60 + 30], art = $derived(wide(plan.titles[0] ?? movie));
+  let { plan, alone = false, as }: { plan: Plan; /** Without who comes, which is asked elsewhere. */ alone?: boolean; /** Whoever is asked, who says here which they can make. */ as?: string } = $props();
+  const rows = days.slice(0, 6), columns = $derived([0, 1, 2].map((by) => (plan.titles.length > 1 ? 16 * 60 : 19 * 60 + 30) + by * 60)), art = $derived(wide(plan.titles[0] ?? movie));
   const has = (slot: Slot) => plan.offers.some((one) => keyOf(one) === keyOf(slot)), can = (slot: Slot) => plan.votes[keyOf(slot)] ?? [];
   const says = (slot: Slot) => `${rows[slot.day]!.label} at ${clock(slot.at)}`;
 </script>
@@ -16,7 +16,7 @@
     {#each rows as { day, short, date, label } (day)}
       <span class="day"><Text>{day === 0 ? 'Tonight' : short}</Text>{#if day}<Text role="small" quiet>{date}</Text>{/if}</span>
       {#each columns as at, x (at)}{@const slot = { day, at }}{@const on = has(slot)}
-        <button type="button" class="piece" class:best={plan.asked && plan.best && keyOf(plan.best) === keyOf(slot)} class:after={plan.asked} data-corner aria-pressed={on} aria-label={`${says(slot)}${can(slot).length ? `, ${can(slot).join(', ')}` : ''}`} style:--x={x} style:--y={day} disabled={plan.asked && !on} onclick={() => (plan.asked ? plan.settle(slot) : plan.offer(slot))}>
+        <button type="button" class="piece" class:best={as ? can(slot).includes(as) : plan.asked && plan.best && keyOf(plan.best) === keyOf(slot)} class:after={plan.asked} data-corner aria-pressed={as ? can(slot).includes(as) : on} aria-label={`${says(slot)}${can(slot).length ? `, ${can(slot).join(', ')}` : ''}`} style:--x={x} style:--y={day} disabled={plan.asked && !on} onclick={() => (as ? plan.vote(slot, as) : plan.asked ? plan.settle(slot) : plan.offer(slot))}>
           <span class="art" class:on><img src={art} alt="" draggable="false" /></span>
           {#if can(slot).length}<span class="who"><Shade /><Heads faces={can(slot).slice(0, 3).map(faceOf)} small /></span>{/if}
         </button>
@@ -24,7 +24,7 @@
     {/each}
   </div>
 </Stack>
-{#if !plan.asked}<Section title="Who" list="whole"><People {plan} /></Section>{/if}
+{#if !plan.asked && !alone}<Section title="Who" list="whole"><People {plan} /></Section>{/if}
 
 <style>
   .week { display: grid; grid-template-columns: calc(var(--size-control) + var(--space-gap)) repeat(var(--columns), 1fr); gap: var(--space-nest); align-items: center; }

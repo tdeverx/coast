@@ -3,14 +3,14 @@
   import type { Snippet } from 'svelte';
   import { Shade, Text } from '../../coastal';
   import type { Title } from '../search/brain/library';
-  import { clock, wide } from '../spruce/data';
+  import { clock, spoken, wide } from '../spruce/data';
   import { long } from './plan.svelte';
-  let { title, at, children }: { title: Title; at: number; children?: Snippet } = $props();
+  let { title, at, children }: { title: Title; /** When it starts, once that is known. */ at?: number; children?: Snippet } = $props();
 </script>
 
 <div class="block" style:--long={long(title)} data-corner>
   <img src={wide(title)} alt="" draggable="false" /><span class="shade"><Shade /></span>
-  <div class="words"><span class="head"><Text role="long" counts>{clock(at)}</Text>{@render children?.()}</span><Text lines={1}>{title.name}</Text></div>
+  <div class="words"><span class="head"><Text role="long" counts>{at === undefined ? spoken(long(title)) : clock(at)}</Text>{@render children?.()}</span><Text lines={1}>{title.name}</Text></div>
 </div>
 
 <style>
