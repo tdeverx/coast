@@ -34,8 +34,8 @@
   {#each left.toReversed() as page (page.id)}
     {@const first = page.id === top?.id}
     <div class="page" data-under={left.indexOf(page)} inert={!first} {@attach share('--off', () => first && off, 'carry')} {@attach fade(() => !(first && off), 'carry', { gone })}>
-      <Look near={first && here.near && !off} held={first && answer.steps > 2} aside={here.aside}><span class="sheet"><Media art={page.art} name="" /><span class="shade" data-corner><Shade edge="top" /><Shade edge="bottom" /></span></span></Look>
-      <Plane><span class="words" {@attach focus(() => first, 'push')}><span class="day"><Text role="hero" counts>{page.day}</Text><Text>{page.when}</Text></span><span class="name"><Text lines={1}>{page.name}</Text></span></span></Plane>
+      <Look near={first && here.near && !off} held={first && answer.steps > 2} aside={here.aside}><span class="sheet"><Media art={page.art} name="" /><span class="shade" data-corner><Shade edge="top" /></span></span></Look>
+      <Plane><span class="words" {@attach focus(() => first, 'push')}><span class="day"><Text role="hero" counts>{page.day}</Text><Text>{page.when}</Text></span></span></Plane>
       {#if first}<button class="hit" type="button" data-corner aria-label={`${page.when} ${page.day}, ${page.name}`} onclick={() => onclick?.(page)} {@attach answer.watch}></button>{/if}
     </div>
   {/each}
@@ -43,7 +43,7 @@
 </div>
 
 <style>
-  .pad { --tall: var(--outer-card, var(--size-card)); position: relative; height: var(--tall); aspect-ratio: var(--shape-poster); margin-block-end: var(--space-gap); }
+  .pad { --tall: var(--outer-card, var(--size-card)); position: relative; height: var(--tall); aspect-ratio: var(--shape-poster); }
   /* Those under it lie a line lower, so there is something left to tear. It comes loose at its right first, and falls. by hand: how far it turns and falls */
   .page { --off: 0; position: absolute; inset: 0; transform-origin: top left; transform: translateY(calc(var(--off) * 0.5 * var(--tall))) rotate(calc(var(--off) * 0.05turn)); }
   [data-under='1'] { top: var(--space-tight); }
@@ -53,9 +53,7 @@
   .shade { --corner: var(--outer-corner, var(--radius)); --side: var(--tall); position: absolute; inset: 0; overflow: hidden; }
   /* Words stand over all glass, so only the page on top has any. */
   .words { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; }
-  .day, .name { position: absolute; inset-inline: var(--space-gap); display: grid; pointer-events: none; }
-  .day { top: var(--space-gap); }
-  .name { bottom: var(--space-gap); }
+  .day { position: absolute; inset: var(--space-gap) var(--space-gap) auto; display: grid; }
   .hit { --corner: var(--radius); --side: var(--tall); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   .tear { position: absolute; top: var(--space-nest); right: var(--space-nest); pointer-events: auto; }
 </style>

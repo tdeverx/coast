@@ -106,6 +106,8 @@ export { default as Bubble } from './elements/Bubble.svelte';
 export { default as Rise } from './effects/Rise.svelte';
 export type { ChatLine, Felt, Reaction, Who } from './elements/chat';
 export { default as Look } from './elements/Look.svelte';
+export { default as Along } from './layout/Along.svelte';
+export { default as Jump } from './layout/Jump.svelte';
 export { default as Tracker } from './layout/Tracker.svelte';
 export { default as Sign } from './elements/Sign.svelte';
 export { signNames, type SignName, type SignOf } from './elements/sign-of';

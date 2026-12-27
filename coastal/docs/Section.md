@@ -15,10 +15,11 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Sign`. `title` is still what a screen reader says. A concept. |
-| `steps` | `boolean` | `false` | Two arrows beside the title that go on by as much as is in view. Not on a phone, where a finger does it. A concept. |
-| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. A concept. |
+| `steps` | `boolean` | `false` | Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. A concept. |
+| `size` | `'normal' \| 'large'` | `'normal'` | How high its cards are. `large` is as high as a panel, as a large card is. A concept. |
+| `mark` | `string` |  | A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. |
 | `foot` | `boolean` | `false` | What is in it stands on one line at its foot, for things that are not as high as each other. A concept. |
-| `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are as high as one card, with cards of half its size. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. |
+| `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. A concept. |
 | `seen` | `number` | `$bindable()` | Which one stands at its start now, counted from 0, for a `Tracker` under it. A concept. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `children` | `Snippet<[shown: string]>` | required |  |
@@ -66,7 +67,7 @@ While there is a [Rail](Rail.md), the title, a list and the end of a row keep cl
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.
 
-These are concepts, not approved: `says` draws the title in another way, like with a cover or faces in it. `steps` puts two arrows at the end of it. `size="large"` is for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines. `seen` tells which one stands at the start, and `show(at, true)` brings another there, for a [Tracker](Tracker.md) under it.
+These are concepts, not approved: `says` draws the title in another way, like with a cover or faces in it. `steps` puts two arrows at the end of it, for as long as someone is at the row. `size="large"` is as high as a panel, for the one row of a page that counts most, `foot` for things that are not as high as each other, and `high` for a row with several lines. `seen` tells which one stands at the start, and `show(at, true)` brings another there, for a [Tracker](Tracker.md) under it. `mark` is a small number after the title, only for a page where things are tried out.
 
 ```svelte
 <Section title="More like Night Ferry" steps>{#snippet says()}<Text role="title">More like</Text><Media size="control" … />{/snippet}…</Section>

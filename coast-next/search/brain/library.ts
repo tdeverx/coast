@@ -56,7 +56,7 @@ export const titles: Title[] = real?.titles ?? made;
 export const title = (id: string) => titles.find((item) => item.id === id);
 export const wideOf = (item?: Title) => item?.large ?? item?.wide ?? item?.tall ?? '';
 export const smallOf = (item?: Title) => item?.wide ?? item?.tall ?? '';
-const kindNames: Record<string, string> = { show: 'Series', movie: 'Film', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
+const kindNames: Record<string, string> = { show: 'Show', movie: 'Movie', album: 'Album', artist: 'Artist', track: 'Song', comic: 'Comic', 'comic-series': 'Comics', game: 'Game', 'film-collection': 'Collection' };
 export const about = (item: Title) => [item.by ?? kindNames[item.kind], item.year].filter(Boolean).join(', ');
 
 const length = (minutes: number) => [minutes >= 60 && `${Math.floor(minutes / 60)} hr`, minutes % 60 && `${minutes % 60} min`].filter(Boolean).join(' ');

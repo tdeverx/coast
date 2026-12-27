@@ -2,6 +2,11 @@
 import type { CardBadge } from '../../coastal';
 import { from } from '../for-you/media';
 import { people } from '../hub/people';
+import { long } from '../card/badges';
+import { made, type Title } from '../search/brain/library';
+
+export type { Title };
+export const titleOf = (id: string) => made.find((one) => one.id === id)!;
 
 const drawn = from(0), of = (id: string) => drawn.find((one) => one.id === id)!;
 /** In the order of the chart. `who` chose it, `moved` is since last week, `match` how much it is for you, `minutes` how long it takes, `has` what it shares with others. */
@@ -17,29 +22,35 @@ const facts: [id: string, who: number[], plays: number, moved: number | 'new', m
   ['amber-route', [3], 8, -3, 68, 134, ['Slow']],
   ['emberline', [0], 6, 0, 64, 101, ['One night']],
 ];
-export type Made = ReturnType<typeof of> & { place: number; who: typeof people; faces: { name: string; art?: string }[]; plays: number; moved: number | 'new'; match: number; minutes: number; has: string[] };
-export const chart: Made[] = facts.map(([id, who, plays, moved, match, minutes, has], i) => ({ ...of(id), place: i + 1, who: who.map((at) => people[at]!), faces: who.map((at) => ({ name: people[at]!.name, art: people[at]!.face })), plays, moved, match, minutes, has }));
+export type Made = ReturnType<typeof of> & { title: Title; place: number; who: typeof people; faces: { name: string; art?: string }[]; plays: number; moved: number | 'new'; match: number; minutes: number; has: string[] };
+export const chart: Made[] = facts.map(([id, who, plays, moved, match, minutes, has], i) => ({ ...of(id), title: titleOf(id), place: i + 1, who: who.map((at) => people[at]!), faces: who.map((at) => ({ name: people[at]!.name, art: people[at]!.face })), plays, moved, match, minutes, has }));
 export const faceOf = ({ name, face }: (typeof people)[number]) => ({ name, art: face });
 export { people };
-export const lasts = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+/** As the rest of Coast says it. */
+export const lasts = long;
+const moves: (number | 'new')[] = [0, 2, -1, 'new', 4, -2, 1, 'new', -3, 0];
+const listed = (kind: string) => made.filter((one) => one.kind === kind && one.medium === 'watch' && one.id !== 'room-nine');
+/** Ten of one kind, for a list that says which. */
+export const movies = listed('movie').slice(-10).map((title, i) => ({ id: title.id, title, place: i + 1, moved: moves[i]! }));
+export const shows = listed('show').slice(0, 10).map((title, i) => ({ id: title.id, title, place: i + 1 }));
 /** Since last week: up, down or new. One that stayed says nothing. */
-export const movedOf = ({ moved }: Made): CardBadge[] => (moved === 'new' ? [{ id: 'moved', label: 'New' }] : moved > 0 ? [{ id: 'moved', label: `Up ${moved}` }] : moved < 0 ? [{ id: 'moved', label: `Down ${-moved}` }] : []);
+export const movedOf = ({ moved }: { moved: number | 'new' }): CardBadge[] => (moved === 'new' ? [{ id: 'moved', label: 'New' }] : moved > 0 ? [{ id: 'moved', label: `Up ${moved}` }] : moved < 0 ? [{ id: 'moved', label: `Down ${-moved}` }] : []);
 
 const art = (...ids: string[]) => ids.map((id) => of(id).tall!);
 export const piles = [
-  { name: 'Lighthouse Trilogy', line: '3 films', arts: art('saltglass', 'hollow-tide', 'night-ferry') },
-  { name: 'Slow Trains', line: '6 films', arts: art('kestrel-station', 'low-sun', 'amber-route') },
-  { name: 'Snowed In', line: '4 films', arts: art('winterkeep', 'glasshouse-nine', 'parallax-motel') },
+  { name: 'Lighthouse Trilogy', line: '3 movies', arts: art('saltglass', 'hollow-tide', 'night-ferry') },
+  { name: 'Slow Trains', line: '6 movies', arts: art('kestrel-station', 'low-sun', 'amber-route') },
+  { name: 'Snowed In', line: '4 movies', arts: art('winterkeep', 'glasshouse-nine', 'parallax-motel') },
   { name: 'Sol’s Sunday list', line: '9 titles', arts: art('emberline', 'understory', 'paper-astronomers') },
-  { name: 'The Long Woods', line: '5 films', arts: art('understory', 'winterkeep', 'saltglass') },
+  { name: 'The Long Woods', line: '5 movies', arts: art('understory', 'winterkeep', 'saltglass') },
   { name: 'Late Shift', line: '7 titles', arts: art('parallax-motel', 'night-ferry', 'emberline') },
 ];
 export const pairs = ([['night-ferry', 'hollow-tide'], ['parallax-motel', 'emberline'], ['kestrel-station', 'low-sun'], ['understory', 'winterkeep']] as const).map(([one, two]) => {
-  const all = [one, two].map((id) => chart.find((title) => title.id === id)!), long = all[0]!.minutes + all[1]!.minutes;
-  return { name: `${all[0]!.name} + ${all[1]!.name}`, line: `${lasts(long)} together`, arts: all.map(({ wide }) => wide!) };
+  const all = [one, two].map((id) => chart.find((title) => title.id === id)!), both = all[0]!.minutes + all[1]!.minutes;
+  return { name: `${all[0]!.name} + ${all[1]!.name}`, line: `${lasts(both)} together`, arts: all.map(({ wide }) => wide!) };
 });
 export const records = ([['slow-harbour', 'Slow Harbour', 'June Alder', 'emberline'], ['glass-weather', 'Glass Weather', 'The Low Tides', 'low-sun'], ['paper-lanterns', 'Paper Lanterns', 'Harbour Choir', 'paper-astronomers'], ['first-frost', 'First Frost', 'Ada Finch', 'winterkeep'], ['night-signals', 'Night Signals', 'Kestrel', 'kestrel-station']] as const).map(([id, name, line, picture]) => ({ id, name, line, arts: [of(picture).wide!] }));
-export const days = ([['saltglass', 28, 'Tomorrow'], ['winterkeep', 29, 'Tuesday'], ['low-sun', 31, 'Thursday'], ['understory', 3, 'January'], ['emberline', 9, 'January'], ['glasshouse-nine', 14, 'January']] as const).map(([id, day, when]) => ({ ...of(id), day, when }));
+export const days = ([['saltglass', 28, 'Tomorrow'], ['winterkeep', 29, 'Tuesday'], ['low-sun', 31, 'Thursday'], ['understory', 3, 'January'], ['emberline', 9, 'January'], ['glasshouse-nine', 14, 'January']] as const).map(([id, day, when]) => ({ id, title: titleOf(id), art: of(id).wide!, day, when }));
 
 /** The number of a card as a badge on it. */
 export const numberOf = ({ place }: { place: number }): CardBadge[] => [{ id: 'place', label: String(place) }];
@@ -68,12 +79,12 @@ export function evenings(room: number) {
 }
 export const clock = (minutes: number) => `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 /** From warm to cold, by the colour of the artwork. By eye: Coast would work this out once for each picture. */
-export const colours = ['emberline', 'amber-route', 'low-sun', 'saltglass', 'paper-astronomers', 'glasshouse-nine', 'understory', 'kestrel-station', 'winterkeep', 'night-ferry', 'hollow-tide', 'parallax-motel'].map(of);
-export const decades = ([['’70s', 'amber-route', ['amber-route', 'kestrel-station']], ['’80s', 'parallax-motel', ['parallax-motel', 'glasshouse-nine', 'emberline']], ['’90s', 'winterkeep', ['winterkeep', 'paper-astronomers']], ['’00s', 'night-ferry', ['night-ferry', 'low-sun', 'understory']], ['’10s', 'saltglass', ['saltglass', 'hollow-tide']]] as const).map(([name, look, ids]) => ({ name, art: of(look).wide!, all: ids.map(of) }));
+export const colours = ['emberline', 'amber-route', 'low-sun', 'saltglass', 'paper-astronomers', 'glasshouse-nine', 'understory', 'kestrel-station', 'winterkeep', 'night-ferry', 'hollow-tide', 'parallax-motel'].map((id) => ({ ...of(id), title: titleOf(id) }));
+export const decades = ([['’70s', 'amber-route', ['amber-route', 'kestrel-station']], ['’80s', 'parallax-motel', ['parallax-motel', 'glasshouse-nine', 'emberline']], ['’90s', 'winterkeep', ['winterkeep', 'paper-astronomers']], ['’00s', 'night-ferry', ['night-ferry', 'low-sun', 'understory']], ['’10s', 'saltglass', ['saltglass', 'hollow-tide']]] as const).map(([name, look, ids]) => ({ name, art: of(look).wide!, all: ids.map(titleOf) }));
 /** How many episodes are left. */
 export const lefts = ([['kestrel-station', 'Kestrel Station', 2], ['saltglass', 'Saltglass', 5], ['winterkeep', 'Winterkeep', 8], ['understory', 'Understory', 12], ['amber-route', 'The Amber Route', 31]] as const).map(([id, name, many]) => ({ name, many, line: `${many} episodes left`, arts: [of(id).tall!] }));
 export const rated = ([[5, 9, ['night-ferry', 'low-sun', 'saltglass', 'hollow-tide']], [4, 12, ['kestrel-station', 'understory', 'emberline', 'parallax-motel']], [3, 6, ['winterkeep', 'glasshouse-nine', 'paper-astronomers']], [2, 3, ['amber-route', 'emberline', 'winterkeep']], [1, 1, ['glasshouse-nine']]] as const).map(([stars, many, ids]) => ({ stars, name: `${stars} star${stars === 1 ? '' : 's'}`, line: `${many} title${many === 1 ? '' : 's'}`, many, arts: art(...ids) }));
-export const cast = ([['Morgan', 'Ada Finch', '7 films', 'night-ferry', 'saltglass'], ['June', 'Ines Calder', '5 films', 'kestrel-station', 'low-sun'], ['Sol', 'Theo Marsh', '5 films', 'parallax-motel', 'emberline'], ['Rowan', 'Wren Okoro', '4 films', 'understory', 'winterkeep'], ['Pip', 'Nils Aker', '3 films', 'hollow-tide', 'amber-route']] as const).map(([who, name, line, ...ids]) => ({ name, line, arts: [people.find((one) => one.name === who)!.face!, ...art(...ids)] }));
+export const cast = ([['Morgan', 'Ada Finch', '7 movies', 'night-ferry', 'saltglass'], ['June', 'Ines Calder', '5 movies', 'kestrel-station', 'low-sun'], ['Sol', 'Theo Marsh', '5 movies', 'parallax-motel', 'emberline'], ['Rowan', 'Wren Okoro', '4 movies', 'understory', 'winterkeep'], ['Pip', 'Nils Aker', '3 movies', 'hollow-tide', 'amber-route']] as const).map(([who, name, line, ...ids]) => ({ name, line, arts: [people.find((one) => one.name === who)!.face!, ...art(...ids)] }));
 /** The same ten in the order of someone else. */
 export const twins = [3, 0, 7, 1, 9, 2, 5, 8, 4, 6].map((at, i) => ({ ...chart[at]!, place: i + 1 }));
 /** What a sentence can say: the kind of film, who loved it, and how long it may take. */
@@ -88,6 +99,16 @@ export function reword<K extends keyof Said>(said: Said, word: K): Said {
   return said;
 }
 
-/** Each view of the page. */
-export const views = [{ value: 'new', label: 'New' }, { value: 'ranked', label: 'Ranked' }, { value: 'rows', label: 'Rows' }, { value: 'titles', label: 'Titles' }, { value: 'today', label: 'Today’s' }] as const;
-export type View = (typeof views)[number]['value'];
+/** All of them, as the menu of the page has them. The ones with a star are my picks. */
+const groups: { name: string; from: number; all: string[] }[] = [
+  { name: 'Ranked', from: 1, all: ['Window numbers*', 'Votes*', 'Front runner', 'Skyline', 'Steps', 'Fan'] },
+  { name: 'Rows', from: 7, all: ['Slices*', 'Decks*', 'As long as you have*', 'Pick for me', 'Double bill', 'Records', 'Days', 'Bricks', 'Someone’s row'] },
+  { name: 'Titles', from: 16, all: ['Your match*', 'The cover in the title*', 'The reason follows you', 'This meets that', 'Who loves it*', 'What they share', 'Words out of the picture', 'A clock'] },
+  { name: 'Today’s, refined', from: 24, all: ['Say why once*', 'Faces in the title*', 'A way along*', 'One row is larger'] },
+  { name: 'New', from: 28, all: ['Half seen*', 'Where you left off*', 'A page a day*', 'This or that*', 'A full evening', 'By colour', 'Through the years', 'What is left', 'How you rate*', 'People you keep watching', 'Finish the sentence*', 'Your stars', 'You and a friend'] },
+];
+export const ideas = groups.map(({ name, from, all }) => ({ name, line: `${from} to ${from + all.length - 1}`, all: all.map((one, i) => ({ number: from + i, name: one.replace('*', ''), mine: one.endsWith('*') })) }));
+/** Two ideas that are the same row. */
+const shares: Record<number, number> = { 24: 16, 25: 20 };
+export const rowOf = (number: number) => String(shares[number] ?? number);
+export const markOf = (number: number) => [number, ...Object.entries(shares).filter(([, row]) => row === number).map(([one]) => one)].join(', ');

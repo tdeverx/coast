@@ -2,11 +2,11 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One title as a strip of its picture, for a row where the size of each says something: how long it takes, how often it was chosen, or which one you are at. It answers like a `Card`, with the same glass and the same words in its foot, and the rest of its row steps back.
+A strip of a picture round the one `Card`, for a row where the size of each says something: how long it takes, how often it was chosen, or which one you are at. It is only the size, and what stands over and under it. The card stays the same card, and answers as it does anywhere.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `name` | `string` | required |  |
+| `name` | `string` | required | Stands under it, as under a wide card, where it is wide enough for words. A `bar` opens to a poster, which says its own. |
 | `line` | `string` |  |  |
 | `art` | `string` | required | A wide picture. For a `bar` a tall one. |
 | `as` | `'slice' \| 'length' \| 'bar'` | `'slice'` | `slice`: narrow, and as wide as a wide card once it is `open`. `length`: as wide as it is long. `bar`: as high as it was chosen, and as wide as a poster while it is pointed at. |
@@ -15,22 +15,24 @@ One title as a strip of its picture, for a row where the size of each says somet
 | `open` | `boolean` | `false` | For a `slice`: this is the one that is open. |
 | `count` | `string` |  | For a `bar`: what its height stands for, on top of it. |
 | `faces` | `Face[]` | `[]` | For a `bar`: who they are, in place of the count. |
-| `aside` | `boolean` | `false` | It does not fit what was asked for. When another one beside it is pointed at, it knows that by itself. |
-| `onclick` | `() => void` |  |  |
-| `onpoint` | `(is: boolean) => void` |  | The pointer or the keyboard comes to it, or leaves. |
+| `children` | `Snippet<[picture: Snippet]>` | required | The `Card`, wide and without a caption. It takes this as its `picture`. |
 
 <!-- /options -->
 
 ## Use
 
-A concept, not approved. For a row where the size of each title says something. What a title is and where it stands in a page is for a [Card](Card.md).
+A concept, not approved. Stands round a [Card](Card.md), for a row where the size of each title says something. It hands the card a `picture` that is cut to that size. All the rest is the card's own: its glass, its badges, its menu and what a press does.
 
 ```svelte
-<Strip name={film.name} art={film.wide} open={open === film.id} onpoint={(is) => { if (is) open = film.id; }} onclick={go} />
-<Strip as="length" name={film.name} line="1 h 54" art={film.wide} part={114 / 150} done={0.4} />
-<Strip as="bar" name={film.name} art={film.tall} part={plays / most} count={`${plays}`} />
+<Strip name={film.name} art={film.wide} open={open === film.id}>
+  {#snippet children(picture)}<Card shape="wide" name={film.name} {picture} onpoint={(is) => { if (is) open = film.id; }} onclick={go} />{/snippet}
+</Strip>
+<Strip as="length" name={film.name} line="1 hr 54 min" art={film.wide} part={114 / 150} done={0.4}>…</Strip>
+<Strip as="bar" name={film.name} art={film.tall} part={plays / most} count={`${plays}`}>…</Strip>
 ```
 
-- What is too narrow for words opens when it is pointed at, and says its name then. Of a row of slices one is always `open`. A finger opens one with a tap, so go to the title only when it is open already.
+- Its name stands under it, as under any wide picture. What is too narrow for words opens when it is pointed at, and says its name then. A `bar` opens to a poster, which says its own.
+- Of a row of slices one is always `open`. A finger opens one with a tap, so go to the title only when it is open already.
+- What is closed or low has no room for badges, so leave them out there.
 - Bars start at nothing: `part` is the count over the highest count, or the picture lies. Their `Section` is `foot`.
 - `done` is for one title in a row of many. For one thing with parts, like a series, use a [Tracker](Tracker.md).

@@ -41,7 +41,7 @@
 <style>
   .rank { --tall: var(--outer-card, var(--size-card)); --much: 1; --near: 0; position: relative; }
   .card { min-width: 0; }
-  [data-spans] { --tall: var(--size-card); --outer-card: var(--size-card); grid-row: 1 / -1; align-self: center; }
+  [data-spans] { grid-row: 1 / -1; align-self: center; }
 
   /* The number stands behind its card, on the same foot. by hand: as high as leaves the card the taller of the two */
   [data-as='window'] { display: flex; align-items: end; }

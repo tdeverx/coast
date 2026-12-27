@@ -1,4 +1,8 @@
 <!-- For You, bones only. Every piece is from the kit. This file only says what goes in which layer. -->
+<script module lang="ts">
+  /** What a row can do with a title, for rows from somewhere else. */
+  export type Does = { owner: boolean; saved: (id: string) => boolean; open: (id: string) => void; play: (id: string, start?: boolean) => void; keep: (id: string) => void };
+</script>
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { Button, Caption, Dialog, Dock, Edge, Frame, Hands, Hero, Page, Player, Section, Stack, Surface, Swap, Text, Weather, device, screen, watchDevice, type Featured, type NoteContent } from '../../coastal';
@@ -39,13 +43,15 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  let { panel, at, playing = false }: {
+  let { panel, rows, at, playing = false }: {
     /** Opens with a song that plays. */
     playing?: boolean;
     /** Opens the settings there, `you` or `server` first. */
     at?: string[];
     /** Takes the place of the review panel. */
     panel?: Snippet<[hub: Hub]>;
+    /** Takes the place of the rows between Progress and Universes, to try others on the same page. `across` is what stands between two rows. */
+    rows?: Snippet<[does: Does, across: Snippet]>;
   } = $props();
   const on = review.on, talk = review.talk;
   const search = new Search();
@@ -164,10 +170,12 @@
   {#snippet hero()}<Hero titles={leads} bind:shown={lead} covered={covered || !here} onplace={place} {actions} />{/snippet}
   <Page {hero}>
     <Progress {titles} saved={(id) => search.later.includes(id)} owner={hub.me === 'morgan'} featured={(id) => heroes.some((one) => one.id === id)} onopen={open} onplay={play} onsave={keep} onfeature={(id) => (known(id) ? () => feature(id) : undefined)} />
+    {#if rows}{#snippet across()}{#if worth[0]}{@render between(worth[0])}{/if}{/snippet}{@render rows({ owner: hub.me === 'morgan', saved: (id) => search.later.includes(id), open, play, keep }, across)}{:else}
     <Section title="New to you">{@render cards(others.filter((title) => goingOf(title).type === 'film'))}</Section>
     {#if worth[0]}{@render between(worth[0])}{/if}
     <Section title="With friends">{@render cards(others.filter((title) => goingOf(title).type === 'series'))}</Section>
     {#if worth.length > 1}<Section title="Worth a look">{@render cards(worth.slice(1), true)}</Section>{/if}
+    {/if}
     <Section title="Universes">{#each universes as { name, inside, art } (name)}<Collection {name} {inside} {art} onopen={() => search.go({ world: 'universes', page: name })} />{/each}</Section>
   </Page>
 {/snippet}
