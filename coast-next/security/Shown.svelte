@@ -8,7 +8,6 @@
   const at = ['you', ...(new URLSearchParams(location.search).get('at') ?? 'security').split('/').filter(Boolean)];
   review.on.sfx = review.rate = false;
   let now = $state<Case>('set');
-  const rows = { plain: 'In groups', named: 'With names', set: 'With what is set' };
   const to = (hub: Hub, how: Case) => { now = how; hub.mine.safe(hub.me).begin(how); hub.into(['security']); };
 </script>
 
@@ -20,8 +19,7 @@
       <Cell icon="warning" label="A strange sign-in" onclick={() => { hub.mine.safe(hub.me).stray(); hub.home(); hub.open = true; }} />
       <Cell icon="shield" label="Security" onclick={() => hub.into(['security'])} />
       <Cell icon="user" label="Profile" onclick={() => hub.into(['profile'])} />
-      <Cell heading label="Settings" />
-      {#each Object.entries(rows) as [how, label] (how)}<Cell {label} pressed={hub.mine.rows === how} onclick={() => { hub.mine.rows = how as Hub['mine']['rows']; hub.into([]); }} />{/each}
+      <Cell icon="settings" label="Settings" onclick={() => hub.into([])} />
     {/snippet}
     <Dock at="left"><Button icon="layers" label={cases[now]} {menu} /></Dock>
   {/snippet}
