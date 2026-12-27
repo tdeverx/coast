@@ -1,24 +1,26 @@
-import {sql} from 'drizzle-orm';
+import {sql,type SQL} from 'drizzle-orm';
 /** Shared by card heads and item Activity. Callers provide descendants and ancestors. */
 export const relationshipEdges=sql`select parent_id,game_id as child_id from game_variants where kind is not null
  union select parent_id,child_id from media_relationships where kind='contains'
  union select show_id,media_id from episodes union select season_id,media_id from episodes union select show_id,media_id from seasons`;
-export const relationshipReasons=sql`
+/** `whose` keeps it to some people from the start: everyone else would be read, sorted and thrown away. */
+export const relationshipReasonsOf=(whose:(user:SQL)=>SQL)=>sql`
  select t.user_id,t.media_id as id,r.section,r.relationship from tracking_state t
  cross join lateral(values
  ('collection','collected',t.collected),('collection','watchlist',t.watchlist),('favourites','favourites',t.favourite),
  ('activity','consumed',t.watched or t.play_count>0),('activity','other',t.dropped),
  ('progress','progress',t.position_seconds>0 and not t.watched)
- ) r(section,relationship,enabled) where r.enabled and t.media_id in(select id from descendants)
- union select user_id,media_id,'collection','watchlist' from up_next where media_id in(select id from descendants)
- union select l.user_id,i.media_id,'collection','lists' from list_items i join lists l on l.id=i.list_id where i.media_id in(select id from descendants)
- union select user_id,work_id,'progress',case when state='completed' then 'consumed' when state='planned' then 'watchlist' when state='reading' then 'progress' else 'other' end from reading_progress where work_id in(select id from descendants)
- union select p.user_id,p.track_id,'progress',r.relationship from music_progress p cross join lateral(values('progress',p.position_seconds>0),('consumed',p.play_count>0)) r(relationship,enabled) where r.enabled and p.track_id in(select id from descendants)
- union select t.user_id,a.root,'collection','collected' from tracking_state t join ancestors a on a.id=t.media_id where t.collected
- union select user_id,media_id,'ratings','other' from ratings where media_id in(select id from descendants)
- union select user_id,track_id,'activity','consumed' from music_listens where track_id in(select id from descendants)
- union select p.user_id,p.game_id,'activity','consumed' from game_sessions session join game_playthroughs p on p.id=session.playthrough_id where p.game_id in(select id from descendants)
- union select user_id,game_id,case when status='in-progress' then 'progress' when status='planned' then 'collection' else 'activity' end,case when status='completed' then 'consumed' when status='in-progress' then 'progress' when status='planned' then 'watchlist' else 'other' end from game_playthroughs where game_id in(select id from descendants)`;
+ ) r(section,relationship,enabled) where r.enabled and t.media_id in(select id from descendants) and ${whose(sql`t.user_id`)}
+ union select user_id,media_id,'collection','watchlist' from up_next where media_id in(select id from descendants) and ${whose(sql`user_id`)}
+ union select l.user_id,i.media_id,'collection','lists' from list_items i join lists l on l.id=i.list_id where i.media_id in(select id from descendants) and ${whose(sql`l.user_id`)}
+ union select user_id,work_id,'progress',case when state='completed' then 'consumed' when state='planned' then 'watchlist' when state='reading' then 'progress' else 'other' end from reading_progress where work_id in(select id from descendants) and ${whose(sql`user_id`)}
+ union select p.user_id,p.track_id,'progress',r.relationship from music_progress p cross join lateral(values('progress',p.position_seconds>0),('consumed',p.play_count>0)) r(relationship,enabled) where r.enabled and p.track_id in(select id from descendants) and ${whose(sql`p.user_id`)}
+ union select t.user_id,a.root,'collection','collected' from tracking_state t join ancestors a on a.id=t.media_id where t.collected and ${whose(sql`t.user_id`)}
+ union select user_id,media_id,'ratings','other' from ratings where media_id in(select id from descendants) and ${whose(sql`user_id`)}
+ union select user_id,track_id,'activity','consumed' from music_listens where track_id in(select id from descendants) and ${whose(sql`user_id`)}
+ union select p.user_id,p.game_id,'activity','consumed' from game_sessions session join game_playthroughs p on p.id=session.playthrough_id where p.game_id in(select id from descendants) and ${whose(sql`p.user_id`)}
+ union select user_id,game_id,case when status='in-progress' then 'progress' when status='planned' then 'collection' else 'activity' end,case when status='completed' then 'consumed' when status='in-progress' then 'progress' when status='planned' then 'watchlist' else 'other' end from game_playthroughs where game_id in(select id from descendants) and ${whose(sql`user_id`)}`;
+export const relationshipReasons=relationshipReasonsOf(()=>sql`true`);
 
 export function activityRelationships(viewer:string,scope:{workId?:string;artistId?:string;readingGroupId?:string;relationship?:string;category?:string;friendId?:string}){
  if(scope.relationship===undefined)return sql``;

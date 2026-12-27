@@ -4,6 +4,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { registerAccount } from '#lib/server/auth/onboarding.js';
 import { previewInvite } from '#lib/server/auth/invites.server.js';
 import { setSessionCookie } from '#lib/server/auth/cookies.js';
+import { visitorOf } from '#lib/server/auth/visitor.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -23,11 +24,12 @@ export const actions: Actions = {
       return {invite:await previewInvite((await request.formData()).get('code'),getClientAddress())};
     } catch (cause) { return feedback(cause,'Could not verify the invitation.'); }
   },
-  claim: async ({request,getClientAddress,cookies,url}) => {
+  claim: async (event) => {
+    const {request,getClientAddress,cookies,url} = event;
     const data = Object.fromEntries(await request.formData());
     data.displayName ??= data.username;
     try {
-      const session = await registerAccount(data,getClientAddress(),true);
+      const session = await registerAccount(data,getClientAddress(),true,visitorOf(event));
       setSessionCookie(cookies,session.token,session.expiresAt,url);
     } catch (cause) {
       const result = feedback(cause,'Could not create your account.');

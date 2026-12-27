@@ -6,7 +6,7 @@ import { same } from '../src/next/settings/sets';
 import { about, bodyOf, changeTo, dayOf, endOf, forget, fresh, hoursTo, idle, inAccess, inside, isPin, read, shelves, speedOf, speedTo, startOf, useOptions, usesOf, using, whoOf } from '../src/next/settings/yours/living';
 import { names } from '../src/next/settings/yours/names';
 import { cameTo, left, mayAsk, says } from '../src/next/settings/yours/sending';
-import { titleOf } from '../src/next/settings/yours/tabs';
+import { built, titleOf } from '../src/next/settings/yours/tabs';
 import * as v from 'valibot';
 
 const profile = (more: Partial<Profile> = {}): Profile => ({ id: 'one', name: 'Robin', locked: false, libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess(), ...more });
@@ -95,9 +95,13 @@ test('what starts off for a profile starts off here, and languages are said as J
   expect(idle(one('EnableLiveTvManagement'), changeTo(one('EnableLiveTvAccess'), true)(profile()))).toBe(false);
 });
 
-test('a page in the account is called after who it is about', () => {
+test('a page about you or your home is called after who or what it is about', () => {
   names.set('one', 'Robin');
-  expect([['account', 'one'], ['account', 'one', 'jellyfin'], ['account', 'two'], ['account', 'credits'], ['account']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Credits', 'Account']);
+  expect([['profile', 'one'], ['profile', 'one', 'jellyfin'], ['profile', 'two'], ['profile', 'picture'], ['profile', 'one', 'picture', 'dp'], ['about', 'credits'], ['profile']].map(titleOf)).toEqual(['Robin', 'Jellyfin', 'Your home', 'Picture', 'Disney+', 'Credits', 'Profile']);
+  expect([['security'], ['security', 'devices'], ['about']].map(titleOf)).toEqual(['Security', 'Devices', 'About']);
+});
+test('a profile that never signs in has no Security', () => {
+  expect([built('security'), built('security', true), built('profile', true), built('look', true)]).toEqual([true, false, true, undefined]);
   names.clear();
 });
 

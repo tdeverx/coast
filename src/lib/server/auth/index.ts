@@ -20,6 +20,7 @@ import { levelOf, mayChange, mayMakeAdmin, reaches, type AdminArea, type AdminAr
 import { AppError } from '../security/errors';
 import { forgetGates } from './gate.server.js';
 import { cardPlacesSchema } from '../../card-places';
+import { describeDevice, type SignInMethod } from '#lib/auth/sign-in.js';
 
 export interface SessionUser {
   id: string;
@@ -38,8 +39,16 @@ export interface SessionResult {
   token: string;
   expiresAt: Date;
 }
+/** The browser a request comes from: its own random name out of a cookie, what it calls itself, and its address. */
+export interface Visitor {
+  device: string;
+  agent: string | null;
+  address: string | null;
+}
 export interface AuthenticatedSession {
   sessionId?: string;
+  /** From before Coast kept which browser a sign-in is in. */
+  unnamed?: true;
   linkedHomes?: boolean;
   user: SessionUser;
   token?: string;
@@ -58,13 +67,15 @@ const createAccountSchema = v.object({
   role: v.optional(v.picklist(['admin', 'user']), 'user'),
 });
 const loginSchema = v.object({
-  username: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.maxLength(32)),
+  // A username, or the address someone showed to be theirs.
+  username: v.pipe(v.string(), v.trim(), v.toLowerCase(), v.maxLength(254)),
   password: v.pipe(v.string(), v.maxLength(128)),
 });
 const attemptWindows = new Map<string, { count: number; start: number }>();
 let dummyPasswordHash: Promise<string> | undefined;
+export const hashPassword = (password: string) => Bun.password.hash(password, { algorithm: 'argon2id', memoryCost: 19456, timeCost: 2 });
 
-export function checkLoginRate(key: string) {
+export function checkLoginRate(key: string, most = 10) {
   const now = Date.now();
   const previous = attemptWindows.get(key);
   if (!previous || now - previous.start > 15 * 60_000) {
@@ -76,7 +87,7 @@ export function checkLoginRate(key: string) {
     return;
   }
   previous.count++;
-  if (previous.count > 10)
+  if (previous.count > most)
     throw new AppError(429, 'Too many sign-in attempts. Please wait 15 minutes.');
 }
 
@@ -143,21 +154,51 @@ export async function setupState() {
   return { needsAccount: row.needs_account, needsTmdb: row.needs_tmdb };
 }
 
-export async function newSession(user: SessionUser): Promise<SessionResult> {
+/**
+ * Signs someone in. With a visitor it also remembers the browser, and marks a sign-in from one this account was never in
+ * before. The first browser of an account is not strange, and neither is one that only ever had sign-ins from before.
+ */
+export async function newSession(user: SessionUser, visitor?: Visitor, method: SignInMethod = 'password'): Promise<SessionResult & { sessionId: string; strange: boolean }> {
   const { sessionLifetimeDays } = await getConfig();
-  const token = randomToken();
+  const token = randomToken(), tokenHash = await hashToken(token), deviceHash = visitor && await hashToken(visitor.device);
   const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
-  await getSql()`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at) VALUES (${user.id}, ${await hashToken(token)}, ${expiresAt}, NOW())`;
-  return { user, token, expiresAt };
+  const made = await getSql().begin(async (sql) => {
+    const device = visitor && await keepDevice(sql, user.id, visitor, deviceHash!);
+    const strange = !!device?.fresh && !device.first && method !== 'invite';
+    const [row] = await sql<{ id: string }[]>`INSERT INTO sessions (user_id, token_hash, expires_at, last_seen_at, device_id, method, address, strange_at, proved_at, proved_by)
+      VALUES (${user.id}, ${tokenHash}, ${expiresAt}, NOW(), ${device?.id ?? null}, ${visitor ? method : null}, ${visitor?.address ?? null}, ${strange ? new Date() : null}, NOW(), ${user.id}) RETURNING id`;
+    return { sessionId: row.id, strange };
+  });
+  if (made.strange) await (await import('./security.server')).tellOfSignIn(user, made.sessionId, visitor!);
+  return { user, token, expiresAt, ...made };
+}
+/** The browser as one of the account's own, new or known. */
+async function keepDevice(sql: SQL, userId: string, visitor: Visitor, tokenHash: string) {
+  // Two sign-ins of one account at once must not both think that theirs is the first browser.
+  await sql`SELECT pg_advisory_xact_lock(hashtextextended(${'sign-in:' + userId}, 0))`;
+  const [known] = await sql`SELECT 1 FROM user_devices WHERE user_id = ${userId} LIMIT 1`;
+  const { name, kind } = describeDevice(visitor.agent);
+  const [row] = await sql<{ id: string; fresh: boolean }[]>`INSERT INTO user_devices (user_id, token_hash, name, kind, address)
+    VALUES (${userId}, ${tokenHash}, ${name}, ${kind}, ${visitor.address})
+    ON CONFLICT (user_id, token_hash) DO UPDATE SET name = EXCLUDED.name, kind = EXCLUDED.kind, address = EXCLUDED.address, last_seen_at = NOW()
+    RETURNING id, (xmax = 0) AS fresh`;
+  return { ...row, first: !known };
+}
+/** Gives a sign-in from before Coast kept browsers the one it is in. Nobody is told: it was let in long ago. */
+export async function nameSession(session: AuthenticatedSession, visitor: Visitor) {
+  if (!session.sessionId) return;
+  const tokenHash = await hashToken(visitor.device), userId = session.home?.ownerId ?? session.user.id;
+  await getSql().begin(async (sql) => {
+    const [bare] = await sql`SELECT 1 FROM sessions WHERE id = ${session.sessionId!} AND user_id = ${userId} AND device_id IS NULL FOR UPDATE`;
+    if (!bare) return;
+    const device = await keepDevice(sql, userId, visitor, tokenHash);
+    await sql`UPDATE sessions SET device_id = ${device.id}, address = ${visitor.address} WHERE id = ${session.sessionId!}`;
+  });
 }
 
-export async function createFirstAdmin(input: unknown): Promise<SessionResult> {
+export async function createFirstAdmin(input: unknown, visitor?: Visitor): Promise<SessionResult> {
   const account = v.parse(accountSchema, input);
-  const passwordHash = await Bun.password.hash(account.password, {
-    algorithm: 'argon2id',
-    memoryCost: 19456,
-    timeCost: 2,
-  });
+  const passwordHash = await hashPassword(account.password);
   const user = await getSql().begin(async (sql) => {
     await sql`SELECT pg_advisory_xact_lock(73001601)`;
     const [count] = await sql`SELECT EXISTS (SELECT 1 FROM users) AS exists`;
@@ -166,29 +207,39 @@ export async function createFirstAdmin(input: unknown): Promise<SessionResult> {
       await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username}}}::jsonb) RETURNING *`;
     return publicUser(row);
   });
-  return newSession(user);
+  return newSession(user, visitor);
 }
 
-export async function login(input: unknown, clientKey = 'local'): Promise<SessionResult> {
-  return newSession(await verifyPassword(input, clientKey));
+/** A password alone. Where a second step is on it is not enough, and this says so. */
+export async function login(input: unknown, clientKey = 'local', visitor?: Visitor): Promise<SessionResult> {
+  const user = await verifyPassword(input, clientKey, visitor);
+  await requireNoSecondStep(user.id);
+  return newSession(user, visitor);
+}
+/** For the places that take a password and have no room for a second step: they must not be a way around it. */
+export async function requireNoSecondStep(userId: string) {
+  if ((await (await import('./security.server')).secondStepsOf(userId)).length)
+    throw new AppError(403, 'This account asks for a second step.', 'second_step_required');
 }
 
-export async function verifyPassword(input: unknown, clientKey: string): Promise<SessionUser> {
+export async function verifyPassword(input: unknown, clientKey: string, visitor?: Visitor): Promise<SessionUser> {
   checkLoginRate(`ip:${clientKey}`);
   const account = v.parse(loginSchema, input);
   checkLoginRate(`account:${account.username}`);
-  const [row] =
-    await getSql()`SELECT * FROM users WHERE username = ${account.username} AND disabled = FALSE AND coalesce(membership_expires_at>now(),true)`;
+  const [row] = await getSql()`SELECT u.*, s.password_known_at FROM users u LEFT JOIN account_security s ON s.user_id = u.id
+    WHERE (u.username = ${account.username} OR s.confirmed_email = ${account.username} AND lower(u.email) = s.confirmed_email)
+      AND u.disabled = FALSE AND coalesce(u.membership_expires_at>now(),true)`;
   // Warm the same cached dummy for either branch, then spend one verification cost.
-  const dummy = await (dummyPasswordHash ??= Bun.password.hash('coast-nonexistent-account-dummy', {
-    algorithm: 'argon2id',
-    memoryCost: 19456,
-    timeCost: 2,
-  }));
+  const dummy = await (dummyPasswordHash ??= hashPassword('coast-nonexistent-account-dummy'));
   const hash = row?.password_hash || dummy;
   const valid = await Bun.password.verify(account.password, hash);
   if (!row || !row.password_hash || !valid)
     throw new AppError(401, 'The username or password is incorrect.');
+  // Someone else has this password, so until it is changed it only opens the browsers that were theirs before.
+  if (row.password_known_at) {
+    const [trusted] = visitor ? await getSql()`SELECT 1 FROM user_devices WHERE user_id = ${row.id} AND token_hash = ${await hashToken(visitor.device)}` : [];
+    if (!trusted) throw new AppError(403, 'This password has to be changed first, on a device you were signed in on before.', 'password_known');
+  }
   return publicUser(row);
 }
 
@@ -200,6 +251,7 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
   token_hash: string;
   expires_at: Date;
   last_seen_at: Date;
+  device_id: string | null;
   home_picker: boolean;
   home_profile_id: string | null;
   home_owner_verified: boolean;
@@ -214,7 +266,7 @@ type SessionSnapshot = Pick<SessionUser, 'username' | 'email' | 'role' | 'settin
 
 async function readSessionSnapshot(sql: SQL, tokenHash: string) {
   const [session] = await sql<SessionSnapshot[]>`SELECT s.id, s.user_id, s.token_hash, s.expires_at,
-    s.last_seen_at, s.home_picker, s.home_profile_id, s.home_owner_verified,
+    s.last_seen_at, s.device_id, s.home_picker, s.home_profile_id, s.home_owner_verified,
     u.username, u.email, u.role, u.owner, u.settings, u.access_defaults,
     case when s.home_picker or s.home_profile_id is not null then
       coast_feature_enabled(u.id,'homeProfiles') and u.settings#>>'{features,homeProfiles}'='true'
@@ -236,15 +288,16 @@ function sessionIdentity(session: SessionSnapshot | undefined): AuthenticatedSes
   if (!session || new Date(session.expires_at).getTime() <= Date.now()) return null;
   const expiresAt = new Date(session.expires_at);
   const owner = publicUser({ ...session, id: session.user_id });
+  const unnamed = session.device_id ? {} : { unnamed: true as const };
   if (!session.home_picker && !session.home_profile_id)
-    return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes };
+    return { user: owner, sessionId: session.id, expiresAt, linkedHomes: session.linked_homes, ...unnamed };
   if (!session.home_enabled || session.home_profile_id && !session.active_member_id)
     return null;
   const user = session.active_member_id ? publicUser({
     id: session.active_member_id, username: session.member_username, email: session.member_email,
     role: 'user', owner: false, settings: session.member_settings, access_defaults: session.member_access,
   }) : owner;
-  return { user, sessionId: session.id, expiresAt, home: {
+  return { user, sessionId: session.id, expiresAt, ...unnamed, home: {
     sessionId: session.id, ownerId: session.user_id, profileId: session.home_profile_id,
     choosing: session.home_picker, ownerVerified: session.home_owner_verified,
   } };
@@ -277,6 +330,7 @@ export async function authenticateSession(
       const expiresAt = new Date(Date.now() + sessionLifetimeDays * 86_400_000);
       await sql`UPDATE sessions SET previous_token_hash = token_hash, previous_valid_until = NOW() + INTERVAL '30 seconds',
         token_hash = ${nextHash}, expires_at = ${expiresAt}, last_seen_at = NOW() WHERE id = ${session.id}`;
+      if (session.device_id) await sql`UPDATE user_devices SET last_seen_at = NOW() WHERE id = ${session.device_id}`;
       return { ...renewed, token: nextToken, expiresAt };
     }
     return renewed;
@@ -294,11 +348,7 @@ export async function createUser(actor: SessionUser | null, input: unknown): Pro
   const admin = await requireArea(actor, 'people');
   const account = v.parse(createAccountSchema, input);
   if (account.role === 'admin') await requireMakesAdmins(admin);
-  const passwordHash = await Bun.password.hash(account.password, {
-    algorithm: 'argon2id',
-    memoryCost: 19456,
-    timeCost: 2,
-  });
+  const passwordHash = await hashPassword(account.password);
   try {
     const [row] =
       await getSql()`INSERT INTO users (username, password_hash, email, role) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, ${account.role}) RETURNING *`;
@@ -308,6 +358,12 @@ export async function createUser(actor: SessionUser | null, input: unknown): Pro
       throw new AppError(409, 'That username is already in use.');
     throw error;
   }
+}
+
+/** A password someone chose just now: they have one, and nobody else knows it. */
+export async function notePassword(sql: SQL, userId: string) {
+  await sql`INSERT INTO account_security (user_id, has_password, password_changed_at) VALUES (${userId}, true, NOW())
+    ON CONFLICT (user_id) DO UPDATE SET has_password = true, password_changed_at = NOW(), password_known_at = NULL`;
 }
 
 export async function updatePassword(
@@ -321,13 +377,10 @@ export async function updatePassword(
   const [row] = await getSql()`SELECT password_hash FROM users WHERE id = ${user.id}`;
   if (!row?.password_hash || !(await Bun.password.verify(currentPassword, row.password_hash)))
     throw new AppError(403, 'The current password is incorrect.');
-  const hash = await Bun.password.hash(next, {
-    algorithm: 'argon2id',
-    memoryCost: 19456,
-    timeCost: 2,
-  });
+  const hash = await hashPassword(next);
   await getSql().begin(async (sql) => {
     await sql`UPDATE users SET password_hash = ${hash} WHERE id = ${user.id}`;
+    await notePassword(sql, user.id);
     await sql`DELETE FROM sessions WHERE user_id=${user.id}
       OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${user.id})`;
     await sql`UPDATE api_tokens SET revoked_at=now() WHERE user_id=${user.id} AND revoked_at IS NULL`;
@@ -408,11 +461,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
   const hash =
     patch.password === undefined
       ? null
-      : await Bun.password.hash(patch.password, {
-          algorithm: 'argon2id',
-          memoryCost: 19456,
-          timeCost: 2,
-        });
+      : await hashPassword(patch.password);
   // What was theirs alone ends before they are an admin. Left as it was written, it would stay for good after they are a member again.
   if (patch.role === 'admin') await (await import('./people.server')).liftExceptions(admin, userId);
   return getSql().begin(async (transaction) => {
@@ -424,6 +473,11 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
     else if (target.owner && (patch.role === 'user' || patch.disabled)) throw new AppError(409, 'This is the server’s owner. Hand the server over first.', 'coast_owner_required');
     else if (!target.owner && [patch.allowPlaybackSharing, patch.personalBitrateMbps, patch.sharedBitrateMbps].some((limit) => limit !== undefined))
       throw new AppError(403, 'Only the owner changes an admin.', 'coast_owner_required');
+    // Letters about who gets in go there, so it does not move without the questions Security asks.
+    if (admin.id === userId && patch.email !== undefined && (patch.email || null) !== target.email) {
+      const [kept] = await transaction`SELECT 1 FROM account_security WHERE user_id = ${userId} AND confirmed_email = lower(${target.email ?? ''})`;
+      if (kept) throw new AppError(409, 'Change your address under Security.', 'email_confirmed');
+    }
     if (patch.role === 'admin' && target.role !== 'admin') await requireMakesAdmins(admin);
     const role = patch.role ?? target.role;
     const disabled = patch.disabled ?? target.disabled;
@@ -449,6 +503,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
         WHERE user_id=${userId} AND state IN ('active','paused','prepared') AND expires_at>now()`;
     }
     await transaction`insert into account_audit(event,actor_id,subject_id) values(${disabled!==target.disabled ? disabled ? 'account.suspended' : 'account.restored' : 'account.updated'},${admin.id},${userId})`;
+    if (hash) await notePassword(transaction, userId);
     if (role !== target.role || disabled !== target.disabled || hash) {
       await transaction`DELETE FROM sessions WHERE user_id=${userId}
         OR home_profile_id IN (SELECT id FROM home_profiles WHERE member_id=${userId})`;

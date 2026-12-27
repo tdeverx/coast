@@ -5,7 +5,7 @@ import { statusLabel, until, type Invite, type Pages } from '../../people/joinin
 type Overview = Awaited<ReturnType<typeof memberInviteOverview>>;
 /** One of yours, as `GET member-invites` gives it. */
 export type Mine = Pick<Invite, 'id' | 'label' | 'presetName' | 'status' | 'expiresAt'>;
-export type Allowed = Pick<Overview, 'grant' | 'request'>;
+export type Allowed = Pick<Overview, 'grant' | 'request'> & Partial<Pick<Overview, 'letters'>>;
 export type Sent = Pages<Mine> & Allowed;
 
 /** How many more now. An admin's yes to a question is good for one. */

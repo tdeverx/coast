@@ -1,13 +1,13 @@
 {
   "epoch": "party-failed-player-2026-12-27",
-  "baseline": "c5a9e0d8fc46090cb3f436e1ed2a7525a93c9bb9",
+  "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
   "blanketAcceptance": false,
   "review": [
     "When one person's player gave up in a party, everyone stayed paused for good: a failed player reports that it is unavailable, and Pause together waited for that as it does for loading. Seen on a Mac mini in 1 of 5 parties of four that skipped an intro, after several slow answers from Jellyfin. The rule is as old as parties.",
     "A browser whose player gives up in a party now loads the item anew once at the party's place, at most once a minute, by the way that already follows a change of item. If that fails too, the others go on and the person sees the error with its retry. A party in which nobody can play stays paused.",
     "Checked: the party and client tests, with new cases for both rules, and three people in Chrome against Jellyfin 12.4 with one person's video cut off. Restored after the failure, that person was back at the party's place in 2 of 2 runs. Never restored, the other two played on in 1 of 1. Not checked: Safari, several people failing at once, music. A heartbeat runs no other statement than before.",
     "On the mini the same change brought a guest whose player had failed back in 3 of 3 runs, and the others played on without a guest who stayed cut off in 3 of 4; in the fourth they kept loading themselves on an overloaded machine. It also showed that Safari's engine never reports a segment that keeps failing: the guest stayed loading and four people stood still for 85 seconds in 2 of 2 runs. So in a party, 25 seconds of loading in which nothing new arrives now counts as a failed player as well. A guest on a very slow line can count as well: Chrome does not say that a segment is arriving, and one at about a fifth of the speed the film needs was given up on after 105 seconds, one run. A line that is only a little too slow was not tried. In Chrome here, with segments that never answer, the others played on after about 50 seconds, one run. In Safari's engine on the mini the others played on 60 to 63 seconds after the jump in 3 of 3 runs, and a guest whose segments came back after 30 seconds was with the party again 20 seconds later, one run.",
-    "Going on to the next episode with a shared transcode stopped the host's picture in Chromium in 4 of 5 runs on the mini and later in 1 of 8. The last answer was always exactly 32,768 bytes shorter than the whole segment: it was the rest of a segment Chrome already had the beginning of. Coast took a rest from the person's own transcode while the beginning came from the shared one. In a direct check there, whole and rest did not fit in any of the five segments where they came from different transcodes, and fitted in all three where they came from the same one. The request for the rest itself was not logged in a frozen run. Coast now cuts a rest from the same transcode, with the same clock, and refuses it when the length has changed. Tests cover the shared and the own transcode. Asking again for half segments, an earlier attempt at this, is gone, because Jellyfin never sent one. Not yet confirmed on the mini. Sharing stays off."
+    "Going on to the next episode with a shared transcode stopped the host's picture in Chromium in 4 of 5 runs on the mini and later in 1 of 8. The last answer was always exactly 32,768 bytes shorter than the whole segment: it was the rest of a segment Chrome already had the beginning of. Coast took a rest from the person's own transcode while the beginning came from the shared one. In a direct check there, whole and rest did not fit in any of the five segments where they came from different transcodes, and fitted in all three where they came from the same one. Cutting a guest's connection after 32,768 bytes stopped Chrome's player at the first cut in 3 of 3 runs, and the log shows the request for the rest going to the other transcode. Coast now cuts a rest from the same transcode, with the same clock, and refuses it when the length has changed. Tests cover the shared and the own transcode. Asking again for half segments, an earlier attempt at this, is gone, because Jellyfin never sent one. On the mini 12 such cuts in 3 runs then did nothing, and in a direct check all nine rests matched the whole segment to the byte. Five next episodes with four people had no player error; in one of them, on a very busy machine, the party was still loading after about a minute and all four had gone back to their own transcode, cause unknown. Sharing stays off."
   ],
   "files": {
     "src/lib/playback/service.server.ts": {
@@ -23,8 +23,8 @@
       "current": "5925c29798614ccd31f0c5196dc9011d99d3b20268272e32a2779e346dd92370"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "f64a79c73c770f4c87cfdcab5fff0f9dc0f737b8afa55416affd30d86a3e6792",
-      "current": "a51a92e5c74da187122581255de52430dabae9712e1e8286af281e8db34a9479"
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "9f64cb64c8faaa2e7d30d5d551e79138f45d66e169e7f777d25b8a8409015d20"
     },
     "tests/synced-client.test.ts": {
       "previous": "f6ecb9216ce16067f0d6fcd83c7bd580a489da34bc3433f2eb4aa5d25a133f15",

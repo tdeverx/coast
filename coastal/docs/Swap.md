@@ -11,6 +11,7 @@ One thing gives way to the next in the same place: the old one goes out of focus
 | `by` | `'focus' \| 'fade' \| 'push'` | `'focus'` | Comes into focus, on refocus, and in a surface on push, in unison with the glass. Or fades, on refocus. In glass it is always focus. Fade is for a picture under glass, which cannot see a blur. Push is for a page: the next one slides in over the one before, and an `id` it came past goes back the way it came. |
 | `fit` | `boolean \| 'high'` |  | As big as what is in it, and it goes to the next size the way glass splits and joins. The glass round it goes along. In a surface that is a control or a row it does so by itself, and in a panel only its height. `high` does that outside a surface too. |
 | `stands` | `'left' \| 'middle' \| 'right' \| 'beside'` |  | With `fit`: it stands on its foot, at this side, and grows up from there. For glass at the foot of the screen, so what is in it stays where it is meanwhile. Without it, it hangs from its top left. `beside` holds it at the middle of its right side, for what comes out to the left of something: it keeps its place there and never stretches along. One that leaves stays held where it was. |
+| `said` | `boolean` | `false` | Someone who does not see it hears what it says each time that changes. For news they did not ask for, like what went wrong. |
 | `children` | `Snippet<[what: T, here: boolean]>` | required | Draws it, and hears whether it is still the one that counts. |
 
 <!-- /options -->
@@ -33,3 +34,5 @@ What stands in glass that connects or pulls away (`connected`, see [Group](Group
 In a surface that is a control or a row, the surface takes the size of what is in it. In a panel it fills the width and only the height glides, unless you set `fit`. Outside a surface it fills the place it is given, and `fit="high"` lets it take its height from what is in it there too.
 
 `fade` is for a picture that lies under glass, like the art in a strip along the edge, since glass cannot see a blur.
+
+With `said` a screen reader reads out what comes, for news nobody pressed for: what went wrong, or that something is needed first. Leave it out for what changes because of a press on it.

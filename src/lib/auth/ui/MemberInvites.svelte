@@ -12,7 +12,7 @@
 
   let {standalone = false}: {standalone?: boolean} = $props();
   const {api,feedback}=useClient();
-  const invites=createResource<Awaited<ReturnType<typeof memberInviteOverview>>>({items:[],next:null,grant:null,request:null});
+  const invites=createResource<Awaited<ReturnType<typeof memberInviteOverview>>>({items:[],next:null,grant:null,request:null,letters:false});
   let busy=$state(false),label=$state(''),note=$state(''),codes=$state<string[]>([]);
   const load=(before='')=>invites.load(signal=>api('member-invites?'+new URLSearchParams({before}),undefined,'GET',{signal}));
   onMount(()=>{void load();return invites.dispose;});

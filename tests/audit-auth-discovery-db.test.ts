@@ -65,7 +65,7 @@ run('the real fresh setup action creates exactly one administrator and a secure 
     }),
     url: new URL('https://coast.test/setup'), locals: { setup: true },
     getClientAddress: () => `fixture-${index}`,
-    cookies: { set(name: string, value: string, options: Record<string, unknown>) { cookies.push({ name, value, options }); } },
+    cookies: { get: () => undefined, set(name: string, value: string, options: Record<string, unknown>) { cookies.push({ name, value, options }); } },
   } as unknown as Parameters<typeof setupActions.account>[0]);
   const results = await Promise.allSettled([0, 1].map(index => setupActions.account(request(index))));
   const redirects = results.filter(result => result.status === 'rejected' && isRedirect(result.reason));
@@ -84,7 +84,8 @@ run('the real fresh setup action creates exactly one administrator and a secure 
   expect(admins).toHaveLength(1);
   expect(admins[0].role).toBe('admin');
   expect(admins[0].settings.profile?.displayName).toBe('First Administrator');
-  expect(cookies).toMatchObject([{ name: 'coast_session', options: { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } }]);
+  expect(cookies.filter(({ name }) => name === 'coast_device').every(({ options }) => options.httpOnly && options.secure)).toBe(true);
+  expect(cookies.filter(({ name }) => name === 'coast_session')).toMatchObject([{ name: 'coast_session', options: { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } }]);
   expect(await getDb().select().from(s.sessions)).toHaveLength(1);
 });
 

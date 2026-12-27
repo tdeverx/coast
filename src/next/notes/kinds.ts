@@ -9,7 +9,7 @@ export type Side = 'activity' | 'backstage';
 export type Words = Omit<NoteContent, 'id' | 'actions' | 'open' | 'stays' | 'own' | 'ends'>;
 /** What an answer does: ask the server something, go somewhere, or leave it to whoever plays, plans and holds parties. */
 export type Does = { send: string; body: Record<string, unknown> } | { go: string } | { join: string } | { play: string } | { start: string };
-export type Answer = { text: string; icon?: IconName; tone?: NoteAction['tone']; does: Does; then?: Words };
+export type Answer = { text: string; icon?: IconName; tone?: NoteAction['tone']; does: Does; then?: Words; /** Where it goes on once that is done. */ leads?: string };
 export type Told = {
   side: Side;
   words: Words;
@@ -182,6 +182,14 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'administrator': return told(plain(entry, 'shield'));
     // The server does not say which day.
     case 'membership-expiry': return told({ icon: 'key', title: 'Your access ends soon', line: 'Ask whoever runs Coast to renew it' });
+    // Someone was let in on a device nobody knows. Whoever says it wasn't them goes on to Security, for a new password.
+    case 'sign-in': return told({ icon: 'warning', tone: 'warning', title: 'New sign-in', line: entry.body || undefined }, {
+      waits: !!subjectId, open: '/settings/account',
+      answers: subjectId ? [
+        { text: 'That was me', icon: 'check', tone: 'success', does: { send: `security/devices/${subjectId}/settle`, body: { mine: true } }, then: { icon: 'check', tone: 'success', title: 'Good to know' } },
+        { text: 'Not me', icon: 'close', tone: 'danger', does: { send: `security/devices/${subjectId}/settle`, body: { mine: false } }, then: { icon: 'shield', title: 'That device is signed out' }, leads: '/settings/account#stolen' },
+      ] : undefined,
+    });
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
     // What an automation says. A question of one keeps its answers until it is answered.
