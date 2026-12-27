@@ -1,4 +1,5 @@
 // What the page of a film or a series makes of what Coast says about it. Nothing is asked from here, and nothing is a look.
+import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { factsOf } from '../titles';
 import { long } from '../card/badges';
@@ -7,6 +8,9 @@ import { long } from '../card/badges';
 export type Detail = {
   item: MediaView; episodes: MediaView[]; members: MediaView[]; parents: MediaView[]; next: MediaView | null;
   seasons: { mediaId: string; seasonNumber: number; title?: string; item?: MediaView }[];
+  cast?: CastMember[]; credits?: NonNullable<CatalogueFacts['credits']>;
+  /** Which copies of it there are for you. */
+  availability?: { width?: number | null }[];
 };
 export const screened = (kind: string) => kind === 'movie' || kind === 'show' || kind === 'season' || kind === 'episode' || kind === 'collection';
 /** A season and an episode have no page of their own: they stand on the page of their series, chosen. */

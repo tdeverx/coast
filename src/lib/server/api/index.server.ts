@@ -69,6 +69,7 @@ import { ProviderActionError } from '#lib/providers/contracts.js';
 import { trackWithExports } from '#lib/sync/changes.server.js';
 import { updateJellyfinReconciliation, updateJellyfinWatchRemovals } from '#lib/providers/jellyfin/connection.server.js';
 import { playbackDetails, streamPlayback, streamTrailer } from '#lib/playback/service.server.js';
+import { trailerCrop, trailerPicture } from '#lib/playback/trailers.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
 import { handleGames } from './games.server';
@@ -330,7 +331,9 @@ export const handler: RequestHandler = async (event) => {
     if (path[0] === 'playback' && path[2] === 'stream' && method === 'GET')
       return await streamPlayback(uid, uuid(path[1]), request);
     if (path[0] === 'trailer' && method === 'GET')
-      return await streamTrailer(uid, uuid(path[1]), request);
+      return path[2] === 'picture' ? await trailerPicture(uid, uuid(path[1]), request)
+        : path[2] === 'crop' ? await trailerCrop(uid, uuid(path[1]), request)
+        : await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
       return streamTmdbArtwork(text(path[2]), text(path[3]), request);
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);

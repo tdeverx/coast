@@ -29,6 +29,7 @@ export function requestDiagnostics(url: URL): { operation: string; requestAction
     if (domain === 'media') {
       if (action === 'insights') return { operation, requestAction: 'insights' };
       if (action === 'subtitles' || action === 'trailer') return { operation, requestAction: action };
+      if (action === 'trailers') return { operation, requestAction: 'trailer' };
       if (action === 'refresh') return { operation, requestAction: 'metadata-refresh' };
       if (id && !action) return { operation, requestAction: detailAction(url) };
     }

@@ -2,7 +2,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card } from 'coastal';
+  import { Button, Card, type CardBadge } from 'coastal';
   import { iconOf, isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
@@ -18,7 +18,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, slim, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -33,6 +33,8 @@
     here?: boolean;
     /** In a line of a row that has several, or in the side: a small card with its name beside it. */
     place?: 'side';
+    /** Whether it is closed, in a row of `Strip`s. The tick is a button there, and closed it is all there is on it. */
+    slim?: boolean;
     /** Drawn in place of its picture, for a row that shows its cards in another way. */
     picture?: Snippet;
     /** Nothing happens when someone stays on it, where a row has no room for a card that grows. */
@@ -75,9 +77,13 @@
   const plain = $derived(!!shows || (rests && !!own?.film));
   const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
   const corners = $derived.by(() => {
+    if (slim) return { 'top-left': ['watched'] };
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));
     return guide && !placed ? { ...set, 'top-left': [...(set['top-left'] ?? []), 'watched'] } : set;
   });
+  /** Whether you have seen it, as something to press. What still has to come cannot have been seen. */
+  const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
+  const ticks = $derived(slim !== undefined && !picking && !now.comes);
 </script>
 
 <svelte:window onpointermove={own && rests ? own.stir : undefined} />
@@ -96,8 +102,8 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
-      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
+    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+      badges={[...badgesOf(now).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id] })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />

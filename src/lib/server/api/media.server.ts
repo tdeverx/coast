@@ -15,6 +15,7 @@ import { loadMediaDetails } from '#lib/application/media-details.server.js';
 import { mediaViews,mediaViewsForIds, nextPlayable, detailsData } from '#lib/server/queries/media.js';
 import { refreshMedia } from '#lib/catalogue/service.server.js';
 import { getTrailer } from '#lib/playback/service.server.js';
+import { getTrailers } from '#lib/playback/trailers.server.js';
 import { handleSubtitles } from './subtitles.server';
 import { uuid, type ApiContext } from './context.server';
 import {mediaDetailData} from '#lib/application/work-details.server.js';
@@ -66,6 +67,8 @@ export async function handleMedia(context: ApiContext): Promise<Response | undef
         result = await withReadCancellation(context.request.signal,()=>mediaHistory(uid, uuid(path[1]), Number(url.searchParams.get('page') ?? 1)));
       else if (path[2] === 'trailer' && method === 'GET')
         result = await getTrailer(uid, uuid(path[1]),context.request.signal);
+      else if (path[2] === 'trailers' && path.length === 3 && method === 'GET')
+        result = await getTrailers(uid, uuid(path[1]), context.request.signal);
       else if (path[2] === 'refresh' && method === 'POST') {
         await requireFeature(uid,'screen');
         result = await refreshMedia(uuid(path[1]), (user.settings.region as string) || 'GB');

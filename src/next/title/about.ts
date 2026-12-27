@@ -1,0 +1,69 @@
+// What the foot of a title's page says: who made it and who is in it, what others think of it, and what there is to know. Nothing is asked from here, and nothing is a look.
+import type { IconName } from 'coastal';
+import type { MediaInsights, Review } from '#lib/media/details.js';
+import type { CastMember } from '#lib/providers/contracts.js';
+import { day, type Detail } from './pages';
+
+/** Who counts as a maker, the most important first. Everyone else who worked on it is on their own page. */
+const makes = [{ as: 'Creator', of: ['Creator'] }, { as: 'Director', of: ['Director'] }, { as: 'Writer', of: ['Writer', 'Screenplay', 'Teleplay', 'Author'] }];
+/** by hand: enough to see who is in it, few enough to scroll past */
+const most = { makers: 4, cast: 20 };
+
+export type Person = { id: number; name: string; as: string; art?: string };
+/** The makers first, then who is in it. `crew` knows their faces, and comes later than the rest or not at all. */
+export function peopleOf({ cast = [], credits = [] }: Pick<Detail, 'cast' | 'credits'>, crew: CastMember[] = []): Person[] {
+  const did = new Map<number, { name: string; jobs: Set<string> }>();
+  const add = (id: number, name: string, job: string) => { if (Number.isSafeInteger(id)) (did.get(id) ?? did.set(id, { name, jobs: new Set() }).get(id)!).jobs.add(job); };
+  if (credits.length) for (const { id, name, role } of credits) add(Number(id), name, role);
+  else for (const { id, name, character } of crew) for (const job of character.split(' · ')) add(id, name, job);
+  const faces = new Map([...cast, ...crew].flatMap(({ id, portrait }) => (portrait ? [[id, portrait] as const] : [])));
+  const makers = [...did].flatMap(([id, { name, jobs }]) => {
+    const as = makes.filter(({ of }) => of.some((job) => jobs.has(job))).map((one) => one.as);
+    return as.length ? [{ id, name, as: as.join(', '), art: faces.get(id), rank: makes.findIndex((one) => one.as === as[0]) }] : [];
+  }).sort((a, b) => a.rank - b.rank).slice(0, most.makers).map(({ rank: _, ...one }) => one);
+  const taken = new Set(makers.map(({ id }) => id));
+  const others = cast.filter(({ id }) => !taken.has(id) && !!taken.add(id)).slice(0, most.cast);
+  return [...makers, ...others.map(({ id, name, character, portrait }) => ({ id, name, as: character, art: portrait }))];
+}
+
+/** Each on the scale its own site uses. */
+export function scoresOf(tmdb?: MediaInsights | null, trakt?: MediaInsights | null) {
+  return [
+    ...(tmdb?.rating ? [{ from: 'TMDB', value: tmdb.rating.toFixed(1), href: tmdb.url }] : []),
+    ...(trakt?.rating ? [{ from: 'Trakt', value: `${Math.round(trakt.rating * 10)}%`, href: trakt.url }] : []),
+  ];
+}
+
+export type Said = { id: string; by: string; says: string; value?: string; href: string };
+/** by hand: a few lines of each, the rest is where it was written */
+const long = 280;
+/** Some of what people wrote. What gives something away says only that. */
+export function reviewsOf(...from: (MediaInsights | null | undefined)[]): Said[] {
+  const each = from.filter((one) => !!one).map((one) => one.reviews.filter(({ text }) => text.trim()).slice(0, 3).map((review) => said(review, one.source)));
+  return each.flat();
+}
+function said({ id, author, text, rating, spoiler, url }: Review, source: MediaInsights['source']): Said {
+  const plain = text.replace(/<[^>]*>/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_#>`]+/g, '').replace(/\s+/g, ' ').trim();
+  const cut = plain.length > long ? `${plain.slice(0, long).replace(/\s+\S*$/, '')}…` : plain;
+  // TMDB does not know which of its reviews give something away, so there the mark says nothing.
+  return { id: `${source}-${id}`, by: author, says: spoiler && source === 'Trakt' ? 'Gives something away. Read it on Trakt.' : cut, value: rating ? String(rating / 2) : undefined, href: url };
+}
+
+export type Fact = { icon: IconName; label: string; value: string };
+/** by hand: two names say enough on one line */
+const few = (names: string) => names.split(', ').slice(0, 2).join(', ');
+/** What is always true of it, and which copy there is. */
+export function detailsOf({ item, availability = [] }: Pick<Detail, 'item' | 'availability'>, tmdb?: MediaInsights | null, now = new Date()): Fact[] {
+  const told = new Map(tmdb?.facts.map(({ label, value }) => [label, value])), all: Fact[] = [];
+  const add = (icon: IconName, label: string, value?: string) => { if (value) all.push({ icon, label, value }); };
+  const date = (value?: string | Date | null) => { const at = value ? new Date(value) : undefined; return at && !Number.isNaN(+at) ? day(at, now) : undefined; };
+  add('calendar', item.kind === 'show' ? 'First aired' : 'Released', date(item.releaseDate ?? told.get('Released')));
+  if (item.kind === 'show') add('history', 'Last aired', date(told.get('Last aired')));
+  add('globe', 'Language', few(told.get('Languages') ?? ''));
+  add('tv', 'Network', few(told.get('Network') ?? ''));
+  add('film', 'Studio', few(told.get('Production') ?? ''));
+  const width = Math.max(0, ...availability.map(({ width }) => width ?? 0));
+  // By its width, since black bars that were cut off make it less high.
+  add('hd', 'Your copy', !width ? undefined : width >= 3200 ? '4K' : width >= 1800 ? '1080p' : width >= 1200 ? '720p' : 'Standard');
+  return all;
+}

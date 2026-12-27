@@ -4,7 +4,7 @@ import { sequenceEntries, sequenceSummaries, nextSequenceEntries, nextSequenceEn
 import { rewatchBoundary, rewatchFields } from '../../core/tracking/rewatch.server';
 import { lifecycle } from '#lib/media/model.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
-import type { CastMember } from '#lib/providers/contracts.js';
+import type { CastMember, CatalogueFacts } from '#lib/providers/contracts.js';
 import { artworkKeys, type ArtworkImages } from '#lib/artwork.js';
 import { and, asc, desc, eq, getTableColumns, inArray, isNull, or, sql } from 'drizzle-orm';
 import * as v from 'valibot';
@@ -879,7 +879,10 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     return card ? [applySequenceEntry(card, entry, source)] : [];
   });
   const [castSnapshot] = await db
-    .select({ cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'` })
+    .select({
+      cast: sql<CastMember[] | null>`${s.metadataSnapshots.raw}->'cast'`,
+      credits: sql<CatalogueFacts['credits'] | null>`${s.metadataSnapshots.raw}->'facts'->'credits'`,
+    })
     .from(s.metadataSnapshots)
     .where(
       and(
@@ -904,6 +907,7 @@ export async function detailsData(userId: string, id: string, includeChildren = 
     members,
     parents: parents.sort((a, b) => Number(b.kind === 'show') - Number(a.kind === 'show')),
     cast,
+    credits: castSnapshot?.credits ?? [],
     seasons: seasonRows.map((season) => ({
       ...season,
       title: childById.get(season.mediaId)?.title,
