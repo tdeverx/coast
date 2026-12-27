@@ -10,7 +10,7 @@ An icon that shows how much, how far or when, and not only what it is about. It 
 | `value` | `number` | `0` | From 0 to 1. For `parts` and `count` how many, for `clock` the hour, like 22.5. |
 | `of` | `number` | `1` | For `parts`: out of how many. Above eight they run together into one ring. |
 | `icon` | `IconName` | `'star'` | For `fill` and `along`: which icon. |
-| `size` | `'small' \| 'normal' \| 'large' \| 'title'` | `'normal'` | `title`: as high as the capitals and figures of a title beside it, and about as heavy. |
+| `size` | `'small' \| 'normal' \| 'large' \| 'title'` | `'normal'` | `title`: as high as the capitals and figures of a title beside it, and a little lighter. |
 
 <!-- /options -->
 

@@ -182,7 +182,7 @@
     {/each}
   </Section>
 
-  {#snippet clockSays()}{@render words('Over by')}<Stack across gap="nest"><Sign as="clock" value={23} size="title" />{@render words('23:00')}</Stack>{/snippet}
+  {#snippet clockSays()}{@render words('Over by')}<Stack across gap="tight"><Sign as="clock" value={23} size="title" />{@render words('23:00')}</Stack>{/snippet}
   <Section title="Over by 23:00" mark={markOf(23)} says={clockSays} steps>{@render posters(chart.filter(({ minutes }) => minutes < 110), '', {}, ({ minutes }) => `Over at ${clock(21 * 60 + 10 + minutes)}`)}</Section>
 
   <Section title="Top 10 in your library" mark={markOf(6)} steps>{#each chart as one (one.id)}<Rank as="tuck">{@render card(one.title, only(one))}</Rank>{/each}</Section>
