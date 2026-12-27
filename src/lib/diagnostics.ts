@@ -86,7 +86,7 @@ export const diagnosticOperations = new Set([
   'application', 'artwork', 'auth', 'mail', 'sign-in', 'security', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
   'for-you', 'games', 'library', 'lists', 'media', 'music', 'notifications', 'people', 'planning',
   'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'requests',
-  'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'up-next', 'webhooks', 'other',
+  'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'universes', 'up-next', 'webhooks', 'other',
 ]);
 export const eventMessages: Record<DiagnosticEvent, string> = {
   'request.complete': 'Request completed.',
@@ -195,7 +195,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
   if (typeof input.operation === 'string' && diagnosticOperations.has(input.operation)) result.operation = input.operation;
   if (
     [
-      'retention', 'analytics-maintenance',
+      'retention', 'analytics-maintenance', 'watch-order',
       'runtime', 'reserve', 'reservation', 'queue', 'heartbeat', 'maintenance',
       'connection', 'database-sample', 'after-change-refresh',
       'avatar-cleanup', 'share-cleanup', 'share-progress', 'reader-manifest',
@@ -253,7 +253,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
     ].includes(String(input.errorCode))
   )
     result.errorCode = String(input.errorCode);
-  if (['jellyfin', 'trakt', 'tmdb', 'seerr', 'igdb', 'steam', 'openlibrary', 'comic-vine'].includes(String(input.provider)))
+  if (['jellyfin', 'trakt', 'tmdb', 'seerr', 'igdb', 'steam', 'openlibrary', 'comic-vine', 'watch-order'].includes(String(input.provider)))
     result.provider = String(input.provider);
   if (typeof input.stream === 'boolean') result.stream = input.stream;
   if (input.surface === 'public-api' || input.surface === 'share') result.surface = input.surface;

@@ -64,6 +64,7 @@
       case 'week': return 'Your week';
       case 'networks': return 'Networks';
       case 'studios': return 'Studios';
+      case 'universes': return 'Universes';
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
       case 'albums': return 'Played a lot lately';
@@ -94,7 +95,7 @@
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}
 
 {#if filled !== 'none'}
-  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'universes' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
@@ -102,6 +103,8 @@
       {#each cards as it (it.title.id)}<Title wide caption still title={it.title} {known} />{/each}
     {:else if all?.channels}
       <Guide channels={all.channels} start={all.start ?? 0} now={own.row !== 'week' && minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
+    {:else if own.row === 'universes' && all?.piles}
+      {#each all.piles as { id, href, ...world } (id)}<World {...world} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'nights'}
       {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.tall}><Title {title} still {known} /></Stub>{/each}
     {:else if all?.piles}

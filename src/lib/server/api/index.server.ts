@@ -95,6 +95,7 @@ import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHandover, handleHomeProfiles } from './home-profiles.server';
+import { handleUniverses } from './universes.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -190,6 +191,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===1)return Response.json(await cardFacts(uid,url,request.signal));
       if(path.length===3&&path[2]==='parents')return Response.json(await cardParents(uuid(path[1])));
     }
+    if(path[0]==='universes'&&path.length<=2&&method==='GET')return Response.json(await handleUniverses(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
     if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {

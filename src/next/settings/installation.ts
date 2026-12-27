@@ -21,6 +21,7 @@ export const server: Tab[] = [
       one('facts-details', 'Details', 'info', sources, { keeps: 'metadataSource.details', also: 'metadata title description' }),
       one('facts-artwork', 'Artwork', 'image', sources, { keeps: 'metadataSource.artwork', also: 'metadata posters pictures' }),
       one('facts-release', 'Release dates', 'calendar', sources, { keeps: 'metadataSource.release', also: 'metadata aired' }),
+      onOff('universes', 'Universes', 'orbit', false, { keeps: 'universes', line: 'Which titles belong together, from Watch Order', also: 'timeline watch order franchise marvel' }),
     ] },
     { id: 'reach', name: 'What may be connected', settings: [
       onOff('trakt', 'Trakt', 'history', true, { keeps: 'enableTrakt', line: 'For everyone’s own account', also: 'sync' }),

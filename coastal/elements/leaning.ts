@@ -48,7 +48,7 @@ export function cornered(pen: CanvasRenderingContext2D, { x, y, width, height }:
   pen.closePath();
 }
 
-export type Look = { gap: number; corner: number; sharp: number; font: string; ink: string; name: string };
+export type Look = { gap: number; corner: number; sharp: number };
 export type Frame = { pen: CanvasRenderingContext2D; part: string; width: number; height: number; went: number; picture: (of: number) => HTMLImageElement | undefined; look: Look };
 /** What is drawn. `first` is where its posters begin among the pictures, `pace` how far it goes in a second. `spots` says what is on it now, and `paint` draws that on each of its canvases. */
 export type Drawing<One extends { slot: string; column: number; of: number } = any> = { pace: (height: number) => number; first: number; spots: (width: number, height: number, went: number, many: number, look: Look) => One[]; paint: (frame: Frame, spots: One[]) => void };

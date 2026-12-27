@@ -14,7 +14,7 @@
   const link = useLink(), { share } = useMotion();
   let pace = 0, moving: { on: (dt: number, share: number) => void } | undefined, runs = false, rest = () => {};
   const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
-    const all = arts, style = getComputedStyle(canvas), one = drawnOn([canvas], { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio), font: style.font, ink: style.color, name: '' }, page);
+    const all = arts, style = getComputedStyle(canvas), one = drawnOn([canvas], { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, page);
     let there = true, size = () => {};
     one.begin(all.length);
     const sight = nearScreen(canvas, (is) => {
