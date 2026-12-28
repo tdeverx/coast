@@ -1,6 +1,6 @@
 <!-- Every page, as rows or as the grid. Not one of them says its own name. -->
 <script lang="ts">
-  import { Button, Card, Cutout, Hero, Page, Section, Text } from '../../coastal';
+  import { Button, Card, Cutout, Hero, Page, Section, Segmented, Text } from '../../coastal';
   import * as pool from '../row-styles/pool';
   import Row from '../row-styles/Row.svelte';
   import Top from '../row-styles/Top.svelte';
@@ -9,7 +9,7 @@
   import One from '../see-all/One.svelte';
   import Title from '../card/Title.svelte';
   import { heroOf } from '../search/brain/library';
-  import Calendar from './Calendar.svelte';
+  import Upcoming from './Upcoming.svelte';
   import { useCore, type At } from './core.svelte';
   import Grid from './Grid.svelte';
   import { titleOf } from './data';
@@ -24,6 +24,7 @@
   const crew = $derived(core.crew === 'crew');
 </script>
 
+{#snippet segments()}<Segmented label="Progress" options={core.parts} bind:value={() => core.part, (to) => { core.part = to as typeof core.part; }} />{/snippet}
 {#snippet top()}{#if topOf}<Top on={topOf} />{/if}{/snippet}
 {#snippet own()}{#if title}<Hero titles={[heroOf({ ...title, large: title.large ?? pool.wideOf(title) })]}>{#snippet actions()}<Button material="clear" icon="bookmark" label="Later" onclick={() => {}} />{/snippet}</Hero>{/if}{/snippet}
 {#snippet wholes(these: typeof genres, to: 'genre' | 'list')}{#each these as { name, titles } (name)}
@@ -31,7 +32,7 @@
   <Section title={name} {says} {end} steps>{#each titles as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} caption />{/each}</Section>
 {/each}{/snippet}
 
-{#if page === 'calendar'}<Calendar />
+{#if page === 'upcoming'}<Upcoming />
 {:else if page === 'title' && title}
   <Page hero={own}>
     {#if title.kind === 'show'}<Row of="episodes" look="middle" on="show" />{/if}
@@ -41,7 +42,7 @@
   </Page>
 {:else if page === 'for-you'}
   <Page hero={top}>
-    <Section title="Progress" href="#progress">{#each inPart('continue', kind).slice(0, 12) as one (one.title.id)}<One {one} />{/each}</Section>
+    <Section title="Progress" href="#progress" end={segments} shown={`${core.part} ${kind}`}>{#each inPart(core.part, kind).slice(0, 12) as one (one.title.id)}<One {one} />{/each}</Section>
     <Row of="cutout" look="like" on="for-you" /><Row of="large" look="worth" on="for-you" /><Row of="cards" look="line" on="for-you" /><Row of="cutout" look="genre" on="for-you" /><Row of="numbers" look="top" on="for-you" />
     <Row of="networks" look="networks" on="for-you" /><Row of="cutout" look="because" on="for-you" />
   </Page>
