@@ -33,7 +33,7 @@
   ] }])));
 
   /** The moments there are to choose from, who can make them, and which count: what most can, or what you can yourself. */
-  const slots = $derived(party.slots.map(momentOf)), room = $derived(only(slots)), makes = $derived(planning.makes[party.id] ?? own?.slots ?? []);
+  const slots = $derived(party.slots.map(momentOf)), room = $derived(only(slots)), makes = $derived(planning.made(party));
   const faces = $derived(Object.fromEntries(party.slots.map((slot, i) => [slots[i]!, party.asked.filter((one) => (one.id === own?.id ? makes : one.slots).includes(slot)).map(faceOf)])));
   const lit = $derived(mine ? (party.asked.some((one) => one.slots.length) ? [momentOf(best(party)!)] : []) : makes.map(momentOf));
   const press = (moment: string) => { const at = party.slots[slots.indexOf(moment)]!; if (mine) void planning.tell(party, { action: 'settle', at }, 'Picking the time'); else planning.makes = { ...planning.makes, [party.id]: makes.includes(at) ? makes.filter((one) => one !== at) : [...makes, at] }; };
@@ -56,7 +56,8 @@
     {:else}
       {#if party.startsAt}<Cell icon="clock" label="Another time" value={own?.wish ? amid(says(own.wish)) : ''} pressed={other} onclick={() => (other = !other)} />{/if}
       {#if lets.bring && party.asked.length < most.asked}<Cell icon="friends" label="Bring someone" details={asks} bind:open={along} />{/if}
-      {#if own?.answer !== 'yes'}<Cell icon="close" label="Can’t go" danger busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'no' }, 'That answer')} />{/if}
+      <!-- With a time that is set, whoever comes has this at the foot. -->
+      {#if own?.answer !== 'yes' || party.slots.length}<Cell icon="close" label="Can’t go" danger busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'no' }, 'That answer')} />{/if}
     {/if}
   </Cells>
   {#if other && !mine && party.startsAt}

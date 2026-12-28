@@ -49,6 +49,8 @@ export class Planning {
   named = (id: string): Friend | undefined => this.friends?.find((one) => one.id === id) ?? this.draft?.of?.asked.find((one) => one.id === id);
   mine = ({ host }: PlannedParty) => host.id === this.me();
   own = ({ asked }: PlannedParty) => asked.find(({ id }) => id === this.me());
+  /** What you can make out of the times there are now: what you picked here, else what you said. The host may have taken some away since. */
+  made = (party: PlannedParty) => this.makes[party.id]?.filter((slot) => party.slots.includes(slot)) ?? this.own(party)?.slots ?? [];
 
   /** What someone goes to: their own, and what they said yes to. */
   readonly going = $derived(this.can ? this.parties.filter((party) => this.mine(party) || this.own(party)?.answer === 'yes') : []);

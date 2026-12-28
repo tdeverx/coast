@@ -10,7 +10,7 @@
   const { planning } = $derived(hub), at = $derived(hub.at.at(-1) ?? ''), { draft } = $derived(planning), party = $derived(isStep(at) ? undefined : planning.of(at.split(':')[1] ?? ''));
   const next = $derived(isStep(at) ? steps[steps.indexOf(at) + 1] : undefined), ready = $derived(isStep(at) && !!draft?.has(at));
   const names = $derived(draft?.who.map((id) => planning.named(id)?.name ?? '').filter(Boolean) ?? []);
-  const own = $derived(party && planning.own(party)), top = $derived(party?.slots.length && party.asked.some((one) => one.slots.length) ? best(party) : undefined), makes = $derived(party ? (planning.makes[party.id] ?? own?.slots ?? []) : []);
+  const own = $derived(party && planning.own(party)), top = $derived(party?.slots.length && party.asked.some((one) => one.slots.length) ? best(party) : undefined), makes = $derived(party ? planning.made(party) : []);
   const same = $derived(own?.answer === 'yes' && makes.length === own.slots.length && makes.every((one) => own.slots.includes(one)));
 </script>
 

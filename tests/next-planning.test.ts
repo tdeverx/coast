@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { compileRunes, moduleUrl } from './fixtures/ui-script';
 import { ahead, amid, dateOf, isOver, isoOf, momentOf, only, says, spoken, startsAt, times } from '../src/next/planning/moments';
 
 const now = new Date(2026, 11, 28, 18, 10);
@@ -35,4 +36,17 @@ describe('moments', () => {
     expect([spoken(0), spoken(45), spoken(120), spoken(253)]).toEqual(['0 min', '45 min', '2 hr', '4 hr 13 min']);
     expect(Number(startsAt(2))).toBeLessThan(Number(startsAt(1)));
   });
+});
+
+type Asked = { id: string; answer: string; slots: string[] };
+type Party = { id: string; slots: string[]; asked: Asked[] };
+type Planning = { makes: Record<string, string[]>; made(party: Party): string[] };
+test('a time the host took away again is not among what someone can make', async () => {
+  const source = (await Bun.file('src/next/planning/planning.svelte.ts').text()).replace(/^import (?!type).*$/gm, '');
+  const { Planning } = await import(moduleUrl(compileRunes(source))) as { Planning: new (...all: unknown[]) => Planning };
+  const planning = new Planning(() => ({ parties: true, planning: true }), () => 'me', () => {}, () => {}), party = { id: 'p', slots: ['8', '9'], asked: [{ id: 'me', answer: 'yes', slots: ['8'] }] };
+  expect(planning.made(party)).toEqual(['8']);
+  planning.makes = { p: ['8', '9'] };
+  expect(planning.made(party)).toEqual(['8', '9']);
+  expect(planning.made({ ...party, slots: ['9', '10'], asked: [{ id: 'me', answer: 'asked', slots: [] }] })).toEqual(['9']);
 });
