@@ -14,6 +14,9 @@ import { idOf, mediumOf, shared, type Kind, type Own, type Said } from './spread
 /** The server's word for each medium where it is about what is out. */
 const surfaces: Record<DynamicMedium, string> = { screen: 'watch', music: 'listen', reading: 'read', game: 'play' };
 
+/** by hand: as many titles as the server answers for in one go */
+const TOGETHER = 8;
+
 /** One for a visit: rows about the same title share its answer. */
 export class Asks {
   #likes = new Map<string, Promise<ShelfItem[]>>();
@@ -25,12 +28,26 @@ export class Asks {
   #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
   #all = (path: string, query: Record<string, string>) => this.#get<{ items: ShelfItem[] }>(path, query).then(({ items }) => items);
   #items = (path: string, query: Record<string, string>) => this.#all(path, query).then((items) => items.filter(known));
+  /** The titles whose rows are wanted now. Rows come near a few at a time, and those few are asked for in one go. */
+  #wanted = new Map<string, { ids: string[]; got: Promise<Record<string, ShelfItem[]>> }>();
+  #alike(medium: string, id: string): Promise<ShelfItem[]> {
+    let wait = this.#wanted.get(medium);
+    if (!wait || wait.ids.length >= TOGETHER) {
+      const ids: string[] = [], mine = { ids, got: new Promise<Record<string, ShelfItem[]>>((done, failed) => setTimeout(() => {
+        if (this.#wanted.get(medium) === mine) this.#wanted.delete(medium);
+        this.#get<{ rows: Record<string, ShelfItem[]> }>('experiments/rows', { category: medium, works: ids.join(','), page: '1', seed: this.seed }).then(({ rows }) => done(rows), failed);
+      })) };
+      this.#wanted.set(medium, wait = mine);
+    }
+    wait.ids.push(id);
+    return wait.got.then((rows) => rows[id] ?? []);
+  }
   #like({ item }: RowSeed<ShelfItem>) {
     const id = idOf(item), had = this.#likes.get(id);
     if (had) return had;
     // The server also counts taste in general. Here only what they really have in common counts.
     // Only movies and shows say what they are about on their cards. For the rest the server's word is enough.
-    const asked = this.#all('experiments/row', { category: mediumOf(item.kind as Kind), work: id, page: '1', seed: this.seed }).then((all) => (known(item) ? all.filter((one) => known(one) && shares(one, item)) : all));
+    const asked = this.#alike(mediumOf(item.kind as Kind), id).then((all) => (known(item) ? all.filter((one) => known(one) && shares(one, item)) : all));
     this.#likes.set(id, asked);
     asked.catch(() => this.#likes.delete(id));
     return asked;

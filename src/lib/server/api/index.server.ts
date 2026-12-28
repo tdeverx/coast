@@ -14,7 +14,7 @@ import { activeShareExpiry, copySharePath, listActiveShares } from '#lib/sharing
 import { stopSharedLinkPlayback } from '#lib/sharing/leases.server.js';
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
-import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { likeRows, recommendationRows } from '#lib/recommendations/query.server.js';
 import { cardFacts, cardParents } from '#lib/card-facts.server.js';
 import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
@@ -187,6 +187,7 @@ export const handler: RequestHandler = async (event) => {
     if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
+      if (path[1]==='rows') return Response.json(await likeRows(uid,url));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
     if(path[0]==='cards'&&method==='GET'){
