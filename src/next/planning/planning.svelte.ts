@@ -126,7 +126,8 @@ export class Planning {
   start = async (party: PlannedParty, at: number, invite: (friend: string) => Promise<unknown>, inside: (friend: string) => boolean) => {
     const title = party.titles[at];
     if (!title) return;
-    await plays.media(title.id);
+    // What went wrong is said there. The plan stays, so it can be started again.
+    if (await plays.media(title.id) === false) return;
     for (const { id, answer } of party.asked) if (answer !== 'no' && !inside(id)) await invite(id);
     if (syncedPlayer.room?.hostId === this.me()) await updatePartySettings({ playback: party.lets.control ? 'everyone' : 'host', invitations: party.lets.bring ? 'everyone' : 'host' });
     if (at < party.titles.length - 1) return;
