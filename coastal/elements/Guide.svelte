@@ -1,5 +1,5 @@
 <!-- What is on tonight, as a guide: a line for each network, everything as long as it takes, and now as a line through each.
-  Or `whole`: the same from edge to edge of the screen, and it scrolls both ways by itself. The channels then stay at the left and the hours at the top. -->
+  Or `whole`: the same from edge to edge of the screen, and it scrolls both ways by itself. The channels then stay at the left and the hours at the top. With `uncut` it never cuts a picture. -->
 <script module lang="ts">
   /** Things on at the same time need a line each, and those may have the same name. `at` and `minutes` in minutes, `at` since midnight. */
   export type Shown = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
@@ -7,14 +7,17 @@
   export type Channel = { name: string; art?: string; href?: string; all: Shown[] };
 </script>
 <script lang="ts">
-  import { onMount, tick, type Snippet } from 'svelte';
+  import { onMount, tick, untrack, type Snippet } from 'svelte';
+  import Blurred from '../materials/Blurred.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import Plane from '../materials/Plane.svelte';
+  import { pointed } from '../materials/pointed';
   import Shade from '../materials/Shade.svelte';
   import Cutout from './Cutout.svelte';
   import { gone } from './gone';
   import Text from './Text.svelte';
   import Named from './Named.svelte';
-  let { channels, start, now, says, step = 60, whole = false, onat, onopen, children }: {
+  let { channels, start, now, says, step = 60, whole = false, uncut, onat, onopen, children }: {
     channels: Channel[];
     /** When it begins, in minutes since midnight. */
     start: number;
@@ -25,6 +28,11 @@
     step?: number;
     /** Fills the screen and scrolls both ways by itself, under whatever floats over the page. What is on tomorrow goes on counting, so its `at` is over a day. It opens at `now`. */
     whole?: boolean;
+    /**
+     * With `whole`: every picture is there whole, and that is half an hour. What is on for longer goes on in its colours, and its picture goes along with the clock for as long as it is on. Its words stand on it.
+     * The name of a line is `over` it or `beside` it. `upright` has the lines side by side, and the time goes down. With `open` one line is, and the others are low until they are pointed at.
+     */
+    uncut?: 'over' | 'beside' | 'upright' | 'open';
     /** With `whole`: hears which minute stands beside the channels, and which at the other end. */
     onat?: (from: number, to: number) => void;
     /** Goes where the name of a line leads, in place of the browser. */
@@ -32,18 +40,26 @@
     /** The `Card` for one of them. It takes this as its `picture`. */
     children: Snippet<[one: Shown, picture: Snippet]>;
   } = $props();
-  const { follow, scroll } = useMotion();
+  const { fade, follow, scroll, share } = useMotion();
   const put = (values: Record<string, number>) => (node: HTMLElement) => { for (const [name, much] of Object.entries(values)) node.style.setProperty(name, String(much)); };
+  /** by hand: half an hour, the shortest there is on most channels, is as long as a wide picture when none is cut */
+  const HALF = 30;
+  const down = $derived(uncut === 'upright');
   const since = (minutes: number) => minutes - start;
   const long = $derived(Math.max(...channels.flatMap(({ all }) => all.map((one) => one.at + one.minutes))) - start), times = $derived(Array.from({ length: Math.ceil(long / step) }, (_, i) => start + i * step));
   let view = $state<HTMLElement>(), plane = $state<HTMLElement>(), names = $state<HTMLElement>();
   /** With `whole`: the part that is drawn, as far on as the screen and half of it on either side. The rest only has its place. */
   let from = $state(0), to = $state(0);
   const drawn = (at: number, minutes: number) => !whole || (at < to && at + minutes > from);
-  const lead = () => names?.offsetWidth ?? 0, minute = () => (plane ? (plane.offsetWidth - lead()) / long : 1);
+  /** by hand: nearer to now than a sixth of a step, the two times would stand on each other */
+  const clear = (time: number) => !uncut || now === undefined || Math.abs(time - now) > step / 6;
+  /** Which line is open. At first one with something on now, and then the one that was pointed at last. */
+  const isOn = ({ all }: Channel) => now !== undefined && all.some(({ at, minutes }) => at <= now && at + minutes > now);
+  let opened = $state(untrack(() => Math.max(0, channels.findIndex(isOn))));
+  const lead = () => (down ? (names?.offsetHeight ?? 0) : names?.offsetWidth ?? 0), minute = () => (plane ? ((down ? plane.offsetHeight : plane.offsetWidth) - lead()) / long : 1);
   const look = () => {
     if (!view) return;
-    const px = minute(), at = start + view.scrollLeft / px, wide = view.clientWidth / px;
+    const px = minute(), at = start + (down ? view.scrollTop : view.scrollLeft) / px, wide = (down ? view.clientHeight : view.clientWidth) / px;
     from = Math.floor((at - wide / 2) / step) * step; to = Math.ceil((at + wide + wide / 2) / step) * step;
     onat?.(at, at + wide - lead() / px);
   };
@@ -51,24 +67,29 @@
   /** With `whole`: goes to a minute, so that it stands beside the channels. It glides there, or is there at once. */
   export function show(at: number, glides = true) {
     if (!view) return;
-    const left = Math.max(0, since(at) * minute());
+    const place = Math.max(0, since(at) * minute());
     stop();
-    if (glides) stop = scroll(view, left - view.scrollLeft, () => {}); else { view.scrollTo({ left, behavior: 'instant' }); look(); }
+    if (glides) stop = scroll(view, place - (down ? view.scrollTop : view.scrollLeft), () => {}, undefined, down); else { view.scrollTo({ [down ? 'top' : 'left']: place, behavior: 'instant' }); look(); }
   }
   // Its lengths are in its CSS a moment after it is there.
   onMount(() => void (whole && tick().then(() => { if (now !== undefined) show(now - step / 2, false); look(); })));
 </script>
 
-{#snippet clock()}{#each times.filter((time) => drawn(time, step)) as time (time)}<span class="hour" {@attach put({ '--begins': since(time) })}><Text role="small" quiet counts>{says(time)}</Text></span>{/each}{#if now !== undefined}<span class="hour now"><Text role="small" counts>{says(now)}</Text></span>{/if}{/snippet}
+{#snippet clock()}{#each times.filter((time) => drawn(time, step) && clear(time)) as time (time)}<span class="hour" {@attach put({ '--begins': since(time) })}><Text role="small" quiet counts>{says(time)}</Text></span>{/each}{#if now !== undefined}<span class="hour now"><Text role="small" counts>{says(now)}</Text></span>{/if}{/snippet}
 {#snippet named(name: string, art?: string, href?: string)}{#if art}<span><Cutout text={name} {art} {href} onclick={onopen && href ? (event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); onopen(href); } : undefined} /></span>{:else}<Text role="title" lines={2}>{name}</Text>{/if}{/snippet}
 {#snippet dark(edge: 'top' | 'left')}<span class="dark"><Shade {edge} solid /><Shade {edge} solid /><Shade {edge} solid /></span>{/snippet}
-{#snippet guide()}<div class="guide" class:whole bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
-  {#if !whole}<div class="hours">{@render clock()}</div>{/if}
+{#snippet uncutOf({ art, minutes }: Shown, line: number)}{@const goes = minutes > HALF}{@const opens = uncut === 'open'}<span class="picture" class:goes data-corner>
+  {#if goes || opens}<Blurred {art} hides />{/if}
+  {#if goes && down}<span class="deep"><Shade /></span>{:else if opens}<span class="deep comes" {@attach fade(() => opened !== line, 'push')}><Shade /></span>{/if}
+  <span class="along"><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{#if !goes || !down}<span class="foot" class:comes={opens} {@attach opens && fade(() => opened === line, 'push')}><Shade edge="bottom" /></span>{/if}</span>
+</span>{/snippet}
+{#snippet guide()}<div class="guide {uncut}" class:whole class:uncut bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
+  {#if !whole}<div class="hours">{@render clock()}</div>{/if}{#if down}<span></span>{/if}
   {#each channels as { name, art, href, all }, line (line)}
-    <div class="channel">{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/snippet}{@render children(one, picture)}<span class="says"><Named name={one.name} line={one.line} /></span></div>{/each}{#if now !== undefined}<span class="line"></span>{/if}{#if whole}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}>{@render dark('left')}<span class="name">{@render named(name, art, href)}</span></div>{/if}</div>
+    <div class="channel" onfocusin={uncut === 'open' ? () => { opened = line; } : undefined} {@attach uncut === 'open' && ((node) => pointed(node, (is) => { if (is) opened = line; }))} {@attach uncut === 'open' && share('--open', () => opened === line, 'push')}>{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if uncut}{@render uncutOf(one, line)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if uncut}<span class="words" class:goes={one.minutes > HALF}><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if now !== undefined}<span class="line"></span>{/if}{#if whole && !down}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}>{#if uncut !== 'over'}{@render dark('left')}{/if}<span class="name">{@render named(name, art, href)}</span></div>{/if}</div>
   {/each}
   <!-- After the channels, so it lies over them. -->
-  {#if whole}<div class="over"><div class="head">{@render dark('top')}<div class="hours">{@render clock()}</div></div></div>{/if}
+  {#if whole}<div class="floats"><div class="head">{@render dark(down ? 'left' : 'top')}<div class="hours">{@render clock()}</div></div>{#if down}<div class="tops" bind:this={names}>{#each channels as { name, art, href } (name)}<span class="name">{@render named(name, art, href)}</span>{/each}{@render dark('top')}</div><span class="corner"></span>{/if}</div>{/if}
 </div>{/snippet}
 
 <svelte:window onresize={look} />
@@ -98,7 +119,7 @@
   .whole { --names: calc(3 * var(--size-control) + var(--space-edge)); padding-block: calc(var(--head) + var(--size-icon) + var(--space-edge)) var(--foot); }
   .stays { position: sticky; left: 0; width: var(--names); height: 100%; pointer-events: none; }
   .stays .name { left: var(--space-edge); width: calc(var(--names) - var(--space-edge) - var(--space-gap)); pointer-events: auto; }
-  .over { position: absolute; inset: 0; pointer-events: none; }
+  .floats { position: absolute; inset: 0; pointer-events: none; }
   .head { position: sticky; top: 0; height: calc(var(--head) + var(--size-icon)); }
   .head .hours { position: absolute; inset: var(--head) 0 auto; }
   /* It goes on a little further than what stands on it, so that is always on the dark of it. */
@@ -106,4 +127,62 @@
   /* The hours are small, so all behind them is dark, and only under them it runs out. */
   .head { background: var(--canvas); }
   .head .dark { position: absolute; inset: 100% 0 calc(-1 * var(--space-edge)); }
+
+  /* by hand: two thirds of a card high, so half an hour is one whole wide picture and three lines and a bit are on the screen */
+  .uncut { --full: calc(var(--outer-card, var(--size-card)) * 0.67); --high: var(--full); --minute: calc((var(--high) * var(--shape-wide) + var(--space-nest)) / 30); --stays: var(--names); }
+  .uncut .channel { height: var(--high); }
+  .uncut .picture { display: grid; overflow: clip; }
+  .uncut .picture > :global(*), .uncut .one > :global(*) { grid-area: 1 / 1; }
+  .along { position: sticky; left: var(--stays); justify-self: start; display: block; height: 100%; aspect-ratio: var(--shape-wide); max-width: 100%; }
+  .uncut .along img { object-position: center; }
+  /* by hand: it runs out over a third of itself, past what it is mostly of */
+  .goes .along { mask-image: linear-gradient(to left, transparent, var(--canvas) calc(100% / 3)); }
+  .deep, .foot { position: absolute; inset: 0; }
+  .comes { opacity: 0; visibility: hidden; }
+  /* They lie over the glass of a card, so they are no part of its picture. As wide as what is there whole, so they can go along with it. */
+  .words { --in: var(--space-gap); --wide: calc(var(--full) * var(--shape-wide) - 2 * var(--space-gap)); position: sticky; left: calc(var(--stays) + var(--past, 0px) + var(--in)); place-self: end start; max-width: min(var(--wide), calc(var(--minutes) * var(--minute) - var(--space-nest) - var(--in) - var(--space-gap))); margin: 0 var(--space-gap) var(--space-gap) var(--in); pointer-events: none; }
+  .words > :global(.coastal-plane) { position: relative; }
+  .said { display: block; }
+  /* Beside the names all is dark, and only past them it runs out. */
+  .uncut .stays { background: var(--canvas); outline: var(--size-line) solid var(--canvas); }
+  .uncut .stays .dark { inset: 0 calc(-1 * var(--space-edge)) 0 100%; }
+  .beside.whole, .open.whole { --names: calc(4 * var(--size-control) + var(--space-edge)); --past: var(--space-gap); } /* by hand: the longest name of two words on one line */
+
+  /* The name stands over its line, so all of the screen is for what is on. */
+  .over.whole { --names: var(--space-edge); --above: calc(var(--size-icon-large) + var(--space-nest)); --stays: 0px; }
+  .over .channel { height: calc(var(--above) + var(--high)); }
+  .over .one, .over .line { top: var(--above); }
+  .over .stays { background: none; outline: none; }
+  .over .stays .name { width: max-content; height: var(--size-icon-large); }
+
+  /* A low line has its picture small and its words beside that. */
+  .open .channel { --open: 0; --low: var(--height-row); --high: calc(var(--low) + var(--open) * (var(--full) - var(--low))); }
+  .open { gap: var(--space-nest); }
+  .open .words { --in: calc((1 - var(--open)) * (var(--high) * var(--shape-wide) + var(--space-nest)) + var(--space-gap) * var(--open)); margin-bottom: calc(var(--space-gap) - (1 - var(--open)) * var(--space-tight)); }
+
+  /* The time goes down, so a day is as easy to go along as any page. The first column is for the hours. */
+  .upright.whole { --names: calc(var(--head) + var(--size-icon-large) + var(--space-nest)); --beside: calc(var(--size-control) + var(--space-edge) + var(--space-gap)); --column: calc(var(--full) * var(--shape-wide)); grid-template: 100% / var(--beside); grid-auto-flow: column; grid-auto-columns: var(--column); gap: var(--space-nest); width: max-content; height: calc(var(--names) + var(--long) * var(--minute)); padding: 0; }
+  /* by hand: half an hour is as high as a wide picture */
+  .upright.whole { --minute: calc((var(--full) + var(--space-nest)) / 30); }
+  .upright .channel { height: 100%; }
+  .upright .one { left: 0; top: calc(var(--names) + var(--begins) * var(--minute)); }
+  .upright .picture { width: var(--column); height: calc(var(--minutes) * var(--minute) - var(--space-nest)); }
+  .upright .along { left: auto; top: var(--names); width: 100%; height: var(--full); }
+  .upright .goes .along { height: calc(var(--full) + var(--size-control) + var(--space-gap)); max-height: 100%; mask-image: none; }
+  /* by hand: it runs out over a third of itself, downwards here */
+  .upright .goes .along img { height: var(--full); mask-image: linear-gradient(to top, transparent, var(--canvas) calc(100% / 3)); }
+  .upright .words { left: auto; max-width: calc(var(--column) - 2 * var(--space-gap)); }
+  .upright .words.goes { top: calc(var(--names) + var(--full)); align-self: start; margin-top: var(--full); }
+  .upright .line { left: calc(-1 * var(--space-tight)); top: calc(var(--names) + var(--now) * var(--minute)); width: calc(var(--column) + 2 * var(--space-tight)); height: var(--size-line); }
+  .upright .floats { display: grid; }
+  .upright .floats > * { grid-area: 1 / 1; }
+  .upright .head { top: auto; left: 0; width: var(--beside); height: 100%; }
+  .upright .head .hours { inset: 0; height: auto; }
+  .upright .head .dark { inset: 0 calc(-1 * var(--space-edge)) 0 100%; }
+  .upright .hour { left: var(--space-edge); top: calc(var(--names) + var(--begins) * var(--minute)); }
+  .upright .now { top: calc(var(--names) + var(--now) * var(--minute)); translate: 0 calc(-100% / 2); }
+  .tops { position: sticky; top: 0; display: grid; grid-auto-flow: column; grid-auto-columns: var(--column); gap: var(--space-nest); align-items: end; height: calc(var(--names) - var(--space-nest)); margin-inline-start: calc(var(--beside) + var(--space-nest)); background: var(--canvas); }
+  .tops .name { position: static; width: auto; height: var(--size-icon-large); pointer-events: auto; }
+  .tops .dark { position: absolute; inset: 100% 0 calc(-1 * var(--space-edge)); }
+  .corner { position: sticky; top: 0; left: 0; width: var(--beside); height: var(--names); background: var(--canvas); }
 </style>
