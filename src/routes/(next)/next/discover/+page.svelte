@@ -1,5 +1,7 @@
 <script lang="ts">
-  import Discover from '../../../../next/discover/Discover.svelte';
+  import { page } from '$app/state';
+  import { discover } from '../../../../next/discover/sheet.svelte';
+  import Sheet from '../../../../next/page/Sheet.svelte';
   import { useBar } from '../../../../next/search/bar.svelte';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
@@ -7,4 +9,4 @@
 </script>
 
 <svelte:head><title>{bar.here ? `${bar.here.name} · Coast` : 'Coast'}</title></svelte:head>
-{#key data.type}<Discover type={data.type} heroes={data.heroes} featured={data.featured} />{/key}
+{#key `${data.type} ${page.data.user?.id}`}<Sheet fill={discover(data.type, () => data)} />{/key}

@@ -17,7 +17,7 @@ import { idOf } from './library';
 import { albumOf, albums, bookOf, books, chapterIn, chaptersOf, collectionOf, full, gameOf, games, genreOf, hours, issuesOf, lead, longOf, makerOf, makersHere, nextIn, placeOf, plays as counts, prizesOf, read, reading, recordsOf, runOf, runs, seenIn, seriesOf, since, songsOf, workAlbum, workBook, workGame, workRun, type Kind, type Work } from './media';
 import type { Plays } from './plays.svelte';
 import { everyWay, type Card, type Line, type Slice, type Spec } from './rows';
-import type { Act, Sheet } from './sheet';
+import type { About, Act, Sheet } from './sheet';
 
 /** What a page is made with. `chosen` is the part of it that was brought up to the top, and `choose` does that. */
 export type With = { core: Core; plays: Plays; chosen?: string; choose: (id?: string) => void };
@@ -48,7 +48,7 @@ const enough = (row: Spec, few = 3) => ((row.cards ?? row.decks ?? []).length < 
 const through = (genre: string): Spec[] => { const all = everyWay(genre); return new Set(all.cards!.map((card) => ('work' in card ? card.work.kind : 'screen'))).size > 1 ? enough({ ...all, key: 'every way' }) : []; };
 
 // Movies and shows
-const shownOf = (title: Title): Shown => pool.card(title);
+export const aboutTitle = (title: Title): About => ({ title: pool.card(title), kind: title.kind === 'show' ? 'series' : 'film', here: isHere('screen', title.id) });
 /** by hand: where someone stopped in a movie, and where its scenes begin, as parts of all of it */
 const STOPPED = 0.42, AT = [0, 0.12, 0.27, 0.46, 0.68, 0.89];
 /** How long it is, and how far someone is in it, in seconds. */
@@ -95,7 +95,7 @@ function screen(title: Title, { core, plays, chosen, choose }: With): Sheet {
   };
   const play = () => plays.watch(title), again = episode?.seen || (!show && moment === 'seen'), begun = episode ? episode.left : show || moment === 'halfway';
   return {
-    top: [top], about: { title: shownOf(title), kind: show ? 'series' : 'film', here: isHere('screen', id) },
+    top: [top], about: () => aboutTitle(title),
     stars: !show && moment === 'seen' && !clip && look === undefined,
     acts: () => ({ main: [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : again ? 'Watch again' : begun ? 'Resume' : 'Play', onclick: play }] }),
     rows: [
@@ -111,7 +111,7 @@ function screen(title: Title, { core, plays, chosen, choose }: With): Sheet {
 function collection(id: string | undefined, { core, plays }: With): Sheet {
   const { name, titles, story } = collectionOf(id), seen = seenIn(titles.length), next = titles[seen]!, years = titles.flatMap(({ year }) => year ?? []);
   return {
-    top: [collectionHero(id)], about: { title: { id: `collection ${name}`, name, facts: {}, wide: '', tall: '' } as Shown, kind: 'collection', here: true }, acts: () => ({ main: [{ icon: 'play', label: `Play ${next.name}`, onclick: () => plays.watch(next) }] }),
+    top: [collectionHero(id)], about: () => ({ title: { id: `collection ${name}`, name, facts: {}, wide: '', tall: '' } as Shown, kind: 'collection', here: true }), acts: () => ({ main: [{ icon: 'play', label: `Play ${next.name}`, onclick: () => plays.watch(next) }] }),
     rows: [
       inOrder(titles.map((title, i) => ({ title, line: [title.year, pool.lengthOf(title)].filter(Boolean).join(', '), seen: i < seen }))),
       about([line('layers', 'Titles', String(titles.length)), ...(years.length ? [line('calendar', 'Years', `${Math.min(...years)} to ${Math.max(...years)}`)] : []), line('clock', 'All of it', pool.long(titles.reduce((sum, { minutes }) => sum + (minutes ?? 120), 0)))], { story }),
@@ -121,14 +121,20 @@ function collection(id: string | undefined, { core, plays }: With): Sheet {
   };
 }
 
+/** Everything one studio, network or person made, or one of them is in. It can be kept and liked like a collection can, and plays the first of it that nobody here has seen. */
+export const madeBy = (id: string, name: string, titles: Title[], { plays }: { plays: Plays }): Pick<Sheet, 'about' | 'acts'> & { note: string } => {
+  const here = titles.filter((one) => isHere('screen', one.id)), next = here.find((one) => !inIt('favourites', one.id)) ?? here[0];
+  return { note: `${many(here.length, 'title')} in your library`, about: () => ({ title: { id: `maker ${id}`, name, facts: {}, wide: '', tall: '' } as Shown, kind: 'collection', here: true }), acts: () => ({ main: next ? [{ icon: 'play', label: `Play ${next.name}`, onclick: () => plays.watch(next) }] : [] }) };
+};
+
 // What is read, heard and played
-const thing = (kind: Kind | 'artist', id: string, name: string): NonNullable<Sheet['about']> => ({ title: { id: `${kind} ${id}`, name, facts: {}, wide: '', tall: '' } as Shown, kind: kind as Made, here: kind === 'artist' || isHere(kind, id) });
+export const thing = (kind: Kind | 'artist', id: string, name: string): About => ({ title: { id: `${kind} ${id}`, name, facts: {}, wide: '', tall: '' } as Shown, kind: kind as Made, here: kind === 'artist' || isHere(kind, id) });
 const chapters = (book: ReturnType<typeof bookOf>, plays: Plays): Spec => ({ key: 'chapters', name: 'To listen to', as: 'lines', lines: chaptersOf(book).map(({ number, title, minutes }, i) => ({ number, label: title, value: clock(minutes * 60), plays: plays.of(book.id, i), onclick: () => plays.press(book.id, () => plays.listen(book, i), i) })) });
 
 function book(id: string | undefined, { core, plays }: With): Sheet {
   const one = bookOf(id), series = seriesOf(one), on = plays.of(one.id), genre = genreOf(books, one.id), by = books.filter((other) => other.by === one.by && !series.includes(other) && other !== one);
   return {
-    top: [bookHero(one, on === 'now')], about: thing('book', one.id, one.name),
+    top: [bookHero(one, on === 'now')], about: () => thing('book', one.id, one.name),
     acts: () => ({ main: [{ icon: 'book', label: reading(one) ? 'Read on' : read(one) ? 'Read again' : 'Read', onclick: () => {} }, { icon: on === 'now' ? 'pause' : 'headphones', label: on === 'now' ? 'Pause' : reading(one) ? 'Listen on' : 'Listen', onclick: () => plays.press(one.id, () => plays.listen(one, chapterIn(one), true)) }] }),
     rows: [
       ...(series.length > 1 ? [inOrder(series.map((other) => ({ work: workBook(other, other.id === one.id ? 'This one' : other.page ? placeOf(other) : String(other.year)), seen: read(other) })))] : []),
@@ -144,7 +150,7 @@ function book(id: string | undefined, { core, plays }: With): Sheet {
 function comic(id: string | undefined, { core, chosen, choose }: With): Sheet {
   const run = runOf(id), issues = issuesOf(run), next = nextIn(run), issue = issues.find((one) => one.id === chosen) ?? issues[next - 1]!, genre = genreOf(runs, run.id);
   return {
-    top: [{ ...runHero(run, issue), id: issue.id }], about: thing('comic', run.id, run.name), acts: () => ({ main: [{ icon: 'book', label: issue.number < next ? 'Read again' : issue.number === next && next > 1 ? 'Read on' : 'Read', onclick: () => {} }] }),
+    top: [{ ...runHero(run, issue), id: issue.id }], about: () => thing('comic', run.id, run.name), acts: () => ({ main: [{ icon: 'book', label: issue.number < next ? 'Read again' : issue.number === next && next > 1 ? 'Read on' : 'Read', onclick: () => {} }] }),
     rows: [
       { ...inOrder(issues.map((one) => ({ work: { id: one.id, kind: 'comic', name: one.arc || run.name, line: one.number < next ? 'Read' : one.number === next ? (next > 1 ? 'Page 9 of 22' : 'Start here') : String(one.year), art: one.art ?? run.art }, seen: one.number < next })), Math.max(0, next - 2)), here: chosen, onpick: choose },
       withFriends('Friends who read it', 'Reading it now', 'Finished it', 'Finished it', 'Just started', 'Wants to read it'), ...elsewhere('comic', run.name),
@@ -159,7 +165,7 @@ const heart = (plays: Plays, album: ReturnType<typeof albumOf>, at: number): Act
 function album(id: string | undefined, { core, plays }: With): Sheet {
   const one = albumOf(id), songs = songsOf(one), on = plays.of(one.id), maker = makersHere.find(({ name }) => name === one.by)!, others = recordsOf(one.by).filter((other) => other.id !== one.id);
   return {
-    top: [albumHero(one)], about: thing('album', one.id, one.name), acts: () => ({ main: [{ icon: on === 'now' ? 'pause' : 'play', label: on === 'now' ? 'Pause' : 'Play', onclick: () => plays.press(one.id, () => plays.hear(one)) }], more: [heart(plays, one, 3)] }),
+    top: [albumHero(one)], about: () => thing('album', one.id, one.name), acts: () => ({ main: [{ icon: on === 'now' ? 'pause' : 'play', label: on === 'now' ? 'Pause' : 'Play', onclick: () => plays.press(one.id, () => plays.hear(one)) }], more: [heart(plays, one, 3)] }),
     rows: [
       { key: 'songs', name: 'Songs', as: 'lines', lines: songs.map(({ name, length }, i) => ({ number: i + 1, label: name, value: clock(length), plays: plays.of(one.id, i), onclick: () => plays.press(one.id, () => plays.hear(one, i), i) })) },
       ...enough({ key: 'by', name: `More from ${one.by}`, as: 'cards', href: `#artist-${maker.id}`, cards: works(others.map((one) => workAlbum(one, String(one.year)))) }, 1),
@@ -176,7 +182,7 @@ function artist(id: string | undefined, { plays }: With): Sheet {
   /** Songs with how often they were played. Only one of them has real names. */
   const most = (maker.id === lead.id ? counts : songsOf(records.find(({ single }) => !single) ?? records[0]!).slice(0, 8).map(({ name }, i): [string, number] => [name, 96 - i * 11])).map(([name, many], i) => ({ name, many, album: records[i % records.length]! }));
   return {
-    top: [artistHero(maker)], about: thing('artist', maker.id, maker.name), acts: () => ({ main: [{ icon: 'play', label: 'Play', onclick: () => plays.hear(records[0]!) }], more: [heart(plays, records.at(-1)!, 2)] }),
+    top: [{ ...artistHero(maker), note: `Played ${most.reduce((sum, { many }) => sum + many, 0)} times` }], about: () => thing('artist', maker.id, maker.name), acts: () => ({ main: [{ icon: 'play', label: 'Play', onclick: () => plays.hear(records[0]!) }], more: [heart(plays, records.at(-1)!, 2)] }),
     rows: [
       { key: 'most', name: 'What you play most', as: 'ranked', decks: most.map(({ name, many, album }) => ({ id: name, name, line: `${many} plays`, arts: [album.art] })), onpick: (song) => plays.hear(most.find(({ name }) => name === song)!.album) },
       { key: 'records', name: 'Every record, newest first', as: 'cards', cards: records.map((one, i) => ({ work: workAlbum(one, one.single ? 'Single' : 'Album'), ...(one.year !== records[i - 1]?.year && { place: `’${String(one.year).slice(2)}` }) })) },
@@ -191,7 +197,7 @@ const prizeLine = (one: ReturnType<typeof prizesOf>[number], onclick: () => void
 function game(id: string | undefined, { core }: With): Sheet {
   const one = gameOf(id), prizes = prizesOf(one), have = prizes.filter(({ done }) => done), all = () => core.go({ page: 'prizes', id: one.id }), genre = genreOf(games, one.id);
   return {
-    top: [gameHero(one)], about: thing('game', one.id, one.name), acts: () => ({ main: [{ icon: 'gamepad', label: 'Play on Steam', onclick: () => {} }] }),
+    top: [gameHero(one)], about: () => thing('game', one.id, one.name), acts: () => ({ main: [{ icon: 'gamepad', label: 'Play on Steam', onclick: () => {} }] }),
     rows: [
       { key: 'time', name: 'Your time in it', as: 'lines', lines: [...(one.hours ? [line('clock', 'Played', hours(one.hours)), line('calendar', 'Last played', since(one.days))] : []), line('gamepad', one.hours ? 'Still to go, about' : 'Takes about', hours(one.left))] },
       { key: 'prizes', name: `${have.length} of ${prizes.length} achievements`, as: 'mosaic', href: `#prizes-${one.id}`, mosaic: { art: one.wide, pieces: prizes }, onpick: all },
@@ -202,17 +208,17 @@ function game(id: string | undefined, { core }: With): Sheet {
     more: { kind: 'game' },
   };
 }
-/** All there is to get in a game, which is the whole of one row, like everyone in a movie is. So it has no top, and nothing goes on after it. */
-function prizes(id: string | undefined, { chosen, choose }: With): Sheet {
-  const one = gameOf(id), all = prizesOf(one), have = all.filter(({ done }) => done), open = all.filter(({ done }) => !done), lines = (list: typeof all) => list.map((prize) => prizeLine(prize, () => choose(prize.id), prize.id === chosen));
-  return { rows: [
+/** All there is to get in a game, which is the whole of one of its rows. It stays that game's page, so it has the same top, and one that is pressed comes up there. */
+function prizes(id: string | undefined, made: With): Sheet {
+  const { chosen, choose } = made, one = gameOf(id), all = prizesOf(one), have = all.filter(({ done }) => done), open = all.filter(({ done }) => !done), picked = all.find((one) => one.id === chosen), { top, about, acts } = game(id, made), lines = (list: typeof all) => list.map((prize) => prizeLine(prize, () => choose(prize.id), prize.id === chosen));
+  return { about, acts, top: picked ? [{ ...top![0]!, id: picked.id, logo: undefined, name: picked.name, path: one.name, facts: [picked.line], note: picked.done ? 'You have it' : 'Still to get' }] : top, rows: [
     { key: 'picture', name: `${have.length} of ${all.length} in ${one.name}`, as: 'mosaic', mosaic: { art: one.wide, pieces: all, says: 'Every one you get shows a piece' }, here: chosen, onpick: choose },
     ...(open.length ? [{ key: 'open', name: 'Still to get', as: 'lines' as const, lines: lines(open) }] : []), ...(have.length ? [{ key: 'have', name: 'You have these', as: 'lines' as const, lines: lines(have) }] : []),
   ] };
 }
 
 /** What was brought up to the top is part of this one, so the way back says its name. */
-const nameOf = ({ page, id }: At) => (page === 'title' ? titleOf(id!)?.name : page === 'comic' ? `issue ${nextIn(runOf(id))}` : undefined);
+const nameOf = ({ page, id }: At) => (page === 'title' ? titleOf(id!)?.name : page === 'comic' ? `issue ${nextIn(runOf(id))}` : gameOf(id).name);
 export function itemOf(at: At, made: With): Sheet | undefined {
   const { page, id } = at, title = page === 'title' && id ? titleOf(id) : undefined;
   const sheet = title ? screen(title, made) : page === 'collection' ? collection(id, made) : page === 'book' ? book(id, made) : page === 'comic' ? comic(id, made) : page === 'album' ? album(id, made) : page === 'artist' ? artist(id, made) : page === 'game' ? game(id, made) : page === 'prizes' ? prizes(id, made) : undefined;

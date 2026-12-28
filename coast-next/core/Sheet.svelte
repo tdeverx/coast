@@ -24,13 +24,13 @@
 </script>
 
 {#snippet actions({ id }: Featured)}{@const { main = [], more = [] } = sheet.acts?.(id) ?? {}}
-  {#if sheet.about}{@const { title, kind, here } = sheet.about}{@const now = { ...title.facts, ...mine.of(title.id) }}
+  {#if sheet.about}{@const { title, kind, here } = sheet.about(id)}{@const now = { ...title.facts, ...mine.of(title.id) }}
     <TitleMenu {title} {kind} {now} {here} onplay={() => main[0]?.onclick()} onsave={() => mine.set(title.id, { saved: !now.saved })}>
       {#snippet children(menu, _, request)}
         {#if here}{#each main as { icon, label, onclick } (icon)}<Button material="clear" {icon} {label} {onclick} />{/each}
         {:else}<Button material="clear" icon="download" label={now.request ? 'Requested' : 'Request'} disabled={!!now.request} onclick={request ?? (() => mine.set(title.id, { request: 'asked' }))} />{/if}
         {#if here && sheet.stars}<Rating label="Your stars" value={now.rating ?? 0} onchange={(rating) => mine.set(title.id, { rating: rating || undefined })} />{/if}
-        {#each here ? more : [] as { icon, label, onclick } (icon)}<Button bare material="none" {icon} {label} {onclick} />{/each}
+        {#each more as { icon, label, onclick } (icon)}<Button bare material="none" {icon} {label} {onclick} />{/each}
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={!!now.saved} whenOn={{ label: 'Kept for later' }} onclick={() => mine.set(title.id, { saved: !now.saved })} />
         <Button bare material="none" icon="heart" label="Like" pressed={!!now.liked} whenOn={{ label: 'Liked' }} onclick={() => mine.set(title.id, { liked: !now.liked })} />
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
