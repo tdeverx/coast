@@ -50,11 +50,12 @@
   function made() {
     const { as } = ideas[number - 1]!, plan = new Plan(from);
     if (as === 'after' || as === 'theirs') { plan.at = 20 * 60 + 30; plan.who = as === 'after' ? ['Joss', 'Devi', 'Mira', 'Theo'] : ['Devi', 'Mira', 'Joss']; }
+    if (as === 'whole') plan.step = 'how';
     return plan;
   }
   const opens = () => {
     const id = `plan ${number} ${from} ${party} ${theirs} ${many}`;
-    hub.beside = { id, title: theirs ? `${me.name} asks you along` : idea.as === 'whole' ? '' : party ? 'Your party' : 'Plan a party', content: planner, top: idea.as === 'whole' || party || theirs ? ticket : undefined, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
+    hub.beside = { id, title: theirs ? `${me.name} asks you along` : idea.as === 'whole' ? '' : party ? 'Your party' : 'Plan a party', content: planner, top: idea.as === 'whole' && !party && !theirs && plan.step === 'what' ? finds : undefined, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
   };
   /** Begins again, with what the place it starts from knows. */
   const start = () => { plan.stop(); plan = made(); many += 1; whose = 'you'; if (idea.as === 'after') plan.ask(); opens(); };
@@ -78,15 +79,15 @@
 
 <svelte:window onkeydown={(event) => { search.shortcut(event); if (event.target !== document.body || search.open || playback.there) return; const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) go(number + by); }} />
 
-<!-- The ticket is part of the header. Empty it is the way to something to watch, and later to something else. -->
+<!-- The ticket stands over everything that is asked about it, and scrolls along. Empty it is the way to something to watch, and later to something else. -->
 {#snippet ticket()}
   {#if theirs || party}<Paper {plan} faces={[]} />
-  {:else}<Stack>
-    <Paper {plan} empty="Pick something to watch" onclick={() => { if (plan.step === 'what') finding = true; else plan.step = 'what'; }} />
-    {#if idea.as === 'whole'}<Swap fit="high" id={plan.step === 'what' ? 'find' : undefined} what={plan.step === 'what' || undefined}>{#snippet children()}<Finds {plan} bind:open={finding} />{/snippet}</Swap>{/if}
-  </Stack>{/if}
+  {:else}<Paper {plan} empty="Pick something to watch" onclick={() => { if (plan.step === 'what') finding = true; else plan.step = 'what'; }} />{/if}
 {/snippet}
+<!-- The search stays at hand while the list scrolls. -->
+{#snippet finds()}<Finds {plan} bind:open={finding} />{/snippet}
 {#snippet planner()}
+  {#if theirs || party || (idea.as === 'whole' && plan.step !== 'how')}{@render ticket()}{/if}
   {#if theirs}<Theirs {plan} host={me} who={friend} />
   {:else if party}<After {plan} you={me} onend={ends} />
   {:else if idea.as === 'whole'}<Whole {plan} />
@@ -103,7 +104,7 @@
     {#if plan.answers[friend] === 'yes'}<Button tinted tone="danger" danger label="Can’t go" onclick={() => plan.says(friend, 'no')} />{:else}<Button tinted tone="success" label={plan.offers.length && !can ? 'Pick what you can make' : 'I’m in'} disabled={!!plan.offers.length && !can} onclick={() => plan.says(friend, 'yes')} />{/if}
   {:else if plan.asked && plan.offers.length}<Button tinted tone="success" label={plan.best && plan.voted ? `Make it ${clocked(plan.best).replace(/^T/, 't').replace(/^t(ue|hu)/, 'T$1')}` : 'Waiting for answers'} disabled={!plan.voted} onclick={() => plan.best && plan.settle(plan.best)} />
   {:else if plan.asked}<Button icon="play" label="Start now" onclick={() => { if (plan.titles[0]) does.play(plan.titles[0]); }} />
-  {:else if idea.as === 'whole' && (plan.after || plan.missing)}<Button label={plan.has(plan.step) ? 'Next' : { who: 'Pick who comes', what: 'Next', when: 'Pick a time' }[plan.step]} disabled={!plan.has(plan.step)} onclick={() => { const to = plan.after ?? plan.next; if (to) plan.step = to; }} />
+  {:else if idea.as === 'whole' && (plan.after || plan.missing)}<Button label={plan.has(plan.step) ? 'Next' : { how: 'Next', who: 'Pick who comes', what: 'Pick something', when: 'Pick a time' }[plan.step]} disabled={!plan.has(plan.step)} onclick={() => { const to = plan.after ?? plan.next; if (to) plan.step = to; }} />
   {:else if idea.as === 'steps' && (plan.next || !plan.answered)}<Button label="Next" disabled={!plan.answered} onclick={() => { if (plan.next) plan.step = plan.next; }} />
   {:else}<Button tinted tone="success" disabled={!!plan.missing} label={plan.missing ?? `${plan.now ? 'Start with' : 'Ask'} ${and(plan.who)}`} onclick={plan.ask} />{/if}
 {/snippet}

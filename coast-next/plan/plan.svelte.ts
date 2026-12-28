@@ -8,10 +8,11 @@ import { LONG, clock, movie, set, spoken } from '../spruce/data';
 export type From = 'movie' | 'friend' | 'nothing' | 'set';
 export type Slot = { day: number; at: number };
 /** The questions of a plan that asks them one at a time. */
-export type Step = 'who' | 'what' | 'when';
-export const steps: Step[] = ['who', 'what', 'when'];
+export type Step = 'how' | 'who' | 'what' | 'when';
+/** In the joined one: everything about it first, and whom to ask last. */
+export const steps: Step[] = ['how', 'what', 'when', 'who'];
 export const tones = [{ id: 'info', name: 'Blue' }, { id: 'success', name: 'Green' }, { id: 'warning', name: 'Amber' }, { id: 'danger', name: 'Red' }] as const;
-export const before = [{ minutes: 5, name: '5 min before' }, { minutes: 15, name: '15 min before' }, { minutes: 30, name: '30 min before' }, { minutes: 60, name: 'An hour before' }, { minutes: 1440, name: 'A day before' }];
+export const before = [{ minutes: 5, name: '5 min before' }, { minutes: 15, name: '15 min before' }, { minutes: 30, name: '30 min before' }, { minutes: 60, name: '1 hr before' }, { minutes: 1440, name: '1 day before' }];
 export type Answer = 'yes' | 'no';
 
 const order = ['joss', 'devi', 'mira', 'theo', 'ana', 'wren', 'noor', 'oskar'];
@@ -84,7 +85,7 @@ export class Plan {
   readonly when = $derived(this.offers.length ? (this.offers.length === 1 ? clocked(this.offers[0]!) : `${this.offers.length} times to choose`) : this.now ? 'Right now' : this.at === undefined ? 'When?' : `${ahead[this.day]!.label} at ${clock(this.at)}`);
   readonly over = $derived(this.now ? `${spoken(this.minutes || LONG)} together` : this.at === undefined ? spoken(this.minutes || LONG) : `Over at ${clock(this.at + (this.minutes || LONG))}`);
   /** Whether that question has its answer. */
-  has = (step: Step) => (step === 'who' ? !!this.who.length : step === 'what' ? !!this.titles.length : this.set || !!this.offers.length);
+  has = (step: Step) => (step === 'how' ? true : step === 'who' ? !!this.who.length : step === 'what' ? !!this.titles.length : this.set || !!this.offers.length);
   /** What is answered, apart from the question that is up. */
   readonly done = $derived((['who', 'what', 'when'] as Step[]).filter((step) => step !== this.step && this.has(step)));
   readonly next = $derived((['who', 'what', 'when'] as Step[]).find((step) => step !== this.step && !this.has(step)));

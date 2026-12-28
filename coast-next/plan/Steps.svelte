@@ -6,7 +6,7 @@
   import When from './When.svelte';
   import { and, here, liked, type Plan, type Step } from './plan.svelte';
   let { plan }: { plan: Plan } = $props();
-  const asks: Record<Step, string> = { who: 'Who’s coming?', what: 'What’s on?', when: 'When?' };
+  const asks: Partial<Record<Step, string>> = { who: 'Who’s coming?', what: 'What’s on?', when: 'When?' };
 </script>
 
 <Swap fit="high" what={plan.done.length ? plan.done : undefined}>{#snippet children(done)}<Cells>{#each done as step (step)}
