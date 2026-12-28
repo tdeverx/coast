@@ -61,6 +61,8 @@ export class History {
   #next = $state.raw<NotificationResult['next']>(null);
   #done = $state.raw<Record<string, Answered>>({});
   #local = $state.raw<NoteContent[]>([]);
+  /** The ones of those that are about the server. */
+  #served = new Set<string>();
   /** Being said right now, the newest first. */
   #saying = $state.raw<string[]>([]);
   #seen = $state.raw({ activity: Date.now(), backstage: Date.now() });
@@ -107,20 +109,22 @@ export class History {
   readonly needs = $derived<NoteContent | undefined>(this.#shown.find(({ told, moment }) => told.side === 'backstage' && moment.waits)?.moment.note);
   /** Said right now. Pressed there it goes, and leads where it leads. */
   readonly notes = $derived.by((): NoteContent[] => this.#spoken.map(({ note }) => note));
+  /** The same by whose it is: what is about the server comes out of its own pill, where there is one. */
+  readonly said = $derived.by((): Record<Side, NoteContent[]> => { const of = (side: Side) => this.#spoken.filter((one) => one.side === side).map(({ note }) => note); return { activity: of('activity'), backstage: of('backstage') }; });
   /** The same, with all that each is about. Another one of a kind joins the note that is still up. */
-  readonly #spoken = $derived.by((): { note: NoteContent; ids: string[] }[] => {
+  readonly #spoken = $derived.by((): { note: NoteContent; ids: string[]; side: Side }[] => {
     const taken = new Set<string>(), all = new Map(this.#shown.map((one) => [one.id, one]));
     const joins = (one?: One) => (one && !one.moment.waits && !one.told.caption && !this.#done[one.id] ? one.told.kin : undefined);
     return this.#saying.flatMap((id) => {
       if (taken.has(id)) return [];
       const local = this.#local.find((note) => note.id === id), kept = all.get(id);
-      if (local) return [{ ids: [id], note: { ...local, open: local.open ?? (() => this.leave(local)) } }];
+      if (local) return [{ ids: [id], side: this.#served.has(id) ? 'backstage' : 'activity', note: { ...local, open: local.open ?? (() => this.leave(local)) } }];
       if (!kept || (kept.told.side === 'backstage' && !this.ways.runs())) return [];
       const kin = joins(kept), of = kin ? this.#saying.flatMap((other) => { const one = all.get(other); return one && joins(one) === kin ? [one] : []; }) : [kept];
-      if (of.length === 1) { const { note } = kept.moment, { holds, side } = kept.told; return [{ ids: [id], note: { ...note, open: () => { this.leave(note); if (holds && holds.length > 1) this.#see([id], side); else note.open?.(); } } }]; }
+      if (of.length === 1) { const { note } = kept.moment, { holds, side } = kept.told; return [{ ids: [id], side, note: { ...note, open: () => { this.leave(note); if (holds && holds.length > 1) this.#see([id], side); else note.open?.(); } } }]; }
       const ids = of.map((one) => one.id), last = ids.at(-1)!;
       for (const one of ids) taken.add(one);
-      return [{ ids, note: { ...headOf(kin!, of), id: last, stays: lasts.read, open: () => { this.leave({ id: last }); this.#see(ids, kept.told.side); } } }];
+      return [{ ids, side: kept.told.side, note: { ...headOf(kin!, of), id: last, stays: lasts.read, open: () => { this.leave({ id: last }); this.#see(ids, kept.told.side); } } }];
     });
   });
   /** What cannot wait, so Caption says it. */
@@ -229,8 +233,9 @@ export class History {
   }
 
   /** Something only this page knows, like what you just did. It is said, and not kept. */
-  say(note: NoteContent) {
+  say(note: NoteContent, side: Side = 'activity') {
     this.now = Date.now();
+    if (side === 'backstage') this.#served.add(note.id); else this.#served.delete(note.id);
     if (this.answered === note.id) this.answered = undefined;
     this.#local = [note, ...this.#local.filter(({ id }) => id !== note.id)];
     this.#saying = [note.id, ...this.#saying.filter((id) => id !== note.id)];
@@ -311,7 +316,7 @@ export class History {
       if (!told.once || entry.said || entry.readAt || this.#onced.has(entry.id) || (told.side === 'backstage' && !this.ways.runs())) continue;
       if (told.passing && this.#holding) continue;
       this.#onced.add(entry.id);
-      if (told.passing) { const { id } = entry; this.say({ ...told.words, id, stays: lasts.read, open: () => { this.leave({ id }); this.ways.show?.(told.side); } }); void this.#mark([id]); }
+      if (told.passing) { const { id } = entry; this.say({ ...told.words, id, stays: lasts.read, open: () => { this.leave({ id }); this.ways.show?.(told.side); } }, told.side); void this.#mark([id]); }
       else {
         this.#announce(told.same ?? entry.id);
         // Held back it is not said yet, so whoever leaves before the end hears it next time.

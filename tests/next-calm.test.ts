@@ -125,12 +125,16 @@ describe('Backstage', () => {
     expect(said()).toEqual([]); expect(told.news.backstage).toBe(1); expect(told.needs).toBeUndefined();
     await came([entry('external-action', 'Comic Vine needs an API key')]);
     expect(said()).toEqual(['Comic Vine needs a key']); expect(told.news.backstage).toBe(1); expect(told.needs?.title).toBe('Comic Vine needs a key');
+    expect(told.said.backstage.map(({ title }) => title)).toEqual(['Comic Vine needs a key']); expect(told.said.activity).toEqual([]);
     expect(noteOf(job('Authentication failed. Reconnect this account.')).waits).toBe(true);
   });
   test('the morning is said once, also to whoever comes later, and is no row', async () => {
     const told = await open([entry('backstage-day', 'Backstage, last night', { body: '41 jobs ran, 2 need you' })], { runs: () => true });
     expect(told.notes[0]).toMatchObject({ title: 'Backstage, last night', line: '41 jobs ran, 2 need you', news: 2 });
     expect(told.backstage).toEqual([]);
+    expect(told.said.backstage).toHaveLength(1); expect(told.said.activity).toEqual([]);
+    told.say({ id: 'mine', title: 'Yours' });
+    expect(told.said.activity.map(({ title }) => title)).toEqual(['Yours']);
     await Bun.sleep(5);
     expect(asked.some(([path]) => path === 'notifications/seen')).toBe(true);
   });
