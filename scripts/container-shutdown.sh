@@ -2,7 +2,8 @@
 # Linux process groups are created by setsid when each child is launched.
 # Never wait indefinitely for an unresponsive child or diagnostic writer.
 shutdown_started=false
-shutdown_app_seconds=5
+# Some managers allow five seconds in all, and the database needs its share of them.
+shutdown_app_seconds=3
 shutdown_database_seconds=18
 shutdown_immediate_seconds=2
 declare -A owned_root=() owned_start=() root_start=()

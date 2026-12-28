@@ -36,7 +36,7 @@ RUN mkdir -p /runtime-rootfs/app \
 
 FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime
 ENV PATH=/usr/lib/postgresql/19/bin:$PATH
-ENV NODE_ENV=production COAST_DATA_DIR=/data HOST=0.0.0.0 PORT=3000 CONNECTION_IDLE_TIMEOUT=60 SHUTDOWN_TIMEOUT=2 COAST_READING_EXTRACTOR=/app/build/reading-extractor
+ENV NODE_ENV=production COAST_DATA_DIR=/data HOST=0.0.0.0 PORT=3000 CONNECTION_IDLE_TIMEOUT=60 SHUTDOWN_TIMEOUT=1 COAST_READING_EXTRACTOR=/app/build/reading-extractor
 RUN mkdir -p /etc/postgresql-common && printf 'create_main_cluster = false\n' > /etc/postgresql-common/createcluster.conf \
     && apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
     && install -d /usr/share/postgresql-common/pgdg \
