@@ -1,4 +1,6 @@
 // What the hub is on, and what it knows. The side, the strip and the pill read the same one.
+import { getContext, setContext, type Snippet } from 'svelte';
+import type { Beside } from 'coastal/studio';
 import { api } from '#lib/ui/client.js';
 import { Friends } from './friends.svelte';
 import { Going } from './going.svelte';
@@ -9,6 +11,7 @@ import type { Yours } from '../settings/yours.svelte';
 import type { Themes } from '../settings/themes.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
+import type { Kind } from '../card/badges';
 
 export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'list';
 /** What whoever looks may see and do. */
@@ -30,6 +33,17 @@ export class Hub {
   strip = $state(false);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
+  /** What the page has for the top corner, like how to look at it. */
+  corner = $state.raw<Snippet>();
+  /** What goes with that, on a line of its own where there is no room beside it. */
+  below = $state.raw<Snippet>();
+  /** The page is a canvas that goes on under the hub, so nothing is blurred or dark behind that. */
+  canvas = $state(false);
+  #beside = $state.raw<Beside>();
+  /** Where the hub was before that, to go back to. */
+  #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
+  /** Shows a kind of card in place of the page while it is set up. Its options stand here. */
+  makes?: (kind: Kind) => void;
   /** What the account keeps, and what was changed here since. */
   #kept = $state.raw<Kept>({});
   #last: Promise<unknown> = Promise.resolve();
@@ -78,23 +92,44 @@ export class Hub {
   get rows() { return this.going.notes(); }
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
+  /** Whose activity is in sight, yours or the server's. */
+  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
+  /** Backstage waits under a page about requests that was opened from it. */
+  #served = $state(false);
+  readonly under = $derived(this.place === 'requests' && this.#served ? 'backstage' : this.place);
+
+  /** Whatever is on the page puts its options here, and the hub opens with them. Another `id` takes their place, and without any the hub is again as it was before. Activity and Settings still come over it. */
+  get beside() { return this.#beside; }
+  set beside(beside) {
+    const before = this.#beside;
+    this.#beside = beside;
+    if (beside) {
+      if (before?.id === beside.id) return;
+      if (!before) this.#was = { open: this.open, place: this.place, at: this.at };
+      this.open = true; this.who = false; this.home();
+    } else if (before && !this.place) {
+      if (this.#was?.open) { this.place = this.#was.place; this.at = this.#was.at; } else this.open = false;
+    }
+  }
+  /** From what is beside the page back to where the hub was. */
+  readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
 
   flip = () => { if (this.place === 'party') this.at = this.at.slice(0, 1); this.open = !this.open; if (!this.open) this.#shut(); };
   /** The pill beside the strip: in a party it brings that first, and pressed again the whole hub. */
   press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
   close = () => { this.open = false; this.#shut(); };
-  #shut() { this.who = false; this.place = undefined; this.at = []; }
+  #shut() { this.who = false; this.home(); const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
-  /** Backstage's own activity beside the strip, read again. */
+  /** Backstage beside the strip, read again. */
   serve = () => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); };
   /** What Coast told them, in the open hub. What it told whoever runs it stands beside the strip, next to its own pill, while that is there. */
-  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side) this.serve(); return; } this.open = true; this.who = false; this.place = side; this.at = []; };
+  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side || this.at[0] !== 'activity') { this.peek(side, ['activity']); void this.told()?.refresh(); } return; } this.open = true; this.who = false; this.place = side; this.at = side === 'backstage' ? ['activity'] : []; };
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */
-  home = () => { this.place = undefined; this.at = []; };
+  home = () => { this.place = undefined; this.at = []; this.#served = false; };
   /** The page of a friend, or without an id the one with everyone. */
   meet = (id?: string) => { this.#through = this.open && this.place === 'friends' && (this.#through || !this.at.length); this.open = true; this.who = false; this.place = 'friends'; this.at = id ? [id] : []; };
   /** Someone from a cast, for as long as the page is there. What is known of them already stands at the top at once. */
@@ -105,11 +140,11 @@ export class Hub {
   /** Beside the strip a party you are in starts with who is there. This is for the rest. */
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
-  ask = (...at: string[]) => { this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  ask = (...at: string[]) => { this.#served = this.under === 'backstage'; this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place === 'requests' && this.#served) { this.home(); this.place = 'backstage'; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */
@@ -126,3 +161,8 @@ export class Hub {
     return () => stops.forEach((stop) => stop());
   };
 }
+
+const key = Symbol('hub');
+/** So a page can put its options in the hub. */
+export const provideHub = (hub: Hub) => setContext(key, hub);
+export const useHub = () => getContext<Hub>(key);

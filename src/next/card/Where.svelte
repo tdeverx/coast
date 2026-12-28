@@ -1,12 +1,17 @@
 <!-- How one kind of card looks: its shape, the name under it, and which badge goes where, one line for each corner. -->
 <script lang="ts">
   import { Cell, Cells, Picker, Stack, Switch, corners, type Corner } from 'coastal';
-  import { badges, colouredAtFirst, kinds, signs, standard, type Kind } from './badges';
+  import { badges, colouredAtFirst, kindsOf, signs, standard, type Kind } from './badges';
+  import { page } from '$app/state';
   import { places, shapes, type Shape } from './places.svelte';
-  let { kind, onkind }: {
+  import { samples } from './samples';
+  let { kind, onkind, sample, onsample }: {
     kind: Kind;
     /** Goes on with another kind. */
     onkind?: (kind: Kind) => void;
+    /** Which example is being looked at, where there is one to look at. */
+    sample?: string;
+    onsample?: (id: string) => void;
   } = $props();
   const names: Record<Corner, string> = { 'top-left': 'Top left', 'top-right': 'Top right', 'bottom-left': 'Bottom left', 'bottom-right': 'Bottom right' };
   const called: Record<Shape, string> = { poster: 'Poster', wide: 'Wide', square: 'Square', circle: 'Circle' };
@@ -18,8 +23,9 @@
 </script>
 
 <Stack>
-  {#if onkind}<Cells title="Card">
-    <Picker icon={signs[kind]} label="Kind" value={kind} options={kinds.map(({ id, label }) => ({ value: id, label, icon: signs[id] }))} onchange={(id) => onkind(id as Kind)} />
+  {#if onkind || onsample}<Cells title="Card">
+    {#if onkind}<Picker icon={signs[kind]} label="Kind" value={kind} options={kindsOf(page.data).map(({ id, label }) => ({ value: id, label, icon: signs[id] }))} onchange={(id) => onkind(id as Kind)} />{/if}
+    {#if onsample}<Picker icon="eye" label="Shown with" value={sample} options={samples.map(({ id, label }) => ({ value: id, label }))} onchange={(id) => onsample(String(id))} />{/if}
   </Cells>{/if}
   <Cells title="Look">
     {#if shapes[kind].length > 1}<Picker icon="crop" label="Shape" value={places.shape(kind)} options={shapes[kind].map((value) => ({ value, label: called[value] }))} onchange={(shape) => places.look(kind, { shape: shape === shapes[kind][0] ? undefined : (shape as Shape) })} onreset={look.shape ? () => places.look(kind, { shape: undefined }) : undefined} />{/if}
