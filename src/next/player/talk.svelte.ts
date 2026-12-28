@@ -1,7 +1,7 @@
 // What is said and felt in the party you are in, for the chat. It reads the party's open line and says things through Coast.
 import { untrack } from 'svelte';
 import type { ChatLine, Felt, Who } from 'coastal';
-import { partyLine, sayInParty, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+import { isSyncHost, partyLine, sayInParty, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
 import type { PartyMessage } from '#lib/playback/synced/model.js';
 import { api } from '#lib/ui/client.js';
 import { asker } from '../ask.svelte';
@@ -11,7 +11,7 @@ import { told } from '../notes/told';
 const FRESH = 10_000;
 
 export class Talk {
-  /** `me` is the id of whoever looks. `rules`: they look after people here, so they can take away what Coast keeps of a party. */
+  /** `me` is the id of whoever looks. `rules`: they look after people here, so they can take away what Coast keeps of any party. A host can in their own. */
   constructor(private me: () => string | undefined, private rules: () => boolean = () => false) {
     // A reaction to what is on the screen rises once, when it comes in.
     $effect(() => {
@@ -43,7 +43,7 @@ export class Talk {
       if (had) { had.count += 1; had.by?.push(by); } else signs.push({ sign: message.body, count: 1, by: [by] });
       about.set(message.target, signs);
     }
-    return partyLine.messages.filter(({ kind }) => kind === 'message').map((message) => ({ id: message.id, text: message.body, from: this.#who(message), signs: about.get(message.id), removes: message.number !== null && this.rules() }));
+    return partyLine.messages.filter(({ kind }) => kind === 'message').map((message) => ({ id: message.id, text: message.body, from: this.#who(message), signs: about.get(message.id), removes: isSyncHost() || (message.number !== null && this.rules()) }));
   });
   felt = $state.raw<Felt[]>([]);
 
@@ -53,7 +53,7 @@ export class Talk {
   /** Takes something said away for everyone, and from what Coast keeps. Nobody gets it back, so it is asked first. */
   remove = ({ id, text, from }: ChatLine) => {
     asker.now = { title: 'Delete this message?', message: `${from ? `${from.name} said` : 'You said'} “${text}”. It goes for everyone. This can’t be undone.`, yes: 'Delete', danger: true,
-      run: () => void api(`admin/party-messages/${id}`, {}, 'DELETE').then(() => { partyLine.messages = partyLine.messages.filter((message) => message.id !== id); }, (cause) => told.failed('Deleting it', cause)) };
+      run: () => void api(isSyncHost() ? `synced/${syncedPlayer.room!.id}/messages/${id}` : `admin/party-messages/${id}`, {}, 'DELETE').then(() => { partyLine.messages = partyLine.messages.filter((message) => message.id !== id); }, (cause) => told.failed('Deleting it', cause)) };
   };
   gone = ({ id }: Felt) => { this.felt = this.felt.filter((one) => one.id !== id); };
 }

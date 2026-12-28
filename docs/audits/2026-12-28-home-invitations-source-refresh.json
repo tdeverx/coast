@@ -4,7 +4,7 @@
  "blanketAcceptance": false,
  "review": [
   "The owner of a home can ask a friend who has an account to join it (28 December 2026), on top of v0.4, so this record comes after that of v0.4. Only the person who was asked puts themselves in: they show who they are first, and everything is checked again in one transaction behind the lock that home membership already uses. Only friends can be asked, and what stands in someone's way is told only to them.",
-  "Migration 0134 only adds a table, so an older version runs on it. Linking someone who signs in on the owner's device works as before; it now also ends the invitations of whoever joined. Whether an account asks for a second step is worked out as before, and can now also be read inside a transaction."
+  "Migration 0136 only adds a table, so an older version runs on it. Linking someone who signs in on the owner's device works as before; it now also ends the invitations of whoever joined. Whether an account asks for a second step is worked out as before, and can now also be read inside a transaction."
  ],
  "files": {
   "drizzle/meta/_journal.json": {

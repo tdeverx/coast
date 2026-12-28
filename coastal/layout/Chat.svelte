@@ -64,7 +64,7 @@
     onsend: (text: string) => void;
     /** Someone presses a reaction, to what is on the screen or to something said. */
     onreact: (sign: string, line?: ChatLine) => void;
-    /** Someone wants a line gone for good. It is offered on a line that `removes`, after the reactions to it. The app asks whether they are sure, and takes it out of `lines`. */
+    /** Someone wants a line gone for good. It is offered on a line that `removes`, left of the reactions to it. The app asks whether they are sure, and takes it out of `lines`. */
     onremove?: (line: ChatLine) => void;
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;

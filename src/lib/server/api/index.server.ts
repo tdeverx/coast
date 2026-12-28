@@ -208,6 +208,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===2&&method==='GET')return Response.json(await synced.roomState(uid,id));
       if(path.length===3&&path[2]==='events'&&method==='GET')return await party.partyEvents(uid,id,request);
       if(path.length===3&&path[2]==='messages'&&method==='GET')return Response.json(await party.readMessages(uid,id,url.searchParams.get('after')));
+      if(path.length===4&&path[2]==='messages'&&method==='DELETE')return Response.json(await party.deleteAsHost(uid,id,path[3]));
       if(path[2]==='media'&&method==='GET'){const room=await synced.roomState(uid,id);const cards=room.mediaId?await workCards(uid,uid,[room.mediaId]):[],card=cards[0];const details=await playbackDetails(cards);return Response.json(card?{...card,captionSubtitle:details.get(card.id)?.detail}:null);}
       if(method==='POST') {
         const body=await readBody(request);

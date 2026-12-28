@@ -25,7 +25,7 @@
   import { resized } from '../materials/resized';
   import { lasts } from '../tokens/hands';
 
-  let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
+  let { notes = [], activity: ongoing, onleave, you, label, pressed, onclick, shown = true, upright = false, foot: low = false, width = $bindable(0), reach = $bindable(0), over = $bindable(false), beside, children: rest }: {
     /** Everything there is to say, the newest first. Up to three at once, one below the other. */
     notes?: NoteContent[];
     /** What is going on while it is at rest, like a party. Show it in `children` too. A note that counts down or is on its way is one by itself. */
@@ -43,6 +43,8 @@
     shown?: boolean;
     /** Stands upright at rest, with what is in it below each other, on top of a `Rail`. In a `Player` it lies down. Lay out `children` the same way: they hear it. */
     upright?: boolean;
+    /** Stands at the foot of what holds it, like the one of `last` in a `Rail`, and grows up from there: the rest of the news splits off above. Everything else about it is the same. */
+    foot?: boolean;
     /** How wide it is at rest, in px, to pass on to the `Dock` along the top as `leave`. */
     width?: number;
     /** How wide it is together with what is `beside` it, in px, for what stands left of both. */
@@ -101,7 +103,7 @@
 
   /** Without room for a circle on its left, it goes below everything. */
   const measure = (node: HTMLElement) => {
-    const screen = corner ? node.closest<HTMLElement>('[data-layer]') ?? node : node;
+    const screen = corner || low ? node.closest<HTMLElement>('[data-layer]') ?? node : node;
     return resized(() => { small = screen.clientWidth < 2 * parseFloat(getComputedStyle(node).getPropertyValue('--size-panel')); }, screen);
   };
   /** How wide it is at rest, which counts on while it says something else. */
@@ -113,7 +115,7 @@
       high = size('--space-edge') + node.offsetHeight + nest;
     }, node);
   };
-  $effect(() => { aside.pill = stands && shown ? high : 0; return () => { aside.pill = 0; }; });
+  $effect(() => { if (low) return; aside.pill = stands && shown ? high : 0; return () => { aside.pill = 0; }; });
   /** How far down the last one goes, for a circle that stands below them all. On its way in, the circle does not mind. */
   const footing = (node: HTMLElement) => {
     if (!apart) return;
@@ -174,9 +176,9 @@
 
 {#snippet says(note: NoteContent, count: number)}<div class="words"><Note note={plain(said.timed(note))} more={count} /></div>{/snippet}
 
-<div class="pill" class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} bind:this={root} {@attach measure} {@attach follow('--past-it', () => past, 'push')} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
+<div class="pill" class:low class:small class:saying={!!said.front} class:dropping={apart && !small} class:held={!!corner} class:full={corner?.full} inert={!shown} bind:this={root} {@attach measure} {@attach follow('--past-it', () => past, 'push')} {@attach follow('--beside', () => room, 'push')} {@attach follow('--foot', () => foot, 'push')} {@attach focus(() => shown)}>
   <!-- Far enough apart that nothing touches when it lifts or is pressed. A small screen has no hover, and needs the room. -->
-  <Group at="top" gap={small ? 'nest' : 'gap'}>
+  <Group at={low ? 'bottom' : 'top'} gap={small ? 'nest' : 'gap'}>
     {@render beside?.(together)}
     <Surface material="glass" shape="circle" size="row" nest connected={!apart} onjoin={joined} label={drop && [drop.title, drop.line].filter(Boolean).join(', ')} onclick={take}>
       <span class="drop"><Swap id={drop?.id} what={drop}>{#snippet children({ faces, art, icon, tone, done })}<span class="one">{#if faces?.[0] ?? art}<Media size="control" shape="circle" art={faces?.[0]?.art ?? art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}{#if done !== undefined}<Ring {done} />{/if}</span>{/snippet}</Swap></span>
@@ -185,7 +187,7 @@
       <div class="body" bind:this={body} {@attach pull(() => !!said.front, said.leave, 'up')}>
         <Surface material="glass" size="panel" shape="pill" nest holds connected={gone} label={said.front?.open ? [said.front.title, said.front.line].filter(Boolean).join(', ') : label} expanded={pressed} onclick={said.front?.open ?? onclick}>
           <div role="status">
-            <Swap id={said.key ?? (stands ? 'upright' : 'rest')} what={said.front ? { note: said.front, more: more(0) } : stands ? 'upright' : 'rest'} fit>
+            <Swap id={said.key ?? (stands ? 'upright' : 'rest')} what={said.front ? { note: said.front, more: more(0) } : stands ? 'upright' : 'rest'} fit stands={low ? 'right' : undefined}>
               {#snippet children(what)}{#if typeof what === 'string'}<div class="rest" class:upright={what === 'upright'} data-ends aria-hidden="true" {@attach resting}>{#if you}<span class="you" class:away={aside.away || left} bind:this={home}><Swap fit id={you.name} what={you}>{#snippet children(you)}<Avatar {...you} />{/snippet}</Swap></span>{/if}{@render rest?.(what === 'upright')}</div>{:else}{@render says(what.note, what.more)}{/if}{/snippet}
             </Swap>
           </div>
@@ -195,7 +197,7 @@
         {#each below as i (i)}
           {@const note = kept[i]}
           <Surface material="glass" size="panel" shape="pill" nest holds connected={!said.now[i + 1]} label={note && [note.title, note.line].filter(Boolean).join(', ')} onclick={note?.open ?? onclick}>
-            <div role="status"><Swap id={note && saying(note)} what={note && { note, more: more(i + 1) }} fit>{#snippet children(what)}{@render says(what.note, what.more)}{/snippet}</Swap></div>
+            <div role="status"><Swap id={note && saying(note)} what={note && { note, more: more(i + 1) }} fit stands={low ? 'right' : undefined}>{#snippet children(what)}{@render says(what.note, what.more)}{/snippet}</Swap></div>
           </Surface>
         {/each}
       </div>
@@ -223,6 +225,8 @@
     visibility: hidden;
     pointer-events: none;
   }
+  /* What holds it says where its foot is. */
+  .low { inset: auto 0 0; padding: 0; }
   .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
   /* What holds it takes some of the width for itself. by hand: the pill and the player round it, two sides each */
   .full { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
@@ -259,6 +263,8 @@
   /* Their places are kept, out or not. They take no room beside the pill, so it alone says where the circle stands. */
   .below { position: absolute; top: 100%; right: calc(-1 * var(--past)); display: grid; justify-items: end; width: max-content; gap: var(--space-gap); padding-top: calc(var(--space-gap) + var(--past)); }
   .small .below { gap: var(--space-nest); padding-top: calc(var(--space-nest) + var(--past)); }
+  /* From the foot up, so the first of them is still the nearest to the pill. */
+  .low .below { top: auto; bottom: 100%; display: flex; flex-direction: column-reverse; align-items: end; padding-block: 0 var(--space-gap); }
   .words { width: max-content; max-width: var(--most); }
   /* At rest it is one control high, whatever it grows into. A picture in it is higher than the line, and goes out over and under it alike. */
   .rest {

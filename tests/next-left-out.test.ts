@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { MediaView } from '#lib/ui/types.js';
 import { homes, sampleOf, samples } from '../src/next/card/samples';
-import { seasonOf } from '../src/next/for-you/within';
+import { featuredOf } from '../src/next/for-you/cards';
 import { capped, most } from '../src/next/settings/backstage/waits';
 
 const notes = (many: number) => Array.from({ length: many }, (_, at) => ({ id: `n${at}`, title: `Note ${at}` })), none = () => {};
@@ -16,17 +16,11 @@ test('Backstage in the sidebar shows the first few that wait, and the rest behin
   expect(capped(notes(5), 5, true, none)).toHaveLength(5);
 });
 
-const part = (seasonNumber: number, episodeNumber: number, watched = false) => ({ id: `${seasonNumber}-${episodeNumber}`, seasonNumber, episodeNumber, watched }) as MediaView;
-const at = (all: MediaView[]) => { const now = seasonOf(all); return now && [now.season, now.list[now.at]!.id, now.list.length]; };
-
-test('a show under its feature opens in the season someone goes on with', () => {
-  expect(at([])).toBeUndefined();
-  expect(at([part(0, 1), part(1, 1), part(1, 2), part(2, 1)])).toEqual([1, '1-1', 2]);
-  expect(at([part(1, 1, true), part(1, 2), part(2, 1)])).toEqual([1, '1-2', 2]);
-  expect(at([part(1, 1, true), part(1, 2, true), part(2, 1), part(2, 2)])).toEqual([2, '2-1', 2]);
-  // All of it seen starts over, and specials only stand there when there is nothing else.
-  expect(at([part(1, 1, true), part(2, 1, true)])).toEqual([1, '1-1', 1]);
-  expect(at([part(0, 1), part(0, 2)])).toEqual([0, '0-1', 2]);
+test('a collection across the page is another one each day, and never a shelf with half the library on it', () => {
+  const items = ['few', 'one', 'two', 'three', 'huge'].map((id) => ({ id }) as MediaView), counts = { few: 2, one: 3, two: 8, three: 20, huge: 400 };
+  expect(featuredOf({ items, counts }, 0).map(({ id }) => id)).toEqual(['one', 'two', 'three']);
+  expect(featuredOf({ items, counts }, 4).map(({ id }) => id)).toEqual(['two', 'three', 'one']);
+  expect(featuredOf({ items: items.slice(0, 1), counts }, 7)).toEqual([]);
 });
 
 test('every kind of card has an example for everything it can be shown with', () => {

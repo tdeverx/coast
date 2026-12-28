@@ -58,4 +58,4 @@ Everyone has a picture. New accounts and profiles get one from Coast's packs, an
 
 ## Going back to an older version
 
-Migration 0128 only adds a column and an index, and 0134 only a table. An older version runs on them and knows nothing of open offers and invitations, which then simply end.
+Migration 0128 only adds a column and an index, and 0136 only a table. An older version runs on them and knows nothing of open offers and invitations, which then simply end.

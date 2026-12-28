@@ -1,6 +1,6 @@
 {
   "epoch": "chosen-emails-2026-12-28",
-  "baseline": "983241812ba10de73c1a5bbbb9c010d88de6c4bf",
+  "baseline": "c9f134df4bc3af6f18d19fb958263c80ab779470",
   "blanketAcceptance": false,
   "review": [
     "People can choose emails about thirteen kinds of things and a newsletter. All of them are off until someone turns them on. A round once a minute after the webhooks reads what is kept anyway and writes to `email_sends` whom it told what; the wording is made when it goes out, from what that account may see then. It only runs with a mail server, `ORIGIN` and a confirmed address.",
@@ -40,8 +40,8 @@
       "current": "7a3ca308682070a8cb93bea796bd2e423de56658f5e4d8c0e30f379c4b4b424d"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "04b7148edd45b96d5b8c29e8e380eb7a09c5151360bf9ce3cc81cee3a43ac7e0",
-      "current": "4ea1a95697dad10633af638fde9034259afe38af9a55c232987d76ed91126cc7"
+      "previous": "06f60d96c02a2941998c13cb98af24da531e59f0ea8710fceed4dea35447d849",
+      "current": "b45438ab1722e74a56c6d5cb4d8f2edfa030acf21a7c5c4bc6110efe4434b56c"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "42f24d84900805a6e4272f3d0acffde658e1142ceaf4443e8552c47589c2bf0b",
