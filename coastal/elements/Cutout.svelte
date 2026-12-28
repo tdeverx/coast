@@ -3,12 +3,14 @@
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  let { text, art, as = 'words', aside = false, href, onclick }: {
+  let { text, art, as = 'words', large = false, aside = false, href, onclick }: {
     text: string;
     /** What shows through. Without it the letters are ink. */
     art?: string;
     /** Words stand in a title. A number is cut off right round its digits, so it can stand on the same foot as a card. */
     as?: 'words' | 'number';
+    /** Words as large as the name in a `Hero`, for what heads a part of a page. */
+    large?: boolean;
     /** Another one beside it is pointed at. */
     aside?: boolean;
     /** Goes there: a real link. */
@@ -31,7 +33,7 @@
   const box = $derived(as === 'number' ? { foot: 0.74, high: 0.755 } : { foot: 0.92, high: 1.32 });
 </script>
 
-{#snippet drawn()}<svg class="cutout" data-as={as} role="img" aria-label={text} viewBox="0 0 {long || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus')} {@attach share('--near', () => answer.steps > 0, 'carry')} {@attach share('--held', () => answer.steps > 2, 'carry')}>
+{#snippet drawn()}<svg class="cutout" data-as={as} class:large role="img" aria-label={text} viewBox="0 0 {long || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus')} {@attach share('--near', () => answer.steps > 0, 'carry')} {@attach share('--held', () => answer.steps > 2, 'carry')}>
   <clipPath {id}><text x="0" y={size * box.foot} {@attach measure}>{text}</text></clipPath>
   <g clip-path="url(#{id})">
     <rect class="ink" width="100%" height="100%" />
@@ -47,6 +49,7 @@
   .cutout { --aside: 0; --near: 0; --held: 0; display: block; flex: none; width: auto; font: var(--text-hero); overflow: visible; }
   /* by hand: as high as its box above, so words in the title's own size beside it stand on the same line */
   [data-as='words'] { font: var(--text-hero-long); height: calc(1lh * 1.32 / 1.12); }
+  .large[data-as='words'] { font: var(--text-hero); height: calc(1lh * 1.32); max-width: 100%; } /* by hand: as said above */
   /* The picture over itself, so that a night sky is light enough to read in letters this small and keeps its colour. */
   .again { mix-blend-mode: screen; }
   [data-as='words'] g { isolation: isolate; }

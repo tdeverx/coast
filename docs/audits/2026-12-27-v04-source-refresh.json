@@ -47,7 +47,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "35c1e33b4810a562aac27babc9b596ed832c40a154dc4517ba687e99ff9be8ff",
-      "current": "74449f90ac3fbcc0413207f09bf23cbc30ce0ec01d76c090f2f362efa8f45165"
+      "current": "8cf13bfe6cf1c56a145f7546510e2bb9cfaa1620b1d1b13949ce7e4f7bd55db6"
     },
     "src/lib/server/api/requests.server.ts": {
       "previous": "a5419471cdfc465394e52918acf5929af6b330e5c6a8605558d01ce2e54bad85",
@@ -83,7 +83,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290",
-      "current": "726e44fe0271aa1e73d72a4cbf5125b0565ba25533d412bbda729e607c76f45d"
+      "current": "738ff462ffdadc40ae1685a1540dd97a8532c21f39663d8f1e40582375d72d09"
     },
     "tests/media-detail-hydration.test.ts": {
       "previous": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48",
@@ -95,7 +95,7 @@
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f",
-      "current": "c7794891e06c1b391b654df779257c56e861edca2343367e51e6cd8bce26c81a"
+      "current": "6f8c5ad65a560d73aaf7b8617614546318b853ca24ac238a236ea4c15265d031"
     }
   }
 }

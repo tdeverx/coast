@@ -82,6 +82,15 @@
     if (i === undefined || !list || !scroller) return undefined;
     return { top: scroller.scrollTop - above() + laid.at[i]! + off, high: laid.at[i + 1]! - laid.at[i]! - space };
   }
+  let aim: string | undefined;
+  /** Goes to one of them, there or not. It stays there while what is above it gets its size, until someone scrolls. */
+  export function show(id: string) { aim = id; hold(); }
+  function hold() {
+    const one = aim === undefined ? undefined : place(aim);
+    if (!one || !scroller || !list) return;
+    const by = Math.round(one.top - parseFloat(getComputedStyle(list.firstElementChild ?? list).scrollMarginTop) - scroller.scrollTop);
+    if (by) link.shift(scroller, by);
+  }
   /** How far the list has gone past the top of what it scrolls in. */
   const above = () => (scroller === document.scrollingElement ? 0 : scroller!.getBoundingClientRect().top) - list!.getBoundingClientRect().top;
 
@@ -166,6 +175,7 @@
     // Whoever went all the way up or down is there, whatever was guessed on the way.
     const up = !made.first && scroller.scrollTop <= 1, down = made.last === items.length && scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1;
     if (owed) { const by = owed; owed = 0; if (!up && !down) link.shift(scroller, by); }
+    hold();
     onlaid?.();
     look();
     rearrange();
@@ -208,7 +218,8 @@
     // Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end.
     const still = resized(sized, node, found), free = holds(found, 'overflow-anchor', 'none');
     alive = true;
-    const quiet = () => { busy = false; look(); };
+    const quiet = () => { busy = false; look(); }, lets = () => { aim = undefined; };
+    for (const by of ['wheel', 'touchmove', 'keydown'] as const) (found === document.scrollingElement ? document : found).addEventListener(by, lets, { signal, passive: true });
     const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, waits.pauses); look(); };
     (found === document.scrollingElement ? document : found).addEventListener('scroll', scrolled, { signal, passive: true });
     // First only what can be seen, so it opens at once, and then a little more on both sides. by hand: a quarter of what is in sight, once it lies still
@@ -234,7 +245,7 @@
 <style>
   ol { --after: 0px; --whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--whole); margin: 0; padding: 0; padding-block-end: var(--after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
   /* As high as what is in it, never stretched: its height is what the list goes by. */
-  li { --before: 0px; align-self: start; min-width: 0; margin-block-start: var(--before); }
+  li { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --before: 0px; align-self: start; min-width: 0; margin-block-start: var(--before); }
   .grows { position: relative; }
   .grows > :global(.gone) { --top: 0px; position: absolute; inset: var(--top) 0 auto; margin: 0; }
   /* Its room opens from nothing, the gap that comes with it too. */

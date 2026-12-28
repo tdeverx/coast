@@ -1,11 +1,12 @@
 import * as v from 'valibot';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { categoryEnabled } from '#lib/experimental.js';
-import { workCards } from '#lib/collection/query.server.js';
+import { workCards, workCardsById } from '#lib/collection/query.server.js';
 import { planningData } from '#lib/planning/service.server.js';
 import { getDb } from '#lib/server/db/index.js';
 import * as s from '#lib/server/db/schema.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
+import { enabledCategories } from '#lib/server/experimental.js';
 import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { libraryData } from '#lib/server/queries/library.js';
@@ -16,16 +17,16 @@ import { titlesOf, universesFor } from '#lib/server/queries/universes.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, UniversesAnswer, WeekAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, UniversesAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
 /** A row about fewer than this many is not worth its place. */
 const ENOUGH = 3;
-const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20, BEFORES = 3, WEEK = 120, WORLDS = 12;
-/** In days: how long before it comes out there is time for all of them, and how long a week can be, with a clock that changes in it. */
-const AHEAD = 120, LONGEST = 8;
+const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20, BEFORES = 3, COMING = 400, WORLDS = 12;
+/** In days: how long before it comes out there is time for all of them, and how much of the calendar is asked for at once. */
+const AHEAD = 120, LONGEST = 32;
 const starsSchema = v.pipe(v.number(), v.minValue(0.5), v.maxValue(5), v.multipleOf(0.5));
 const minutesSchema = v.pipe(v.number(), v.integer(), v.minValue(20), v.maxValue(600));
 const nameSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(250));
@@ -50,7 +51,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'studio': return ofMaker(userId, 'studios', v.parse(nameSchema, url.searchParams.get('name')));
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
-      case 'week': return week(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
+      case 'coming': return coming(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'universes': return universeWorlds(userId);
       case 'universe': return ofUniverse(userId, v.parse(nameSchema, url.searchParams.get('id')));
       case 'nights': return partyNights(userId);
@@ -314,21 +315,35 @@ export async function tonight(userId: string, from: string, to: string, network?
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
 }
 
-/** Episodes of the shows you follow between two moments, by their hour where Trakt's calendar has it and else by the day they come out. Which day that is where someone lives, only they know, so one more on both sides comes along. */
-async function week(userId: string, from: string, to: string): Promise<WeekAnswer> {
+/**
+ * What you follow between two moments: episodes, movies, and what else is switched on. By its hour where Trakt's calendar has it, and else by the day it comes out.
+ * Which day that is where someone lives, only they know, so one more on both sides comes along. A show stands for itself only while none of its episodes is known.
+ */
+async function coming(userId: string, from: string, to: string): Promise<ComingAnswer> {
   const start = Date.parse(from), end = Date.parse(to), day = (at: number) => new Date(at).toISOString().slice(0, 10);
-  if (end <= start || end - start > LONGEST * DAY) throw new AppError(400, 'Choose at most a week.');
-  const rows = Array.from(await getDb().execute<{ id: string; at: Date | string | null; on: string | null }>(sql`
+  if (end <= start || end - start > LONGEST * DAY) throw new AppError(400, 'Choose at most a month.');
+  const config = await requireFeature(userId, 'planning');
+  type Found = { id: string; at: string | null; on: string | null };
+  const [found] = await getDb().execute<{ next: Date | string | null; all: Found[] }>(sql`
     with aired as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
-      where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${day(start - DAY)} and snapshot.raw->>'firstAiredAt'<=${day(end + 2 * DAY)}
-      group by snapshot.media_id
-    ) select e.media_id as id,aired.at,m.release_date::text as on from episodes e join media m on m.id=e.media_id and not m.catalogue_excluded
-      join media show on show.id=e.show_id and not show.catalogue_excluded left join tracking_state t on t.media_id=e.show_id and t.user_id=${userId} left join aired on aired.id=e.media_id
-      where ${follows(userId, sql`e.show_id`)} and (aired.at>=${from}::timestamptz and aired.at<${to}::timestamptz or aired.at is null and m.release_date between ${day(start - DAY)}::date and ${day(end + DAY)}::date)
-      order by coalesce(aired.at,m.release_date::timestamptz),e.show_id,e.season_number,e.episode_number,e.media_id limit ${WEEK}`));
-  const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
-  return { coming: rows.flatMap(({ id, at, on }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), item }] : []; }) };
+      where snapshot.provider='trakt' and snapshot.raw->>'firstAiredAt'>=${day(start - DAY)} group by snapshot.media_id
+    ), dated as (
+      select w.id,w.kind,aired.at,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as on from works w
+      left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id left join aired on aired.id=w.id
+      where w.kind in ('movie','show','episode','game','album','book','comic') and not coalesce(m.catalogue_excluded,false) and ${enabledCategories(sql`w.category`, config)}
+        and (aired.at>=${from}::timestamptz or aired.at is null and coalesce(m.release_date,g.release_date,a.release_date,b.release_date)>=${day(start - DAY)}::date)
+    ), mine as materialized (
+      select dated.*,coalesce(dated.at,dated.on::timestamptz) as when_out from dated left join episodes e on e.media_id=dated.id left join media show on show.id=e.show_id left join tracking_state t on t.media_id=coalesce(e.show_id,dated.id) and t.user_id=${userId}
+      where case when e.show_id is not null then not show.catalogue_excluded and ${follows(userId, sql`e.show_id`)}
+        else coalesce(t.watchlist and not t.dropped,false) or exists(select 1 from reading_progress kept where kept.user_id=${userId} and kept.work_id=dated.id and kept.state='planned') end
+        and (dated.kind<>'show' or not exists(select 1 from episodes other where other.show_id=dated.id))
+    )
+    select (select min(when_out) from mine where when_out>=${to}::timestamptz) as next,
+      coalesce((select jsonb_agg(jsonb_build_object('id',id,'at',at,'on',"on") order by when_out,id) from (select * from mine where at<${to}::timestamptz or at is null and "on"<=${day(end + DAY)}::date order by when_out,id limit ${COMING}) near),'[]'::jsonb) as all`);
+  const all: Found[] = found!.all;
+  const cards = await workCardsById(userId, userId, all.map(({ id }) => id));
+  return { next: found!.next ? new Date(found!.next).toISOString() : null, coming: all.flatMap(({ id, at, on }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), item }] : []; }) };
 }
 
 /** Parties you were at with someone else, whether their room is still there or only what was kept of it. */

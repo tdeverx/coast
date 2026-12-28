@@ -22,7 +22,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `high` | `1 \| 2 \| 4` | `1` | How many lines a row has under each other. Two are together as high as one card. Four are for cards that are lines. A `Rank` that `spans` takes all of them. |
 | `instead` | `Snippet` |  | Stands in its place while there is nothing in it: a `Waiting`, or an `Empty` that says why. Another snippet is another thing, so it comes into focus as the one before goes. |
 | `onnear` | `() => void` |  | It is about to be on the screen, said once. The moment to ask for what is in it, with a `Waiting` in its place until then. |
-| `onend` | `() => void` |  | Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. |
+| `onend` | `() => void` |  | Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. A row says so before its last card is in sight. |
 | `children` | `Snippet<[shown: string]>` | required |  |
 
 <!-- /options -->

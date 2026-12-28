@@ -1,13 +1,13 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, UniversesAnswer, WeekAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, UniversesAnswer } from '#lib/recommendations/your-rows.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { isWide, picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, eveningsOf, inTurns, known, made, minuteOf, shares, some, watchedIn, weekOf, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import type { Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
@@ -81,10 +81,6 @@ export class Asks {
       case 'in-time': {
         const now = minuteOf(new Date()), { items } = await this.#get<ItemsAnswer>('for-you/in-time', { minutes: String(Number(choice) - now), seed: this.seed });
         return { cards: items.map((item) => card(item, `Over at ${clock(now + (item.runtimeMinutes ?? 0))}`)) };
-      }
-      case 'week': {
-        const now = new Date(), { from, to } = weekOf(now), week = eveningsOf((await this.#get<WeekAnswer>('for-you/week', { from: from.toISOString(), to: to.toISOString() })).coming, now);
-        return week.channels.length ? week : undefined;
       }
       case 'tonight': {
         const today = new Date(), at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour);
