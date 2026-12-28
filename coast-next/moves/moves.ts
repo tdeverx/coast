@@ -11,6 +11,8 @@ export type Turn = {
   from: HTMLElement; to: HTMLElement;
   /** Which way the switch went. */
   heads: number;
+  /** The side the page came in from that back takes away, if not from the foot. */
+  came?: 'left' | 'right';
   /** What was pressed to get to the deeper of the two, also on the way back. */
   pressed?: Pressed;
   /** Pictures on their way stand in here, over both. */
@@ -162,10 +164,11 @@ export function turn(link: Link, one: Turn, pace: (dt: number) => number, done: 
     },
     layers() {
       const [top, under] = back ? [from, to] : [to, from];
+      const aside = side ? heads : back && one.came ? (one.came === 'right' ? 1 : -1) : 0;
       above(top); solid(top); pin(under, W / 2, 0); put(top, 'overflow', 'clip');
       run('push', (t) => {
         const away = back ? t : 1 - t;
-        if (side) shift(top, heads * W * away, 0); else shift(top, 0, H * away);
+        if (aside) shift(top, aside * W * away, 0); else shift(top, 0, H * away);
         put(top, 'border-radius', `${(corner * clamp(away * 8)).toFixed(1)}px`);
         put(under, 'scale', (1 - 0.07 * (1 - away)).toFixed(4)); seen(under, 0.3 + 0.7 * away);
       });

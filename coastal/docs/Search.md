@@ -21,6 +21,7 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. |
 | `foot` | `boolean` | `false` | It stands in something with a foot, like a `Side`. It is as wide as that has room for, and what is found ends over the foot. |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. Open, this takes it in: that has its own way out. |
+| `away` | `'left' \| 'down' \| 'right'` | `'left'` | Which way the page goes when someone goes back. The arrow points there. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
 | `aside` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. |
 | `tools` | `Snippet` |  | Bare `Button`s for the page behind it, before the one that closes it, and only there while this is open. A menu of theirs leaves this open. |

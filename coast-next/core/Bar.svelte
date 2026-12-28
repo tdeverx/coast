@@ -79,7 +79,7 @@
 
 {#snippet tools()}<Sorts />{/snippet}
 
-<Search tools={core.isLibrary ? tools : undefined} aside={core.ways.length ? aside : undefined} open={core.searching} label="Search and go" about="Places and titles" hint="Search" icon="find" said={!core.searching && core.says && core.here ? [core.here, core.narrowed].filter(Boolean).join(', ') : undefined} query={core.query} small={(screen.phone || (core.says && !core.here)) && 'beside'} {room} before={core.before} onreturn={core.back} path={within ? [{ id: within, name: nameOf(within) }] : []}
+<Search tools={core.isLibrary ? tools : undefined} aside={core.ways.length ? aside : undefined} open={core.searching} label="Search and go" about="Places and titles" hint="Search" icon="find" said={!core.searching && core.says && core.here ? [core.here, core.narrowed].filter(Boolean).join(', ') : undefined} query={core.query} small={(screen.phone || (core.says && !core.here)) && 'beside'} {room} before={core.before} away={core.leaves} onreturn={core.back} path={within ? [{ id: within, name: nameOf(within) }] : []}
   list={core.searching && ((within && listed) || core.query.trim()) ? found : undefined} view={within ?? 'found'} active={found.length ? found[Math.min(cursor, found.length - 1)]!.id : undefined} bind:input bind:element={button}
   onopen={() => void show()} onclose={hide} ontype={(text) => { core.query = text; cursor = 0; }} onback={up} onkeydown={keys}>
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(cursor, list.length - 1)} empty="Nothing called that" onpick={pick} onpoint={(at) => (cursor = at)} />{/snippet}

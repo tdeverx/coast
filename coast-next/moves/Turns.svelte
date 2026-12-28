@@ -17,6 +17,8 @@
   const now = $derived(core.at.visit!);
   const hold = (id: number) => (node: HTMLElement) => { nodes.set(id, node); return () => { nodes.delete(id); }; };
   const settle = () => { const back = core.trail.map(({ visit }) => visit).slice(-MOST); slots = slots.filter((slot) => slot.as === 'here' || back.includes(slot.at.visit)).map((slot) => (slot.as === 'leaves' ? { ...slot, as: 'kept' } : slot)); };
+  // Only in layers does a page leave the way it came, and with less movement none goes anywhere.
+  $effect.pre(() => { core.lies = going.way.id === 'layers' && !going.calm && !link.still; });
   let last = untrack(() => now);
   $effect.pre(() => {
     const id = now;
@@ -35,7 +37,7 @@
         scrollTo({ top: old?.top ?? 0, behavior: 'instant' });
         const done = () => { going.busy = false; settle(); };
         if (!a || !b || going.still || !over) return done();
-        end = turn(link, { way: going.way.id, went, heads, from: a, to: b, pressed: mine, over, calm: going.calm || link.still }, going.pace, done);
+        end = turn(link, { way: going.way.id, went, heads, came: leaving.at.came, from: a, to: b, pressed: mine, over, calm: going.calm || link.still }, going.pace, done);
       });
     });
   });

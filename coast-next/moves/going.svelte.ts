@@ -3,7 +3,7 @@ import { ways, type MoveId, type Way } from './ways';
 import type { Pressed } from './moves';
 
 class Going {
-  way = $state.raw<Way>(ways.at(-1)!);
+  way = $state.raw<Way>(ways.find(({ id }) => id === 'layers')!);
   move = $state<MoveId>('open');
   /** A quarter of the speed, to see what happens. */
   slow = $state(false);

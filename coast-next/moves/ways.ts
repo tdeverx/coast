@@ -17,7 +17,7 @@ export const ways: Way[] = [
     good: 'You always know which way is back, and the switch and its page move as one.', bad: 'The whole screen travels each time, which is a lot on a large one.' },
   { id: 'closer', name: 'Step in', icon: 'fullscreen', group: 'All of it at once', line: 'Deeper is closer', rule: 'Opening something goes in towards what you pressed, and back steps out again.',
     good: 'Deeper and back are clearly opposites, with little travel.', bad: 'Large pictures get larger and blur together, which is the most work for a slow computer.' },
-  { id: 'layers', name: 'Layers', icon: 'layers', group: 'All of it at once', line: 'Each page lies on the last', rule: 'The new page comes up over the old one, which sinks back a little. Back lets it down again.',
+  { id: 'layers', name: 'Layers', icon: 'layers', group: 'All of it at once', line: 'Your pick: each page lies on the last', rule: 'The new page comes up over the old one, which sinks back a little. The switch lays its page over from the side. Back takes it away again, and the arrow of the back button points where it will go.',
     good: 'The page you left is clearly still there under it.', bad: 'Feels like a phone, and nothing ties the page to the card you pressed.' },
   { id: 'grow', name: 'Grow', icon: 'image', group: 'By its pictures', line: 'The picture you press becomes the page', rule: 'The picture you pressed grows into the top of the next page, into the film when you play it, and back into its card.',
     good: 'The strongest tie between where you were and where you are.', bad: 'Needs a picture. Switching and going somewhere by name fall back to Focus.' },
@@ -31,7 +31,7 @@ export const ways: Way[] = [
     good: 'One rule for everything, with or without a picture. Light work for the computer.', bad: 'A hard round edge crosses the pictures, and it draws attention every time.' },
   { id: 'tide', name: 'Tide', icon: 'globe', group: 'Out of one place', line: 'It washes in, and back goes out', rule: 'The next page comes in like water up a beach. Back is the tide going out. The switch washes in from its side.',
     good: 'The only one that could be nobody else but Coast.', bad: 'A joke told fifty times a day. Maybe better kept for one moment, like opening the app.' },
-  { id: 'pressed', name: 'What you press leads', icon: 'star', group: 'A mix', line: 'Our pick: a picture grows, a switch slides', rule: 'What you press decides. A picture grows into its page and into the film. The switch hands its rows over sideways, the way it went. A place you typed comes into focus. Back undoes the same.',
+  { id: 'pressed', name: 'What you press leads', icon: 'star', group: 'A mix', line: 'A picture grows, a switch slides', rule: 'What you press decides. A picture grows into its page and into the film. The switch hands its rows over sideways, the way it went. A place you typed comes into focus. Back undoes the same.',
     good: 'Each move says what happened, and nothing moves that has no reason to.', bad: 'Three movements to keep right in place of one.' },
 ];
 

@@ -19,7 +19,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, away = 'left', onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -48,6 +48,8 @@
     foot?: boolean;
     /** The page you came from. With it a button back to there stands on the left. Open, this takes it in: that has its own way out. */
     before?: string;
+    /** Which way the page goes when someone goes back. The arrow points there. */
+    away?: 'left' | 'down' | 'right';
     /** Back to the page before this one. */
     onreturn?: () => void;
     /** What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. */
@@ -114,7 +116,7 @@
 
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
-  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
+  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" points={away} label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
   {#if aside}<div class="aside" {@attach follow('--broad', () => broad, 'push')}><div class="stands" bind:offsetWidth={broad}>{@render aside(open, glass)}</div></div>{/if}
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>

@@ -15,7 +15,7 @@ import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
 
 /** `id`: which one, for a page there are many of. */
-export type At = { page: PageId; id?: string; /** Which visit it is. Back to one is that same visit, so what draws the pages can have kept it. */ visit?: number };
+export type At = { page: PageId; id?: string; /** Which visit it is. Back to one is that same visit, so what draws the pages can have kept it. */ visit?: number; /** The side it came in from, by the switch. Any other page comes up from the foot. */ came?: 'left' | 'right' };
 /** How someone got here: to the other way to see the same, one thing deeper, from one thing to the next, somewhere else altogether, or back. */
 export type Went = 'side' | 'in' | 'next' | 'jump' | 'back';
 /** These always have a type: the first, when nobody said which. */
@@ -45,6 +45,9 @@ export class Core {
   trail = $state.raw<At[]>([]);
   /** How they got here last, and which way the switch at the top left went. */
   went: Went = 'jump'; heads = 1;
+  /** Pages lie on each other, so back takes this one away to where it came from. Without it back points left. */
+  lies = $state(false);
+  readonly leaves = $derived(this.lies ? this.at.came ?? 'down' : 'left');
   #visits = 0; #sides = false; #backs = false;
   #tops = new Map<string, number>();
   /** Opens the search a step in: in one of its lists, or in a type. */
@@ -176,7 +179,7 @@ export class Core {
     const asked = read(), last = this.trail.at(-1), from = hashOf(this.at), one = this.isOne;
     if (hashOf(asked) === from) return;
     this.#tops.set(from, scrollY);
-    const returns = !!last && hashOf(last) === hashOf(asked), next: At = returns ? last : { ...asked, visit: ++this.#visits };
+    const returns = !!last && hashOf(last) === hashOf(asked), next: At = returns ? last : { ...asked, visit: ++this.#visits, came: this.#sides && !this.#backs ? this.heads > 0 ? 'right' : 'left' : undefined };
     this.went = returns || this.#backs ? 'back' : this.#sides ? 'side' : pages[next.page].menu || (this.searching && !pageOfOne.includes(next.page)) ? 'jump' : one && pageOfOne.includes(next.page) ? 'next' : 'in';
     this.#sides = this.#backs = false;
     this.trail = pages[next.page].menu || this.#turned ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
