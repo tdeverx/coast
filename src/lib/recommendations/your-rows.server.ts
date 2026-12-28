@@ -13,11 +13,11 @@ import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { progressExperimentData } from '#lib/server/queries/progress-experiment.js';
 import { showNext } from '#lib/server/queries/show-next.js';
-import { titlesOf, universesFor } from '#lib/server/queries/universes.js';
+import { titlesOf, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, UniversesAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
@@ -52,8 +52,8 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
       case 'in-time': return inTime(userId, v.parse(minutesSchema, Number(url.searchParams.get('minutes'))), v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'tonight': return tonight(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
       case 'coming': return coming(userId, v.parse(momentSchema, url.searchParams.get('from')), v.parse(momentSchema, url.searchParams.get('to')));
-      case 'universes': return universeWorlds(userId);
-      case 'universe': return ofUniverse(userId, v.parse(nameSchema, url.searchParams.get('id')));
+      case 'worlds': return planetWorlds(userId);
+      case 'world': return ofWorld(userId, v.parse(nameSchema, url.searchParams.get('id')));
       case 'nights': return partyNights(userId);
       case 'loved': return lovedByFriends(userId);
       default: throw new AppError(404, 'This row was not found.');
@@ -64,7 +64,7 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
 async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const config = await getFeatureConfig(userId), db = getDb();
   const personal = config.features.personalisation;
-  const [interests, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, universes] = await Promise.all([
+  const [interests, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
     personal ? interestWorks(userId, 'screen') : [],
     browseSources('screen', config.enableTrakt),
     db.execute<{ value: number }>(sql`
@@ -79,7 +79,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     makersOf(userId, 'studios'),
     config.features.parties ? nightsOf(userId) : [],
     config.features.social ? lovedOf(userId) : [],
-    universesFor(userId),
+    worldsFor(userId),
   ]);
   signal.throwIfAborted();
   const strength = (work: (typeof interests)[number]) => work.weight * (Date.now() - new Date(work.updated).getTime() < MONTH ? 1.3 : 1);
@@ -103,7 +103,7 @@ async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
     networks: Array.from(networks, row => row.name),
     studios: Array.from(studios, row => row.name),
     nights: nights.length >= ENOUGH,
-    universes: universes.length >= ENOUGH,
+    worlds: worlds.filter(({ have }) => have).length >= ENOUGH,
     loved: loved.length >= ENOUGH,
   };
 }
@@ -281,12 +281,12 @@ async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsA
   return { items: await mediaViewsForIds(userId, Array.from(rows, row => row.id)) };
 }
 
-async function universeWorlds(userId: string): Promise<UniversesAnswer> {
-  const all = (await universesFor(userId)).slice(0, WORLDS);
+async function planetWorlds(userId: string): Promise<WorldsAnswer> {
+  const all = (await worldsFor(userId)).filter(({ have }) => have).slice(0, WORLDS);
   const cards = new Map((await mediaViewsForIds(userId, all.flatMap(({ ids }) => ids))).map(item => [item.id, item]));
-  return { universes: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
+  return { worlds: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
 }
-async function ofUniverse(userId: string, id: string): Promise<ItemsAnswer> {
+async function ofWorld(userId: string, id: string): Promise<ItemsAnswer> {
   return { items: await mediaViewsForIds(userId, (await titlesOf(userId, id, OF_MAKER)).ids) };
 }
 

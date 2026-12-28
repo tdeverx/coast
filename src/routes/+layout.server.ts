@@ -55,7 +55,7 @@ export const load = (async ({ locals, depends,params,url }) => {
     experimentalCardTasteScores: config.experimentalCardTasteScores,
     tastePublication,
     experiments:{planning:config.experimentalPlanning},
-    universes: !!user && config.universes && config.features.screen,
+    worlds: !!user && config.worlds && config.features.screen,
     playbackSharing:!!user && config.features.sharing,
     activeShareUntil,
     allowVrchatHevc:config.allowVrchatHevc,

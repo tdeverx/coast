@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, UniversesAnswer, ComingAnswer } from '../src/lib/recommendations/your-rows';
+import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, WorldsAnswer, ComingAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -34,7 +34,7 @@ run('an empty account gets an answer to every row, and no row is planned', async
   const nobody = crypto.randomUUID();
   await getDb().insert(s.users).values({ id: nobody, username: `rows-${nobody}` });
   const plan = await ask<RowPlan>('plan', {}, nobody);
-  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, universes: false });
+  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false });
   expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ all: [] });
   expect(await ask<ComingAnswer>('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' }, nobody)).toEqual({ coming: [], next: null });
   expect(await ask<MakersAnswer>('networks', {}, nobody)).toEqual({ makers: [] });
@@ -157,8 +157,8 @@ run('friends love these has what they show you, liked best first, and nothing yo
   await getSql()`update users set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{social}','{"sections":{"ratings":"private"}}'::jsonb) where id=${friend}`;
   expect(await loved()).toEqual(expect.arrayContaining([[film, 1], [hearted, 1]]));
 });
-run('universes have what someone can play of them, each show once, and are only planned once there are enough', async () => {
-  const sql = getSql(), db = getDb(), setting = async (universes: boolean) => { const value = { ...await getConfig(), universes }; await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };
+run('worlds have what someone can play of them, each show once, and are only planned once there are enough', async () => {
+  const sql = getSql(), db = getDb(), setting = async (worlds: boolean) => { const value = { ...await getConfig(), worlds }; await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };
   for (const [u, name] of ['Tide', 'Ember', 'North'].entries()) {
     const id = name.toLowerCase();
     await sql`insert into universes(id,name,position) values(${id},${name},${u})`;
@@ -170,11 +170,11 @@ run('universes have what someone can play of them, each show once, and are only 
     }
   }
   await setting(false);
-  expect(await ask<UniversesAnswer>('universes')).toEqual({ universes: [] }); expect((await ask<RowPlan>('plan')).universes).toBe(false);
+  expect(await ask<WorldsAnswer>('worlds')).toEqual({ worlds: [] }); expect((await ask<RowPlan>('plan')).worlds).toBe(false);
   await setting(true);
-  const { universes } = await ask<UniversesAnswer>('universes');
-  expect(universes.map(({ id, have, covers }) => [id, have, covers.length])).toEqual([['tide', 4, 4], ['ember', 3, 3], ['north', 2, 2]]);
-  expect((await ask<RowPlan>('plan')).universes).toBe(true);
-  expect((await ask<ItemsAnswer>('universe', { id: 'ember' })).items.map(({ title }) => title)).toEqual(['Ember 0', 'Ember 1', 'Ember 2']);
-  expect(await ask<UniversesAnswer>('universes', {}, friend)).toEqual({ universes: [] });
+  const { worlds } = await ask<WorldsAnswer>('worlds');
+  expect(worlds.map(({ id, have, covers }) => [id, have, covers.length])).toEqual([['tide', 4, 4], ['ember', 3, 3], ['north', 2, 2]]);
+  expect((await ask<RowPlan>('plan')).worlds).toBe(true);
+  expect((await ask<ItemsAnswer>('world', { id: 'ember' })).items.map(({ title }) => title)).toEqual(['Ember 0', 'Ember 1', 'Ember 2']);
+  expect(await ask<WorldsAnswer>('worlds', {}, friend)).toEqual({ worlds: [] });
 });

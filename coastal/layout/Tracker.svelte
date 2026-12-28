@@ -1,5 +1,5 @@
 <!--
-  How far someone is in something with parts: a universe, a collection, a show, a book, a series of books or comics. It is the bar of a player, for all of that at once:
+  How far someone is in something with parts: a world, a collection, a show, a book, a series of books or comics. It is the bar of a player, for all of that at once:
   play at its end, the line with a name and times over it, and a jump at each side while someone is at it. The line is lit up to where they are, and goes along with what is on the screen.
 -->
 <script lang="ts">

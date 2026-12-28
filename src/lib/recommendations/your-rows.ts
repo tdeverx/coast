@@ -29,7 +29,7 @@ export type RowPlan = {
   /** Parties you were at with someone else. */
   nights: boolean;
   /** Worlds with something of them you can play. */
-  universes: boolean;
+  worlds: boolean;
   /** Friends love something you have not seen. */
   loved: boolean;
 };
@@ -59,7 +59,7 @@ export type Maker = { name: string; many: number; covers: Cover[] };
 export type MakersAnswer = { makers: Maker[] };
 /** `have`: how many of its titles you can play. `covers`: a few of those, in its own order. */
 export type World = { id: string; name: string; have: number; picture?: string; covers: Cover[] };
-export type UniversesAnswer = { universes: World[] };
+export type WorldsAnswer = { worlds: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };

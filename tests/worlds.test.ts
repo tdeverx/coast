@@ -1,14 +1,14 @@
 import { expect, test } from 'bun:test';
-import { minutesOf } from '../src/lib/universes/order';
-import { WatchOrder, posterPath, sectionName } from '../src/lib/universes/watch-order';
+import { minutesOf } from '../src/lib/worlds/order';
+import { WatchOrder, posterPath, sectionName } from '../src/lib/worlds/watch-order';
 import { answers } from './fixtures/watch-order';
 
-test('a universe is put together from one answer per order', async () => {
-  const service = new WatchOrder(answers), [about] = await service.list(), universe = await service.universe(about!);
-  expect(universe.orders.map(({ id }) => id)).toEqual(['release', 'chronological', 'phases']);
-  expect(universe.entries.map(({ key }) => key)).toEqual(['first-light', 'keepers#1', 'keepers#2', 'far-shore', 'last-light']);
-  expect(universe.orders[2]!.steps.map(({ part }) => part)).toEqual(['Phase 1', 'Phase 1', 'Phase 2', 'Phase 2', 'The far shore']);
-  expect(universe.routes[0]).toMatchObject({ target: 'last-light', keys: ['far-shore', 'keepers#2'] });
+test('a world is put together from one answer per order', async () => {
+  const service = new WatchOrder(answers), [about] = await service.list(), world = await service.world(about!);
+  expect(world.orders.map(({ id }) => id)).toEqual(['release', 'chronological', 'phases']);
+  expect(world.entries.map(({ key }) => key)).toEqual(['first-light', 'keepers#1', 'keepers#2', 'far-shore', 'last-light']);
+  expect(world.orders[2]!.steps.map(({ part }) => part)).toEqual(['Phase 1', 'Phase 1', 'Phase 2', 'Phase 2', 'The far shore']);
+  expect(world.routes[0]).toMatchObject({ target: 'last-light', keys: ['far-shore', 'keepers#2'] });
 });
 test('an answer that is not what was agreed is turned down', async () => {
   const broken = new WatchOrder(async () => ({ franchises: [{ id: '../x', name: 'X', orders: [] }] }));

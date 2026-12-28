@@ -1,6 +1,6 @@
 {
  "epoch": "list-pages-2026-12-28",
- "baseline": "39bad8b5602ce9a30f72cba98f86df13877aa753",
+ "baseline": "716cb7f142dc4dcb6fa12b71e9b3660df0edbc92",
  "blanketAcceptance": false,
  "review": [
   "The pages for lists and genres in the new interface (28 December 2026), on top of v0.4, so this record comes after that of v0.4. Three reads were added: `lists/rows`, `lists/{id}/whole` and `lists/cards` for up to 60 entries at a time. All three give someone only their own lists, and leave out the kinds of media they switched off.",
@@ -18,24 +18,24 @@
    "current": "bd777053c7cdaf43d32707f789c7832582215621af09012774e5ab292948f905"
   },
   "src/lib/server/api/index.server.ts": {
-   "previous": "8cf13bfe6cf1c56a145f7546510e2bb9cfaa1620b1d1b13949ce7e4f7bd55db6",
-   "current": "85fb1a2d2c5154363aded26cdbdf19378a4569594e1ad8852bc347812a8cca5f"
+   "previous": "042e164fb5a61bcb34c708ce39591f2462b9fadaf0ac5ba0e8f49749478200d8",
+   "current": "ba294d1183847741fe91ddd0a7fe0277ddc7a56791834691d50c771a5691c0c8"
   },
   "src/lib/server/db/schema.ts": {
-   "previous": "b95174941490f6a93d9f574a085eaa111eb01c6d8f06648a64634b9eda161cb4",
-   "current": "f28852c369a6a7e958013f313a2c43c09ba2c5dfe38b816da80464b80e0af8ce"
+   "previous": "e9c9bb485811308b58df121e7ccd38872fbc2a5972aaf77c90413e213d4aaac4",
+   "current": "745b1562c409f49b4f746908e6ffca006d76c738dc34b7a9cf7278e87b4e8fd5"
   },
   "src/lib/server/queries/lists.ts": {
    "previous": "fb69e04219e78a69effd5f8e1dfe3fcb56a9cdffe1c454fa1154f6d01907168f",
    "current": "f58b1781242b63cadbf55691669591eb78c17c09959ff8d57887dc6c557f9658"
   },
   "src/routes/(classic)/ui-preview/usage.json": {
-   "previous": "738ff462ffdadc40ae1685a1540dd97a8532c21f39663d8f1e40582375d72d09",
-   "current": "9368e7ef04fdef95058eb29699812f674316d8f4a52f0b415e6ecae83506d46b"
+   "previous": "1540b722b213804504a0277a3c13c11b272bf65ca408c621bd9ca64fd2aab66e",
+   "current": "1acef7f3ac7aba9dee835e390b63d2b264aa091f5f9a7716066db8a33cb6c69a"
   },
   "tests/performance-audit-register.test.ts": {
-   "previous": "6eb800465561a0ea3552ab57c5c2ce8808a2dc7c1642eb2ba0235979182148a7",
-   "current": "542e191ae22252d36247c74742ca5002af1a0d3c60062555490bd670eee76a35"
+   "previous": "7a5af84823897e326ecf9453ab667ce92b3223d4216c6d364f4ec5e3e772e666",
+   "current": "99d10bedfe8b5a088c3b35fd73191d588ff216e5fbc6e0a9abc597e747dd90ef"
   }
  }
 }

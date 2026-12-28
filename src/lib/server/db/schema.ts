@@ -2158,21 +2158,21 @@ export const accountStanding = pgTable('account_standing', {
   byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
   workedAt: timestamp('worked_at', { withTimezone: true }),
 });
-/** A universe as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. */
-export const universes = pgTable('universes', {
+/** A world as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. Its tables are from before it was called a world. */
+export const worlds = pgTable('universes', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   url: text('url'),
   position: integer('position').notNull().default(0),
-  strands: jsonb('strands').$type<import('#lib/universes/model.js').Strand[]>().notNull().default([]),
-  orders: jsonb('orders').$type<import('#lib/universes/model.js').Order[]>().notNull().default([]),
-  routes: jsonb('routes').$type<import('#lib/universes/model.js').Route[]>().notNull().default([]),
+  strands: jsonb('strands').$type<import('#lib/worlds/model.js').Strand[]>().notNull().default([]),
+  orders: jsonb('orders').$type<import('#lib/worlds/model.js').Order[]>().notNull().default([]),
+  routes: jsonb('routes').$type<import('#lib/worlds/model.js').Route[]>().notNull().default([]),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
-/** What is in a universe: a title, or one season of a show. */
-export const universeEntries = pgTable('universe_entries', {
-  universeId: text('universe_id').notNull().references(() => universes.id, { onDelete: 'cascade' }),
+/** What is in a world: a title, or one season of a show. */
+export const worldEntries = pgTable('universe_entries', {
+  worldId: text('universe_id').notNull().references(() => worlds.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),
   titleId: text('title_id').notNull(),
   season: integer('season'),
@@ -2180,14 +2180,14 @@ export const universeEntries = pgTable('universe_entries', {
   name: text('name').notNull(),
   kind: text('kind').notNull(),
   out: date('out'),
-  weight: text('weight').$type<import('#lib/universes/model.js').Entry['weight']>().notNull(),
+  weight: text('weight').$type<import('#lib/worlds/model.js').Entry['weight']>().notNull(),
   strand: text('strand').notNull(),
 }, t => [
-  primaryKey({ columns: [t.universeId, t.key] }),
+  primaryKey({ columns: [t.worldId, t.key] }),
   index('universe_entries_title_idx').on(t.titleId),
 ]);
 /** Which title of ours one of Watch Order is. Without a number at TMDB or IMDb it is none. */
-export const universeTitles = pgTable('universe_titles', {
+export const worldTitles = pgTable('universe_titles', {
   id: text('id').primaryKey(),
   mediaKind: text('media_kind').$type<'movie' | 'show'>(),
   tmdbId: text('tmdb_id'),

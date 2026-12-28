@@ -1,7 +1,7 @@
 <script module lang="ts">
   import type { About } from '../examples';
   import mark from '../art/night-ferry-logo.svg';
-  export const about: About = { screen: true, base: { icon: 'menu', label: 'Pages', open: false }, more: [{ title: 'logo', all: { 'None': { logo: undefined }, 'Of a universe': { logo: mark, label: 'Night Ferry' } } }, { title: 'says', all: { 'Only the icon': { says: undefined }, 'Where you are': { says: 'Audiobooks', icon: 'audiobook' } } }, { title: 'before', all: { 'Where you started': { before: undefined }, 'Further in': { before: 'For You' } } }] };
+  export const about: About = { screen: true, base: { icon: 'menu', label: 'Pages', open: false }, more: [{ title: 'logo', all: { 'None': { logo: undefined }, 'Of a world': { logo: mark, label: 'Night Ferry' } } }, { title: 'says', all: { 'Only the icon': { says: undefined }, 'Where you are': { says: 'Audiobooks', icon: 'audiobook' } } }, { title: 'before', all: { 'Where you started': { before: undefined }, 'Further in': { before: 'For You' } } }] };
 </script>
 <script lang="ts">
   import { Cell, Dock, Fold, Frame, Stack } from '../../index';

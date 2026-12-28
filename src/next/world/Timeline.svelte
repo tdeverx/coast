@@ -1,8 +1,8 @@
-<!-- One line through the universe. Above you is what you have seen, you stand in the middle of it, and below you is what is ahead. -->
+<!-- One line through the world. Above you is what you have seen, you stand in the middle of it, and below you is what is ahead. -->
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Hero, Page, Stack, Stop, Stops, Text, screen } from 'coastal';
-  import type { UniverseTitle } from '#lib/universes/model.js';
+  import type { WorldTitle } from '#lib/worlds/model.js';
   import Actions from './Actions.svelte';
   import Ahead from './Ahead.svelte';
   import { plural, yearOf } from './lines';
@@ -11,7 +11,7 @@
   import type { Trip } from './trip.svelte';
   import type { Verse } from './verse.svelte';
   let { verse, trip }: { verse: Verse; trip: Trip } = $props();
-  type Stretch = { id: string; kind: 'part' | 'here' | 'ahead' | 'joins'; name?: string; line?: string; when?: string; list: UniverseTitle[]; colour?: string; passed: boolean };
+  type Stretch = { id: string; kind: 'part' | 'here' | 'ahead' | 'joins'; name?: string; line?: string; when?: string; list: WorldTitle[]; colour?: string; passed: boolean };
   const at = $derived(verse.at(verse.next));
   const stretches = $derived.by(() => {
     const all: Stretch[] = [];
@@ -25,7 +25,7 @@
     }
     return all;
   });
-  const then = (title: UniverseTitle) => { const next = verse.after(title); return next && `Then ${next.name}`; };
+  const then = (title: WorldTitle) => { const next = verse.after(title); return next && `Then ${next.name}`; };
 </script>
 
 {#snippet actions()}<Actions title={verse.next} />{/snippet}

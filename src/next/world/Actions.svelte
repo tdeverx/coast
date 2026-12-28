@@ -2,14 +2,14 @@
 <script lang="ts">
   import { page } from '$app/state';
   import { Button } from 'coastal';
-  import type { UniverseTitle } from '#lib/universes/model.js';
+  import type { WorldTitle } from '#lib/worlds/model.js';
   import { canOf } from '../card/menu/can';
   import { changed } from '../card/menu/changed.svelte';
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import { factsOf } from '../titles';
   import { playTitle } from './play';
   import { cardOf } from './shown';
-  let { title }: { title: UniverseTitle } = $props();
+  let { title }: { title: WorldTitle } = $props();
   const can = $derived(canOf(page.data)), shown = $derived(cardOf(title)), facts = $derived(shown && { ...shown.facts, ...changed.of(shown.id) });
   const begun = $derived(!!title.item && (!!factsOf(title.item).left || (title.item.kind === 'season' && !title.seen && !!title.item.completedEpisodes)));
 </script>
