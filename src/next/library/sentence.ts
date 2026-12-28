@@ -73,8 +73,8 @@ export function lotsOf(titles: Shelved[], order: Order, kind: Kind, now = new Da
 }
 
 /** What stands along the side: every letter from A to Z, so each is always in its place, also one with nothing under it. Of anything else only what there is. */
-export function marksOf(lots: Lot[], order: Order): { id: string; says: string; name?: string; many?: number; none?: boolean }[] {
-  const all = lots.map(({ key, short, mark, says, ids }) => ({ id: key, says: short, name: mark === NONE ? says : says ? `${mark} ${order === 'added' ? says : says.toLowerCase()}` : mark, many: ids.length }));
+export function marksOf(lots: Lot[], order: Order): { id: string; says: string; none?: boolean }[] {
+  const all = lots.map(({ key, short }) => ({ id: key, says: short }));
   const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
   // Another alphabet has its own, and nobody misses these there.
   if (order !== 'title' || !all.some(({ id }) => letters.includes(id))) return all;

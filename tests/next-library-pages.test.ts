@@ -74,7 +74,7 @@ test('a movie and a show are told apart by whatever they are called', () => {
 test('along the side every letter is in its place, also one with nothing under it', () => {
   const lots = lotsOf([title('Lantern'), title('1917')], 'title', 'movie'), marks = marksOf(lots, 'title');
   expect(marks.map(({ says }) => says).join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ#');
-  expect(marks.filter(({ none }) => !none)).toEqual([{ id: 'L', says: 'L', name: 'L', many: 1 }, { id: '#', says: '#', name: '#', many: 1 }]);
+  expect(marks.filter(({ none }) => !none)).toEqual([{ id: 'L', says: 'L' }, { id: '#', says: '#' }]);
   expect(marksOf(lotsOf([title('Солярис')], 'title', 'movie'), 'title')).toHaveLength(1);
-  expect(marksOf(lotsOf([title('a', { stars: 4 })], 'stars', 'movie'), 'stars')).toMatchObject([{ says: '4', name: '4 stars' }]);
+  expect(marksOf(lotsOf([title('a', { stars: 4 })], 'stars', 'movie'), 'stars')).toMatchObject([{ says: '4' }]);
 });
