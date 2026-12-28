@@ -42,11 +42,52 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
   select a.* from social_activity a
   where ${o.profileId?sql`a.user_id=${o.profileId}::uuid`:sql`true`} ${activityScope} ${o.workId?sql`and a.work_id in(select work_id from admitted_work_ids)`:sql``} ${artistScope} ${readingGroupScope}
  ), `:sql``;
- const rows=await getDb().execute<{id:string;userId:string;username:string;workId:string;eventKind:string;occurredAt:string;count:number;members:string[];dateKnown:boolean;displayWorkId:string;rootId:string;avatar:string|null;episodeCodes:string[];rating:number|null;minutes:number|null;rewatch:boolean;trackTitle:string|null;listenNumber:number;readingPage:number|null;readingTotal:number|null;isRelationship:boolean;relationships:string[]}>(sql`
+ type FeedRow={id:string;userId:string;username:string;workId:string;eventKind:string;occurredAt:string;count:number;members:string[];dateKnown:boolean;displayWorkId:string;rootId:string;avatar:string|null;episodeCodes:string[];rating:number|null;minutes:number|null;rewatch:boolean;trackTitle:string|null;listenNumber:number;readingPage:number|null;readingTotal:number|null;isRelationship:boolean;relationships:string[]};
+ const eventFilters=sql`${relationshipEventFilter(o.relationship)}
+   ${o.activityType==='all'?sql``:sql`and a.event_kind in (${sql.join(activityTypeEvents[o.activityType].map(kind=>sql`${kind}`),sql`,`)})`}
+   and (${o.category}='all' or w.category=${o.category} or ${o.category}='reading' and w.category in ('book','comic')) and (${o.kind}='all' or a.event_kind=${o.kind})
+   and (${o.friendId??null}::uuid is null or a.user_id=${o.friendId??null}::uuid)`;
+ // Rounds, episode runs and play counts need every event of a title, not every
+ // event there is. `newest` names the titles of the newest events, admits all
+ // of their events and leaves out groups older than the oldest event it saw.
+ const newest=(size:number)=>sql`newest_events as materialized (
+  select a.id,a.user_id,a.work_id,a.occurred_at,a.event_kind,a.batch_key from (select distinct user_id from activity_policy) person
+  cross join lateral (
+   select a.* from social_activity a cross join lateral (select w.category from works w where w.id=a.work_id offset 0) w
+   where a.user_id=person.user_id and a.date_known and (${o.before??null}::timestamptz is null or a.occurred_at<=${o.before??null}::timestamptz)
+    and exists(select 1 from activity_policy policy where policy.user_id=a.user_id and policy.section=a.section and policy.category=w.category)
+    ${eventFilters} ${o.mediaKind==='all'?sql``:sql`and exists(select 1 from (
+      select a.work_id as id union all select show_id from episodes where media_id=a.work_id union all select show_id from seasons where media_id=a.work_id
+      union all select parent_id from media_relationships where child_id=a.work_id and kind='contains'
+     ) shown cross join lateral (select w.kind from works w where w.id=shown.id offset 0) named
+     where named.kind=${o.mediaKind} or ${o.mediaKind}='show' and named.kind in ('episode','season'))`}
+   order by a.occurred_at desc,a.id desc limit ${size}
+  ) a order by a.occurred_at desc,a.id desc limit ${size}
+ ), newest_reach as materialized (
+  select occurred_at,id from newest_events order by occurred_at desc,id desc offset ${size-1}
+ ), newest_works as materialized (
+  select distinct user_id,work_id from newest_events
+  union select a.user_id,a.work_id from social_activity a where (a.user_id,a.batch_key) in (select user_id,batch_key from newest_events where event_kind='listen' and batch_key is not null)
+ ), newest_roots as materialized (
+  select distinct n.user_id,coalesce(e.show_id,se.show_id,r.parent_id,n.work_id) as root_id from newest_works n
+  left join lateral (select show_id from episodes where media_id=n.work_id offset 0) e on true
+  left join lateral (select show_id from seasons where media_id=n.work_id offset 0) se on true
+  left join lateral (select parent_id from media_relationships where e.show_id is null and se.show_id is null and child_id=n.work_id and kind='contains' order by position,parent_id limit 1) r on true
+ ), newest_titles as materialized (
+  select user_id,root_id as work_id from newest_roots
+  union select n.user_id,e.media_id from newest_roots n join episodes e on e.show_id=n.root_id
+  union select n.user_id,se.media_id from newest_roots n join seasons se on se.show_id=n.root_id
+  union select n.user_id,r.child_id from newest_roots n join media_relationships r on r.parent_id=n.root_id and r.kind='contains'
+ ), admitted_activity as materialized (
+  select a.* from social_activity a where (a.user_id,a.work_id) in (select user_id,work_id from newest_titles)
+ ), `;
+ const read=(size?:number)=>getDb().execute<FeedRow>(sql`
  with recursive ${admitted}${activityRelationships(userId,o)} activity_policy_keys as materialized (
-  select distinct a.user_id,a.section,w.category
+  ${size?sql`select a.user_id,a.section,c.category from (select distinct a.user_id,a.section from social_activity a where ${audienceScope(sql`a.user_id`)}) a
+  cross join unnest(array['screen','music','game','book','comic','reading']) c(category)`
+  :sql`select distinct a.user_id,a.section,w.category
   from ${scoped?sql`admitted_activity`:sql`social_activity`} a join works w on w.id=a.work_id
-  where ${audienceScope(sql`a.user_id`)}
+  where ${audienceScope(sql`a.user_id`)}`}
  ), activity_policy as materialized (
   select k.user_id,k.section,k.category from activity_policy_keys k
   where coast_category_enabled(${userId}::uuid,k.category)
@@ -55,11 +96,11 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
      ? sql`and social_visible(k.user_id,${userId}::uuid,'activity',k.category)`
      : sql`and (k.user_id=${userId}::uuid or exists(select 1 from friendships f where f.state='accepted' and f.user_a=least(${userId}::uuid,k.user_id) and f.user_b=greatest(${userId}::uuid,k.user_id)))`}
    and social_visible(k.user_id,${userId}::uuid,k.section,k.category)
- ), visible_raw as (
+ ), ${size?newest(size):sql``}visible_raw as (
   select a.*,w.category,w.kind,u.username,coalesce(e.show_id,se.show_id,r.parent_id,a.work_id) as root_id,
    case when e.media_id is not null then 'S'||lpad(e.season_number::text,greatest(2,length(e.season_number::text)),'0')||'E'||lpad(e.episode_number::text,greatest(2,length(e.episode_number::text)),'0') end as episode_code,
    history.page as reading_page,history.total_pages as reading_total,rating.value as rating, session.minutes_played as minutes,coalesce(${eventRewatch(sql`tracking`)},false) as rewatch,music.title as track_title
-  from ${scoped?sql`admitted_activity`:sql`social_activity`} a join works w on w.id=a.work_id join users u on u.id=a.user_id and not u.disabled
+  from ${scoped||size?sql`admitted_activity`:sql`social_activity`} a join works w on w.id=a.work_id join users u on u.id=a.user_id and not u.disabled
   join activity_policy policy on policy.user_id=a.user_id and policy.section=a.section and policy.category=w.category
   left join reading_history history on history.id=substring(a.source_key from '^reading:([0-9a-f-]{36})$')::uuid
   left join music_works music on music.id=a.work_id
@@ -70,11 +111,8 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
   left join seasons se on se.media_id=a.work_id
   left join lateral(select parent_id from media_relationships where e.show_id is null and se.show_id is null and child_id=a.work_id and kind='contains' order by case when parent_id=${o.workId??null}::uuid then 0 else 1 end,position,parent_id limit 1) r on true
   where true
-   ${relationshipEventFilter(o.relationship)}
-   ${o.activityType==='all'?sql``:sql`and a.event_kind in (${sql.join(activityTypeEvents[o.activityType].map(kind=>sql`${kind}`),sql`,`)})`}
+   ${eventFilters}
    ${activityScope}
-   and (${o.category}='all' or w.category=${o.category} or ${o.category}='reading' and w.category in ('book','comic')) and (${o.kind}='all' or a.event_kind=${o.kind})
-   and (${o.friendId??null}::uuid is null or a.user_id=${o.friendId??null}::uuid)
    ${workScope}
    ${artistScope}
    ${readingGroupScope}
@@ -113,10 +151,18 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  select is_relationship as "isRelationship",relationships,id,user_id as "userId",username,work_id as "workId",event_kind as "eventKind",occurred_at as "occurredAt",count,members,rating,minutes,rewatch,reading_page as "readingPage",reading_total as "readingTotal",track_title as "trackTitle",listen_number as "listenNumber",date_known as "dateKnown",display_work_id as "displayWorkId",root_id as "rootId",episode_codes as "episodeCodes",
  case when social_visible(user_id,${userId}::uuid,'details') then (select settings->'profile'->>'avatar' from users where users.id=combined.user_id) end as avatar from combined
  where ${audienceScope(sql`user_id`)}
+ ${size?sql`and date_known and not exists(select 1 from newest_reach reach where (combined.occurred_at,combined.id)<(reach.occurred_at,reach.id))`:sql``}
  and ${o.mediaKind==='all'?sql`true`:sql`exists(select 1 from works filter_work where filter_work.id=${mediaKindWork} and (filter_work.kind=${o.mediaKind} or ${o.mediaKind}='show' and filter_work.kind in ('episode','season')))`}
  and (is_relationship or ${o.period}='all' or occurred_at>=now()-case when ${o.period}='year' then interval '1 year' else interval '30 days' end) and (${o.before??null}::timestamptz is null or
  (not is_relationship,date_known,occurred_at,id)<(not coalesce(${o.beforeRelationship??null}::boolean,false),coalesce(${o.beforeKnown??null}::boolean,true),${o.before??null}::timestamptz,coalesce(${o.beforeId??null}::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
  order by is_relationship,date_known desc,occurred_at desc,id desc limit 61`);
+ let rows:FeedRow[]=[];
+ // Events without a date come after all others: only the whole feed knows them.
+ if(!scoped&&o.relationship===undefined&&o.beforeKnown!=='false')for(const size of [400,4000]){
+  rows=await read(size);
+  if(rows.length===61)break;
+ }
+ if(rows.length<61)rows=await read();
  const page=Array.from(rows).slice(0,60),cards=await workCardsById(userId,userId,[...new Set(page.flatMap(r=>[r.displayWorkId,r.rootId]))]);
  const [statuses,reactions]=await Promise.all([statusesForUsers(userId,page.map(event=>event.userId)),reactionSummary(userId,'activity',page.filter(event=>!event.isRelationship).map(event=>event.id))]);
  const items=page.flatMap(event=>{

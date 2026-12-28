@@ -46,3 +46,42 @@ run('activity roots retain episode/season precedence and fresh scoped parent fal
   await db.delete(media).where(inArray(media.id,ids));await db.delete(works).where(inArray(works.id,ids));
  }
 });
+
+run('a long run of episodes and an earlier listen stay whole when only the newest events are read',async()=>{
+ const db=getDb(),count=460,name=`activity-newest-${crypto.randomUUID()}`;
+ const show=crypto.randomUUID(),track=crypto.randomUUID(),old=crypto.randomUUID();
+ const parts=Array.from({length:count},()=>crypto.randomUUID()),films=Array.from({length:130},()=>crypto.randomUUID());
+ const ids=[show,old,...parts,...films];let owner:string|undefined;
+ try{
+  const [user]=await db.insert(users).values({username:name,settings:{featurePermissions:{music:true}}}).returning();owner=user.id;
+  await db.insert(media).values(ids.map(id=>({id,kind:id===show?'show' as const:parts.includes(id)?'episode' as const:'movie' as const,title:id})));
+  await db.insert(works).values({id:track,category:'music',kind:'track',title:track}).onConflictDoNothing();
+  await db.insert(shows).values({mediaId:show});
+  await db.insert(episodes).values(parts.map((mediaId,index)=>({mediaId,showId:show,seasonNumber:1,episodeNumber:index+1})));
+  const start=Date.parse('2026-10-01T00:00:00Z'),hour=3600000;
+  const event=(workId:string,at:number,eventKind='watch',known=true)=>({userId:user.id,workId,eventKind,section:'activity',source:'coast',sourceKey:`${workId}:${at}`,dateKnown:known,occurredAt:new Date(start+at)});
+  await db.insert(socialActivity).values([
+   ...parts.map((id,index)=>event(id,index*hour)),
+   // Seventy films between the newest episodes, sixty before the whole run.
+   ...films.map((id,index)=>event(id,index<70?(count-1-index)*hour-60000:-(index+10)*hour)),
+   event(track,-900*hour,'listen'),event(track,(count-2)*hour+1000,'listen'),event(old,0,'watch',false),
+  ]);
+  const seen:{id:string;count:number;workId:string;listenNumber:number}[]=[];
+  let next:Record<string,unknown>={},pages=0;
+  do{
+   const page=await activityFeed(user.id,next);
+   seen.push(...page.events);next={...page.next};pages++;
+   if(pages===1)expect(page.events[0]).toMatchObject({count,workId:parts.at(-1)});
+   if(!page.hasMore)break;
+  }while(pages<9);
+  expect(pages).toBe(3);
+  expect(seen).toHaveLength(1+films.length+3);
+  expect(new Set(seen.map(entry=>entry.id)).size).toBe(seen.length);
+  expect(seen.filter(entry=>entry.workId===track).map(entry=>entry.listenNumber)).toEqual([2,1]);
+  expect(seen.at(-1)?.workId).toBe(old);
+  expect((await activityFeed(user.id,{mediaKind:'movie'})).events).toHaveLength(60);
+ }finally{
+  if(owner)await db.delete(users).where(eq(users.id,owner));
+  await db.delete(media).where(inArray(media.id,ids));await db.delete(works).where(inArray(works.id,[...ids,track]));
+ }
+});
