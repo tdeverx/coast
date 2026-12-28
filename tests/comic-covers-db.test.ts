@@ -5,6 +5,7 @@ import { streamComicCover } from '../src/lib/providers/comic-vine/artwork.server
 import type { SessionUser } from '../src/lib/server/auth';
 import { getConfig } from '../src/lib/server/config';
 import { getSql } from '../src/lib/server/db';
+import { queueProviderRequest } from '../src/lib/server/security/request-priority';
 import * as transport from '../src/lib/server/security/provider-fetch';
 
 const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
@@ -18,10 +19,14 @@ beforeAll(async () => {
   if (process.env.COAST_DB_TEST !== '1') return;
   await getSql()`insert into users(id,username,role) values(${user},${'comic-covers-' + user},'admin')`;
   await updateConfig(admin, { ...await getConfig(), cacheServerArtwork: true });
-  network = spyOn(transport, 'secureProviderFetch').mockImplementation(async (config, path) => {
-    asked.push(`${config.baseUrl}${path}`);
-    most = Math.max(most, ++at);
-    try { await Bun.sleep(5); return await answer(); } finally { at--; }
+  network = spyOn(transport, 'secureProviderFetch').mockImplementation(async (config, path, _init, options) => {
+    const send = async () => {
+      asked.push(`${config.baseUrl}${path}`);
+      most = Math.max(most, ++at);
+      try { await Bun.sleep(5); return await answer(); } finally { at--; }
+    };
+    // As the real one does: only a stream stays out of the line that facts about comics wait in.
+    return options?.stream ? send() : queueProviderRequest(config.baseUrl, 0, send);
   });
 });
 beforeEach(() => { asked = []; most = 0; answer = cover; });
@@ -40,6 +45,13 @@ run('a page full of covers waits its turn, and none is sent elsewhere', async ()
   const all = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(`page-${i}`, 'card')));
   expect(all.every(({ status }) => status === 200)).toBe(true);
   expect(most).toBe(4);
+});
+
+run('covers do not wait for the pause between two requests for facts about comics', async () => {
+  await queueProviderRequest('https://comicvine.gamespot.com', 18_100, async () => {});
+  const began = performance.now();
+  expect((await ask('unpaced')).status).toBe(200);
+  expect(performance.now() - began).toBeLessThan(5000);
 });
 
 run('whoever leaves while waiting frees the place', async () => {

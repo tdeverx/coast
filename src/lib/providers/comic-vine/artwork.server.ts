@@ -35,13 +35,17 @@ async function inTurn<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T
 
 /** After it didn't answer, nobody waits for it for a while. */
 const rest = 60_000;
+/** The whole of one cover, so a slow one gives its place back. */
+const longest = 10_000;
 let away = 0;
 
 async function download(source: string, signal: AbortSignal): Promise<Uint8Array | null> {
   if (away > Date.now()) return null;
   const { origin, pathname } = new URL(source);
   try {
-    const response = await secureProviderFetch({ baseUrl: origin, approved: true, allowedPorts: [443], timeoutMs: artworkTimeoutMs }, pathname, { signal, headers: { accept: 'image/*', 'User-Agent': 'Coast' } }, { maxBytes: 20 * 1024 * 1024 });
+    // As a stream it stays out of the line for facts about comics, which leaves 18 seconds between two requests. This has its own turns.
+    const response = await secureProviderFetch({ baseUrl: origin, approved: true, allowedPorts: [443], timeoutMs: artworkTimeoutMs }, pathname,
+      { signal: AbortSignal.any([signal, AbortSignal.timeout(longest)]), headers: { accept: 'image/*', 'User-Agent': 'Coast' } }, { stream: true, maxBytes: 20 * 1024 * 1024 });
     if (!response.ok) {
       await response.body?.cancel();
       if (response.status === 429 || response.status >= 500) away = Date.now() + rest;
