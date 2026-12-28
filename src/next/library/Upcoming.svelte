@@ -1,7 +1,7 @@
 <!--
   What is upcoming, from edge to edge and both ways: what happens on a line of its own, then every network. The other way to see home.
   Events are the parties someone goes to and what they follow that comes out on a day: a movie, an album, a book, a game. What starts on a network stands on the line of that.
-  It goes from a week ago to a week from now, and only the days someone looks at are asked for.
+  By the hour it goes from a day ago to a day from now. After that it says what comes without the hours, a whole picture for each with its day.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -17,82 +17,79 @@
   import { planning } from '../planning/opening';
   import { useBar } from '../search/bar.svelte';
   import { shownOf } from '../titles';
-  import { DAY, Days, WEEK } from '../upcoming/days.svelte';
+  import { backOf, Between, DAY, linesOf, networkAt } from '../upcoming/days.svelte';
+  import { dayWord, lineOn, outlookOf, type Line } from '../upcoming/outlook';
   import { aheadOf } from './ahead.svelte';
-  import { api } from '#lib/ui/client.js';
-  import type { Coming, ComingAnswer } from '#lib/recommendations/your-rows.js';
-  import { byDay, cardOn, dayAt, morningOf } from './dates';
+  import { cardOn, dayAt } from './dates';
   import Nothing from './Nothing.svelte';
   let { known }: { known?: Known } = $props();
   const bar = useBar();
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), ahead = $derived.by(() => { const of = revision; return untrack(() => aheadOf(of)); });
   $effect(() => { const mine = ahead; untrack(() => { if (!mine.known) void mine.more(); }); });
-  const days = untrack(() => new Days(ahead.first));
-  $effect(() => { void days.load(0); return () => days.stop(); });
-  /** What you follow that came out in the week before, asked for once someone goes back. */
-  let past = $state.raw<Coming[]>([]), asked = false;
-  const back = async () => {
-    if (asked) return;
-    asked = true;
-    try { past = (await api<ComingAnswer>(`for-you/coming?${new URLSearchParams({ from: morningOf(ahead.first, -WEEK).toISOString(), to: morningOf(ahead.first, 0).toISOString() })}`, undefined, 'GET')).coming; } catch { /* The days are there without it. */ }
-  };
-
-  /** by hand: when what comes out on a day stands on the line, each for this long, so no two are on at once */
-  const OUT = 9 * 60, LONG = 120;
-  const parties = $derived(planning.going().filter(({ startsAt }) => startsAt));
-  /** What you follow that has a day and no network. */
-  const out = $derived([...[...byDay(past, dayAt(ahead.first, -WEEK))].flatMap(([day, all]) => (day < WEEK ? [[day - WEEK, all] as const] : [])), ...[...ahead.days].filter(([day]) => day <= WEEK)].flatMap(([day, all]) => all.filter(({ item }) => item.kind !== 'episode').map((one, i) => ({ one, at: day * DAY + (one.hour ?? OUT + i * LONG) }))));
-  const events = $derived<Slot[]>([
-    ...out.map(({ one, at }) => ({ id: one.id, name: one.name, line: one.line, art: one.art, at, minutes: LONG })),
-    ...parties.map((party) => ({ id: `party ${party.id}`, name: party.name ?? party.titles[0]?.title ?? 'Watch party', line: 'Watch party', art: party.titles[0] ? picturesOf(party.titles[0], true)[0] ?? '' : '', at: Math.round((new Date(party.startsAt!).getTime() - ahead.first.getTime()) / 60000), minutes: LONG })),
-  ].filter(({ at }) => at >= -WEEK * DAY && at < (WEEK + 1) * DAY).sort((a, b) => a.at - b.at));
-  const channels = $derived([...(events.length ? [{ name: 'Events', all: events }] : []), ...days.channels]);
-  $effect(() => known?.show([...days.items.keys()]));
-
-  const minuteNow = () => Math.round((Date.now() - ahead.first.getTime()) / 60000);
-  let now = $state(untrack(minuteNow));
+  const first = untrack(() => ahead.first), minuteNow = () => Math.round((Date.now() - first.getTime()) / 60000);
+  let now = $state(minuteNow());
   $effect(() => { const timer = setInterval(() => (now = minuteNow()), 10_000); return () => clearInterval(timer); });
-  /** Midnight says which day begins. */
-  const says = (minutes: number) => (minutes % DAY ? clock(((minutes % DAY) + DAY) % DAY) : new Date(ahead.first.getFullYear(), ahead.first.getMonth(), ahead.first.getDate() + minutes / DAY).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric' }));
+  /** by hand: how many days after the hours every network says what comes. What someone follows goes on for as long as anybody knows. */
+  const AFTER = 7;
+  /** A day back and a day on, from one full hour to another, so it stays where it is while someone looks. */
+  const begun = untrack(() => Math.floor(now / 60) * 60), start = begun - DAY, ends = begun + DAY + 60;
+  const day = new Between(first, start, ends), week = new Between(first, ends, ends + AFTER * DAY);
+  $effect(() => { void day.load(); void week.load(); return () => { day.stop(); week.stop(); }; });
+
+  /** by hand: a party has the line for this long */
+  const LONG = 120;
+  const parties = $derived(planning.going().filter(({ startsAt }) => startsAt).map((party) => ({ id: `party ${party.id}`, name: party.name ?? party.titles[0]?.title ?? 'Watch party', line: 'Watch party', art: party.titles[0] ? picturesOf(party.titles[0], true)[0] ?? '' : '', at: Math.round((new Date(party.startsAt!).getTime() - first.getTime()) / 60000), minutes: LONG })).sort((a, b) => a.at - b.at));
+  const outlook = $derived(outlookOf(week.airing, ahead.coming, first, ends, ({ item, art }) => ('href' in item ? art : backOf(item) ?? art)));
+  const outs = $derived(new Map(outlook.flatMap(({ later }) => later.map((one) => [one.id, one] as const))));
+  const events = $derived.by(() => {
+    const later = parties.filter(({ at }) => at >= ends).map(({ at, ...party }) => { const on = Math.floor(at / DAY); return { ...party, line: lineOn(first, on, party.line), day: on }; });
+    return { name: 'Events', all: parties.filter(({ at }) => at + LONG > start && at < ends), later: [...later, ...(outlook.find(({ name }) => name === 'Events')?.later ?? [])].sort((a, b) => a.day - b.day) };
+  });
+  /** When a line has something on again, from the hour it opened in. */
+  const soon = (all: Slot[]) => Math.min(Infinity, ...all.filter(({ at, minutes }) => at + minutes > begun).map(({ at }) => at));
+  /** What is on soonest first, so the page never opens on empty lines, and what is known later comes in under them. What comes stands on the first line of its network. */
+  const channels = $derived.by(() => {
+    const on = linesOf(day.airing, first).sort((a, b) => (soon(a.all) === soon(b.all) ? 0 : soon(a.all) - soon(b.all))), rest = new Map<string, Line>(outlook.filter(({ name }) => name !== 'Events').map((line) => [line.name, line]));
+    const lines = on.map((line) => { const later = rest.get(line.name)?.later; rest.delete(line.name); return { ...line, later }; });
+    return [...(events.all.length || events.later.length ? [events] : []), ...lines, ...[...rest.values()].sort((a, b) => Number(b.network) - Number(a.network) || a.name.localeCompare(b.name)).map(({ name, network, later }) => ({ name, href: network ? networkAt(name) : undefined, all: [] as Slot[], later }))];
+  });
+  const items = $derived(new Map(day.airing.map(({ item }) => [item.id, item])));
+  $effect(() => known?.show([...items.keys(), ...[...outs.values()].map(({ out }) => out.id)]));
+
+  /** Midnight says which day begins, and an hour of another day than today says which that is. */
+  const says = (minutes: number) => (minutes % DAY ? `${Math.floor(minutes / DAY) === Math.floor(now / DAY) ? '' : `${dayAt(first, Math.floor(minutes / DAY)).toLocaleDateString('en-GB', { weekday: 'short' })} `}${clock(((minutes % DAY) + DAY) % DAY)}` : dayAt(first, minutes / DAY).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric' }));
   let guide = $state<ReturnType<typeof Guide>>();
-  /** The first thing that is still on or comes after now. */
-  const next = $derived(Math.min(...channels.flatMap(({ all }) => all.filter(({ at, minutes }) => at + minutes > now).map(({ at }) => at))));
+  /** The first thing that is still on or comes after now, or else where the hours end. */
+  const next = $derived(Math.min(ends, ...channels.flatMap(({ all }) => all.filter(({ at, minutes }) => at + minutes > now).map(({ at }) => at))));
   /** by hand: a little less than a screen shows. An evening with nothing in it opens where the next thing begins, not on a black page. */
   const SOON = 180;
-  const opens = $derived((Number.isFinite(next) ? Math.max(now, next - SOON < now ? now : next) : now) - 15);
-  /** The first day in view, in minutes. */
-  let looks = $state(0);
-  /** When something begins. What comes out on a day has no hour, so there it is only the day. */
-  const waits = ({ id, at }: Slot, from: number) => {
-    const event = out.find(({ one }) => one.id === id)?.one, hour = !event || event.hour !== undefined;
-    // Only from the day someone looks at: what is not known before that changes nothing about what comes next.
-    if (!event && days.items.has(id) && !days.knows(Math.max(from, looks), at)) return;
-    const day = Math.floor(at / DAY) - Math.floor(now / DAY);
-    return `Next, ${hour && at - now < DAY ? clock(at) : day === 0 ? 'today' : day === 1 ? 'tomorrow' : new Date(ahead.first.getFullYear(), ahead.first.getMonth(), ahead.first.getDate() + Math.floor(at / DAY)).toLocaleDateString('en-GB', { weekday: 'long' })}`;
+  const opens = $derived(next === ends ? ends : Math.max(now, next - SOON < now ? now : next) - 15);
+  /** When something begins. What comes after the hours only has its day. Nobody says it before all of a line is known. */
+  const waits = ({ id, at }: Omit<Slot, 'art'>) => {
+    if (!day.known) return;
+    const later = outs.get(id)?.day ?? (id.startsWith('party ') && at >= ends ? events.later.find((one) => one.id === id)?.day : undefined);
+    return `Next, ${later === undefined ? clock(((at % DAY) + DAY) % DAY) : small(dayWord(first, later))}`;
   };
-  /** What is in view, so the days there and the one after are asked for, and what you follow as far as that. */
-  const seen = (from: number, to: number) => {
-    bar.away = now < from || now > to; looks = Math.floor(from / DAY) * DAY;
-    if (from < 0) void back();
-    for (let day = Math.floor(from / DAY); day <= Math.floor(to / DAY) + 1; day++) void days.load(day);
-  };
-  /** Whether it stood where it opens once. That is known when every day up to the next thing is. */
+  /** A weekday and a month keep their capital. */
+  const small = (word: string) => (word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word);
+  const last = $derived(ends + Math.max(0, ...channels.map(({ later }) => later?.length ?? 0)) * 60);
+  /** Near the end of what comes it asks what comes after that. */
+  const seen = (from: number, to: number) => { bar.away = now < from || now > to; if (from >= ends && to >= last - 60) void ahead.more(); };
+  /** Whether it stood where it opens once. With nothing in these hours that is what comes, so that has to be known. */
   let placed = false;
-  $effect(() => {
-    if (placed) return;
-    if (Number.isFinite(next) && Math.floor(next / DAY) < days.missing || days.missing > WEEK) { if (guide) void tick().then(() => { placed = true; untrack(() => guide?.show(opens, false)); }); }
-    else void days.load(days.missing);
-  });
+  const ready = $derived(day.known && (next < ends || week.known && ahead.known > 0));
+  $effect(() => { if (!placed && ready && guide) void tick().then(() => { placed = true; untrack(() => guide?.show(opens, false)); }); });
   // by hand: a quarter of an hour of what has just been
   $effect(() => { bar.now = () => guide?.show(now - 15); });
-  const none = $derived(!channels.length && days.missing > WEEK && ahead.known > 0);
+  const none = $derived(!channels.length && day.known && week.known && ahead.known > 0);
 </script>
 
 {#snippet nothing()}<Nothing id="upcoming" name="Nothing coming up" story="What is on, and what you follow, shows here before it comes out." />{/snippet}
-{#snippet all()}{#if channels.length}<Guide whole bind:this={guide} {channels} start={-WEEK * DAY} ends={(WEEK + 1) * DAY} {now} {says} {waits} onat={seen} onopen={(href) => void goto(href)}>{#snippet children(slot, picture)}
-  {@const item = days.items.get(slot.id)}{@const one = item ? undefined : out.find(({ one }) => one.id === slot.id)?.one}
-  {#if item}<Title title={shownOf(item, true)} wide still {picture} {known} />
-  {:else if one}<Title title={cardOn(one)} wide still {picture} {known} />
+{#snippet all()}{#if channels.length}<Guide whole bind:this={guide} {channels} {start} {ends} after="Coming up" {now} {says} {waits} onat={seen} onopen={(href) => void goto(href)}>{#snippet children(slot, picture)}
+  {@const item = items.get(slot.id)}{@const shown = item && shownOf(item, true)}{@const later = item ? undefined : outs.get(slot.id)}
+  <!-- Where it stands says when it is on, so its card says no other day. -->
+  {#if shown}<Title title={{ ...shown, facts: { ...shown.facts, comes: undefined } }} wide still {picture} {known} />
+  {:else if later}<Title title={cardOn(later.out)} wide still {picture} {known} />
   {:else}<Card shape="wide" name={slot.name} line={slot.line} {picture} onclick={() => planning.see(slot.id.slice(6))} />{/if}
 {/snippet}</Guide>{/if}{/snippet}
 
