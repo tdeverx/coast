@@ -5,6 +5,7 @@
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
   import type { Snippet } from 'svelte';
+  import { useColours } from '../materials/colours.svelte';
   import Fade from '../materials/Fade.svelte';
   import Shade from '../materials/Shade.svelte';
   import { inkOf, useAnswer } from '../materials/answer.svelte';
@@ -29,7 +30,7 @@
     under?: Snippet;
   } = $props();
   // Pointed at and reached by the keys are one thing here. Only being held down comes from the hand.
-  const answer = useAnswer(() => true, () => false), steps = $derived(Math.max(answer.steps, Number(lit) + Number(!!tile.here)));
+  const answer = useAnswer(() => true, () => false), steps = $derived(Math.max(answer.steps, Number(lit) + Number(!!tile.here))), colours = useColours(() => !!answer.steps);
   const fit = $derived(tile.fit ?? 'line'), big = $derived(fit === 'row' || fit === 'banner'), behind = $derived(tile.shape === 'behind' && tile.art), inline = $derived(big && !!tile.inline);
   const id = $derived(now ? tile.id : undefined), says = $derived(tile.says ?? [tile.label, tile.line].filter(Boolean).join(', '));
 </script>
@@ -37,7 +38,7 @@
 {#snippet picture(src: string)}<img data-cover {@attach unbroken} {src} alt="" />{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
-<div class="tile" data-corner data-answer={steps || undefined} data-greys={answer.steps ? 'off' : undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} data-art={tile.art && !tile.person && !behind ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
+<div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} data-art={tile.art && !tile.person && !behind ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint} {@attach colours}>
   {#if behind}<!-- One fade in the other, as in a `Surface` with `art`. --><span class="behind">{#if tile.fades}<Fade edge="left"><Fade edge="left">{@render picture(behind)}</Fade></Fade>{:else}{@render picture(behind)}<Shade edge="left" />{/if}{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
   {#if tile.href}<a class="hit" data-hit data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
   {:else}<button class="hit" data-hit data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}

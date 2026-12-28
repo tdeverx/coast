@@ -17,7 +17,7 @@
 [data-hit] { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
 [data-hit]:not([data-tint]) { background: none; }
 
-/* A picture of something that is not there is in black and white, where the app has `grey` on. Its address says which one it is, and a piece that draws its picture in another way says `data-grey`. The nearest `data-greys` round it decides: `off` gives the colours back, as on what is pointed at. Whatever a piece sets for itself counts first, and takes `--grey` along. */
-:where([data-greys]) { --greys: grayscale(1); }
-:where([data-greys='off']) { --greys: ; }
-:where(img[src$='#grey'], [data-grey]) { --grey: var(--greys, ); filter: var(--grey); transition: filter var(--motion); }
+/* A picture of something that is not there is in black and white, where the app has `grey` on. Its address says which one it is, and a piece that draws its picture in another way says `data-grey`. The nearest `data-greys` round it decides, and `off` gives the colours back. What is pointed at has as much of them as `--colours` says, from 0 to 1, see `materials/colours.svelte.ts`. Whatever a piece sets for itself counts first, and takes `--grey` along. */
+:where([data-greys]) { --greys: 1; }
+:where([data-greys='off']) { --greys: 0; }
+:where(img[src$='#grey'], [data-grey]) { --grey: grayscale(max(0, var(--greys, 0) * (1 - var(--colours, 0)))); filter: var(--grey); transition: filter var(--fades, var(--motion)); }
