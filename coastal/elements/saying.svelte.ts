@@ -2,6 +2,9 @@ import type { Ends, NoteContent } from './note';
 import { saying } from './note';
 import { pointed } from '../materials/pointed';
 
+/** One press of Escape sends one away, wherever on the screen they are said. One that closed something is spent on that. */
+const spent = new WeakSet<Event>();
+
 /**
  * Which of the notes are being said, and for how long. Everything that says notes works by this, so they all behave the same:
  * the newest one, or as many of the newest as there is room for with the oldest of those on top, so nothing changes places
@@ -48,7 +51,7 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     const look = () => { hidden = document.hidden; }, stop = new AbortController();
     look();
     document.addEventListener('visibilitychange', look, { signal: stop.signal });
-    window.addEventListener('keydown', (event) => { if (event.key === 'Escape') leave(); }, { signal: stop.signal });
+    window.addEventListener('keydown', (event) => { if (event.key === 'Escape' && front && !event.defaultPrevented && !spent.has(event)) { spent.add(event); leave(); } }, { signal: stop.signal });
     return () => stop.abort();
   });
   // What comes up under a pointer that is already there is held as well.
@@ -72,7 +75,8 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
       const past = pointed(node, (is) => { over = is; if (!is) off(); });
       node.addEventListener('focusin', (event) => { if ((event.target as Element).matches(':focus-visible')) on(); }, { signal });
       node.addEventListener('focusout', off, { signal });
-      return () => { stop.abort(); past(); };
+      // Gone from under a pointer it is let go too.
+      return () => { stop.abort(); past(); over = false; off(); };
     },
   };
 }
