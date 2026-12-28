@@ -12,7 +12,7 @@ One titled part of a page. A row runs past both edges and always settles on a ca
 | `shown` | `string` | `''` | Which of several rows this is, like a season. Another one comes into focus in its place, and `children` hears which to draw. |
 | `at` | `number` | `0` | What a row starts at, counted from 0. What comes before it is there to scroll back to. |
 | `end` | `Snippet` |  | What chooses between the rows, beside the title. Under it where that is too narrow. |
-| `alone` | `boolean` | `false` | What chooses says it all, so the title is only heard. |
+| `alone` | `boolean` | `false` | What chooses says it all, or the page does, so the title is only heard. |
 | `aside` | `boolean` | `false` | A side stays open next to it, so what is in it ends clear of that. Not on a screen too small for both. |
 | `says` | `Snippet` |  | The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. |
 | `steps` | `boolean` | `false` | Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. |
@@ -58,7 +58,7 @@ With `shown` one section holds several rows and shows one of them, like the seas
 </Section>
 ```
 
-With `alone` what is in `end` stands there without the title, for a page whose tabs already say where you are. The title is still its name for a screen reader.
+With `alone` what is in `end` stands there without the title, for a page whose tabs already say where you are. The title is still its name for a screen reader. Without `end` and `steps` there is no line for a title at all.
 
 ```svelte
 <Section title="Backstage" list alone {end} shown={tab}>…</Section>
