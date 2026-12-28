@@ -2,7 +2,7 @@
   The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
-  What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. So is what stands `after` it.
+  What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
 <script lang="ts" generics="T extends object">
@@ -17,7 +17,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, start, after, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -44,10 +44,8 @@
     foot?: boolean;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
-    /** What stands after it, on its right, like a `Fold` with what a page can be set to. Open it takes that in too. */
-    after?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
-    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. `after`: what stands after it did, and it opens from where this begins, for a screen without room for it further on. */
-    over?: boolean | 'after';
+    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
+    over?: boolean;
     input?: HTMLInputElement;
     /** The button it is at rest, to hand the keys back to. */
     element?: HTMLElement;
@@ -72,10 +70,6 @@
   const given = $derived(room ?? around);
   /** What stands before it takes of the room. */
   let lead = $state(0);
-  /** And what stands after it. */
-  let trail = $state(0);
-  /** How wide it is itself. What opens over it from after it begins where this does. */
-  let own = $state(0);
   /** How wide the words in it are at rest. */
   let hug = $state<number>();
   /** by hand: as many of them as there is room for */
@@ -98,8 +92,8 @@
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
-  <div class="bar" bind:offsetWidth={own}><Surface material="glass" size="panel" shape="pill" nest holds connected={!!over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
-    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead - trail), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
+  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
+    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
@@ -117,7 +111,6 @@
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
     {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about} class:over-foot={foot} {@attach follow('--top', () => top, 'push')}>{@render draws(list, now)}</div>{/snippet}</Swap>{/if}
   </Surface></div></div>
-  {#if after}<div class="after" bind:offsetWidth={trail} {@attach share('--back', () => over === 'after')} {@attach follow('--own', () => own, 'push')}><div class="trail">{@render after(open, glass)}</div></div>{/if}
 </div></Group>
 </div>
 
@@ -132,8 +125,6 @@
   .row { display: flex; }
   /* The gap goes along with what is taken in. */
   .lead { padding-inline-end: calc((1 - var(--takes)) * var(--off)); }
-  .after { --back: 0; --own: 0px; margin-inline-start: calc(-1 * var(--back) * (var(--own) + var(--off))); }
-  .trail { padding-inline-start: calc((1 - var(--full)) * var(--off)); }
   /* Open it is higher than what stands beside it, and keeps its middle at the same height. */
   .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
   /* At rest one control high. Open as high and as round as the line of a `Chat`, and what is in it goes in as far. Small it is one control, round, with its icon in the middle. */

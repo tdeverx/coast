@@ -3,11 +3,11 @@ import type { IconName } from '../../coastal';
 
 /** `rows` and `grid` are the two ways to explore. `bar` has the media bar at its foot, and `other` is not for exploring. */
 export type Shape = 'rows' | 'grid' | 'both' | 'bar' | 'other';
-export type PageId = 'for-you' | 'later' | 'calendar' | 'lists' | 'genres' | 'movies' | 'shows' | 'progress' | 'genre' | 'studio' | 'person' | 'list' | 'cast' | 'title';
+export type PageId = 'for-you' | 'later' | 'upcoming' | 'lists' | 'genres' | 'movies' | 'shows' | 'progress' | 'genre' | 'studio' | 'person' | 'list' | 'cast' | 'title';
 /** `menu`: it is in the menu, so nothing leads back from it. */
 export type Page = { name: string; icon: IconName; menu?: 'core' | 'line' | 'library' };
 export const pages: Record<PageId, Page> = {
-  'for-you': { name: 'For You', icon: 'home', menu: 'core' }, later: { name: 'Later', icon: 'bookmark', menu: 'core' }, calendar: { name: 'Calendar', icon: 'calendar', menu: 'core' },
+  'for-you': { name: 'For You', icon: 'home', menu: 'core' }, later: { name: 'Later', icon: 'bookmark', menu: 'core' }, upcoming: { name: 'Upcoming', icon: 'calendar', menu: 'core' },
   lists: { name: 'Lists', icon: 'list', menu: 'line' }, genres: { name: 'Genres', icon: 'layers', menu: 'line' },
   movies: { name: 'Movies', icon: 'film', menu: 'library' }, shows: { name: 'Shows', icon: 'tv', menu: 'library' },
   progress: { name: 'Progress', icon: 'play' }, genre: { name: 'Fantasy', icon: 'layers' }, studio: { name: 'Studio', icon: 'film' }, person: { name: 'Person', icon: 'user' },
@@ -18,7 +18,7 @@ export type Line = { name: string; icon: IconName; /** What stands at its foot, 
 /** All of Coast, by what it is. Without `to` it can't be opened here. */
 export const map: { name: string; shape: Shape; all: Line[] }[] = [
   { name: 'Rows', shape: 'rows', all: [
-    { name: 'For You', icon: 'home', to: 'for-you' }, { name: 'Later', icon: 'bookmark', to: 'later' }, { name: 'Calendar', icon: 'calendar', foot: 'Day, week, month', to: 'calendar' },
+    { name: 'For You', icon: 'home', to: 'for-you' }, { name: 'Later', icon: 'bookmark', to: 'later' }, { name: 'Upcoming', icon: 'calendar', foot: 'Upcoming or guide', to: 'upcoming' },
     { name: 'Lists', icon: 'list', foot: 'New list', to: 'lists' }, { name: 'Genres', icon: 'layers', to: 'genres' }, { name: 'Your profile', icon: 'user', foot: 'Not built yet' },
   ] },
   { name: 'Grid', shape: 'grid', all: [

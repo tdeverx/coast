@@ -4,12 +4,12 @@ import { changed, kinds, wordsOf, type Setting } from '../../src/next/narrow';
 import { answer, plain, settingsOf, type Said } from '../../src/next/library/sentence';
 import { Picks } from '../card/picks.svelte';
 import * as pool from '../row-styles/pool';
-import type { View as Part } from '../progress/views';
-import { dateOf, genres, mondayOf, say, shelved, titleOf, today } from './data';
+import { partsOf, viewsOf, type View as Part } from '../progress/views';
+import { inPart } from '../see-all/data';
+import { genres, say, shelved, titleOf, today } from './data';
 import { pages, type PageId } from './pages';
 
 export type At = { page: PageId; title?: string };
-export type Span = 'day' | 'week' | 'month';
 /** What a library has at its foot: how it is ordered, which one it is, or all that is set as a sentence. */
 export type LibraryFoot = 'order' | 'types' | 'sentence';
 const read = (): At => { const page = location.hash.slice(1), title = page.startsWith('title-') ? page.slice('title-'.length) : ''; return title && titleOf(title) ? { page: 'title', title } : page in pages && page !== 'title' ? { page: page as PageId } : { page: 'for-you' }; };
@@ -22,7 +22,7 @@ export class Core {
   at = $state.raw<At>(read());
   trail = $state.raw<At[]>([]);
   #tops = new Map<string, number>();
-  menu = $state(false); filter = $state(false); searching = $state(false); query = $state(''); hub = $state(false);
+  menu = $state(false); searching = $state(false); query = $state(''); hub = $state(false);
   party = $state(false); foot = $state<LibraryFoot>('order'); says = $state(true);
   picks = new Picks();
 
@@ -34,7 +34,9 @@ export class Core {
   /** The two ways to see a page that has both. */
   whole = $state<Record<string, 'rows' | 'all'>>({});
   readonly wholeNow = $derived(this.whole[this.at.page] ?? 'rows');
+  /** Which part of your progress, the same in its row and on its page. */
   part = $state<Part>('continue');
+  readonly parts = $derived(partsOf(viewsOf(false), [], this.part).map((one) => ({ ...one, disabled: !inPart(one.value as Part).length })));
   crew = $state('cast');
   kind = $state<Record<string, string>>({});
   readonly kindNow = $derived(this.kind[this.at.page] ?? '');
@@ -58,7 +60,7 @@ export class Core {
       const own = this.isLibrary ? genres.filter((name) => this.#all.some((one) => one.genres.includes(genres.indexOf(name)))) : [];
       return settingsOf({ said: this.saidNow, say: this.say, begins, kind: page === 'shows' ? 'show' : 'movie' }, { genres: own, parts: this.isLibrary ? [] : kinds.slice(1) });
     }
-    return ['for-you', 'later', 'calendar', 'progress'].includes(page) ? [{ key: 'kind', label: 'Kind', icon: 'film', value: this.kindNow, choices: kinds, set: (value) => { this.kind = { ...this.kind, [page]: value }; } }] : [];
+    return ['for-you', 'later', 'upcoming', 'progress'].includes(page) ? [{ key: 'kind', label: 'Kind', icon: 'film', value: this.kindNow, choices: kinds, set: (value) => { this.kind = { ...this.kind, [page]: value }; } }] : [];
   });
   /** What the filter has: what stands at the foot is not said twice. */
   readonly atFoot = $derived(!this.isLibrary || this.foot === 'types' ? [] : this.foot === 'order' ? ['order'] : this.settings.map(({ key }) => key).filter((key) => key !== 'long'));
@@ -67,21 +69,15 @@ export class Core {
   readonly set = $derived(changed(this.narrow).length > 0);
   clear = (all = this.narrow) => { for (const { choices, plain = choices[0]!.value, set } of changed(all)) set(plain); };
 
-  /** The calendar: how much of it is there at once, and a day in that. */
-  span = $state<Span>('month');
+  /** What is coming, as rows or as a guide. */
+  coming = $state<'upcoming' | 'guide'>('upcoming');
+  /** Which day of the guide is in sight. */
   day = $state(today);
-  readonly month = $derived.by(() => { const date = dateOf(this.day), first = this.day - date.getUTCDate() + 1; return { first, many: new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate() }; });
-  /** The days it is about. */
-  readonly days = $derived(this.span === 'day' ? { from: this.day, many: 1 } : this.span === 'week' ? { from: mondayOf(this.day), many: 7 } : { from: this.month.first, many: this.month.many });
-  readonly near = $derived(this.span === 'day' ? (this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' })) : say(this.span === 'week' ? mondayOf(this.day) + 3 : this.day, { month: 'long' }));
-  step = (by: number) => {
-    if (this.span === 'month') { const next = by > 0 ? this.month.first + this.month.many : this.month.first - 1; this.day = next; if (by < 0) this.day = this.month.first; if (this.month.first <= today && today < this.month.first + this.month.many) this.day = today; }
-    else this.day += by * (this.span === 'week' ? 7 : 1);
-  };
-  spans = (to: Span, day = this.day) => { this.day = day; this.span = to; scrollTo({ top: 0, behavior: 'instant' }); };
-
+  /** Whether now is out of sight there, and the way back to it. */
+  away = $state(false);
+  toNow = () => {};
   /** What the menu says. A title says its own name, large, so there it is only the button. */
-  readonly here = $derived(!this.says || this.at.title ? undefined : this.at.page === 'calendar' ? this.near : this.at.page === 'studio' ? pool.houses[1]!.name : this.at.page === 'person' ? pool.person.name : this.page.name);
+  readonly here = $derived(!this.says || this.at.title ? undefined : this.at.page === 'upcoming' && this.coming === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? pool.houses[1]!.name : this.at.page === 'person' ? pool.person.name : this.page.name);
   go = (at: At) => { location.hash = hashOf(at); };
   open = (id: string) => { if (titleOf(id)) this.go({ page: 'title', title: id }); };
   back = () => this.go(this.trail.at(-1) ?? { page: 'for-you' });
@@ -92,7 +88,7 @@ export class Core {
     this.#tops.set(from, scrollY);
     const returns = !!last && hashOf(last) === hashOf(next);
     this.trail = pages[next.page].menu ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
-    this.at = next; this.menu = this.filter = this.searching = false; this.query = ''; this.picks.stop();
+    this.at = next; this.menu = this.searching = false; this.query = ''; this.picks.stop();
     if (matchMedia('(max-width: 816px)').matches) this.hub = false;
     const top = returns ? this.#tops.get(hashOf(next)) ?? 0 : 0;
     // by hand: a grid only knows how high its lines are once they stand there, so it is brought back once more after that

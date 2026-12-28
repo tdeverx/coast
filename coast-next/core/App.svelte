@@ -1,5 +1,5 @@
 <!--
-  The way round Coast, to click through. What stands where is the same on every page: the top left goes anywhere, the foot belongs to the page, and between them is only what the page is about.
+  The way round Coast, to click through. What stands where is the same on every page: the top left goes anywhere and holds what the page can be set to, the foot belongs to the page, and between them is only what the page is about.
   The sidebar has every page there is, and what of this can be set another way.
 -->
 <script lang="ts">
@@ -51,7 +51,7 @@
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.title ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
 {#snippet bar()}<Dock at="top" shown={!covered} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
-{#snippet pill()}<Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} bind:width={wide} shown={!alone && !(screen.phone && (core.menu || core.filter))} />{/snippet}
+{#snippet pill()}<Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} bind:width={wide} shown={!alone && !(screen.phone && core.menu)} />{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={core.hub} />{/snippet}
 {#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={() => (core.hub = false)}><Stack>
   <Stack gap="nest"><Text role="title">Foot of Movies and Shows</Text>

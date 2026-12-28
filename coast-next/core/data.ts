@@ -20,7 +20,6 @@ export const today = Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.
 export const dateOf = (day: number) => new Date(day * DAY);
 const say = (day: number, how: Intl.DateTimeFormatOptions) => dateOf(day).toLocaleDateString('en-GB', { ...how, timeZone: 'UTC' });
 export { say };
-export const mondayOf = (day: number) => day - ((dateOf(day).getUTCDay() + 6) % 7);
 
 export type Out = { id: string; title: Title; line: string; /** Minutes since midnight. */ at: number; day: number };
 const lying = pool.screen.filter(({ wide }) => wide);
@@ -30,6 +29,19 @@ export function outOn(day: number, kind = ''): Out[] {
   return Array.from({ length: many }, (_, i) => { const title = lying[some(day * 7 + i, lying.length)]!, show = title.kind === 'show'; return { id: `${day} ${i} ${title.id}`, title, day, at: 19 * 60 + some(day + i, 6) * 30, line: show ? `Season ${1 + some(day + i, 4)}, episode ${1 + some(day * 3 + i, 9)}` : 'Comes out' }; })
     .filter(({ title }) => !kind || title.kind === kind);
 }
-export const channels = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV'];
-/** What is on that evening. What comes out that day stands first. */
-export const eveningOf = (day: number) => { const out = outOn(day); return channels.map((name, line) => { const mine = [out[line], ...pool.wides(some(day * 5 + line, 90), 3, pool.aired).map((title, i): Out => ({ id: `${day} on ${line} ${i} ${title.id}`, title, day, at: 0, line: `Season ${1 + ((line + i) % 4)}, episode ${2 + i * 3}` }))].filter((one) => !!one).slice(0, 3); return { name, all: mine.map((one, i) => ({ ...one, at: 19 * 60 + line * 30 % 60 + i * 60 })) }; }); };
+/** by hand: a day in minutes, and how many of them the guide goes on for */
+export const DAY_LONG = 24 * 60, GUIDE = 7;
+const names = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV', 'Netflix', 'Paramount+', 'Hulu', 'Peacock', 'Syfy', 'FX', 'Starz'];
+/** Everything on every channel for a week, without a gap. What comes out that day is on at its own time. */
+export const channels = names.map((name, line) => ({ name, all: Array.from({ length: GUIDE }, (_, on) => {
+  const day = today + on, mine = outOn(day)[line], all: (Out & { minutes: number })[] = [];
+  for (let at = 0, i = 0; at < DAY_LONG; i++) {
+    const seed = day * 31 + line * 101 + i;
+    if (mine && at === mine.at) { all.push({ ...mine, at: at + on * DAY_LONG, minutes: 60 }); at += 60; continue; }
+    const movie = some(seed, 4) === 0, title = lying.filter(({ kind }) => (kind === 'movie') === movie)[some(seed + 7, 60)] ?? lying[some(seed, lying.length)]!;
+    const minutes = Math.min(movie ? 120 : [30, 60, 60][some(seed + 3, 3)]!, (mine && at < mine.at ? mine.at : DAY_LONG) - at);
+    all.push({ id: `${day} ${line} ${at} ${title.id}`, title, day, at: at + on * DAY_LONG, minutes, line: movie ? 'Movie' : `Season ${1 + some(seed + 1, 4)}, episode ${1 + some(seed + 2, 9)}` });
+    at += minutes;
+  }
+  return all;
+}).flat() }));
