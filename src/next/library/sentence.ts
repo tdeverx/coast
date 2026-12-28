@@ -71,3 +71,13 @@ export function lotsOf(titles: Shelved[], order: Order, kind: Kind, now = new Da
   const lots = [...found.values()], other = order === 'title' ? lots.findIndex(({ key }) => key === '#') : -1;
   return other < 0 ? lots : [...lots.slice(0, other), ...lots.slice(other + 1), lots[other]!];
 }
+
+/** What stands along the side: every letter from A to Z, so each is always in its place, also one with nothing under it. Of anything else only what there is. */
+export function marksOf(lots: Lot[], order: Order): { id: string; says: string; name?: string; many?: number; none?: boolean }[] {
+  const all = lots.map(({ key, short, mark, says, ids }) => ({ id: key, says: short, name: mark === NONE ? says : says ? `${mark} ${order === 'added' ? says : says.toLowerCase()}` : mark, many: ids.length }));
+  const letters = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+  // Another alphabet has its own, and nobody misses these there.
+  if (order !== 'title' || !all.some(({ id }) => letters.includes(id))) return all;
+  const at = new Map(all.map((one) => [one.id, one]));
+  return [...letters.map((says) => at.get(says) ?? { id: says, says, none: true }), ...all.filter(({ id }) => !letters.includes(id))];
+}

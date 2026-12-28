@@ -67,7 +67,8 @@ export interface LensMachine {
    */
   release(commit: boolean, now?: number): number;
   /** The selection changed from outside (keyboard, a controlled value). */
-  select(index: number, animate?: boolean, now?: number): void;
+  /** Coast: without `rises` it only slides there, for what follows something else, like a page that scrolls. */
+  select(index: number, animate?: boolean, now?: number, rises?: boolean): void;
   /** Coast: the lens stands still in the middle of the bar, and what is chosen flows under it. It takes the size of whatever is there. */
   hold(on: boolean): void;
   /** Coast: with `hold`, what is under it moved so many px towards the start. The lens gives as if it had gone that far itself. */
@@ -95,7 +96,9 @@ export function createLensMachine(
   selected: number,
   options: { reducedMotion?: () => boolean; profile?: LensProfile;
     /** Coast: the bar moves like a tab bar, the lens switches like the segmented control: it rises and leaves when the finger lifts, also for a key. */
-    calm?: boolean } = {},
+    calm?: boolean;
+    /** Coast: held, it stands on one segment and goes on to the next, never between two. */
+    steps?: boolean } = {},
 ): LensMachine {
   let layout = initial;
   const reduced = () => options.reducedMotion?.() ?? false;
@@ -293,7 +296,9 @@ export function createLensMachine(
       const raw = centre(contact.index) + delta;
       const edge = clamp(raw, first(), last());
       const half = width.target / 2;
-      const target = quiet
+      const target = options.steps
+        ? centre(contact.highlighted)
+        : quiet
         ? edge + (first() === last() || reduced() ? 0 : rubberBand(raw - edge, 12))
         : clamp(raw, bar.x + half, Math.max(bar.x + half, bar.x + bar.width - half));
       travel(contact.highlighted, target, config.follow);
@@ -314,10 +319,10 @@ export function createLensMachine(
       if (!waitingForArrival) lift.release(now);
       return selected;
     },
-    select(index, animate = true, now = performance.now()) {
+    select(index, animate = true, now = performance.now(), up = true) {
       if (held) return void (selected = index);
       if (contact) return;
-      const rises = !!options.calm && animate && index !== selected && !reduced();
+      const rises = up && !!options.calm && animate && index !== selected && !reduced();
       selected = index;
       if (rises) lift.press(now);
       travel(index, centre(index), config.settle, animate);

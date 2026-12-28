@@ -640,10 +640,10 @@ function swipeAway(held: (share: number) => void, away: () => void, way: 'right'
   };
 }
 
-/** Scrolls something sideways to a place, with the glass over it. Gives back how to stop. */
-function sideways(link: Link, view: HTMLElement, by: number, done: () => void, speed?: number) {
-  const spring = createSpring(), from = view.scrollLeft;
-  const put = (far: number) => { view.scrollLeft = from + far; link.moved([view]); };
+/** Scrolls something sideways to a place, or `down` to it, with the glass over it. Gives back how to stop. */
+function sideways(link: Link, view: HTMLElement, by: number, done: () => void, speed?: number, down = false) {
+  const along = down ? 'scrollTop' : 'scrollLeft', spring = createSpring(), from = view[along];
+  const put = (far: number) => { view[along] = from + far; link.moved([view]); };
   if (link.still) { put(by); done(); return () => {}; }
   springTo(spring, by, springOf('push'), speed);
   return link.glide((dt) => { const on = stepSpring(spring, dt); put(spring.value); if (!on) done(); return on; });
@@ -676,7 +676,7 @@ export function useMotion() {
     leave: (node: HTMLElement) => leaves(link, node),
     shifts: (moved?: () => void) => shifting(link, moved),
     follow: (name: `--${string}`, read: () => number | undefined, on: MotionName = 'refocus', unit: 'px' | 'deg' | '' = 'px', also?: Follows) => follow(link, springClock(on), name, read, unit, also),
-    scroll: (view: HTMLElement, by: number, done: () => void, speed?: number) => sideways(link, view, by, done, speed),
+    scroll: (view: HTMLElement, by: number, done: () => void, speed?: number, down?: boolean) => sideways(link, view, by, done, speed, down),
     swipe: (held: (share: number) => void, away: () => void, way: 'right' | 'down' = 'right') => swipeAway(held, away, way),
     share: (name: `--${string}`, there: () => Here, on: MotionName = 'push', also?: Parameters<typeof share>[4]) => share(link, springClock(on), name, there, also),
   };
