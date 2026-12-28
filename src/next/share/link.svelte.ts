@@ -75,7 +75,7 @@ export class SharedLink {
   #reading: string | undefined;
 
   /** `onown`: it waits for them on its own page. `onclaimed`: from here on the address needs no more than itself. */
-  constructor(private asked: Asked, private on: { play: (work: string) => Promise<void>; own: (work: string) => void; claimed: () => void }) {}
+  constructor(private asked: Asked, private on: { play: (work: string) => Promise<unknown>; own: (work: string) => void; claimed: () => void }) {}
 
   /** Nothing of their own account goes along: from here on what plays, plays through the link. Gives back what ends it. */
   begin(missing: boolean) {

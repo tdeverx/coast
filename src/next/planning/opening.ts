@@ -1,0 +1,6 @@
+import type { MediaView } from '#lib/ui/types.js';
+import type { PlannedParty } from '#lib/planning/parties.js';
+/** What is known already where a party is planned from. */
+export type Begins = { titles?: MediaView[]; /** The ids of friends. */ friends?: string[] };
+// The way to parties for later from the pages: to plan one, from a title, its menu or a friend, and to those someone goes to. The shell sets it to what the sidebar knows.
+export const planning: { open: (begins?: Begins) => void; /** Your own, and those you said yes to. */ going: () => PlannedParty[]; see: (id: string) => void } = { open: () => {}, going: () => [], see: () => {} };

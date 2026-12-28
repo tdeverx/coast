@@ -60,6 +60,13 @@ test('what is changed in a list that is there is kept one after the other, with 
   expect(asked).toEqual([['lists/l/items', { mediaId: 'c' }], ['lists/l/arrange', { chapters: [], entries: [{ id: 'real-c', chapter: undefined }, { id: 't-a', chapter: undefined }, { id: 't-b', chapter: undefined }] }], ['lists/l/items', { entryId: 't-b' }]]);
   making.beside(true); making.beside(false); expect(making.on).toBe(false);
 });
+test('put away while changes still wait, they go out with the id the server gave', async () => {
+  const { asked, making } = await made([one('a')]);
+  await making.edit('l'); making.put(one('c')); await Bun.sleep(5);
+  making.move(making.entries[1]!, 0); making.take('t-c'); making.beside(false); await Bun.sleep(5);
+  expect(making.on).toBe(false);
+  expect(asked.slice(1)).toEqual([['lists/l/arrange', { chapters: [], entries: [{ id: 'real-c', chapter: undefined }, { id: 't-a', chapter: undefined }] }], ['lists/l/items', { entryId: 'real-c' }]]);
+});
 test('put away, a new list waits as long as there is something in it', async () => {
   const { making } = await made();
   making.begin([one('a')]); making.beside(true); making.beside(false); expect(making.on).toBe(true);

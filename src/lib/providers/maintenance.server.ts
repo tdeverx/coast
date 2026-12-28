@@ -341,6 +341,15 @@ function runWorlds() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'watch-order',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { charting = null; });
 }
+/** News of the server for the webhooks an admin set up. Someone else's server may be slow, so nothing waits for it. */
+let telling: Promise<void> | null = null;
+function runWebhooks() {
+  telling ??= import('#lib/server/webhooks/round.server.js').then(({ webhookRound }) => webhookRound()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {operation:'webhooks',stage:'server-webhooks',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'webhooks',stage:'server-webhooks',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { telling = null; });
+}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -352,6 +361,7 @@ async function maintenanceTick() {
   runAvatarCleanup();
   runArtworkCopies();
   runWorlds();
+  runWebhooks();
   await expireMemberships();
   await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});

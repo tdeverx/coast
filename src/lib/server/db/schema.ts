@@ -524,8 +524,12 @@ export const providerItems = pgTable(
     kind: text('kind').$type<WorkKind>().notNull(),
     snapshot: jsonb('snapshot').$type<JsonObject>().notNull().default({}),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    // When a movie or an episode could first be played here. Empty until a round has seen that it can.
+    arrivedAt: timestamp('arrived_at', { withTimezone: true }),
   },
   (t) => [
+    index('provider_items_arriving_idx').on(t.id).where(sql`${t.arrivedAt} is null and ${t.kind} in ('movie','episode')`),
+    index('provider_items_arrived_idx').on(t.arrivedAt).where(sql`${t.arrivedAt} is not null`),
     uniqueIndex('provider_items_identity_unique').on(t.instanceId, t.externalId),
     index('provider_items_instance_guid_idx').on(t.instanceId,sql`replace(lower(${t.externalId}),'-','')`),
     index('provider_items_media_idx').on(t.mediaId),
@@ -1821,6 +1825,35 @@ export const apiWebhooks = pgTable('api_webhooks', {
  enabled:boolean('enabled').notNull().default(true),createdAt:createdAt(),
 },t=>[index('api_webhooks_user_idx').on(t.userId)]);
 
+/** Where an admin has the news of the server sent. `api_webhooks` are something else: what one person does, for an app of theirs. */
+export const serverWebhooks = pgTable('server_webhooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  format: text('format').$type<import('#lib/webhooks/model.js').Format>().notNull(),
+  // Both encrypted: with some of them the address alone lets anyone write there. `host` is what may be shown.
+  address: text('address').notNull(),
+  secret: text('secret'),
+  host: text('host').notNull(),
+  home: boolean('home').notNull().default(false),
+  on: boolean('on').notNull().default(true),
+  // Each kind that is sent, with the time from which on.
+  kinds: jsonb('kinds').$type<Partial<Record<import('#lib/webhooks/model.js').NewsKind, string>>>().notNull(),
+  wrong: text('wrong'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+/** News on its way. What went out stays a few days, so nothing is said twice. */
+export const serverWebhookSends = pgTable('server_webhook_sends', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  webhookId: uuid('webhook_id').notNull().references(() => serverWebhooks.id, { onDelete: 'cascade' }),
+  keys: text('keys').array().notNull().default([]),
+  news: jsonb('news').$type<import('#lib/webhooks/model.js').News>().notNull(),
+  state: text('state').$type<'waiting' | 'sent' | 'dropped'>().notNull().default('waiting'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [index('server_webhook_sends_idx').on(t.webhookId, t.state, t.createdAt)]);
+
 export const onboardingProvisioning = pgTable('onboarding_provisioning',{
  userId:uuid('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),
  connectionId:uuid('connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),
@@ -1837,7 +1870,34 @@ export const mediaPlans = pgTable('media_plans',{
  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),startsAt:timestamp('starts_at',{withTimezone:true}).notNull(),
  party:boolean('party').notNull().default(false),friends:jsonb('friends').$type<string[]>().notNull().default([]),
  state:text('state').notNull().default('scheduled'),createdAt:createdAt(),
+ /** What whoever plans a party calls it. */
+ name:text('name'),
+ /** What a planned party shows, one after another. Empty for a plan nobody was asked to. */
+ titles:jsonb('titles').$type<string[]>().notNull().default([]),
+ /** Minutes between two of them. */
+ pause:integer('pause').notNull().default(15),
+ /** The moments everyone who is asked can choose from. Until one is settled, `startsAt` is the first of them. */
+ slots:jsonb('slots').$type<string[]>().notNull().default([]),
+ /** Whose picture its ticket has, or its color. */
+ look:text('look'),note:text('note'),
+ /** What whoever comes may do. */
+ lets:jsonb('lets').$type<{bring:boolean;suggest:boolean;control:boolean}>().notNull().default({bring:false,suggest:false,control:false}),
+ /** Minutes before it that everyone is reminded. */
+ remind:integer('remind').notNull().default(15),
+ /** By title, who would like to have it on too. */
+ ideas:jsonb('ideas').$type<Record<string,string[]>>().notNull().default({}),
 },t=>[index('media_plans_user_start_idx').on(t.userId,t.startsAt)]);
+
+/** Who is asked to a planned party, and what they said. */
+export const mediaPlanGuests = pgTable('media_plan_guests',{
+ planId:uuid('plan_id').notNull().references(()=>mediaPlans.id,{onDelete:'cascade'}),
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ answer:text('answer').$type<'asked'|'yes'|'no'>().notNull().default('asked'),
+ /** Which of the moments they can make. */
+ slots:jsonb('slots').$type<string[]>().notNull().default([]),
+ /** When they would rather have it. */
+ wish:timestamp('wish',{withTimezone:true}),createdAt:createdAt(),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.planId,t.userId]}),index('media_plan_guests_user_idx').on(t.userId)]);
 
 export const playbackShares = pgTable('playback_shares',{
  id:uuid('id').primaryKey().defaultRandom(),ownerId:uuid('owner_id').notNull().references(()=>users.id,{onDelete:'cascade'}),

@@ -15,7 +15,7 @@
     },
     "drizzle/meta/_journal.json": {
       "previous": "d92f857e8d3a1dbc14bb1ac088350418e204230f0fe2af85232465ee92774971",
-      "current": "b07929fc73f78468aebbf9ac9ba347d244477d00dbdc55c8c13f4760e9179bef"
+      "current": "bc3ba4271737ee5bb806f34846182fbf0fc8a6e14246eafbe1145a81816691a0"
     },
     "src/hooks.server.ts": {
       "previous": "e88cb27c63aabba8737d0ee5e6644f2e4df2db3a387b9b35b6a6a27eb4f9dc7b",
@@ -23,15 +23,19 @@
     },
     "src/lib/catalogue/details.server.ts": {
       "previous": "6e3de6fca4d20ea828e0bf0e899154e5c28c67884de9feb562104296c06139ae",
-      "current": "85dfaea886c58eddd807942fdfa4bfb26e8fdaa4a73ffcc4baeae3e3224aa9d8"
+      "current": "3d97ec9f2fb3005ebe5cbfce50908db983c24f00c543f199436541e153369dfa"
     },
     "src/lib/diagnostics.ts": {
       "previous": "4fe2caad2ea7f124652aaaa5dfe6b321d69d725c6f69f44aa7e2c63f24f9d493",
-      "current": "ebbeeffa4b8e44ac8242a36e72e25c27a3ce87fdcd9c5fda9089e28a39e0b8ad"
+      "current": "42c85e71a70344f766d0d610c5c922e0dbd70a48d64543b55786d7c5f1672cf9"
     },
     "src/lib/notifications/model.ts": {
       "previous": "31f666ef9977f4821d45729ef1cba6299d1920416fa638a283e25738fa6fd309",
       "current": "05a6a1587162346399b9459553595077a600f27e219c81fde323e289737e1cb1"
+    },
+    "src/lib/planning/service.server.ts": {
+      "previous": "d276f36973eaa09ea3ea68ca5cba12e8f200ec5a8bd7b563535d27a5b9b8e04f",
+      "current": "4aea52be4559601d311775cb1c17c30654471c0d8073bd071e1ff65479da72fe"
     },
     "src/lib/playback/service.server.ts": {
       "previous": "95cc4ab21ed2b9f041f078145bf636be3dd4d5615b10d31488181cffc52cd0ca",
@@ -39,7 +43,11 @@
     },
     "src/lib/providers/maintenance.server.ts": {
       "previous": "85cc7c8678bdcc05abad821ce200c1a9a5cb64947875e0694a2d28cdd2e01af8",
-      "current": "eb359cf8b330994243072875c3f9a586ce451e0f61678839d7acab40c9d190b7"
+      "current": "8f10bd89c58952ed176eaa7b28039811b96e37d3a93d4354ee3281a7601a0416"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "396be784afadb50795a075c3835539701b1e241ba08f56198f9f624052b29c3d",
+      "current": "857efa1c6c745aae84910f236aec9b96372a9e5a6908de30b71dee9e9be2d4d2"
     },
     "src/lib/providers/tmdb/details.server.ts": {
       "previous": "e8fc915d458c05e2ac8e2be67d0da9672d29e8a92a427f4c964277919905f726",
@@ -47,7 +55,7 @@
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "35c1e33b4810a562aac27babc9b596ed832c40a154dc4517ba687e99ff9be8ff",
-      "current": "ba294d1183847741fe91ddd0a7fe0277ddc7a56791834691d50c771a5691c0c8"
+      "current": "f2726268a541aaf8d28c079d53c6e618f5de9459cb72d2c9c743a16e35f502d9"
     },
     "src/lib/server/api/requests.server.ts": {
       "previous": "a5419471cdfc465394e52918acf5929af6b330e5c6a8605558d01ce2e54bad85",
@@ -59,7 +67,7 @@
     },
     "src/lib/server/db/schema.ts": {
       "previous": "8ab236015b2b921543342af989d6c2813d18036ce90e817d2bc16f21457b468c",
-      "current": "745b1562c409f49b4f746908e6ffca006d76c738dc34b7a9cf7278e87b4e8fd5"
+      "current": "3548c2c337e92917b128c5d72b085a85db346d5a39c4bde634922a16841370a8"
     },
     "src/lib/server/notifications/inbox.ts": {
       "previous": "037fdaa738b775e0318ecfb9fd72a8435c9e68f5b78f930e5ab1a308abaaf09f",
@@ -83,7 +91,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290",
-      "current": "1acef7f3ac7aba9dee835e390b63d2b264aa091f5f9a7716066db8a33cb6c69a"
+      "current": "22a607a0d980ead3707bf4e9083d72983a851ff0b5b516fdeeb2fc9eb0dbf682"
     },
     "tests/media-detail-hydration.test.ts": {
       "previous": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48",
@@ -95,7 +103,7 @@
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f",
-      "current": "527738dba35d5bea4cd8b44cc71f340adbd6c61e2123a91d4f50efc81dcb6023"
+      "current": "022427dd023986e20c900e1457b483b58ec0c2adf97744ccc970496da9e2a924"
     }
   }
 }

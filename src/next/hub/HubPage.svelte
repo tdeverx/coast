@@ -4,6 +4,7 @@
   import Quick from '../settings/backstage/Quick.svelte';
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
+  import Planning from '../planning/Page.svelte';
   import Requests from '../requests/Page.svelte';
   import Everyone from './Everyone.svelte';
   import type { Hub } from './hub.svelte';
@@ -29,8 +30,9 @@
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
 {:else if id === 'backstage'}<Quick {hub} />
+{:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
-{:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties ? hub.going : undefined} ongone={hub.out} />{/if}
+{:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.may().parties ? hub.going : undefined} onplan={hub.planning.can ? () => hub.planning.begin({ friends: [friend.id] }) : undefined} ongone={hub.out} />{/if}

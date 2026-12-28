@@ -1,3 +1,5 @@
+import { networkDiagnosticCodes } from '#lib/diagnostics.js';
+import { classifyFailure, diagnosticErrorCode } from '#lib/server/diagnostics/index.js';
 import { getFeatureConfig,requireFeature } from '#lib/server/features.js';
 import {gamePersonCredits,gamePersonCreditSummary,storedGamePerson} from '#lib/games/credits.server.js';
 import {personCreditStatistics} from '#lib/media/person-insights.js';
@@ -114,7 +116,12 @@ export async function personDetails(id: number) {
   const stored=await storedGamePerson(id);if(stored)return stored;
   const adapter = await getTmdb();
   if (!adapter) error(503, 'Configure TMDB to view people and their credits.');
-  return peopleCache(`${adapter.cacheScope}:${id}`, () => adapter.person(id));
+  try { return await peopleCache(`${adapter.cacheScope}:${id}`, () => adapter.person(id)); }
+  catch (cause) {
+    const code = diagnosticErrorCode(cause);
+    if (networkDiagnosticCodes.some(one => one === code) || classifyFailure(cause) === 'timeout') throw new AppError(502, 'TMDB can’t be reached right now.', 'provider_unavailable');
+    throw cause;
+  }
 }
 /** A talk show, the news, or a role that is the person. */
 const asThemselves = ({ role, department, metadata }: PersonDetails['credits'][number]) => department === 'acting'
