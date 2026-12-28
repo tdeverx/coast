@@ -1,5 +1,6 @@
 <script module lang="ts">
   import type { About } from '../examples';
+  import { reactions } from '../../elements/chat';
   import { june, rowan, sol } from '../made-up';
   const from = { name: sol.name, art: sol.face };
   export const about: About = {
@@ -9,6 +10,7 @@
       'Felt by others': { line: { id: 'c', text: 'I knew it', from, signs: [{ sign: '😂', count: 2 }, { sign: '❤️', count: 1 }] } },
       'Felt, with who': { line: { id: 'e', text: 'Pause in ten?', from, signs: [{ sign: '👏', count: 2, by: [{ name: june.name, art: june.face }, { name: rowan.name, art: rowan.face }] }] } },
       'Still writing': { line: { id: 'f', text: '', from, writing: true } },
+      'Can be deleted': { line: { id: 'g', text: 'Not for everyone', from, removes: true }, reactions },
       'Long': { line: { id: 'd', text: 'If the dog doesn’t make it I’m leaving this party and never speaking to whoever picked this', from } },
     } }],
   };
@@ -19,4 +21,4 @@
   let { options }: Shown = $props();
 </script>
 
-<Group><Bubble {...options} onclick={() => {}} /></Group>
+<Group><Bubble {...options} onclick={() => {}} onremove={() => {}} /></Group>

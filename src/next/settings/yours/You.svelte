@@ -63,6 +63,6 @@
     {/if}
   </Cells>
   {#if settings.of(group('watching').settings).length || mine}<Lines of="watching" {settings} first={watching} always />{/if}
-  {#if home || homes.own.length}<Home {onopen} />{/if}
+  {#if home || homes.own.length || homes.invited.length}<Home {onopen} />{/if}
   {#if invites}<Invited />{/if}
 </Stack>

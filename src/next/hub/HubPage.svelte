@@ -1,6 +1,7 @@
 <!-- What a page of the hub has in it, wherever it stands. Activity is drawn by who scrolls it. -->
 <script lang="ts">
   import { Stack } from 'coastal';
+  import Quick from '../settings/backstage/Quick.svelte';
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
   import Planning from '../planning/Page.svelte';
@@ -23,11 +24,12 @@
   const path = $derived(id.split('/')), friend = $derived(path[0] === 'friends' && path[1] ? hub.friends.of(path[1]) : undefined), party = $derived(path[0] === 'party' ? hub.going.page(path[1]!) : undefined);
 </script>
 
-{#snippet settings()}<Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} />{/snippet}
+{#snippet settings()}<Yours path={path.slice(1)} user={hub.user()!} settings={hub.settings} themes={hub.themes} managed={hub.settings.account.managed} onopen={(at) => (hub.at = at)} onmake={hub.makes} />{/snippet}
 
 {#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
+{:else if id === 'backstage'}<Quick {hub} />
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />

@@ -12,6 +12,7 @@ A ticket round the one `Card`: when someone saw it, and with whom. Its paper is 
 | `faces` | `Face[]` | `[]` | Who else was there. |
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | Its paper in a colour, in place of the picture. |
 | `wide` | `boolean` | `false` | As wide as a panel, and its card with it, for one that has a page to itself. Its card is a `wide` one. |
+| `onclick` | `() => void` |  | Pressing the stub does this, the same as its card. The keyboard and screen readers have the card for it. |
 | `children` | `Snippet` | required | The `Card`. |
 
 <!-- /options -->
@@ -30,3 +31,4 @@ Approved, for a watch party and nothing else. Stands round a [Card](Card.md) in 
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.
 - What it says starts at its left, also where the ticket itself stands in the middle.
 - A card that is `alone` makes it a large one, for the ticket a page is about. The paper is as wide round it as round a small one.
+- `onclick` is for a ticket whose stub opens the same as its card, like a planned party. Give both the same one.

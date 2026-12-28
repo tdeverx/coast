@@ -1,8 +1,8 @@
 // What stands in a row: a card and the line under it that says why it is there, a day, a ticket or a line of television. No questions and no looks in here.
-import type { Airing } from '#lib/recommendations/your-rows.js';
+import type { Airing, CollectionsAnswer } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import type { Face } from 'coastal';
+import type { Face, Featured } from 'coastal';
 import { long } from '../card/badges';
 import { picturesOf } from '../pictures';
 import { nameOf, shownOf, type Shown } from '../titles';
@@ -27,7 +27,9 @@ export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [M
   /** What all of it leads to, the day that comes, and how long what is left of it takes, in minutes. */
   next?: MediaView; on?: Date; minutes?: number;
   /** You have seen all of it. */
-  ready?: boolean };
+  ready?: boolean;
+  /** What stands over the row across the page, which is what is in it. */
+  over?: Featured };
 /** What a row has in its title to choose from: how many stars, until when, or which network or studio. */
 export type Choice = string | number;
 
@@ -37,6 +39,11 @@ export const some = <Item>(all: Item[], many: number) => all.map((one) => [Math.
 export const ENOUGH = 3, MANY = 20, LINES = 3, MORE = 18;
 export const known = (item: ShelfItem): item is MediaView => !('href' in item);
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+/** A collection to stand across the page: another one each day, and none that is a shelf with half the library on it. The first few to try, as one can turn out to have too little. */
+export function featuredOf({ items, counts }: Pick<CollectionsAnswer, 'items' | 'counts'>, day: number): MediaView[] {
+  const fit = items.filter(({ id }) => (counts[id] ?? 0) >= ENOUGH && counts[id]! <= MANY);
+  return Array.from({ length: Math.min(LINES, fit.length) }, (_, i) => fit[(day + i) % fit.length]!);
+}
 /** What it has in common with all of these, by what the catalogue says it is. */
 export const shares = (item: MediaView, ...all: MediaView[]) => upper((item.genres ?? []).filter((genre) => all.every(({ genres }) => genres?.includes(genre))).slice(0, 2).join(', ').toLowerCase());
 export const made = ({ genres, runtimeMinutes, year }: MediaView) => [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', ');

@@ -87,6 +87,9 @@ export type UserSettings = {
   autoplayCountdownSeconds?: number;
   notificationsSilenced?: boolean;
   notices?: import('../../notifications/calm').NoticeSettings;
+  /** The emails they chose, and since when each is on. */
+  emails?: import('../../emails/model').EmailChoices;
+  emailsSince?: import('../../emails/model').EmailsSince;
   /** Busy with an end, or the last time that was: since when, until when, and what they were before. */
   busy?: import('../../social/status').Busy;
   notificationLevel?: 'silent' | 'normal' | 'persistent' | null;
@@ -149,6 +152,16 @@ export const homeProfiles = pgTable('home_profiles', {
   // A home is offered to one person at a time.
   uniqueIndex('home_profiles_handover_idx').on(t.ownerId).where(sql`${t.handoverUntil} is not null`),
 ]);
+
+/** Someone with an account who was asked into a home. After a no it stays for a while, so that they aren't asked again right away. */
+export const homeInvitations = pgTable('home_invitations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  memberId: uuid('member_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  declinedAt: timestamp('declined_at', { withTimezone: true }),
+  createdAt: createdAt(),
+}, t => [uniqueIndex('home_invitations_pair_idx').on(t.ownerId, t.memberId), index('home_invitations_member_idx').on(t.memberId)]);
 
 /** The PIN that opens an account's profile. It belongs to the account, whichever home it is in. */
 export const profilePins = pgTable('profile_pins', {
@@ -1853,6 +1866,23 @@ export const serverWebhookSends = pgTable('server_webhook_sends', {
   nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 }, (t) => [index('server_webhook_sends_idx').on(t.webhookId, t.state, t.createdAt)]);
+
+/**
+ * What was sent to someone by email, or waits for it. It holds what the email is about and not its words: those are written when it goes out,
+ * so one that says nothing any more isn't sent. The rows stay for a while, so the same thing is told once.
+ */
+export const emailSends = pgTable('email_sends', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<import('../../emails/model').EmailKind | 'news'>().notNull(),
+  /** Everything it tells of. */
+  keys: text('keys').array().notNull().default([]),
+  about: jsonb('about').$type<import('../emails/kinds.server').About>().notNull(),
+  state: text('state').$type<'waiting' | 'sent' | 'dropped'>().notNull().default('waiting'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [index('email_sends_user_idx').on(t.userId, t.kind, t.createdAt), index('email_sends_due_idx').on(t.nextAt).where(sql`${t.state}='waiting'`)]);
 
 export const onboardingProvisioning = pgTable('onboarding_provisioning',{
  userId:uuid('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),

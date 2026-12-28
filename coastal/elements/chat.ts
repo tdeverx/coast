@@ -9,6 +9,8 @@ export type ChatLine = {
   from?: Who;
   /** They are still writing it, so there are no words yet. The same `id` comes back with the words, and the same drop takes them. */
   writing?: boolean;
+  /** It can be taken away for good, by whoever may do that. See `onremove` of `Chat`. */
+  removes?: boolean;
   /** What others felt about it, the first one first. `by` is who, in the order they came, and `undefined` in it is you. */
   signs?: { sign: string; count: number; by?: (Who | undefined)[] }[];
 };

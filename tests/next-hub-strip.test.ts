@@ -24,3 +24,8 @@ test('the top pill leaves what is about the server to the strip only while that 
   expect(await componentScript('src/next/hub/HubPill.svelte')).toContain('hub.strip ? told?.said.activity : told?.notes');
   expect(await Bun.file(new URL('../src/next/hub/HubRail.svelte', import.meta.url)).text()).toContain('news={told?.said.backstage}');
 });
+test('what is about the server is said by the very same piece as what is yours', async () => {
+  const rail = await Bun.file(new URL('../coastal/layout/Rail.svelte', import.meta.url)).text();
+  expect(rail).toContain('<Pill foot upright notes={shown ? news : []} {onleave}');
+  expect(rail).not.toContain('useSaying');
+});

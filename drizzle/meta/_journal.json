@@ -946,6 +946,20 @@
       "when": 1798420792672,
       "tag": "0135_planned_parties",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798421302341,
+      "tag": "0136_home_invitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798424941346,
+      "tag": "0137_chosen_emails",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,8 @@
 
 import * as v from 'valibot';
 import { AppError } from '#lib/server/security/errors.js';
-import { broadcast, hideNotificationToasts, recordFeedbackNotifications } from '#lib/server/notifications/index.js';
+import { emailState } from '#lib/server/emails/round.server.js';
+import { broadcast, broadcastEmails, hideNotificationToasts, recordFeedbackNotifications } from '#lib/server/notifications/index.js';
 import { notificationInbox,notificationParameters,markNotification,markNotificationsRead,markNotificationsSeen } from '#lib/server/notifications/inbox.js';
 import { uuid, type ApiContext } from './context.server';
 
@@ -15,6 +16,8 @@ export async function handleNotifications(context: ApiContext): Promise<Response
       else if(path[1]==='seen'&&method==='POST')result=await markNotificationsSeen(user,body);
       else if(path[1]==='read-all'&&method==='POST')result=await markNotificationsRead(user,body);
       else if (path[1] === 'broadcast' && method === 'POST') result = await broadcast(user, body);
+      else if (path[1] === 'broadcast' && method === 'GET') result = await broadcastEmails(user);
+      else if (path.length === 2 && path[1] === 'emails' && method === 'GET') result = await emailState(user);
       else if (path.length===2 && method === 'POST')
         result = await markNotification(
           user,

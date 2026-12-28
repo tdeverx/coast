@@ -350,6 +350,15 @@ function runWebhooks() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'webhooks',stage:'server-webhooks',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { telling = null; });
 }
+/** The emails people chose. The mail server is someone else's too. */
+let mailing: Promise<void> | null = null;
+function runEmails() {
+  mailing ??= import('#lib/server/emails/round.server.js').then(({ emailRound }) => emailRound()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {operation:'mail',stage:'emails',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'mail',stage:'emails',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { mailing = null; });
+}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -362,6 +371,7 @@ async function maintenanceTick() {
   runArtworkCopies();
   runWorlds();
   runWebhooks();
+  runEmails();
   await expireMemberships();
   await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});

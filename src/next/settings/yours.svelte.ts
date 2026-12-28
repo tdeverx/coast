@@ -25,9 +25,9 @@ export class Yours implements Sets {
   #last: Promise<unknown> = Promise.resolve();
   constructor(private policy: () => SettingsPreferencePolicy | undefined, private managed: () => boolean,
     /** What was saved, for whoever else keeps a part of it. */
-    private saved?: (patch: Record<string, unknown>) => void) {}
+    private saved?: (patch: Record<string, unknown>) => void, private admin: () => boolean = () => false) {}
 
-  get account(): Account { return { settings: this.#settings, policy: this.policy() ?? { allowNotificationSilencing: false, subtitleLanguages: [], subtitlesAlways: false, featurePermissions: {} }, device: this.#device, managed: this.managed() }; }
+  get account(): Account { return { settings: this.#settings, policy: this.policy() ?? { allowNotificationSilencing: false, subtitleLanguages: [], subtitlesAlways: false, featurePermissions: {} }, device: this.#device, managed: this.managed(), admin: this.admin() }; }
   /** What the account says, when it is read again. */
   take(settings: UserSettings | undefined) {
     this.#read = settings ?? {};
