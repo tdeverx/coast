@@ -255,13 +255,14 @@ export function playMusic(workId: string, continuing = false, shuffle = false) {
 export function playMusicArtist(workId: string, shuffle = false) {
   return prepareMusicQueue(`music/artists/${workId}/queue`, false, shuffle);
 }
-export async function playMusicQueue(result:MusicQueue,continuing=false){
+/** `from`: which of them it begins with, counted from 0. The ones before it stay in the queue, to go back to. */
+export async function playMusicQueue(result:MusicQueue,continuing=false,from=0){
   const intent=preparationRevision;
   const {syncedPlayer,canControlPlayback,canEditPartyQueue}=await import('./synced/client.svelte');
   if(intent!==preparationRevision)return;
   if(syncedPlayer.room&&!canControlPlayback()){syncedPlayer.notice='Playback is controlled by the host.';return;}
   if(syncedPlayer.room&&!canEditPartyQueue()){syncedPlayer.notice='Only the host can replace this queue.';return;}
-  player.audioQueue=result.items;player.audioIndex=continuing?Math.max(0,result.items.findIndex(item=>item.id===result.continueId))-1:-1;
+  player.audioQueue=result.items;player.audioIndex=continuing?Math.max(0,result.items.findIndex(item=>item.id===result.continueId))-1:from-1;
   return advanceMusic(1,continuing,true);
 }
 export async function playSavedMusicQueue(){

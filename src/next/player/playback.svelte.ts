@@ -297,6 +297,10 @@ export class Playback {
       else told.say(result.next ? { icon: 'play', title: `${result.next.title} is next`, line: 'It isn’t here to play' } : { icon: 'check', title: 'All of it is watched', line: 'Mark it to watch again to start over' });
     } catch (cause) { told.failed('Playing', cause); }
   };
+  /** These songs one after the other, from one of them on. */
+  songs = async (list: { id: string; name: string; here: boolean }[], from: number) => {
+    try { await playMusicQueue({ items: list.map(({ id, name, here }) => ({ id, title: name, availability: here ? 'available' : 'unavailable' })), continueId: null }, false, from); this.#seen(); } catch (cause) { told.failed('Playing', cause); }
+  };
   /** An album, a track or all of an artist. */
   music = async (workId: string, how: { artist?: boolean; shuffle?: boolean } = {}) => {
     try { await (how.artist ? playMusicArtist(workId, how.shuffle) : playMusic(workId, false, how.shuffle)); this.#seen(); } catch (cause) { told.failed('Playing', cause); }

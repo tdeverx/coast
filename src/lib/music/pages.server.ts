@@ -22,6 +22,22 @@ const ids = async (query: SQL) => Array.from(await getDb().execute<{ id: string 
 const played = (userId: string, track: SQL) => sql`coalesce((select greatest(p.play_count,0) from music_progress p where p.user_id=${userId} and p.track_id=${track}),0)`;
 const cardOf = (cards: MusicCard[], id: string) => cards.find((card) => ('workId' in card ? card.workId : undefined) === id || card.id === id);
 
+/** The cards, and an artist's own picture on theirs: the service has one of most of them, though it is not among what a scan brings in. The cover of a record of theirs stands behind it, for one that has none. */
+async function cardsOf(userId: string, wanted: string[]): Promise<MusicCard[]> {
+  const cards = await workCards(userId, userId, [...new Set(wanted)]), bare = cards.filter((card) => card.kind === 'artist' && !card.poster).map((card) => ('workId' in card && card.workId) || card.id);
+  if (!bare.length) return cards;
+  const art = (connection: SQL, item: SQL) => sql`'/api/v1/providers/'||${connection}||'/music/'||${item}||'/artwork'`;
+  const own = new Map(Array.from(await getDb().execute<{ id: string; face: string | null; cover: string | null }>(sql`select work.id,
+      (select ${art(sql`c.id`, sql`a.external_id`)} from music_artists a join provider_connections c on c.instance_id=a.instance_id join provider_instances i on i.id=a.instance_id
+        where a.work_id=work.id and c.user_id=${userId} and c.status='connected' and i.enabled and i.provider='jellyfin' order by a.id limit 1) as face,
+      (select ${art(sql`c.id`, sql`p.external_id`)} from music_credits credit join music_works w on w.id=credit.work_id and w.kind='album' join provider_items p on p.media_id=w.id
+        join provider_connections c on c.instance_id=p.instance_id join provider_instances i on i.id=p.instance_id
+        where credit.artist_id=work.id and credit.role='album-artist' and c.user_id=${userId} and c.status='connected' and i.enabled and i.provider='jellyfin' and coalesce(p.snapshot->>'primaryImageTag','')<>''
+        order by w.year desc nulls last,w.id limit 1) as cover
+    from unnest(${list(bare)}) as work(id)`), (row) => [row.id as string, row]));
+  return cards.map((card) => { const found = own.get(('workId' in card && card.workId) || card.id); return found ? { ...card, poster: (found.face ?? found.cover) as string | undefined, backdrop: (found.face ? found.cover : undefined) as string | undefined } : card; });
+}
+
 export async function musicPage(userId: string, workId: string, signal?: AbortSignal): Promise<MusicAnswer> {
   v.parse(v.pipe(v.string(), v.uuid()), workId);
   await requireFeature(userId, 'music');
@@ -65,7 +81,7 @@ async function albumPage(userId: string, work: Work): Promise<AlbumAnswer> {
       ) select id from alike where shared>0 order by shared desc,
         (select count(*) from music_listens l join media_relationships r on r.child_id=l.track_id and r.kind='contains' where l.user_id=${userId} and r.parent_id=alike.id) desc,md5(${id}::text||id::text) limit ${ROW}`) : [],
   ]);
-  const cards = await workCards(userId, userId, [...new Set([id, ...more, ...after])]), pick = (wanted: string[]) => wanted.flatMap((one) => cardOf(cards, one) ?? []);
+  const cards = await cardsOf(userId, [id, ...more, ...after]), pick = (wanted: string[]) => wanted.flatMap((one) => cardOf(cards, one) ?? []);
   const last = Array.from(listens)[0]?.last;
   return {
     kind: 'album', id, name: work.title, item: cardOf(cards, id)!, by: by.length ? by : work.artistNames.map((name) => ({ id: '', name })), year: work.year ?? undefined, genres: work.genres, story: work.overview || undefined,
@@ -95,7 +111,7 @@ async function artistPage(userId: string, work: Work): Promise<ArtistAnswer> {
       where c.role='album-artist' and c.artist_id<>${id} group by c.artist_id order by count(distinct mine.genre) desc,sum(mine.many) desc,md5(${id}::text||c.artist_id::text) limit ${ROW}`),
   ]);
   const most = Array.from(songs), all = Array.from(records), [total] = Array.from(totals);
-  const cards = await workCards(userId, userId, [...new Set([id, ...all.map((one) => one.id), ...most.flatMap(({ album }) => album ?? []), ...alike])]);
+  const cards = await cardsOf(userId, [id, ...all.map((one) => one.id), ...most.flatMap(({ album }) => album ?? []), ...alike]);
   return {
     kind: 'artist', id, name: work.title, item: cardOf(cards, id)!, story: work.overview || undefined, since: total?.since ?? undefined, plays: total?.plays ?? 0, here: total?.here ?? false,
     songs: most.map(({ id, name, plays, here, album }) => ({ id, name, plays, here, album: album ? cardOf(cards, album) : undefined })),
@@ -117,7 +133,7 @@ export async function musicRows(userId: string, signal?: AbortSignal): Promise<M
       ids(sql`select w.id from music_works w join works kept on kept.id=w.id where w.kind='album' and w.id in (${playable(userId)}) and (select count(*) from media_relationships r where r.parent_id=w.id and r.kind='contains')=1
         order by kept.created_at desc,w.id limit ${ROW}`),
     ]);
-    const cards = await workCards(userId, userId, [...new Set([...repeat, ...artists, ...singles])]), pick = (wanted: string[]) => wanted.flatMap((one) => cardOf(cards, one) ?? []);
+    const cards = await cardsOf(userId, [...repeat, ...artists, ...singles]), pick = (wanted: string[]) => wanted.flatMap((one) => cardOf(cards, one) ?? []);
     return { repeat: pick(repeat), artists: pick(artists), singles: pick(singles) };
   });
 }

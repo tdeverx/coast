@@ -32,7 +32,7 @@ async function record(title: string, by: string[], names: string[], more: Partia
   return { id, songs };
 }
 const heard = (trackId: string, days: number, userId = me) => getDb().insert(s.musicListens).values({ userId, trackId, batchId: crypto.randomUUID(), occurredAt: ago(days) });
-let quay: string, gulls: string, slow: Awaited<ReturnType<typeof record>>, first: typeof slow, dusk: typeof slow, single: typeof slow, gone: typeof slow;
+let quay: string, gulls: string, slow: Awaited<ReturnType<typeof record>>, first: typeof slow, dusk: typeof slow, gone: typeof slow;
 beforeAll(async () => {
   if (!on) return;
   const db = getDb(), config = await getConfig(), value = { ...config, experimentalMusic: true, experimentalBooks: true };
@@ -44,7 +44,7 @@ beforeAll(async () => {
   slow = await record('Slow Tides', [quay], ['Undertow', 'Rope', 'Lanterns'], { year: 2019, genres: ['Folk', 'Indie'] });
   first = await record('First Light', [quay], ['Dawn', 'Noon'], { year: 2014, genres: ['Folk'] });
   dusk = await record('Dusk', [gulls], ['Salt', 'Wind'], { year: 2020, genres: ['folk'] });
-  single = await record('Feather', [gulls], ['Feather'], { year: 2021, genres: ['Techno'] });
+  await record('Feather', [gulls], ['Feather'], { year: 2021, genres: ['Techno'] });
   gone = await record('Gone', [gulls], ['Away', 'Far'], { year: 2022, genres: ['Folk', 'Indie'] }, false);
   await db.insert(s.musicProgress).values([{ userId: me, trackId: slow.songs[1]!, playCount: 5 }, { userId: me, trackId: slow.songs[0]!, playCount: 2 }, { userId: other, trackId: slow.songs[2]!, playCount: 99 }]);
   await heard(slow.songs[1]!, 1); await heard(slow.songs[0]!, 2); await heard(dusk.songs[0]!, 1); await heard(first.songs[0]!, 1000); await heard(gone.songs[0]!, 1, other);

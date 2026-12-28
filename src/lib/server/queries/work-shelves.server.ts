@@ -42,7 +42,7 @@ export async function workShelf(userId: string, type: string | null, signal?: Ab
   await allow(userId, [which]);
   return withReadCancellation(signal, async () => {
     type Found = { id: string; name: string; year: number | null; added: Date | string; genres: string[] | null; seen: Seen; stars: number | null };
-    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars from (${sources[which](userId)}) found left join ratings rated on rated.media_id=found.id and rated.user_id=${userId}`), (row) => row as Found);
+    const rows = Array.from(await getDb().execute(sql`select found.*,rated.value as stars from (${sources[which](userId)}) found left join ratings rated on rated.media_id=found.id and rated.user_id=${userId} order by found.added,found.id`), (row) => row as Found);
     const { genres, at } = genresOf(rows);
     return { genres, titles: rows.map(({ id, name, year, added, genres, seen, stars }) => ({ id, name, year: year ?? undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, seen: Number(seen) as Seen, genres: at(genres) })).sort(byName) };
   });
