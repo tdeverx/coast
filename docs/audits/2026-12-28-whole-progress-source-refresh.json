@@ -1,0 +1,40 @@
+{
+  "epoch": "whole-progress-2026-12-28",
+  "baseline": "2618c2fe14d8e24a13f72cb7edac850915360a65",
+  "blanketAcceptance": false,
+  "review": [
+    "The progress row in the new UI leads to a page with all of each part. That page can ask for what has least left first, or for A to Z. Both are an optional `order` of the shared progress read, and only the ORDER BY of its bounded page query changes. Without it every query is as it was, so the row, the classic pages and the profile are untouched.",
+    "What is left follows the same rewatch rules as the cards, so a finished episode never counts as nothing left. A database test covers continue, paused and favourites in both orders.",
+    "The preview's list of uses gains the new page, and the register itself only gains this record."
+  ],
+  "files": {
+    "src/lib/progress-experiment.ts": {
+      "previous": "963d7ab8558951b236916b4a1547c7f88068ac027bc58171b3847ef931bebbf2",
+      "current": "0a0196760d8f9f63d47297029c2af0f9f10f6ba0d3024461ef29223bf336d85b"
+    },
+    "src/lib/server/queries/paused-progress.ts": {
+      "previous": "43a35b1ccbb9fa5558fd282b5ac7f2e6bc84ac5065a1e4c51e3eb3e4fa2a1064",
+      "current": "5868489a26d8a7c35fc392925091171701f56dc8f6ab9a0747f76da8dd0b55a2"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "bbc01c3c52a966f553b01863f660f217bed1a821de465e747d594254d23471fa",
+      "current": "14966f89504c2cbd1956544e4105d06c7567939a80e406686bd8714b05559bdd"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "b52d4d59e4c637edec2ed8fd4a48cec138bda5243161dd5636df38447bc1dc1d",
+      "current": "a7de3d98e6c9a723797ea00b19afeb47f4a4439928469945a2166e7e955bf7ee"
+    },
+    "tests/for-you-db.test.ts": {
+      "previous": "99a6f5fab31aa5988f4f12f249b25725eb9d3fff701ee412d6d1b311fffd5507",
+      "current": "4e16a5d607891f03d3b496bf7754ea163033f5f791943714b122de39c7658796"
+    },
+    "tests/progress-experiment-query.test.ts": {
+      "previous": "ca4a1d8880ee72d877f41d99d7d94b03ead58f1c6026e201cb7097a447b20044",
+      "current": "d19bfcc44e1f5d1e7bd0c5487fba5ae4112ac0b6465b270774b43c546e18864a"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "de2db0788dd5f395ee59e6f13273c2b24e59bd5202aebd5635da6e6c1198c6e7",
+      "current": "885d6243a26c2254b991a6afa5f02a74a558537edf96a8bf6771fcba13b0653e"
+    }
+  }
+}

@@ -660,3 +660,32 @@ run('queue-only reading and dropped games have the same native and profile Progr
   await sql`delete from works where id=${book.id}`;
  }
 });
+
+run('Progress can go by what is left and by name, a series by its episode and its own name',async()=>{
+ const db=getDb(),owner=crypto.randomUUID(),[long,short,series,season,part,seen]=Array.from({length:6},()=>crypto.randomUUID());
+ await db.insert(s.users).values({id:owner,username:`progress-order-${owner}`});
+ await db.insert(s.media).values([
+  {id:long,kind:'movie',title:'The Amber Road',runtimeMinutes:150},{id:short,kind:'movie',title:'Zephyr',runtimeMinutes:90},
+  {id:series,kind:'show',title:'A Middle Show'},{id:season,kind:'season',title:'Season 1'},
+  {id:seen,kind:'episode',title:'Zero',runtimeMinutes:50,releaseDate:'2020-01-01'},{id:part,kind:'episode',title:'Zz',runtimeMinutes:50,releaseDate:'2020-01-02'},
+ ]);
+ await db.insert(s.shows).values({mediaId:series});await db.insert(s.seasons).values({mediaId:season,showId:series,seasonNumber:1});
+ await db.insert(s.episodes).values([seen,part].map((mediaId,index)=>({mediaId,showId:series,seasonId:season,seasonNumber:1,episodeNumber:index+1})));
+ // 140, 80 and 20 minutes to go, the last one touched first.
+ await trackWithExports(owner,{mediaId:long,action:'progress',positionSeconds:600,durationSeconds:9000});
+ await trackWithExports(owner,{mediaId:short,action:'progress',positionSeconds:600,durationSeconds:5400});
+ await trackWithExports(owner,{mediaId:seen,action:'watch',occurredAt:'2020-01-03T12:00:00.000Z'});
+ await trackWithExports(owner,{mediaId:part,action:'progress',positionSeconds:1800,durationSeconds:3000});
+ const ids=async(view:string,order?:string,more={})=>(await progressExperimentData(owner,{category:'screen',view,order,...more})).items.map(item=>item.id);
+ expect(new Set(await ids('continue'))).toEqual(new Set([long,short,part]));
+ expect(await ids('continue','left')).toEqual([part,short,long]);
+ expect(await ids('continue','title')).toEqual([long,part,short]);
+ for(const mediaId of [long,short,series])await trackWithExports(owner,{mediaId,action:'pause'});
+ expect(await ids('paused','left')).toEqual([series,short,long]);
+ expect(await ids('paused','title')).toEqual([long,series,short]);
+ expect(await ids('paused','left',{kind:'movie'})).toEqual([short,long]);
+ for(const mediaId of [long,short,series])await trackWithExports(owner,{mediaId,action:'favourite'});
+ expect(await ids('favourites','title')).toEqual([long,series,short]);
+ expect(await ids('favourites','left')).toEqual([series,short,long]);
+ await expect(progressExperimentData(owner,{order:'random'})).rejects.toThrow();
+});

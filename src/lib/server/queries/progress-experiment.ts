@@ -17,6 +17,7 @@ import {pagination, PAGE_SIZE} from './pagination';
 import {ROW_BATCH_SIZE} from '#lib/page-window.js';
 import {withReadCancellation} from '../db/read-cancellation';
 import {profileProgressPresence,screenProgressHistoryIds} from './profile';
+import {progressOrder} from './progress-order';
 import {pausedProgressPage,pausedProgressPresent} from './paused-progress';
 
 type ReadOptions={preview?:boolean;signal?:AbortSignal;viewerId?:string;segments?:'overview'|'profile'};
@@ -79,7 +80,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   // Row previews consume twenty cards; expanded pages retain the shared sixty-card boundary.
   const visible=await getDb().select({id:s.works.id,available:sql<boolean>`${available}`}).from(s.works)
     .leftJoin(s.media,eq(s.media.id,s.works.id)).where(where)
-    .orderBy(saved
+    .orderBy(progressOrder(options.order,userId,sql`${s.works.id}`)??(saved
       ? sql`(select t.updated_at from tracking_state t where t.user_id=${userId} and t.media_id=${s.works.id}) desc nulls last`
       : sql`greatest(
         case ${s.works.category}
@@ -89,7 +90,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
           else ${readingProgressRecency(userId,sql`${s.works.id}`,options.view)}
         end,
         ${options.view==='next'?sql`(select n.created_at from up_next n where n.user_id=${userId} and n.media_id=${s.works.id})`:sql`null::timestamptz`}
-      ) desc nulls last`,s.works.id).limit(pageSize).offset((page-1)*pageSize);
+      ) desc nulls last`),s.works.id).limit(pageSize).offset((page-1)*pageSize);
   signal?.throwIfAborted();
   const presentation = options.view==='continue' || options.view==='next' ? options.view : options.view==='dropped' ? undefined : 'saved';
   let items=await workCards(userId,viewerId,visible.map(row=>row.id),!saved,presentation);

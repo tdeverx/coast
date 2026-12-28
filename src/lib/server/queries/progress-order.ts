@@ -1,0 +1,25 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { rewatchFields } from '#lib/core/tracking/rewatch.server.js';
+import type { ProgressOrder } from '#lib/progress-experiment.js';
+
+/** The name it stands under: an episode or a season by its show, and without the article in front. */
+const nameOf = (id: SQL) => sql`(select lower(regexp_replace(named.title,'^(the|a|an) +','','i')) from media named
+  where named.id=coalesce((select part.show_id from episodes part where part.media_id=${id}),(select part.show_id from seasons part where part.media_id=${id}),${id}))`;
+
+/** Seconds until the end of what is under way in it. What nobody started takes as long as it is, and a show as long as one of its episodes. */
+function leftOf(userId: string, id: SQL) {
+  const { watched, progress } = rewatchFields(userId, sql`t.media_id`, sql`t`);
+  return sql`coalesce((select greatest(coalesce(nullif(t.duration_seconds,0),lasts.runtime_minutes*60)-t.position_seconds,0)
+      from tracking_state t join media lasts on lasts.id=t.media_id
+      where t.user_id=${userId} and t.position_seconds>0
+        and (t.media_id=${id} or t.media_id in (select part.media_id from episodes part where part.show_id=${id} and not part.is_special and part.season_number>0))
+        and not ${watched} and ${progress}>0
+      order by t.updated_at desc,t.media_id limit 1),
+    (select coalesce(whole.runtime_minutes,(select avg(coalesce(one.runtime_minutes,part.runtime_minutes)) from episodes part join media one on one.id=part.media_id
+        where part.media_id=whole.id or (part.show_id=whole.id and part.season_number>0)))*60
+      from media whole where whole.id=${id}))`;
+}
+
+/** Only for movies and shows. Without one, each part keeps the latest first. */
+export const progressOrder = (order: ProgressOrder | undefined, userId: string, id: SQL): SQL | undefined =>
+  order === 'title' ? sql`${nameOf(id)} asc nulls last` : order === 'left' ? sql`${leftOf(userId, id)} asc nulls last` : undefined;

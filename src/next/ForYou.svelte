@@ -16,10 +16,11 @@
   import { growing } from './card/growing.svelte';
   import type { Film } from './card/film';
   import { trailerOf } from './card/trailers';
-  import { isOf, kinds, type Of } from './narrow';
-  import { keptOn, narrows } from './narrows.svelte';
+  import { isOf } from './narrow';
+  import { narrows } from './narrows.svelte';
   import { useBar } from './search/bar.svelte';
   import Marks from './title/Marks.svelte';
+  import { filterOf, settingsOf, watching } from './progress/parts.svelte';
   import Progress from './progress/Progress.svelte';
   import { heroOf, shownOf, type Shown } from './titles';
 
@@ -35,11 +36,8 @@
   let lead = $state(0);
 
   /** What of it shows. A row with too little that fits is not there. */
-  const bar = useBar(), set = untrack(() => keptOn<{ kind: Of; here: '' | 'here' }>('for-you', me, { kind: '', here: '' })), kind = $derived(set.said.kind), here = $derived(set.said.here === 'here'), some = $derived(!!kind || here);
-  narrows(() => (data.screen && !bare ? { settings: [
-    { key: 'kind', label: 'Kind', icon: 'film', value: kind, choices: kinds, set: set.set('kind') },
-    { key: 'here', label: 'Ready to play', icon: 'play', value: set.said.here, choices: [{ value: '', label: 'All of it' }, { value: 'here', label: 'Only what can play now' }], set: set.set('here') },
-  ], clear: set.clear } : undefined));
+  const bar = useBar(), set = untrack(() => watching(me)), kind = $derived(set.said.kind), here = $derived(set.said.here === 'here'), some = $derived(!!kind || here);
+  narrows(() => (data.screen && !bare ? { settings: settingsOf(set), clear: set.clear } : undefined));
   const keeps = $derived((title: Shown) => isOf(title.kind, kind) && !(here && title.away)), fits = (item: ShelfItem) => !some || keeps(shownOf(item));
   const tops = $derived.by(() => { const fit = picked.filter(fits); return fit.length ? fit : picked; });
   /** Where each trailer is, once it was asked for. `null`: it has none. */
@@ -110,7 +108,7 @@
 {#key me}
   <Page hero={bare || leads.length ? hero : undefined}>
     {#if !bare && data.screen}
-      <Progress {known} {revision} filter={{ type: kind === 'movie' ? 'film' : kind === 'show' ? 'series' : 'all', here }} onclear={set.clear} onfilled={(filled) => (going = filled)} />
+      <Progress who={me} {known} {revision} filter={filterOf(set)} onclear={set.clear} onfilled={(filled) => (going = filled)} />
       <Lazy label="Rows" gap="section" items={rows} key={({ key }) => key} kind={({ one }) => one.row} heights={visit.heights} onend={more}>{#snippet children({ one, line })}
         {#if line}<Own {line} {known} keeps={some ? keeps : undefined} onretry={() => void visit.retry(line)} />
         {:else if one.row === 'new'}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>
