@@ -1,8 +1,25 @@
-# Homes: handing one over, and leaving managed profiles behind
+# Homes: asking someone in, handing one over, and leaving managed profiles behind
 
-How a home changes hands, how a managed profile becomes an account, and what each of them keeps. Signing in itself is in [sign-in.md](sign-in.md).
+How someone with an account gets into a home, how a home changes hands, how a managed profile becomes an account, and what each of them keeps. Signing in itself is in [sign-in.md](sign-in.md).
 
 A home belongs to one account. In it are **managed** profiles, which have no password and are looked after by the owner, and **linked** ones, which are accounts of their own. Nobody is in two homes.
+
+## Asking someone with an account to join
+
+There are two ways in for someone who has an account.
+
+- **They sign in on the owner's device** and are in at once.
+- **The owner asks a friend.** The friend gets a note, sees who lives there and says yes or no on their own Coast. Nobody is added without their yes, and saying yes asks who is there first ([proof](sign-in.md)), because the home's picker opens their account from then on. They can set a PIN while saying yes.
+
+Only friends can be asked, so that asking doesn't tell anyone who has an account. An invitation ends after seven days, up to ten can be open at a time, and the owner can take one back. After a no, that owner can ask them again seven days later. Admins and library-only accounts can't be in a home, which the owner is told at once.
+
+Anything else in the way is told only to the person who was asked, and the invitation stays open while they sort it out:
+
+- They are in another home. They leave that one first.
+- They look after a home of their own. They give it to someone in it, or give everyone in it an account and take them out. Two homes are never merged.
+- Their account asks for a second step.
+
+A yes ends every other invitation they were sent or had sent. Handing a home over ends the ones its old owner had sent.
 
 ## Giving a home to someone else
 
@@ -41,4 +58,4 @@ Everyone has a picture. New accounts and profiles get one from Coast's packs, an
 
 ## Going back to an older version
 
-Migration 0128 only adds a column and an index. An older version runs on it and knows nothing of open offers, which then simply end.
+Migration 0128 only adds a column and an index, and 0134 only a table. An older version runs on them and knows nothing of open offers and invitations, which then simply end.
