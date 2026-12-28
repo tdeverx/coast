@@ -18,9 +18,9 @@ import {compactTraits,TraitNames} from './taste-compact';
 import {BoundedStore} from './taste-store';
 
 type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
-  residuals?:ReadonlyMap<string,number>;names:TraitNames;known:boolean;bytes:number};
+  residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
 type Key={medium:TasteMedium;fold:number};
-type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null;traits:number};
+type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
 type Target={id:string;kind:string;root:string;medium:TasteMedium;fold:number|null;region:string;stamp:string|null};
 export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;score:number|null;confidence:number;
   native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number};
@@ -28,14 +28,33 @@ export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;scor
 // A person's models are kept as numbers while that person looks at cards, and given back after
 // that. The database keeps the whole publication: names of films behind a trait come from there.
 // Each hit still verifies the owner's account, policy, model version and publication timestamp in SQL.
-const cache=new BoundedStore<Stored>(96*1024*1024,10*60_000);
+const cache=new BoundedStore<Stored>(128*1024*1024,10*60_000);
+let names=new Map<TasteMedium,TraitNames>();
+/** Trait names are shared between everyone, for as long as anything is held. */
+function namesFor(medium:TasteMedium){
+  if(!cache.size)names=new Map();
+  let shared=names.get(medium);
+  if(!shared)names.set(medium,shared=new TraitNames());
+  return shared;
+}
+// A published model is megabytes of text and many times that as objects, so they are read one after another, for
+// everyone together. Whoever waited looks again first: the one before may have read the same model.
+let turn:Promise<unknown>=Promise.resolve();
+function inTurn<T>(work:()=>Promise<T>):Promise<T>{
+  const result=turn.then(work);
+  turn=result.catch(()=>{});
+  return result;
+}
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
-function keep({model,evidence,stamp,fold,traits}:StoredRow,names:TraitNames,whole:boolean):Stored{
-  const compact=whole?undefined:compactTraits(model!.affinities,names);
-  return {stamp,names,known:model!.affinities.length>0,
-    // Everything beside the traits grows with them; measured at about 300 bytes for each.
-    bytes:(compact?.bytes??0)+traits*300,
+const BYTES={signed:110,fitted:24,donor:1000,name:130};
+function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean):Stored{
+  const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,namesFor(medium));
+  // Measured per entry. The names are counted in as well, because they are only given back with the last model.
+  const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
+  const bytes=(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
+    +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
+  return {stamp,known:affinities.length>0,bytes,
     model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
     // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
     reference:fold===-1?buildSelectedReference(evidence!.donors.map(readDonor)):null,
@@ -48,7 +67,6 @@ async function references(owner:string,keys:Key[],whole=false){
   if(!unique.size)return result;
   const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow>(sql`
     select m.medium,m.fold,m.published_at::text as stamp,
-      case when ${full} then jsonb_array_length(m.model->'affinities') else 0 end as traits,
       case when ${full} then m.model end as model,case when ${full} then m.evidence end as evidence
     from jsonb_to_recordset(${JSON.stringify(wanted)}::text::jsonb) k(medium text,fold smallint)
     join user_taste_match_models m using(medium,fold) join users u on u.id=m.user_id
@@ -59,17 +77,17 @@ async function references(owner:string,keys:Key[],whole=false){
     order by m.fold`);
   for(const {medium,fold,stamp} of Array.from(await read([...unique.values()],false))){
     const k={medium,fold},key=cacheKey(owner,k);
-    const held=whole?undefined:cache.get(key);
-    let entry=held?.stamp===stamp?held:undefined;
-    if(!entry){
-      // One at a time: a published model is megabytes of text and many times that as objects.
+    const held=()=>{const entry=whole?undefined:cache.get(key);return entry?.stamp===stamp?entry:undefined;};
+    const entry=held()??await inTurn(async()=>{
+      const waited=held();
+      if(waited)return waited;
       const [row]=Array.from(await read([k],true),found=>found as StoredRow);
-      if(!row?.model||!row.evidence)continue;
-      const shared=result.get(referenceKey({medium,fold:-1}))??cache.get(cacheKey(owner,{medium,fold:-1}));
-      entry=keep(row,shared&&shared.stamp===row.stamp?shared.names:new TraitNames(),whole);
-      if(!whole)cache.set(key,entry);
-    }
-    result.set(referenceKey(k),entry);
+      if(!row?.model||!row.evidence)return;
+      const fresh=keep(row,whole);
+      if(!whole)cache.set(key,fresh);
+      return fresh;
+    });
+    if(entry)result.set(referenceKey(k),entry);
   }
   return result;
 }

@@ -1,0 +1,34 @@
+{
+  "epoch": "shared-taste-2026-12-28",
+  "baseline": "08fc9b6aaf7084720c411f4b978dedd6997ace9f",
+  "blanketAcceptance": false,
+  "review": [
+    "With four people on at once and taste scores on cards, their models did not fit under the limit: the size was guessed far too high, so people pushed each other out and every request read the models again. The size is now counted per part as measured, names of traits are held once for everyone, whole numbers take less room, and only one published model is read at a time.",
+    "Scores are the same: all answers for two people compared byte for byte, and tests check that nobody gets the traits of another person. Account, policy and publication time are still checked in the database for every request.",
+    "Four people, five rounds, card scores on: highest memory 790 MB against 1,556 MB for v0.5, cards 67 ms against 1,504 ms in the middle.",
+    "Pages and JSON answers are sent with gzip to browsers that ask for it. Streams, lines that arrive one by one, files, ranges and packed answers stay as they are, and parts are passed on as they come. Sixteen answers of For You went from 653 kB to 53 kB on made-up data, which repeats itself more than real data.",
+    "Measured on a cloud machine with made-up data, not on live. Card scores are an experiment that is off by default."
+  ],
+  "files": {
+    "src/hooks.server.ts": {
+      "previous": "a84c2e547726efb1d07502a180031facf3ac91624f33d2623442e86a211294f2",
+      "current": "52fce5bb6dfc1084efa02f548444cd3752ab816d644365cd7842b309db6ac3c2"
+    },
+    "src/lib/social/taste-compact.ts": {
+      "previous": "e185e8d294b0723e993a61e436176ac9c7c4927ca322e242d02bb56570cc3292",
+      "current": "83f6129a806b34f7f4c12d9300065925c5de233a359c1da5bde1fb6fa77f3c03"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "4c5eafa062afc4ada2ba4943a8a6a01a666d1aee6010b2fd8fde376d32ea9876",
+      "current": "f3ae30c49953a22e453d423d0ec8cefaad825cd1ad8f2ee97f7d13babc8f3f0d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7769da86216a468407bd285b6b70f16bbede87135d14c432bda8576c4749d759",
+      "current": "ce3feab50ebaeb51bb69f8cbc0f4bdd606b25b4be6e813fb4d3dfbe8860ae198"
+    },
+    "tests/taste-compact.test.ts": {
+      "previous": "35d0f553ac6626cef372f09e813323236be393bbbe6ca73383200e89cbad6576",
+      "current": "be2a6f5a25c2b4bd28238480ed576db6ed9b1c1e08b2019ac39ef2afd6df0858"
+    }
+  }
+}

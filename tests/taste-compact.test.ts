@@ -37,3 +37,25 @@ test('compact taste traits score exactly like the published ones, and folds shar
   }
   expect(scored).toBeGreaterThan(300);
 });
+
+test('names are shared between people, and one person never gets the traits of another',()=>{
+  const options={catalogue:preparePersonalCatalogue('movie',history.map(row=>row.features)),asOf:Date.UTC(2026,11,28)};
+  const people=[history.slice(0,60),history.slice(60)].map((rows):TasteV2Profile<TasteMedium>=>trainPersonalTaste('movie',rows,options));
+  const alone=new TraitNames();
+  compactTraits(people[0].affinities,alone);
+  const names=new TraitNames(),compact=people.map(profile=>compacted(profile,names));
+  expect(names.size).toBeLessThan(people[0].affinities.length+people[1].affinities.length);
+  expect(names.size).toBeGreaterThan(alone.size);
+  const keys=people.map(profile=>new Set(profile.affinities.map(trait=>fingerprint(trait.dimension,trait.id))));
+  for(const [i,own] of keys.entries())for(const key of keys[1-i])expect(compact[i].traits!.has(key)).toBe(own.has(key));
+  for(const [i,profile] of people.entries())for(let n=0;n<100;n++)
+    expect(scorePersonalTaste(compact[i],features(n*3),{details:false})).toEqual(scorePersonalTaste(profile,features(n*3),{details:false}));
+});
+
+test('counts too large for the small form are kept exactly',()=>{
+  const profile:TasteV2Profile<TasteMedium>=trainPersonalTaste('movie',history,
+    {catalogue:preparePersonalCatalogue('movie',history.map(row=>row.features)),asOf:Date.UTC(2026,11,28)});
+  const [first,...rest]=profile.affinities,played={...first,returns:70_000};
+  const key=fingerprint(first.dimension,first.id);
+  expect(compactTraits([played,...rest],new TraitNames()).get(key)!.returns).toBe(70_000);
+});
