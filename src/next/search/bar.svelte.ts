@@ -194,7 +194,7 @@ export class Bar {
   /** Someone on the page, said by it once it knows who. */
   person = $state<string>();
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
