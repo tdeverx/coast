@@ -178,3 +178,14 @@ run('worlds have what someone can play of them, each show once, and are only pla
   expect((await ask<ItemsAnswer>('world', { id: 'ember' })).items.map(({ title }) => title)).toEqual(['Ember 0', 'Ember 1', 'Ember 2']);
   expect(await ask<WorldsAnswer>('worlds', {}, friend)).toEqual({ worlds: [] });
 });
+run('the plan has every medium that is switched on, with what you like of each', async () => {
+  const db = getDb(), someone = crypto.randomUUID(), game = crypto.randomUUID();
+  await db.insert(s.users).values({ id: someone, username: `rows-${someone}` });
+  const media = async () => (await ask<RowPlan>('plan', {}, someone)).media.map(({ medium, much, seeds }) => [medium, much, seeds.map(({ item, liked }) => [item.title, liked])]);
+  expect(await media()).toEqual([['screen', 0, []]]);
+  const value = { ...await getConfig(), experimentalGaming: true };
+  await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } });
+  await db.insert(s.games).values({ id: game, title: 'Slow Harbour', genres: ['Puzzle'], posterPath: '/slow.webp' });
+  await db.insert(s.ratings).values({ userId: someone, mediaId: game, value: 5 });
+  expect(await media()).toEqual([['game', 1, [['Slow Harbour', true]]], ['screen', 0, []]]);
+});

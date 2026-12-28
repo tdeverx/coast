@@ -1,13 +1,14 @@
-// One visit to For You: which rows it has, what is in each, and what comes after them. It never ends as long as there is anything to show. No looks in here.
+// One visit to a page of rows: which it has, what is in each, and what comes after them. For You never ends as long as there is anything to show, and another page can have a few about one kind. No looks in here.
 import { api } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { RowPlan } from '#lib/recommendations/your-rows.js';
 import { Row } from '../rows.svelte';
 import { Asks } from './asks';
-import { ENOUGH, endings, type Choice, type Filled } from './cards';
-import { keyOf, onward, spread, type Fixed, type Own, type Spread } from './spread';
+import { ENOUGH, doingsOf, endings, type Choice, type Filled } from './cards';
+import { isOf } from '../narrow';
+import { aboutOf, keyOf, mediumOf, onward, soon, spread, type Fixed, type Kind, type Own, type Spread } from './spread';
 
-const isFixed = (one: Spread): one is Fixed => one.row === 'new' || one.row === 'across' || one.row === 'friends' || one.row === 'worth';
+export const isFixed = (one: Spread): one is Fixed => one.row === 'new' || one.row === 'across' || one.row === 'friends' || one.row === 'worth';
 
 /** A row and what is in it. It outlives what draws it, so a row that was scrolled away and comes back is as it was. */
 export class Line {
@@ -32,7 +33,7 @@ export class Line {
     this.filled = undefined;
     try {
       let answer = await this.asks.fill(this.own, which, this.round);
-      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH ? undefined : { ...answer, cards }; }
+      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH || (this.own.row === 'mixed' && doingsOf(cards).length < 2) ? undefined : { ...answer, cards }; }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
       // Nothing for what it begins with is no row. Once someone chose, it says so.
@@ -42,8 +43,10 @@ export class Line {
 }
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
-/** by hand: how many rows are asked for at once, which of those further down is a larger one, and how long someone can be away and find the page as it was */
-const AT_ONCE = 4, LARGE = 6, KEPT = 30 * 60000;
+/** What a page of rows is about. Without anything it is all there is, and never ends. */
+export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean };
+/** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
+const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 
 export class Visit {
   readonly seed = Math.random().toString(36).slice(2);
@@ -61,6 +64,10 @@ export class Visit {
   left = Date.now();
   #gone = new AbortController();
   #next: Spread[] = [];
+  /** Rows about something else than what someone wants to see now. They come back once that is over. */
+  #aside: Spread[] = [];
+  #only: Kind | '' = '';
+  #broke = false;
   #round = $state(-1);
   #found = 0;
   #after = 0;
@@ -69,13 +76,17 @@ export class Visit {
   coming = $derived(this.#busy && this.#round >= 0);
   #again = false;
   #seen = new Set<string>();
+  /** The rows right above the end. */
+  #lately: string[] = [];
+  #shown = 0;
   /** Rows that did not answer. They are not asked for again further down. */
   #broken = new Set<string>();
-  constructor(readonly who: string, personal: boolean) { this.asks = new Asks(this.seed, this.#gone.signal, personal); }
+  constructor(readonly who: string, personal: boolean, readonly about: About = {}) { this.asks = new Asks(this.seed, this.#gone.signal, personal); }
 
   async start() {
     await this.#ask();
-    this.#next = spread(this.plan);
+    const { kind, ahead } = this.about, first: Spread[] = ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
+    this.#next = kind ? first.filter((one) => !isFixed(one) && this.#fits(one, kind)) : first;
     this.planned = true;
     void this.more();
   }
@@ -87,6 +98,13 @@ export class Visit {
     await this.#ask();
     this.#next.unshift(...(this.plan?.seeds ?? []).filter(({ item }) => !had.has(item.id)).slice(0, 2).map((seed) => ({ row: 'like' as const, seed })));
   }
+  #fits = (one: Spread, kind: Kind) => one.row !== 'mixed' && aboutOf(one).includes(kind);
+  /** Only rows about this from now on, or all of them again. What is there already stays, and the page shows what fits of it. */
+  only(kind: Kind | '') {
+    if (kind === this.#only) return;
+    this.#only = kind; this.#next.unshift(...this.#aside.splice(0));
+    if (!this.#broke) this.over = false;
+  }
   /** The end of the page is near. */
   async more() {
     if (this.#busy) { this.#again = true; return; }
@@ -96,24 +114,31 @@ export class Visit {
       do { this.#again = false; await this.#batch(); } while (this.#again && !this.over);
     } finally { this.#busy = false; }
   }
+  get #left() { return (this.about.many ?? Infinity) - this.#shown; }
   async #batch() {
     const lines: Line[] = [], items: Item[] = [], had = new Set(this.#items.map(({ key }) => key));
-    while (lines.length < AT_ONCE) {
+    while (lines.length < Math.min(AT_ONCE, this.#left)) {
       if (!this.#next.length) {
         // A whole round without anything to show: the next would have nothing either.
         if (lines.length) break;
-        if (this.#round > 0 && !this.#found) { this.over = true; break; }
+        if ((this.#round > 0 && !this.#found) || (this.about.ahead && this.#round >= 0)) { this.over = true; break; }
         this.#round += 1; this.#found = 0;
         if (this.#round) this.#seen.clear();
-        const said = await this.asks.onward(this.#round).catch(() => []);
-        this.#next = onward(this.plan, said, this.#round);
+        const said = await this.asks.onward(this.#round, this.about.kind ? [mediumOf(this.about.kind)] : (this.plan?.media ?? [{ medium: 'screen' as const }]).map(({ medium }) => medium));
+        this.#next = this.about.ahead ? soon(this.plan, said) : onward(this.plan, said, this.#round);
         if (!this.#next.length) { this.over = true; break; }
       }
-      const one = this.#next.shift()!, round = Math.max(0, this.#round), key = this.#round > 0 ? `${keyOf(one)} ${round}` : keyOf(one);
+      // One that was there only just now waits until others were, as long as there are any.
+      const one = this.#next.splice(Math.max(0, this.#next.findIndex((next) => !this.#lately.includes(keyOf(next)))), 1)[0]!;
+      if (this.about.kind && !this.#fits(one, this.about.kind)) continue;
+      if (this.#only && !this.#fits(one, this.#only)) { this.#aside.push(one); continue; }
+      const round = Math.max(0, this.#round), key = this.#round > 0 ? `${keyOf(one)} ${round}` : keyOf(one);
+      // It stands further up in other words.
+      if (one.row === 'like' && had.has(keyOf({ ...one, row: 'because' })) && round === 0) continue;
       if (had.has(key) || this.#broken.has(keyOf(one))) continue;
       had.add(key);
       if (isFixed(one)) { items.push({ key, one }); continue; }
-      const down = this.#round >= 0, line = new Line(key, one, this.asks, this.plan?.stars ?? [], round, down ? this.#seen : undefined, down && ++this.#after % LARGE === 0);
+      const down = this.#round >= 0, line = new Line(key, one, this.asks, this.plan?.stars ?? [], round, down ? this.#seen : undefined, down && ++this.#after % LARGE === 0 && aboutOf(one).every((kind) => kind === 'movie' || kind === 'show'));
       lines.push(line); items.push({ key, one, line });
     }
     if (!items.length) return;
@@ -126,30 +151,37 @@ export class Visit {
     if (this.#round < 0) for (const line of lines) this.#keep(line);
     const failed = lines.filter(({ filled }) => filled === 'failed');
     // Nothing answers any more: each of them says so and can be asked again. With only one or two, nobody misses what is not there yet.
-    if (failed.length === AT_ONCE) this.over = true;
+    if (failed.length === AT_ONCE) this.over = this.#broke = true;
     else if (this.#round >= 0) for (const line of failed) { this.#broken.add(keyOf(line.own)); line.filled = 'none'; }
     if (down) this.#items = [...this.#items, ...items.filter(({ line }) => line?.filled !== 'none')];
     if (lines.length && lines.every(({ filled }) => filled === 'none')) this.#again = true;
+    if (this.#left <= 0) this.over = true;
   }
-  #keep({ filled }: Line) {
+  #keep(line: Line) {
+    const { filled } = line, { kind } = this.about;
     if (typeof filled !== 'object') return;
+    // Books and comics come together from the server. On the page of one of them the other does not make a row.
+    if (kind && !filled.piles && filled.cards.filter(({ title }) => isOf(title.kind, kind)).length < ENOUGH) { line.filled = 'none'; return; }
+    this.#shown += 1; this.#lately = [...this.#lately, keyOf(line.own)].slice(-APART);
     this.#found += 1;
     for (const { title } of filled.cards) this.#seen.add(title.id);
   }
   /** One that did not load, once more. If it does, so may what comes after it. */
   async retry(line: Line) {
     await line.load();
-    if (line.filled !== 'failed' && this.over) { this.over = false; void this.more(); }
+    if (line.filled !== 'failed' && this.over) { this.over = this.#broke = false; void this.more(); }
   }
   stop() { this.#gone.abort(); this.fresh.stop(); this.friends.stop(); }
 }
 
-let last: Visit | undefined;
-/** The visit someone was just on, or a new one. */
-export function visitOf(who: string, personal: boolean): Visit {
-  if (last && last.who === who && Date.now() - last.left < KEPT) return last;
-  last?.stop();
-  last = new Visit(who, personal);
-  void last.start();
-  return last;
+const visits = new Map<string, Visit>();
+/** The visit someone was just on, or a new one. `page`: which page of rows, since each has its own. */
+export function visitOf(who: string, personal: boolean, page = 'for-you', about?: About): Visit {
+  for (const [id, one] of visits) if (one.who !== who || Date.now() - one.left >= KEPT) { one.stop(); visits.delete(id); }
+  const had = visits.get(page);
+  if (had) return had;
+  const visit = new Visit(who, personal, about);
+  visits.set(page, visit);
+  void visit.start();
+  return visit;
 }
