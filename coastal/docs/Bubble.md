@@ -12,7 +12,7 @@ One thing someone said, in a drop of glass. It stands in a `Group`: it splits of
 | `connected` | `boolean \| number` |  | One with the glass it came out of, or pulled away from it. |
 | `reactions` | `Reaction[]` |  | What can be felt about it. While they are handed to it they stand in it, in place of the words. |
 | `onreact` | `(sign: string) => void` |  | One of those is pressed. |
-| `onremove` | `() => void` |  | Takes it away for good. It stands after the reactions, for a line that `removes`. The app asks whether they are sure. |
+| `onremove` | `() => void` |  | Takes it away for good. It stands left of the reactions, for a line that `removes`. The app asks whether they are sure. |
 | `onjoin` | `() => void` |  | It has flowed back, and is out of sight. |
 | `onclick` | `() => void` |  | Pressed, for a reaction to it, or to leave it at that. |
 

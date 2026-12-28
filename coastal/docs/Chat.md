@@ -21,7 +21,7 @@ A chat over whatever is on the screen. At rest it is a small pill in a corner. P
 | `reactions` | `Reaction[]` | `usual` | What can be felt in one press. Six fit on a phone. |
 | `onsend` | `(text: string) => void` | required |  |
 | `onreact` | `(sign: string, line?: ChatLine) => void` | required | Someone presses a reaction, to what is on the screen or to something said. |
-| `onremove` | `(line: ChatLine) => void` |  | Someone wants a line gone for good. It is offered on a line that `removes`, after the reactions to it. The app asks whether they are sure, and takes it out of `lines`. |
+| `onremove` | `(line: ChatLine) => void` |  | Someone wants a line gone for good. It is offered on a line that `removes`, left of the reactions to it. The app asks whether they are sure, and takes it out of `lines`. |
 | `ongone` | `(felt: Felt) => void` | required | This one has risen out of sight. Take it out of `felt`. |
 
 <!-- /options -->

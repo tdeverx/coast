@@ -4,7 +4,7 @@ import { withRequestConfig } from '../src/lib/server/config';
 import { deleteUser, updateUserSettings, type SessionUser } from '../src/lib/server/auth';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 import { closeAllLines, publishRoom, reserveLine, openLine, releaseLine, roomFacts } from '../src/lib/playback/synced/lines.server';
-import { deleteMessage, heartbeat, hideMessage, partyEvents, readMessages, sendMessage } from '../src/lib/playback/synced/messages.server';
+import { deleteAsHost, deleteMessage, heartbeat, hideMessage, partyEvents, readMessages, sendMessage } from '../src/lib/playback/synced/messages.server';
 import { commandRoom, createRoom, joinRoom, leaveRoom, roomState } from '../src/lib/playback/synced/service.server';
 import type { PartyMessage, PartyTimeline, RoomState } from '../src/lib/playback/synced/model';
 import { countStatements } from './fixtures/count-statements';
@@ -354,6 +354,15 @@ run('the host only hides, an administrator deletes, and the rest outlives the ro
   const wrong = await sendMessage(fixture.host, room.id, { text: 'Delete me' });
   expect(await deleteMessage(admin, wrong.id)).toEqual({ deleted: true });
   await expect(deleteMessage(admin, wrong.id)).rejects.toMatchObject({ status: 404 });
+  // The host deletes in their own party, and nowhere else. Nobody else in it can.
+  const mine = await sendMessage(fixture.friend, room.id, { text: 'The host deletes me' });
+  await expect(deleteAsHost(fixture.friend, room.id, mine.id)).rejects.toMatchObject({ status: 403 });
+  expect(await deleteAsHost(fixture.host, room.id, mine.id)).toEqual({ deleted: true });
+  await expect(deleteAsHost(fixture.host, room.id, mine.id)).rejects.toMatchObject({ status: 404 });
+  expect(await getSql()`select 1 from synced_messages where number=${mine.number}`).toHaveLength(0);
+  const [other] = await getSql()`insert into synced_messages(room_id,sender_id,kind,body) values(${crypto.randomUUID()},${fixture.friend},'message','Another party') returning number`;
+  await expect(deleteAsHost(fixture.host, room.id, String(other.number))).rejects.toMatchObject({ status: 404 });
+  expect(await getSql()`delete from synced_messages where number=${other.number} returning number`).toHaveLength(1);
 
   await leaveRoom(fixture.host, room.id);
   await getSql()`update synced_rooms set ended_at=now()-interval '8 days' where id=${room.id}`;

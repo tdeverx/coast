@@ -126,7 +126,19 @@ export async function hideMessage(userId: string, id: string, messageId: string)
   publishRemoval(id, messageId);
   return { hidden: true };
 }
-/** The only way a stored message is ever deleted. */
+/** The host deletes something from their own party for good. One that its sender does not keep only leaves the live chat. */
+export async function deleteAsHost(userId: string, id: string, messageId: string) {
+  const room = await authorized(userId, id);
+  if (room.host_id !== userId) throw new AppError(403, 'Only the host can delete a message.');
+  const stored = storedNumber(messageId);
+  if (stored !== null) {
+    const [row] = await getSql()`DELETE FROM synced_messages WHERE number=${stored} AND room_id=${id} RETURNING number`;
+    if (!row) throw new AppError(404, 'This message is no longer in the party.');
+  } else if (!isUnstored(id, messageId)) throw new AppError(404, 'This message is no longer in the party.');
+  publishRemoval(id, messageId);
+  return { deleted: true };
+}
+/** Besides the host of its party, only an administrator deletes a stored message. */
 export async function deleteMessage(actor: SessionUser | null, messageId: string) {
   requireAdmin(actor, 'people');
   const [row] = await getSql()`DELETE FROM synced_messages WHERE number=${storedNumber(messageId) ?? 0} RETURNING room_id`;

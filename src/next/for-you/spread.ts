@@ -5,7 +5,7 @@ import type { RowPlan, RowSeed } from '#lib/recommendations/your-rows.js';
 export type Kind = 'movie' | 'show';
 
 export type Own =
-  | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'collection'; day: number } | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
@@ -58,8 +58,9 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     ...when(plan.nights, { row: 'nights' as const }),
     { row: 'worth' },
     ...(knownOne ? [knownOne] : []),
-    { row: 'tonight' },
+    ...when(plan.collections, { row: 'collection' as const, day }),
     ...when(plan.loved, { row: 'loved' as const }),
+    { row: 'tonight' },
     ...when(plan.releases, { row: 'releases' as const }),
     ...when(plan.before, { row: 'before' as const, at: 0 }),
     ...(one ? [one] : []),

@@ -6,14 +6,16 @@ import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { isWide, picturesOf } from '../pictures';
-import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import type { Detail } from '../title/pages';
+import { heroOf, nameOf, shownOf } from '../titles';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, featuredOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import type { Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
 export class Asks {
   #likes = new Map<string, Promise<MediaView[]>>();
   #before?: Promise<BeforeAnswer>;
+  #collections?: Promise<CollectionsAnswer>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
   #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
@@ -25,6 +27,12 @@ export class Asks {
     const asked = this.#items('experiments/row', { category: 'screen', work: item.id, page: '1', seed: this.seed }).then((all) => all.filter((one) => shares(one, item)));
     this.#likes.set(item.id, asked);
     asked.catch(() => this.#likes.delete(item.id));
+    return asked;
+  }
+
+  #sets() {
+    const asked = this.#collections ??= this.#get<CollectionsAnswer>('for-you/collections');
+    asked.catch(() => { this.#collections = undefined; });
     return asked;
   }
 
@@ -111,8 +119,17 @@ export class Asks {
         const piles = items.map((item): Pile => { const title = shownOf(item), many = plays['workId' in item ? item.workId ?? item.id : item.id] ?? 0; return { id: item.id, name: title.name, line: `${many} ${many === 1 ? 'play' : 'plays'}`, arts: title.talls.slice(0, 1), href: title.href }; });
         return { cards: [], piles: piles.filter(({ arts }) => arts.length) };
       }
+      case 'collection': {
+        for (const item of featuredOf(await this.#sets(), own.day)) {
+          const { members } = await this.#get<Detail>(`media/${item.id}`), wide = [item, ...members].filter(isWide).flatMap((one) => picturesOf(one, true, 'whole').slice(0, 1));
+          if (members.length < ENOUGH || !wide.length) continue;
+          // It starts at the first one they have not seen.
+          return { over: { ...heroOf(item), art: wide, facts: ['Collection', `${members.length} titles`] }, at: Math.max(0, members.findIndex(({ watched }) => !watched)), cards: members.map((one) => card(one, undefined)) };
+        }
+        return undefined;
+      }
       case 'collections': {
-        const { items, covers, counts } = await this.#get<CollectionsAnswer>('for-you/collections');
+        const { items, covers, counts } = await this.#sets();
         return { cards: [], piles: items.flatMap((item): Pile[] => {
           const arts = (covers[item.id] ?? []).flatMap((cover) => picturesOf(cover, false).slice(0, 1)), many = counts[item.id] ?? 0;
           return arts.length > 1 ? [{ id: item.id, name: nameOf(item), line: `${many} titles`, arts, href: `/media/${item.id}` }] : [];
