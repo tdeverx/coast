@@ -35,7 +35,7 @@ export function outOn(day: number, kind = ''): Out[] {
   return Array.from({ length: many }, (_, i) => { const title = lying[some(day * 7 + i, lying.length)]!, show = title.kind === 'show'; return { id: `${day} ${i} ${title.id}`, title, day, at: 19 * 60 + some(day + i, 6) * 30, line: show ? `Season ${1 + some(day + i, 4)}, episode ${1 + some(day * 3 + i, 9)}` : 'Comes out' }; })
     .filter(({ title }) => !kind || title.kind === kind);
 }
-/** by hand: a day in minutes, and how many of them the guide goes on for */
+/** by hand: a day in minutes, and how many of them the guide goes back and on for */
 export const DAY_LONG = 24 * 60;
 export const GUIDE = 7;
 const names = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV', 'Netflix', 'Paramount+', 'Hulu', 'Peacock', 'Syfy', 'FX', 'Starz'];
@@ -44,9 +44,9 @@ const airingOn = (day: number) => outOn(day).map((one, i) => ({ ...one, title: a
 /** The same is never on twice at about the same time, on this channel or another. */
 const laid: { id: string; at: number }[] = [];
 const fresh = (of: Title[], seed: number, at: number) => { const free = of.filter(({ id }) => !laid.some((one) => one.id === id && Math.abs(one.at - at) < 4 * 60)), from = free.length ? free : of; return from[some(seed, from.length)]!; }; // by hand: four hours
-/** Everything on every channel for a week, without a gap. What comes out that day is on at its own time. */
-export const channels = names.map((name, line) => ({ name, all: Array.from({ length: GUIDE }, (_, on) => {
-  const day = today + on, mine = airingOn(day)[line], all: (Out & { minutes: number })[] = [];
+/** Everything on every channel for the week before today and the one after it, without a gap. What comes out that day is on at its own time. */
+export const channels = names.map((name, line) => ({ name, all: Array.from({ length: 2 * GUIDE + 1 }, (_, i) => {
+  const on = i - GUIDE, day = today + on, mine = airingOn(day)[line], all: (Out & { minutes: number })[] = [];
   if (mine) laid.push({ id: mine.title.id, at: mine.at + on * DAY_LONG });
   for (let at = 0, i = 0; at < DAY_LONG; i++) {
     const seed = day * 31 + line * 101 + i;

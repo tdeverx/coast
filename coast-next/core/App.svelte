@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, blurs, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
+  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
   import type { MediaView } from '../../src/lib/ui/types';
   import Among from '../player/Among.svelte';
   import { movieLine, showLine } from '../../src/next/title/lines';
@@ -25,7 +25,6 @@
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
   import { providePlays } from './plays.svelte';
-  import { takes } from './takes';
 
   const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
   $effect(() => () => server.stop());
@@ -73,9 +72,7 @@
 <svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
-{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock>{#if core.at.page === 'guide' && !core.hub && !playback.whole}<Dock at="top">{@render takesOf()}</Dock>{/if}<Foot />{/snippet}
-<!-- Only to try the looks, in the middle of the top, and no part of any of them. -->
-{#snippet takesOf()}<Stack center><Segmented label="Which look, only to try them" options={Object.keys(takes).map((value) => ({ value, label: value === '0' ? 'Before' : value }))} bind:value={() => core.take, (id) => core.go({ page: 'guide', id })} /></Stack>{/snippet}
+{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
 {#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
 {#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
@@ -93,7 +90,6 @@
       <Cell icon="list" label="Rows go on under one thing"><Switch label="Rows go on under one thing" bind:on={core.endless} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>
-    <Segmented label="Blur" options={[{ value: 'on', label: 'Progressive' }, { value: 'off', label: 'Plain' }, { value: 'none', label: 'No blur' }]} bind:value={() => (blurs.none ? 'none' : blurs.progressive ? 'on' : 'off'), (to) => { blurs.none = to === 'none'; blurs.progressive = to === 'on'; }} />
     {#if core.title?.kind === 'movie'}<Segmented label="This movie is" options={[{ value: 'new', label: 'Not seen' }, { value: 'halfway', label: 'Halfway' }, { value: 'seen', label: 'Seen' }]} bind:value={() => momentOf(core, core.title!.id), (to) => { core.moment = to as typeof core.moment; core.look = undefined; }} />{/if}
   </Stack>
   {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to, id, side } (name)}

@@ -15,11 +15,12 @@ const some = <One extends { by: string }>(all: One[], has: (one: One) => string 
 const out = [...games.slice(0, 4).map(({ id }) => ({ work: workOf('game', id), line: 'Game comes out' })), ...some(books, backOf).map((book) => ({ work: workOf('book', book.id), art: backOf(book), line: 'Book comes out' })), ...some(albums, faceOf).map((album) => ({ work: workOf('album', album.id), art: faceOf(album), line: 'Album comes out' }))] as { work: Work; art?: string; line: string }[];
 /** by hand: the hours they are at, so that no two are on at once */
 const HOURS = { out: 9, cinema: 17, party: 20 };
-export const eventsOf = (days: number): Event[] => Array.from({ length: days }, (_, day): Event[] => {
-  const when = (hour: number) => (day * 24 + hour) * 60, { work, art, line } = at(out, day * 5 + 1), movie = at(coming, day * 3 + 2), party = at(watched, day * 7 + 4);
+export const eventsOf = (days: number): Event[] => Array.from({ length: 2 * days + 1 }, (_, i): Event[] => {
+  const day = i - days, on = i;
+  const when = (hour: number) => (day * 24 + hour) * 60, { work, art, line } = at(out, on * 5 + 1), movie = at(coming, on * 3 + 2), party = at(watched, on * 7 + 4);
   return [
     { id: `event ${day} out`, name: work.name, line, art: art ?? work.wide ?? work.art, at: when(HOURS.out), minutes: 120, work },
     { id: `event ${day} cinema`, name: movie.name, line: 'In cinemas', art: guideArt(movie), at: when(HOURS.cinema), minutes: 120, title: movie.id },
-    ...(day % 2 ? [] : [{ id: `event ${day} party`, name: party.name, line: `Watch party, ${3 + (day % 4)} going`, art: guideArt(party), at: when(HOURS.party), minutes: Math.min(party.minutes ?? 120, DAY_LONG - HOURS.party * 60), title: party.id }]),
+    ...(on % 2 === 0 ? [] : [{ id: `event ${day} party`, name: party.name, line: `Watch party, ${3 + (on % 4)} going`, art: guideArt(party), at: when(HOURS.party), minutes: Math.min(party.minutes ?? 120, DAY_LONG - HOURS.party * 60), title: party.id }]),
   ];
 }).flat();

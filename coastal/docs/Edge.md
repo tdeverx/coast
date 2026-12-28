@@ -34,6 +34,8 @@ Where a strip ends in the middle of the screen, `falloff` names that side, so it
 
 It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it. Its curve is complete at the edge of the screen and stays full past it, so a sliver and a whole side both follow all of the same curve in sight.
 
+For a header that something scrolls under, like the hours of a `Guide`, `sliver` turns that same sliver to the top or the foot. What goes under it runs out into the page on the curve of the blur, as in the list of a `Rail`, so words can stand on it whichever blur someone chose.
+
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 
 Under a `Caption` it comes `by="focus"`, in place and in unison with the words, and it takes `stands` and `art` from the note being said. A picture comes up on the same curve as the blur and never gets brighter than text can stand on.

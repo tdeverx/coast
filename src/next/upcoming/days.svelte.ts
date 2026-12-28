@@ -6,35 +6,30 @@ import { picturedAs, picturesOf } from '../pictures';
 import { nameOf } from '../titles';
 
 export const DAY = 1440;
-/** by hand: how many days ahead it looks for something when a day has nothing on, before that is all */
-const EMPTY = 14;
+/** by hand: how many days it goes back from today, and as many on */
+export const WEEK = 7;
 /** The picture that stands for the whole show, not a still of one part. */
 export const backOf = (item: Airing['item']) => picturedAs(item.artworkSources?.show?.backdrop ?? item.artworkSources?.season?.backdrop, item)[0] ?? picturesOf(item, true)[0];
 
 export class Days {
-  /** What is on, by its day counted from the first. */
+  /** What is on, by its day counted from the first. Those before it are below nothing. */
   #days = $state.raw<Record<number, Airing[]>>({});
   #asked = new Set<number>();
   #gone = new AbortController();
   failed = $state(false);
-  /** Days in a row that had nothing. */
-  #bare = 0;
   constructor(readonly first: Date) {}
   #at = (day: number) => new Date(this.first.getFullYear(), this.first.getMonth(), this.first.getDate() + day);
-  /** Up to which day it is known, one after the other. */
-  readonly known = $derived.by(() => { let day = 0; while (this.#days[day]) day++; return day; });
-  /** Nothing more is asked for: nobody says what is on that far ahead. */
-  over = $state(false);
+  /** The first day from today on that nobody has told about yet. Past the week when all of them are known. */
+  readonly missing = $derived.by(() => { let day = 0; while (day <= WEEK && this.#days[day]) day++; return day; });
+  /** Whether each day between two moments is known, in minutes. */
+  knows = (from: number, to: number) => { for (let day = Math.floor(from / DAY); day <= Math.floor(to / DAY); day++) if (!this.#days[day]) return false; return true; };
   /** One day, once. */
   async load(day: number) {
-    if (this.#asked.has(day) || this.over || day < 0) return;
+    if (this.#asked.has(day) || Math.abs(day) > WEEK) return;
     this.#asked.add(day); this.failed = false;
     try {
       const { airing } = await api<TonightAnswer>(`for-you/tonight?${new URLSearchParams({ from: this.#at(day).toISOString(), to: this.#at(day + 1).toISOString() })}`, undefined, 'GET', { signal: this.#gone.signal });
       this.#days = { ...this.#days, [day]: airing };
-      this.#bare = airing.length ? 0 : this.#bare + 1;
-      // A day without anything gives the guide nothing to scroll to, so it looks on by itself for a while.
-      if (!airing.length) { if (this.#bare >= EMPTY) this.over = true; else void this.load(day + 1); }
     } catch { this.#asked.delete(day); if (!this.#gone.signal.aborted) this.failed = true; }
   }
   /** Each network a line, with a second one where two of its shows are on at once. Minutes count on from the first midnight. */

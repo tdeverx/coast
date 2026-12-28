@@ -28,6 +28,7 @@ A few words in the title of a [Section](Section.md), or the number of a [Rank](R
 
 - Take a picture with some light in it. A dark one is made lighter, but it stays quieter than the words round it.
 - With `onclick` or `href` the words lead to what they name. That is how a title of a row names another title: cut out of the artwork of that title, and a press opens it. So words that are cut out always lead somewhere, and the plain words round them never do.
+- Hand it another `art` and that comes up in the letters, in place of the one before, once it has loaded.
 - Each word is cut out by itself, so a long name goes on to the next line, also right after the plain words before it. One picture goes on through all of them, and they are one thing to press and to hear.
 - Words in the size of a title beside it stand on the same line. It is heard as its text.
 - A number is as high as what it stands in, so give that a height.

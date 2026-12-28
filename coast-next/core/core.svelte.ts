@@ -11,7 +11,6 @@ import { Stage } from './backstage/stage.svelte';
 import { say, titleOf, today } from './data';
 import { askedOf, genres, idOf, inLibrary, orderOf, partOf, parts, sources, takenFrom, type Asked, type Part, type Type } from './library';
 import { pages, type PageId } from './pages';
-import { takes, type Take } from './takes';
 import { oneOf, type Inside } from './places';
 import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
@@ -22,7 +21,7 @@ export type At = { page: PageId; id?: string };
 const typed: PageId[] = ['discover'];
 /** How the rows of each type are called in an address. */
 const homes: Record<string, Type> = { movies: 'movie', shows: 'show', music: 'album', books: 'book', comics: 'comic', games: 'game' };
-const many: PageId[] = [...typed, 'guide', 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'studio', 'library', 'automation'];
+const many: PageId[] = [...typed, 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'studio', 'library', 'automation'];
 /** The name is large at its top. */
 const pageOfOne: PageId[] = ['title', 'album', 'artist', 'book', 'comic', 'game', 'collection'];
 const read = (): At => {
@@ -34,13 +33,11 @@ const read = (): At => {
   // What had a page of its own before, and is part of one now.
   if (said === 'later' || said === 'lists') return { page: 'for-you' };
   if (said === 'discover') return { page: said, id: parts[0]!.value };
-  if (said === 'guide') return { page: said, id: '1' };
   if (said in pages && said !== 'title') return { page: said as PageId };
   const page = many.find((one) => said.startsWith(`${one}-`)), rest = page && said.slice(page.length + 1), id = page === 'library' ? rest : rest && decodeURIComponent(rest);
   return page && id && (page !== 'title' || titleOf(id)) && (!typed.includes(page) || parts.some(({ value }) => value === id)) ? { page, id } : { page: 'for-you' };
 };
 const hashOf = ({ page, id }: At) => (id ? `${page}-${page === 'library' ? id : encodeURIComponent(id)}` : page);
-const takeOf = ({ page, id }: At) => (page === 'guide' && id && id in takes ? id as Take : undefined);
 const isKind = (kind: string): kind is Kind => kind in works;
 export class Core {
   at = $state.raw<At>(read());
@@ -142,7 +139,7 @@ export class Core {
   /** The other way to see the same: that type, that genre, that studio. */
   turn = (to: string) => {
     const { page, id } = this.at;
-    if (to === 'for-you' || to === 'guide') return this.go(to === 'guide' ? { page: to, id: this.take } : { page: to });
+    if (to === 'for-you' || to === 'guide') return this.go({ page: to });
     this.#turned = true;
     if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${houseOf(id).name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
     const { part, from, genre } = this.asked, what = from.split(':')[0];
@@ -154,15 +151,13 @@ export class Core {
   };
   #turned = false;
 
-  /** Which look of what is upcoming is tried. */
-  take = $state<Take>(takeOf(this.at) ?? '1');
   /** Which day of the guide is in sight. */
   day = $state(today);
   /** Whether now is out of sight there, and the way back to it. */
   away = $state(false);
   toNow = () => {};
   /** Where someone is, for what can say so. A title says its own name, large. */
-  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'guide' && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
+  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };
@@ -183,7 +178,7 @@ export class Core {
     const returns = !!last && hashOf(last) === hashOf(next);
     this.trail = pages[next.page].menu || this.#turned ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
     if (next.page === 'library') { this.#put = { seen: 'any', long: 'any' }; history.replaceState(null, '', `#${hashOf(next)}`); }
-    this.#turned = false; this.at = next; this.take = takeOf(next) ?? this.take; this.look = undefined; this.searching = false; this.query = ''; this.picks.stop();
+    this.#turned = false; this.at = next; this.look = undefined; this.searching = false; this.query = ''; this.picks.stop();
     if (next.page === 'automation' || matchMedia('(max-width: 816px)').matches) this.hub = false;
     if (from.startsWith('automation-') && returns) this.backstage.returned();
     const top = returns ? this.#tops.get(hashOf(next)) ?? 0 : 0;
