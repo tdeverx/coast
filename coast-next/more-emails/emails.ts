@@ -34,10 +34,10 @@ const FRIENDS = 'From friends', TITLES = 'About a title', YOU = 'Needs you', ADM
 
 export const emails: Email[] = [
   { number: 12, group: FRIENDS, name: 'A planned party', when: 'As soon as someone asks you to one.', verdict: 'yes', why: 'It has a date, so it’s good to have in your mail.',
-    subject: 'Rowan planned a party for Friday', title: 'Rowan planned a party', line: 'Ana and Theo are coming too.', top: 'night-ferry', face: rowan, ticket: 'night-ferry',
+    subject: 'Rowan planned a party for Friday', title: 'Rowan planned a party', line: 'Ana and Theo are invited too.', top: 'night-ferry', face: rowan, ticket: 'night-ferry',
     parts: [stub({ above: 'Friday at 20:00', big: 'Night Ferry', left: '1 January', right: '1 h 52 min', role: 'long' })], button: 'Say if you’re coming' },
   { number: 13, group: FRIENDS, name: 'Starts in an hour', when: '1 hour before a party you said yes to.', verdict: 'yes', why: 'The one people would miss.',
-    subject: 'Night Ferry starts in 1 hour', title: 'Starts in 1 hour', line: 'Rowan, Ana and Theo are coming.', top: 'night-ferry', ticket: 'night-ferry',
+    subject: 'Night Ferry starts in 1 hour', title: 'Starts in 1 hour', line: 'Rowan and Ana said they’re coming.', top: 'night-ferry', ticket: 'night-ferry',
     parts: [stub({ above: 'Today at 20:00', big: 'Night Ferry', left: 'With Rowan', right: '1 h 52 min', role: 'long' })], button: 'Open the party' },
   { number: 14, group: FRIENDS, name: 'A seat right now', when: 'Right away, only when you’re not in Coast.', verdict: 'maybe', why: 'Often over by the time you read it.',
     subject: 'Rowan saved you a seat', title: 'Rowan saved you a seat', line: 'Parallax Motel starts as soon as you’re there.', top: 'parallax-motel', face: rowan, button: 'Join' },
