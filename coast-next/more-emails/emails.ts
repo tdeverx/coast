@@ -75,7 +75,7 @@ export const emails: Email[] = [
     subject: 'You can play on Coast now', title: 'You can play now', line: 'Rowan said yes.', top: 'dawn', parts: [facts([['Movies and shows', 'Yes'], ['Requests', '3 a week']])], button: 'Open Coast' },
   { number: 30, group: YOU, name: 'From whoever runs it', when: 'Only when an admin emails it. Titles are up to them.', verdict: 'picked', why: '43 is in here now: news and tips in one.',
     subject: 'Coast is off on Saturday', title: 'Coast is off on Saturday', line: 'From Rowan, who runs it.', top: 'night', face: rowan, parts: [said('I’m putting in a new drive, so nothing plays from 10:00 to 12:00. After that there’s room again, so ask for whatever you’ve been waiting for.'), part('Rowan’s picks', posters([['low-sun', 'Low Sun'], ['kestrel-station', 'Kestrel Station'], ['night-ferry', 'Night Ferry']]))], button: 'Open Coast' },
-  { number: 31, group: YOU, name: 'Your own automation', when: 'When you make an automation that emails you.', verdict: 'maybe', why: 'Only for whoever builds automations.',
+  { number: 31, group: YOU, name: 'Your own automation', when: 'When you make an automation that emails you.', verdict: 'picked', why: 'Only for whoever builds automations.',
     subject: 'Movie night', title: 'Movie night', line: 'From your automation “Every Friday”.', top: 'low-sun', parts: [list([['low-sun', 'Low Sun', 'Kept for later the longest', '1 h 36 min']])], button: 'Watch Low Sun' },
 
   { number: 32, group: ADMIN, name: 'People wait for you', when: 'Once a day, only when somebody waits.', verdict: 'picked', why: 'One email for all requests and accounts.',
