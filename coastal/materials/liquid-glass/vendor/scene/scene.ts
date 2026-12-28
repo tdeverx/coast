@@ -495,6 +495,12 @@ const sameMirror = (
     a.opacity === b.opacity &&
     a.visibility === b.visibility);
 
+/** Coast: `data-lg-sheet` on a page that covers another, or is covered, for as long as that takes. */
+const sheetOf = (element: Element): { sheet?: string } => {
+  const sheet = element.closest('[data-lg-sheet]')?.getAttribute('data-lg-sheet');
+  return sheet ? { sheet } : {};
+};
+
 const sameBox = (a: Box | null, b: Box | null): boolean =>
   a === b ||
   (a !== null &&
@@ -2368,6 +2374,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           id: record.id,
           rank: record.rank,
           ...(record.surfaceParent && { within: record.surfaceParent.id }),
+        ...sheetOf(record.element),
           screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
           size: record.size,
           // At nothing the renderer would leave out what stands on it too.
@@ -2401,6 +2408,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         id: record.id,
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
+        ...sheetOf(record.element),
         screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,

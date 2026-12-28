@@ -70,7 +70,7 @@
     covered?: boolean;
     /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
     quiet?: boolean;
-    /** It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. */
+    /** It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. */
     fresh?: boolean;
     /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
     reel?: HTMLVideoElement;
@@ -85,7 +85,7 @@
     /** How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. */
     stands?: number;
   } = $props();
-  const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
+  const { fade, focus, follow, share, slide, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
 
   /** The words that stand beside a record. They stay while they leave. */
@@ -194,10 +194,10 @@
   <!-- On a sheet of its own, or its blur would show the words of the page that lies under all of this. -->
   {#if lead}<div class="next" inert={!aside} {@attach fade(() => open, 'push', { gone: () => { lead = undefined; gone(); } })}><Plane past><div class="under"></div><div class="lead"><Hero full titles={[lead]} covered={covered || !aside}>{#snippet actions()}<Button material="clear" icon="play" label="Play now" onclick={onnext} />{/snippet}</Hero></div></Plane></div>{/if}
   <Plane past>
-    <div class="screen" {@attach focus(() => !still || up)}>
-      <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
+    <div class="screen" {@attach slide(() => !still || up, 'push')}>
+      <div class="behind" {@attach fade(() => (still || up) && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => still || up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
         {#if song && record}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
@@ -233,7 +233,13 @@
   .away { cursor: none; }
   /* The sheet goes on past the screen. What is on it keeps to the screen. */
   .hand { position: absolute; inset: 0; touch-action: none; }
-  .screen { position: absolute; inset: var(--space-section); }
+  .screen {
+    position: absolute;
+    inset: var(--space-section);
+    /* by hand: from where nothing of it shows yet, not the ground that goes on past it either */
+    translate: 0 calc(100% * 1.2);
+    visibility: hidden;
+  }
   .behind { position: absolute; inset: calc(-1 * (var(--space-section) + var(--reach-blur))); background: var(--canvas); opacity: 0; visibility: hidden; }
   .picture {
     /* From the small player to the whole screen, and how far a finger has pulled it down. */

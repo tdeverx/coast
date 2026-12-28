@@ -53,7 +53,7 @@
     if (!ahead.over && Math.floor(to / DAY / 7) + 1 >= ahead.known) void ahead.more();
   };
   // by hand: a quarter of an hour of what has just been
-  $effect(() => { bar.now = () => guide?.show(now - 15); return () => { bar.now = undefined; bar.away = false; }; });
+  $effect(() => { bar.now = () => guide?.show(now - 15); });
   const none = $derived(!channels.length && days.known > 0 && ahead.over && days.over);
 </script>
 

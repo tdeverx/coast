@@ -11,4 +11,6 @@ export type Along = Omit<Held, 'hands' | 'onstop' | 'playing'> & { playing: Goin
 let is = $state.raw<() => Along | undefined>();
 const hands = new Hands();
 export const along = { hands, get is(): Held | undefined { const now = is?.(); return now && { ...now, hands, onstop: () => {} }; } };
+/** Another page is there, so what the one before has at the foot goes, though that one is still in sight for a moment. */
+export const clearFoot = () => { foot.is = undefined; is = undefined; };
 export const useAlong = (mine: () => Along | undefined) => { $effect(() => { is = mine; return () => { if (is === mine) is = undefined; }; }); };

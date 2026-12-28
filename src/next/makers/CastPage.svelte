@@ -22,7 +22,6 @@
   const bar = useBar();
   const all = $derived(asked.answer), item = $derived(all?.item);
   $effect(() => { if (item) { const { kind } = item, name = nameOf(item); untrack(() => { bar.kind = kind; onname?.(`Everyone in ${name}`); }); } });
-  $effect(() => () => { bar.kind = undefined; });
   $effect(() => { void part; untrack(() => { shown = MANY; }); });
   const people = (which: string) => (which === 'crew' ? all?.crew : all?.cast) ?? [];
   const options = $derived([{ value: 'cast', label: `Cast, ${all?.cast.length ?? 0}` }, { value: 'crew', label: `Crew, ${all?.crew.length ?? 0}` }]);
