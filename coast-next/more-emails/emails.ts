@@ -2,8 +2,8 @@ import june from '../../coastal/reference/faces/june.svg?inline';
 import rowan from '../../coastal/reference/faces/rowan.svg?inline';
 import { as, both, button, ends, facts, kit, letterParts, safe, space, stub, table, whole, words } from '../../src/lib/server/mail/letter';
 
-/** Worth having, worth it for some, or more than anyone wants in their inbox. This is our view, Taylor picks. */
-export type Verdict = 'yes' | 'maybe' | 'no';
+/** Picked by Taylor, or our view of the rest: worth having, or worth it for some. 17, 18, 20 and 34 were scrapped by Taylor. */
+export type Verdict = 'picked' | 'yes' | 'maybe';
 export type Email = {
   number: number; group: string; name: string;
   /** When it goes out, and why it is worth it or not. */
@@ -45,20 +45,15 @@ export const emails: Email[] = [
     subject: 'June wants to be friends', title: 'June wants to be friends', line: 'You can say yes or no in Coast.', top: 'dawn', face: june, button: 'Answer June' },
   { number: 16, group: FRIENDS, name: 'You’d like this', when: 'Once a day at most, all tips together.', verdict: 'yes', why: 'A friend picked it for you.',
     subject: 'Sol thinks you’d like Hollow Tide', title: 'Sol thinks you’d like this', line: 'Hollow Tide, a movie of 1 h 41 min.', top: 'hollow-tide', button: 'Open Hollow Tide' },
-  { number: 17, group: FRIENDS, name: 'You’re friends now', when: 'When someone says yes, or joins with your invite.', verdict: 'no', why: 'Nothing to do. Coast itself says it.',
-    subject: 'June joined Coast', title: 'June joined Coast', line: 'With your invite, so you’re friends.', top: 'clear', button: 'Open June’s profile' },
-  { number: 18, group: FRIENDS, name: 'Loved your rating', when: 'With every reaction.', verdict: 'no', why: 'Far too many. The weekly one can carry them.',
-    subject: 'Pip loved your rating', title: 'Pip loved your rating', line: 'Low Sun, 5 out of 5.', top: 'low-sun', button: 'Open Low Sun' },
-  { number: 19, group: FRIENDS, name: 'On your episode', when: 'When a friend reaches the episode you’re on.', verdict: 'no', why: 'Gone in a few minutes.',
-    subject: 'Sol is on your episode', title: 'Sol is on your episode', line: 'Kestrel Station, S2 E4.', top: 'kestrel-station', button: 'Watch along' },
-  { number: 20, group: FRIENDS, name: 'Opened your link', when: 'When a guest opens what you shared.', verdict: 'no', why: 'You sent it a moment ago.',
-    subject: 'Theo opened your link', title: 'Theo opened your link', line: 'Paper Astronomers, for 5 more hours.', top: 'paper-astronomers', button: 'See your links' },
+  { number: 19, group: FRIENDS, name: 'Caught up with you', when: 'When a friend is as far as you, and the next episode is new or has a day. Once per episode.', verdict: 'picked', why: 'You can watch the new one together.',
+    subject: 'Watch the new Kestrel Station with Sol?', title: 'Sol caught up with you', line: 'Watch the new episode together?', top: 'kestrel-station', ticket: 'kestrel-station',
+    parts: [stub({ above: 'Season 2, episode 6', big: 'Kestrel Station', left: 'New on Wednesday', right: '48 min', role: 'long' })], button: 'Plan it with Sol' },
 
   { number: 21, group: TITLES, name: 'Your request is ready', when: 'As soon as you can watch it.', verdict: 'yes', why: 'You may have waited weeks for it.',
     subject: 'Saltglass is ready', title: 'Saltglass is ready', line: 'You asked for it on Monday.', top: 'saltglass', button: 'Watch Saltglass' },
   { number: 22, group: TITLES, name: 'Your request has to wait', when: 'When an admin says no, or it never arrives.', verdict: 'yes', why: 'Otherwise you keep waiting for it.',
     subject: 'Emberline has to wait', title: 'Emberline has to wait', line: '“No room until February.”', top: 'emberline', button: 'Ask again' },
-  { number: 23, group: TITLES, name: 'Your request is approved', when: 'When an admin says yes.', verdict: 'no', why: '“Is ready” is the one that counts.',
+  { number: 23, group: TITLES, name: 'Your request is approved', when: 'When an admin says yes.', verdict: 'picked', why: 'You know it’s on its way.',
     subject: 'Glasshouse Nine is approved', title: 'Glasshouse Nine is approved', line: 'You get another email when it’s ready.', top: 'glasshouse-nine', button: 'See your requests' },
   { number: 24, group: TITLES, name: 'Kept for later, now here', when: 'Once a day at most, all of them together.', verdict: 'yes', why: 'You kept them to hear exactly this.',
     subject: '3 you kept for later are here', title: '3 for later are here', line: 'You can watch them now.', top: 'amber-route',
@@ -85,8 +80,6 @@ export const emails: Email[] = [
     subject: '3 people wait for you', title: '3 people wait for you', line: 'You can answer them all in Backstage.', top: 'dawn', parts: [facts([['June', 'An account'], ['Pip', 'Emberline'], ['Sol', 'Night Ferry, in 4K']])], button: 'Answer them' },
   { number: 33, group: ADMIN, name: 'Something is broken', when: 'After 1 hour, once, and again when it works.', verdict: 'yes', why: 'You hear it before your friends tell you.',
     subject: 'Jellyfin doesn’t answer', title: 'Jellyfin doesn’t answer', line: 'Nobody can play anything right now.', top: 'night', parts: [facts([['Since', '14:10'], ['Tried', '12 times']])], button: 'Open Backstage' },
-  { number: 34, group: ADMIN, name: 'Backstage, last night', when: 'Every morning after 7:00.', verdict: 'no', why: 'Coast already says it once a day.',
-    subject: 'Backstage, last night', title: 'Last night', line: 'All went well.', top: 'dusk', parts: [facts([['New movies and episodes', '6'], ['Backup', 'Done'], ['Needs you', 'Nothing']])], button: 'Open Backstage' },
 
   { number: 35, group: WEEK, name: 'The wall', when: 'Fridays at 16:00, when something is new.', verdict: 'yes', why: 'If all you want to know is what’s new.',
     subject: 'New this week: Saltglass and 14 more', title: 'New this week', line: '6 movies and 9 episodes.', top: 'wall',
