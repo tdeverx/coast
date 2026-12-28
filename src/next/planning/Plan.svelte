@@ -2,12 +2,12 @@
 <script lang="ts">
   import { Card, Cell, Cells, Crowd, Empty, Field, Section, Stack, Switch, Waiting, Weeks } from 'coastal';
   import type { MediaView } from '#lib/ui/types.js';
-  import { most, reminders, tones } from '#lib/planning/parties.js';
+  import { most, reminders } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
   import type { Draft, Step } from './draft.svelte';
   import { ahead, FAR, isOver, isoOf, startsAt, times, WEEK } from './moments';
   import Night from './Night.svelte';
-  import { coverOf, faceOf, toneOf, whenOf, type Planning } from './planning.svelte';
+  import { coverOf, faceOf, whenOf, type Planning } from './planning.svelte';
   import Ticket from './Ticket.svelte';
   let { draft, planning, step, onfind }: { draft: Draft; planning: Planning; step: Step; /** The ticket is pressed, for something to watch. */ onfind: () => void } = $props();
 
@@ -29,7 +29,6 @@
   const wants = (id: string) => ((draft.who.length ? given : planning.theirs)?.wants[id] ?? []).flatMap((one) => planning.named(one) ?? []);
 
   const open = $derived(draft.picked.filter((one) => !isOver(one)).map(isoOf).sort()), one = $derived(open.length === 1 ? open[0]! : null), art = $derived(draft.titles[0] && (shownOf(draft.titles[0], true).wide || undefined));
-  const colors: Record<(typeof tones)[number], string> = { info: 'Blue', success: 'Green', warning: 'Amber', danger: 'Red' }, tone = $derived(toneOf(draft));
   const before: Record<(typeof reminders)[number], string> = { 5: '5 min before', 15: '15 min before', 30: '30 min before', 60: '1 hr before', 1440: '1 day before' };
 </script>
 
@@ -43,8 +42,7 @@
 {/snippet}
 {#snippet comes()}<Waiting as="tiles" many={2} />{/snippet}
 {#snippet looks()}
-  {#each draft.titles as title (title.id)}{@const shown = shownOf(title, true)}<Cell art={shown.wide || undefined} label={draft.titles.length > 1 ? shown.name : 'Its picture'} pressed={!tone && coverOf(draft) === title} onclick={() => (draft.look = title.id)} />{:else}<Cell icon="image" label="Its picture" pressed={!tone} onclick={() => (draft.look = null)} />{/each}
-  {#each tones as id (id)}<Cell icon="ticket" tone={id} label={colors[id]} pressed={tone === id} onclick={() => (draft.look = id)} />{/each}
+  {#each draft.titles as title (title.id)}{@const shown = shownOf(title, true)}<Cell art={shown.wide || undefined} label={shown.name} pressed={coverOf(draft) === title} onclick={() => (draft.look = title.id)} />{/each}
 {/snippet}
 {#snippet earlier()}{#each reminders as minutes (minutes)}<Cell label={before[minutes]} pressed={draft.remind === minutes} onclick={() => (draft.remind = minutes)} />{/each}{/snippet}
 
@@ -55,7 +53,7 @@
     <Cells>
       <Cell icon="ticket" label="Name"><Field label="What the party is called" placeholder="Optional" length={most.name} bind:value={draft.name} /></Cell>
       <Cell icon="chat" label="Note"><Field label="A note with the invite" placeholder="Bring snacks" length={most.note} bind:value={draft.note} /></Cell>
-      <Cell icon="sparkle" label="Ticket" value={tone ? colors[tone] : 'Its picture'} menu={looks} />
+      {#if draft.titles.length > 1}<Cell icon="sparkle" label="Ticket" value={shownOf(coverOf(draft)!).name} menu={looks} />{/if}
       <Cell icon="bell" label="Reminder" value={before[draft.remind as keyof typeof before]} menu={earlier} />
     </Cells>
     <Cells>

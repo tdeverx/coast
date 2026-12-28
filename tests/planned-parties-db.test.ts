@@ -148,8 +148,8 @@ run('only friends who can be in a party are asked, to something that is in Coast
 run('whoever comes suggests, others would like that too, and the host puts it on', async () => {
   type Party = Awaited<ReturnType<typeof plannedParty>>;
   const lets = { bring: false, suggest: true, control: true };
-  const party = await planParty(host, { titles: [movies[0]!], friends: [ana, theo], startsAt: at(5), note: ' Bring snacks ', look: 'info', lets, remind: 60 });
-  expect(party).toMatchObject({ note: 'Bring snacks', look: 'info', lets, remind: 60, ideas: [] });
+  const party = await planParty(host, { titles: [movies[0]!], friends: [ana, theo], startsAt: at(5), note: ' Bring snacks ', look: movies[0]!, lets, remind: 60 });
+  expect(party).toMatchObject({ note: 'Bring snacks', look: movies[0]!, lets, remind: 60, ideas: [] });
   expect(new Date((await jobs(party.id))[0]!.at).toISOString()).toBe(new Date(Date.parse(at(5)) - hour).toISOString());
   const like = (who: string, titleId: string, on = true) => partyCommand(who, party.id, { action: 'like', titleId, on }) as Promise<Party>;
   await like(ana, movies[1]!); await like(ana, movies[2]!); await like(theo, movies[2]!);

@@ -19,7 +19,7 @@ export class Draft {
   /** How many days there are to choose from. */
   days = $state(WEEK);
   note = $state('');
-  /** The ticket: the picture of one that is on, by its id, or a color. Nothing is the first one's. */
+  /** The ticket: the picture of one that is on, by its id. Nothing is the first one's. */
   look = $state<string | null>(null);
   /** What whoever comes may do. */
   lets = $state<PartyLets>({ ...lets });

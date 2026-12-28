@@ -4,11 +4,11 @@
   import { lasts, type PlannedParty } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
   import { clock, spoken } from './moments';
-  import { coverOf, toneOf, whatOf } from './planning.svelte';
+  import { coverOf, whatOf } from './planning.svelte';
   let { party, when, startsAt, faces = [], wide = true, onclick }: { /** As wide as the sidebar. Else it is one of a row. */ wide?: boolean; party: Pick<PlannedParty, 'name' | 'titles' | 'pause' | 'look'>; /** In words. */ when: string; /** Once there is one time. */ startsAt?: string | null; faces?: Face[]; onclick?: () => void } = $props();
   const cover = $derived(coverOf(party)), shown = $derived(cover && shownOf(cover, true)), long = $derived(lasts(party.titles, party.pause)), called = $derived(party.name?.trim());
 </script>
 
-<Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${clock(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} tone={toneOf(party)} faces={faces.slice(0, 5)} {onclick}>
+<Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${clock(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} faces={faces.slice(0, 5)} {onclick}>
   <Card shape="wide" caption="inside" art={shown?.wides} icon={shown ? 'film' : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something to watch')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
 </Stub>

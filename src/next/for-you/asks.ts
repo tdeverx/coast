@@ -84,26 +84,26 @@ export class Asks {
       }
       case 'tonight': {
         const today = new Date(), at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour);
-        const { airing } = await this.#get<TonightAnswer>('for-you/tonight', { from: at(18).toISOString(), to: at(24).toISOString() }), channels = channelsOf(airing);
+        const { airing } = await this.#get<TonightAnswer>('for-you/tonight', { from: at(18).toISOString(), to: at(24).toISOString() }), channels = channelsOf(airing).map((one) => ({ ...one, art: one.all[0]!.art, href: makerHref('networks', one.name) }));
         const all = channels.flatMap((one) => one.all), items = new Map(airing.map(({ item }) => [item.id, item]));
         return all.length < ENOUGH ? undefined : { channels, start: Math.floor(Math.min(...all.map((one) => one.at)) / 30) * 30, cards: all.map((one) => ({ title: shownOf(items.get(one.id)!, true) })) };
       }
       case 'networks': case 'studios': {
         const studios = own.row === 'studios', of = (name: string) => this.#get<ItemsAnswer>(studios ? 'for-you/studio' : 'for-you/network', { name }).then(({ items }) => items);
         const { makers } = await this.#get<MakersAnswer>(`for-you/${own.row}`);
-        return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: makerHref(own.row, name), more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
+        return { cards: [], piles: makers.map(({ name, many, logo, covers }) => ({ id: name, name, logo, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: makerHref(own.row, name), more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
       }
       case 'worlds': {
         const { worlds } = await this.#get<WorldsAnswer>('for-you/worlds'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
-        return { cards: [], piles: worlds.flatMap(({ id, name, have, picture, covers }): Pile[] => {
+        return { cards: [], piles: worlds.flatMap(({ id, name, have, logo, picture, covers }): Pile[] => {
           // The world is one wide picture, the first of its titles that has one, and only its titles go round it.
           const wide = picture ?? covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1))[0];
-          return wide ? [{ id, name, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/worlds/${id}`, more: () => this.#get<ItemsAnswer>('for-you/world', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
+          return wide ? [{ id, name, logo, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/worlds/${id}`, more: () => this.#get<ItemsAnswer>('for-you/world', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
         }) };
       }
       case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {
         const date = new Date(at);
-        return { ...card(item, undefined), key: id, day: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }), hour: clock(minuteOf(date)), faces: people.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) };
+        return { title: shownOf(item, true), key: id, day: `${date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(date.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })}, ${clock(minuteOf(date))}`, hour: people.length ? `With ${and(people.map(({ username }) => username))}` : undefined, faces: people.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) };
       }) };
       case 'loved': return { cards: (await this.#get<LovedAnswer>('for-you/loved')).loved.map(({ item, by }) => card(item, and(by.map(({ username }) => username)), { faces: by.map(({ username, avatar }) => ({ name: username, art: avatar ?? undefined })) })) };
       case 'albums': {
