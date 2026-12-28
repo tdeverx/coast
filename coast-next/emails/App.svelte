@@ -29,7 +29,7 @@
         <Stack gap="tight"><Text as="h2" role="title">{idea.number}. {idea.name}</Text><Text role="read">{idea.line}</Text></Stack>
         <Mail {idea} asked={{ ...asked, letter: letters.find(({ id }) => id === letter) ?? letters[0]! }} />
         <Stack gap="tight"><Text quiet role="small">Good: {idea.good}.</Text><Text quiet role="small">Less good: {idea.bad}.</Text></Stack>
-        {#if !plain}<Stack across><Button icon="mail" label="All ten emails" onclick={() => go(idea.number)} /></Stack>{/if}
+        {#if !plain}<Stack across><Button icon="mail" label="All emails" onclick={() => go(idea.number)} /></Stack>{/if}
       </Stack>{/each}</div>
     </Section>
   {/if}

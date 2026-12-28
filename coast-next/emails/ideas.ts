@@ -3,6 +3,7 @@ import mark from './art/mark.png?inline';
 import dark from './art/mark-dark.png?inline';
 import sun from './art/sun.png?inline';
 import light from './art/sun-light.png?inline';
+import { CARD as card, letterParts } from '../../src/lib/server/mail/letter';
 import type { Letter } from './letters';
 
 /**
@@ -16,7 +17,7 @@ export const on = (top: string, share: number, under: string) => `#${rgb(top).ma
 const share = (name: string) => parseFloat(value(`opacity-${name}`)) / 100;
 const BLACK = '#000000', WHITE = '#ffffff', INK = value('ink'), REST = share('rest'), QUIET = share('shade');
 /** What a card is made of. The pictures that fade into one end in exactly this. */
-export const CARD = { day: on(BLACK, 0.05, WHITE), dark: on(INK, 0.1, BLACK) };
+export const CARD = { day: card.day, dark: card.night };
 const TIGHT = value('space-tight'), NEST = value('space-nest'), GAP = value('space-gap'), EDGE = value('space-edge'), SECTION = value('space-section'), RADIUS = value('radius'), CONTROL = parseInt(value('size-control'));
 /** The fonts that are there already: San Francisco on a Mac or an iPhone, the nearest thing to Inter elsewhere. Only Apple's mail app would load Inter itself. */
 const FONT = `-apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
@@ -24,7 +25,7 @@ const text = (role: string, phone = false) => { const all = [...tokens.matchAll(
 const HERO = `${text('hero', true)}letter-spacing:-0.025em;`, HUGE = `${text('hero')}letter-spacing:-0.025em;`, TITLE = `${text('title')}letter-spacing:-0.025em;`, BODY = text('body'), READ = text('read'), SMALL = text('small');
 
 export type Asked = { letter: Letter; sky: (name: string) => string; day: boolean; phone: boolean };
-type Made = { ground: string; html: string };
+type Made = { ground: string; html: string; /** The whole document, where it is a real email. */ page?: string };
 export type Idea = { number: number; name: string; line: string; good: string; bad: string; make: (asked: Asked) => Made };
 
 const safe = (words: string) => words.replace(/[&<>"]/g, (sign) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[sign]!);
@@ -77,25 +78,11 @@ const framed = (inside: string, top = '0') => row(`padding:${top} ${EDGE} ${EDGE
 /** The whole email on its ground. */
 const whole = (ground: string, inside: string, more = '') => ({ ground, html: table(`background:${ground};${more}`, inside, `bgcolor="${ground}"`) });
 
-/** What Taylor liked of the others in one: the card and the picture of 10 without the post, the code of 4 and its face for an invite, the short note of 5, the rows of 6, and the coloured paper of a ticket. */
-const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts.', good: 'One layout for every email', bad: 'An invite sends someone’s picture by email',
-  make: (asked) => { const { letter } = asked, w = ways(asked), { paper, ink } = w, soft = on(ink, REST, paper), big = 96, ring = 4, whom = big + 2 * ring;
-    // Corners inside each other: the ticket has the kit's corner, and the card that much more as stands between them. The picture lies inside the card's line.
-    const corner = parseInt(RADIUS) + parseInt(GAP), top = `${corner - 1}px`;
-    // Only an invite is about a person: who asks. The rest is about your own account, and you know your own face.
-    // It stands on the end of the picture: it takes no height itself, and starts half the picture's width down, less half of itself. A mail app that can't do that shows it above the picture.
-    const asks = letter.id === 'invite', who = asks && `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>`;
-    // Straight on the card, a line between them. Only a ticket has coloured paper.
-    const facts = ['new', 'address', 'changed'].includes(letter.id) && table('', letter.facts.map(([name, is], i, all) => row(`padding:${i ? GAP : '0'} 0 ${i < all.length - 1 ? GAP : '0'};${i ? `border-top:1px solid ${w.line};` : ''}`, ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${soft};`, safe(is))))).join(''));
-    // Everything on the card is one edge apart. Only what belongs together is closer: a title and its line.
-    const parts = [
-      both(words(`${text('hero-long')}letter-spacing:-0.025em;text-wrap:balance;color:${ink};`, safe(letter.title), 'h1'), space(NEST), words(`${READ}text-wrap:balance;color:${soft};`, safe(letter.brief?.line ?? letter.line))),
-      ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art: w.sky(`${letter.sky} ticket`), centred: true, side: GAP }),
-      letter.code && pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }, NEST), facts,
-      letter.button && button(letter.button, w.day ? w.tint : glass(ink, paper), true)].filter(Boolean).join(space(EDGE));
-    const card = both(row('', both(who, picture(w.sky(`${letter.sky} fading`), `height:auto;border-radius:${top} ${top} 0 0;`))), row(`padding:${asks ? `${parseInt(EDGE) + parseInt(GAP)}px` : NEST} ${GAP} ${letter.button ? GAP : EDGE};text-align:center;`, parts));
-    return whole(w.ground, both(row(`padding:${EDGE} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${corner}px">${card}</table>`),
-      row(`padding:0 ${EDGE} ${EDGE};text-align:center;`, both(letter.after && words(`${SMALL}text-wrap:balance;max-width:320px;margin:0 auto;color:${w.less};`, safe(letter.after).replace(' Not you?', '<br>Not you?')) + space(GAP), foot(w.less, w.mark, true))))); } };
+/** What Taylor liked of the others in one, and the one that is sent: this is the email out of `src/lib/server/mail/letter.ts` itself, with its pictures put in and light or dark decided here instead of by the mail app. */
+const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts. This is what Coast sends.', good: 'One layout for every email', bad: 'An invite sends someone’s picture by email',
+  make: ({ letter, day }) => { const { html, attachments } = letterParts(letter.id === 'invite' ? { ...letter.sent, face: 'face' } : letter.sent, 'watch.example');
+    const page = attachments.reduce((all, { cid, contentType, content }) => all.replaceAll(`cid:${cid}`, cid === 'face' ? letter.who.art.replaceAll('"', '&quot;') : `data:${contentType};base64,${String(content)}`), html);
+    return { ground: day ? WHITE : BLACK, html: '', page: page.replace('(prefers-color-scheme:dark)', day ? 'not all' : 'all') }; } };
 
 export const ideas: Idea[] = [
   joined,

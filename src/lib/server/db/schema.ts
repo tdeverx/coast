@@ -1622,6 +1622,8 @@ export const registrationInvites = pgTable('registration_invites', {
   /** Where it was sent, and the code only that letter holds. Joining with it shows that the address is theirs. */
   email: text('email'),
   emailTokenHash: text('email_token_hash').unique(),
+  /** The short code on the ticket in that letter, kept with Coast's own key. */
+  emailCodeHash: text('email_code_hash').unique(),
   provisionConnectionId:uuid('provision_connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),
   provisionInstanceId:uuid('provision_instance_id').references(()=>providerInstances.id,{onDelete:'set null'}),
   provisionGeneration:uuid('provision_generation'),

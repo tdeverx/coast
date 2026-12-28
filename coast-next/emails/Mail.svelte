@@ -3,12 +3,15 @@
   import type { Asked, Idea } from './ideas';
   let { idea, asked }: { idea: Idea; asked: Asked } = $props();
   const made = $derived(idea.make(asked));
+  /** As high as the email in it, also when the window changes. */
+  const fit = ({ currentTarget: frame }: Event & { currentTarget: HTMLIFrameElement }) => { const { documentElement } = frame.contentDocument!; new ResizeObserver(() => { frame.style.height = `${documentElement.offsetHeight}px`; }).observe(documentElement); };
 </script>
 
 <article class:day={asked.day} class:phone={asked.phone} style:background={made.ground}>
   <header><strong>{asked.letter.subject}</strong><span>Coast</span></header>
+  {#if made.page}<iframe title={asked.letter.subject} srcdoc={made.page} onload={fit}></iframe>{:else}
   <!-- eslint-disable-next-line svelte/no-at-html-tags (made by ideas.ts from our own words) -->
-  <div class="email">{@html made.html}</div>
+  <div class="email">{@html made.html}</div>{/if}
 </article>
 
 <style>
@@ -17,5 +20,6 @@
   header { display: flex; flex-direction: column; padding: var(--space-gap) var(--space-edge); background: #1e1e20; color: #fff; font: var(--text-small); }
   header strong { font: var(--text-body); }
   .day header { background: #fff; color: #000; }
+  iframe { display: block; width: 100%; border: 0; }
   .email { max-width: 600px; margin: 0 auto; }
 </style>

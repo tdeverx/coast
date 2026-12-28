@@ -1,6 +1,7 @@
 // What each step of the way in asks for, line by line. What it says goes to Coast under the same names.
 import type { ComponentProps } from 'svelte';
 import type { Cell, Field } from 'coastal';
+import { ticketCode } from '#lib/auth/invites.js';
 
 export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second' | 'recovery' | 'link' | 'invite' | 'you' | 'safe' | 'choose' | 'picture' | 'pack' | 'titles' | 'library' | 'email' | 'ready' | 'claim' | 'claimed' | 'bringing' | 'waits';
 export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass' | 'pin';
@@ -32,8 +33,8 @@ export const claimed: Partial<Record<StepId, Entry[]>> = { you: [username], choo
 export const servers: Entry[] = [{ key: 'address', label: 'Address', icon: 'globe', kind: 'url', autocomplete: 'off', placeholder: 'http://192.168.1.10:8096' }, { key: 'jellykey', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }];
 export const theirs: Entry[] = [{ key: 'theirs', label: 'Username', icon: 'user', autocomplete: 'off' }, { key: 'theirpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }];
 export const blank = (): Record<Key, string> => ({ username: '', to: '', password: '', again: '', recovery: '', invite: '', nickname: '', tmdb: '', address: '', jellykey: '', theirs: '', theirpass: '', host: '', from: '', hostname: '', hostpass: '', pin: '' });
-/** An invite as people paste it: the whole link, or only the code out of it. */
-export const inviteOf = (typed: string) => /(?:^|[#&?](?:invite|code)=)([A-Za-z0-9_-]{43})$/.exec(typed.trim())?.[1];
+/** An invite as people paste it: the whole link, or only the code out of it, or the short one from its ticket. */
+export const inviteOf = (typed: string) => /(?:^|[#&?](?:invite|code)=)([A-Za-z0-9_-]{43})$/.exec(typed.trim())?.[1] ?? ticketCode(typed);
 /** A mail server as people write it, with a port when it is not the usual one. The usual ones say how it keeps letters private. */
 export function mailServer(typed: string) {
   const [, host = typed.trim(), port] = /^(.+?):(\d{1,5})$/.exec(typed.trim()) ?? [], at = Number(port ?? 465);

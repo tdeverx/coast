@@ -1,0 +1,45 @@
+{
+  "epoch": "emails-2026-12-28",
+  "baseline": "70dd07d3dd7055e3e8815bc92befc95f689d0921",
+  "blanketAcceptance": false,
+  "review": [
+    "The emails Coast sends have one look and shorter words, and are seven instead of ten. They carry their pictures themselves and load nothing. An invite also carries its sender's picture, made small on the server: one that was uploaded is read from Coast's own files, one from the packs is fetched from the one address the packs have, with four seconds to do it in.",
+    "An invite by email has a short code beside its link. Only that letter has it, so it confirms the address as the link does. It is kept as a keyed hash, and tries are limited for one address and for everyone together. The long codes work as before.",
+    "The letter that asks whether an address is someone's now says which browser asked, and from which IP address. Who gets a letter, and when, did not change.",
+    "Not tried: a real mail server, and the letters in Mail, Gmail or Outlook."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "2dd930e21d9be15d184513dbec5e9a871e3f05a88ff856bebb712efb0cd34859",
+      "current": "99bba33ba5338be7e29f758250b8f61f29df34ead15c9316e069c7eb6287bac9"
+    },
+    "src/lib/auth/invites.ts": {
+      "previous": "79b8fdecbaf6c618314bcd3621f5d2b01e3c58a3340805ab52af6ebe5928486b",
+      "current": "055d6f975d343340f8b0b6fa92f3f0aa9f196dcbe092c521b2cfd60fdf713e24"
+    },
+    "src/lib/auth/ui/AccountAccess.svelte": {
+      "previous": "b3e44fad5909a2a5c9deff306b1be1c034b435f9fdbd434560e84b3e80b0008e",
+      "current": "cb50a6743ea5d38e89399e2e030ba6a9df4cc3a5c1978b073f11e18fe4ae4356"
+    },
+    "src/lib/core/profile/avatar-storage.server.ts": {
+      "previous": "b8c25d8353b4434a5bc6803bfee190f0a699f7d16f564972840354fe3238de71",
+      "current": "bfef4392d4768545c1307d023170c988e2f049466be43675853f24f792116e36"
+    },
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "2724edf50d09191fe6028a1accbc3491a50cec1000a0f80b6fc49039b8b37644",
+      "current": "3add1efdd85b34f4951d9b436a40f7c4be37f6318a8a8d865d2d48efe26244f2"
+    },
+    "src/lib/server/auth/onboarding.ts": {
+      "previous": "3656cb254571e9cfeaad75147fa1386fb3adbc13535923dd50a51550452f31fc",
+      "current": "61bf0f15c3e18d3a34f93acc33064ebb1e1620ed241e9116cba3d90ab05666a8"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "55456492282511c96cd4ba549584e87b133814ba44047bbcc162d1aa20eb6a3e",
+      "current": "b95174941490f6a93d9f574a085eaa111eb01c6d8f06648a64634b9eda161cb4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6f8c5ad65a560d73aaf7b8617614546318b853ca24ac238a236ea4c15265d031",
+      "current": "3d758daf4ed6c147fdf47a0f5fdc823f7160c50d74b79f31504aa9c7bf76a893"
+    }
+  }
+}

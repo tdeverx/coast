@@ -17,3 +17,4 @@ for (const [name, picture] of Object.entries(made)) {
   execFileSync('convert', [png, '-quality', '82', '-sampling-factor', '4:2:0', '-strip', join(import.meta.dirname, 'art', `${name.replaceAll(' ', '-')}.jpg`)]);
 }
 await browser.close();
+await import('./pack.mjs');

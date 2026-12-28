@@ -1,12 +1,16 @@
 import { INVITE_DOOR } from '../interface.js';
 import * as v from 'valibot';
 import { audiences } from '#lib/social/model.js';
+import { recoveryLetters } from './sign-in.js';
 import { jellyfinConfigurationSchema, jellyfinHasFamilyLimits, jellyfinSettingsSchema, jellyfinUserId } from './jellyfin-preset';
 
 export { jellyfinSettingsSchema, jellyfinUserId, provisioningAccessWindows, scheduleDays, type JellyfinSettings } from './jellyfin-preset';
 
 export const uuid = v.pipe(v.string(), v.uuid());
-export const inviteCode = v.pipe(v.string(), v.trim(), v.regex(/^[A-Za-z0-9_-]{43}$/, 'Enter a valid invite code.'));
+/** The code on the ticket in an email, short enough to type: eight letters, with a space or a dash in the middle or not. Anything else stays as it was. */
+export const ticketCode = (typed: string) => { const plain = typed.trim().toUpperCase().replace(/[\s-]/g, ''); return new RegExp(`^[${recoveryLetters}]{8}$`).test(plain) ? plain : undefined; };
+/** An invite's own long code, or the short one from its ticket. */
+export const inviteCode = v.pipe(v.string(), v.trim(), v.maxLength(64), v.transform((typed) => ticketCode(typed) ?? typed), v.regex(/^(?:[A-Za-z0-9_-]{43}|[A-Z0-9]{8})$/, 'Enter a valid invite code.'));
 export const inviteLimit = 30;
 export const inviteBatchLimit = 20;
 export const inviteLabel = v.pipe(v.string(), v.trim(), v.maxLength(120));

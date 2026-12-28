@@ -103,6 +103,16 @@ export async function pruneAvatars(userId:string,previousAvatar:string|null|unde
   });
 }
 
+/** The bytes of a picture someone uploaded, for work Coast does by itself. Whoever asks for one has to be let in first, see `streamAvatar`. */
+export async function avatarBytes(userId:string,avatar:string):Promise<Buffer|undefined> {
+  const prefix=`/api/v1/profile/avatar/${userId}/`,hash=avatar.startsWith(prefix)?avatar.slice(prefix.length):'';
+  if(!/^[0-9a-f]{64}$/.test(hash))return;
+  for(const format of formats){
+    const file=Bun.file(join(directory(),`${userId}-${hash}.${format}`));
+    if(await file.exists())return Buffer.from(await file.arrayBuffer());
+  }
+}
+
 async function sharesHome(userId:string,ownerId:string) {
   const [shared]=await getDb().select({id:homeProfiles.id}).from(homeProfiles)
     .where(and(eq(homeProfiles.ownerId,ownerId),eq(homeProfiles.memberId,userId))).limit(1);
