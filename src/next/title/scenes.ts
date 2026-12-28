@@ -35,8 +35,8 @@ export function placeAt(name: string, scenes: Scene[], at: number, here: number,
 /** The line beside the buttons while someone looks at another place in it. */
 export const lookNote = (place: Place, at: number, scenes: Scene[]) => [`${spoken(at)} in`, place.ahead ? 'still ahead of you' : scenes.length ? place.name : ''].filter(Boolean).join(', ');
 
-/** The collection it stands in: the smallest that has more than this one, so not a shelf with half the library on it. */
-export const setOf = (id: string, collections: { id: string; title: string; items: MediaView[] }[] = []) =>
-  collections.filter(({ items }) => items.length > 1 && items.some((one) => one.id === id)).sort((a, b) => a.items.length - b.items.length)[0];
+/** The collections it stands in: the smallest that has more than this one, so not a shelf with half the library on it. */
+export const setsOf = (id: string, collections: { id: string; title: string; items: MediaView[] }[] = []) =>
+  collections.filter(({ items }) => items.length > 1 && items.some((one) => one.id === id)).sort((a, b) => a.items.length - b.items.length);
 /** What comes after it there. */
 export const afterOf = (id: string, items: MediaView[] = []) => items.slice(items.findIndex((one) => one.id === id) + 1);

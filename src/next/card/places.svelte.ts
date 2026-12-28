@@ -35,8 +35,8 @@ export class Places {
   }
   set = (kind: Kind, corner: Corner, ids: string[]) => this.#keep(kind, { corners: moved(this.now[kind], corner, ids) as NonNullable<CardPlaces[Kind]>['corners'] });
   shape = (kind: Kind) => this.#kept[kind]?.shape ?? shapes[kind][0]!;
-  /** A poster says its name itself, the other shapes mostly do not. */
-  caption = (kind: Kind, asked = false) => this.#kept[kind]?.caption ?? (asked || this.shape(kind) !== 'poster');
+  /** Every card has its name and a line under it, unless someone took that away. */
+  caption = (kind: Kind, asked = true) => this.#kept[kind]?.caption ?? asked;
   looks = (kind: Kind): Look => ({ shape: this.#kept[kind]?.shape, caption: this.#kept[kind]?.caption });
   look = (kind: Kind, part: Look) => this.#keep(kind, part);
   back = (kind: Kind) => this.#keep(kind, { corners: undefined, shape: undefined, caption: undefined });

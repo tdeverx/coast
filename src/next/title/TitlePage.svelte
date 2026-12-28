@@ -5,8 +5,9 @@
 -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card, Cell, Cells, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
+  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
   import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { MediaInsights } from '#lib/media/details.js';
@@ -32,7 +33,7 @@
   import Friends from './Friends.svelte';
   import MovieLine from './MovieLine.svelte';
   import { day, episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
-  import { afterOf, lookNote, momentOf, placeAt, rowsOf, setOf, type Row, type Scene } from './scenes';
+  import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
   import { allOf, counted, reached } from './seasons';
   import ShowLine from './ShowLine.svelte';
   import { coast, type Source } from './source';
@@ -155,8 +156,8 @@
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(can.use && !own.comes && moment !== 'seen');
   const stars = $derived(moment === 'seen' && !clip);
-  const set = $derived(item?.kind === 'movie' && !from.visits ? setOf(item.id, detail?.collections) : undefined), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
-  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'].filter((one) => one !== 'set' || !after.length) : ['story', 'friends', 'cast', 'trailers', 'about']);
+  const sets = $derived(item?.kind === 'movie' && !from.visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
+  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['story', 'friends', 'cast', 'trailers', 'about']);
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -247,7 +248,7 @@
         {/each}
       </Section>
     {/if}
-  {:else if which === 'set'}{#if set}<Section title={nameOf({ kind: 'collection', title: set.title })} href={`/media/${set.id}`} at={Math.max(0, set.items.findIndex((one) => one.id === item?.id) - 1)}>{#each set.items as one (one.id)}<Title title={shownOf(one)} here={one.id === item?.id} />{/each}</Section>{/if}
+  {:else if which === 'set'}{#if sets.length}<Section title="Collections" foot steps>{#each sets as one (one.id)}<Deck name={nameOf({ kind: 'collection', title: one.title })} line={`${one.items.length} titles`} arts={one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3)} onclick={() => void goto(`/media/${one.id}`)} />{/each}</Section>{/if}
   {:else}
     {#if known && item && (rates || scores.length || details.length)}
       <Section title="About" list>

@@ -25,7 +25,7 @@
 
 {#snippet says()}<Cutout large text={name} {art} {href} onclick={open} />{/snippet}
 {#snippet end()}<Text quiet>{line}</Text>{/snippet}
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet nothing()}<Empty caption sky="clear" title="Nothing in it yet" />{/snippet}
 
 <Section title={name} {says} {end} steps instead={!ids.length ? nothing : cards.has(ids) ? undefined : waiting} onnear={() => cards.want(ids, after)}>{#each there as { id, item } (id)}<Title title={shownOf(item)} {known} />{/each}</Section>

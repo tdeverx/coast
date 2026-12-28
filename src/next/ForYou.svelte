@@ -92,7 +92,7 @@
   {#if item}<Marks {item} />{/if}
 {/snippet}
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet between(item: MediaView)}
   <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)}>
     {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
