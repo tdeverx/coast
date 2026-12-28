@@ -2,6 +2,7 @@ import type { BackdropReading, FrameMessage } from "../protocol";
 import { type RenderClient, showPictures, type Canvases } from "./client";
 import { Renderer } from "./renderer";
 import { createSheet } from "./sheet";
+import { closeCard, openCard } from "../scene/cards";
 import { showsFromElement } from "../scene/ios/detect";
 
 /** Coast: how often the next shader is prepared, and how long nothing must have moved first where that holds the page. */
@@ -29,6 +30,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     powerPreference: "high-performance", depth: false, stencil: false, desynchronized: false,
   };
   let renderer: Renderer | null = null;
+  let card: WebGL2RenderingContext | undefined;
   let scratch: OffscreenCanvas | HTMLCanvasElement | undefined;
   let ready = false;
   let disposed = false;
@@ -43,7 +45,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   const fail = (error: unknown) => {
     if (disposed) return;
     ready = false;
-    options.onError(error instanceof Error ? error.message : String(error));
+    options.onError(error instanceof Error ? error.message : String(error), error);
   };
   const meter = (starting = false) => {
     if (!starting) meterTimer = undefined;
@@ -98,8 +100,9 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   const lost = (event: Event) => {
     event.preventDefault();
     ready = false;
-    renderer?.lose();
+    // Counted before anything is let go of.
     options.onLost();
+    renderer?.lose();
     // Coast: Chrome keeps the card from a page for two minutes once it was lost twice, and one that made too many
     // pictures loses the oldest. Neither is ever told to have come back.
     clearTimeout(lostTimer);
@@ -150,6 +153,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       scratch = showsFromElement() ? document.createElement("canvas") : new OffscreenCanvas(256, 256);
       const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
       if (!gl) throw new Error("WebGL2 is not available for the direct renderer");
+      openCard(card = gl);
       const made = renderer = new Renderer(scratch, gl, true, scratch instanceof HTMLCanvasElement ? createSheet(scratch) : undefined);
       made.shows = () => showPictures(made.takePictures(), canvases);
       // Surfaces may have already attached while context startup was deferred.
@@ -198,6 +202,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       clearTimeout(lostTimer);
       scratch?.removeEventListener("webglcontextlost", lost);
       scratch?.removeEventListener("webglcontextrestored", restored);
+      if (card) closeCard(card);
       renderer?.dispose();
       canvases.clear();
       listeners.clear();

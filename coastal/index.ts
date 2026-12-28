@@ -125,6 +125,7 @@ export { useDialogs } from './layout/dialogs.svelte';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';
+export { onGlassStop, type GlassStop } from './materials/liquid-glass/vendor/scene/cards';
 export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';
 export { default as Chat } from './layout/Chat.svelte';

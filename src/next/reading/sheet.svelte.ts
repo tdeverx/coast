@@ -77,13 +77,16 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
   ]));
   const along = (): Along | undefined => {
     if (!detail || !card || !top) return undefined;
+    // Until it is known what it belongs to, the bar says nothing, so it never says one thing and then another.
+    if (around && !around.answer && around.stage === 'loading') return undefined;
     // A single book has the same bar: how far someone is in it.
     if (!run) { const { trackingProgress: far } = card, whole = far?.unit === 'percent' ? 100 : far?.total ?? own?.pages ?? 0; return whole ? wholeLine({ id, name: detail.item.title, one: far?.unit === 'percent' ? 'percent' : 'page', at: card.watched ? whole : far?.value ?? 0, length: whole, play: may ? label : undefined, onplay: may ? open : undefined }) : undefined; }
-    const look = issues.findIndex((one) => one.id === looked);
+    // The page is about one of them, so the bar begins with that one, not with where someone is in all of them.
+    const look = issues.findIndex((one) => one.id === (looked ?? id));
     return runLine({ id, name: run.name, kind, issues, look: look < 0 || look === Math.floor(reachedIn(issues)) ? undefined : look, onlook: (to) => { looked = issues[to]?.id; hands.show('run', to); } });
   };
   const acts = (): Acts => ({
-    title: card && shownOf(card), stars: !!card?.watched, back: chosen ? { icon: 'close', label: `Back to ${detail?.item.title}`, onclick: () => { chosen = undefined; } } : undefined,
+    title: card && shownOf(card), stars: !!card?.watched, back: chosen ? { icon: 'close', label: `Back to ${detail?.item.title}`, onclick: () => { chosen = looked = undefined; } } : undefined,
     main: [...(may ? [{ icon: 'book' as const, label, bare: ears, onclick: open }] : []), ...(heard && hands.can.play ? [{ ...hears(heard, playing), bare: may && !ears }] : [])],
   });
   return { get name() { return detail?.item.title; }, get lives() { return detail?.item.kind; }, get top() { return hero && [hero]; }, acts, along, get rows() { return rows; } };

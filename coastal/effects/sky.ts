@@ -1,3 +1,4 @@
+import { closeCard, openCard } from '../materials/liquid-glass/vendor/scene/cards';
 import { rootToken } from '../tokens/root';
 import { own, type Mix, type Weather } from '../tokens/sky';
 
@@ -89,6 +90,7 @@ export type Painter = NonNullable<ReturnType<typeof painter>>;
 export function painter(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return undefined;
+  openCard(gl);
   const program = gl.createProgram()!;
   for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const part = gl.createShader(kind)!;
@@ -113,7 +115,7 @@ export function painter(canvas: HTMLCanvasElement) {
       for (const name of triple) gl.uniform3fv(at[name]!, now[name] as number[]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    drop: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    drop: () => { closeCard(gl); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
 

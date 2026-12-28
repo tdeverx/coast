@@ -1,8 +1,9 @@
 /** Coast: how long after it went wrong glass is started again. Each time in a row takes twice as long, up to the last. */
 const FIRST_MS = 500;
 const LAST_MS = 60000;
-/** Coast: how often a browser that gives no graphics card is asked again. Asking costs nothing. */
+/** Coast: how often a browser that gives no graphics card is asked again. Chrome gives one after two minutes. One that gives none for longer may never. */
 const ASK_MS = 5000;
+const ASKS = 36;
 /** Coast: glass that was there for this long is well again, so the next time starts from the beginning. */
 const WELL_MS = 30000;
 
@@ -29,14 +30,17 @@ export function createReturns({ possible, start }: { possible(): boolean; start(
   let timer: ReturnType<typeof setTimeout> | undefined;
   let since = -Infinity;
   let waits = false;
+  let asks = 0;
+  let over = false;
   const go = () => {
     timer = undefined;
     if (document.hidden) return;
     if (!possible()) {
-      timer = setTimeout(go, ASK_MS);
+      timer = setTimeout(go, (asks += 1) < ASKS ? ASK_MS : LAST_MS);
       return;
     }
     waits = false;
+    asks = 0;
     since = Infinity;
     start();
   };
@@ -46,6 +50,7 @@ export function createReturns({ possible, start }: { possible(): boolean; start(
   document.addEventListener("visibilitychange", seen);
   return {
     failed() {
+      if (over) return;
       if (performance.now() - since > WELL_MS) tries = 0;
       waits = true;
       since = Infinity;
@@ -58,6 +63,7 @@ export function createReturns({ possible, start }: { possible(): boolean; start(
       if (since === Infinity) since = performance.now();
     },
     stop() {
+      over = true;
       clearTimeout(timer);
       waits = false;
       document.removeEventListener("visibilitychange", seen);

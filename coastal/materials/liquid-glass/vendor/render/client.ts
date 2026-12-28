@@ -171,7 +171,8 @@ export function showPictures(pictures: readonly Picture[], canvases: Canvases): 
 export function createRenderClient(options: {
   pictures: boolean;
   telemetry: Telemetry;
-  onError(message: string): void;
+  /** Coast: with what was thrown, where something was. */
+  onError(message: string, cause?: unknown): void;
   /** The worker can draw: frames posted from now on show the page as it is. */
   onReady(): void;
   onLost(): void;

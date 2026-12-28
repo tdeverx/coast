@@ -7,7 +7,7 @@ Events cover HTTP outcomes, provider calls, durable jobs, browser errors and pla
 | Level | Recorded detail |
 | --- | --- |
 | Error | Unhandled application and browser errors, terminal playback failures, scheduled backup failures, and jobs that stopped or reached the retry attention threshold. |
-| Warn | Early job retries, provider transport failures and HTTP rejections, stale application assets, rate limits, and recoverable failures such as unavailable crop metadata or invalid browser responses. |
+| Warn | Early job retries, provider transport failures and HTTP rejections, stale application assets, rate limits, and recoverable failures such as unavailable crop metadata, invalid browser responses or glass that stopped (why, the kind of page, how long it had been there, and how many graphics contexts and bytes the page held). |
 | Info | Normal outcomes and expected validation or access responses, playback preparation and playing, subtitle searches and downloads, completed jobs, and ready reading archives. Routine streams, assets, progress, heartbeats, health checks and live polling appear here when they take at least one second. |
 | Debug | The faster routine outcomes listed above, request and job starts, caller cancellations, and playback lifecycle events such as waiting, pause and seek. |
 | Trace | Provider request starts and browser playback samples for position, buffering and elapsed time. |

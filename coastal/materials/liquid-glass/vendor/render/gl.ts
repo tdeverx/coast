@@ -4,6 +4,7 @@
  * without flipping. Only the default framebuffer (the canvas the placeholders copy from) is
  * bottom-up, and the glass pass accounts for that in its fragment-to-local mapping.
  */
+import { dropTexture, emptyCard, holdTexture } from "../scene/cards";
 
 export type GL = WebGL2RenderingContext;
 
@@ -27,6 +28,7 @@ export function drawState(gl: GL): DrawState {
 
 export function forgetState(gl: GL): void {
   states.delete(gl);
+  emptyCard(gl);
 }
 
 class DrawState {
@@ -288,6 +290,7 @@ export function createTarget(gl: GL, width: number, height: number): Target {
   const state = drawState(gl);
   state.texture(0, texture, true);
   gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+  holdTexture(gl, texture, width, height);
   setSampling(gl, gl.LINEAR);
   const framebuffer = gl.createFramebuffer();
   state.framebuffer(framebuffer);
@@ -301,6 +304,7 @@ export function createTarget(gl: GL, width: number, height: number): Target {
 export function deleteTarget(gl: GL, target: Target | null | undefined): void {
   if (!target) return;
   gl.deleteTexture(target.texture);
+  dropTexture(gl, target.texture);
   gl.deleteFramebuffer(target.framebuffer);
 }
 

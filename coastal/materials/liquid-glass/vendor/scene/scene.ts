@@ -55,6 +55,7 @@ import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
 import { createPacer } from "./pacer";
+import { cardsHeld, tellStop } from "./cards";
 import { createReturns, glassPossible } from "./returns";
 import { rankAll, stillRanked, transformOnlyChange, type Ranking } from "./stacking";
 import { freshClass, injectStyles, internalScroll } from "./styles";
@@ -1046,8 +1047,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       pictures: isAppleTouchDevice(),
       telemetry,
       // Deferred: the client may fail while it is being created, before it is assigned.
-      onError: (message) => queueMicrotask(() => fail(message)),
+      onError: (message, cause) => queueMicrotask(() => fail(message, cause)),
       onLost: () => {
+        tell("taken");
         cancelGeometryPoll();
         setMissing(true);
         drawnFrame = 0;
@@ -1414,6 +1416,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       shownTimer = window.setTimeout(() => root.removeAttribute("data-lg-back"), BACK_MS);
     }
     returns.shown();
+    told = false;
+    stands ??= performance.now();
     for (const record of surfaces.values()) {
       // Coast: drawn in the page itself, the picture is already on its canvas here, so the box changes with it.
       if (gesture || options.presentation === "direct") takeBox(record, Infinity);
@@ -2192,6 +2196,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       writes.length = 0;
       fail(
         `Could not capture the glass backdrop: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
+        thrown,
       );
       return false;
     } finally {
@@ -2560,9 +2565,21 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     },
   });
 
-  function fail(message: string) {
+  /** Coast: since when glass is there. */
+  let stands: number | undefined;
+  /** Coast: once for each time it stops, and with what was held then. */
+  let told = false;
+  function tell(why: "taken" | "refused" | "broken", cause?: unknown) {
+    if (told) return;
+    told = true;
+    tellStop({ why, ...cardsHeld(), stood: stands === undefined ? 0 : performance.now() - stands, cause });
+    stands = undefined;
+  }
+
+  function fail(message: string, cause?: unknown) {
     if (error || destroyed) return;
     error = message;
+    if (!told) tell(glassPossible() ? "broken" : "refused", cause);
     setMissing(true);
     console.warn(`Liquid Glass stopped and will be tried again: ${message}`);
     window.clearTimeout(restTimer);

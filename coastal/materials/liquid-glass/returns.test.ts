@@ -37,4 +37,11 @@ test('nothing starts while nobody looks, and at once when somebody does', () => 
 test('one that is gone starts nothing', () => {
 	const { returns, starts } = made();
 	returns.failed(); returns.stop(); jest.advanceTimersByTime(60000); expect(starts()).toBe(0);
+	returns.failed(); jest.advanceTimersByTime(60000); expect(starts()).toBe(0);
+});
+
+test('a browser that never gives one is asked once a minute in the end', () => {
+	let asks = 0; const { returns } = made(() => { asks += 1; return false; });
+	returns.failed(); jest.advanceTimersByTime(180000); expect(asks).toBeGreaterThan(30);
+	const by = asks; jest.advanceTimersByTime(600000); expect(asks - by).toBeLessThanOrEqual(10);
 });
