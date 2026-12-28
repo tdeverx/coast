@@ -30,6 +30,8 @@ How a picture answers and says that it is picked, whatever its shape. Pointed at
 
 [Card](Card.md) stands its picture in one, on a page and in a line.
 
+When a pointer approaches, only the parts that respond follow it. The picture does so when it clears, and a second line in the foot does so when it appears.
+
 ```svelte
 <Look shape="circle" near={over} {picked}><Media name="June" art={june.face} shape="circle" /></Look>
 ```

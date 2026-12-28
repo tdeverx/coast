@@ -297,7 +297,7 @@
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player && pass(player, aid.what!)} /></div></div>{/if}
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
-            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
+            <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit shareWidth={!!player} stands={place}>{#snippet children({ form, past })}
               {#if form === 'all' || form === 'basic'}{#if player && kept}<Controls player={kept} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
@@ -367,8 +367,6 @@
   .line { --rise: 0; translate: 0 calc(-1 * var(--rise) * (var(--tall) + var(--height-row))); height: max-content; max-width: 100%; padding-block-end: var(--space-gap); }
   .foot { display: grid; }
   .in { position: relative; display: grid; }
-  /* The buttons of the player go along with the glass while it gets wider or narrower, so they are told how wide it is by now. */
-  .in > :global(.swap) { --wide: var(--own-wide); }
   /* One control high at rest, as the pill in the other corner. */
   .rest { --outer-height: var(--size-control-small); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
   .write, .pick { display: flex; align-items: center; width: calc(var(--most) - 2 * var(--space-nest)); min-height: var(--size-control); }
