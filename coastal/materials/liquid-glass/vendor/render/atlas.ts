@@ -1,3 +1,4 @@
+import { dropTexture, holdTexture } from "../scene/cards";
 import { drawState, type GL, compileProgram, setSampling } from "./gl";
 
 /**
@@ -168,7 +169,7 @@ export class Atlas {
 
   /** Drop every scene bitmap and page while keeping the GL context's probe and premultiplier. */
   reset(): void {
-    for (const page of this.pages) if (page) this.gl.deleteTexture(page.texture);
+    for (const page of this.pages) if (page) this.remove(page);
     for (const entry of this.entries.values()) entry.image.close();
     this.pages = [];
     this.entries.clear();
@@ -179,7 +180,7 @@ export class Atlas {
 
   dispose(): void {
     this.dropStraightProbe();
-    for (const page of this.pages) if (page) this.gl.deleteTexture(page.texture);
+    for (const page of this.pages) if (page) this.remove(page);
     if (this.premultiplier) {
       this.gl.deleteProgram(this.premultiplier.program);
       this.gl.deleteTexture(this.premultiplier.scratch);
@@ -256,6 +257,11 @@ export class Atlas {
     return { page: index, x: 0, y: 0, width, height, pageWidth: width, pageHeight: height };
   }
 
+  private remove(page: Page): void {
+    this.gl.deleteTexture(page.texture);
+    dropTexture(this.gl, page.texture);
+  }
+
   private sharedPages(): number {
     return this.pages.filter((page) => page && !page.dedicated).length;
   }
@@ -265,6 +271,7 @@ export class Atlas {
     const texture = gl.createTexture();
     drawState(gl).texture(0, texture, true);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, width, height);
+    holdTexture(gl, texture, width, height);
     setSampling(gl, gl.LINEAR);
     const page: Page = { texture, width, height, shelves: [], top: 0, dedicated };
     const free = this.pages.indexOf(null);
@@ -280,7 +287,7 @@ export class Atlas {
     const page = this.pages[place.page];
     if (!page) return;
     if (page.dedicated) {
-      this.gl.deleteTexture(page.texture);
+      this.remove(page);
       this.pages[place.page] = null;
       return;
     }
@@ -289,8 +296,7 @@ export class Atlas {
 
   /** Re-place every bitmap, tallest first, into fresh pages. `skip` is placed by the caller. */
   private repack(skip?: number): void {
-    const gl = this.gl;
-    for (const page of this.pages) if (page) gl.deleteTexture(page.texture);
+    for (const page of this.pages) if (page) this.remove(page);
     this.pages = [];
     this.dead = 0;
     this.generation += 1;

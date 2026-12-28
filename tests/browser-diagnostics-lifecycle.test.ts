@@ -3,7 +3,7 @@ import {moduleUrl} from './fixtures/ui-script';
 
 const original=(await Bun.file(new URL('../src/lib/ui/diagnostics.ts',import.meta.url)).text())
  .replace("from '#lib/diagnostics.js'",`from ${JSON.stringify(import.meta.resolve('../src/lib/diagnostics'))}`);
-const {installBrowserDiagnostics,browserDiagnostic}=await import(moduleUrl(new Bun.Transpiler({loader:'ts'}).transformSync(original)));
+const {installBrowserDiagnostics,browserDiagnostic,glassStopped}=await import(moduleUrl(new Bun.Transpiler({loader:'ts'}).transformSync(original)));
 const settle=async()=>{for(let i=0;i<8;i++)await Promise.resolve();};
 
 test('diagnostic polling has one visible request, resumes once, aborts teardown and ignores late replies',async()=>{
@@ -97,6 +97,27 @@ test('invitation playback never posts to account diagnostics',()=>{
    browserDiagnostic('playback.failed');
   }
   expect(requests).toEqual(['/api/v1/diagnostics']);
+ }finally{
+  globalThis.fetch=previous;
+  if(locationDescriptor)Object.defineProperty(globalThis,'location',locationDescriptor);
+  else Reflect.deleteProperty(globalThis,'location');
+ }
+});
+
+test('glass that stopped says why, for how long it stood and how much was held, and nothing of the page', () => {
+ const locationDescriptor=Object.getOwnPropertyDescriptor(globalThis,'location'),previous=globalThis.fetch,reports: unknown[]=[];
+ globalThis.fetch=((_path: string,init?: RequestInit)=>{reports.push(JSON.parse(String(init?.body)));return Promise.resolve(new Response());})as typeof fetch;
+ Object.defineProperty(globalThis,'location',{configurable:true,value:{pathname:'/media/private-title'}});
+ try {
+  const cause=new TypeError('private title');
+  cause.stack='TypeError: private title\n    at draw (https://private.host/_app/immutable/chunks/Ab-1_c.js:12:345)';
+  glassStopped({why:'taken',cards:2,bytes:300_000_000,stood:90_000});
+  glassStopped({why:'broken',cards:1,bytes:4,stood:0,cause});
+  expect(reports).toEqual([
+   {event:'browser.glass-stopped',fields:{glassStop:'taken',graphicsCards:2,graphicsBytes:300_000_000,uptimeMs:90_000,operation:'media'}},
+   {event:'browser.glass-stopped',fields:{glassStop:'broken',graphicsCards:1,graphicsBytes:4,uptimeMs:0,operation:'media',browserError:'TypeError',codePlace:'chunks/Ab-1_c.js:12:345'}},
+  ]);
+  expect(JSON.stringify(reports)).not.toContain('private');
  }finally{
   globalThis.fetch=previous;
   if(locationDescriptor)Object.defineProperty(globalThis,'location',locationDescriptor);

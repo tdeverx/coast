@@ -63,6 +63,10 @@ const describe = (cause: unknown, place?: string) => ({
   operation: pageKind(),
 });
 
+/** Glass went away. Says why, on which kind of page, how long it had been there, and what the page held on the graphics card. */
+export const glassStopped = ({ why, cards, bytes, stood, cause }: { why: 'taken' | 'refused' | 'broken'; cards: number; bytes: number; stood: number; cause?: unknown }) =>
+  browserDiagnostic('browser.glass-stopped', { ...describe(cause), glassStop: why, graphicsCards: cards, graphicsBytes: bytes, uptimeMs: stood });
+
 export function installBrowserDiagnostics() {
   let stopped = false, pending = false;
   let imageWindowStarted = -Infinity;

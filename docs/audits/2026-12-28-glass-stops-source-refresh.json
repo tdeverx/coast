@@ -1,0 +1,30 @@
+{
+  "epoch": "glass-stops-2026-12-28",
+  "baseline": "c47b4dd8086d396e77c88301b34dd1c17fc99e8f",
+  "blanketAcceptance": false,
+  "review": [
+    "When glass stops in the browser one warning says why it did, on which kind of page, how long it had been there, and how many graphics contexts and bytes the page held. It carries closed names and numbers only, never a message, a title or an address, and goes through the same limited report as every other browser event. Signed-in accounts only, as before."
+  ],
+  "files": {
+    "docs/diagnostic-logging.md": {
+      "previous": "e13d2a08cec65fab6acb0288e82ed21ff596d60659a83a616e610a0d0516c49a",
+      "current": "896ee905e38486b4ed50bf3cb697436eb79ab47db8f819f7dfd2a77ae9d2ccda"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "1bee50d44ab915ea3effdadd1e1063f4c29c5af7a93c19336e056a0fa4c43423",
+      "current": "1139c6c5a26453ccadaf0c96e59185d7834caa0fd0f11a336b512fa62d96117e"
+    },
+    "src/lib/ui/diagnostics.ts": {
+      "previous": "1c9e4adc773467c946b9758cded1517dcd3549951d222d0ee14516839b6fafeb",
+      "current": "b72311a5d331f34a8e039f80e52e23dfcbcc4138757f54eabef76cc53f89ad84"
+    },
+    "tests/browser-diagnostics-lifecycle.test.ts": {
+      "previous": "b51caec45ca278cdaa7eef5b8abf2c11892a648ede9a5d506e2fcb6f65ed9451",
+      "current": "4768fe27114b822c5bcb2584b9a94d33c77ca01f1ff88e2430868ed3b6898df4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "d22519fd46df4b0f0991726d6c9579c163c3088d639b9fb0126f7b806438e7a3",
+      "current": "039b6e9542edb811526618855644f60de5e03fa608fdeeaed495947072fa622d"
+    }
+  }
+}
