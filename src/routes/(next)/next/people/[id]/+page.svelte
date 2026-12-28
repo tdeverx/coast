@@ -5,4 +5,4 @@
 </script>
 
 <svelte:head><title>{name ? `${name} · Coast` : 'Coast'}</title></svelte:head>
-{#key page.params.id}<PersonPage id={Number(page.params.id)} onname={(now) => (name = now)} />{/key}
+{#key page.params.id}<PersonPage id={Number(page.params.id)} whole={page.url.searchParams.get('view') === 'library'} onname={(now) => (name = now)} />{/key}

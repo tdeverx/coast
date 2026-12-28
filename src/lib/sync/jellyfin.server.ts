@@ -642,6 +642,20 @@ async function runJellyfinScan(
 
     return saved.id;
   };
+  /** Shows on this page that are linked by the identity they still have. */
+  const settledShows = (page:AvailableItem[]) => new Set(page.filter(item => item.kind === 'show' &&
+    knownItems.get(item.id)?.providerItem.catalogueMatch === jellyfinCatalogueIdentity(item)).map(item=>item.id));
+  /** A miss is kept for a day, for as long as the item, its place and TMDB's guide stay the same.
+   * Changed items often come back unchanged where it matters, for every account in turn. */
+  async function reuseMisses(unlinked:AvailableItem[], page:AvailableItem[]) {
+    if (!unlinked.length) return;
+    const found = [...await unresolvedRoots(instance.id,unlinked),
+      ...await childEvidence(instance.id,unlinked,pageParentLookup(instance.id,page,undefined,settledShows(page)))];
+    for (const row of found) {
+      evidenceHashes.set(row.id,row.hash);
+      if (row.reason && !('alias' in row && row.alias)) missingItems.set(row.id,row.reason);
+    }
+  }
   async function flushPage() {
     const ids = [...availableTitles.keys()];
     // Access is granted only for items returned by this user's authenticated page.
@@ -781,6 +795,7 @@ async function runJellyfinScan(
     await loadMappings(items);
     if(userScope)await prepareMappings(items.filter(item=>!knownItems.has(item.id)));
     for(const item of items)hydratedItems.set(item.id,item);
+    await reuseMisses(items.filter(item=>!knownItems.has(item.id)),items);
     // Only count requested items, not their recursively checked ancestors.
     let review = 0, missingShow = 0;
     for (const item of items) if (!await importItem(item)) {
@@ -1021,7 +1036,7 @@ async function runJellyfinScan(
           const sources=[...new Set(missing.flatMap(item=>item.showId?[item.showId]:[]))];
           if(sources.length){
             knownParents=await loadPageAncestors(instance.id,sources);
-            const parents=pageParentLookup(instance.id,page.items,knownParents);
+            const parents=pageParentLookup(instance.id,page.items,knownParents,settledShows(page.items));
             for(const row of await childEvidence(instance.id,missing,parents)){
               if(row.reason&&!row.alias)missingItems.set(row.id,row.reason);
             }
@@ -1081,7 +1096,8 @@ async function runJellyfinScan(
       const lookup = seed || items.length < 2 ? undefined : pageParentLookup(instance.id, items, knownParents);
       const unresolved=userScope?details:items.filter(item=>!knownItems.has(item.id));
       if(!changes&&!seed&&unresolved.length&&lookup){
-        for(const row of await childEvidence(instance.id,unresolved,lookup)){
+        const parents=pageParentLookup(instance.id,items,knownParents,settledShows(items));
+        for(const row of await childEvidence(instance.id,unresolved,parents)){
           evidenceHashes.set(row.id,row.hash);
           if(row.alias&&userScope)verifiedAliases.set(row.id,row.alias);
           else if(row.reason)missingItems.set(row.id,row.reason);

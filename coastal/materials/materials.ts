@@ -7,6 +7,7 @@ import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
 import { tintOf } from './answer.svelte';
 import { colourOf, heldBy, layered, theme, type Finish, type Theme } from './theme';
+import { rootToken } from '../tokens/root';
 import { black, inkFor, leastInk, parseColour } from './readable';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
@@ -94,7 +95,7 @@ const inks = new Map<string, Inks>();
 /** Which ink words on so much of a colour have, and how much of it at the least. Worked out once for each finish: it is asked for by every piece. */
 function inkOn(opacity: number, colour: string): Inks {
   if (typeof document === 'undefined') return { least: 0 };
-  const root = document.documentElement, style = getComputedStyle(root), ink = style.getPropertyValue('--ink').trim(), canvas = style.getPropertyValue('--canvas').trim(), key = [opacity, colour, ink, canvas].join();
+  const root = document.documentElement, ink = rootToken('--ink'), canvas = rootToken('--canvas'), key = [opacity, colour, ink, canvas].join();
   let known = inks.get(key);
   if (!known) {
     const whole = parseColour(ink), page = parseColour(canvas), body = parseColour(colour), as = whole && page && body ? inkFor(whole, page, body, opacity) : undefined, own = as === 'dark' ? page : whole, answer = tintOf(ANSWERS, root, as === 'dark' ? canvas : undefined);

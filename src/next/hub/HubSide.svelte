@@ -27,7 +27,7 @@
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', content: yours },
-    backstage: { id: 'backstage', title: 'Backstage', href: '/backstage', content: drawn },
+    backstage: { id: 'backstage', title: 'Backstage', content: drawn },
   };
   const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.under ? pages[hub.under] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */

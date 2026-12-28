@@ -11,7 +11,7 @@ export default defineConfig({
     sveltekit({
       preprocess: vitePreprocess(),
       // Fits a 5 MB profile image once encoded. Signed-out requests keep the usual 512 KB limit in hooks.server.ts.
-      adapter: adapter({ serverOptions: { maxRequestBodySize: 8 * 1024 * 1024 } }),
+      adapter: adapter({ precompress: true, serverOptions: { maxRequestBodySize: 8 * 1024 * 1024 } }),
       output: { linkHeaderPreload: false },
       // The new interface starts it itself, see src/next/kept.ts.
       serviceWorker: { register: false }

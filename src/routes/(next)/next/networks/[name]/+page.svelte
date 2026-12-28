@@ -4,4 +4,4 @@
 </script>
 
 <svelte:head><title>{page.params.name} · Coast</title></svelte:head>
-{#key page.params.name}<MakerPage kind="networks" name={page.params.name ?? ''} />{/key}
+{#key page.params.name}<MakerPage kind="networks" name={page.params.name ?? ''} whole={page.url.searchParams.get('view') === 'library'} />{/key}

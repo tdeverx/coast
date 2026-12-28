@@ -71,7 +71,9 @@ test('what comes with Coast works as it stands', () => {
 test('what Coast cannot run yet is said, and only what leads nowhere stops it', () => {
   const fair = ready().find(({ id }) => id === 'fair')!, own = [made('watched'), made('note')];
   expect(runs(fair.steps)).toBe(true);
-  expect(cannot(fair.steps)).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
+  expect(cannot(fair.steps)).toEqual([]);
+  // Kept by who already had it, and said.
+  expect(cannot([made('person'), made('limit')])).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
   expect(runs(own)).toBe(false);
   expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
 });

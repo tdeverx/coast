@@ -32,6 +32,8 @@ export type Told = {
   party?: string;
   /** Next to others of its kind it is one of several, and those are one row. */
   kin?: Kin;
+  /** Whose they are, where only those of the same one are one row: an automation. */
+  by?: string;
   /** What it is about, by name: a title, or a job. */
   about?: string;
   /** Said also while someone watches or is Busy: it is about right now. */
@@ -45,7 +47,9 @@ export type Told = {
   /** What is in it, for one notice about several. */
   holds?: { id: string; words: Words; open: string; answers?: Answer[] }[];
 };
-export type Kin = 'loved' | 'tips' | 'friends' | 'ready' | 'here' | 'sync' | 'jobs';
+export type Kin = 'loved' | 'tips' | 'friends' | 'ready' | 'here' | 'sync' | 'jobs' | 'automation';
+/** What makes two of them neighbours of a kind. */
+export const kinOf = ({ kin, by }: Told) => kin && (by ? `${kin} ${by}` : kin);
 /** What this person, and this version of the interface, can do. An answer nobody can carry out is not offered. */
 export type Can = { runs?: boolean; plays?: boolean; starts?: boolean; joins?: boolean };
 
@@ -278,8 +282,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'access-answer': return told(plain(entry, 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
-    // What an automation says. A question of one keeps its answers until it is answered.
-    case 'automation': return told(plain(entry, 'sparkle'));
+    // What an automation says. About the server it is for whoever runs it. A question of one keeps its answers until it is answered.
+    case 'automation': return told(plain(entry, 'sparkle'), { side: entry.automation?.server && can.runs ? 'backstage' : 'activity', ...(entry.automation && { kin: 'automation', by: entry.automation.id }) });
     case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
     case 'automation-still': return told(plain(entry, 'eye'), { passes: true, answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
     case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });

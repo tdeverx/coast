@@ -10,10 +10,12 @@
   import { shownOf, type Shown } from '../titles';
   import type { List } from './lists';
   import { showing } from './pages.svelte';
-  let { list, whole = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onfilled }: {
+  let { list, whole = false, alone = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onfilled }: {
     list: List;
     /** All of it in view, instead of a row. */
     whole?: boolean;
+    /** Nothing stands over it, and each card says its name, as on the library's grid. */
+    alone?: boolean;
     /** Not there until it has something, since most of the time it has not. */
     quiet?: boolean;
     known?: Known;
@@ -44,7 +46,7 @@
 {#snippet nothing()}<Empty sky="clear" title={none!} />{/snippet}
 
 {#if pages.items.length || (!quiet && (pages.failed || !pages.known || none))}
-  <Section title={list.name} list={whole ? 'cards' : false} {end} {says} {steps} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
-    {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
+  <Section title={list.name} {alone} list={whole ? 'cards' : false} {end} {says} {steps} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
+    {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} caption={alone || undefined} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
   </Section>
 {/if}

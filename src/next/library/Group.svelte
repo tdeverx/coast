@@ -16,6 +16,6 @@
 
 {#if lot.places}<Marked label={`From ${lot.mark}`} many={lot.ids.length} onend={shelf.further(lot)}>{#each there as { id, title, place } (id)}
   <!-- A number as large as its card leaves room for one of them on a phone. -->
-  {#if screen.narrow}<Rank as="line" {place}><Title {title} {known} place="side" /></Rank>{:else}<Rank {place} art={title.wide || title.tall || undefined}><Title {title} {known} /></Rank>{/if}
+  {#if screen.narrow}<Rank as="line" {place}><Title {title} {known} place="side" /></Rank>{:else}<Rank {place} art={title.wide || title.tall || undefined}><Title {title} caption {known} /></Rank>{/if}
 {/each}</Marked>
-{:else}<Marked mark={lot.mark} says={lot.says} many={lot.ids.length} art={there[0]?.title.wide || undefined} onend={shelf.further(lot)}>{#each there as { id, title } (id)}<Title {title} {known} />{/each}</Marked>{/if}
+{:else}<Marked mark={lot.mark} says={lot.says} many={lot.ids.length} art={there[0]?.title.wide || undefined} onend={shelf.further(lot)}>{#each there as { id, title } (id)}<Title {title} caption {known} />{/each}</Marked>{/if}

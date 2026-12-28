@@ -4,11 +4,11 @@ import { blockOf } from './blocks';
 import { flat, type Step } from './steps';
 
 export const hooked: ReadonlySet<string> = new Set([
-  'request', 'time', 'every', 'person', 'quiet', 'audience', 'access', 'fails', 'member',
-  'quota', 'started', 'habit', 'standing', 'title', 'hours', 'streams',
+  'request', 'time', 'every', 'person', 'weekly', 'quiet', 'audience', 'access', 'fails', 'member',
+  'quota', 'started', 'habit', 'lately', 'standing', 'title', 'hours', 'streams',
   'wait', 'until-watched', 'until-quota', 'until-quiet', 'until',
   'keep', 'admin', 'still',
-  'approve', 'decline', 'note', 'set', 'bitrate', 'job', 'round-up', 'save',
+  'approve', 'decline', 'note', 'set', 'more-quota', 'less-quota', 'bitrate', 'job', 'round-up', 'save',
 ]);
 const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
 /** Only things Coast doesn't notice. */

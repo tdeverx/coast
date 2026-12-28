@@ -13,9 +13,10 @@ export class Webhooks {
   #last: Promise<unknown> = Promise.resolve();
   readonly all = $derived(this.#kept);
 
-  load = async () => {
-    this.stage = 'loading';
-    try { this.#kept = (await api<{ webhooks: Webhook[] }>('admin/webhooks', undefined, 'GET')).webhooks; this.stage = 'ready'; } catch { this.stage = 'failed'; }
+  /** `quiet`: what is shown stays until the new answer is there. */
+  load = async (quiet = false) => {
+    if (!quiet) this.stage = 'loading';
+    try { this.#kept = (await api<{ webhooks: Webhook[] }>('admin/webhooks', undefined, 'GET')).webhooks; this.stage = 'ready'; } catch { if (!quiet) this.stage = 'failed'; }
   };
   one = (id: string) => this.#kept.find((one) => one.id === id);
   #take = (now: Webhook) => { this.#kept = this.#kept.some(({ id }) => id === now.id) ? this.#kept.map((one) => (one.id === now.id ? now : one)) : [...this.#kept, now]; return now; };

@@ -1,4 +1,5 @@
 import type { Attachment } from 'svelte/attachments';
+import { rootToken } from '../tokens/root';
 import { pointed } from './pointed';
 
 /** One step is `--opacity-hover`. Pointing at something is one, holding it down is three. Something that is on keeps one. by hand: steps, see tokens/ink.css */
@@ -36,6 +37,7 @@ export const inkOf = (steps: number, off = false, coloured = false) => (off ? 'o
 /** The tint for so many steps, as the glass takes it: in the ink of where it stands, or in a colour. `on` is what the rest of it is. */
 export function tintOf(steps: number, node: Element | undefined, colour?: string, on = 'transparent') {
   if (!steps || !node) return undefined;
-  const style = getComputedStyle(node), share = parseFloat(style.getPropertyValue('--opacity-hover')) * steps;
-  return `color-mix(in srgb, ${colour ?? style.getPropertyValue('--ink').trim()} ${share}%, ${on})`;
+  // The share is the same everywhere. The ink is not: words on a light body have a dark one.
+  const share = parseFloat(rootToken('--opacity-hover')) * steps, ink = () => (node === document.documentElement ? rootToken('--ink') : getComputedStyle(node).getPropertyValue('--ink').trim());
+  return `color-mix(in srgb, ${colour ?? ink()} ${share}%, ${on})`;
 }

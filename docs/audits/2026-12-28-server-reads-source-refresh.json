@@ -1,0 +1,74 @@
+{
+  "epoch": "server-reads-2026-12-28",
+  "baseline": "d9f09ccc627ffe3f5cc24be949acbfa372dfef37",
+  "blanketAcceptance": false,
+  "review": [
+    "Ten minutes of statistics from live named the largest readers. The check for old title details ran every minute and read all snapshots with their packed answers. It now looks up each title, and two partial indexes (0139) answer what it asks about the packed part. Old and new gave the same 4,605 rows on a copy with several regions, failures and gaps.",
+    "The activity feed read every event there is for each page. It now reads the newest events, then all events of their titles, so runs of episodes, albums and play counts stay whole, and falls back to the whole feed when that does not fill a page. 108 pages for three people with every filter were byte for byte the same, first page 5.6 to 0.1 seconds with 113,000 events.",
+    "The progress row looks up media and dates title by title, and asks what can be played only for the titles on the page. 80 answers were the same.",
+    "An account whose Jellyfin sign-in was refused within the last hour gets no new job for every page of changes. A later success or a new sign-in ends that.",
+    "Measured on made-up data with 666,000 titles, not on live."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "9b2814400df6dcd53bf155dd10f339467f8272e371924d6943caeefbf50b5a0e",
+      "current": "1c94a1d32146457298b926c773ec93ab18ef565660e1ab02ccbe98f506452333"
+    },
+    "src/lib/catalogue/maintenance.server.ts": {
+      "previous": "391030bf4b07e841b83710aed574da491f248bdc6580db10ae5f2cd6e041d246",
+      "current": "c6576429bc70a5be9db721881123e0c04071705731bd485c2f013e068db89b10"
+    },
+    "src/lib/core/lists/sequence.server.ts": {
+      "previous": "f27b7d29cdacb64777ef4990ffea0c46c595374a1c2e3c45c502f62a49bea328",
+      "current": "47807a9d680523dc60d4d061cd61b9622883313524d0b1e2f81816b937c5e690"
+    },
+    "src/lib/providers/jellyfin/updates.server.ts": {
+      "previous": "4eb7fb023a0873df93e2c1600e34e262ade6b61c0336543fcc59c0e794d08f51",
+      "current": "63c8b7af4fc114dd9321f164df1ac0ceb7b72c71feca15157f8ec28e87cb6a3e"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "f37d801e6676124627e396c70c7b1fcfa935fd07d246805b59c2223291fd8e9a",
+      "current": "5f3fcdf4da6af89cf842fa0f816a5123f0353f849b4112273857f662b8769647"
+    },
+    "src/lib/server/queries/continuations.ts": {
+      "previous": "5a7965b37cf959de5745fce34a561d55a7a98a6cf66e84dd6e91b48ed9918a3d",
+      "current": "cc80f6e3662908d42ba93b448512df2cb1635c07043f23458d8c6f1a644d9078"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "ad8891ade13c57d8532308122243c91e9ab706aa99ffda9ca50f461f159f30ea",
+      "current": "997c47e8469bf7faefe73059a0c6438449b503a469fabe6437052247fc5fd806"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "14966f89504c2cbd1956544e4105d06c7567939a80e406686bd8714b05559bdd",
+      "current": "60d0335376a9b195e985858a0ef857805f0756d0e063ef872c8190d1fcf9759c"
+    },
+    "src/lib/server/queries/viewing-recency.ts": {
+      "previous": "800d84c1bc927511da607e6fc0895f9a4fb10bf3779b2f3811580fde1a2ff961",
+      "current": "6169a1248eac70db63e911adb88f8c1c2b6547672a45dfa723459ff459f3a490"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "9873163d6b74551a01ff29294ae4c9be7597fc7dbc5a186abb5eeacf88100250",
+      "current": "cb9626155b9ad61e526bcadcd2222fb689e16b50df885228ac4444fa81d262a0"
+    },
+    "tests/activity-feed-fallback-db.test.ts": {
+      "previous": "2f358678cae4eb7559d6f343318f5ba29926689b8e410ae7b7eb4708b7bb2cae",
+      "current": "7efe2a96431b09e96274e69537e768c74fd2952f42d29cdce22511e5618e48ad"
+    },
+    "tests/for-you-db.test.ts": {
+      "previous": "92b523e136884a34bca17f3483c5f1ee1000c52e4e0b9b7b900263f869a03c94",
+      "current": "610558a2dba0e0f0a1945eb5d24728fce7fae9db26d6fdcaebaf8ebfec2dcd62"
+    },
+    "tests/jellyfin-companion-db.test.ts": {
+      "previous": "b13faf553ef39a1fe2ec297a692d318376327f832621417d8e64714f1e7bbd9e",
+      "current": "b903b5e7a6b8cac9e1dac25a50dc68e5907001ac7dc7a7c2bc6072d9e703f815"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2502c678afd55bb55db3ff9cc2132d61bd029a792dac027abc093bd560088d37",
+      "current": "9d2eda817e6ebb86034ea7cfeb38dcabdacb348bfa12a173c2b8ea21852eb3c2"
+    },
+    "tests/progress-experiment-query.test.ts": {
+      "previous": "d19bfcc44e1f5d1e7bd0c5487fba5ae4112ac0b6465b270774b43c546e18864a",
+      "current": "7e88fae6d16adeeb9870c5da40b0f4e2e5ccb0053666d513a658f4760a2bbd9e"
+    }
+  }
+}

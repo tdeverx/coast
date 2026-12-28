@@ -17,6 +17,7 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
  } else if (path[0] === 'automations' && path.length <= 3) {
       const view = await import('#lib/server/automations/view.server.js'), [, at, id] = path;
       if (at === 'standing' && path.length === 2 && method === 'GET') result = await view.ownStanding(user);
+      else if (at === 'quota' && path.length === 2 && method === 'GET') result = await view.ownQuota(user);
       else if (at === 'asks' && path.length === 3 && method === 'POST') result = await view.answerAsk(user, id, body);
       else throw new AppError(404, 'Action not found.');
  } else if (path[0] === 'admin' && path[1] === 'automations') {
@@ -27,6 +28,8 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (path.length === 3 && id === 'pause' && method === 'POST') result = await store.pauseAutomations(user, body);
       else if (path.length === 4 && id === 'held' && method === 'POST') result = await view.settleHeld(user, more, body);
       else if (path.length === 4 && id === 'standing' && method === 'POST') result = await view.setStanding(user, more, body);
+      else if (path.length === 4 && id === 'quota' && method === 'GET') result = await view.personQuota(user, more);
+      else if (path.length === 4 && id === 'quota' && method === 'POST') result = await view.setPersonQuota(user, more, body);
       else if (path.length === 3 && method === 'POST') result = await store.saveAutomation(user, id, body);
       else if (path.length === 3 && method === 'DELETE') result = await store.dropAutomation(user, id);
       else if (path.length === 4 && more === 'runs' && method === 'GET') result = await view.automationRuns(user, id);
