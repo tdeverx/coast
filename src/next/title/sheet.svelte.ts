@@ -14,6 +14,7 @@ import type { Clip } from '../card/trailers';
 import type { Along } from '../foot.svelte';
 import { meets } from '../makers/leads.svelte';
 import { castHref, personHref } from '../makers/makers';
+import { keep, kept } from '../page/kept';
 import { sameStory } from '../page/same.svelte';
 import type { Act, Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
@@ -29,6 +30,8 @@ import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Sc
 import { allOf, counted, reached } from './seasons';
 import { coast, type Source } from './source';
 
+/** What is kept of it for whoever comes back. */
+type Had = { detail?: Detail; at?: { id: string; season?: number; episode?: string }; episodes?: MediaView[]; reading?: ReadingDetailData };
 /** `from`: where it gets what it says, for a page that is not for someone who is signed in. */
 export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const visits = !!from.visits, { known: others, gone } = hands;
@@ -47,25 +50,30 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   let opened = $state<string>(), watched = $state<string>();
   /** The second of the movie someone looks at, when that is not where they stopped. */
   let look = $state<number>();
+  const path = `media/${id}`;
   let asking: AbortController | undefined;
   /** `quiet`: something changed, so what is shown stays until the new answer is there. */
   async function load(quiet = false) {
     asking?.abort();
     const { signal } = asking = new AbortController();
-    if (!quiet) { stage = 'loading'; detail = undefined; reading = undefined; episodes = undefined; }
+    const had = quiet || visits ? undefined : kept<Had>(path);
+    // Whoever was here before finds it as it was, until the new answer is there.
+    if (had) { ({ detail, reading, episodes } = had); if (detail) ({ season: asked, episode: chosen } = had.at ?? {}); stage = 'ready'; }
+    else if (!quiet) { stage = 'loading'; detail = undefined; reading = undefined; episodes = undefined; }
     try {
       let answer = await from.read(id, signal);
-      if ('reading' in answer) { if (visits) stage = 'gone'; else { reading = answer.reading as ReadingDetailData; stage = 'ready'; } return; }
+      if ('reading' in answer) { if (visits) stage = 'gone'; else { reading = answer.reading as ReadingDetailData; stage = 'ready'; keep(path, { reading }); } return; }
       // What has a page elsewhere is shown there, also for who came by an old address.
       if (!screened(answer.item.kind)) { const to = shownOf(answer.item).href; if (!visits && !to.startsWith('/media/')) await goto(to, { replaceState: true }); else stage = 'gone'; return; }
       const at = visits ? { id: answer.item.id } : standsOn(answer);
       if (at.id !== answer.item.id) answer = await from.read(at.id, signal);
       if ('reading' in answer) { stage = 'gone'; return; }
       detail = answer; stage = 'ready';
-      if (quiet) round += 1; else { asked = at.season; chosen = at.episode; }
+      if (!visits) keep(path, { detail, at, episodes: Array.isArray(episodes) ? episodes : undefined } satisfies Had);
+      if (quiet) round += 1; else if (!had) { asked = at.season; chosen = at.episode; }
     } catch (cause) {
       if (signal.aborted) return;
-      if (!quiet) stage = cause instanceof ApiError && (cause.status === 404 || cause.status === 400) ? 'gone' : 'failed';
+      if (!quiet && !had) stage = cause instanceof ApiError && (cause.status === 404 || cause.status === 400) ? 'gone' : 'failed';
     }
   }
   $effect(() => { untrack(() => void load()); return () => asking?.abort(); });
@@ -86,6 +94,8 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
         opened = chosen ?? list.find((one) => one.id === detail?.next?.id && !!factsOf(one).left)?.id; watched = came;
       }
       episodes = list;
+      const had = kept<Had>(path);
+      if (had && !visits) keep(path, { ...had, episodes: list });
     }, () => { if (!going.signal.aborted && !Array.isArray(untrack(() => episodes))) episodes = 'failed'; });
     return () => going.abort();
   });

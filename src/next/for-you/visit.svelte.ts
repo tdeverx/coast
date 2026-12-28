@@ -29,12 +29,17 @@ export class Line {
   choose(which: Choice) { this.choice = which; if (which !== this.#first) this.#chosen = true; void this.load(); }
   /** Asked for once more, without taking away what is there. */
   async again() { try { this.filled = await this.asks.fill(this.own, this.choice, this.round) ?? 'none'; } catch { /* What was there stays. */ } }
+  #asked?: Promise<Filled | undefined>;
+  /** Only asks. What comes back is kept until the row is filled with it. */
+  ask = () => (this.#asked ??= this.asks.fill(this.own, this.choice, this.round));
   async load() {
     const which = this.choice;
     if (this.#given[which]) { this.filled = this.#given[which]; return; }
     this.filled = undefined;
     try {
-      let answer = await this.asks.fill(this.own, which, this.round);
+      const asked = this.ask();
+      this.#asked = undefined;
+      let answer = await asked;
       if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH || (this.own.row === 'mixed' && doingsOf(cards).length < 2) ? undefined : { ...answer, cards }; }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
@@ -46,7 +51,7 @@ export class Line {
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, without the ones a page of its own begins with. */ first?: Own[]; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -154,7 +159,7 @@ export class Visit {
         // A whole round without anything to show: the next would have nothing either.
         if (lines.length || items.length) break;
         if (this.about.rows) { this.over = true; break; }
-        if ((this.#round > 0 && !this.#found) || (this.about.ahead && this.#round >= 0)) { this.over = true; break; }
+        if ((this.#round > 0 && !this.#found) || ((this.about.ahead || this.about.first) && this.#round >= 0)) { this.over = true; break; }
         this.#round += 1; this.#found = 0;
         if (this.#round) this.#seen.clear();
         const said = await this.asks.onward(this.#round, this.about.kind ? [mediumOf(this.about.kind)] : (this.plan?.media ?? [{ medium: 'screen' as const }]).map(({ medium }) => medium));
@@ -180,7 +185,11 @@ export class Visit {
     if (!down) this.#items = [...this.#items, ...items];
     // One after the other further down, so that none has what the one above it has.
     if (this.#round < 0) await Promise.all(lines.map((line) => line.load()));
-    else for (const line of lines) { await line.load(); this.#keep(line); }
+    else {
+      // They are asked for together all the same: what two of them ask for goes out once, and nobody waits for each in turn.
+      await Promise.allSettled(lines.map((line) => line.ask()));
+      for (const line of lines) { await line.load(); this.#keep(line); }
+    }
     if (this.#round < 0) for (const line of lines) this.#keep(line);
     const failed = lines.filter(({ filled }) => filled === 'failed');
     // Nothing answers any more: each of them says so and can be asked again. With only one or two, nobody misses what is not there yet.

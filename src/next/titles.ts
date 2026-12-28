@@ -7,6 +7,7 @@ import { thingOf } from './card/menu/catalogue-shape';
 import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
+import { passed } from './page/kept';
 import { seasonName } from './title/pages';
 
 export type Shown = {
@@ -60,13 +61,16 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
   const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
   const talls = picturesOf(item, false), wides = picturesOf(item, true);
   const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
-  return {
+  const shown: Shown = {
     id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
     tall: talls[0] ?? '', wide: wides[0] ?? '', talls, wides,
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
     facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),
   };
+  // Whoever presses it finds this at the top of its page at once.
+  passed(shown);
+  return shown;
 }
 
 const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };

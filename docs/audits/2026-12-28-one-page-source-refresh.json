@@ -1,0 +1,15 @@
+{
+  "epoch": "one-page-2026-12-28",
+  "baseline": "b23aa8beb3eb070e3972688abd6802467fe43ea1",
+  "blanketAcceptance": false,
+  "review": [
+    "For You, Discover, every genre, studio, network and person, and every item are one page of rows in the new UI, and the separate pages for each are gone. No answer of the server changes and no request is new to it. Only pages of the new UI change.",
+    "The counts of where the old UI's pieces are used move with the pages. The register itself only gains this record."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "9112f1aef68002910708d0fa9fb6819d9792fedb9c1188009e280d83e53858d9",
+      "current": "af7874b7ec0ca7cab5be5673f70bf8071febf389bb9aa275014ff02b18a4d874"
+    }
+  }
+}

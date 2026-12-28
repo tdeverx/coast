@@ -1,9 +1,10 @@
 <!--
   What is on its way: empty shapes as large as what will stand there, with one light passing through all of them.
-  So nothing moves when it comes.
+  So nothing moves when it comes. They only show once it takes a while: what is there in a moment never flashes them.
 -->
 <script lang="ts">
   import Shimmer from '../effects/Shimmer.svelte';
+  import { waits } from '../tokens/hands';
   import Media from './Media.svelte';
   let { as = 'cards', shape = 'poster', caption = false, many, label = 'Loading' }: {
     /** A row of `Card`s, a `Note`, the `Tiles` of a list, or the words and the buttons of a `Hero`. */
@@ -17,13 +18,15 @@
     /** What a screen reader says. */
     label?: string;
   } = $props();
+  let shown = $state(false);
+  $effect(() => { const wait = setTimeout(() => (shown = true), waits.settles); return () => clearTimeout(wait); });
   // by hand: enough to fill a wide screen
   const count = $derived(Array.from({ length: many ?? { cards: 14, tiles: 3, note: 1, words: 1, buttons: 1 }[as] }, (_, i) => i));
 </script>
 
 {#snippet line(role: 'hero' | 'body' | 'read' | 'small', wide: 'whole' | 'most' | 'half' | 'some')}<span class="line" data-role={role} data-wide={wide}></span>{/snippet}
 
-<div class="waiting" role="status" aria-label={label} data-as={as}><Shimmer on>
+<div class="waiting" role="status" aria-label={label} data-as={as} data-shown={shown || undefined}><Shimmer on={shown}>
   {#if as === 'cards'}<div class="cards">{#each count as i (i)}<div class="card"><Media name="" {shape} />{#if caption}<div>{@render line('body', i % 2 ? 'most' : 'half')}{@render line('small', 'some')}</div>{/if}</div>{/each}</div>
   {:else if as === 'note'}<div class="note"><Media name="" shape="circle" size="control" /><div class="words">{@render line('body', 'most')}{@render line('small', 'half')}</div></div>
   {:else if as === 'tiles'}<div class="tiles">{#each count as i (i)}<div class="tile" data-corner></div>{/each}</div>
@@ -33,6 +36,7 @@
 
 <style>
   .waiting { min-width: 0; pointer-events: none; }
+  .waiting:not([data-shown]) { opacity: 0; }
   .waiting > :global(.shimmer) { width: 100%; }
   /* The row goes on past the side of the page, as the real one does. */
   .waiting[data-as='cards'] { overflow: clip; margin-inline-end: calc(-1 * var(--space-edge)); }

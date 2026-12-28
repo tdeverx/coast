@@ -12,6 +12,8 @@
   import { canOf } from '../card/menu/can';
   import { useAlong } from '../foot.svelte';
   import { useBar } from '../search/bar.svelte';
+  import { earlyActs, earlyHero } from './early';
+  import { cardAt } from './kept';
   import Row from './Row.svelte';
   import { asking, loads, there, type Fill, type Spec } from './sheet';
   import Top from './Top.svelte';
@@ -46,19 +48,21 @@
     untrack(() => { for (const key of now) if (!asked.has(key)) { asked.add(key); ask(rows.find((one) => one.key === key)); } });
   });
   const rows = $derived(sheet.rows.filter((one) => there(one) && (!loads(one) || asked.has(one.key))));
+  /** What the card said that someone came by, until Coast has answered. */
+  const card = untrack(() => cardAt(page.url.pathname)), early = $derived(sheet.waits?.stage === 'loading' ? card : undefined), top = $derived(early ? [earlyHero(early)] : sheet.waits ? undefined : sheet.top);
   const lost = $derived(sheet.waits && sheet.waits.stage !== 'loading' ? sheet.waits : undefined);
 </script>
 
-{#snippet actions({ id }: Featured)}<Top acts={sheet.acts?.(id) ?? {}} />{/snippet}
+{#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} />{/snippet}
 {#snippet hero()}
   {#if lost}
     <Hero full titles={[{ id: lost.stage, name: lost.stage === 'gone' ? `This ${lost.what} isn’t here` : 'This page can’t be reached', story: lost.stage === 'gone' ? 'It may have been removed, or the link is not right.' : 'Coast did not answer. Try again in a moment.', sky: 'dusk' }]}>
       {#snippet actions()}<Top acts={{ main: [...(lost.stage === 'failed' ? [{ icon: 'retry' as const, label: 'Try again', onclick: lost.again }] : []), { icon: 'home', label: 'For You', href: '/for-you' }] }} />{/snippet}
     </Hero>
-  {:else if sheet.waits}<Hero full={!sheet.rows.length} titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
-  {:else}<Hero full={!rows.length} titles={sheet.top!} covered={sheet.covered} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
+  {:else if !top}<Hero full={!sheet.rows.length} titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
+  {:else}<Hero full={!early && !rows.length} titles={top} covered={sheet.covered} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
 {/snippet}
 
-<Page hero={sheet.waits || sheet.top?.length ? hero : undefined} bind:this={whole}>
+<Page hero={sheet.waits || top?.length ? hero : undefined} bind:this={whole}>
   {#each lost ? [] : rows as one (one.key)}<Row {one} {known} bind:this={drawn[one.key]} onnear={() => near.add(one.key)} onfilled={(is) => filled.set(one.key, is)} />{/each}
 </Page>
