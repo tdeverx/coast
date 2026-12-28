@@ -119,7 +119,7 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |
 
-A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. What steps back does so by `--opacity-shade`.
+A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. A line that leads from one thing to the next is `--size-thread` thick, `--ink` as far as someone has come and `--fill-ahead` after that. What steps back does so by `--opacity-shade`.
 
 ## Corners
 

@@ -57,6 +57,19 @@ export const tasks = [
   { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
   { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
 ] as const;
+/** What else Coast does by itself, on a timing nobody can set yet. */
+export const alone = [
+  { id: 'taste', name: 'Your taste', icon: 'sparkle' }, { id: 'copies', name: 'Artwork copies', icon: 'image' }, { id: 'worlds', name: 'Worlds', icon: 'globe' }, { id: 'games', name: 'Game details', icon: 'gamepad' },
+  { id: 'letters', name: 'Emails and newsletters', icon: 'mail' }, { id: 'hooks', name: 'Webhooks', icon: 'link' }, { id: 'access', name: 'Memberships and access', icon: 'key' }, { id: 'stats', name: 'Old statistics', icon: 'history' },
+] as const;
+/** The tasks by what they look after. */
+export const taskGroups: { id: string; name: string; icon: string; has: string[] }[] = [
+  { id: 'library', name: 'Library and history', icon: 'library', has: ['library', 'updates', 'history', 'trakt'] },
+  { id: 'titles', name: 'Titles', icon: 'film', has: ['catalogue', 'details', 'copies', 'picks', 'taste', 'worlds'] },
+  { id: 'games', name: 'Games', icon: 'gamepad', has: ['steam', 'achievements', 'games'] },
+  { id: 'messages', name: 'Requests and messages', icon: 'ticket', has: ['requests', 'letters', 'hooks'] },
+  { id: 'server', name: 'Server', icon: 'server', has: ['live', 'streams', 'backup', 'access', 'stats'] },
+];
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
 export type Timing = { on: boolean; minutes?: number; at?: string };

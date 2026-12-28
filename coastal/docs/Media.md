@@ -48,7 +48,7 @@ The mark is the end of its address, `#grey`, so it goes wherever the picture goe
 
 Pointed at or reached by keyboard, a picture shows its colours: a `Card`, a `Deck`, a `World`, a `Rank` or a `Tile` does that by itself. Something new that is pointed at says `data-greys="off"` meanwhile. A part of the screen where it is otherwise stands in a [Greys](Greys.md).
 
-A piece that draws its pictures in another way than with an `<img>` puts `data-grey` on what it draws them in, or asks `greysAt` in `materials/grey.ts` when it draws on a canvas. The rule itself stands once, in `tokens/parts.css`.
+A piece that draws its pictures in another way than with an `<img>` puts `data-grey` on what it draws them in, or asks `greysAt` in `materials/grey.ts` when it draws on a canvas. Colours come and go on `--motion`, also in what is drawn. The rule itself stands once, in `tokens/parts.css`.
 
 ## Small, and on its way
 

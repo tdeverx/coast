@@ -49,7 +49,7 @@
     let sheet: ReturnType<typeof windowIn> | undefined, round: ReturnType<typeof ball> | undefined;
     const begins = () => { sheet = windowIn(sign, ...inks); round = undefined; };
     begins();
-    const one = drawnOn(canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
+    const one = drawnOn(link, canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
       if (as === 'wall') { sheet?.(frame, named); } else if (frame.part === 'world') (round ??= ball(sign, frame.picture(0)))(frame);
     });
     let there = true, asked = false, size = () => {};
@@ -76,7 +76,7 @@
       asked = true;
       void more().then((others) => { if (there) others.filter((art) => !all.includes(art)).forEach((art, i) => load(art, all.length + i)); }, () => { asked = false; });
     };
-    return () => { there = false; under = []; moving = undefined; further = () => {}; sight(); size(); };
+    return () => { there = false; one.end(); under = []; moving = undefined; further = () => {}; sight(); size(); };
   };
   // It is drawn once for every picture of the screen, by nobody else: while someone points at it, and a moment after until it has come to rest.
   let scrolls = false, rest = () => {};

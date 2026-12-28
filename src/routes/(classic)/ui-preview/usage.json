@@ -181,6 +181,7 @@
     "src/next/Asking.svelte": 1,
     "src/next/automations/Automations.svelte": 1,
     "src/next/automations/Block.svelte": 1,
+    "src/next/automations/Choosing.svelte": 2,
     "src/next/automations/LeaveOut.svelte": 1,
     "src/next/automations/Mine.svelte": 1,
     "src/next/automations/One.svelte": 1,

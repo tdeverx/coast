@@ -113,3 +113,25 @@ run('music is neither a movie nor a show', async () => {
   await fire('audience', { person: ann.id, title: film }, 'film', { db: sql, only: id });
   expect((await lines(id)).map(({ line }) => line)).toEqual(['Told the owner', 'Nothing to do']);
 });
+
+run('a set day starts on that day and no other', async () => {
+  const id = await own('monday', [step('time', { set: { often: 'monday', at: '09:00' } }), note()]), work = await own('weekday', [step('time', { set: { often: 'weekday', at: '09:00' } }), note()]);
+  await saveAutomation(owner, id, { on: true }); fresh();
+  // Sunday, Monday and Tuesday.
+  for (const day of [3, 4, 5]) await round(sql, new Date(2027, 0, day, 12));
+  expect([(await lines(id)).length, (await lines(work)).length]).toEqual([1, 2]);
+});
+
+run('a note can go to the owner’s friends or to everyone', async () => {
+  const id = await own('to friends', [step('every', { set: { often: 'week' } }), step('note', { set: { who: 'friends', words: `${tag} friends` } })]), all = await own('to everyone', [step('every', { set: { often: 'week' } }), step('note', { set: { who: 'everyone', words: `${tag} all` } })]);
+  await fire('every', {}, 'friends', { db: sql, only: id }); await fire('every', {}, 'all', { db: sql, only: all });
+  const got = async (words: string) => (await sql<{ id: string }[]>`select user_id as id from notifications where title = ${`${tag} ${words}`}`).map((one) => one.id);
+  expect(await got('friends')).toEqual([bob]);
+  expect(await got('all')).toEqual(expect.arrayContaining([ann.id, bob]));
+});
+
+run('asking for converting or a library starts only the automation for that', async () => {
+  const id = await own('converting', [step('access', { set: { what: 'converting' } }), note()]), library = await own('library', [step('access', { set: { what: 'a-library' } }), note()]);
+  await asks('convert', true);
+  expect([(await lines(id)).length, (await lines(library)).length]).toEqual([1, 0]);
+});
