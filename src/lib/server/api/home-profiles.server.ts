@@ -1,6 +1,6 @@
 import { homeAccessScope, homeProfilePicker, listOwnHomeProfiles, type HomeSession } from '#lib/server/auth/home-profiles.server.js';
 import { acceptHandover, endHandover, offerHandover, previewHandover } from '#lib/server/auth/home-handover.server.js';
-import { ownAccess } from '#lib/server/auth/people.server.js';
+import { givesAccess } from '#lib/server/auth/people.server.js';
 import { askerOf } from '#lib/server/auth/security.server.js';
 import { requireArea, type SessionUser } from '#lib/server/auth/index.js';
 import { getFeatureConfig } from '#lib/server/features.js';
@@ -19,13 +19,13 @@ export async function handleHomeProfiles(user: SessionUser, home: HomeSession | 
     await requireArea(user,'people','view');
     if (!verified) throw new AppError(403,'Open your own profile to look at this home.');
     const owner = uuid(whose), [profiles,scope] = await Promise.all([homeProfilePicker(owner,true,home),homeAccessScope(owner)]);
-    return { profiles:profiles.filter(({ access }) => !!access), scope, own:[], more:null };
+    return { profiles:profiles.filter(({ access }) => !!access), scope, own:[] };
   }
   const manages = verified && (await getFeatureConfig(user.id)).features.homeProfiles;
-  const [profiles,scope,own,more] = await Promise.all([
-    manages ? homeProfilePicker(user.id,true,home) : [], manages ? homeAccessScope(user.id) : null, listOwnHomeProfiles(user), ownAccess(user),
+  const [profiles,scope,own,gives] = await Promise.all([
+    manages ? homeProfilePicker(user.id,true,home) : [], manages ? homeAccessScope(user.id) : null, listOwnHomeProfiles(user), givesAccess(user),
   ]);
-  return { profiles, scope, own, more };
+  return { profiles, scope, own, gives };
 }
 
 /**

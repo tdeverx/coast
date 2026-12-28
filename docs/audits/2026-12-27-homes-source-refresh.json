@@ -36,7 +36,7 @@
     },
     "src/lib/server/api/admin.server.ts": {
       "previous": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811",
-      "current": "2b1ea1619d2a2cff4df9a79f9bcd872e040f874b0ac4a0149dfae00fc1ac00d5"
+      "current": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811"
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181",
@@ -44,7 +44,7 @@
     },
     "src/lib/server/auth/home-profiles.server.ts": {
       "previous": "66cee2903c17837d156f0df0e4b31454501c2e266facfb56900d468bd19c1baf",
-      "current": "f96dbb1b339648d1f5431076105a37c1e6912512a524212ff8fb627b8a595e75"
+      "current": "c9459d4e65735befa365f30046c681e5f073546e9ee1fe6df09551f2f770ea40"
     },
     "src/lib/server/auth/index.ts": {
       "previous": "374a9237423fdd0e6c53461eb15d63ecda8278ccd0bed81629ad57c8e2290ab9",
@@ -93,6 +93,10 @@
     "scripts/fixtures/postgres-upgrade.ts": {
       "previous": "61dedead37d9d71ccee8c21a18e9b9c77fb9976c6753c917962281863125b22b",
       "current": "ae4b5241c9f764243913b9ec933252e8acfd67fc1d0c137f9a4cee964aeaf3cb"
+    },
+    "src/routes/(classic)/home-profiles/+page.server.ts": {
+      "previous": "b0e88dfb306362fe3b9194eefdb9c393dc8db116b69d2f55a9608af6e6916618",
+      "current": "c359ab02a0b3d5cf1f597e516051ea4773631f93c395f5d231608226f2cfca6f"
     }
   }
 }

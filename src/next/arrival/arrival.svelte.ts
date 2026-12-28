@@ -31,9 +31,10 @@ export class Arrival {
   /** The address is not one of ours, or the invite in it no longer works. */
   missing = $state(false);
   invite = $state.raw<Invite>();
-  /** A profile in a home that becomes an account, and what came of that: whether their libraries came along, and whether they can ask for more. */
+  /** A profile in a home that becomes an account. */
   claim = $state.raw<Claim>();
-  became = $state.raw<{ went: Went; kept: boolean; more: { asked: boolean } | null }>();
+  /** Where they go from there. */
+  became = $state.raw<{ went: Went }>();
   /** The account someone is in, once they made it. */
   me = $state.raw<Arriving['me']>(null);
   welcome = $state.raw<Welcome>();
@@ -100,8 +101,8 @@ export class Arrival {
     recovery: 'One of those you kept. It works once.', link: 'The link from your email works once.',
     invite: this.invite ? `To watch together${this.invite.server ? `, on ${this.invite.server}` : ''}.` : 'Someone who’s in can invite you.', you: this.server ? 'You’ll run this server.' : this.claim ? 'You sign in with it from now on.' : undefined,
     choose: this.claim ? `Without a PIN, everyone in ${this.claim.home}’s home can open your account.` : undefined,
-    claim: this.claim && `You stay in ${this.claim.home}’s home, and everything you watched and rated comes along.`,
-    claimed: this.became?.kept === false ? 'Everything you had is here, but no libraries yet. An admin can give you some.' : 'Everything you had is here, with the same libraries.',
+    claim: this.claim && `You stay in ${this.claim.home}’s home, and everything you watched, rated and listed comes along.`,
+    claimed: 'Your history, ratings, lists and friends are all here.',
     titles: 'Coast gets its pictures from TMDB, with a free key.', library: this.server ? 'What you own, ready to play.' : 'With your own account there.', email: 'For codes, invites and new devices.',
     bringing: 'This can take a few minutes.', waits: 'Whoever runs this server still has to finish setting it up.',
   } as Partial<Record<StepId, string>>)[step];
@@ -242,7 +243,6 @@ export class Arrival {
     this.me = { username: username.trim(), name, face }; this.values = blank();
     this.#on('claimed'); this.leads.at(this.became.went.to);
   };
-  ask = () => this.#does(async () => { this.became = { ...this.became!, more: await api<{ asked: boolean }>('access/more', {}) }; });
   /** There is an account now. The address says so, for whoever loads the page again. */
   async #made(to: StepId) { this.values.password = this.values.again = ''; await this.#welcome(); if (this.me) this.me = { ...this.me, face: this.welcome?.face }; this.#on(to); this.leads.at('/onboarding'); }
   #welcome = async () => { this.welcome = await api<Welcome>('sign-in/welcome', undefined, 'GET'); };
