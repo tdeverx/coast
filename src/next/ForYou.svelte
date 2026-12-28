@@ -61,8 +61,10 @@
 
   // The rows and what is in them outlive the page, so whoever opens a title and comes back finds them where they were.
   const visit = untrack(() => visitOf(me, !!may.personalisation)), { fresh, friends } = visit, plan = $derived(visit.plan), planned = $derived(visit.planned);
-  $effect(() => { if (data.screen && may.personalisation) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed: visit.seed })}`); });
-  $effect(() => { revision; if (data.screen && may.social) void friends.load('social/popular?category=screen', true); });
+  // As plain answers: the session check every minute brings new data that says the same, and the rows are not asked for again because of it.
+  const suits = $derived(!!data.screen && !!may.personalisation), social = $derived(!!data.screen && !!may.social);
+  $effect(() => { if (suits) void fresh.load(`experiments/recommendations?${new URLSearchParams({ category: 'screen', available: 'false', page: '1', seed: visit.seed })}`); });
+  $effect(() => { revision; if (social) void friends.load('social/popular?category=screen', true); });
   // What someone just did changes what comes next, not what is there.
   const did = $derived(contentRevisionKey(page.data, ['tracking']));
   let last = untrack(() => did);
