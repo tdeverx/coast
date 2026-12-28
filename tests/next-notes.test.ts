@@ -49,6 +49,8 @@ const all: Row[] = [
   ['subtitles', entry('external-action', 'Home could not confirm a subtitle download'), 'Subtitles never arrived', 'Home took them, then nothing', { side: 'backstage' }],
   ['a home', entry('home-handover', 'Ana wants to give you their home', { subjectId: 'p', body: 'You would look after everyone in it.', destination: '/settings/account?view=profile&home=p' }), 'Ana wants to give you their home', 'You would look after everyone in it.', { waits: true }],
   ['a home that moved', entry('home-handover', 'Theo looks after the home now', { subjectId: null, body: 'You are still in it.' }), 'Theo looks after the home now', 'You are still in it.'],
+  ['an invitation into a home', entry('home-invitation', 'Rowan wants you in their home', { subjectId: 'i', body: 'You keep your own account.', destination: '/settings/account?view=profile&home=i' }), 'Rowan wants you in their home', 'You keep your own account.', { waits: true }],
+  ['an answer to one', entry('home-invitation', 'Mara is in your home now', { subjectId: null, body: 'They look after their own account.' }), 'Mara is in your home now', 'They look after their own account.'],
   ['someone who asks for access', entry('access-request', 'Ana asks for library access', { body: 'For Kid, who gets their own account.' }), 'Ana asks for library access', 'For Kid, who gets their own account.', { side: 'backstage', waits: true }],
   ['what an admin said', entry('access-answer', 'Kid gets library access', { body: 'It starts with their own account.' }), 'Kid gets library access', 'It starts with their own account.'],
   ['an old failure', entry('action-feedback', 'Could not save.'), 'Could not save.', undefined, { out: true }],

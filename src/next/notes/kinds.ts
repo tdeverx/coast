@@ -232,6 +232,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     });
     // A home changes hands only on its page, where it says what that does.
     case 'home-handover': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
+    // Someone wants them in their home. Its page says what that means, and there they answer.
+    case 'home-invitation': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
     // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
     case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
     case 'access-answer': return told(plain(entry, 'library'));

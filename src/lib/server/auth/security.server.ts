@@ -56,6 +56,11 @@ const twice = (kept: Kept, mail: boolean) => kept.hasPassword && (!!kept.app || 
 /** What a password alone is not enough for. Empty where no second step is on. */
 export async function secondStepsOf(userId: string): Promise<SecondStep[]> {
   const [kept, mail] = await Promise.all([keptOf(getSql(), userId), mailReady()]);
+  return stepsIn(kept, mail);
+}
+/** The same inside a transaction, where nobody can turn one on until it ends. Whether mail works is asked beforehand, on a connection of its own. */
+export const secondStepsHeld = async (tx: SQL, userId: string, mail: boolean) => stepsIn(await keptOf(tx, userId, true), mail);
+function stepsIn(kept: Kept, mail: boolean): SecondStep[] {
   if (!twice(kept, mail)) return [];
   return [...kept.app ? ['app' as const] : [], ...kept.mailStep && reaches(kept, mail) ? ['email' as const] : [], ...kept.codes ? ['recovery' as const] : []];
 }
