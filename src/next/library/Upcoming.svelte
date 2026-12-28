@@ -36,7 +36,7 @@
   const events = $derived<Slot[]>([
     ...out.map(({ one, at }) => ({ id: one.id, name: one.name, line: one.line, art: one.art, at, minutes: LONG })),
     ...parties.map((party) => ({ id: `party ${party.id}`, name: party.name ?? party.titles[0]?.title ?? 'Watch party', line: 'Watch party', art: party.titles[0] ? picturesOf(party.titles[0], true)[0] ?? '' : '', at: Math.round((new Date(party.startsAt!).getTime() - ahead.first.getTime()) / 60000), minutes: LONG })),
-  ].filter(({ at, art }) => at >= 0 && art).sort((a, b) => a.at - b.at));
+  ].filter(({ at }) => at >= 0).sort((a, b) => a.at - b.at));
   const channels = $derived([...(events.length ? [{ name: 'Events', all: events }] : []), ...days.channels]);
   $effect(() => known?.show([...days.items.keys()]));
 
