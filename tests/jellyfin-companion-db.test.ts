@@ -127,6 +127,26 @@ run('personal events enqueue only their account, and acknowledgement commits wit
  expect(await getDb().select().from(s.outboxActions).where(eq(s.outboxActions.kind,'jellyfin.delta'))).toHaveLength(before);
  expect((await context()).instance.settings.companion).toMatchObject({cursor:1});
 });
+run('a refused sign-in gets no job for every page of changes, is tried again after an hour, and never holds up others',async()=>{
+ const db=getDb(),jobs=async(index:number)=>(await db.select().from(s.outboxActions).where(and(eq(s.outboxActions.connectionId,accounts[index].id),eq(s.outboxActions.kind,'jellyfin.delta'),sql`payload->>'scope'='user'`))).length;
+ const change=async()=>{const now=await context();const from=(now.instance.settings.companion as {cursor:number}).cursor;
+  await applyCompanionPage(await action(),now,page({reset:false,cursor:from+1,changes:[{Sequence:from+1,Kind:'item-updated',UserId:null,ItemId:external[0],ItemType:'Movie'}]}));};
+ const before=(await context()).instance.settings;
+ const [refused]=await db.insert(s.outboxActions).values({userId:userIds[1],connectionId:accounts[1].id,accountGeneration:(await context(1)).connection.accountGeneration,kind:'jellyfin.delta',state:'failed',payload:{_jobFailure:{code:'provider.authentication'}}}).returning();
+ try{
+  const [own,other]=[await jobs(0),await jobs(1)];
+  await change();
+  expect([await jobs(0),await jobs(1)]).toEqual([own+1,other]);
+  await db.update(s.outboxActions).set({updatedAt:new Date(Date.now()-61*60_000)}).where(eq(s.outboxActions.id,refused.id));
+  await change();
+  expect(await jobs(1)).toBe(other+1);
+  // A sync that got through since then also ends the wait.
+  await db.update(s.outboxActions).set({updatedAt:new Date(Date.now()-60_000)}).where(eq(s.outboxActions.id,refused.id));
+  await db.insert(s.outboxActions).values({userId:userIds[1],connectionId:accounts[1].id,accountGeneration:refused.accountGeneration,kind:'jellyfin.sync',state:'succeeded',payload:{}});
+  await change();
+  expect(await jobs(1)).toBe(other+2);
+ }finally{await db.delete(s.outboxActions).where(eq(s.outboxActions.id,refused.id));await db.update(s.providerInstances).set({settings:before}).where(eq(s.providerInstances.id,instance.id));}
+});
 run('incremental item imports never touch full cursors or remove unrelated availability',async()=>{
  const db=getDb(),scanId=crypto.randomUUID();
  await db.insert(s.syncCheckpoints).values({connectionId:accounts[1].id,kind:'jellyfin-user',cursor:'100',scanId});

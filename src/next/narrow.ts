@@ -21,6 +21,8 @@ export const wordsOf = (settings: readonly Setting[]) => changed(settings).filte
 /** Movies, shows or both, for what holds the two. */
 export type Of = '' | 'movie' | 'show';
 export const kinds: Choice<Of>[] = [{ value: '', label: 'Everything' }, { value: 'movie', label: 'Movies' }, { value: 'show', label: 'Shows' }];
+/** The same for a page that holds everything. */
+export type Any = Of | 'album' | 'book' | 'comic' | 'game';
 const shows = new Set(['show', 'season', 'episode', 'series']), movies = new Set(['movie', 'film']);
 /** By what the server or a card calls it. */
-export const isOf = (kind: string, of: string) => !of || (of === 'show' ? shows : movies).has(kind);
+export const isOf = (kind: string, of: string) => !of || (of === 'show' ? shows.has(kind) : of === 'movie' ? movies.has(kind) : of === kind);

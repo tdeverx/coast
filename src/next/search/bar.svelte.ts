@@ -15,7 +15,8 @@ import type { Narrow } from '../narrow';
 import { homeOf, kindAt, placeAt, placesFor, type Place } from '../places';
 import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
-import { all, server, yours, type Found } from '../settings/list';
+import { all, yours, type Found } from '../settings/list';
+import { lines, parts } from '../settings/backstage/parts';
 import type { Sets } from '../settings/sets';
 import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
@@ -280,8 +281,8 @@ export class Bar {
   settings = (): Item[] => {
     const sets = this.sets;
     if (!sets) return [];
-    const tabs = [...yours.map((tab) => ({ ...tab, side: 'you' })), ...server.map((tab) => ({ ...tab, side: 'server' }))].filter(({ id, side }) => sets.reaches([side, id]))
-      .map(({ id, label, icon, side }): Item => ({ id: `tab-${side}-${id}`, name: label, note: side === 'you' ? 'Settings' : 'Backstage', icon, also: 'settings', kind: 'setting', fit: 'line', run: () => sets.leads([side, id]) }));
+    const tabs = [...yours.map(({ id, label, icon }) => ({ path: ['you', id], label, icon, note: 'Settings' })), ...parts.map(({ id, label, icon }) => ({ path: ['server', id], label, icon, note: 'Backstage' })), ...lines.map(({ id, part, label, icon }) => ({ path: ['server', ...id.split('/')], label, icon, note: parts.find((one) => one.id === part)!.label }))].filter(({ path }) => sets.reaches(path))
+      .map(({ path, label, icon, note }): Item => ({ id: `tab-${path.join('-')}`, name: label, note, icon, also: path[0] === 'you' ? 'settings' : 'settings backstage', kind: 'setting', fit: 'line', run: () => sets.leads(path) }));
     const status: Item[] = sets.statuses.length ? [{ id: 'set-status', name: 'Status', icon: 'user', also: sets.statuses.map(({ label }) => label).join(' '), kind: 'setting', fit: 'line', stay: true, control: { type: 'choice', value: sets.status(), options: sets.statuses, set: sets.choose } }] : [];
     return [...tabs, ...status, ...all.flatMap(this.asSetting)];
   };

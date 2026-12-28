@@ -1,0 +1,62 @@
+{
+  "epoch": "audiobooks-2026-12-28",
+  "baseline": "3d4179105a92c5bf78b14f92c5a28df3f460e819",
+  "blanketAcceptance": false,
+  "review": [
+    "Audiobooks come in from Jellyfin while books are switched on: four new tables, one more paged read in the full sync, and routes of their own. A failure there is logged and leaves the rest of the sync as it was.",
+    "Only whoever Jellyfin lists an audiobook for finds it, and each file is asked for again there before it is sent. The way to Jellyfin and its key stay on the server. Switching an account takes its audiobooks away with the rest.",
+    "Hearing one sets the book it is linked to as being read, and as finished at its end. A finished book stays finished.",
+    "The glass takes away a picture it held for a surface that has left the screen, on touch screens. The steps of a song can be called chapters.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "d1d1bcea409355796feaf296fb02ee6af17a76104762b1c77afb06a28fafdbb8",
+      "current": "9b2814400df6dcd53bf155dd10f339467f8272e371924d6943caeefbf50b5a0e"
+    },
+    "src/lib/providers/connections.server.ts": {
+      "previous": "823d85a1bcba99d0e3945dca6c44329e34445b1c2c97d854b352e645c56c2303",
+      "current": "929ca5eb491f3ac3033041e0c436644531a189f160b7e8fc4bf5c7e3943055cf"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "493b3eb68e2b4c4d7786bc7083fc988744804f44998b66321fc2e4cfe7b0d151",
+      "current": "8bebc3477d5b371e9eece22d22c67dfbabbed002af102aabe36fb05f7650db0e"
+    },
+    "src/lib/reading/query.server.ts": {
+      "previous": "2921ab8709890ec633979de4cc5d7ba6a712bd808728cc1ffefc41e55825161c",
+      "current": "63c4ffe00d818f56e71c76913d0435287497d42dac676bfc42ce0950d8fee796"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "a5c8c1acb83d40a87c296a5c912151e82fdb0c6721a4646637aab6096f4fe16d",
+      "current": "6bf8d648e71c59ee7c96e52abb2e35ae23032c9435e447236e51426fa4463543"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "db2814bf7f61c35ac3be85ba46ee194fee0ef2643f5695d6675bead513cf83fd",
+      "current": "f37d801e6676124627e396c70c7b1fcfa935fd07d246805b59c2223291fd8e9a"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "6ee3c2a5eda7b75589335ed10f52481226fbbfce61ac4b90f71e940dadc276c5",
+      "current": "e5a7c86794f0886d4a4dd599080b975bc11b234ebae37488076e7acc8e4285bf"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "aee259610b308892aba0671752bb35dbef8f0c73ee7c65c7479048a2b9355fa1",
+      "current": "ceb71151f276c36aafaa7330f3326f59ce602caecacd33ffa27a26e751726475"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "d88b1adf0b2be4814d2d701ea343e0edf09cc637e8230539771c8b2f839dd57a",
+      "current": "bd9a5bb90082779bcc21310adb691443bd410376da81f39f08986f7ab53073ac"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "0da85c5e9399b8165b157650463da35f7d01aebebd357f994c355f6ff699cb86",
+      "current": "a792d3590be2eb6ef2b74cbd267f54485c88354dfef394487d8112355a16efa2"
+    },
+    "src/routes/(next)/next/audiobooks/[id]/+page.svelte": {
+      "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "current": "97e2794de9571158c1c0784c6f6eb28931d0e256e2897958b17e35ae2ee8a1d5"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "0f7be9e3f8464f567eef9efcd6b6ec3bca684eb5bec420c669e8957c21088224",
+      "current": "2502c678afd55bb55db3ff9cc2132d61bd029a792dac027abc093bd560088d37"
+    }
+  }
+}

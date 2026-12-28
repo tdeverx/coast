@@ -1,6 +1,6 @@
-<!-- What waits because of an automation, what it asks, and how everyone stands. Goes under the first lines of the tab. -->
+<!-- What waits because of an automation, what it asks, and how everyone stands. A page of the sidebar. -->
 <script lang="ts">
-  import { Cell, Cells, Empty, Rows, Section, Stack, type NoteContent } from 'coastal';
+  import { Cell, Cells, Rows, Stack, type NoteContent } from 'coastal';
   import { asker } from '../ask.svelte';
   import type { Kept } from './kept.svelte';
   import { forAdmins, levels, levelWord, standsAt, watchedLine, when, why, type Held } from './words';
@@ -16,17 +16,14 @@
   }));
 </script>
 
-{#snippet none()}<Empty sky="clear" title="Nothing waits" line="Held requests and how everyone stands show up here." />{/snippet}
-
-<Section title="Requests and standing" list instead={held.length || asked.length || view.standing.length ? undefined : none}>
-  {#if held.length || asked.length}<Stack>
-    {#if asked.length}<Rows named label="Questions" notes={asked} />{/if}
-    {#if held.length}<Rows named label="Requests that wait" notes={held} />{/if}
-  </Stack>{/if}
+<Stack>
+  {#if asked.length}<Rows named label="Questions" notes={asked} />{/if}
+  {#if held.length}<Rows named label="Requests that wait" notes={held} />{/if}
+  {#if !asked.length && !held.length}<Cells label="Requests that wait"><Cell icon="check" label="Nothing waits" /></Cells>{/if}
   {#if view.standing.length}<Cells title="How everyone stands">
     {#each view.standing as one (one.id)}
       {#snippet menu()}{#each levels as { value, label } (value)}<Cell {label} pressed={standsAt(one) === value} onclick={() => void kept.stand(one, value)} />{/each}{/snippet}
       <Cell icon="user" art={one.avatar ?? undefined} label={one.name} line={one.byHand ? `${watchedLine(one)}, set by hand` : watchedLine(one)} value={levelWord(standsAt(one))} onreset={one.byHand ? () => void kept.stand(one, null) : undefined} {menu} />
     {/each}
   </Cells>{/if}
-</Section>
+</Stack>

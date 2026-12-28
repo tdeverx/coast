@@ -57,7 +57,7 @@ function lookIn(many: number, at: number, to: number | undefined, onlook: (at: n
   return { now: look ?? own, look, pages: [wayBack(look !== undefined, () => onlook(own))] };
 }
 /** Going along things that stand in a row: from one to the next, and to the one under a hand. */
-function row(many: number, now: number, onlook: (at: number) => void) {
+export function row(many: number, now: number, onlook: (at: number) => void) {
   const to = (at: number) => onlook(Math.min(many - 1, Math.max(0, Math.floor(at)))), turn = (by: number) => (now + by >= 0 && now + by < many ? () => onlook(now + by) : undefined);
   return { onlook: (at?: number) => { if (at !== undefined) to(at); }, onseek: to, onback: turn(-1), onskip: turn(1) };
 }

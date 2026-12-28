@@ -25,8 +25,8 @@
     entry?: { first?: boolean; last?: boolean; onmove: (by: -1 | 1) => void; onremove: () => void };
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
-    /** Gets the whole menu and, for each badge, the part of it that the badge is about. Without anything to do there is no menu. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined]>;
+    /** Gets the whole menu and, for each badge, the part of it that the badge is about, and last what it knows, for a page with buttons of its own. Without anything to do there is no menu. */
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, screen: undefined, it: Catalogue]>;
   } = $props();
   // One for a title, however often the row it stands in is read again: what its menu knows and shows stays.
   let last: { key: string; it: Catalogue } | undefined;
@@ -216,5 +216,5 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined)}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined, undefined, it)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

@@ -104,7 +104,7 @@
     return () => { stop.abort(); off(); lets(); };
   };
   /** From one to the next, back and on. A film goes by seconds instead. */
-  const steps = $derived(song ? ['Previous song', 'Next song'] : book ? ['Previous chapter', 'Next chapter'] : going ? [`Previous ${going.one ?? 'one'}`, `Next ${going.one ?? 'one'}`] : undefined);
+  const steps = $derived(song ? [`Previous ${playing.one ?? 'song'}`, `Next ${playing.one ?? 'song'}`] : book ? ['Previous chapter', 'Next chapter'] : going ? [`Previous ${going.one ?? 'one'}`, `Next ${going.one ?? 'one'}`] : undefined);
   const go = (by: number) => player.onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   /** A page that closes gives the keyboard back to its button. */
   function turn(id: string, { currentTarget }: MouseEvent) { const button = currentTarget as HTMLElement; hands.page = hands.page === id ? undefined : id; void tick().then(() => button.isConnected && button.matches(':focus-visible') && button.focus()); }

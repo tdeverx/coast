@@ -1,8 +1,9 @@
-<!-- Every invite that went out, the ones asked for, and what came of them. A page in the People tab. -->
+<!-- Every invite that went out, the ones asked for, and what came of them. A page of the sidebar. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Section, Segmented, Stack, Waiting } from 'coastal';
+  import { Button, Cell, Cells, Segmented, Stack } from 'coastal';
   import { about, funnel, nameOf, statuses, usedOf, type Which } from './joining';
+  import Until from '../settings/backstage/Until.svelte';
   import type { Joining } from './joined.svelte';
   let { joining, onopen, oninvite }: { joining: Joining; onopen: (id: string) => void; oninvite: () => void } = $props();
   const { found, which } = $derived(joining), groups = $derived(joining.groups.data ?? []), came = $derived(joining.came.data && funnel(joining.came.data.funnel));
@@ -27,16 +28,14 @@
     <Button bare icon="filter" label={narrowed ? 'Narrowed down' : 'Narrow down'} news={narrowed} menu={narrow} />
   </Stack>
 {/snippet}
-{#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="The invites can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={() => found.load()} /></Empty>{/snippet}
-
-<Section title="Invites" list {end} instead={found.stage === 'loading' ? waiting : found.stage === 'failed' ? failed : undefined}>
+<Stack>
+  {@render end()}
+  <Until stage={found.stage} what="The invites" again={() => void found.load()}><Stack>
   <Cells label="Invites">
     {#if !found.items.length && !found.next}<Cell icon="check" label={narrowed || which.status !== 'all' ? 'None like that' : 'None yet'} />{/if}
     {#each found.items as one (one.id)}<Cell icon="mail" tone={one.hasSetupFailure ? 'warning' : undefined} label={nameOf(one)} line={about(one)} value={usedOf(one)} opens onclick={() => onopen(one.id)} />{/each}
     {#if found.next}<Cell icon="down" label="Show more" busy={found.busy} onclick={found.more} />{/if}
   </Cells>
-  <Stack>
     <Cells label="New"><Cell icon="plus" label="Invite someone" opens onclick={oninvite} /></Cells>
     {#if came}
       <Cells title="Last 30 days">
@@ -46,5 +45,5 @@
         <Cell icon="warning" label="Failed setups" value={String(came.failed)} />
       </Cells>
     {/if}
-  </Stack>
-</Section>
+  </Stack></Until>
+</Stack>

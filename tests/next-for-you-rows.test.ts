@@ -3,17 +3,18 @@ import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
 import { channelsOf, clock, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
-import { heard, keyOf, onward, spread } from '../src/next/for-you/spread';
+import { aboutOf, heard, idOf, keyOf, listened, mixedOf, onward, shared, soon, spread } from '../src/next/for-you/spread';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, title: id, kind: 'movie', genres: [], poster: `/${id}.webp`, backdrop: `/${id}-wide.webp`, progress: 0, duration: 0, ...more }) as unknown as MediaView;
 const seeds: RowSeed[] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ item: item(id), liked: true }));
-const plan: RowPlan = { seeds, genres: ['Drama', 'Comedy'], popular: true, stars: [5, 4], years: true, albums: true, collections: true, releases: true, before: 2, networks: ['One', 'Two', 'Three'], studios: ['Four', 'Five', 'Six'], nights: true, loved: true, worlds: true };
+const media: RowPlan['media'] = [{ medium: 'screen', much: 30, seeds: [] }];
+const plan: RowPlan = { media, social: true, seeds, genres: ['Drama', 'Comedy'], popular: true, stars: [5, 4], years: true, albums: true, collections: true, releases: true, before: 2, networks: ['One', 'Two', 'Three'], studios: ['Four', 'Five', 'Six'], nights: true, loved: true, worlds: true };
 const names = (of: RowPlan | undefined, day = 0, hour = 20) => spread(of, day, hour).map((one) => one.row);
 
 test('without a plan the page has the rows it always had', () => expect(names(undefined)).toEqual(['new', 'across', 'friends', 'worth']));
 test('no row comes twice, on any day', () => { for (let day = 0; day < 40; day++) { const keys = spread(plan, day, 20).map(keyOf); expect(new Set(keys).size).toBe(keys.length); } });
 test('a row that cannot be filled is not planned', () => {
-  const none: RowPlan = { seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false };
+  const none: RowPlan = { media, social: false, seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false };
   expect(names(none)).toEqual(['in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
 });
 test('because you liked one is never about the one another row is like', () => { for (let day = 0; day < 40; day++) { const rows = spread(plan, day, 20), of = (row: string) => rows.flatMap((one) => (one.row === row && 'seed' in one ? [one.seed.item.id] : [])); expect(of('because')).toHaveLength(1); expect(of('like')).toHaveLength(1); expect(of('because')).not.toEqual(of('like')); } });
@@ -26,11 +27,16 @@ const said: DynamicRow[] = [
   { key: '1', title: '', category: 'screen', surface: 'genre', genre: 'Drama', kind: 'movie', reason: 'liked' }, { key: '2', title: '', category: 'screen', surface: 'popular' },
   { key: '3', title: '', category: 'screen', surface: 'browse', variant: 'provider-rated', genre: 'drama', kind: 'show' }, { key: '4', title: '', category: 'screen', surface: 'seed', workId: 'a' }, { key: '5', title: '', category: 'screen', surface: 'seed', workId: 'unknown' },
 ];
+test('what someone listened to is for the page about music alone, a row each', () => {
+  expect(new Set(listened.map(keyOf)).size).toBe(3); expect(listened.flatMap(aboutOf)).toEqual(['album', 'album', 'album']);
+  expect([...spread(wide, 0, 20), ...onward(wide, { yours: said, general: [] }, 0)].some((one) => one.row === 'music')).toBe(false);
+});
 test('further down only comes what the page can draw', () => expect(said.map((one) => heard(one, seeds)?.row)).toEqual(['genre', undefined, 'found', 'like', undefined]));
+const both = { yours: said, general: [] };
 test('a round further down has everything once, with who made it in between, and the next has another order', () => {
-  const rows = onward(plan, said, 0), keys = rows.map(keyOf);
+  const rows = onward(plan, both, 0), keys = rows.map(keyOf);
   expect(new Set(keys).size).toBe(keys.length); expect(rows.filter(({ row }) => row === 'like')).toHaveLength(5); expect(rows[2]!.row).toBe('by');
-  expect(onward(plan, said, 1).map(keyOf)).not.toEqual(keys); expect(onward(undefined, [], 0)).toEqual([]);
+  expect(onward(plan, both, 1).map(keyOf)).not.toEqual(keys); expect(onward(undefined, { yours: [], general: [] }, 0)).toEqual([]);
 });
 test('an evening can be over every half hour, and begins at eleven', () => {
   expect(endings(new Date(2026, 0, 1, 19, 10))).toEqual({ all: [1260, 1290, 1320, 1350, 1380, 1410], first: 1380 });
@@ -57,5 +63,46 @@ test('how long it is until the next one comes out', () => {
 });
 test('a second thing to watch something before comes further down, once a round', () => {
   expect(spread(plan).filter(({ row }) => row === 'before')).toEqual([{ row: 'before', at: 0 }]);
-  expect(onward(plan, said, 0).filter(({ row }) => row === 'before')).toEqual([{ row: 'before', at: 1 }]);
+  expect(onward(plan, both, 0).filter(({ row }) => row === 'before')).toEqual([{ row: 'before', at: 1 }]);
+});
+
+const album = { id: 'x', workId: 'album', kind: 'album', title: 'Slow Harbour', href: '/music/work/album', poster: '/a.webp' } as unknown as RowPlan['media'][number]['seeds'][number]['item'];
+const wide: RowPlan = { ...plan, media: [...media, { medium: 'music', much: 9, seeds: [{ item: album, liked: true }] }, { medium: 'game', much: 0, seeds: [] }] };
+const general = (category: DynamicRow['category'], kind: 'movie' | 'album' | 'game', many: number): DynamicRow[] => Array.from({ length: many }, (_, i) => ({ key: `${kind}${i}`, title: '', category, surface: 'genre', genre: `${kind} ${i}`, kind, reason: 'explore' }));
+test('every medium has a row near the top, and one switched off has none', () => {
+  const rows = spread(wide, 0, 20).slice(0, 10);
+  expect(rows.some((one) => one.row === 'because' && idOf(one.seed.item) === 'album')).toBe(true); expect(rows.some((one) => one.row === 'friendly' && one.medium === 'game')).toBe(true);
+  expect(spread(plan, 0, 20).every((one) => aboutOf(one).every((kind) => kind === 'movie' || kind === 'show') || one.row === 'albums')).toBe(true);
+  expect(spread({ ...wide, media: wide.media.slice(1) }, 0, 20).flatMap(aboutOf)).toEqual(['album', 'game', 'album']);
+});
+test('further down rows for you, for everyone and about friends take turns, across every medium', () => {
+  const rows = onward(wide, { yours: said, general: [...general('screen', 'movie', 12), ...general('music', 'album', 12), ...general('game', 'game', 12)] }, 0), first = rows.slice(0, 14);
+  expect(new Set(rows.map(keyOf)).size).toBe(rows.length); expect(rows.filter((one) => 'general' in one)).toHaveLength(36);
+  for (const kind of ['movie', 'album', 'game'] as const) expect(first.some((one) => aboutOf(one).includes(kind))).toBe(true);
+  expect(first.some((one) => one.row === 'friendly')).toBe(true); expect(first.filter((one) => 'general' in one).length).toBeGreaterThan(2);
+});
+test('what someone does more of comes more often, and the rest still comes', () => {
+  const all = shared([{ all: Array(20).fill('much'), share: 3 }, { all: Array(20).fill('some'), share: 1 }]);
+  expect(all).toHaveLength(40); expect(all.slice(0, 8).filter((one) => one === 'much')).toHaveLength(6); expect(shared([])).toEqual([]);
+});
+test('without anything known about someone there are still rows', () => {
+  const rows = onward({ ...wide, seeds: [], media: wide.media.map((one) => ({ ...one, much: 0, seeds: [] })), networks: [], studios: [], before: 0 }, { yours: [], general: general('music', 'album', 5) }, 0);
+  expect(rows.filter((one) => one.row === 'genre')).toHaveLength(5);
+});
+
+test('a mixed row is one genre that more than one medium has, by whatever name', () => {
+  const genre = (name: string, kind: 'movie' | 'show' | 'book' | 'game') => ({ row: 'genre' as const, genre: name, kind });
+  const rows = mixedOf([genre('Science Fiction', 'movie'), genre('science fiction', 'book'), genre('Drama', 'movie'), genre('Drama', 'show'), genre('Adventure', 'game'), genre('Adventure', 'movie')]);
+  expect(rows.map((one) => one.row === 'mixed' && [one.genre, one.parts.map(({ kind }) => kind)])).toEqual([['scifi', ['movie', 'book']], ['adventure', ['game', 'movie']]]);
+});
+test('mixed rows come now and then, never most of the page', () => {
+  const said = { yours: [], general: [...general('screen', 'movie', 20), { key: 'a', title: '', category: 'screen', surface: 'genre', genre: 'Adventure', kind: 'movie', reason: 'explore' } as DynamicRow, { key: 'b', title: '', category: 'game', surface: 'genre', genre: 'Adventure', kind: 'game', reason: 'explore' } as DynamicRow] };
+  expect(onward(wide, said, 0).filter(({ row }) => row === 'mixed')).toHaveLength(1);
+});
+test('what is not out yet comes by kind and by genre, yours first, and only where the server can say', () => {
+  const coming = (kind: 'movie' | 'game', variant: 'upcoming' | 'provider-upcoming') => ({ key: `${kind} ${variant}`, title: '', category: kind === 'movie' ? 'screen' : 'game', surface: 'browse', kind, variant }) as DynamicRow;
+  const about = (kind: 'movie' | 'game', genre: string) => ({ key: `${kind} ${genre}`, title: '', category: kind === 'movie' ? 'screen' : 'game', surface: 'genre', genre, kind, reason: 'explore' }) as DynamicRow;
+  const rows = soon(wide, { yours: [about('movie', 'Science Fiction')], general: [coming('movie', 'provider-upcoming'), coming('game', 'upcoming'), about('movie', 'Drama'), about('movie', 'Science Fiction'), about('movie', 'Oddities'), about('game', 'Puzzle')] });
+  expect(rows.map((one) => one.row === 'found' && [one.kind, one.variant, one.genre, !!one.general])).toEqual([['movie', 'provider-upcoming', undefined, true], ['game', 'upcoming', undefined, true], ['movie', 'provider-upcoming', 'scifi', false], ['movie', 'provider-upcoming', 'drama', true]]);
+  expect(soon(undefined, { yours: [], general: [] })).toEqual([]);
 });

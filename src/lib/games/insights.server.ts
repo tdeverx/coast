@@ -114,23 +114,24 @@ export async function gameProviderReviews(userId:string,_instanceId:string,id:st
  await requireFeature(userId,'game');const [stored]=await getDb().select({facts:games.catalogueFacts}).from(games).innerJoin(gameExternalIds,and(eq(gameExternalIds.gameId,games.id),eq(gameExternalIds.provider,'igdb'),eq(gameExternalIds.externalId,id))).limit(1);
  return storedReviewPage(stored?.facts??{},cursor);
 }
-export async function gameAchievements(userId:string,id:string,version:string|null,requestedPage=1,state='all'):Promise<import('./enrichment').GameAchievements>{
- await requireFeature(userId,'game');if(!Number.isInteger(requestedPage)||requestedPage<1||requestedPage>500||!['all','unlocked','locked','hidden'].includes(state))throw new AppError(400,'Invalid achievement filter.');
- const item=await gameDetails(userId,id,version),db=getDb();
- const scope=sql`with viewer_progress as (
+/** What there is to get in one version, with what this person has of it: from their account, and over that what they said themselves. */
+export const achievementScope=(userId:string,versionId:string)=>sql`with viewer_progress as (
   select p.*,c.username as account from game_achievement_progress p
   join game_achievements g on g.id=p.achievement_id
   join game_account_state a on a.account_id=p.account_id and a.game_id=g.game_id and a.app_id=g.app_id
   join provider_connections c on c.sync_account_id=a.account_id join provider_instances i on i.id=c.instance_id
-  where c.user_id=${userId} and c.status='connected' and i.provider='steam' and i.enabled and g.game_id=${item.selectedVersionId}
+  where c.user_id=${userId} and c.status='connected' and i.provider='steam' and i.enabled and g.game_id=${versionId}
  ), effective as (
   select g.*,p.account_id,p.account,coalesce(m.unlocked,p.unlocked,false) as unlocked,
    case when m.achievement_id is not null then m.unlocked_at else p.unlocked_at end as unlocked_at,
    m.achievement_id is not null as manual
   from game_achievements g left join viewer_progress p on p.achievement_id=g.id
   left join game_achievement_states m on m.achievement_id=g.id and m.user_id=${userId}
-  where g.game_id=${item.selectedVersionId}
+  where g.game_id=${versionId}
  )`;
+export async function gameAchievements(userId:string,id:string,version:string|null,requestedPage=1,state='all'):Promise<import('./enrichment').GameAchievements>{
+ await requireFeature(userId,'game');if(!Number.isInteger(requestedPage)||requestedPage<1||requestedPage>500||!['all','unlocked','locked','hidden'].includes(state))throw new AppError(400,'Invalid achievement filter.');
+ const item=await gameDetails(userId,id,version),db=getDb(),scope=achievementScope(userId,item.selectedVersionId);
  const base=sql`from effective g where ${state==='all'?sql`true`:state==='hidden'?sql`g.hidden and not coalesce(g.unlocked,false)`:state==='locked'?sql`g.unlocked=false and not g.hidden`:sql`g.unlocked=true`}`;
  const [counts]=await db.execute<Record<'all'|'unlocked'|'locked'|'hidden',number>>(sql`${scope} select count(*)::int as all,
   count(*) filter(where unlocked=true)::int as unlocked,count(*) filter(where unlocked=false and not hidden)::int as locked,

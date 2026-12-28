@@ -10,16 +10,20 @@
   import Find from '../reading/Find.svelte';
   import Look from '../reading/Look.svelte';
   import type { Reading } from '../reading/reading.svelte';
+  import type { Listening } from '../listening/listening.svelte';
+  import Parts from '../listening/Parts.svelte';
   import Among from './Among.svelte';
   import AskSubtitles from '../card/asks/AskSubtitles.svelte';
   import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
   import { choicesFor } from './sets';
   import type { Talk } from './talk.svelte';
-  let { playback, reading, talk, you, part, along, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
+  let { playback, reading, listening, talk, you, part, along, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
     /** What someone reads. It has the pill while it is there. */
     reading?: Reading;
+    /** The audiobook someone listens to. It has the pill while it has the whole screen. */
+    listening?: Listening;
     /** What is said in the party, and you beside what you say. */
     talk: Talk; you?: Who;
     part: 'stage' | 'pill';
@@ -37,7 +41,7 @@
     at?: 'right' | 'left' | 'middle';
     shown?: boolean;
   } = $props();
-  const hands = $derived(playback.hands);
+  const hands = $derived(playback.hands), table = $derived(playback.turntable);
   const engine = $derived(playback.engine), now = $derived(playback.last);
   const volume = $derived(Math.round(engine.volume * 100));
   const loud = (to: number) => { engine.volume = Math.max(0, Math.min(1, to / 100)); if (engine.player.muted) setPlaybackMuted(false); };
@@ -58,9 +62,14 @@
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? (engine.sharedMode ? [] : [{ id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
+      pages: song ? (engine.sharedMode ? [] : [...(table.has ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), { id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
-  const held = $derived(read ?? film ?? along);
+  const book = $derived.by((): Held | undefined => {
+    if (!listening?.whole || !listening.playing) return;
+    return { hands: listening.hands, playing: listening.playing, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: listening.flip, onstop: listening.stop, onseek: listening.seek, onback: listening.back, onskip: listening.skip, onvolume: loud, onmute: listening.mute,
+      pages: (listening.book?.chapters.length ?? 0) > 1 ? [{ id: 'chapters', icon: 'list', label: 'Chapters', content: parts }] : [] };
+  });
+  const held = $derived(read ?? film ?? book ?? along);
 </script>
 
 {#snippet subtitles()}<Sets {playback} of="subtitles" />{/snippet}
@@ -74,12 +83,13 @@
 {#snippet contents()}{#if reading}<Contents {reading} />{/if}{/snippet}
 {#snippet finds()}{#if reading}<Find {reading} />{/if}{/snippet}
 {#snippet looks()}{#if reading}<Look {reading} />{/if}{/snippet}
+{#snippet parts()}{#if listening}<Parts {listening} />{/if}{/snippet}
 {#snippet list()}<Among {playback} />{/snippet}
 {#snippet queue()}<Queue {playback} />{/snippet}
 
 {#if part === 'stage'}
   {#if now}
-    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} look={playback.look} {hands}
+    <FullPlayer playing={now} reel={engine.video} open={playback.whole} fresh={playback.fresh} {covered} quiet={playback.writes} {under} host={playback.host} words={playback.words} lines={table.lines} record={table.record} look={playback.look} {hands}
       next={playback.upNext} onnext={playback.skip} onstay={playback.stay}
       bind:volume={() => (screen.phone ? undefined : volume), (to) => loud(to ?? 0)} bind:muted={() => engine.player.muted, (to) => setPlaybackMuted(to)}
       onclose={playback.leave} ongone={() => (playback.there = false)} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek}
@@ -88,6 +98,6 @@
   {/if}
 {:else}
   <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->
-  <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} {above} keys={(playback.whole || !!reading?.open) && !covered}
-    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party || !!along)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
+  <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} {above} keys={(playback.whole || !!listening?.whole || !!reading?.open) && !covered}
+    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole || listening?.whole ? (playback.whole ? playback.controls : !!listening?.controls) || (covered && (!!talk.party || !!held)) : !!talk.party || !!along)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
 {/if}

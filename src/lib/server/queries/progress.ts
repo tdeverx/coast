@@ -17,6 +17,7 @@ import { AppError } from '../security/errors';
 import { requireVisible } from '#lib/social/privacy.server.js';
 import { workAssessments, workCards, workCardsById } from '#lib/collection/query.server.js';
 import { applySequenceEntry, hasPermittedMediaSource, mediaViewsForIds } from './media';
+import { heardBy } from '#lib/audiobooks/access.server.js';
 import { regularProgressItem, viewingRecency } from './viewing-recency';
 import { pagination, PAGE_SIZE } from './pagination';
 import { heroTitleIds } from '#lib/media/hero.js';
@@ -35,13 +36,19 @@ function readingBookmarks(userId: string, workId: SQL, cycle: SQL) {
     and b.bookmark_cycle=${cycle} and b.share_id is null and b.location is not null`;
 }
 
+/** The same book, heard instead of read: a place in its audiobook is a place in the book. */
+function heardPlaces(userId: string, workId: SQL) {
+  return sql`from audiobook_progress h join audiobooks b on b.id=h.audiobook_id where h.user_id=${userId} and b.work_id=${workId} and h.seconds>0 and h.finished_at is null`;
+}
+
 function hasReadingPosition(userId: string, workId: SQL, page: SQL, cycle: SQL) {
-  return sql`(${page}>0 or exists(select 1 ${readingBookmarks(userId,workId,cycle)}))`;
+  return sql`(${page}>0 or exists(select 1 ${readingBookmarks(userId,workId,cycle)}) or exists(select 1 ${heardPlaces(userId,workId)}))`;
 }
 
 function readingPositionRecency(userId: string, workId: SQL) {
   return sql`greatest(case when ${s.readingProgress.page}>0 then ${s.readingProgress.updatedAt} end,
-    (select max(coalesce(b.position_updated_at,b.created_at)) ${readingBookmarks(userId,workId,sql`${s.readingProgress.bookmarkCycle}`)}))`;
+    (select max(coalesce(b.position_updated_at,b.created_at)) ${readingBookmarks(userId,workId,sql`${s.readingProgress.bookmarkCycle}`)}),
+    (select max(h.updated_at) ${heardPlaces(userId,workId)}))`;
 }
 
 export function readingProgressRecency(userId: string, workId: SQL, view: string) {
@@ -244,7 +251,8 @@ function readingProgressSelection(userId:string,viewerId:string,options:import('
     : sql`${progressVisible} and social_visible(${userId}::uuid,${viewerId}::uuid,'collection',${s.readingWorks.kind})
       and (${state}='planned' or exists(select 1 from up_next n where n.user_id=${userId} and n.media_id=${s.readingWorks.id}))
       and coalesce(${state} not in ('reading','paused','completed','dropped'),true)`;
-  const available=sql`exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${s.readingWorks.id} and a.user_id=${viewerId} and c.user_id=${viewerId} and a.state='available' and c.status='connected' and i.enabled)`;
+  const available=sql`(exists(select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id=${s.readingWorks.id} and a.user_id=${viewerId} and c.user_id=${viewerId} and a.state='available' and c.status='connected' and i.enabled)
+    or exists(select 1 from audiobooks b where b.work_id=${s.readingWorks.id} and b.id in (${heardBy(viewerId)})))`;
   const seed=options.view==='watchlist'||options.view==='favourites'?undefined:sql`${s.readingWorks.id} in (select seed.id from ${nativeProgressSeed(userId,'reading',options.view)})`;
   const where=and(seed,enabledCategories(sql`${s.readingWorks.kind}`,config),options.kind==='all'?undefined:eq(s.readingWorks.kind,options.kind as 'book'|'comic'),selection,options.scope==='available'?available:undefined);
   return {where,progressVisible};
