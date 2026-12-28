@@ -60,14 +60,14 @@
 {:else if one.as === 'ranked'}
   <Section title={one.name} href={one.href} high={4} steps onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
-  <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
+  <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
 {:else if one.as === 'about'}<About {one} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
   <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art }]} />{/each}</Section>
 {:else if one.as === 'mosaic'}{@const { pieces, art, says, here, onpick } = one}{@const now = pieces[looked ?? -1] ?? pieces.find(({ id }) => id === here)}
   <Section title={one.name} href={one.href} list="whole" onnear={near}><Stack>
     {#if art}<Mosaic {art} {pieces} bind:at={looked} onpick={(at) => onpick(pieces[at]!.id)} />{:else if one.href}<Cell icon="trophy" label="All of them" href={one.href} />{/if}
-    {#if says}<Stack center gap="tight"><Text role="title">{now?.name ?? one.name}</Text><Text quiet>{now ? [now.done ? 'You have it' : 'Not yet', now.line].filter(Boolean).join('. ') : says}</Text></Stack>{/if}
+    {#if says}<Stack center gap="tight"><Text role="title">{now?.name ?? says.name}</Text><Text quiet>{now ? [now.done ? 'You have it' : 'Not yet', now.line].filter(Boolean).join('. ') : says.line}</Text></Stack>{/if}
   </Stack></Section>
 {:else if one.as === 'guide'}{@const { on } = one}
   <Section title={one.name} onnear={near}><Guide channels={one.days} start={one.start} says={clock}>{#snippet children(slot, picture)}{@const item = on.get(slot.id)}{#if item}<Title title={shownOf(item, true)} wide still {picture} {known} />{/if}{/snippet}</Guide></Section>

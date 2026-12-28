@@ -40,14 +40,14 @@ export const played = (id: string, all = false): Fill => (hands) => {
     if (all) {
       const lines = (done: boolean) => [{ label: 'All of them', lines: prizes.filter((one) => one.done === done && (done || one.line)).map((one) => line(one, { pressed: one.id === picked, onclick: () => pick(one.id) })) }];
       return [
-        { key: 'picture', name: `${got} of ${prizes.length} in ${game.name}`, as: 'mosaic', art, pieces: prizes, here: picked, onpick: pick, says: got === prizes.length ? 'You have all of them' : `Every one you get shows a piece, ${prizes.length - got} to go` },
-        { key: 'open', name: 'Still to get', as: 'lines', groups: lines(false) }, { key: 'have', name: 'You have these', as: 'lines', groups: lines(true) },
+        { key: 'picture', name: `${got} of ${prizes.length} in ${game.name}`, as: 'mosaic', art, pieces: prizes, here: picked, onpick: pick, says: { name: 'Every one you get shows a piece', line: got === prizes.length ? 'You have all of them' : `${prizes.length - got} to go` } },
+        { key: 'open', name: 'Still to get', as: 'lines', loose: true, groups: lines(false) }, { key: 'have', name: 'You have these', as: 'lines', loose: true, groups: lines(true) },
       ];
     }
     return [
       { key: 'time', name: 'Your time in it', as: 'lines', groups: [{ label: 'Your time in it', lines: mine }] },
       { key: 'prizes', name: `${got} of ${prizes.length} achievements`, as: 'mosaic', href: whole, art, pieces: prizes, onpick: (which) => void goto(`${whole}?at=${which}`) },
-      { key: 'last', name: 'The last ones you got', as: 'lines', groups: [{ label: 'The last ones you got', lines: prizes.filter(({ done }) => done).slice(0, LAST).map((one) => line(one, { href: `${whole}?at=${one.id}` })) }] },
+      { key: 'last', name: 'The last ones you got', as: 'lines', loose: true, groups: [{ label: 'The last ones you got', lines: prizes.filter(({ done }) => done).slice(0, LAST).map((one) => line(one, { href: `${whole}?at=${one.id}` })) }] },
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       same.row,
       { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },

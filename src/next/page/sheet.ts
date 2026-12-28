@@ -65,11 +65,12 @@ export type Spec = {
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
   /** Songs by how often they were played. */
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
-  | (Named & { as: 'lines'; groups: Group[] })
+  /** `loose`: beside each other, as many as there is room for, with nothing round them. */
+  | (Named & { as: 'lines'; groups: Group[]; loose?: boolean })
   | { as: 'about'; id: string; story?: string; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
   | { as: 'friends'; friends: Friend[]; art?: string }
   /** Everything there is to get, as one picture. `says`: what stands under it while none is looked at. */
-  | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: string; onpick: (id: string) => void })
+  | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
   /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
