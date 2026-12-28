@@ -7,7 +7,9 @@
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
-  import Rows from '../music/Rows.svelte';
+  import Rows from '../for-you/Rows.svelte';
+  import { listened } from '../for-you/spread';
+  import { visitOf } from '../for-you/visit.svelte';
   import type { Place } from '../places';
   import Progress from '../progress/Progress.svelte';
   import Grid from './Grid.svelte';
@@ -21,6 +23,8 @@
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
   let read = '';
   $effect(() => { if (read !== revision) { read = revision; untrack(() => void shelf.load()); } });
+  const rows = untrack(() => (kind === 'music' ? visitOf(page.data.user?.id ?? '', false, 'music', { own: listened }) : undefined));
+  $effect(() => { const now = revision; untrack(() => void rows?.refresh(now)); });
   const none = $derived(!!shelf.all && !shelf.all.titles.length);
   /** The newest of it, for the top of a page where nothing is begun yet. */
   const newest = $derived([...(shelf.all?.titles ?? [])].sort((one, other) => other.added.localeCompare(one.added)).slice(0, 5).map(({ id }) => id)); // by hand: as many as take turns on For You
@@ -31,7 +35,7 @@
 
 <Page hero={none ? nothing : going ? lead : undefined}>
   {#if !none}
-    {#if going}<Progress who={page.data.user?.id ?? ''} {known} {revision} filter={{ type: going, here: false }} />{:else if kind === 'music'}<Rows {known} {revision} />{/if}
+    {#if going}<Progress who={page.data.user?.id ?? ''} {known} {revision} filter={{ type: going, here: false }} />{:else if rows?.items.length}<Rows visit={rows} {known} name="Music" />{/if}
     <Grid {shelf} name={kind === 'music' ? 'Albums' : place.name} settings={settingsOf(shelf, { genres: shelf.all?.genres })} {known} />
   {/if}
 </Page>

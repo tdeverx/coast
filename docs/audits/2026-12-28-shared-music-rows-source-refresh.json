@@ -1,0 +1,19 @@
+{
+  "epoch": "shared-music-rows-2026-12-28",
+  "baseline": "b0cdff7b098f4a0d5d69092eb45f0a71558814fc",
+  "blanketAcceptance": false,
+  "review": [
+    "The three rows above all albums come from the rows For You has, and look as they did. The preview's list of uses loses their own file, and nothing in the classic UI changes.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "e2dd78c4e1091a941cd3c4f5fa0e4cca1b2a8bf8d851695e4837309de290a594",
+      "current": "50e6dfbec25a6851f095d80d4360c22c88f725fd877cb92aa44dbe1355e237d7"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9500a6c8430d8962216ed053fe1cdf49d4f9d2ded55e5329589895428e2b03a2",
+      "current": "75fc58dbe237ba7c441d4a3aae22c08eaf75599ec1000ab37a73206072695606"
+    }
+  }
+}

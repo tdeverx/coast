@@ -27,6 +27,8 @@ export class Line {
   }
   get all() { return typeof this.filled === 'object' ? this.filled : undefined; }
   choose(which: Choice) { this.choice = which; if (which !== this.#first) this.#chosen = true; void this.load(); }
+  /** Asked for once more, without taking away what is there. */
+  async again() { try { this.filled = await this.asks.fill(this.own, this.choice, this.round) ?? 'none'; } catch { /* What was there stays. */ } }
   async load() {
     const which = this.choice;
     if (this.#given[which]) { this.filled = this.#given[which]; return; }
@@ -44,7 +46,7 @@ export class Line {
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean };
+export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 
@@ -84,6 +86,7 @@ export class Visit {
   constructor(readonly who: string, personal: boolean, readonly about: About = {}) { this.asks = new Asks(this.seed, this.#gone.signal, personal); }
 
   async start() {
+    if (this.about.own) return this.#own(this.about.own);
     await this.#ask();
     const { kind, ahead } = this.about, first: Spread[] = ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
     this.#next = kind ? first.filter((one) => !isFixed(one) && this.#fits(one, kind)) : first;
@@ -91,6 +94,24 @@ export class Visit {
     void this.more();
   }
   #ask = () => api<RowPlan>('for-you/plan', undefined, 'GET', { signal: this.#gone.signal }).then((plan) => { this.plan = plan; }, () => {});
+  /** Each is only there with something in it, and one that does not answer is not missed. */
+  async #own(own: Own[]) {
+    const lines = own.map((one) => new Line(keyOf(one), one, this.asks, []));
+    await Promise.all(lines.map((line) => line.load()));
+    for (const line of lines) if (line.filled === 'failed') line.filled = 'none';
+    this.#items = lines.map((line) => ({ key: line.key, one: line.own, line }));
+    this.planned = this.over = true;
+  }
+  #known?: string;
+  /** What is in its own rows as it is now, once `revision` is another. What is there stays until then. */
+  async refresh(revision: string) {
+    const first = this.#known === undefined;
+    if (revision === this.#known) return;
+    this.#known = revision;
+    if (first) return;
+    this.asks.forget();
+    await Promise.all(this.#items.map(({ line }) => line?.again()));
+  }
   /** Something was watched, rated or kept. What is new in what someone likes comes next, and what is there already stays. */
   async learn() {
     if (!this.planned) return;

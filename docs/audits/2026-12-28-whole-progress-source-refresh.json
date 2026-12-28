@@ -1,6 +1,6 @@
 {
   "epoch": "whole-progress-2026-12-28",
-  "baseline": "b0cdff7b098f4a0d5d69092eb45f0a71558814fc",
+  "baseline": "c4c57232f7e340c9d9dd3890d5a1a4e4065f5aa6",
   "blanketAcceptance": false,
   "review": [
     "The progress row in the new UI leads to a page with all of each part. That page can ask for what has least left first, or for A to Z. Both are an optional `order` of the shared progress read, and only the ORDER BY of its bounded page query changes. Without it every query is as it was, so the row, the classic pages and the profile are untouched.",
@@ -21,8 +21,8 @@
       "current": "14966f89504c2cbd1956544e4105d06c7567939a80e406686bd8714b05559bdd"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "e2dd78c4e1091a941cd3c4f5fa0e4cca1b2a8bf8d851695e4837309de290a594",
-      "current": "b72cc1c443fc2900c717e41954f477605c786d711294b6f303caf4addf7c1904"
+      "previous": "50e6dfbec25a6851f095d80d4360c22c88f725fd877cb92aa44dbe1355e237d7",
+      "current": "0da85c5e9399b8165b157650463da35f7d01aebebd357f994c355f6ff699cb86"
     },
     "tests/for-you-db.test.ts": {
       "previous": "99a6f5fab31aa5988f4f12f249b25725eb9d3fff701ee412d6d1b311fffd5507",
@@ -33,8 +33,8 @@
       "current": "d19bfcc44e1f5d1e7bd0c5487fba5ae4112ac0b6465b270774b43c546e18864a"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "9500a6c8430d8962216ed053fe1cdf49d4f9d2ded55e5329589895428e2b03a2",
-      "current": "06da70c9e7b0dd46432d236e3fa9288bbec62b0379dd7d6989a23dbe251475c1"
+      "previous": "fd4a1755472f89cc950eba99086e2e36e5f3fb63e5abbea2e4c99ea34e99ce94",
+      "current": "0f7be9e3f8464f567eef9efcd6b6ec3bca684eb5bec420c669e8957c21088224"
     }
   }
 }

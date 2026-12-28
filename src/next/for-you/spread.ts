@@ -20,6 +20,8 @@ export type Own =
   | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean; /** Picked for everyone, not for you. */ general?: boolean }
   | { row: 'by'; of: 'network' | 'studio'; name: string } | { row: 'here'; kind: Kind }
   | { row: 'found'; kind: Kind; variant: BrowseVariant; genre?: string; general?: boolean }
+  /** What you listen to: what you had on this week, who you play, and what has one song only. For the page about music. */
+  | { row: 'music'; of: 'repeat' | 'artists' | 'singles' }
   /** What friends are into, what is talked about or just out, and the newest there is. */
   | { row: 'friendly'; medium: DynamicMedium } | { row: 'out'; medium: DynamicMedium; section: 'trending' | 'recent' } | { row: 'newest'; kind: Kind }
   /** One genre in more than one medium, side by side. */
@@ -31,7 +33,10 @@ export type Fixed = { row: 'new' } | { row: 'across' } | { row: 'friends' } | { 
 export type Spread = Own | Fixed;
 /** Walls of what someone made. Each leads to its page. */
 export const makes = (own: Own) => own.row === 'networks' || own.row === 'studios';
-export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'name' in one && `${one.of} ${one.name}`, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
+export const keyOf = (one: Spread) => [one.row, 'medium' in one && one.medium, 'section' in one && one.section, 'kind' in one && one.kind, 'variant' in one && one.variant, 'genre' in one && one.genre, 'here' in one && 'here', 'of' in one && one.of, 'name' in one && one.name, 'at' in one && one.at > 0 && one.at, 'seed' in one && idOf(one.seed.item), 'seeds' in one && one.seeds.map(({ item }) => item.id).join()].filter(Boolean).join(' ');
+
+/** What stands above all albums. For You has none of these. */
+export const listened: Own[] = [{ row: 'music', of: 'repeat' }, { row: 'music', of: 'artists' }, { row: 'music', of: 'singles' }];
 
 /** What a row is about. */
 export function aboutOf(one: Spread): readonly Kind[] {
@@ -39,7 +44,7 @@ export function aboutOf(one: Spread): readonly Kind[] {
   if (one.row === 'mixed') return one.parts.map(({ kind }) => kind);
   if ('kind' in one && one.kind) return [one.kind];
   if ('seed' in one) return kindsOf[mediumOf(one.seed.item.kind as Kind) ?? 'screen'];
-  return one.row === 'albums' ? kindsOf.music : one.row === 'networks' || (one.row === 'by' && one.of === 'network') || one.row === 'tonight' ? ['show'] : one.row === 'studios' || one.row === 'by' ? ['movie'] : kindsOf.screen;
+  return one.row === 'albums' || one.row === 'music' ? kindsOf.music : one.row === 'networks' || (one.row === 'by' && one.of === 'network') || one.row === 'tonight' ? ['show'] : one.row === 'studios' || one.row === 'by' ? ['movie'] : kindsOf.screen;
 }
 
 /** The same for a whole day, so coming back to the page does not shuffle it. */

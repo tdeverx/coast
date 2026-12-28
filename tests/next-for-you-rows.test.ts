@@ -3,7 +3,7 @@ import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
 import { channelsOf, clock, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
-import { aboutOf, heard, idOf, keyOf, mixedOf, onward, shared, soon, spread } from '../src/next/for-you/spread';
+import { aboutOf, heard, idOf, keyOf, listened, mixedOf, onward, shared, soon, spread } from '../src/next/for-you/spread';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, title: id, kind: 'movie', genres: [], poster: `/${id}.webp`, backdrop: `/${id}-wide.webp`, progress: 0, duration: 0, ...more }) as unknown as MediaView;
 const seeds: RowSeed[] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ item: item(id), liked: true }));
@@ -27,6 +27,10 @@ const said: DynamicRow[] = [
   { key: '1', title: '', category: 'screen', surface: 'genre', genre: 'Drama', kind: 'movie', reason: 'liked' }, { key: '2', title: '', category: 'screen', surface: 'popular' },
   { key: '3', title: '', category: 'screen', surface: 'browse', variant: 'provider-rated', genre: 'drama', kind: 'show' }, { key: '4', title: '', category: 'screen', surface: 'seed', workId: 'a' }, { key: '5', title: '', category: 'screen', surface: 'seed', workId: 'unknown' },
 ];
+test('what someone listened to is for the page about music alone, a row each', () => {
+  expect(new Set(listened.map(keyOf)).size).toBe(3); expect(listened.flatMap(aboutOf)).toEqual(['album', 'album', 'album']);
+  expect([...spread(wide, 0, 20), ...onward(wide, { yours: said, general: [] }, 0)].some((one) => one.row === 'music')).toBe(false);
+});
 test('further down only comes what the page can draw', () => expect(said.map((one) => heard(one, seeds)?.row)).toEqual(['genre', undefined, 'found', 'like', undefined]));
 const both = { yours: said, general: [] };
 test('a round further down has everything once, with who made it in between, and the next has another order', () => {
