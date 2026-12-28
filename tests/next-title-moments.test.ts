@@ -23,7 +23,7 @@ describe('a movie before, during and after', () => {
   test('a scene you have reached says its name and shows its picture', () => {
     expect(sceneAt(scenes, 599)).toBe(0);
     const place = placeAt('Ferry', scenes, 700, 900, 1800);
-    expect(place).toMatchObject({ name: 'Scene 2', ahead: false, at: '11:40', rest: '18 min left', whole: picture(1), art: `${picture(1)}&size=card` });
+    expect(place).toMatchObject({ name: 'Scene 2', ahead: false, at: '11:40', rest: '−18:20', whole: picture(1), art: `${picture(1)}&size=card` });
     expect(lookNote(place, 700, scenes)).toBe('12 min in, Scene 2');
   });
   test('what is ahead keeps its name to itself, and only the tiniest copy of its picture is asked for', () => {
