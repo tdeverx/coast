@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
+  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, blurs, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
   import type { MediaView } from '../../src/lib/ui/types';
   import Among from '../player/Among.svelte';
   import { movieLine, showLine } from '../../src/next/title/lines';
@@ -93,6 +93,7 @@
       <Cell icon="list" label="Rows go on under one thing"><Switch label="Rows go on under one thing" bind:on={core.endless} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>
+    <Segmented label="Blur" options={[{ value: 'on', label: 'Progressive' }, { value: 'off', label: 'Plain' }, { value: 'none', label: 'No blur' }]} bind:value={() => (blurs.none ? 'none' : blurs.progressive ? 'on' : 'off'), (to) => { blurs.none = to === 'none'; blurs.progressive = to === 'on'; }} />
     {#if core.title?.kind === 'movie'}<Segmented label="This movie is" options={[{ value: 'new', label: 'Not seen' }, { value: 'halfway', label: 'Halfway' }, { value: 'seen', label: 'Seen' }]} bind:value={() => momentOf(core, core.title!.id), (to) => { core.moment = to as typeof core.moment; core.look = undefined; }} />{/if}
   </Stack>
   {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to, id, side } (name)}

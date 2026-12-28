@@ -9,9 +9,12 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import Blurred from '../materials/Blurred.svelte';
+  import Edge from '../layout/Edge.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
+  import { blurs } from '../materials/materials';
   import { pointed } from '../materials/pointed';
+  import { resized } from '../materials/resized';
   import Shade from '../materials/Shade.svelte';
   import Cutout from './Cutout.svelte';
   import { gone } from './gone';
@@ -30,9 +33,9 @@
     whole?: boolean;
     /**
      * With `whole`: every picture is there whole, and that is half an hour. What is on for longer goes on in its colours, and its picture goes along with the clock for as long as it is on. Its words stand on it.
-     * The name of a line is `over` it or `beside` it. `upright` has the lines side by side, and the time goes down. With `open` one line is, and the others are low until they are pointed at.
+     * The name of a line is `over` it or `beside` it. `upright` has the lines side by side, and the time goes down. With `open` one line is, and the others are low until they are pointed at. `folds` is that with the names over the lines.
      */
-    uncut?: 'over' | 'beside' | 'upright' | 'open';
+    uncut?: 'over' | 'beside' | 'upright' | 'open' | 'folds';
     /** With `whole`: hears which minute stands beside the channels, and which at the other end. */
     onat?: (from: number, to: number) => void;
     /** Goes where the name of a line leads, in place of the browser. */
@@ -44,7 +47,10 @@
   const put = (values: Record<string, number>) => (node: HTMLElement) => { for (const [name, much] of Object.entries(values)) node.style.setProperty(name, String(much)); };
   /** by hand: half an hour, the shortest there is on most channels, is as long as a wide picture when none is cut */
   const HALF = 30;
-  const down = $derived(uncut === 'upright');
+  const down = $derived(uncut === 'upright'), opens = $derived(uncut === 'open' || uncut === 'folds'), over = $derived(uncut === 'over' || uncut === 'folds');
+  /** How much of the header stands under what floats over the page: the hours, or the names when the time goes down. by hand: as much again under it, so it stands where the blur and the dark are still strong enough to read on */
+  let stands = $state(0);
+  const measure = (node: HTMLElement) => { const one = down ? node.firstElementChild as HTMLElement : node; return resized(() => { stands = 2 * one.offsetHeight; }, one); };
   const since = (minutes: number) => minutes - start;
   const long = $derived(Math.max(...channels.flatMap(({ all }) => all.map((one) => one.at + one.minutes))) - start), times = $derived(Array.from({ length: Math.ceil(long / step) }, (_, i) => start + i * step));
   let view = $state<HTMLElement>(), plane = $state<HTMLElement>(), names = $state<HTMLElement>();
@@ -75,21 +81,27 @@
   onMount(() => void (whole && tick().then(() => { if (now !== undefined) show(now - step / 2, false); look(); })));
 </script>
 
-{#snippet clock()}{#each times.filter((time) => drawn(time, step) && clear(time)) as time (time)}<span class="hour" {@attach put({ '--begins': since(time) })}><Text role="small" quiet counts>{says(time)}</Text></span>{/each}{#if now !== undefined}<span class="hour now"><Text role="small" counts>{says(now)}</Text></span>{/if}{/snippet}
+{#snippet said(time: string, quiet = false)}{#if whole && !down}<Plane><Text role="small" {quiet} counts>{time}</Text></Plane>{:else}<Text role="small" {quiet} counts>{time}</Text>{/if}{/snippet}
+{#snippet clock()}{#each times.filter((time) => drawn(time, step) && clear(time)) as time (time)}<span class="hour" {@attach put({ '--begins': since(time) })}>{@render said(says(time), true)}</span>{/each}{#if now !== undefined}<span class="hour now">{@render said(says(now))}</span>{/if}{/snippet}
 {#snippet named(name: string, art?: string, href?: string)}{#if art}<span><Cutout text={name} {art} {href} onclick={onopen && href ? (event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); onopen(href); } : undefined} /></span>{:else}<Text role="title" lines={2}>{name}</Text>{/if}{/snippet}
 {#snippet dark(edge: 'top' | 'left')}<span class="dark"><Shade {edge} solid /><Shade {edge} solid /><Shade {edge} solid /></span>{/snippet}
-{#snippet uncutOf({ art, minutes }: Shown, line: number)}{@const goes = minutes > HALF}{@const opens = uncut === 'open'}<span class="picture" class:goes data-corner>
+{#snippet uncutOf({ art, minutes }: Shown, line: number)}{@const goes = minutes > HALF}<span class="picture" class:goes data-corner>
   {#if goes || opens}<Blurred {art} hides />{/if}
   {#if goes && down}<span class="deep"><Shade /></span>{:else if opens}<span class="deep comes" {@attach fade(() => opened !== line, 'push')}><Shade /></span>{/if}
   <span class="along"><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{#if !goes || !down}<span class="foot" class:comes={opens} {@attach opens && fade(() => opened === line, 'push')}><Shade edge="bottom" /></span>{/if}</span>
 </span>{/snippet}
-{#snippet guide()}<div class="guide {uncut}" class:whole class:uncut bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
+{#snippet guide()}<div class="guide {uncut === 'folds' ? 'over open' : uncut}" class:whole class:uncut bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
   {#if !whole}<div class="hours">{@render clock()}</div>{/if}{#if down}<span></span>{/if}
   {#each channels as { name, art, href, all }, line (line)}
-    <div class="channel" onfocusin={uncut === 'open' ? () => { opened = line; } : undefined} {@attach uncut === 'open' && ((node) => pointed(node, (is) => { if (is) opened = line; }))} {@attach uncut === 'open' && share('--open', () => opened === line, 'push')}>{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if uncut}{@render uncutOf(one, line)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if uncut}<span class="words" class:goes={one.minutes > HALF}><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if now !== undefined}<span class="line"></span>{/if}{#if whole && !down}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}>{#if uncut !== 'over'}{@render dark('left')}{/if}<span class="name">{@render named(name, art, href)}</span></div>{/if}</div>
+    <div class="channel" onfocusin={opens ? () => { opened = line; } : undefined} {@attach opens && ((node) => pointed(node, (is) => { if (is) opened = line; }))} {@attach opens && share('--open', () => opened === line, 'push')}>{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if uncut}{@render uncutOf(one, line)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if uncut}<span class="words" class:goes={one.minutes > HALF}><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if now !== undefined}<span class="line"></span>{/if}{#if whole && !down}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}>{#if !over}{@render dark('left')}{/if}<span class="name">{@render named(name, art, href)}</span></div>{/if}</div>
   {/each}
   <!-- After the channels, so it lies over them. -->
-  {#if whole}<div class="floats"><div class="head">{@render dark(down ? 'left' : 'top')}<div class="hours">{@render clock()}</div></div>{#if down}<div class="tops" bind:this={names}>{#each channels as { name, art, href } (name)}<span class="name">{@render named(name, art, href)}</span>{/each}{@render dark('top')}</div><span class="corner"></span>{/if}</div>{/if}
+  {#if whole}<div class="floats">
+    {#if down}<div class="head">{@render dark('left')}<div class="hours">{@render clock()}</div></div>{/if}
+    <div class="strip"><Edge at="top" shade {stands} />{#if blurs.none || !blurs.progressive}<div class="deeper" {@attach follow('--stands', () => stands)}>{@render dark('top')}</div>{/if}</div>
+    {#if down}<div class="tops" bind:this={names} {@attach measure}>{#each channels as { name, art, href } (name)}<span class="name"><Plane>{@render named(name, art, href)}</Plane></span>{/each}</div>
+    {:else}<div class="head"><div class="hours" {@attach measure}>{@render clock()}</div></div>{/if}
+  </div>{/if}
 </div>{/snippet}
 
 <svelte:window onresize={look} />
@@ -124,12 +136,16 @@
   .head .hours { position: absolute; inset: var(--head) 0 auto; }
   /* It goes on a little further than what stands on it, so that is always on the dark of it. */
   .stays .dark { position: absolute; inset: calc(-1 * var(--space-gap)) calc(-1 * var(--space-edge)) 0 0; }
-  /* The hours are small, so all behind them is dark, and only under them it runs out. */
-  .head { background: var(--canvas); }
-  .head .dark { position: absolute; inset: 100% 0 calc(-1 * var(--space-edge)); }
+  /* What scrolls up goes on under the header, out of focus, and the hours stand on that. */
+  .strip { position: sticky; top: 0; left: 0; width: 100vw; height: 0; }
+  /* A blur of one strength leaves what is under the hours half sharp, and without one all of it is. So there it goes dark sooner. */
+  .deeper { --stands: 0px; position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--stands)); }
+  .strip .dark { position: absolute; inset: 0; }
+  .hour > :global(.coastal-plane), .tops .name > :global(.coastal-plane) { position: relative; }
 
   /* by hand: two thirds of a card high, so half an hour is one whole wide picture and three lines and a bit are on the screen */
   .uncut { --full: calc(var(--outer-card, var(--size-card)) * 0.67); --high: var(--full); --minute: calc((var(--high) * var(--shape-wide) + var(--space-nest)) / 30); --stays: var(--names); }
+  .uncut.whole:not(.upright) { padding-top: calc(var(--head) + var(--size-icon) + var(--space-section)); }
   .uncut .channel { height: var(--high); }
   .uncut .picture { display: grid; overflow: clip; }
   .uncut .picture > :global(*), .uncut .one > :global(*) { grid-area: 1 / 1; }
@@ -149,7 +165,7 @@
   .beside.whole, .open.whole { --names: calc(4 * var(--size-control) + var(--space-edge)); --past: var(--space-gap); } /* by hand: the longest name of two words on one line */
 
   /* The name stands over its line, so all of the screen is for what is on. */
-  .over.whole { --names: var(--space-edge); --above: calc(var(--size-icon-large) + var(--space-nest)); --stays: 0px; }
+  .over.whole { --names: var(--space-edge); --past: 0px; --above: calc(var(--size-icon-large) + var(--space-nest)); --stays: 0px; }
   .over .channel { height: calc(var(--above) + var(--high)); }
   .over .one, .over .line { top: var(--above); }
   .over .stays { background: none; outline: none; }
@@ -157,7 +173,7 @@
 
   /* A low line has its picture small and its words beside that. */
   .open .channel { --open: 0; --low: var(--height-row); --high: calc(var(--low) + var(--open) * (var(--full) - var(--low))); }
-  .open { gap: var(--space-nest); }
+  .open:not(.over) { gap: var(--space-nest); }
   .open .words { --in: calc((1 - var(--open)) * (var(--high) * var(--shape-wide) + var(--space-nest)) + var(--space-gap) * var(--open)); margin-bottom: calc(var(--space-gap) - (1 - var(--open)) * var(--space-tight)); }
 
   /* The time goes down, so a day is as easy to go along as any page. The first column is for the hours. */
@@ -178,11 +194,9 @@
   .upright .floats > * { grid-area: 1 / 1; }
   .upright .head { top: auto; left: 0; width: var(--beside); height: 100%; }
   .upright .head .hours { inset: 0; height: auto; }
-  .upright .head .dark { inset: 0 calc(-1 * var(--space-edge)) 0 100%; }
+  .upright .head .dark { position: absolute; inset: 0 calc(-1 * var(--space-edge)) 0 100%; }
   .upright .hour { left: var(--space-edge); top: calc(var(--names) + var(--begins) * var(--minute)); }
   .upright .now { top: calc(var(--names) + var(--now) * var(--minute)); translate: 0 calc(-100% / 2); }
-  .tops { position: sticky; top: 0; display: grid; grid-auto-flow: column; grid-auto-columns: var(--column); gap: var(--space-nest); align-items: end; height: calc(var(--names) - var(--space-nest)); margin-inline-start: calc(var(--beside) + var(--space-nest)); background: var(--canvas); }
+  .tops { position: sticky; top: 0; display: grid; grid-auto-flow: column; grid-auto-columns: var(--column); gap: var(--space-nest); align-items: end; height: calc(var(--names) - var(--space-nest)); margin-inline-start: calc(var(--beside) + var(--space-nest)); }
   .tops .name { position: static; width: auto; height: var(--size-icon-large); pointer-events: auto; }
-  .tops .dark { position: absolute; inset: 100% 0 calc(-1 * var(--space-edge)); }
-  .corner { position: sticky; top: 0; left: 0; width: var(--beside); height: var(--names); background: var(--canvas); }
 </style>
