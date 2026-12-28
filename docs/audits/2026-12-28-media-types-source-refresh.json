@@ -1,6 +1,6 @@
 {
   "epoch": "media-types-2026-12-28",
-  "baseline": "b8a31676fd55d332625244a53a60d5394acca52f",
+  "baseline": "acbb1853269b05cc9c6b3d5050d227454c65d9d4",
   "blanketAcceptance": false,
   "review": [
     "Music, books, comics and games get pages in the new UI, and music its own player. The API gains read-only answers for them, each behind the feature it belongs to, and nothing that was there answers differently.",
@@ -50,8 +50,8 @@
       "current": "fb63b6152ce704724d428b902610f8431330862c1ea4a997d28d3f15357975c1"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "de2db0788dd5f395ee59e6f13273c2b24e59bd5202aebd5635da6e6c1198c6e7",
-      "current": "d6bcb0d9935f2a1f05987cd7d0727e6c9652625897e2a4a8c73dab1773dfcfcb"
+      "previous": "bc5eb2f3b59d9bebdf463f8f8280cdee4f122cde19c985009bfa1d0eb3c6d530",
+      "current": "b2b1cee13bf35cc3c8363953e448b47854bbde9b79b5181f0fbfb37012525fd2"
     }
   }
 }

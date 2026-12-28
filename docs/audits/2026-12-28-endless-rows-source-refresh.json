@@ -1,0 +1,19 @@
+{
+  "epoch": "endless-rows-2026-12-28",
+  "baseline": "cdbd9faf514065a3d2a1c70cf86e5363e0bfd802",
+  "blanketAcceptance": false,
+  "review": [
+    "The rows of For You are a piece of their own that any page can have, for every medium. The preview's list of uses gains that file with the kit pieces it takes, and nothing in the classic UI changes.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "b52d4d59e4c637edec2ed8fd4a48cec138bda5243161dd5636df38447bc1dc1d",
+      "current": "d95af7013c3b65faa4e314955d98db7ae6f9d6a0afb04a52c6dbd39d11caa907"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "de2db0788dd5f395ee59e6f13273c2b24e59bd5202aebd5635da6e6c1198c6e7",
+      "current": "bc5eb2f3b59d9bebdf463f8f8280cdee4f122cde19c985009bfa1d0eb3c6d530"
+    }
+  }
+}

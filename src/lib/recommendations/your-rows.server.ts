@@ -16,11 +16,13 @@ import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
+/** Everything that is not watched. */
+const OTHERS = ['music', 'reading', 'game'] as const;
 /** A row about fewer than this many is not worth its place. */
 const ENOUGH = 3;
 const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20, BEFORES = 3, COMING = 400, WORLDS = 12;
@@ -35,7 +37,8 @@ const seedSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/
 type Id = ReturnType<typeof sql>;
 /** The rows of For You that are about one person: which there are, and what is in each. */
 export async function yourRows(userId: string, row: string, url: URL, signal: AbortSignal) {
-  await requireFeature(userId, 'screen');
+  // The plan is about every medium, the rows below it only about movies and shows.
+  if (row !== 'plan') await requireFeature(userId, 'screen');
   return withReadCancellation(signal, async () => {
     switch (row) {
       case 'plan': return rowPlan(userId, signal);
@@ -61,41 +64,52 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
 
 async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const config = await getFeatureConfig(userId), db = getDb();
-  const personal = config.features.personalisation;
-  const [interests, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
-    personal ? interestWorks(userId, 'screen') : [],
+  const personal = config.features.personalisation, screen = config.features.screen;
+  const [all, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
+    personal ? interestWorks(userId) : [],
     browseSources('screen', config.enableTrakt),
-    db.execute<{ value: number }>(sql`
+    screen ? db.execute<{ value: number }>(sql`
       select r.value from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
-      where r.user_id=${userId} group by r.value having count(*)>=${ENOUGH} order by r.value desc`),
-    yearsOf(userId, userId),
+      where r.user_id=${userId} group by r.value having count(*)>=${ENOUGH} order by r.value desc`) : [],
+    screen ? yearsOf(userId, userId) : [],
     categoryEnabled(config, 'music') ? listenedAlbums(userId) : [],
-    libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal),
-    config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
-    beforeOf(userId),
-    makersOf(userId, 'networks'),
-    makersOf(userId, 'studios'),
-    config.features.parties ? nightsOf(userId) : [],
-    config.features.social ? lovedOf(userId) : [],
-    worldsFor(userId),
+    screen ? libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal) : undefined,
+    screen && config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
+    screen ? beforeOf(userId) : [],
+    screen ? makersOf(userId, 'networks') : [],
+    screen ? makersOf(userId, 'studios') : [],
+    screen && config.features.parties ? nightsOf(userId) : [],
+    screen && config.features.social ? lovedOf(userId) : [],
+    screen ? worldsFor(userId) : [],
   ]);
   signal.throwIfAborted();
+  const interests = all.filter(({ category }) => category === 'screen');
   const strength = (work: (typeof interests)[number]) => work.weight * (Date.now() - new Date(work.updated).getTime() < MONTH ? 1.3 : 1);
   const liked = interests.filter(work => work.weight > 0 && work.genres.length && (work.kind === 'movie' || work.kind === 'show'))
     .sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
+  const others = OTHERS.filter(medium => categoryEnabled(config, medium)).map(medium => ({ medium, works: all.filter(work => work.category === medium && work.weight > 0 && work.kind !== 'track' && (medium !== 'reading' || categoryEnabled(config, work.kind))).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id)) }));
   const genres = new Map<string, number>();
   for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
   const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));
   const cards = await mediaViewsForIds(userId, [...chosen.keys()]);
+  const theirs = await workCardsById(userId, userId, others.flatMap(({ works }) => works.slice(0, SEEDS).map(({ id }) => id)));
+  signal.throwIfAborted();
+  const media: RowMedium[] = [
+    ...(screen ? [{ medium: 'screen' as const, much: liked.length, seeds: [] }] : []),
+    // One without a picture cannot have its name cut out of it.
+    ...others.map(({ medium, works }) => ({ medium, much: works.length, seeds: works.slice(0, SEEDS).flatMap(({ id, positive }) => { const item = theirs.get(id); return item && (item.poster || item.backdrop) ? [{ item, liked: positive }] : []; }) })),
+  ];
   return {
+    media: media.sort((a, b) => b.much - a.much),
+    social: config.features.social,
     // Its name is cut out of its wide picture, so one without that cannot stand in a title.
     seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),
     genres: [...genres].filter(([, score]) => score >= ENOUGH).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
-    popular: sources.screen,
+    popular: screen && sources.screen,
     stars: Array.from(given, row => Number(row.value)),
     years: decades.length >= ENOUGH,
     albums: albums.length >= ENOUGH,
-    collections: collections.items.length >= ENOUGH,
+    collections: (collections?.items.length ?? 0) >= ENOUGH,
     releases: (releases?.items.length ?? 0) >= ENOUGH,
     before: before.length,
     networks: Array.from(networks, row => row.name),

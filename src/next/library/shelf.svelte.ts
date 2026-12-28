@@ -4,7 +4,7 @@ import type { ListAnswer } from '#lib/list-pages.js';
 import { byName, type ShelfAnswer } from '#lib/screen-pages.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import type { Kind } from '../for-you/spread';
+import type { Watched as Kind } from '../for-you/spread';
 import { Cards } from './cards.svelte';
 import { answer, lotsOf, plain, type Held, type Lot, type Said, type Shelved } from './sentence';
 
