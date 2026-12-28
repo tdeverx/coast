@@ -25,6 +25,7 @@ It is the only bar there is. What it goes along is in `playing`:
 | --- | --- | --- | --- |
 | A film, an episode | `film` | seconds | chapters |
 | A song | `song` | seconds | none |
+| A book that is read out, with `one: 'chapter'` | `song` | seconds | chapters |
 | A book that is open | `book` | pages | chapters |
 | The page of a movie | `page` | seconds | scenes |
 | The page of a show | `page` | episodes | seasons |

@@ -33,9 +33,9 @@ export const readingSays: Record<Reading, string> = { planned: 'Planned', readin
 export const roundSays: Record<RoundState, string> = { planned: 'Planned', playing: 'Playing', paused: 'Paused', done: 'Finished', dropped: 'Dropped' };
 
 const made: Partial<Record<string, CatalogueKind>> = { game: 'game', book: 'book', comic: 'comic', album: 'album', track: 'track', artist: 'artist' };
-/** The title behind a card. Nothing for what is watched, which has a menu of its own. */
+/** The title behind a card. Nothing for what is watched, which has a menu of its own, nor for an audiobook that is no book Coast knows. */
 export function thingOf(item: ShelfItem): Thing | undefined {
-  if (!('href' in item) || !item.href) return undefined;
+  if (!('href' in item) || !item.href || item.listens && !item.workId) return undefined;
   const kind = readingVolumeId(item) ? 'volume' : made[item.kind], { id, title: name, workId, connectionId, available, href } = item;
   return kind && { id, kind, name, workId, connectionId, available, href };
 }

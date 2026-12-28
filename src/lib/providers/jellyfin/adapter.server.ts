@@ -4,6 +4,7 @@ import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-pro
 import { artworkKeys, artworkTypes } from '#lib/artwork.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
 import * as v from 'valibot';
+import { jellyfinAudiobookFile, jellyfinAudiobookPage } from './audiobooks.server';
 import { browseMusic, musicLyrics, musicObservation, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
 import { jellyfinItemKey, validateJellyfinItems, validateJellyfinPage } from './paging';
 import { jellyfinAddedDate } from './added-date.server';
@@ -527,6 +528,8 @@ export class JellyfinAdapter {
     return result;
   }
   async readingItem(userId: string, id: string, signal?:AbortSignal) { return jellyfinBook((path,init)=>this.call(path,init),userId,id,signal); }
+  async audiobookPage(userId: string, offset = 0) { return jellyfinAudiobookPage((path, init) => this.call(path, init), userId, offset); }
+  async audiobookFile(userId: string, id: string, signal?: AbortSignal) { return jellyfinAudiobookFile((path, init) => this.call(path, { ...init, signal }), userId, id); }
   async readingPage(userId:string,offset=0){return jellyfinBookPage((path,init)=>this.call(path,init),userId,'',offset);}
   async readingLibrary(userId: string, search: string, offset=0, signal?:AbortSignal) { return jellyfinBooks((path,init)=>this.call(path,{...init,signal}),userId,search,offset); }
   async musicLibrary(userId: string, options: MusicBrowseOptions = {}, scan?: MusicScanOptions,signal?:AbortSignal) {
