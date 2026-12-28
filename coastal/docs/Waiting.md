@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What is on its way: empty shapes as large as what will stand there, with one light passing through all of them. So nothing moves when it comes.
+What is on its way: empty shapes as large as what will stand there, with one light passing through all of them. So nothing moves when it comes. They only show once it takes a while: what is there in a moment never flashes them.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -26,4 +26,5 @@ In the place of what is loading. It is as large as what comes, so nothing moves.
 - **Notes**: `loading` on a `NoteContent` puts it in the row, in `Rows`, a `Timeline` or anything else that takes notes.
 - **Tiles**: `loading` on [Tiles](Tiles.md), for what is still coming from somewhere else.
 - **A hero**: `loading` on one of its titles, with `sky: 'dawn'`.
+- Its place is there from the start, but the shapes only show after `the wait settles`. Put it in right away and leave the waiting to it.
 - What is there already stays. Only what is missing waits.

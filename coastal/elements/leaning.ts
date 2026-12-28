@@ -71,21 +71,21 @@ export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 
   pen.restore();
 }
 
-/** A drawing on its canvases. `over` draws what stands on all of it, like a name. Its pictures can come later and there can be more of them, and the ones it has stay where they are. Colours that come or go do so on `--motion`, like those of a picture in the page. */
-export function drawnOn<One extends { slot: string; column: number; of: number }>(link: Link, canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>, over?: (frame: Frame) => void) {
+/** A drawing on its canvases. `over` draws what stands on all of it, like a name. Its pictures can come later and there can be more of them, and the ones it has stay where they are. `colours` is how much of them is there of what is pointed at. A switch that is thrown fades on `--motion`, like a picture in the page. */
+export function drawnOn<One extends { slot: string; column: number; of: number }>(link: Link, canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>, colours = () => 0, over?: (frame: Frame) => void) {
   const main = canvases[0]!, deal = dealt<One>(), pictures: (HTMLImageElement | undefined)[] = [];
-  const colours = answerClock();
+  const fade = answerClock();
   let went = 0, many = 0, greys: boolean | undefined, turns = false, drawn = false, stop = () => {};
   /** Whether it is in black and white now. The first time that is so at once, and later it gets there. */
   const colour = () => {
     const next = greysAt(main);
     if (next === greys) return;
-    if (greys === undefined) colours.set(Number(next)); else colours.to(Number(next), main);
+    if (greys === undefined) fade.set(Number(next)); else fade.to(Number(next), main);
     greys = next;
-    if (turns || colours.value === Number(next)) return;
+    if (turns || fade.value === Number(next)) return;
     turns = true;
     // While it scrolls it is drawn anyway, and once for every picture of the screen is enough.
-    stop = link.glide((dt) => { turns = colours.step(Math.min(dt, 0.1)); if (!drawn || !turns) draw(); drawn = false; return turns; }); // by hand: after a pause it does not jump
+    stop = link.glide((dt) => { turns = fade.step(Math.min(dt, 0.1)); if (!drawn || !turns) draw(); drawn = false; return turns; }); // by hand: after a pause it does not jump
   };
   const draw = () => {
     const { clientWidth: wide, clientHeight: tall } = main;
@@ -100,7 +100,7 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
       pen.scale(w / width, h / height); pen.translate(width / 2, height / 2);
       pen.imageSmoothingQuality = 'high';
-      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look: { ...look, greys: colours.value }, picture: (of) => pictures[of] };
+      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look: { ...look, greys: fade.value * (1 - Math.min(1, colours())) }, picture: (of) => pictures[of] };
       pen.save(); paint(frame, now); pen.restore();
       over?.(frame);
       drew(canvas);

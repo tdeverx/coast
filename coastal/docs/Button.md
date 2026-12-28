@@ -39,6 +39,7 @@ The one button: an icon, a word, or both. Light passes through what it says whil
 | `menu` | `Snippet` |  | `Cell`s that come up next to it when it is pressed. |
 | `opens` | `'menu' \| 'dialog'` |  | What it opens, when that is not its own `menu`. |
 | `open` | `boolean` |  | Whether what it opens is open. An arrow as its icon turns along. |
+| `points` | `'left' \| 'down' \| 'right' \| 'up'` |  | The way its arrow points, with `left` as its icon. It turns there when that changes, like the way back that says where the page will go. |
 | `controls` | `string` |  | The id of what it opens, when that is on the page. |
 | `onclick` | `(event: MouseEvent) => void` |  | Without this, `href`, `submit` or `menu` it is a badge: it says something and cannot be pressed. |
 

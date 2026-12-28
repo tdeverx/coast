@@ -10,7 +10,7 @@ One size, one stroke: a little heavier than the text beside it. The pictures are
 | `size` | `'small' \| 'normal' \| 'large'` | `'normal'` | Small beside small text, large in a large button. |
 | `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | How it went. Only for news of that, and next to words that say it too. |
 | `on` | `boolean` | `false` | Filled in, where the picture is one closed shape, like a heart or what someone says. The others stay as they are. |
-| `turned` | `boolean` |  | Turns a quarter round and back, like the arrow of something that opens in place. |
+| `turned` | `boolean \| number` |  | Turns a quarter round and back, like the arrow of something that opens in place. Or as many degrees as said. |
 
 <!-- /options -->
 

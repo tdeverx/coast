@@ -199,6 +199,8 @@ const focus: Write = {
   },
   rest(parts) { if (isPartly(parts)) parts.clear(); else for (const part of parts as HTMLElement[]) for (const name of ['filter', 'transition']) part.style.removeProperty(name); },
 };
+/** The same for whoever has a clock of their own, like two pages that change places. */
+export const inFocus = focus;
 
 /**
  * One after the other: whatever in it says `data-arrives` and is in sight comes from a little lower, each a step after

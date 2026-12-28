@@ -1,6 +1,8 @@
 export { default as Frame } from './layout/Frame.svelte';
 export { default as Apart } from './layout/Apart.svelte';
 export { default as Page } from './layout/Page.svelte';
+export { default as Pages } from './layout/Pages.svelte';
+export type { Turned } from './layout/pages';
 export { default as Hero } from './layout/Hero.svelte';
 export type { Featured } from './layout/featured';
 export { default as Section } from './layout/Section.svelte';
@@ -124,6 +126,7 @@ export { useDialogs } from './layout/dialogs.svelte';
 export { device, watchDevice } from './effects/device';
 /** An experiment, see the README. */
 export { ahead } from './materials/liquid-glass/vendor/scene/ahead';
+export { onGlassStop, type GlassStop } from './materials/liquid-glass/vendor/scene/cards';
 export { screen } from './tokens/screen';
 export { layers, type LayerName } from './tokens/layers';
 export { default as Chat } from './layout/Chat.svelte';

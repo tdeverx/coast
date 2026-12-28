@@ -6,6 +6,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { useLink } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
+  import { turnedBy } from '../materials/turned';
   import { lay } from './lay';
   import { columnsOf, drawnOf, type Drawn, type Halt, type StopLine } from './rails';
   import { resized } from '../materials/resized';
@@ -30,7 +31,7 @@
   const page = () => document.scrollingElement as HTMLElement;
   const here = () => element?.querySelector<HTMLElement>(`[data-stop="${CSS.escape(at)}"]`);
   /** Under the strip along the top, with a last look at what came before it. */
-  const place = () => { const node = here(); return node ? page().scrollTop + node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).scrollMarginTop) : 0; };
+  const place = () => { const node = here(); return node ? page().scrollTop + node.getBoundingClientRect().top - turnedBy(node) - parseFloat(getComputedStyle(node).scrollMarginTop) : 0; };
   /** Goes back to where you are. */
   export function back() { free(); stop = link.glideTo(page(), place); }
 
@@ -61,9 +62,9 @@
   let home = { top: 0, eye: 0 };
   const measure = () => {
     draw();
-    const box = here()?.getBoundingClientRect(), top = Math.min(Math.max(0, place()), Math.max(0, page().scrollHeight - innerHeight));
-    if (box) home = { top, eye: Math.min(innerHeight, page().scrollTop + box.top + box.height / 2 - top) };
-    map = [...(element?.querySelectorAll<HTMLElement>('[data-from]') ?? [])].map((node) => { const box = node.getBoundingClientRect(); return { top: box.top + page().scrollTop, bottom: box.bottom + page().scrollTop, from: Number(node.dataset.from), to: Number(node.dataset.to) }; });
+    const by = element ? turnedBy(element) : 0, box = here()?.getBoundingClientRect(), top = Math.min(Math.max(0, place()), Math.max(0, page().scrollHeight - innerHeight));
+    if (box) home = { top, eye: Math.min(innerHeight, page().scrollTop + box.top - by + box.height / 2 - top) };
+    map = [...(element?.querySelectorAll<HTMLElement>('[data-from]') ?? [])].map((node) => { const box = node.getBoundingClientRect(); return { top: box.top - by + page().scrollTop, bottom: box.bottom - by + page().scrollTop, from: Number(node.dataset.from), to: Number(node.dataset.to) }; });
     see();
   };
   /** Which height of the page counts as looked at: where the one you are at stands when the page opens, and towards either end of the page more and more its very end. So opened, the page is right there on the line. */

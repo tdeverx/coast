@@ -5,6 +5,10 @@ import { createSocialEnrichment, type SocialEnrichment } from '#lib/ui/social-en
 import type { CardTasteResponse } from '#lib/social/card-taste.js';
 
 const id = /^[0-9a-f-]{36}$/;
+/** by hand: how long cards that come into sight wait for the ones right after them, in milliseconds, short enough not to be seen */
+const TOGETHER = 120;
+/** by hand: as many cards out of sight as stay known, four requests' worth */
+const KEPT = 240;
 
 export class Known {
   social = $state.raw<SocialEnrichment>({});
@@ -13,6 +17,9 @@ export class Known {
   #taste?: ReturnType<typeof createCardTasteBatch>;
   #watched = new Map<string, () => void>();
   #ids = new Set<string>();
+  #left = new Set<string>();
+  #wait?: ReturnType<typeof setTimeout>;
+  #may?: string;
   // Only the answers count: the session is looked at every minute and hands over new data that says the same, and that must not ask for every card again.
   #social = $derived.by(() => this.may().friends);
   #likes = $derived.by(() => this.may().taste);
@@ -24,18 +31,31 @@ export class Known {
   /** The cards a row shows. Call it again when they change. Gives back what takes them out again. */
   show(ids: string[]) {
     const all = ids.filter((one) => id.test(one));
-    for (const one of all) this.#ids.add(one);
-    this.#ask();
-    return () => { for (const one of all) this.#ids.delete(one); this.#ask(); };
+    for (const one of all) { this.#ids.add(one); this.#left.delete(one); }
+    // Whoever shows cards is told when what may be known changes, and that is asked for at once.
+    const may = `${this.#social} ${this.#likes} ${this.#scope}`;
+    if (may === this.#may) this.#soon();
+    else { this.#may = may; clearTimeout(this.#wait); this.#wait = undefined; this.#ask(); }
+    return () => {
+      // What went out of sight stays known for a while: scrolling back does not ask for it again.
+      for (const one of all) { this.#ids.delete(one); this.#left.add(one); }
+      for (const one of this.#left) { if (this.#left.size <= KEPT) break; this.#left.delete(one); }
+      this.#soon();
+    };
   }
+  /** Rows come into sight one after the other within a moment. Their cards are asked for together. */
+  #soon() { this.#wait ??= setTimeout(() => { this.#wait = undefined; this.#ask(); }, TOGETHER); }
   #ask() {
-    const ids = [...this.#ids];
+    // Without any card in sight the page is gone or empty, and nothing is kept for it.
+    if (!this.#ids.size) this.#left.clear();
+    const ids = [...this.#ids, ...this.#left];
     this.#friends.update({ ids, scope: this.#scope, active: this.#social });
     if (!this.#likes) { this.#stop(); return; }
     this.#taste ??= createCardTasteBatch((ids, signal) => api<CardTasteResponse>(`profile/card-taste?ids=${ids.join(',')}`, undefined, 'GET', { signal }));
-    for (const [one, stop] of this.#watched) if (!this.#ids.has(one)) { stop(); this.#watched.delete(one); }
+    const held = new Set(ids);
+    for (const [one, stop] of this.#watched) if (!held.has(one)) { stop(); this.#watched.delete(one); }
     for (const one of ids) if (!this.#watched.has(one)) this.#watched.set(one, this.#taste.watch(one, (score) => { if (score !== undefined && this.matches[one] !== score) this.matches = { ...this.matches, [one]: score }; }));
   }
   #stop() { for (const stop of this.#watched.values()) stop(); this.#watched.clear(); this.#taste?.dispose(); this.#taste = undefined; }
-  stop = () => { this.#friends.cancel(); this.#stop(); };
+  stop = () => { clearTimeout(this.#wait); this.#wait = undefined; this.#friends.cancel(); this.#stop(); };
 }

@@ -34,7 +34,9 @@ export function resolveLinearMask(style: CSSStyleDeclaration, box: Rect, zoom: n
   if (!image?.startsWith("linear-gradient(") || splitTop(image, ",").length !== 1) return null;
   if (style.maskMode && style.maskMode !== "alpha" && style.maskMode !== "match-source") return null;
   if (style.maskOrigin && style.maskOrigin !== "border-box") return null;
-  if (style.maskClip && style.maskClip !== "border-box") return null;
+  // Coast: with `no-clip` it goes on past the box, as far as its own picture does.
+  const past = style.maskClip === "no-clip";
+  if (style.maskClip && style.maskClip !== "border-box" && !past) return null;
   if (style.maskComposite && style.maskComposite !== "add") return null;
 
   const [sizeX = "auto", sizeY = "auto", extra] = splitTop(style.maskSize || "auto", " ");
@@ -53,10 +55,10 @@ export function resolveLinearMask(style: CSSStyleDeclaration, box: Rect, zoom: n
   if (x === null || y === null) return null;
   const fullBox = x === 0 && y === 0 && w === box.width && h === box.height;
   if (!fullBox && !/^no-repeat(?: no-repeat)?$/.test(style.maskRepeat)) return null;
-  const left = Math.max(0, x), top = Math.max(0, y);
+  const left = past ? x : Math.max(0, x), top = past ? y : Math.max(0, y);
   const rect = { x: box.x + left, y: box.y + top,
-    width: Math.max(0, Math.min(box.width, x + w) - left),
-    height: Math.max(0, Math.min(box.height, y + h) - top) };
+    width: Math.max(0, (past ? x + w : Math.min(box.width, x + w)) - left),
+    height: Math.max(0, (past ? y + h : Math.min(box.height, y + h)) - top) };
   if (!rect.width || !rect.height) return { rect, mask: { axis: [0, 0, 0], stops: [0, 0, 1, 0] } };
 
   const parts = splitTop(image.slice("linear-gradient(".length, -1), ",");

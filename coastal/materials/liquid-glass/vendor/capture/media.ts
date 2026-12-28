@@ -4,6 +4,7 @@
  *
  * A cross-origin image without CORS taints any canvas it touches, and the worker cannot upload a
  * tainted bitmap, so those are never sent. Same-origin, `data:` and `blob:` sources are readable,
+ * Coast: unless their server sends the browser on to another origin, which no address tells (see `bitmapOf`),
  * except an SVG, which the browser marks unreadable when it holds a `foreignObject` (HTML drawn as
  * an image), whatever its origin; it and anything else are probed once by drawing one pixel and
  * reading it back.
@@ -36,8 +37,11 @@ function pixelsReadable(source: CanvasImageSource): boolean {
   }
 }
 
+/** Holds its picture itself, so nobody can send the browser elsewhere for it. */
+const inPlace = (src: string): boolean => src.startsWith("data:") || src.startsWith("blob:");
+
 const sameOrigin = (src: string): boolean => {
-  if (src.startsWith("data:") || src.startsWith("blob:")) return true;
+  if (inPlace(src)) return true;
   try {
     return new URL(src, location.href).origin === location.origin;
   } catch {
@@ -57,16 +61,19 @@ const inlineSvg = (src: string): boolean => /^data:image\/svg\+xml[;,]/i.test(sr
  * with it.
  */
 export function imageReadable(image: HTMLImageElement, src: string): boolean {
-  if (sameOrigin(src) && !inlineSvg(src)) return true;
-  // Loaded with CORS, or not at all. The probe decodes the whole picture and waits for the GPU.
-  if (image.crossOrigin !== null && photo(src)) return true;
   const key = `${image.crossOrigin ?? ""}|${src}`;
   const known = readable.get(key);
   if (known !== undefined) return known;
+  if (sameOrigin(src) && !inlineSvg(src)) return true;
+  // Loaded with CORS, or not at all. The probe decodes the whole picture and waits for the GPU.
+  if (image.crossOrigin !== null && photo(src)) return true;
   const ok = pixelsReadable(image);
+  remember(key, ok);
+  return ok;
+}
+function remember(key: string, ok: boolean): void {
   if (readable.size > 2048) readable.clear();
   readable.set(key, ok);
-  return ok;
 }
 
 /** Whether a video's frames can be read: same origin, CORS, or a media stream. */
@@ -310,11 +317,20 @@ export async function bitmapOf(
     // A canvas or video can hold pixels from another origin: such a bitmap can't go to the worker.
     // Coast: a video is asked once for each source. Asking waits for everything the card has to do,
     // so a trailer that asked with every frame held the page while the hub opened.
-    if (source instanceof HTMLImageElement || proven(source) || pixelsReadable(bitmap)) {
+    // Coast: a picture from our own address may have come from elsewhere, if the server sent the browser on.
+    const src = source instanceof HTMLImageElement ? source.currentSrc || source.src : "";
+    const sure = source instanceof HTMLImageElement ? source.crossOrigin !== null || inPlace(src) : proven(source);
+    if (sure || pixelsReadable(bitmap)) {
       if (source instanceof HTMLVideoElement) provenVideos.set(source, source.currentSrc);
       return bitmap;
     }
     bitmap.close();
+    if (source instanceof HTMLImageElement) {
+      const copy = await entryOf(src).done;
+      // Only now, so that whoever draws it next finds the copy there.
+      remember(`|${src}`, false);
+      return copy && bitmapOf(copy, width, height);
+    }
     if (source instanceof HTMLCanvasElement) taintedCanvases.add(source);
     if (source instanceof HTMLVideoElement) refusedVideos.set(source, source.currentSrc);
     return null;
@@ -340,54 +356,80 @@ export async function bitmapOf(
 // ---------------------------------------------------------------------------------------------
 
 interface Loaded {
-  readonly image: HTMLImageElement;
+  image: HTMLImageElement | null;
   state: "loading" | "ready" | "failed";
   readonly waiting: Map<Element, (element: Element) => void>;
+  /** The picture once it is there and can be read, or null. */
+  readonly done: Promise<HTMLImageElement | null>;
 }
 
 const LOADED_LIMIT = 512;
 const loaded = new Map<string, Loaded>();
 
+/** Coast: always with CORS, also from our own address: the server may send the browser on to another one. */
+async function open(src: string): Promise<HTMLImageElement> {
+  const image = new Image();
+  if (!inPlace(src)) image.crossOrigin = "anonymous";
+  image.decoding = "async";
+  image.src = src;
+  await image.decode();
+  return image;
+}
+
 /**
- * A decoded image for a URL, loaded with CORS when cross-origin so it can be read. Null while
- * loading (the element is invalidated when it arrives) or when it cannot be read.
+ * Coast: past what the browser keeps. A server that only says who may read a picture when it is asked with CORS leaves an
+ * answer without that in the browser when the page showed the picture first, and the browser refuses it from there.
+ */
+async function openAgain(src: string): Promise<HTMLImageElement> {
+  const answer = await fetch(src, { cache: "reload", signal: AbortSignal.timeout(AGAIN_MS) });
+  if (!answer.ok) throw new Error("No picture");
+  const own = URL.createObjectURL(await answer.blob());
+  try {
+    return await open(own);
+  } finally {
+    URL.revokeObjectURL(own);
+  }
+}
+const AGAIN_MS = 15000;
+
+function entryOf(url: string): Loaded {
+  const known = loaded.get(url);
+  if (known) return known;
+  if (loaded.size >= LOADED_LIMIT) {
+    for (const [key, candidate] of loaded) {
+      if (candidate.state !== "loading") {
+        loaded.delete(key);
+        if (loaded.size < LOADED_LIMIT) break;
+      }
+    }
+  }
+  const settle = (image: HTMLImageElement | null) => {
+    // Decoded but unreadable (an SVG holding HTML): drawn as a placeholder, like a failure.
+    const good = image && imageReadable(image, inPlace(image.src) ? image.src : url) ? image : null;
+    created.image = good;
+    created.state = good ? "ready" : "failed";
+    if (good) for (const [waiting, notify] of created.waiting) notify(waiting);
+    created.waiting.clear();
+    return good;
+  };
+  const created: Loaded = {
+    image: null, state: "loading", waiting: new Map(),
+    done: open(url).catch((refused) => { if (inPlace(url)) throw refused; return openAgain(url); }).catch(() => null).then((image) => settle(image)),
+  };
+  loaded.set(url, created);
+  return created;
+}
+
+/**
+ * A decoded image for a URL, loaded with CORS so it can be read. Null while loading (the element is
+ * invalidated when it arrives) or when it cannot be read.
  */
 export function loadImage(
   url: string,
   element: Element,
   onLoad: (element: Element) => void,
 ): HTMLImageElement | null {
-  let entry = loaded.get(url);
-  if (!entry) {
-    if (loaded.size >= LOADED_LIMIT) {
-      for (const [key, candidate] of loaded) {
-        if (candidate.state !== "loading") {
-          loaded.delete(key);
-          if (loaded.size < LOADED_LIMIT) break;
-        }
-      }
-    }
-    const image = new Image();
-    if (!sameOrigin(url)) image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    const created: Loaded = { image, state: "loading", waiting: new Map() };
-    entry = created;
-    loaded.set(url, created);
-    image.src = url;
-    image.decode().then(
-      () => {
-        // Decoded but unreadable (an SVG holding HTML): drawn as a placeholder, like a failure.
-        created.state = imageReadable(image, url) ? "ready" : "failed";
-        for (const [waiting, notify] of created.waiting) notify(waiting);
-        created.waiting.clear();
-      },
-      () => {
-        created.state = "failed";
-        created.waiting.clear();
-      },
-    );
-  }
-  if (entry.state === "ready") return entry.image;
+  const entry = entryOf(url);
   if (entry.state === "loading") entry.waiting.set(element, onLoad);
-  return null;
+  return entry.image;
 }

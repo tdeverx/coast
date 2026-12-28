@@ -20,9 +20,9 @@
     /** Draws the rows that belong to For You alone, and says which of them have something. */
     first?: Snippet<[Fixed]>; has?: (one: Fixed) => boolean;
   } = $props();
-  const kind = $derived(set?.kind ?? ''), only = $derived(visit.about.kind);
+  const kind = $derived(set?.kind ?? ''), only = $derived(visit.about.kind), but = $derived(visit.about.but);
   /** On a page about one kind the other does not show in a row that has both. */
-  const keeps = $derived(set?.keeps ?? (only ? (title: Shown) => isOf(title.kind, only) : undefined));
+  const keeps = $derived(set?.keeps ?? (only ? (title: Shown) => isOf(title.kind, only) && title.id !== but : undefined));
   /** Piles, a guide and what goes across the page are not about single titles, so with something set they are not there. */
   const holds = ({ all, own }: Line) => own.row === 'albums' ? !!all && (kind || only) === 'album' : !!all && !all.piles && !all.channels && own.row !== 'collection' && !(kind && own.row === 'mixed') && all.cards.filter(({ title }) => keeps!(title)).length >= Math.min(ENOUGH, all.cards.length || ENOUGH);
   /** A row with nothing in it is not there. */

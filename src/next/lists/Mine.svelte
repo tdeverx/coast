@@ -7,10 +7,11 @@
   import { listsOf } from './all.svelte';
   import Row from './Row.svelte';
   import { factsOf } from './words';
-  let { known }: { known?: Known } = $props();
+  let { known, onnear, onfilled }: { known?: Known; onnear?: () => void; /** Hears whether there are any, once that is known. */ onfilled?: (filled: boolean) => void } = $props();
   const lists = untrack(() => listsOf(page.data.user?.id ?? '')), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   $effect(() => { void revision; untrack(() => void lists.load()); });
   const all = $derived(lists.all ?? []);
+  $effect(() => { const { all } = lists; if (all) untrack(() => { onfilled?.(all.length > 0); onnear?.(); }); });
 </script>
 
 {#each all as { id, name, many, seen, ids }, i (id)}<Row {name} href={`/lists?view=${id}`} line={factsOf(many, seen).join(', ')} {ids} after={all.slice(i + 1, i + 3).flatMap(({ ids }) => ids)} cards={lists.cards} {known} />{/each}

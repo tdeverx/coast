@@ -125,7 +125,7 @@ export const yours: Tab[] = [
     // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device, as the blur is.
     { id: 'theme', name: 'Theme', settings: [] },
     // New: Coast has no such preference yet. Simple and None are for a slow device: one strength under a fade, or only the dark on that curve.
-    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
+    { id: 'blur', name: 'Blur', settings: [one('progressive', 'Progressive blur', 'layers', choices({ auto: 'Automatic', on: 'On', off: 'Simple', none: 'None' }), { keeps: 'progressiveBlur', start: 'none', line: 'Automatic fades on a phone', also: 'performance slow potato glass fade speed device' })] },
     // New: Coast has no such preference, it is kept in the browser it is for.
     { id: 'saved', name: 'Saved pictures', settings: [number('kept-pictures', 'Up to', 'image', 500, [0, 20000, 'MB'], { keeps: 'keptPictures', line: 'In this browser', also: 'cache size storage artwork posters limit' })] },
     { id: 'debug', name: 'Debug view', settings: [onOff('numbers', 'Performance numbers', 'sliders', false, { keeps: 'performanceNumbers', line: 'On this device', also: 'debug on screen fps frames stutter performance speed slow' })] },

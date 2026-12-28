@@ -9,6 +9,7 @@
   import { useRow } from '../layout/row.svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import { useColours } from '../materials/colours.svelte';
   import { nearScreen } from '../materials/near';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
@@ -114,6 +115,8 @@
   const ask = (is: boolean) => { if (is) held = over || at; asked = is; };
   /** A menu of it is open. That has the pointer now, and the card stays as it was until it is gone. */
   const kept = $derived(opener.open || (held && (asked || all.some((where) => doors[where].open))));
+  // As a line. The first one a search found is lit without anyone pointing at it, so only a hand or the keyboard brings its colours back.
+  useColours(() => place !== 'page' && (over || at || kept));
   const used = $derived(as !== undefined || live && (over || at || kept || out));
   const down = $derived(as === 'held' || answer.steps > 2);
   const own = $props.id(), id = $derived(same ?? own), row = useRow(), aside = $derived(told || (row?.at !== undefined && row.at !== id));
@@ -244,8 +247,7 @@
   <!-- The same card as a line: its picture as high as a row without its gaps, its name, and what it knows without glass, since it stands on glass. -->
   {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
   {@const known = Object.values(shown)}
-  <!-- The first one a search found is lit without anyone pointing at it, so only a hand or the keyboard brings its colours back. -->
-  <div class="entry" data-greys={over || at || kept ? 'off' : undefined} data-lg-whole {@attach attend}>
+  <div class="entry" data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
       <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
       <span class="about"><Named {name} line={says} /></span>

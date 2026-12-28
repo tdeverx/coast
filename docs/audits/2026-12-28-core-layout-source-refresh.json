@@ -5,12 +5,38 @@
   "review": [
     "The new UI is laid out anew: For You and Upcoming are Home, and every type, genre, studio, network and person is Discover, which is rows, or Library, which is the one grid. The menu is gone and the search finds those places. Only pages of the new UI change.",
     "The answer that counts the library's types also gives six covers per type. It reads what the person may already see and nothing else answers differently.",
-    "The counts of where the old UI's pieces are used move with the pages. The register itself only gains this record."
+    "Rows of what is like a title can be asked for up to eight titles in one request. Each answer is what the single request gives for that title, read with the same rights, so a page that brings several such rows near asks once instead of once per row.",
+    "The counts of where the old UI's pieces are used move with the pages. The register itself only gains this record.",
+    "A picture the browser stops asking for ends inside the API, as every other cancelled request does, and is no longer counted as an error of the server. Who may see a picture is asked as before. A script error in the browser is logged with the kind of page and the line of Coast's own built file, still without its message or an address, and the browser's harmless notice about sizes is not logged as an error."
   ],
   "files": {
+    "src/lib/diagnostics.ts": {
+      "previous": "818c1810661b613535513de879fe30856a3e9a9c0d063120e7517f913f5c8197",
+      "current": "1bee50d44ab915ea3effdadd1e1063f4c29c5af7a93c19336e056a0fa4c43423"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "6bf8d648e71c59ee7c96e52abb2e35ae23032c9435e447236e51426fa4463543",
+      "current": "c8788a5dbf2ed128afeecb1a8111e009c97359df5b40f7998141825d6cc148c8"
+    },
+    "src/lib/ui/diagnostics.ts": {
+      "previous": "150dd1a83ec0514d4de6058da6d6bc8f80d0f7c66590a91558c3f73441958fe5",
+      "current": "1c9e4adc773467c946b9758cded1517dcd3549951d222d0ee14516839b6fafeb"
+    },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "ccede879bc2c3f913cb7eced0260f5707e2b73a6e94b2d78e7dab52259d01f4f",
       "current": "9112f1aef68002910708d0fa9fb6819d9792fedb9c1188009e280d83e53858d9"
+    },
+    "tests/automation-settings-db.test.ts": {
+      "previous": "97bda0771d7eae64f0e8ed964be27cfc6e8ddb2f3362d20319e024926aaf6f8b",
+      "current": "6a93064ad21726223da8400326fc9d6cc29de97815dda8e5af4681655775ad52"
+    },
+    "tests/browser-diagnostics-lifecycle.test.ts": {
+      "previous": "415e4b4f7f8701ade976bf5dc5631bbab898e22488484a5fdc8d490afadd9c57",
+      "current": "b51caec45ca278cdaa7eef5b8abf2c11892a648ede9a5d506e2fcb6f65ed9451"
+    },
+    "tests/invites-experiments-db.test.ts": {
+      "previous": "5150134626da3947ae6bd1faf5372e5eee759c710b944fa7cab1a8da70e8933b",
+      "current": "18f305aa81406ff100a5d8389f6713d06e4f6209b020e9043a0e1e1f1c35c5c9"
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "44aa24b0c2f7da026b6a86fe385510dd14022539c73c76404165a73773b63a57",

@@ -4,9 +4,10 @@
   import { useAnswer } from '../materials/answer.svelte';
   import { isMarked, unmarked } from '../materials/grey';
   import { useMotion } from '../materials/linked.svelte';
+  import { untrack } from 'svelte';
   let { text, art, as = 'words', large = false, aside = false, href, onclick }: {
     text: string;
-    /** What shows through. Without it the letters are ink. */
+    /** What shows through. Without it the letters are ink. Another one comes up in the place of the one before, once it has loaded. */
     art?: string;
     /** Words stand in a title. A number is cut off right round its digits, so it can stand on the same foot as a card. */
     as?: 'words' | 'number';
@@ -19,8 +20,24 @@
     /** Opens what the words name. Pointed at, more ink comes over the picture. */
     onclick?: (event: MouseEvent) => void;
   } = $props();
-  const { share } = useMotion(), id = $props.id();
+  const { fade, share } = useMotion(), id = $props.id();
   const live = $derived(!!href || !!onclick), answer = useAnswer(() => live, () => false);
+  /** Two pictures on each other: the one under it is always all there, and the one over it comes up or goes. So nothing shines through while they change. */
+  let under = $state(untrack(() => art)), above = $state<string>(), up = $state(false), moves = $state(false);
+  const shown = $derived(up ? above : under);
+  $effect(() => {
+    const next = art;
+    if (moves || next === shown) return;
+    let here = true;
+    const go = () => { if (!here) return; moves = true; if (up) { under = next; up = false; } else { above = next; up = true; } };
+    if (!next) { go(); return () => { here = false; }; }
+    const picture = new Image();
+    picture.onload = go; picture.src = unmarked(next);
+    return () => { here = false; };
+  });
+  const came = () => { moves = false; };
+  /** All of its words change at once, so the first one says when that is done. */
+  const lies = (i: number) => fade(() => up, 'refocus', i ? undefined : { came, gone: () => { above = undefined; came(); } }) as Attachment<Element> as Attachment<SVGGElement>;
   /** Each word is a window of its own, so they go on to the next line like any words do. */
   const parts = $derived(as === 'number' ? [text] : text.split(/\s+/).filter(Boolean));
   let size = $state(0), longs = $state<number[]>([]);
@@ -38,14 +55,15 @@
   const box = $derived(as === 'number' ? { foot: 0.74, high: 0.755 } : { foot: 0.92, high: 1.32 });
 </script>
 
-{#snippet drawn(part: string, i: number)}{@const across = { x: -(begins[i] ?? 0), width: whole, height: '100%', preserveAspectRatio: 'xMidYMid slice' }}<svg class="cutout" data-as={as} data-grey={(art && isMarked(art)) || undefined} class:large role={i ? undefined : 'img'} aria-label={i ? undefined : text} aria-hidden={i ? true : undefined} viewBox="0 0 {longs[i] || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus')} {@attach share('--near', () => answer.steps > 0, 'carry')} {@attach share('--held', () => answer.steps > 2, 'carry')}>
+{#snippet drawn(part: string, i: number)}{@const across = { x: -(begins[i] ?? 0), width: whole, height: '100%', preserveAspectRatio: 'xMidYMid slice' }}<svg class="cutout" data-as={as} data-grey={(shown && isMarked(shown)) || undefined} class:large role={i ? undefined : 'img'} aria-label={i ? undefined : text} aria-hidden={i ? true : undefined} viewBox="0 0 {longs[i] || 1} {size * box.high || 1}" {@attach share('--aside', () => aside, 'refocus')} {@attach share('--near', () => answer.steps > 0, 'carry')} {@attach share('--held', () => answer.steps > 2, 'carry')}>
   <clipPath id="{id}-{i}"><text x="0" y={size * box.foot} {@attach measure(i, part)}>{part}</text></clipPath>
   <g clip-path="url(#{id}-{i})">
-    <rect class="ink" width="100%" height="100%" />
-    {#if art}{@const href = unmarked(art)}<image {href} {...across} />{#if as === 'words'}<image class="again" {href} {...across} />{/if}<rect class="light" width="100%" height="100%" />{/if}
+    {@render through(under)}
+    <g class="above" {@attach lies(i)}>{#if up || above}{@render through(above)}{/if}</g>
     <rect class="dark" width="100%" height="100%" />
   </g>
-</svg>{/snippet}
+</svg>
+{#snippet through(art?: string)}<rect class="ink" width="100%" height="100%" />{#if art}{@const href = unmarked(art)}<image {href} {...across} />{#if as === 'words'}<image class="again" {href} {...across} />{/if}<rect class="light" width="100%" height="100%" />{/if}{/snippet}{/snippet}
 {#snippet part(one: string, i: number)}{@const rest = { tabindex: i ? -1 : undefined, 'aria-hidden': i ? true : undefined }}{#if href}<a class="leads" {href} {onclick} {...rest} {@attach answer.watch}>{@render drawn(one, i)}</a>{:else if onclick}<button class="leads" type="button" {onclick} {...rest} {@attach answer.watch}>{@render drawn(one, i)}</button>{:else}{@render drawn(one, i)}{/if}{/snippet}
 
 <!-- It has no box of its own, so in a title its words stand in one line with the plain words round them. -->
@@ -68,6 +86,7 @@
   /* The picture over itself, so that a night sky is light enough to read in letters this small and keeps its colour. */
   .again { mix-blend-mode: screen; }
   [data-as='words'] g { isolation: isolate; }
+  .above { opacity: 0; visibility: hidden; }
   [data-as='number'] { height: 100%; }
   text { font: var(--text-hero); letter-spacing: var(--tracking-tight); font-variant-numeric: lining-nums; }
   .ink { fill: var(--ink); }

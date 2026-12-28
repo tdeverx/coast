@@ -3,7 +3,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, onGlassStop, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
@@ -15,12 +15,12 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
-  import { along, foot } from './foot.svelte';
+  import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
   import { levelOf, openAreas } from '#lib/auth/admin-areas.js';
-  import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
+  import { glassStopped, installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
   import { planning } from './planning/opening';
@@ -71,6 +71,8 @@
   const search = new Bar();
   provideBar(search);
   $effect(() => { if (search.open) untrack(() => hub.close()); });
+  // The page before is still in sight while it makes way, but what it said to the rest of the screen is over as soon as another one is there.
+  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); growing.leave(); }); });
   // On a phone the open search takes the whole width.
   const alone = $derived(screen.phone && search.open);
 
@@ -230,7 +232,7 @@
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
-  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
+  // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
   const handheld = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = yours.now('progressive');
@@ -263,7 +265,7 @@
 
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.
   onMount(() => {
-    const stop = user ? installBrowserDiagnostics() : () => {};
+    const stop = user ? installBrowserDiagnostics() : () => {}, deaf = user ? onGlassStop(glassStopped) : () => {};
     const expire = () => void goto(`/login?next=${encodeURIComponent(page.url.pathname + page.url.search)}`);
     let busy = false;
     const look = () => {
@@ -273,7 +275,7 @@
     const timer = setInterval(look, 60_000), seen = () => { if (document.visibilityState === 'visible') look(); };
     window.addEventListener('coast:auth-expired', expire);
     document.addEventListener('visibilitychange', seen);
-    return () => { stop(); clearInterval(timer); window.removeEventListener('coast:auth-expired', expire); document.removeEventListener('visibilitychange', seen); };
+    return () => { stop(); deaf(); clearInterval(timer); window.removeEventListener('coast:auth-expired', expire); document.removeEventListener('visibilitychange', seen); };
   });
   // Someone who switched the new interface off elsewhere gets the classic one with the next page.
   $effect(() => { if (user && !data.capabilities.newInterface) location.reload(); });
@@ -282,7 +284,8 @@
 <svelte:window onpagehide={() => void flushObservations()} onkeydown={(event) => { if (!picking.open) return search.shortcut(event); if (event.key === 'Escape') { event.preventDefault(); picking.leave(); } }} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
-{#snippet content()}{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}{/snippet}
+<!-- A card that has grown belongs to its page, and leaves with it. -->
+{#snippet content()}<Pages id={search.page} turn={search.comes}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>

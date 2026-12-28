@@ -14,6 +14,9 @@ import { idOf, mediumOf, shared, type Kind, type Own, type Said } from './spread
 /** The server's word for each medium where it is about what is out. */
 const surfaces: Record<DynamicMedium, string> = { screen: 'watch', music: 'listen', reading: 'read', game: 'play' };
 
+/** by hand: as many titles as the server answers for in one go */
+const TOGETHER = 8;
+
 /** One for a visit: rows about the same title share its answer. */
 export class Asks {
   #likes = new Map<string, Promise<ShelfItem[]>>();
@@ -22,15 +25,38 @@ export class Asks {
   #music?: Promise<MusicRows>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
-  #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
+  /** What was asked for in this visit. The same question further down has the same answer, so it is asked once. */
+  #had = new Map<string, Promise<unknown>>();
+  #get = <Answer>(path: string, query: Record<string, string> = {}): Promise<Answer> => {
+    const whole = `${path}?${new URLSearchParams(query)}`, had = this.#had.get(whole) as Promise<Answer> | undefined;
+    if (had) return had;
+    const asked = api<Answer>(whole, undefined, 'GET', { signal: this.signal });
+    this.#had.set(whole, asked);
+    asked.catch(() => this.#had.delete(whole));
+    return asked;
+  };
   #all = (path: string, query: Record<string, string>) => this.#get<{ items: ShelfItem[] }>(path, query).then(({ items }) => items);
   #items = (path: string, query: Record<string, string>) => this.#all(path, query).then((items) => items.filter(known));
+  /** The titles whose rows are wanted now. Rows come near a few at a time, and those few are asked for in one go. */
+  #wanted = new Map<string, { ids: string[]; got: Promise<Record<string, ShelfItem[]>> }>();
+  #alike(medium: string, id: string): Promise<ShelfItem[]> {
+    let wait = this.#wanted.get(medium);
+    if (!wait || wait.ids.length >= TOGETHER) {
+      const ids: string[] = [], mine = { ids, got: new Promise<Record<string, ShelfItem[]>>((done, failed) => setTimeout(() => {
+        if (this.#wanted.get(medium) === mine) this.#wanted.delete(medium);
+        this.#get<{ rows: Record<string, ShelfItem[]> }>('experiments/rows', { category: medium, works: ids.join(','), page: '1', seed: this.seed }).then(({ rows }) => done(rows), failed);
+      })) };
+      this.#wanted.set(medium, wait = mine);
+    }
+    wait.ids.push(id);
+    return wait.got.then((rows) => rows[id] ?? []);
+  }
   #like({ item }: RowSeed<ShelfItem>) {
     const id = idOf(item), had = this.#likes.get(id);
     if (had) return had;
     // The server also counts taste in general. Here only what they really have in common counts.
     // Only movies and shows say what they are about on their cards. For the rest the server's word is enough.
-    const asked = this.#all('experiments/row', { category: mediumOf(item.kind as Kind), work: id, page: '1', seed: this.seed }).then((all) => (known(item) ? all.filter((one) => known(one) && shares(one, item)) : all));
+    const asked = this.#alike(mediumOf(item.kind as Kind), id).then((all) => (known(item) ? all.filter((one) => known(one) && shares(one, item)) : all));
     this.#likes.set(id, asked);
     asked.catch(() => this.#likes.delete(id));
     return asked;
@@ -43,7 +69,7 @@ export class Asks {
   }
 
   /** What someone listened to is asked for again. */
-  forget() { this.#music = undefined; }
+  forget() { this.#music = undefined; this.#had.clear(); }
 
   /** What the server would show further down, in another order each round. One that does not answer is left out, and only when none does is there nothing. */
   async onward(round: number, media: readonly DynamicMedium[]): Promise<Said> {

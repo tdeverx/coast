@@ -78,6 +78,9 @@
   let grown = $state(false);
   // A page's bar is a part of the page: always all of it, also beside an open side.
   const going = $derived(player?.playing.kind === 'page');
+  // The controls let go of the line as they go, and by then there may be no player any more. So they keep the last one.
+  let latest: Held | undefined;
+  const kept = $derived(player ? (latest = player) : latest);
   const hands = $derived(player?.hands), held = $derived(!!player && (!aside || going));
   const all = $derived(held && view === 'rest' && (going || (!!hands?.there && grown)));
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
@@ -295,7 +298,7 @@
           <Surface material="glass" size="panel" shape="pill" nest holds anchored={!!player} connected={away} interactive={form !== 'all'} label={open ? 'Write' : held ? 'Controls' : ['Chat', feed.unseen && `${feed.unseen} new`].filter(Boolean).join(', ')} expanded={open || all} onclick={() => { if (held && !open) grow(); else if (view !== 'pick') write(); }}>
           <div class="in">
             <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit stands={place}>{#snippet children({ form, past })}
-              {#if form === 'all' || form === 'basic'}{#if player}<Controls {player} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
+              {#if form === 'all' || form === 'basic'}{#if player && kept}<Controls player={kept} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}

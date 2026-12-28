@@ -47,9 +47,9 @@ const art = title.here ? title.art : greyed(title.art);
 
 The mark is the end of its address, `#grey`, so it goes wherever the picture goes and the picture is still loaded once. That is why it counts for every picture in the kit and no piece has an option for it: a card, each poster of a `Deck`, a `Strip`, a `Wall` or a `World` by itself, a name cut out in a `Cutout`, a `Hero` and a `Stage`. What lies under glass is grey in the glass too. `unmarked` gives the address back without it, to read or change it. A trailer has its colours, since it can be watched.
 
-Pointed at or reached by keyboard, a picture shows its colours: a `Card`, a `Deck`, a `World`, a `Rank` or a `Tile` does that by itself. Something new that is pointed at says `data-greys="off"` meanwhile. A part of the screen where it is otherwise stands in a [Greys](Greys.md).
+Pointed at or reached by keyboard, a picture shows its colours: a `Card`, a `Deck`, a `World`, a `Rank` or a `Tile` does that by itself. They come and go with the glass, on refocus, and from where they are when someone turns round halfway. Something new that is pointed at uses `useColours` in `materials/colours.svelte.ts` for it. A part of the screen where it is otherwise stands in a [Greys](Greys.md).
 
-A piece that draws its pictures in another way than with an `<img>` puts `data-grey` on what it draws them in, or asks `greysAt` in `materials/grey.ts` when it draws on a canvas. Colours come and go on `--motion`, also in what is drawn. The rule itself stands once, in `tokens/parts.css`.
+A piece that draws its pictures in another way than with an `<img>` puts `data-grey` on what it draws them in, or asks `greysAt` in `materials/grey.ts` when it draws on a canvas. A switch that is thrown fades on `--motion`, also in what is drawn. The rule itself stands once, in `tokens/parts.css`.
 
 ## Small, and on its way
 

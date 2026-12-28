@@ -120,7 +120,8 @@
         onTone(listener) { return parent?.onTone(listener) ?? (() => {}); },
         setShapes(shapes, layer = 'default') { member.layers.set(layer, shapes); touch(); },
         update(next) { member.options = { ...member.options, ...next }; member.radii = undefined; touch(); },
-        remove() { members.delete(node); node.removeAttribute('data-lg-member'); touch(); },
+        // Turned into something that is no glass it stays one of the group, and its markup said so before this runs.
+        remove() { members.delete(node); if (!node.dataset.plain) node.removeAttribute('data-lg-member'); touch(); },
       };
       return handle;
     },
@@ -138,12 +139,9 @@
     }
     const handle = scene.addSurface(host, untrack(readOptions));
     parent = handle;
-    let live = true;
     let previous: readonly Shape[] = [];
     const still = resized(touch, host);
-    void scene.drawn().then(() => {
-      if (live) fallback = !!scene.error;
-    });
+    const heard = scene.onAway((away) => { fallback = away; });
     const stop = scene.animate(() => {
       if (!dirty && !scene.layoutChanged) return false;
       const changed = dirty;
@@ -201,11 +199,10 @@
         previous = shapes;
         handle.setShapes(shapes, 'members');
       }
-      if (scene.error && !fallback) fallback = true;
       return false;
     }, { movesLayout: false });
     return () => {
-      live = false;
+      heard();
       still();
       stop();
       handle.remove();

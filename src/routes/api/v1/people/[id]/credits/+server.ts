@@ -1,7 +1,7 @@
-import { AppError } from '#lib/server/security/errors.js';
+import { providerReadFailure } from '#lib/server/api/provider-read.server.js';
 import { error } from '@sveltejs/kit';
 import { personCredits } from '#lib/catalogue/details.server.js';
-export const GET = async ({ locals, params, url }) => {
+export const GET = async ({ locals, params, url, request }) => {
   if(!locals.user)error(401,'Sign in to view credits.');
   const id = Number(params.id),
     page = Number(url.searchParams.get('page') ?? 1);
@@ -26,8 +26,5 @@ export const GET = async ({ locals, params, url }) => {
       available: url.searchParams.get('available') === 'true',
       roles: url.searchParams.get('roles') === 'true',
     })
-  ); } catch(cause) {
-    if(cause instanceof AppError)return Response.json({error:cause.message,code:cause.code},{status:cause.status});
-    throw cause;
-  }
+  ); } catch (cause) { return providerReadFailure(cause, request.signal); }
 };

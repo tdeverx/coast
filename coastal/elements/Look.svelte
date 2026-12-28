@@ -5,6 +5,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import { useColours } from '../materials/colours.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
@@ -47,7 +48,7 @@
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
-  const { share, focus, fade } = useMotion();
+  const { share, focus, fade } = useMotion(), colours = useColours(() => near && !small);
   const quiets = $derived(hushed !== undefined);
   /** The glass is made while there is nothing to see of it yet, and then it comes. */
   const wants = $derived(!small && (near || !!picked));
@@ -60,8 +61,8 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round class:clears class:across data-greys={near && !small ? 'off' : undefined} data-lg-capture-edge {@attach share('--near', () => near, 'carry')}>
-  <span class="face">
+<span class="look" class:small class:round class:clears class:across data-lg-capture-edge {@attach share('--near', () => near, 'carry')}>
+  <span class="face" {@attach colours}>
     {@render children()}
     <!-- On the dark itself, not on the whole picture: all others on a page step back at once, and each step would have everything in them worked out again. -->
     <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}></span>

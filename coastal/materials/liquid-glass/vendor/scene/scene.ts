@@ -55,6 +55,8 @@ import { createDisplayRate } from "./ios/rate";
 import { createRoomWatch, restingRoom, room } from "./ios/room";
 import type { RoomWatch } from "./ios/room";
 import { createPacer } from "./pacer";
+import { cardsHeld, tellStop } from "./cards";
+import { createReturns, glassPossible } from "./returns";
 import { rankAll, stillRanked, transformOnlyChange, type Ranking } from "./stacking";
 import { freshClass, injectStyles, internalScroll } from "./styles";
 import {
@@ -225,6 +227,10 @@ export interface GlassScene {
   readonly controllers: boolean;
   /** Why glass is unavailable, once the renderer has failed (surfaces then fall back to CSS). */
   readonly error: string | null;
+  /** Coast: no glass is shown right now although there should be. It comes back by itself, see `createReturns`. */
+  readonly away: boolean;
+  /** Coast: hears `away` now and whenever it changes. Gives back how to stop. */
+  onAway(listener: (away: boolean) => void): () => void;
   /** Coast: whether the engine is loaded and off, since no surface has anything to draw. */
   readonly resting: boolean;
   addSurface(element: HTMLElement, options?: SurfaceOptions): GlassSurfaceHandle;
@@ -495,6 +501,12 @@ const sameMirror = (
     a.opacity === b.opacity &&
     a.visibility === b.visibility);
 
+/** Coast: `data-lg-sheet` on a page that covers another, or is covered, for as long as that takes. */
+const sheetOf = (element: Element): { sheet?: string } => {
+  const sheet = element.closest('[data-lg-sheet]')?.getAttribute('data-lg-sheet');
+  return sheet ? { sheet } : {};
+};
+
 const sameBox = (a: Box | null, b: Box | null): boolean =>
   a === b ||
   (a !== null &&
@@ -631,6 +643,8 @@ const OWN_PREVIEW = "[data-lg-menu-popup],[data-lg-popover],[data-lg-dialog-popu
 const ENTER_EVERY = 3;
 /** Coast: how long the engine stays once nothing needs it, so that a sheet of glass that comes and goes does not start it anew each time. */
 const REST_AFTER_MS = 1000;
+/** Coast: how long the page may take to let glass that was away come up again. */
+const BACK_MS = 1000;
 /** Coast: as good as nothing of a body, less than a step of the 8 bits a pixel holds. */
 const LEAST_BODY = 0.001;
 
@@ -880,6 +894,15 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   let sequence = 0;
   let destroyed = false;
   let error: string | null = null;
+  /** Coast: from the moment what was drawn is gone until the first picture after that, see `away`. */
+  let missing = false;
+  const awayListeners = new Set<(away: boolean) => void>();
+  const setMissing = (is: boolean) => {
+    if (missing === is) return;
+    missing = is;
+    for (const listener of awayListeners) listener(is);
+  };
+  let shownTimer = 0;
 
   // What the next frame must do.
   let dirty = true;
@@ -1024,9 +1047,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       pictures: isAppleTouchDevice(),
       telemetry,
       // Deferred: the client may fail while it is being created, before it is assigned.
-      onError: (message) => queueMicrotask(() => fail(message)),
+      onError: (message, cause) => queueMicrotask(() => fail(message, cause)),
       onLost: () => {
+        tell("taken");
         cancelGeometryPoll();
+        setMissing(true);
         drawnFrame = 0;
         for (const record of surfaces.values()) {
           record.enterFrom = 0;
@@ -1181,6 +1206,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const ready = (...modules: Parameters<typeof startEngine>) => { engine = modules; tend(); };
   /** Coast: fetches the renderer, once something has to be drawn. Where nothing is glass, nobody waits for its code or keeps it. */
   let load: (() => void) | null = null;
+  /** Coast: the same, for when it could not be fetched. */
+  let fetchEngine: (() => void) | null = null;
 
   let immediateScheduled = false;
   const scheduleImmediateDraw = () => {
@@ -1381,6 +1408,16 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   function onPresented(presented: number) {
     telemetry.mark("liquid-glass:first-present");
     presentedFrame = presented;
+    if (missing) {
+      // Coast: it comes up out of what stood there meanwhile, not from one picture to the next.
+      setMissing(false);
+      root.setAttribute("data-lg-back", "");
+      window.clearTimeout(shownTimer);
+      shownTimer = window.setTimeout(() => root.removeAttribute("data-lg-back"), BACK_MS);
+    }
+    returns.shown();
+    told = false;
+    stands ??= performance.now();
     for (const record of surfaces.values()) {
       // Coast: drawn in the page itself, the picture is already on its canvas here, so the box changes with it.
       if (gesture || options.presentation === "direct") takeBox(record, Infinity);
@@ -2159,6 +2196,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       writes.length = 0;
       fail(
         `Could not capture the glass backdrop: ${thrown instanceof Error ? thrown.message : String(thrown)}`,
+        thrown,
       );
       return false;
     } finally {
@@ -2368,6 +2406,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           id: record.id,
           rank: record.rank,
           ...(record.surfaceParent && { within: record.surfaceParent.id }),
+        ...sheetOf(record.element),
           screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
           size: record.size,
           // At nothing the renderer would leave out what stands on it too.
@@ -2401,6 +2440,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
         id: record.id,
         rank: record.rank,
         ...(record.surfaceParent && { within: record.surfaceParent.id }),
+        ...sheetOf(record.element),
         screen: (aheadX || aheadY) && ridesPage(record.element) ? { ...record.screen, x: record.screen.x - aheadX, y: record.screen.y - aheadY } : record.screen,
         size: record.size,
         opacity: record.opacity,
@@ -2504,27 +2544,55 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   // ------------------------------------------------------------------------------------------
 
   const fallback = (record: SurfaceRecord) => {
-    removeCanvases(record);
     record.element.removeAttribute("data-lg-entered");
     record.element.removeAttribute("data-lg-labels");
     // Surfaces that only show extra shapes (a thumb's lens) have nothing to fall back to.
     if (record.options.body && !record.options.unshown) record.element.setAttribute("data-lg-fallback", "");
   };
 
-  function fail(message: string) {
+  /**
+   * Coast: glass is never given up on. Upstream leaves it out for good once anything went wrong, and the browser takes the
+   * graphics card away from a page whenever it likes. Everything made for it is let go of and it starts over.
+   */
+  const returns = createReturns({
+    possible: glassPossible,
+    start() {
+      error = null;
+      if (engine) tend();
+      else if (fetchEngine) { load = fetchEngine; tend(); }
+      dirty = true;
+      scene.requestFrame();
+    },
+  });
+
+  /** Coast: since when glass is there. */
+  let stands: number | undefined;
+  /** Coast: once for each time it stops, and with what was held then. */
+  let told = false;
+  function tell(why: "taken" | "refused" | "broken", cause?: unknown) {
+    if (told) return;
+    told = true;
+    tellStop({ why, ...cardsHeld(), stood: stands === undefined ? 0 : performance.now() - stands, cause });
+    stands = undefined;
+  }
+
+  function fail(message: string, cause?: unknown) {
     if (error || destroyed) return;
     error = message;
-    console.warn(
-      `Liquid Glass is unavailable, surfaces fall back to a translucent background: ${message}`,
-    );
-    cancelGeometryPoll();
-    capture?.destroy();
-    capture = null;
-    unsubscribePresented?.();
-    unsubscribeBackdrop?.();
-    client?.dispose();
-    client = null;
+    if (!told) tell(glassPossible() ? "broken" : "refused", cause);
+    setMissing(true);
+    console.warn(`Liquid Glass stopped and will be tried again: ${message}`);
+    window.clearTimeout(restTimer);
+    restTimer = 0;
+    try {
+      stopEngine();
+    } catch (thrown) {
+      // What is broken may not be let go of in one piece.
+      client = null;
+      console.warn(thrown);
+    }
     for (const record of surfaces.values()) fallback(record);
+    returns.failed();
     scene.requestFrame();
     releaseDrawn();
   }
@@ -2829,6 +2897,14 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       return motionQuery.matches;
     },
     controllers: gesture,
+    get away() {
+      return missing;
+    },
+    onAway(listener) {
+      awayListeners.add(listener);
+      listener(missing);
+      return () => awayListeners.delete(listener);
+    },
     get error() {
       return error;
     },
@@ -2945,6 +3021,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       destroyed = true;
       window.clearTimeout(roomTimer);
       window.clearTimeout(restTimer);
+      window.clearTimeout(shownTimer);
+      root.removeAttribute("data-lg-back");
+      returns.stop();
+      awayListeners.clear();
       cancelGeometryPoll();
       releaseDrawn();
       // Removing the current entry while iterating a Map is safe.
@@ -2977,7 +3057,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   pacer.wake();
   if (options.presentation === "direct") {
-    load = () => {
+    load = fetchEngine = () => {
       Promise.all([import("../render/direct"), import("../capture")]).then(
         ([render, capturing]) => ready(render.createDirectRenderClient, capturing.createCapture),
         (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),

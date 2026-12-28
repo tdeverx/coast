@@ -13,7 +13,7 @@
   import { shownOf } from '../titles';
   import { partsFor } from './parts.svelte';
   import { atEpisode, hrefOf, keyOf, lies, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf, type Filter, type View } from './views';
-  let { who, known, revision, filter, onclear, onfilled }: {
+  let { who, known, revision, filter, onclear, onnear, onfilled }: {
     /** Whose it is. The page behind it opens on the part this is on. */
     who: string;
     known?: Known;
@@ -22,6 +22,8 @@
     filter: Filter;
     /** Everything again. Left out where nothing was set. */
     onclear?: () => void;
+    /** It is about to be on the screen, see `Section`. */
+    onnear?: () => void;
     /** Hears whether there is anything in it at all, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
@@ -59,7 +61,7 @@
 {/snippet}
 
 {#if !parts.filled || parts.filled.length}
-  <Section title="Progress" href={hrefOf(filter.type)} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
+  <Section title="Progress" href={hrefOf(filter.type)} {onnear} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
     {#snippet children(which)}
       {@const part = partOf(which)}
       {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, filter.type)} caption {known} />{/each}

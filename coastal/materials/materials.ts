@@ -25,7 +25,7 @@ export const across = (to: Edge | Corner) => to.split(' ').map((edge) => opposit
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-let plain = false, none = false, away = false, tell = () => {};
+let plain = false, none = true, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
  * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, drawn by the browser (`Soft`), and what scrolls away only fades. The app keeps what someone chose.
@@ -33,7 +33,7 @@ const watched = createSubscriber((update) => { tell = update; return () => { tel
 export const blurs = {
   get progressive() { watched(); return !plain; },
   set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
-  /** No blur at all, for a device that even that is too much for: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
+  /** No blur at all, and how the kit starts: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
   get none() { watched(); return none; },
   set none(on: boolean) { if (none !== on) { none = on; tell(); } },
   /** Whether what scrolls away in a side, its `Rail` and a chat runs out in a blur. Off for now, to save work: it fades on the curve of the blur. */
@@ -144,9 +144,9 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 export const fade = (edge: Edge | Corner, colour: string, much = 1, most?: `--${string}`) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${most ? `calc(${((1 - much) * 100).toFixed(2)}% + ${(much * amount).toFixed(4)} * var(${most}))` : `${((1 - much * (1 - amount)) * 100).toFixed(2)}%`}, transparent) ${at * 100}%`).join(', ')})`;
 
-/** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. One gradient, since the glass reads no more than that. */
-export const late = (edge: Edge, much = 1) =>
-  `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
+/** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. `from` and `last` say the two for what has no such names. One gradient, since the glass reads no more than that. */
+export const late = (edge: Edge, much = 1, from = 'var(--from)', last = 'var(--last)') =>
+  `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(${from} + ${at.toFixed(4)} * ${last})`).join(', ')})`;
 
 /** Whether what scrolls away runs out in a blur. Otherwise it fades, on the curve of the blur. */
 export const runsOutBlurred = () => blurs.away && blurs.progressive && !blurs.none;
@@ -156,7 +156,7 @@ export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at))
 
 export { onPicture };
 /** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
-export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
+export const letting = (way: 'to top' | 'to right' | 'to bottom' | 'to left', pairs: readonly (readonly [at: number, amount: number])[]) =>
   `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
 
 /** A colour that is all there in the middle and runs out to both sides, on that same curve. */

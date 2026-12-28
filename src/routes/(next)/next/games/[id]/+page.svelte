@@ -1,8 +1,9 @@
 <script lang="ts">
   import { page } from '$app/state';
-  import Games from '../../../../../next/games/Games.svelte';
+  import Sheet from '../../../../../next/page/Sheet.svelte';
+  import { played } from '../../../../../next/games/sheet.svelte';
   let name = $state('');
 </script>
 
 <svelte:head><title>{name ? `${name} · Coast` : 'Coast'}</title></svelte:head>
-{#key page.params.id}<Games id={page.params.id ?? ''} onname={(now) => (name = now)} />{/key}
+{#key page.params.id}<Sheet fill={played(page.params.id ?? '')} onname={(now) => (name = now)} />{/key}

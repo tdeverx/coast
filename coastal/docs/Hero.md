@@ -60,6 +60,7 @@ The same piece further down a page, for something worth stopping at. It shows pi
 ```
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
+- **Its top** runs into the page like its foot does: the same dark from `onPicture`, turned around, so it is sharp at the right and gone towards the left. On a narrow screen the dark goes over the whole picture already, and nothing is added.
 - **A few of them**, or many titles as one, like a world, are large [Card](Card.md)s in a `Section`.
 - **Pressing it** anywhere but on a button does `onopen`, like on a card. It runs off both sides and has no edge to lift by, so it stays as it is, and only its buttons answer.
 - **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. It grows by as much as the row is high. A card in it has its own menu.

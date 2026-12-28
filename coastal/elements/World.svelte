@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
+  import { useColours } from '../materials/colours.svelte';
   import { grey } from '../materials/grey';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
@@ -49,7 +50,7 @@
     let sheet: ReturnType<typeof windowIn> | undefined, round: ReturnType<typeof ball> | undefined;
     const begins = () => { sheet = windowIn(sign, ...inks); round = undefined; };
     begins();
-    const one = drawnOn(link, canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
+    const one = drawnOn(link, canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), () => much, (frame) => {
       if (as === 'wall') { sheet?.(frame, named); } else if (frame.part === 'world') (round ??= ball(sign, frame.picture(0)))(frame);
     });
     let there = true, asked = false, size = () => {};
@@ -80,6 +81,9 @@
   };
   // It is drawn once for every picture of the screen, by nobody else: while someone points at it, and a moment after until it has come to rest.
   let scrolls = false, rest = () => {};
+  /** How much of its colours is there. Those of a planet go round outside of its `Look`, so the whole of it has them. */
+  let much = 0;
+  const colours = useColours(() => near, (now) => { much = now; if (!scrolls) moving?.draw(); });
   $effect(() => {
     if (as === 'meet' || !near || link.still) return;
     further();
@@ -88,8 +92,7 @@
     rest = link.glide((dt) => { moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || !settled()); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
-  // Pointed at, all on it has its colours, see `Look`. Those of a planet go round outside of that, so the whole of it says so.
-  $effect(() => { void grey.on; void near; moving?.draw(); });
+  $effect(() => { void grey.on; moving?.draw(); });
   let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
   /** There is glass over it, also while that goes. Without this it would have to read a wall that still moves anew each time. */
   let covered = $state(false);
@@ -101,7 +104,7 @@
 
 {#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} data-greys={near ? 'off' : undefined} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} {@attach here.watch} {@attach colours} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>

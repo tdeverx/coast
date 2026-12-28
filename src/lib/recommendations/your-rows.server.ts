@@ -19,6 +19,8 @@ import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
+/** By hand: for so many days it says all that is on. A longer time says no more than that. */
+const FORTNIGHT = 14;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
 /** Everything that is not watched. */
@@ -310,7 +312,7 @@ export async function tonight(userId: string, from: string, to: string, network?
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
       where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
-    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING}`));
+    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.min(FORTNIGHT, Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY)))}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
 }
@@ -323,7 +325,7 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
   const start = Date.parse(from), end = Date.parse(to), day = (at: number) => new Date(at).toISOString().slice(0, 10);
   if (end <= start || end - start > LONGEST * DAY) throw new AppError(400, 'Choose at most a month.');
   const config = await requireFeature(userId, 'planning');
-  type Found = { id: string; at: string | null; on: string | null };
+  type Found = { id: string; at: string | null; on: string | null; network: string | null };
   const [found] = await getDb().execute<{ next: Date | string | null; all: Found[] }>(sql`
     with aired as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
@@ -334,16 +336,16 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
       where w.kind in ('movie','show','episode','game','album','book','comic') and not coalesce(m.catalogue_excluded,false) and ${enabledCategories(sql`w.category`, config)}
         and (aired.at>=${from}::timestamptz or aired.at is null and coalesce(m.release_date,g.release_date,a.release_date,b.release_date)>=${day(start - DAY)}::date)
     ), mine as materialized (
-      select dated.*,coalesce(dated.at,dated.on::timestamptz) as when_out from dated left join episodes e on e.media_id=dated.id left join media show on show.id=e.show_id left join tracking_state t on t.media_id=coalesce(e.show_id,dated.id) and t.user_id=${userId}
+      select dated.*,coalesce(dated.at,dated.on::timestamptz) as when_out,coalesce(e.show_id,case when dated.kind='show' then dated.id end) as show_id from dated left join episodes e on e.media_id=dated.id left join media show on show.id=e.show_id left join tracking_state t on t.media_id=coalesce(e.show_id,dated.id) and t.user_id=${userId}
       where case when e.show_id is not null then not show.catalogue_excluded and ${follows(userId, sql`e.show_id`)}
         else coalesce(t.watchlist and not t.dropped,false) or exists(select 1 from reading_progress kept where kept.user_id=${userId} and kept.work_id=dated.id and kept.state='planned') end
         and (dated.kind<>'show' or not exists(select 1 from episodes other where other.show_id=dated.id))
     )
     select (select min(when_out) from mine where when_out>=${to}::timestamptz) as next,
-      coalesce((select jsonb_agg(jsonb_build_object('id',id,'at',at,'on',"on") order by when_out,id) from (select * from mine where at<${to}::timestamptz or at is null and "on"<=${day(end + DAY)}::date order by when_out,id limit ${COMING}) near),'[]'::jsonb) as all`);
+      coalesce((select jsonb_agg(jsonb_build_object('id',id,'at',at,'on',"on",'network',case when show_id is not null then ${networkOf(sql`near.show_id`)} end) order by when_out,id) from (select * from mine where at<${to}::timestamptz or at is null and "on"<=${day(end + DAY)}::date order by when_out,id limit ${COMING}) near),'[]'::jsonb) as all`);
   const all: Found[] = found!.all;
   const cards = await workCardsById(userId, userId, all.map(({ id }) => id));
-  return { next: found!.next ? new Date(found!.next).toISOString() : null, coming: all.flatMap(({ id, at, on }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), item }] : []; }) };
+  return { next: found!.next ? new Date(found!.next).toISOString() : null, coming: all.flatMap(({ id, at, on, network }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), ...(network && { network }), item }] : []; }) };
 }
 
 /** Parties you were at with someone else, whether their room is still there or only what was kept of it. */

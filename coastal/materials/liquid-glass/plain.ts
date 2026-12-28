@@ -59,20 +59,27 @@ export function plainStyle(node: HTMLElement, plain: Plain | undefined) {
   put('--least', plain && `${plain.least}%`);
 }
 
+/** What a node is made of, for whoever has to let it through part by part: each body that blurs what is behind it, glass as a whole, and the rest. */
+export function partsOf(node: HTMLElement) {
+  const bodies: HTMLElement[] = [], glass: HTMLElement[] = [], rest: HTMLElement[] = [];
+  const sort = (part: HTMLElement) => {
+    // What glass is drawn on goes by the glass itself.
+    if (part.matches('canvas')) return;
+    if (part.dataset.plain === 'blur') { bodies.push(part); if (!part.querySelector('[data-coast-liquid-material]')) { for (const child of part.children) if (child instanceof HTMLElement) { if (blursBehind(child)) sort(child); else rest.push(child); } return; } }
+    else if (!blursBehind(part)) return void (part.matches('[data-coast-liquid-material]') || part.querySelector('[data-coast-liquid-material]') ? glass : rest).push(part);
+    for (const child of part.children) if (child instanceof HTMLElement) sort(child);
+  };
+  sort(node);
+  return { bodies, glass, rest };
+}
+
 /**
  * How a node comes and goes when a body in it blurs what is behind it. The browser does not blur through something that is partly see-through
  * itself, so the blur would jump in at the end. Here each part of the node is let through by itself: a body by its own share, glass as a whole, and
  * the rest by a filter, which goes over whatever opacity it has. `blurred` is what the rest is out of focus by meanwhile.
  */
 export function partly(node: HTMLElement) {
-  const bodies: HTMLElement[] = [], glass: HTMLElement[] = [], rest: HTMLElement[] = [];
-  const sort = (part: HTMLElement) => {
-    if (part.matches('canvas, [data-lg-ignore]:not([data-plain])')) return;
-    if (part.dataset.plain === 'blur') { bodies.push(part); if (!part.querySelector('[data-coast-liquid-material]')) { for (const child of part.children) if (child instanceof HTMLElement) rest.push(child); return; } }
-    else if (!blursBehind(part)) return void (part.matches('[data-coast-liquid-material]') || part.querySelector('[data-coast-liquid-material]') ? glass : rest).push(part);
-    for (const child of part.children) if (child instanceof HTMLElement) sort(child);
-  };
-  sort(node);
+  const { bodies, glass, rest } = partsOf(node);
   return {
     at(share: number, blurred = 'none') {
       // Its CSS may say that it is not there until told otherwise.
