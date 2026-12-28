@@ -137,8 +137,8 @@ import leftOutPiecesRefresh from '../docs/audits/2026-12-28-left-out-pieces-sour
 import rowStylesRefresh from '../docs/audits/2026-12-28-row-styles-source-refresh.json';
 import nextVersionRefresh from '../docs/audits/2026-12-28-next-version-source-refresh.json';
 import automationSubjectsRefresh from '../docs/audits/2026-12-28-automation-subjects-source-refresh.json';
-import mediaTypesRefresh from '../docs/audits/2026-12-28-media-types-source-refresh.json';
 import endlessRowsRefresh from '../docs/audits/2026-12-28-endless-rows-source-refresh.json';
+import mediaTypesRefresh from '../docs/audits/2026-12-28-media-types-source-refresh.json';
 import mediaBarRefresh from '../docs/audits/2026-12-28-media-bar-source-refresh.json';
 import blackAndWhiteRefresh from '../docs/audits/2026-12-28-black-and-white-source-refresh.json';
 import greyPlacesRefresh from '../docs/audits/2026-12-28-black-and-white-places-source-refresh.json';

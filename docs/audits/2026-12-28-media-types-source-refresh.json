@@ -1,6 +1,6 @@
 {
   "epoch": "media-types-2026-12-28",
-  "baseline": "acbb1853269b05cc9c6b3d5050d227454c65d9d4",
+  "baseline": "b8a31676fd55d332625244a53a60d5394acca52f",
   "blanketAcceptance": false,
   "review": [
     "Music, books, comics and games get pages in the new UI, and music its own player. The API gains read-only answers for them, each behind the feature it belongs to, and nothing that was there answers differently.",
@@ -37,6 +37,10 @@
       "previous": "780362ddf9383e4b984c0beecb7a47a1b071b1c9c17f61dda2735144d35b21b2",
       "current": "0b8787525fbfd4f4c8dc49710580794e87702983ffb1a47b1da66672bda80e9e"
     },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "d95af7013c3b65faa4e314955d98db7ae6f9d6a0afb04a52c6dbd39d11caa907",
+      "current": "e2dd78c4e1091a941cd3c4f5fa0e4cca1b2a8bf8d851695e4837309de290a594"
+    },
     "src/routes/(next)/next/games/[id]/+page.svelte": {
       "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "current": "2fbe5749b0eeb262cf80395fb4ef92f53586272d00609dbb37a2f1c583d21194"
@@ -51,7 +55,7 @@
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "bc5eb2f3b59d9bebdf463f8f8280cdee4f122cde19c985009bfa1d0eb3c6d530",
-      "current": "b2b1cee13bf35cc3c8363953e448b47854bbde9b79b5181f0fbfb37012525fd2"
+      "current": "9500a6c8430d8962216ed053fe1cdf49d4f9d2ded55e5329589895428e2b03a2"
     }
   }
 }
