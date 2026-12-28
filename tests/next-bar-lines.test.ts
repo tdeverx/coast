@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { placeIn } from '../coastal/elements/playing';
+import { left, placeIn, toGo } from '../coastal/elements/playing';
 import type { MediaView } from '../src/lib/ui/types';
 import { movieLine, reachedIn, setLine, showLine, titleAt } from '../src/next/title/lines';
 import { allOf } from '../src/next/title/seasons';
@@ -20,6 +20,13 @@ describe('the bar on the page of a movie', () => {
     const { heard, line: at } = line();
     at.onseek?.(705); at.onseek?.(900);
     expect(heard).toEqual([undefined, 900]);
+  });
+  test('looking somewhere else, there is a way back to where you stopped', () => {
+    const { heard, line: away } = line(1200), back = away.pages!.find(({ id }) => id === 'back')!;
+    expect(line().line.pages).toMatchObject([{ id: 'back', disabled: true }]);
+    expect(back.disabled).toBe(false);
+    back.onclick!();
+    expect(heard).toEqual([undefined]);
   });
   test('without the right to play there is no button', () => expect(line().line.play).toBeUndefined());
 });
@@ -44,6 +51,24 @@ describe('the bar on the page of a collection', () => {
     expect(setLine({ ...does, all, at: 3, label: 'Play', onlook: () => {} }).onskip).toBeUndefined();
     expect(setLine({ ...does, all, at: 0, label: 'Play', onlook: () => {} }).onback).toBeUndefined();
   });
+});
+
+test('every page has the same way back, and none once you are there, also when all of it is seen', () => {
+  const all = ['a', 'b', 'c'].map((id) => view(id, { watched: true })), heard: number[] = [];
+  const line = (at: number, look?: number) => setLine({ ...does, all, at, look, label: 'Play', onlook: (to) => heard.push(to) });
+  expect(line(3, 2)).toMatchObject({ pages: [{ id: 'back', disabled: true }], playing: { look: undefined } });
+  expect(line(1, 1)).toMatchObject({ pages: [{ id: 'back', disabled: true }] });
+  const away = line(3, 0).pages![0]!;
+  expect(away.disabled).toBe(false);
+  away.onclick!();
+  expect(heard).toEqual([2]);
+});
+
+test('what is left is said in one way: a time with a minus, what is counted as still to go', () => {
+  expect(left({ kind: 'film', at: 60, length: 120 })).toBe('−1:00');
+  expect(left({ kind: 'book', at: 84, length: 412 })).toBe('328 to go');
+  expect(left({ kind: 'book', at: 412, length: 412 })).toBe('The last page');
+  expect(toGo(0)).toBe('The last one');
 });
 
 test('the bar on the page of a show goes by episode', () => {

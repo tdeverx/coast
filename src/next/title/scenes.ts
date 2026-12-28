@@ -29,7 +29,7 @@ export function placeAt(name: string, scenes: Scene[], at: number, here: number,
   const soft = picture && sizedArtwork(picture, 'tiny');
   return {
     id: `${which} ${ahead}`, ahead, name: scene ? (!ahead && scene.name) || `Scene ${which + 1}` : name, line: ahead ? 'Still ahead of you' : undefined,
-    at: clock(at), rest: `${spoken(length - at)} left`, art: ahead ? soft : picture && cardOf(picture), whole: ahead ? soft : picture,
+    at: clock(at), rest: `−${clock(length - at)}`, art: ahead ? soft : picture && cardOf(picture), whole: ahead ? soft : picture,
   };
 }
 /** The line beside the buttons while someone looks at another place in it. */

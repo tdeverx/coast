@@ -39,15 +39,17 @@ A new kind of media picks a row or gets one. It never gets a bar of its own.
 ```svelte
 <Chat lines={[]} alone at="middle" {…} player={{
   hands, play: 'Resume', onplay, onstop, onseek: (to) => stops.go(to), onlook: (to) => stops.go(to), onback, onskip,
-  playing: { kind: 'page', id: 'marvel', title: 'Marvel', at: 26, length: 176, look, chapters, what },
-  pages: [{ id: 'orders', icon: 'sliders', label: 'Order', menu: orders }],
+  playing: { kind: 'page', one: 'title', id: 'marvel', title: 'Marvel', at: 26, length: 176, look, chapters, what },
+  pages: [{ id: 'back', icon: 'history', label: 'Back to where you are', disabled: look === undefined, onclick: stops.back }, { id: 'orders', icon: 'sliders', label: 'Order', menu: orders }],
 }} />
 ```
 
 - `at` is where someone is, and only changes when they get further. `look` is what is on the screen. All of the ink goes up to the nearer of the two and less of it on to the other, so both can be seen. When the page opens at `at`, it looks as over a film.
 - With [Stops](Stops.md), give the one someone is at only a `from`, the same as `at`, so it is one place on the line. Next to a row, `look` is what is in view, and `onlook` brings another there. It hears every step of a drag, and nothing once that is let go.
 - `what` says what is at a place: over the line, and in what comes out for a pointer or a finger. Without `art` that is only its name and where it is.
-- `play` is what the button says that plays or reads on. Without it there is none, and `off` is for something that is not there to play. `onback` and `onskip` go to the one before and the one after.
+- `play` is what the button says that plays or reads on. Without it there is none, and `off` is for something that is not there to play. Where someone may not play there is no button, and where it only isn't there it is `off`. It says Resume in the middle of something, else Play. `onback` and `onskip` go to the one before and the one after, and `one` is what those are, so they say Previous episode and Next episode.
+- What is left is said the way it is over what plays: a time with a minus, and what is counted as `toGo`, like 8 to go.
+- Every page has the way back to where someone is as the first of its `pages`, off while they are there.
 - What its `pages` do can be a `menu`, `content` that comes out over the bar, or an `onclick`.
 
 ### Over what plays

@@ -29,9 +29,10 @@ export type Playing = {
   /** What it looks like there, in seconds, for whoever goes along its line. Nothing where there is no picture yet. */
   still?: (seconds: number) => string | undefined;
 };
-/** How a place in it is said, and what is left of it. */
+/** How a place in it is said, and what is left of it: a time has a minus, and what is counted is still to go. A page says it the same way. */
 export const place = (kind: Playing['kind'], at: number) => (kind === 'book' ? `Page ${Math.max(1, Math.round(at))}` : clock(at));
-export const left = ({ kind, at, length }: Pick<Playing, 'kind' | 'at' | 'length'>) => (kind === 'book' ? `of ${length}` : `−${clock(length - at)}`);
+export const left = ({ kind, at, length }: Pick<Playing, 'kind' | 'at' | 'length'>) => (kind === 'book' ? toGo(length - Math.max(1, Math.round(at)), 'page') : `−${clock(length - at)}`);
+export const toGo = (many: number, one = 'one') => (many > 0 ? `${many} to go` : `The last ${one}`);
 /** What is at a place on a line: its name, a word about it, how far that is and what is left from there. */
 export type Place = { id: string; name: string; line?: string; /** A picture of it. */ art?: string; at: string; rest: string };
 /**
@@ -43,6 +44,8 @@ export type Going = Pick<Playing, 'id' | 'title' | 'at' | 'length' | 'chapters' 
   what: (at: number) => Place;
   /** What is on the screen now, when that is not where someone is. The line goes along with it. */
   look?: number;
+  /** What it goes along, for its two steps: an episode, so they say Previous episode and Next episode. */
+  one?: string;
   /** How far an arrow key goes. */
   step?: number;
 };

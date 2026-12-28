@@ -190,13 +190,13 @@
   const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
   // A collection: how far you are in it, and which title is in view.
   const members = $derived(from.visits ? [] : detail?.members ?? []), reach = $derived(reachedIn(members, (one) => changed.of(one))), inView = $derived.by(() => { const one = members.findIndex(({ id }) => id === watched); return one < 0 || one === Math.floor(reach) ? undefined : one; });
-  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming?.available && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
+  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
   useAlong(() => {
     if (stage !== 'ready' || !item) return undefined;
     const what = { id: item.id, name: nameOf(item), onplay: playNext };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
     if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); } });
-    if (members.length > 1) return setLine({ ...what, onplay: playSet, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
+    if (members.length > 1) return setLine({ ...what, onplay: playSet, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
     return undefined;
   });
 </script>
@@ -221,7 +221,7 @@
           {/if}
           {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
           {#if it.id !== item.id}<Button bare material="none" icon="close" label={`Back to ${nameOf(item)}`} onclick={() => (chosen = undefined)} />
-          {:else if look !== undefined}<Button bare material="none" icon="close" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
+          {:else if look !== undefined}<Button bare material="none" icon="history" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
         {/snippet}
       </TitleMenu>
     {/key}
