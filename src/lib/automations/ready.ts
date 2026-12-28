@@ -88,9 +88,14 @@ export const ready = (): Automation[] => [
     no: [made('note', { set: { words: 'Start one of your last requests first' } }), made('until-watched'), made('approve')],
   } })], { about: 'requests', how: 'try' }),
   one('fair', 'Fair use', 'userCheck', [made('person'), made('habit', { plain: { last: 'Requests to look at', days: 'A request counts after', one: 'One episode counts as' }, ways: {
-    most: [made('set', { set: { level: 'good' } }), made('limit')],
-    some: [made('set', { set: { level: 'reduced' } }), made('limit', { set: { share: 'half' }, plain: { share: 'Quota at Reduced' } })],
-    few: [made('set', { set: { level: 'low' } }), made('limit', { set: { share: 'a-quarter' }, plain: { share: 'Quota at Low' } })],
+    most: [made('set', { set: { level: 'good' } })],
+    some: [made('set', { set: { level: 'reduced' } })],
+    few: [made('set', { set: { level: 'low' } })],
+  } })], { about: 'requests', how: 'try' }),
+  // Managed profiles follow the home they are in.
+  one('earned', 'Quota they earn', 'ticket', [made('weekly', { set: { whose: 'members' }, plain: { day: 'Every week on' } }), made('lately', { plain: { days: 'Unwatched counts after', one: 'One episode counts as' }, ways: {
+    'watched-most': [made('more-quota', { plain: { by: 'Goes up by', most: 'Up to' } })],
+    'watched-few': [made('less-quota', { plain: { by: 'Goes down by', least: 'Down to' } })],
   } })], { about: 'requests', how: 'try' }),
   one('unwatched', 'Unwatched titles', 'eyeOff', [made('quiet', { plain: { days: 'Ask after' } }), made('keep', { plain: { days: 'Time to answer', last: 'Last reminder before' }, ways: {
     'keep-it': [made('save', { plain: { days: 'Ask again after' } })],

@@ -1,0 +1,49 @@
+{
+  "epoch": "said-once-2026-12-28",
+  "baseline": "5b63ff4f60582174b9fcbc4ba3a03747605f34c2",
+  "blanketAcceptance": false,
+  "review": [
+    "An automation for things that fail started once for every failed job. Changes from Jellyfin come in pages and each page is a job, so one refused sign-in on live gave a note every one to three minutes. It now starts once a day for each task of each service, with the name Backstage gives the task.",
+    "Notes of the same automation next to each other are one row that opens, in Activity and in the pill, and a question stays by itself. What starts from a failure or is for the admins stands in Backstage for admins, and is still said.",
+    "The inbox reads which automation a note belongs to only when there is one on the page: one lookup by run, and the automations that are kept in memory. It is limited to the notes this account already sees.",
+    "Checked with database tests against twelve failed jobs of one cause. Not run against live."
+  ],
+  "files": {
+    "src/lib/notifications/model.ts": {
+      "previous": "16099339ebf749d6e6366e2f87605b8d1a836b0c20d5321ec94026d3056b4a1d",
+      "current": "67a80cda84a1a19a174143ed47301c9af9aef6b5fe849109d928195473088b7c"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "ccbd4f87e309202353a254de23926a9116ae133900e02f076d6e72a3b12d0ec9",
+      "current": "8d3c2d4fbba72eb767ceb4d966057a64c7b8773332655fb99fc2f916c69bbf56"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "fefd0adf22e78c367d44f837b92abf4da75f49c652f0a86fefbc9ae4a72e6d0d",
+      "current": "9ea94141fd30583101bf5ba0a0b6afc45c14b0f9ddc1a97300086a4713ce10a5"
+    },
+    "src/next/notes/gather.ts": {
+      "previous": "3f4364a102b303c5ae2d7b8c3f3f7152b35df6e9bbdffbcaa62e3242fe8e63b2",
+      "current": "9e3a8a3a88ddbc861c9da12e6d1338a478655ddf64922fca8e16688311d34a5d"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "852e292a663ee3958717a634d5cf0a48ed4864fd69ec4430bb301e4f34b86254",
+      "current": "4735d8115eda73d4d1fad987948b6bf3f64980ac44f92691dccb48330aab829a"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "1d8cea98b5aaadef82f6fdfb50f7ab6d105c42588d853461068c90ee2643f9d0",
+      "current": "a68598c88fd4bb9cda22b91bd5544c549b12c0cfffca180c9876b24d6b7c99b5"
+    },
+    "tests/automation-settings-db.test.ts": {
+      "previous": "d877dc3362e79de93b7326a40d011ab27e3e26d7434f0c4ce4f4f5d4c89e9203",
+      "current": "97bda0771d7eae64f0e8ed964be27cfc6e8ddb2f3362d20319e024926aaf6f8b"
+    },
+    "tests/next-calm.test.ts": {
+      "previous": "8686e0e616cf3e6ca010386a05cfa6f2fd5008e13a63c33a68d2570def660ac6",
+      "current": "29fd8b020fda4596ff2d88c271e9835bdaad0563abef4a3445cc4de99380fb82"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "ce3feab50ebaeb51bb69f8cbc0f4bdd606b25b4be6e813fb4d3dfbe8860ae198",
+      "current": "8ba6ab26a2b2848407b470d611a046992d622420c5ece05f908ded5150a3fd21"
+    }
+  }
+}

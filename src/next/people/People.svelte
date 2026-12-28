@@ -1,40 +1,38 @@
-<!-- The People pages of Backstage: who is on the server, their groups, what each can do, and what admins get to. Only for an admin, which whoever draws it sees to. -->
+<!-- The People pages of Backstage, in the sidebar: who is on the server, their groups, what each can do, and what admins get to. Only for an admin, which whoever draws it sees to. -->
 <script lang="ts">
-  import { untrack, type Snippet } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Empty, Page, Section, Swap, Waiting } from 'coastal';
+  import type { Snippet } from 'svelte';
+  import { Button, Cell, Cells, Dialog, Empty, Stack } from 'coastal';
   import type { Hours } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
   import { told } from '../notes/told';
   import { changesLine, nameOf, people as many, type Someone } from './access';
   import Admins from './Admins.svelte';
+  import Changes from './Changes.svelte';
   import Everyone from './Everyone.svelte';
   import Group from './Group.svelte';
   import Overview from './Overview.svelte';
-  import { People, type Moving } from './roster.svelte';
+  import type { People, Moving } from './roster.svelte';
   import Person from './Person.svelte';
   import Profile from '../settings/yours/Profile.svelte';
-  let { path, onpath, end, hours, children }: {
+  import Until from '../settings/backstage/Until.svelte';
+  let { people, path, onpath, onmade, ongone, hours, children }: {
+    people: People;
     /** What follows `people` in Backstage. */
     path: string[]; onpath: (path: string[]) => void;
-    /** Stands beside the title of the first page, like the tabs of Backstage. */
-    end?: Snippet;
+    /** What was new here is there now, under this path. */
+    onmade: (path: string[]) => void;
+    /** What this page is about is gone. */
+    ongone: () => void;
     /** Draws the hours someone can play in, and hands over what changed. Without it they are only shown. */
     hours?: Snippet<[value: Hours, disabled: boolean, onchange: (value: Hours) => void]>;
     /** More on the first page. */
     children?: Snippet;
   } = $props();
-  const people = new People();
-  $effect(() => untrack(() => void people.load()));
 
-  /** Where it is, once it is known who and what there is. */
-  const at = $derived.by(() => {
-    const [kind, id] = path;
-    if (people.stage !== 'ready') return { id: people.stage };
-    if (kind === 'everyone' || kind === 'admins') return { id: kind };
-    if (kind === 'person' && id) { const who = people.one(id), inside = path[2] === 'home' && path[3] ? path.slice(3) : undefined; return { id: [kind, id, ...(inside ?? [])].join(' '), who, inside, gone: !who }; }
-    if (kind === 'group' && id) { const group = people.group(id), making = id === 'new' && people.may.change; return { id: `group ${id}`, group, making, gone: !group && !making }; }
-    return { id: 'all' };
-  });
+  const [kind, id = ''] = $derived(path);
+  const who = $derived(kind === 'person' ? people.one(id) : undefined), group = $derived(kind === 'group' ? people.group(id) : undefined), making = $derived(kind === 'group' && id === 'new' && people.may.change);
+  /** Inside someone's home: whose profile, and what is open of it. */
+  const inside = $derived(path[2] === 'home' && path[3] ? path.slice(3) : undefined);
 
   // Moving someone says first what changes for them.
   let moving: Moving = $state.raw({ to: null, moves: [] }), open = $state(false), looking = $state(false), sending = $state(false), wrong = $state('');
@@ -58,27 +56,20 @@
   const whom = $derived(moving.moves.length === 1 ? nameOf(moving.moves[0]!.who) : many(moving.moves.length));
 </script>
 
-{#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet closed()}<Empty sky="fog" title="Not open to you" line="The owner decides which parts of the server an admin sees." />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="People can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={() => void people.load()} /></Empty>{/snippet}
-{#snippet gone()}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Button material="clear" icon="friends" label="Everyone" onclick={() => onpath(['everyone'])} /></Empty>{/snippet}
+{#snippet profile(who: Someone, inside: string[])}<Profile path={inside} user={{ id: who.id }} homes={people.home(who.id)} whose={nameOf(who)} disabled={!who.mayChange} onopen={(id) => onpath(['person', who.id, 'home', ...inside, id])} onback={ongone} />{/snippet}
 
-<Swap by="push" id={at.id} what={at}>{#snippet children(at)}
-  <Page>
-    {#if at.id === 'loading' || at.id === 'closed' || at.id === 'failed'}<Section title="People" list {end} alone={!!end} instead={at.id === 'loading' ? waiting : at.id === 'closed' ? closed : failed}>{''}</Section>
-    {:else if at.gone}<Section title="People" list instead={gone}>{''}</Section>
-    {:else if at.who && at.inside}{@const { who, inside } = at}{@const homes = people.home(who.id)}
-      {#snippet profile()}<Profile path={inside} user={{ id: who.id }} {homes} whose={nameOf(who)} disabled={!who.mayChange} onopen={(id) => onpath(['person', who.id, 'home', ...inside, id])} onback={() => onpath(['person', who.id])} />{/snippet}
-      <!-- Pictures stand in sections of their own. -->
-      {#if inside[1] === 'picture' && homes.one(inside[0]!)}{@render profile()}{:else}<Section title={homes.one(inside[0]!)?.name ?? 'Profile'} list>{@render profile()}</Section>{/if}
-    {:else if at.who}<Person who={at.who} {people} busy={looking} {hours} onmove={look} {onpath} />
-    {:else if at.group || at.making}<Group group={at.group} {people} {hours} {onpath} />
-    {:else if at.id === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />
-    {:else if at.id === 'admins'}<Admins {people} {onpath} />
-    {:else}{@render first()}{/if}
-  </Page>
-{/snippet}</Swap>
-{#snippet first()}<Overview {people} {end} {children} {onpath} />{/snippet}
+<Until stage={people.stage} what="People" again={() => void people.load()}>
+  {#if who && inside}
+    <!-- Pictures stand in sections of their own. -->
+    {#if inside[1] === 'picture' && people.home(who.id).one(inside[0]!)}{@render profile(who, inside)}{:else}<Stack>{@render profile(who, inside)}</Stack>{/if}
+  {:else if who}<Person {who} {people} busy={looking} {hours} onmove={look} {onpath} {ongone} />
+  {:else if group || making}<Group {group} {people} {hours} {onpath} onmade={(id) => onmade(['group', id])} {ongone} />
+  {:else if kind === 'person' || kind === 'group'}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Button material="clear" icon="friends" label="Everyone" onclick={() => onmade(['everyone'])} /></Empty>
+  {:else if kind === 'everyone'}<Everyone {people} busy={looking} onmove={look} {onpath} />
+  {:else if kind === 'admins'}<Admins {people} {onpath} />
+  {:else if kind === 'changes'}<Changes {people} />
+  {:else}<Overview {people} {children} {onpath} />{/if}
+</Until>
 
 <Dialog bind:open busy={sending} title={moving.to ? `Move ${whom} to ${place}?` : `Take ${whom} out of their group?`} message={!moving.to ? 'They keep what they can do now, and no group changes it any more.' : !some.length ? 'Nothing changes in what they can do.' : some.length < moving.moves.length ? 'For whoever is not named here nothing changes.' : undefined}>
   {#if some.length || wrong}<Cells material="fill" label="What changes" state={wrong ? 'wrong' : undefined} message={wrong || undefined}>

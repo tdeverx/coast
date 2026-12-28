@@ -7,6 +7,7 @@ import type { OpticalTuning } from './liquid-glass/vendor/core/material';
 import { onItsWay } from './liquid-glass/eased-options.svelte';
 import { tintOf } from './answer.svelte';
 import { colourOf, heldBy, layered, theme, type Finish, type Theme } from './theme';
+import { rootToken } from '../tokens/root';
 import { black, inkFor, leastInk, parseColour } from './readable';
 
 /** What a surface can be made of. `fill` is a plain tint, the others bend or blur what is behind them. */
@@ -94,7 +95,7 @@ const inks = new Map<string, Inks>();
 /** Which ink words on so much of a colour have, and how much of it at the least. Worked out once for each finish: it is asked for by every piece. */
 function inkOn(opacity: number, colour: string): Inks {
   if (typeof document === 'undefined') return { least: 0 };
-  const root = document.documentElement, style = getComputedStyle(root), ink = style.getPropertyValue('--ink').trim(), canvas = style.getPropertyValue('--canvas').trim(), key = [opacity, colour, ink, canvas].join();
+  const root = document.documentElement, ink = rootToken('--ink'), canvas = rootToken('--canvas'), key = [opacity, colour, ink, canvas].join();
   let known = inks.get(key);
   if (!known) {
     const whole = parseColour(ink), page = parseColour(canvas), body = parseColour(colour), as = whole && page && body ? inkFor(whole, page, body, opacity) : undefined, own = as === 'dark' ? page : whole, answer = tintOf(ANSWERS, root, as === 'dark' ? canvas : undefined);
@@ -143,9 +144,9 @@ const stops = Array.from({ length: 16 }, (_, i) => ({ at: i / 15, amount: progre
 export const fade = (edge: Edge | Corner, colour: string, much = 1, most?: `--${string}`) =>
   `linear-gradient(to ${edge}, ${stops.map(({ at, amount }) => `color-mix(in srgb, ${colour} ${most ? `calc(${((1 - much) * 100).toFixed(2)}% + ${(much * amount).toFixed(4)} * var(${most}))` : `${((1 - much * (1 - amount)) * 100).toFixed(2)}%`}, transparent) ${at * 100}%`).join(', ')})`;
 
-/** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. One gradient, since the glass reads no more than that. */
-export const late = (edge: Edge, much = 1) =>
-  `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(var(--from) + ${at.toFixed(4)} * var(--last))`).join(', ')})`;
+/** All of it at first and nothing at the edge, over one stretch: `--from` says where that begins, `--last` how long it is. `much`: how much of it is taken away. `from` and `last` say the two for what has no such names. One gradient, since the glass reads no more than that. */
+export const late = (edge: Edge, much = 1, from = 'var(--from)', last = 'var(--last)') =>
+  `linear-gradient(to ${opposite[edge]}, ${stops.map(({ at, amount }) => `color-mix(in srgb, var(--canvas) ${((1 - much * (1 - amount)) * 100).toFixed(2)}%, transparent) calc(${from} + ${at.toFixed(4)} * ${last})`).join(', ')})`;
 
 /** Whether what scrolls away runs out in a blur. Otherwise it fades, on the curve of the blur. */
 export const runsOutBlurred = () => blurs.away && blurs.progressive && !blurs.none;
@@ -155,7 +156,7 @@ export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at))
 
 export { onPicture };
 /** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
-export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
+export const letting = (way: 'to top' | 'to right' | 'to bottom' | 'to left', pairs: readonly (readonly [at: number, amount: number])[]) =>
   `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
 
 /** A colour that is all there in the middle and runs out to both sides, on that same curve. */

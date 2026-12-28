@@ -1,12 +1,12 @@
-<!-- The first page: what people ask for, who runs the server, the groups, and what changed. -->
+<!-- People, the first page: what they ask for, who runs the server, and the groups. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Dialog, Picker, Rows, Section, Stack, type NoteContent } from 'coastal';
+  import { Button, Cell, Cells, Dialog, Picker, Rows, Stack, type NoteContent } from 'coastal';
   import type { Snippet } from 'svelte';
   import { rightOf, says, type RightValue } from '#lib/auth/rights.js';
-  import { didWords, endOf, labelOf, lengths, nameOf, people as many, reachCount, roleOf, runners, seen, told, type Ask, type Wish } from './access';
+  import { endOf, labelOf, lengths, nameOf, people as many, reachCount, roleOf, runners, type Ask, type Wish } from './access';
   import type { People } from './roster.svelte';
   import RightLine from './RightLine.svelte';
-  let { people, end, children, onpath }: { people: People; end?: Snippet; children?: Snippet; onpath: (path: string[]) => void } = $props();
+  let { people, children, onpath }: { people: People; /** What stands under it, like how someone new gets in. */ children?: Snippet; onpath: (path: string[]) => void } = $props();
   let ask = $state.raw<Ask>(), answering = $state(false), value = $state.raw<RightValue>(null), until = $state('');
 
   const right = $derived(ask && rightOf(ask.right)), has = $derived(ask && people.has(ask.userId));
@@ -34,14 +34,10 @@
   }));
   const all = $derived([...asks, ...wishes]);
   const asker = $derived(ask && people.one(ask.userId));
-  const changed = $derived(told(people.did).slice(0, 8));
 </script>
 
-<Section title="People" list {end} alone={!!end}>
-  <Stack gap="nest">
-    <Rows label="What people ask for" notes={all} />
-    {#if !all.length}<Cells label="What people ask for"><Cell icon="check" label="Nobody asks for anything" /></Cells>{/if}
-  </Stack>
+<Stack>
+  {#if all.length}<Rows label="What people ask for" notes={all} />{/if}
   <Cells title="Runs the server">
     {#each runners(people.everyone) as one (one.id)}<Cell icon="user" art={one.avatar ?? undefined} label={nameOf(one)} value={roleOf(one)} opens onclick={() => onpath(['person', one.id])} />{/each}
     <Cell icon="shield" label="What admins get to" value={people.areas && reachCount(people.areas)} opens onclick={() => onpath(['admins'])} />
@@ -52,12 +48,7 @@
     {#if people.may.change}<Cell icon="plus" label="New group" opens onclick={() => onpath(['group', 'new'])} />{/if}
   </Cells>
   {@render children?.()}
-</Section>
-{#if changed.length}<Section title="What changed" list>
-  <Cells label="What changed">
-    {#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={[words.label, one.subjectName].filter(Boolean).join(', ')} line={[words.line, one.actor && `by ${one.actor}`].filter(Boolean).join(', ') || undefined} long value={seen(one.createdAt)} />{/each}
-  </Cells>
-</Section>{/if}
+</Stack>
 
 <Dialog bind:open={answering} title={ask && asker ? `${labelOf(ask.right)} for ${nameOf(asker)}?` : ''} message={[right && has && `Now: ${says(right, right.read(has.now), people.names)}.`, ask?.why && `“${ask.why}”`].filter(Boolean).join(' ') || undefined} onsend={() => settle(true)} onclose={() => (ask = undefined)}>
   <Cells material="fill">

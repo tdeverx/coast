@@ -94,6 +94,17 @@ export const whyYours = (reason: string) => ({ quota: 'Waits until you have quot
 /** How someone stands: by hand before what was worked out. */
 export const standsAt = ({ byHand, level }: Pick<Stands, 'byHand' | 'level'>): Level => byHand ?? level ?? 'good';
 export const watchedLine = ({ watched, of }: Pick<Stands, 'watched' | 'of'>) => (of ? `Watched ${watched ?? 0} of the last ${of}` : 'Nothing to go by yet');
+/** What someone may ask for in Seerr. */
+export type Quota = NonNullable<Awaited<ReturnType<typeof import('#lib/server/automations/view.server.js')['personQuota']>>>;
+export const quotaKinds = [{ value: 'movie', label: 'Movies', icon: 'film' }, { value: 'tv', label: 'Seasons', icon: 'layers' }] as const;
+export const days = (many: number) => (many ? `every ${many === 1 ? 'day' : `${many} days`}` : 'in all');
+export const inDays = (many: number) => days(many).replace(/^./, (first) => first.toUpperCase());
+/** Why it is what it is, for whoever it is about. */
+export function earned({ moved }: Pick<Quota, 'moved'>): string | undefined {
+  if (!moved) return undefined;
+  const by = Math.max(Math.abs(moved.to.movie - moved.from.movie), Math.abs(moved.to.tv - moved.from.tv)), some = by === 1 ? 'one' : `${by}`, saw = moved.of ? `You watched ${moved.watched} of the last ${moved.of} you asked for, so you` : 'You';
+  return moved.way === 'more' ? `${saw} got ${some} more.` : `${saw} got ${some} less. Watch what you ask for and it goes up again.`;
+}
 /** Whether an admin can answer it. What asks someone about their own request or stream is theirs. */
 export function forAdmins(asked: Pick<Asked, 'automationId' | 'step'>, all: Pick<Automation, 'id' | 'how' | 'steps'>[]): boolean {
   const one = all.find(({ id }) => id === asked.automationId), at = one && asked.step ? find(one.steps, asked.step) : undefined;
@@ -111,7 +122,7 @@ export const starts = (may: ReadonlySet<Scope>): Block[] => open(blocks, may).fi
 /** What can come in at a place. A task only learns to wait until it's quiet, right after what times it. */
 export function fits(one: Pick<Automation, 'steps' | 'about'>, place: FlowPlace, may: ReadonlySet<Scope>): Block[] {
   if (!find(one.steps, place.after)) return [];
-  const all = open(blocks, may).filter((block) => block.as !== 'When' && !againstAt(block, one.steps, place));
+  const all = open(blocks, may).filter((block) => block.as !== 'When' && !block.old && !againstAt(block, one.steps, place));
   if (!isTask(one)) return all;
   return place.after === one.steps[0]?.id && !one.steps.some(({ block }) => block === 'until-quiet') ? all.filter(({ id }) => id === 'until-quiet') : [];
 }
@@ -119,7 +130,7 @@ export function fits(one: Pick<Automation, 'steps' | 'about'>, place: FlowPlace,
 export function others(one: Pick<Automation, 'steps' | 'about'>, step: Step, may: ReadonlySet<Scope>): Block[] {
   const at = find(one.steps, step.id), block = blockOf(step.block);
   if (!at || isTask(one)) return [];
-  return open(blocks, may).filter((other) => other.as === block.as && !against(other, at.before) && JSON.stringify(other.ways) === JSON.stringify(block.ways));
+  return open(blocks, may).filter((other) => other.as === block.as && (!other.old || other.id === block.id) && !against(other, at.before) && JSON.stringify(other.ways) === JSON.stringify(block.ways));
 }
 /** What starts it can only be another one, and a task stays what it is. */
 export const goes = (one: Pick<Automation, 'steps' | 'about'>, step: Step) => (isTask(one) ? step.block === 'until-quiet' : step.id !== one.steps[0]?.id);

@@ -102,6 +102,12 @@ export async function applyCompanionPage(action:OutboxAction,context:Context,pag
           continue;
         }
         if(!schedule.userSyncEnabled)continue;
+        // A refused sign-in stays refused: a job for every page of changes would only fail again. It is tried once an hour, and the next full sync that gets through brings what was left out.
+        const [refused]=await tx.execute(sql`select a.id from outbox_actions a where a.connection_id=${connection.id} and a.account_generation=${connection.accountGeneration}::uuid
+          and a.kind='jellyfin.delta' and a.state='failed' and a.payload->'_jobFailure'->>'code'='provider.authentication'
+          and a.updated_at>now()-interval '1 hour' and not exists(select 1 from outbox_actions later where later.connection_id=a.connection_id and later.account_generation=a.account_generation
+            and later.kind in ('jellyfin.sync','jellyfin.bootstrap','jellyfin.delta') and later.state='succeeded' and later.updated_at>a.updated_at) limit 1`);
+        if(refused)continue;
         const video=[...new Set([...plan.video,...(personal?.video??[])])];
         const reading=config.experimentalBooks||config.experimentalComics?[...new Set([...plan.reading,...(personal?.reading??[])])]:[];
         const music=config.experimentalMusic?[...new Set([...plan.music,...(personal?.music??[])])]:[];

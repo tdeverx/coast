@@ -18,6 +18,12 @@ export function scrolled(scroller: Node) {
   }, STILL));
 }
 let heard = false;
+// On its own, so it does not keep the first one that asks: see `near.ts`.
+function hear() {
+  if (heard) return;
+  heard = true;
+  document.addEventListener('scroll', ({ target }) => scrolled(target as Node), { capture: true, passive: true });
+}
 
 /** Does this at once, or as soon as nothing round `node` scrolls any more. Gives back a way to call it off. */
 export function whenStill(node: Node, act: () => void) {
@@ -32,7 +38,7 @@ export function whenStill(node: Node, act: () => void) {
  * When the scroll ends, what lies under the pointer then hears it. A finger points at nothing before it presses.
  */
 export function pointed(node: Element, tell: (over: boolean) => void) {
-  if (!heard) { heard = true; document.addEventListener('scroll', ({ target }) => scrolled(target as Node), { capture: true, passive: true }); }
+  hear();
   let over = false, off = () => {};
   const enter = (event: Event) => {
     if ((event as PointerEvent).pointerType === 'touch') return;

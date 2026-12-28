@@ -14,12 +14,12 @@
   import Icon, { type IconName } from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   import Group from '../materials/Group.svelte';
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, away = 'left', onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -48,6 +48,8 @@
     foot?: boolean;
     /** The page you came from. With it a button back to there stands on the left. Open, this takes it in: that has its own way out. */
     before?: string;
+    /** Which way the page goes when someone goes back, as `Pages` moves it. The arrow points there. With less movement it goes nowhere, and the arrow points left. */
+    away?: 'left' | 'down' | 'right';
     /** Back to the page before this one. */
     onreturn?: () => void;
     /** What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. */
@@ -70,7 +72,7 @@
     /** Draws the list, and hears whether it is still the one that counts. */
     children: Snippet<[list: T, now: boolean]>;
   } = $props();
-  const id = $props.id(), { focus, follow, share } = useMotion();
+  const id = $props.id(), { focus, follow, share } = useMotion(), link = useLink();
   let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), found = $state<HTMLElement>();
   const takes = $derived(open || small === true), shows = $derived(open && list !== undefined), tiny = $derived(!!small && !open);
   /** How wide what stands aside is. */
@@ -114,7 +116,7 @@
 
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
-  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
+  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" points={link.still ? 'left' : away} label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
   {#if aside}<div class="aside" {@attach follow('--broad', () => broad, 'push')}><div class="stands" bind:offsetWidth={broad}>{@render aside(open, glass)}</div></div>{/if}
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>

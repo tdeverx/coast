@@ -127,15 +127,33 @@ function cardAvailability(userId: string, ids: string[]) {
 }
 
 /** Mixed work shelves include accessible descendants, such as tracks within albums. */
-export function hasPermittedWorkSource(userId: string, category?: string) {
-  const descendants = sql`exists(
+function descendantSource(userId: string) {
+  return sql`exists(
     with recursive scope(id,path) as (select ${s.works.id},array[${s.works.id}] union all select r.child_id,d.path||r.child_id from scope d join media_relationships r on r.parent_id=d.id where r.kind in ('contains','collection','sequence') and not r.child_id=any(d.path) and cardinality(d.path)<20)
     select 1 from scope d join availability a on a.media_id=d.id join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
   )`;
+}
+export function hasPermittedWorkSource(userId: string, category?: string) {
+  const descendants = descendantSource(userId);
   // Non-screen roots cannot inherit a show's/season's episode grant. Their
   // direct source is already included by the recursive seed; avoid expanding
   // the viewer's entire episode library for music, games and reading shelves.
   return category && category !== 'screen' ? descendants : or(hasPermittedMediaSource(userId), descendants);
+}
+
+/** The same answer as `hasPermittedWorkSource`, for a few titles at a time: it looks from each title, not through all the viewer can play. */
+export async function permittedWorkSources(userId: string, ids: string[], category?: string): Promise<Set<string>> {
+  if (!ids.length) return new Set();
+  const own = sql`exists(select 1 from (
+      select ${s.works.id} as id
+      union all select e.media_id from episodes e where e.show_id=${s.works.id} or e.season_id=${s.works.id}
+    ) part cross join lateral (
+      select 1 from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
+      where a.media_id=part.id and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled offset 0
+    ) source)`;
+  const rows = await getDb().select({ id: s.works.id }).from(s.works)
+    .where(and(inArray(s.works.id, ids), category && category !== 'screen' ? descendantSource(userId) : or(own, descendantSource(userId))));
+  return new Set(rows.map((row) => row.id));
 }
 
 /** Resolve the same title/year policy without constructing private or visual cards. */

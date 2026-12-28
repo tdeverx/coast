@@ -89,6 +89,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'z-index' && value === 'calc(var(--near, 0) * 100)' && file.endsWith('layout/Section.svelte')) return;
     // The one in the hand lies over those it goes past. That stays inside the list.
     if (prop === 'z-index' && value === '1' && file.endsWith('elements/Lineup.svelte')) return;
+    // Two pages in one layer, of which one lies over the other until it has made way.
+    if (prop === 'z-index' && value === '1' && file.endsWith('layout/Pages.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -314,8 +316,9 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
+  // `Pages` has Svelte keep the page that leaves. It moves nothing with that.
   // Anything else that runs on its own is something the glass has to chase.
-  if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) if (!(file.endsWith('layout/Pages.svelte') && match[0] === ' out:stays')) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // Where a phone begins is said once.
   for (const match of markup.matchAll(/\b(?:innerWidth|screen)(?:\.current)?\s*[<>]=?\s*[\d(]/g)) add(match.index, 'the size of a screen is in tokens/screen.ts, use screen.phone or screen.narrow');
   // Every watcher answers on its own, and the glass is drawn again for each.

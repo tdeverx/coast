@@ -1,9 +1,9 @@
 // Every automation, what waits because of one, and how everyone stands, as Coast keeps them. What is changed shows at once, is sent one after the other, and is then read again.
 import { api, ApiError, message } from '#lib/ui/client.js';
 import type { starters } from '#lib/automations/ready.js';
-import { again as copied } from '#lib/automations/steps.js';
+import { again as copied, type Step } from '#lib/automations/steps.js';
 import { told } from '../notes/told';
-import { halfway, isTask, laid, type Asked, type Edit, type Held, type Level, type One, type Run, type Stands, type View } from './words';
+import { changed, halfway, isTask, laid, type Asked, type Edit, type Held, type Level, type One, type Quota, type Run, type Stands, type View } from './words';
 
 const get = <T>(path: string) => api<T>(path, undefined, 'GET');
 const base = 'admin/automations';
@@ -33,6 +33,8 @@ export class Kept {
     try { const view = await get<View>(base); if (turn !== this.#turn) return; this.#view = view; this.stage = 'ready'; }
     catch (cause) { if (turn !== this.#turn) return; if (cause instanceof ApiError && cause.status === 403) this.stage = 'closed'; else if (!quiet) this.stage = 'failed'; }
   };
+  /** What waits and when things run changes by itself. For as long as someone looks. */
+  watch = () => { const timer = setInterval(() => { if (!document.hidden && this.stage === 'ready') void this.load(true); }, 30_000); return () => clearInterval(timer); };
   /** What one of them did. */
   look = async (id: string) => { try { const runs = await get<Run[]>(`${base}/${id}/runs`); this.#runs = { ...this.#runs, [id]: runs }; } catch { this.#runs = { ...this.#runs, [id]: this.#runs[id] ?? [] }; } };
 
@@ -52,6 +54,20 @@ export class Kept {
     this.#edits = { ...this.#edits, [one.id]: { ...this.#edits[one.id], ...edit } };
     void this.#save(one.id).catch((cause: unknown) => told.failed(one.name, cause, refused(cause) ? undefined : async () => { const now = this.one(one.id); if (!now) return false; this.#edits = { ...this.#edits, [one.id]: { ...edit, ...this.#edits[one.id] } }; await this.#save(one.id); return true; }));
   };
+  /** How the steps were before each change, by automation, to go back to. */
+  #before = $state.raw<Record<string, Step[][]>>({});
+  undoes = (one: One) => !!this.#before[one.id]?.length;
+  /** Changes its steps, in the sidebar or on the canvas, and hands back what that made. */
+  change = <T>(one: One, does: (steps: Step[]) => T): T => {
+    const { steps, came } = changed(one.steps, does);
+    this.#before = { ...this.#before, [one.id]: [...(this.#before[one.id] ?? []), one.steps] }; this.looked = undefined;
+    this.set(one, { steps });
+    return came;
+  };
+  undo = (one: One) => { const before = this.#before[one.id]; if (!before?.length) return; this.#before = { ...this.#before, [one.id]: before.slice(0, -1) }; this.set(one, { steps: before.at(-1)! }); };
+  /** The run whose way is lit on the canvas. */
+  looked = $state.raw<{ one: string; run: string }>();
+
   /** Sends what was changed about one by then. What came before in the same line may have taken it along. */
   async #save(id: string) {
     let sent: Edit | undefined;
@@ -79,7 +95,7 @@ export class Kept {
   reset = (one: One) => this.#does(one.name, async () => {
     if (isTask(one)) await api(`${base}/${one.id}`, { ...(one.needed && { on: false }), steps: one.steps.filter(({ block }) => block !== 'until-quiet') });
     else await api(`${base}/${one.id}/reset`, {});
-    this.#forget(one.id);
+    this.#forget(one.id); this.#before = { ...this.#before, [one.id]: [] }; this.looked = undefined;
   });
   now = async (one: One) => {
     try {
@@ -92,5 +108,8 @@ export class Kept {
 
   held = (one: Held, action: 'send' | 'decline' | 'sooner') => this.#does(`Your answer on ${one.title}`, () => api(`${base}/held/${one.id}`, { action }));
   answer = (one: Asked, yes: boolean) => this.#does('Your answer', () => api(`automations/asks/${one.id}`, { way: yes ? 'accept' : 'decline' }));
+  /** What someone may ask for, as Seerr has it now. Nothing for who has no account there. */
+  quota = (id: string) => get<Quota | null>(`${base}/quota/${id}`);
+  setQuota = (one: Stands, to: Partial<Quota['counts']> | null) => this.#does(`What ${one.name} may ask for`, () => api(`${base}/quota/${one.id}`, { to }));
   stand = (one: Stands, level: Level | null) => this.#does(`The standing of ${one.name}`, () => api(`${base}/standing/${one.id}`, { level }));
 }

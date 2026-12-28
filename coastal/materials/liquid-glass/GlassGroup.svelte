@@ -65,7 +65,8 @@
   let parent = $state.raw<GlassSurfaceHandle>();
   let fallback = $state(false);
   let serial = 0;
-  let extent = 0;
+  /** How far its members reach past it, to the sides and up and down. Each for itself: one far below it would otherwise make its picture as wide as it is high. */
+  let across = 0, along = 0;
   let dirty = true;
 
   const touch = () => {
@@ -95,8 +96,8 @@
       tint: own.tint ?? null,
       appearance: own.appearance ?? first('appearance'),
       specular: own.specular ?? first('specular'),
-      overhang: Math.max(overhang + 2, extent),
-      overhangY: Math.max(overhangY + 2, extent),
+      overhang: Math.max(overhang + 2, across),
+      overhangY: Math.max(overhangY + 2, along),
       lensHeight,
       body: false,
     };
@@ -119,7 +120,8 @@
         onTone(listener) { return parent?.onTone(listener) ?? (() => {}); },
         setShapes(shapes, layer = 'default') { member.layers.set(layer, shapes); touch(); },
         update(next) { member.options = { ...member.options, ...next }; member.radii = undefined; touch(); },
-        remove() { members.delete(node); node.removeAttribute('data-lg-member'); touch(); },
+        // Turned into something that is no glass it stays one of the group, and its markup said so before this runs.
+        remove() { members.delete(node); if (!node.dataset.plain) node.removeAttribute('data-lg-member'); touch(); },
       };
       return handle;
     },
@@ -137,12 +139,9 @@
     }
     const handle = scene.addSurface(host, untrack(readOptions));
     parent = handle;
-    let live = true;
     let previous: readonly Shape[] = [];
     const still = resized(touch, host);
-    void scene.drawn().then(() => {
-      if (live) fallback = !!scene.error;
-    });
+    const heard = scene.onAway((away) => { fallback = away; });
     const stop = scene.animate(() => {
       if (!dirty && !scene.layoutChanged) return false;
       const changed = dirty;
@@ -152,7 +151,7 @@
       // A piece that can connect pulls a longer thread, which thins until it snaps. Its neighbours answer in kind.
       const connects = !!host.querySelector('[data-lg-piece]');
       const shapes: Shape[] = [];
-      let reach = 0;
+      let wide = 0, high = 0;
       const tints = [...members.values()].map(({ options: { tint } }) => (tint ? parseColor(tint) : null));
       // Where two flow together the tint runs out. Without one of its own a member takes the colour at no strength, so it does not turn grey on the way.
       const plain = tints.find((tint) => tint);
@@ -177,12 +176,13 @@
         }
         if (!body) {
           const grow = Math.max(box.width, box.height) / 3;
-          reach = Math.max(reach, -box.x + grow, -box.y + grow,
-            box.x + box.width - host.offsetWidth + grow, box.y + box.height - host.offsetHeight + grow);
+          wide = Math.max(wide, -box.x + grow, box.x + box.width - host.offsetWidth + grow);
+          high = Math.max(high, -box.y + grow, box.y + box.height - host.offsetHeight + grow);
         }
         for (const shape of local) {
           const placed = shapeWithin(shape, box, size), { rect } = placed;
-          reach = Math.max(reach, -rect.x, -rect.y, rect.x + rect.width - host.offsetWidth, rect.y + rect.height - host.offsetHeight);
+          wide = Math.max(wide, -rect.x, rect.x + rect.width - host.offsetWidth);
+          high = Math.max(high, -rect.y, rect.y + rect.height - host.offsetHeight);
           shapes.push({
             ...placed, stretchLabels: false,
             tint: body && shape.role === 'body' ? shape.tint ?? own : shape.tint,
@@ -191,19 +191,18 @@
           });
         }
       }
-      const required = Math.ceil((reach + 4) / 32) * 32;
-      const grew = required > extent;
-      if (grew) extent = required;
+      const far = (reach: number) => Math.ceil((reach + 4) / 32) * 32;
+      const grew = far(wide) > across || far(high) > along;
+      if (grew) { across = Math.max(across, far(wide)); along = Math.max(along, far(high)); }
       if (changed || grew) handle.update(grew ? readOptions() : ownOptions);
       if (!sameShapes(previous, shapes)) {
         previous = shapes;
         handle.setShapes(shapes, 'members');
       }
-      if (scene.error && !fallback) fallback = true;
       return false;
     }, { movesLayout: false });
     return () => {
-      live = false;
+      heard();
       still();
       stop();
       handle.remove();

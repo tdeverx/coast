@@ -21,7 +21,6 @@
   const trip = new Trip(), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // The menu's button says which one this is.
   const bar = useBar();
-  $effect(() => () => { bar.world = undefined; });
   let asking: AbortController | undefined;
   /** `quiet`: something changed, so what is shown stays until the new answer is there. */
   async function load(quiet = false) {
