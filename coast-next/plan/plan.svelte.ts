@@ -39,6 +39,8 @@ export const liked = (who: string[]) => { const many = ({ id }: Title) => who.fi
 export class Plan {
   titles = $state.raw<Title[]>([]);
   who = $state.raw<string[]>([]);
+  /** What whoever plans it calls it. */
+  called = $state('');
   now = $state(false);
   day = $state(0);
   at = $state<number>();
@@ -64,7 +66,8 @@ export class Plan {
   }
   readonly minutes = $derived(this.titles.reduce((sum, one) => sum + long(one), 0) + Math.max(0, this.titles.length - 1) * this.pause);
   readonly faces = $derived(this.who.map(faceOf));
-  readonly name = $derived(!this.titles.length ? 'A movie' : this.titles.length === 1 ? this.titles[0]!.name : `${this.titles.length} movies`);
+  readonly what = $derived(!this.titles.length ? 'A movie' : this.titles.length === 1 ? this.titles[0]!.name : `${this.titles.length} movies`);
+  readonly name = $derived(this.called.trim() || this.what);
   readonly set = $derived(this.now || this.at !== undefined);
   readonly when = $derived(this.offers.length ? (this.offers.length === 1 ? clocked(this.offers[0]!) : `${this.offers.length} times to choose`) : this.now ? 'Right now' : this.at === undefined ? 'When?' : `${ahead[this.day]!.label} at ${clock(this.at)}`);
   readonly over = $derived(this.now ? `${spoken(this.minutes || LONG)} together` : this.at === undefined ? spoken(this.minutes || LONG) : `Over at ${clock(this.at + (this.minutes || LONG))}`);

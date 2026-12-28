@@ -48,7 +48,7 @@
     says?: Snippet;
     /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. */
     steps?: boolean;
-    /** How high its cards are. `large` is as high as a panel, as a large card is. */
+    /** How high its cards are. `large` is as high as a panel, as a large card is. With `list="cards"` they are as large in a `Side` as they are on a page. */
     size?: 'normal' | 'large';
     /** A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. */
     mark?: string;
@@ -114,8 +114,8 @@
   const fit = (cards: boolean): Attachment<HTMLElement> => (node) => {
     if (!cards) return;
     let times = 1;
-    // Their usual size where this stands: smaller in a `Side`.
-    const base = (node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
+    // Their usual size where this stands: smaller in a `Side`, unless they are what it is there for.
+    const base = (size !== 'large' && node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
     const fill = () => {
       // As it is laid out, not as it is drawn: a card may still be growing into place.
       const first = node.firstElementChild, one = first ? parseFloat(getComputedStyle(first).width) : 0;

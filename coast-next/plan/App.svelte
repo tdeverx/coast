@@ -50,7 +50,7 @@
   }
   const opens = () => {
     const id = `plan ${number} ${from} ${party} ${theirs} ${many}`;
-    hub.beside = { id, title: theirs ? `${me.name} asks you along` : party ? 'Your party' : idea.as === 'whole' ? '' : 'Plan a party', content: planner, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
+    hub.beside = { id, title: theirs ? `${me.name} asks you along` : idea.as === 'whole' ? '' : party ? 'Your party' : 'Plan a party', content: planner, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
   };
   /** Begins again, with what the place it starts from knows. */
   const start = () => { plan.stop(); plan = made(); many += 1; whose = 'you'; if (idea.as === 'after') plan.ask(); opens(); };
@@ -91,7 +91,7 @@
     {#if plan.answers[friend] === 'yes'}<Button tinted tone="danger" danger label="Can’t go" onclick={() => plan.says(friend, 'no')} />{:else}<Button tinted tone="success" label={plan.offers.length && !can ? 'Pick what you can make' : 'I’m in'} disabled={!!plan.offers.length && !can} onclick={() => plan.says(friend, 'yes')} />{/if}
   {:else if plan.asked && plan.offers.length}<Button tinted tone="success" label={plan.best && plan.voted ? `Make it ${clocked(plan.best).replace(/^T/, 't').replace(/^t(ue|hu)/, 'T$1')}` : 'Waiting for answers'} disabled={!plan.voted} onclick={() => plan.best && plan.settle(plan.best)} />
   {:else if plan.asked}<Button icon="play" label="Start now" onclick={() => { if (plan.titles[0]) does.play(plan.titles[0]); }} />
-  {:else if idea.as === 'whole' && (plan.after || plan.missing)}<Button label={plan.has(plan.step) ? 'Next' : { who: 'Pick who comes', what: 'Pick something to watch', when: 'Pick a time' }[plan.step]} disabled={!plan.has(plan.step)} onclick={() => { const to = plan.after ?? plan.next; if (to) plan.step = to; }} />
+  {:else if idea.as === 'whole' && (plan.after || plan.missing)}<Button label={plan.has(plan.step) ? 'Next' : { who: 'Pick who comes', what: 'Next', when: 'Pick a time' }[plan.step]} disabled={!plan.has(plan.step)} onclick={() => { const to = plan.after ?? plan.next; if (to) plan.step = to; }} />
   {:else if idea.as === 'steps' && (plan.next || !plan.answered)}<Button label="Next" disabled={!plan.answered} onclick={() => { if (plan.next) plan.step = plan.next; }} />
   {:else}<Button tinted tone="success" disabled={!!plan.missing} label={plan.missing ?? `${plan.now ? 'Start with' : 'Ask'} ${and(plan.who)}`} onclick={plan.ask} />{/if}
 {/snippet}
