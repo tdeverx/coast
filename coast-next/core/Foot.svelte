@@ -2,18 +2,15 @@
 <script lang="ts">
   import { Button, Cell, Dock, Group, Segmented, Stack, Surface, Swap, screen } from '../../coastal';
   import { chosen, type Setting } from '../../src/next/narrow';
-  import { partsOf, viewsOf, type View } from '../progress/views';
-  import { inPart } from '../see-all/data';
-  import { useCore, type Span } from './core.svelte';
+  import type { View } from '../progress/views';
+  import { useCore } from './core.svelte';
   const core = useCore();
-  const parts = $derived(partsOf(viewsOf(false), [], core.part).map((one) => ({ ...one, disabled: !inPart(one.value as View).length })));
-  const spans = [{ value: 'day', label: 'Day' }, { value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }];
   const orders = [{ value: 'title', label: 'A to Z' }, { value: 'added', label: 'Newest' }, { value: 'year', label: 'Year' }, { value: 'long', label: 'Length' }, { value: 'stars', label: 'Stars' }];
   /** On a phone what is chosen least is only in the filter. */
   const ordersHere = $derived(orders.filter(({ value }) => !screen.phone || value !== 'long'));
   const which = $derived.by(() => {
     const { page } = core.at;
-    if (page === 'calendar') return 'calendar';
+    if (page === 'upcoming') return 'upcoming';
     if (page === 'progress') return 'progress';
     if (page === 'genre' || page === 'studio' || page === 'person') return 'whole';
     if (page === 'cast') return 'cast';
@@ -34,11 +31,8 @@
 
 <Dock at="bottom" wide {shown}>
   <Swap id={which} what={which}>{#snippet children(which)}<Stack center><Group>
-    {#if which === 'calendar'}
-      <Button bare icon="left" label="The {core.span} before" onclick={() => core.step(-1)} />
-      <Segmented label="How much of it" options={spans} bind:value={() => core.span, (to) => core.spans(to as Span)} />
-      <Button bare icon="right" label="The {core.span} after" onclick={() => core.step(1)} />
-    {:else if which === 'progress'}<Segmented label="Progress" options={parts} bind:value={() => core.part, (to) => { core.part = to as View; }} />
+    {#if which === 'upcoming'}<Segmented label="See it as" options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'guide', label: 'Guide' }]} bind:value={() => core.coming, (to) => { core.coming = to as 'guide'; scrollTo({ top: 0, behavior: 'instant' }); }} />{#if core.coming === 'guide' && core.away}<Button icon="clock" label="Now" onclick={() => core.toNow()} />{/if}
+    {:else if which === 'progress'}<Segmented label="Progress" options={core.parts} bind:value={() => core.part, (to) => { core.part = to as View; }} />
     {:else if which === 'whole'}
       <Segmented label="See it as" options={[{ value: 'rows', label: 'Rows' }, { value: 'all', label: 'All' }]} bind:value={() => core.wholeNow, (to) => { core.whole = { ...core.whole, [core.at.page]: to as 'rows' | 'all' }; scrollTo({ top: 0, behavior: 'instant' }); }} />
     {:else if which === 'cast'}<Segmented label="Who" options={[{ value: 'cast', label: 'Cast' }, { value: 'crew', label: 'Crew' }]} bind:value={core.crew} />
@@ -46,6 +40,6 @@
     {:else if which === 'list'}{@render shuffle()}
     {:else if which === 'order'}<Segmented label="Order" options={ordersHere} bind:value={() => core.saidNow.order, (to) => { core.say({ order: to as 'title' }); scrollTo({ top: 0, behavior: 'instant' }); }} />{@render shuffle()}
     {:else if which === 'types'}<Segmented label="Library" options={[{ value: 'movies', label: 'Movies' }, { value: 'shows', label: 'Shows' }, { value: 'music', label: 'Music', disabled: true }, { value: 'books', label: 'Books', disabled: true }, { value: 'games', label: 'Games', disabled: true }]} bind:value={() => core.at.page, (to) => core.go({ page: to as 'movies' })} />{@render shuffle()}
-    {:else}<Surface material="glass" shape="round" fit>{#each core.settings.filter(({ key }) => key !== 'long') as setting (setting.key)}{@render word(setting)}{/each}</Surface>{@render shuffle()}{/if}
+    {:else}<Surface material="glass" shape="round" fit>{#each core.settings.filter(({ key }) => core.atFoot.includes(key)) as setting (setting.key)}{@render word(setting)}{/each}</Surface>{@render shuffle()}{/if}
   </Group></Stack>{/snippet}</Swap>
 </Dock>

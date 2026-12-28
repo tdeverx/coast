@@ -12,7 +12,7 @@
   const art = (lot: Lot) => { const found = lot.ids.map(titleOf).find((title) => title?.wide); return found && pool.wideOf(found); };
 </script>
 
-{#snippet none()}<Empty sky="night" title="Nothing like that" line="Something is set in the filter."><Button material="clear" icon="refresh" label="Back to normal" onclick={core.clear} /></Empty>{/snippet}
+{#snippet none()}<Empty sky="night" title="Nothing like that" line="Something is set in the filter."><Button material="clear" icon="refresh" label="Back to normal" onclick={() => core.clear(core.settings)} /></Empty>{/snippet}
 
 <Section title={core.page.name} alone list="whole" shown={JSON.stringify(core.saidNow)} instead={lots.length ? undefined : none}>
   <Letters label="Go to" marks={marksOf(lots, order)} {at} onto={(id) => { at = id; list?.show(id); }}>
