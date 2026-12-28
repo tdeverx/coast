@@ -62,6 +62,8 @@ export const styleFiles = [
   'src/lib/ui/controls/work.svelte.ts',
   'src/lib/catalogue/overrides/presentation.server.ts',
   'src/lib/music/history.server.ts',
+  'src/lib/social/word-place.server.ts',
+  'tests/word-places-db.test.ts',
   'tests/source-style.test.ts',
   'tests/sequence-transaction-db.test.ts',
 ];

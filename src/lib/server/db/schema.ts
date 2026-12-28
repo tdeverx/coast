@@ -1651,7 +1651,42 @@ export const socialActivity = pgTable('social_activity', {
 export const socialReactions = pgTable('social_reactions', {
   userId: uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   targetKind: text('target_kind').notNull(), targetId: uuid('target_id').notNull(), emoji:text('emoji').notNull(),updatedAt:updatedAt(),
-},t=>[primaryKey({columns:[t.userId,t.targetKind,t.targetId]}),check('social_reaction_kind',sql`${t.targetKind} in ('work','activity')`),check('social_reaction_emoji',sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`)]);
+}, t => [
+  primaryKey({ columns: [t.userId, t.targetKind, t.targetId] }),
+  index('social_reactions_target_idx').on(t.targetKind, t.targetId),
+  check('social_reaction_kind', sql`${t.targetKind} in ('work','activity','word')`),
+  check('social_reaction_emoji', sql`${t.emoji} in ('❤️','😂','😮','😢','🔥')`),
+]);
+
+/** One conversation per title. Answers share their parent's place. A review uses the title's existing rating. */
+export const socialWords = pgTable('social_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  kind: text('kind').$type<'comment' | 'review'>().notNull(),
+  parentId: uuid('parent_id').references((): AnyPgColumn => socialWords.id, { onDelete: 'cascade' }),
+  /** The exact episode, track or recording. Keep the marker if it disappears. Clearing it would move spoilers to the start. */
+  placeId: uuid('place_id'),
+  /** Whole seconds, pages or minutes played in that place. */
+  at: integer('at'),
+  finished: boolean('finished').notNull().default(false),
+  body: text('body'),
+  createdAt: createdAt(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+}, t => [
+  uniqueIndex('social_words_review_unique').on(t.userId, t.workId).where(sql`${t.kind} = 'review'`),
+  index('social_words_work_idx').on(t.workId, t.kind, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_user_idx').on(t.userId, t.createdAt, t.id).where(sql`${t.parentId} is null`),
+  index('social_words_parent_idx').on(t.parentId, t.createdAt, t.id).where(sql`${t.parentId} is not null`),
+  check('social_words_kind', sql`${t.kind} in ('comment','review')`),
+  check('social_words_body', sql`case when ${t.body} is null then ${t.kind} = 'review'
+    else char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> '' end`),
+  check('social_words_at', sql`${t.at} >= 0 and not ${t.finished} or ${t.at} is null`),
+  check('social_words_reply', sql`${t.parentId} is null or ${t.kind} = 'comment' and ${t.parentId} <> ${t.id}`),
+  check('social_words_whole', sql`(${t.kind} = 'comment' and ${t.parentId} is null)
+    or (${t.placeId} is null and ${t.at} is null and not ${t.finished})`),
+]);
+
 export const socialRecommendations = pgTable('social_recommendations', {
   id:uuid('id').primaryKey().defaultRandom(), senderId:uuid('sender_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   recipientId:uuid('recipient_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
