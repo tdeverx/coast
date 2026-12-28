@@ -99,7 +99,7 @@ function screen(title: Title, { core, plays, chosen, choose }: With): Sheet {
   return {
     top: [top], about: () => aboutTitle(title),
     stars: !show && moment === 'seen' && !clip && look === undefined,
-    acts: () => ({ main: [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : again ? 'Watch again' : begun ? 'Resume' : 'Play', onclick: play }], more: [{ icon: 'star', label: 'Review', onclick: () => social.review(thingOf(title)) }, { icon: 'send', label: 'Send to a friend', onclick: () => social.send(thingOf(title)) }] }),
+    acts: () => ({ main: [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : again ? 'Watch again' : begun ? 'Resume' : 'Play', onclick: play }], more: [{ icon: 'send', label: 'Send to a friend', onclick: () => social.send(thingOf(title)) }] }),
     rows: [
       ...(show ? [{ key: 'episodes', name: 'Episodes', as: 'slices' as const, slices, at: Math.floor(EPISODE) - 2, along: true, here: chosen, onpick: choose }] : []),
       ...(talks.some(({ key }) => key === id) ? [{ key: 'talk', name: 'Comments', as: 'talk' as const, talk: id }] : []),

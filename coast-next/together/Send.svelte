@@ -1,4 +1,4 @@
-<!-- Who something goes to, in the sidebar. Picked, the chat opens for the words that go with it. -->
+<!-- Who something goes to, in the sidebar. Picked, the line for the words that go with it stands in its place. -->
 <script lang="ts">
   import { Cell, Cells } from '../../coastal';
   import { names, someone, type Thing } from './data';

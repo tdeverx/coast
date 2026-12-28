@@ -1,4 +1,4 @@
-<!-- One comment away from the others it was said among, like on the page of who said it: what it is about and where in it, and under that the message it is everywhere. A press points the chat at it. -->
+<!-- One comment away from the others it was said among, like on the page of who said it: what it is about and where in it, and under that the message it is everywhere. A press opens it in the sidebar. -->
 <script lang="ts">
   import { Bubble, Group, Stack, Text } from '../../coastal';
   import { YOU, faceOf, nameOf, type Said } from './data';
