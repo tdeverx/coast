@@ -31,7 +31,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, brought = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -72,6 +72,8 @@
     quiet?: boolean;
     /** It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. */
     fresh?: boolean;
+    /** What it stands in brings it and takes it away, so it has no movement of its own. That also says when it is gone. */
+    brought?: boolean;
     /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
     reel?: HTMLVideoElement;
     /** What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. */
@@ -108,7 +110,7 @@
   $effect(() => {
     const wanted = open && !aside, beside = aside;
     untrack(() => {
-      still = fresh && !beside && !away;
+      still = (fresh || brought) && !beside && !away;
       away = beside;
       if (still) from = undefined;
       else if (wanted) from = flight.place?.(false) ?? from; else from = flight.place?.(true) ?? from;
@@ -194,10 +196,10 @@
   <!-- On a sheet of its own, or its blur would show the words of the page that lies under all of this. -->
   {#if lead}<div class="next" inert={!aside} {@attach fade(() => open, 'push', { gone: () => { lead = undefined; gone(); } })}><Plane past><div class="under"></div><div class="lead"><Hero full titles={[lead]} covered={covered || !aside}>{#snippet actions()}<Button material="clear" icon="play" label="Play now" onclick={onnext} />{/snippet}</Hero></div></Plane></div>{/if}
   <Plane past>
-    <div class="screen" {@attach focus(() => !still || up)}>
-      <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
+    <div class="screen" {@attach focus(() => brought || !still || up)}>
+      <div class="behind" {@attach fade(() => brought ? 1 - pulled : up && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => brought || up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => brought || up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
         {#if song && record}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}

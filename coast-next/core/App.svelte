@@ -3,7 +3,7 @@
   The sidebar has every page there is, and what of this can be set another way.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { untrack, type Component, type Snippet } from 'svelte';
   import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
   import type { MediaView } from '../../src/lib/ui/types';
   import Among from '../player/Among.svelte';
@@ -18,13 +18,19 @@
   import Asking from '../settings/Asking.svelte';
   import Detail from './backstage/Detail.svelte';
   import { rooms } from './backstage/things.svelte';
-  import { provideCore } from './core.svelte';
+  import { provideCore, type At } from './core.svelte';
   import Foot from './Foot.svelte';
   import { albums, alongOf, collectionOf, gameOf, games, issuesOf, nextIn, read, runOf, runs, seenIn, seriesOf, bookOf, books, wholeOf } from './media';
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
   import { providePlays } from './plays.svelte';
 
+  let { turns: Turns, over: Over, tries }: {
+    /** What takes one page to the next, in place of a `Swap`, and what plays on and off the whole screen. For trying other ways. */
+    turns?: Component<{ children: Snippet<[At]> }>; over?: Component<{ children: Snippet }>;
+    /** What stands over all of it to try things with. */
+    tries?: Snippet;
+  } = $props();
   const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
   $effect(() => () => server.stop());
   $effect(() => { grey.on = core.greys; });
@@ -71,10 +77,12 @@
 
 <svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
-{#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
+{#snippet place(at: At)}<Place {at} />{/snippet}
+{#snippet content()}{#if Turns}<Turns children={place} />{:else}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/if}{/snippet}
 {#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
-{#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
+{#snippet stage()}{#if Over}<Over children={film} />{:else}{@render film()}{/if}{/snippet}
+{#snippet film()}<FullPlayer brought={!!Over} playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
 {#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
   <Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} shown={!alone && (!playback.whole || plays.controls || core.hub)} />
 </Player>{/snippet}
@@ -95,6 +103,6 @@
   {/each}</Cells></Stack>{/each}
 </Stack></Side><Asking />{/snippet}
 {#snippet player()}<Chat at="left" {lines} player={held ?? line} alone={!core.party} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
-{#snippet toast()}<Picking picks={core.picks} />{/snippet}
+{#snippet toast()}<Picking picks={core.picks} />{@render tries?.()}{/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} {hub} {pill} {player} {toast} />

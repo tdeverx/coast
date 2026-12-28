@@ -27,6 +27,7 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `covered` | `boolean` | `false` | Something else has the screen for a moment, like the side. It plays on, and its controls and keys wait. |
 | `quiet` | `boolean` | `false` | Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. |
 | `fresh` | `boolean` | `false` | It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. |
+| `brought` | `boolean` | `false` | What it stands in brings it and takes it away, so it has no movement of its own. That also says when it is gone. |
 | `reel` | `HTMLVideoElement` |  | The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. |
 | `next` | `Featured` |  | What comes after it, once it is time for that. It takes the screen, and what plays goes on in the small player. Its `note` says when it starts. Keep it until the next one plays. |
 | `onnext` | `() => void` |  | On to the next one now. |

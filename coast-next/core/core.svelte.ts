@@ -15,7 +15,9 @@ import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
 
 /** `id`: which one, for a page there are many of. */
-export type At = { page: PageId; id?: string };
+export type At = { page: PageId; id?: string; /** Which visit it is. Back to one is that same visit, so what draws the pages can have kept it. */ visit?: number };
+/** How someone got here: to the other way to see the same, one thing deeper, from one thing to the next, somewhere else altogether, or back. */
+export type Went = 'side' | 'in' | 'next' | 'jump' | 'back';
 /** These always have a type: the first, when nobody said which. */
 const typed: PageId[] = ['discover'];
 /** How the rows of each type are called in an address. */
@@ -39,8 +41,11 @@ const read = (): At => {
 const hashOf = ({ page, id }: At) => (id ? `${page}-${page === 'library' ? id : encodeURIComponent(id)}` : page);
 const isKind = (kind: string): kind is Kind => kind in works;
 export class Core {
-  at = $state.raw<At>(read());
+  at = $state.raw<At>({ ...read(), visit: 0 });
   trail = $state.raw<At[]>([]);
+  /** How they got here last, and which way the switch at the top left went. */
+  went: Went = 'jump'; heads = 1;
+  #visits = 0; #sides = false; #backs = false;
   #tops = new Map<string, number>();
   /** Opens the search a step in: in one of its lists, or in a type. */
   find = (_: Inside) => {};
@@ -94,7 +99,7 @@ export class Core {
   readonly saidNow = $derived<Said>({ seen: this.#put.seen, long: this.#put.long, order: this.#put.order ?? this.#begins.order, genre: this.asked.genre, part: this.asked.part });
   /** Another of its words. It is the same page, so there is nothing to go back to. */
   ask = (more: Partial<Asked>) => {
-    this.at = { page: 'library', id: idOf({ ...this.asked, ...more }) };
+    this.at = { page: 'library', id: idOf({ ...this.asked, ...more }), visit: this.at.visit };
     history.replaceState(null, '', `#${hashOf(this.at)}`);
     // What only the one before had: how long a movie is, or the order of a list.
     if ('part' in more) this.#put = { ...this.#put, long: 'any', order: this.#put.order === 'long' ? undefined : this.#put.order };
@@ -134,6 +139,7 @@ export class Core {
   /** The other way to see the same: that type, that genre, that studio. */
   turn = (to: string) => {
     const { page, id } = this.at;
+    this.#sides = true; this.heads = this.ways[0]?.value === to ? -1 : 1;
     if (to === 'for-you' || to === 'guide') return this.go({ page: to });
     this.#turned = true;
     if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${houseOf(id).name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
@@ -162,15 +168,17 @@ export class Core {
   openWork = (kind: Kind, id: string) => this.go({ page: kind, id });
   /** What is only known by its name. */
   place = (page: 'collection' | 'album' | 'studio' | 'person', name: string) => this.go(page === 'collection' ? { page, id: name } : page === 'album' ? { page, id: (albums.find((one) => one.name === name) ?? albums[0]!).id } : page === 'studio' ? { page, id: houseOf(name).name } : { page });
-  back = () => this.go(this.trail.at(-1) ?? { page: 'for-you' });
+  back = () => { this.#backs = true; this.go(this.trail.at(-1) ?? { page: 'for-you' }); };
   /** The address changed, by a press here or by the browser. */
   hear = () => {
     // Not a page, so whatever is there stays.
     if (location.hash === '#backstage') { history.replaceState(null, '', `#${hashOf(this.at)}`); this.backstage.enter(); return; }
-    const next = read(), last = this.trail.at(-1), from = hashOf(this.at);
-    if (hashOf(next) === from) return;
+    const asked = read(), last = this.trail.at(-1), from = hashOf(this.at), one = this.isOne;
+    if (hashOf(asked) === from) return;
     this.#tops.set(from, scrollY);
-    const returns = !!last && hashOf(last) === hashOf(next);
+    const returns = !!last && hashOf(last) === hashOf(asked), next: At = returns ? last : { ...asked, visit: ++this.#visits };
+    this.went = returns || this.#backs ? 'back' : this.#sides ? 'side' : pages[next.page].menu || (this.searching && !pageOfOne.includes(next.page)) ? 'jump' : one && pageOfOne.includes(next.page) ? 'next' : 'in';
+    this.#sides = this.#backs = false;
     this.trail = pages[next.page].menu || this.#turned ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
     if (next.page === 'library') { this.#put = { seen: 'any', long: 'any' }; history.replaceState(null, '', `#${hashOf(next)}`); }
     this.#turned = false; this.at = next; this.look = undefined; this.searching = false; this.query = ''; this.picks.stop();
@@ -184,3 +192,16 @@ export class Core {
 const key = Symbol('core');
 export const provideCore = () => setContext(key, new Core());
 export const useCore = () => getContext<Core>(key);
+/** The same for a page that is on its way out: it goes on saying what it said while someone was there. `here` is whether someone still is. */
+export function holdCore(core: Core, here: () => boolean) {
+  const said = new Map<string | symbol, unknown>();
+  setContext(key, new Proxy(core, {
+    get(core, name) {
+      if (!here() && said.has(name)) return said.get(name);
+      const now = Reflect.get(core, name, core) as unknown;
+      if (here()) said.set(name, now);
+      return now;
+    },
+    set: (core, name, to) => Reflect.set(core, name, to, core),
+  }));
+}
