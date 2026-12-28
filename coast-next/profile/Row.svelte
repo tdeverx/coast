@@ -20,11 +20,11 @@
   };
 </script>
 <script lang="ts">
-  import { Button, Card, Deck, Empty, Kept, Rank, Rating, Section, Stub, Surface, Text, World } from '../../coastal';
+  import { Card, Cutout, Deck, Empty, Heads, Kept, Rank, Rating, Section, Stack, Stub, Surface, Swap, Text, World } from '../../coastal';
   import Title from '../card/Title.svelte';
   import Progress from '../progress/Progress.svelte';
   import * as pool from '../row-styles/pool';
-  import { around, artists, thing, type Of } from './data';
+  import { around, artists, inside, thing, type Of } from './data';
   import One from './One.svelte';
   let { of, who, kind = 'all', shares = 'all', all = () => undefined, onfriend }: {
     of: RowId; who: Person; kind?: Kind; shares?: Shares;
@@ -50,6 +50,11 @@
   const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 
   let stars = $state(5);
+  /** The one pointed at, and who of your friends loves each. */
+  let over = $state<string>();
+  const facesOf = (at: number) => pool.some(at * 3, 1 + (at % 3)), lover = $derived(ofKind(both.loved).findIndex(({ id }) => id === over));
+  /** What shows through a title that leads to all of it. Each takes another one, so no two look the same. */
+  const through = (list: Thing[], turn: number) => { const wide = list.filter(({ title }) => title?.wide); return wide.length ? wide[turn % wide.length]!.wide : list[0]?.art; };
   const ten = $derived(ofKind(who.ten)), loves = $derived(ofKind(who.loves));
   const lately = $derived(who.lately.map(({ days, did }) => ({ days, did: did.filter(({ what }) => kind === 'all' || what.kind === kind) })).filter(({ did }) => did.length));
   const lists = $derived(who.lists.filter(({ of }) => ofKind(of).length));
@@ -72,8 +77,13 @@
   {:else if of === 'same'}{#each both.same as { title, line } (title.id)}<One one={thing(title, line)} />{/each}{/if}
 {/snippet}
 {#snippet starsSay()}<Text role="title">{you ? 'You gave these' : `${who.name} gave these`}</Text><Rating label="Which rating" bind:value={() => stars, (value) => { if (value) stars = value; }} />{/snippet}
-{#snippet more()}<Button bare icon="right" label="See all" href={all('rated')} />{/snippet}
-
+{#snippet lovedSays()}<Swap id={lover < 0 ? '' : over!} what={lover < 0 ? { faces: pool.some(0, 5), says: 'Friends love these' } : { faces: facesOf(lover), says: `${and(facesOf(lover).map(({ name }) => name))} loved this` }} fit>{#snippet children({ faces, says })}<Stack across gap="nest"><Heads {faces} /><Text role="title">{says}</Text></Stack>{/snippet}</Swap>{/snippet}
+{#snippet lovesSays()}<Cutout large text="Favourites" art={through(who.loves, 0)} href={all('favourites')} />{/snippet}
+{#snippet lovesEnd()}<Text quiet>{inside(who, 'favourites').length} in all</Text>{/snippet}
+{#snippet latelySays()}<Cutout large text="Lately" art={through(inside(who, 'lately'), you ? 1 : 3)} href={all('lately')} />{/snippet}
+{#snippet latelyEnd()}<Text quiet>{lately.reduce((many, { did }) => many + did.length, 0)} in {(lately.at(-1)?.days ?? 0) + 1} days</Text>{/snippet}
+{#snippet listsSays()}<Cutout large text="Lists" art={through(inside(who, 'lists'), 2)} href={all('lists')} />{/snippet}
+{#snippet listsEnd()}<Text quiet>{lists.reduce((many, { of }, i) => many + of.length * 3 + i, 0)} titles</Text>{/snippet}
 
 {#if there}
   {#if blend.length}<Section title={`You and ${who.name}`} steps>{#each blend as one (one.id)}<One {one} />{/each}</Section>
@@ -84,12 +94,12 @@
       <Rank as="step" spans><One one={first!} large /></Rank>
       {#each others as one, i (one.id)}<Rank as="line" place={i + 2}><One {one} side /></Rank>{/each}
     </Section>
-  {:else if of === 'loves' && loves.length}<Section title="Favourites" href={all('favourites')} steps>{@render cards(of)}</Section>
+  {:else if of === 'loves' && loves.length}<Section title="Favourites" says={lovesSays} end={lovesEnd} steps>{@render cards(of)}</Section>
   {:else if of === 'again'}<Section title="Again and again" size="large" steps>{#each who.again as title (title.id)}<Title title={card(title, pool.factsOf(title))} large />{/each}</Section>
-  {:else if of === 'stars'}<Section title={`${you ? 'You' : who.name} gave these ${stars} stars`} says={starsSay} end={more} shown={String(stars)} steps>{#snippet children(many)}{#each who.stars[Number(many)]! as title (title.id)}<One one={thing(title)} />{/each}{/snippet}</Section>
+  {:else if of === 'stars'}<Section title={`${you ? 'You' : who.name} gave these ${stars} stars`} says={starsSay} shown={String(stars)} steps>{#snippet children(many)}{#each who.stars[Number(many)]! as title (title.id)}<One one={thing(title)} />{/each}{/snippet}</Section>
   {:else if of === 'lately' && lately.length}
-    <Section title="Lately" href={all('lately')} steps>{@render cards(of)}</Section>
-  {:else if of === 'lists' && lists.length}<Section title="Lists" href={all('lists')} foot steps>{#each lists as { name, of }, i (name)}<Deck {name} line={`${of.length * 3 + i} titles`} arts={of.slice(0, 3).map(({ art }) => art)} onclick={() => {}} />{/each}</Section>
+    <Section title="Lately" says={latelySays} end={latelyEnd} steps>{@render cards(of)}</Section>
+  {:else if of === 'lists' && lists.length}<Section title="Lists" says={listsSays} end={listsEnd} foot steps>{#each lists as { name, of }, i (name)}<Deck {name} line={`${of.length * 3 + i} titles`} arts={of.slice(0, 3).map(({ art }) => art)} onclick={() => {}} />{/each}</Section>
   {:else if of === 'nights'}
     <Section title={you ? 'Nights with friends' : 'Nights together'} steps>{#each nights as { title, at, faces } (title.id)}
       <Stub day={at} line={`With ${and(faces.map(({ name }) => name))}`} {faces} art={wideOf(title)} onclick={() => {}}><Card shape="wide" caption="inside" art={wideOf(title)} name={title.name} line={pool.lengthOf(title)} onclick={() => {}} /></Stub>{/each}</Section>
@@ -104,7 +114,8 @@
   {:else if of === 'friends'}<Section title={you ? 'Friends' : 'Friends you share'} steps>{#each around.filter(({ name }) => name !== who.name).slice(0, you ? undefined : 4) as { name, art, match } (name)}<Card shape="circle" caption {name} line={you ? `${match}% alike` : undefined} {art} onclick={() => name === 'Mira' && onfriend?.()} />{/each}</Section>
   {:else if of === 'stats'}<Section title="Stats" list="whole"><Surface size="panel"><Empty icon="rising" title="Stats go here" line="Left open on purpose." /></Surface></Section>
   {:else if of === 'fresh' && ofKind(both.fresh).length}{#snippet says()}<Text role="title">{who.name} loves these, new to you</Text>{/snippet}<Section title={`${who.name} loves these, new to you`} {says} steps>{@render cards(of)}</Section>
-  {:else if of === 'loved' && ofKind(both.loved).length}<Section title={you ? 'You and your friends love' : 'You both love'} steps>{@render cards(of)}</Section>
+  {:else if of === 'loved' && ofKind(both.loved).length}{#if you}<Section title="Friends love these" says={lovedSays} steps>{#each ofKind(both.loved) as one (one.id)}<One {one} onpoint={(is) => { if (is) over = one.id; else if (over === one.id) over = undefined; }} />{/each}</Section>
+    {:else}<Section title="You both love" steps>{@render cards(of)}</Section>{/if}
   {:else if of === 'apart'}<Section title="Where you disagree" steps>{@render cards(of)}</Section>
   {:else if of === 'same'}<Section title="Both in the middle of" size="large" steps>{#each both.same as { title, line } (title.id)}<Title title={card(title, line)} kind="series" large />{/each}</Section>
   {/if}
