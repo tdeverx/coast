@@ -20,7 +20,7 @@
     {#snippet choices()}{#each setting.choices as { value, label } (value)}<Cell {label} pressed={setting.value === value} one onclick={() => setting.set(value)} />{/each}{/snippet}
     <Cell icon={setting.icon} label={setting.label} value={chosen(setting).label} menu={choices} />
   {/each}
-  <Divider /><Cell icon="shuffle" label="Shuffle" onclick={any} />
+  {#if core.filters.length}<Divider />{/if}<Cell icon="shuffle" label="Shuffle" onclick={any} />
   {#if core.set}<Cell icon="refresh" label="Back to normal" onclick={() => core.clear()} />{/if}
 {/snippet}
 {#snippet left()}<Group>{@render way()}{#if core.isLibrary}<Button icon="sliders" label={core.words || 'Sort and filter'} menu={filters} />{:else if core.at.page === 'guide' && core.away}<Button icon="clock" label="Now" onclick={() => core.toNow()} />{/if}</Group>{/snippet}

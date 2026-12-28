@@ -107,10 +107,10 @@ export class Core {
     ];
     return all.filter(({ choices }) => choices.length > 1);
   });
-  /** What the menu beside the switch has: all but the type, which is chosen where someone comes in. */
-  readonly filters = $derived(this.settings.filter(({ key }) => key !== 'part'));
-  /** What of it is set, in a few words. */
-  readonly words = $derived(wordsOf(this.filters));
+  /** What the menu beside the switch has: all but the type and where it is from, which are chosen where someone comes in. */
+  readonly filters = $derived(this.settings.filter(({ key }) => key !== 'part' && key !== 'from'));
+  /** What is set, in a few words, with the row or list someone came from. */
+  readonly words = $derived(wordsOf(this.settings.filter(({ key }) => key !== 'part')).replace(/^./, (first) => first.toUpperCase()));
   readonly set = $derived(changed(this.settings).length > 0);
   clear = () => { for (const { choices, plain = choices[0]!.value, set } of changed(this.settings)) set(plain); };
 
