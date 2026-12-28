@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-How a picture answers and says that it is picked, whatever its shape. Pointed at, a sheet of glass eases in over it while the others beside it step back. Held down, the glass gets stronger. Picked, it frosts over and holds a tick. A `Card` stands its picture in one. So does anything smaller, so a face in a list and a poster on a page are one family.
+How a picture answers and says that it is picked, whatever its shape. Pointed at, a sheet of glass eases in over it while the others beside it step back, and one in black and white shows its colours. Held down, the glass gets stronger. Picked, it frosts over and holds a tick. A `Card` stands its picture in one. So does anything smaller, so a face in a list and a poster on a page are one family.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |

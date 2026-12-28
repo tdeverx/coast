@@ -70,7 +70,7 @@
 </script>
 
 <div class="room" bind:this={room}></div>
-<div class="grows" inert={!open} bind:this={element}>
+<div class="grows" data-greys="off" inert={!open} bind:this={element}>
   <div class="body" class:still data-corner bind:this={body} {@attach grows} {@attach press}>
     <Plane>
       <div class="inner" bind:this={inner}>{@render children(there)}</div>

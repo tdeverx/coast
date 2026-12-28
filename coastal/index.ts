@@ -57,6 +57,7 @@ export { corners, moved, placed, type CardBadge, type Corner, type Corners } fro
 export { default as Media } from './elements/Media.svelte';
 export { softer } from './materials/softer';
 export { grey, greyed, isMarked, unmarked } from './materials/grey';
+export { default as Greys } from './materials/Greys.svelte';
 export { default as Note } from './elements/Note.svelte';
 export { default as Empty } from './elements/Empty.svelte';
 export { default as Waiting } from './elements/Waiting.svelte';

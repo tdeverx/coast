@@ -1,5 +1,5 @@
 <!--
-  How a picture answers and says that it is picked, whatever its shape. Pointed at, a sheet of glass eases in over it while the others beside it step back. Held down, the glass gets stronger. Picked, it frosts over and holds a tick.
+  How a picture answers and says that it is picked, whatever its shape. Pointed at, a sheet of glass eases in over it while the others beside it step back, and one in black and white shows its colours. Held down, the glass gets stronger. Picked, it frosts over and holds a tick.
   A `Card` stands its picture in one. So does anything smaller, so a face in a list and a poster on a page are one family.
 -->
 <script lang="ts">
@@ -58,7 +58,7 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round class:clears data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
+<span class="look" class:small class:round class:clears data-greys={near && !small ? 'off' : undefined} data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
   <span class="face">
     {@render children()}
     <span class="over dim" data-corner={corner}></span>
