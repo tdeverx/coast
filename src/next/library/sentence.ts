@@ -2,12 +2,18 @@
 import { letterOf, type ShelfTitle } from '#lib/screen-pages.js';
 import type { Kind } from '../for-you/spread';
 
-export type Order = 'title' | 'added' | 'year' | 'long' | 'stars';
-export type Said = { /** Empty for all of them. */ genre: string; seen: 'any' | 'not' | 'loved'; long: string; order: Order };
-export const plain: Said = { genre: '', seen: 'any', long: 'any', order: 'title' };
+/** A title of a list or a genre too, where there is more to know of it. */
+export type Shelved = ShelfTitle & { kind?: string; /** What it is, where its `id` is that of its place in a list. */ work?: string; /** It can be played. Not said where all of them can. */ here?: boolean; /** Which one it is in the list, from 1. */ place?: number };
+/** `place`: as someone put them. */
+export type Order = 'title' | 'added' | 'year' | 'long' | 'stars' | 'place';
+export type Said = { /** Empty for all of them. */ genre: string; /** Only of this kind. Empty for all of them. */ part: string; seen: 'any' | 'not' | 'loved'; long: string; order: Order };
+export const plain: Said = { genre: '', part: '', seen: 'any', long: 'any', order: 'title' };
 export type Choice<Value extends string = string> = { value: Value; label: string };
 export const seens: Choice<Said['seen']>[] = [{ value: 'any', label: 'seen or not' }, { value: 'not', label: 'you haven’t seen' }, { value: 'loved', label: 'you loved' }];
 export const orders: Choice<Order>[] = [{ value: 'title', label: 'from A to Z' }, { value: 'added', label: 'newest first' }, { value: 'year', label: 'by year' }, { value: 'long', label: 'by length' }, { value: 'stars', label: 'by your stars' }];
+export const placed: Choice<Order> = { value: 'place', label: 'in your order' };
+/** What the parts of a list are called, in this order. */
+export const kinds: Choice[] = [{ value: 'movie', label: 'Movies' }, { value: 'show', label: 'Shows' }, { value: 'season', label: 'Seasons' }, { value: 'episode', label: 'Episodes' }, { value: 'collection', label: 'Collections' }, { value: 'album', label: 'Albums' }, { value: 'track', label: 'Songs' }, { value: 'artist', label: 'Artists' }, { value: 'book', label: 'Books' }, { value: 'comic', label: 'Comics' }, { value: 'game', label: 'Games' }];
 /** by hand: what people call short and long, in minutes. A show is as long as one episode of it */
 const spans: Record<Kind, (Choice & { from: number; to: number })[]> = {
   movie: [{ value: 'any', label: 'any length', from: 0, to: Infinity }, { value: 'short', label: 'under 90 minutes', from: 1, to: 90 }, { value: 'two', label: 'about two hours', from: 90, to: 130 }, { value: 'evening', label: 'a whole evening', from: 130, to: Infinity }],
@@ -17,15 +23,18 @@ export const lengths = (kind: Kind): Choice[] => spans[kind];
 /** by hand: how many stars are love */
 const LOVED = 4;
 
-export function answer(titles: ShelfTitle[], genres: string[], said: Said, kind: Kind): ShelfTitle[] {
+export function answer(titles: Shelved[], genres: string[], said: Said, kind: Kind): Shelved[] {
   const { from, to } = spans[kind].find(({ value }) => value === said.long) ?? spans[kind][0]!, genre = said.genre ? genres.indexOf(said.genre) : -1;
-  return titles.filter((one) => (!said.genre || one.genres.includes(genre)) && (said.seen === 'any' || (said.seen === 'loved' ? (one.stars ?? 0) >= LOVED : one.seen !== 2)) && (one.minutes ?? 0) >= from && (one.minutes ?? 0) < to);
+  return titles.filter((one) => (!said.genre || one.genres.includes(genre)) && (!said.part || one.kind === said.part) && (said.seen === 'any' || (said.seen === 'loved' ? (one.stars ?? 0) >= LOVED : one.seen !== 2)) && (one.minutes ?? 0) >= from && (one.minutes ?? 0) < to);
 }
 
 /** `says` stands over its mark, `short` along the side. */
-export type Lot = { key: string; mark: string; says?: string; short: string; ids: string[] };
+export type Lot = { key: string; mark: string; says?: string; short: string; ids: string[]; /** Which one each of them is, where they stand in someone's order. */ places?: number[] };
 const NONE = '–';
-function markOf(one: ShelfTitle, order: Order, kind: Kind, now: Date): Omit<Lot, 'ids'> {
+/** by hand: as many as a top ten has */
+const TEN = 10;
+function markOf(one: Shelved, order: Order, kind: Kind, now: Date): Omit<Lot, 'ids'> {
+  if (order === 'place') { const mark = String(Math.floor(((one.place ?? 1) - 1) / TEN) * TEN + 1); return { key: mark, mark, short: mark }; }
   if (order === 'title') { const mark = letterOf(one); return { key: mark, mark, short: mark }; }
   if (order === 'added') {
     const date = new Date(one.added), month = date.toLocaleDateString('en-GB', { month: 'short' }).slice(0, 3), year = String(date.getFullYear());
@@ -40,20 +49,21 @@ function markOf(one: ShelfTitle, order: Order, kind: Kind, now: Date): Omit<Lot,
   return { key: String(halves), mark, says: halves > 2 ? 'Hours' : 'Hour', short: mark };
 }
 /** `titles` come from A to Z, and so do those that are alike. */
-export function lotsOf(titles: ShelfTitle[], order: Order, kind: Kind, now = new Date()): Lot[] {
-  const by: Record<Order, ((a: ShelfTitle, b: ShelfTitle) => number) | undefined> = {
+export function lotsOf(titles: Shelved[], order: Order, kind: Kind, now = new Date()): Lot[] {
+  const by: Record<Order, ((a: Shelved, b: Shelved) => number) | undefined> = {
     title: undefined, added: (a, b) => b.added.localeCompare(a.added), year: (a, b) => (b.year ?? 0) - (a.year ?? 0),
     long: (a, b) => (a.minutes ?? Infinity) - (b.minutes ?? Infinity) || 0, stars: (a, b) => (b.stars ?? 0) - (a.stars ?? 0),
+    place: (a, b) => (a.place ?? 0) - (b.place ?? 0),
   };
   const found = new Map<string, Lot>();
-  for (const one of by[order] ? [...titles].sort(by[order]) : titles) { const mark = markOf(one, order, kind, now), had = found.get(mark.key); if (had) had.ids.push(one.id); else found.set(mark.key, { ...mark, ids: [one.id] }); }
+  for (const one of by[order] ? [...titles].sort(by[order]) : titles) { const mark = markOf(one, order, kind, now), had = found.get(mark.key); if (had) { had.ids.push(one.id); had.places?.push(one.place!); } else found.set(mark.key, { ...mark, ids: [one.id], ...(order === 'place' && { places: [one.place!] }) }); }
   // What begins with a digit or a sign comes last, wherever a language sorts it.
   const lots = [...found.values()], other = order === 'title' ? lots.findIndex(({ key }) => key === '#') : -1;
   return other < 0 ? lots : [...lots.slice(0, other), ...lots.slice(other + 1), lots[other]!];
 }
 
 /** by hand: how long something has to stand there to be forgotten, in days */
-const YEAR = 365, TEN = 10, MANY = 20;
+const YEAR = 365, MANY = 20;
 const some = <Item>(all: Item[], many: number, dice: () => number) => all.map((one) => [dice(), one] as const).sort(([a], [b]) => a - b).slice(0, many).map(([, one]) => one);
 /** What stands over the sentence. A row that would be too short is not there. */
 export function shelvesOf(titles: ShelfTitle[], now = new Date(), dice = Math.random) {

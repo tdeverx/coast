@@ -187,19 +187,18 @@ export async function listCandidateIds(userId:string, options:unknown,viewerId=u
   return rows.map(row=>row.id);
 }
 
-export async function listsData(userId:string,rawOptions:unknown={},viewerId=userId,progressPresentation?: 'saved') {
-  const {lists,selected,selectedIds,total,page,pages,pageSize,input}=await listPlan(userId,rawOptions,viewerId);
-  const db=getDb();
+/** The cards of these entries of a list, or of what was saved, in this order. Each knows its place there. */
+export async function entryCards(userId:string,viewerId:string,selected:{id:string;playlist:boolean}|null,selectedIds:{id:string;entryId?:string}[],progressPresentation?:'saved') {
   const views = new Map(
     (
       await workCards(userId,viewerId,selectedIds.map(row=>row.id),false,progressPresentation)
     ).map((item) => [('workId' in item?item.workId:undefined)??item.id, item])
   );
   const sequence = selected?.playlist
-    ? await sequenceEntries(userId, { kind: 'playlist', id: selected.id }, db, selectedIds.flatMap(row=>row.entryId?[row.entryId]:[]))
+    ? await sequenceEntries(userId, { kind: 'playlist', id: selected.id }, getDb(), selectedIds.flatMap(row=>row.entryId?[row.entryId]:[]))
     : [];
   const entriesById = new Map(sequence.map((entry) => [entry.entryId, entry]));
-  const items = selectedIds.flatMap<MediaView|MediaCardPresentation>((row) => {
+  return selectedIds.flatMap<MediaView|MediaCardPresentation>((row) => {
     const view = views.get(row.id);
     if (!view) return [];
     const item = {
@@ -218,6 +217,11 @@ export async function listsData(userId:string,rawOptions:unknown={},viewerId=use
         : { ...item, sequence: { ...source, entryId: row.entryId } },
     ];
   });
+}
+
+export async function listsData(userId:string,rawOptions:unknown={},viewerId=userId,progressPresentation?: 'saved') {
+  const {lists,selected,selectedIds,total,page,pages,pageSize,input}=await listPlan(userId,rawOptions,viewerId);
+  const items = await entryCards(userId,viewerId,selected,selectedIds,progressPresentation);
   return {
     lists,
     selected,

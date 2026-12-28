@@ -7,6 +7,7 @@
   import Everyone from './Everyone.svelte';
   import type { Hub } from './hub.svelte';
   import PersonSide from '../makers/PersonSide.svelte';
+  import Beside from '../lists/Beside.svelte';
   import One from './One.svelte';
   import Party from './Party.svelte';
   let { hub, id, whole, strip = false }: {
@@ -26,6 +27,7 @@
 {#if id === 'settings'}<Mini settings={hub.settings} themes={hub.themes} who={hub.user()?.id ?? ''} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
+{:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />

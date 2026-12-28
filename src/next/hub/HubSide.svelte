@@ -1,6 +1,6 @@
 <!-- The hub itself: who you are, what is going on, your friends, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Empty, Rows, Side, Stack, Switcher, Timeline, type Person, type SidePage } from 'coastal';
+  import { Button, Cell, Cells, Empty, Rows, Side, Stack, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
@@ -51,7 +51,7 @@
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={(hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={hub.place === 'list' && !screen.narrow ? undefined : hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={(hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

@@ -10,7 +10,7 @@ import type { Themes } from '../settings/themes.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'list';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -102,6 +102,8 @@ export class Hub {
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
   ask = (...at: string[]) => { this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  /** The list that is being made or changed. */
+  list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
   out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
