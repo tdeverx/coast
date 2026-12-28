@@ -14,8 +14,8 @@
   let look = $state<number>();
   const there = (at: number) => titles[Math.min(titles.length - 1, Math.max(0, Math.floor(at)))]!, show = (at?: number) => { if (at !== undefined) look = Math.floor(at) + 0.5; };
   const page = $derived<Held>({ hands, play: 'Resume', onplay: () => {}, onstop: () => {}, onlook: show, onseek: show, onback: () => show((look ?? 2) - 1), onskip: () => show((look ?? 2) + 1),
-    playing: { kind: 'page', id: 'show', title: 'A show', at: 2.4, length: titles.length, look, chapters: [{ at: 0, title: 'Season 1' }, { at: 3, title: 'Season 2' }], what: (at) => ({ id: there(at).id, name: there(at).name, art: there(at).wide, at: `${titles.indexOf(there(at)) + 1} of ${titles.length}`, rest: `${titles.length - titles.indexOf(there(at)) - 1} to go` }) },
-    pages: of === 'world' ? [{ id: 'back', icon: 'history', label: 'Back to where you are', disabled: look === undefined, onclick: () => (look = undefined) }, { id: 'order', icon: 'sliders', label: 'Order', menu: words }] : [] });
+    playing: { kind: 'page', one: 'episode', id: 'show', title: 'A show', at: 2.4, length: titles.length, look, chapters: [{ at: 0, title: 'Season 1' }, { at: 3, title: 'Season 2' }], what: (at) => ({ id: there(at).id, name: there(at).name, art: there(at).wide, at: `${titles.indexOf(there(at)) + 1} of ${titles.length}`, rest: `${titles.length - titles.indexOf(there(at)) - 1} to go` }) },
+    pages: [{ id: 'back', icon: 'history', label: 'Back to where you are', disabled: look === undefined, onclick: () => (look = undefined) }, ...(of === 'world' ? [{ id: 'order', icon: 'sliders', label: 'Order', menu: words } as const] : [])] });
   const player = $derived<Held>({ hands, playing: { ...film, at }, volume, muted, pages: [{ id: 'words', icon: 'subtitles', label: 'Subtitles', content: words }],
     onplay: () => {}, onstop: () => {}, onseek: (to) => (at = to), onvolume: (to) => { volume = to; muted = false; }, onmute: () => (muted = !muted) });
 </script>

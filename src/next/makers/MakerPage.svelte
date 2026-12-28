@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Cell, Cutout, Guide, Hero, Page, Rank, Section, Segmented, Text, screen } from 'coastal';
+  import { Button, Cell, Cutout, Guide, Hero, Page, Rank, Section, Segmented, Text } from 'coastal';
   import type { MakerAnswer, MakerKind, MakerPart } from '#lib/media/makers.js';
   import type { TonightAnswer } from '#lib/recommendations/your-rows.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
@@ -46,7 +46,7 @@
     {#if it.newest.length}<Section title="Newest" size="large" steps>{#each it.newest as one (one.id)}<Title title={shownOf(one)} large {known} />{/each}</Section>{/if}
     {#if it.best.length}<Section title={`Best of ${name}`} steps>{#each it.best as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still {known} /></Rank>{/each}</Section>{/if}
     {#if it.decades.length}<Section title="Through the years" steps>{#each it.decades as { from, items } (from)}{#each items as one, i (one.id)}{#snippet card()}<Title title={ofYear(one)} caption {known} />{/snippet}{#if i}{@render card()}{:else}<Rank place={said(from)} art={picturesOf(one, true)[0]}>{@render card()}</Rank>{/if}{/each}{/each}</Section>{/if}
-    {#if screen.narrow && it.story}<Section title="Story" list><Text as="p" role="read">{it.story}</Text></Section>{/if}
+    {#if it.story}<Section title="About" list><Text as="p" role="read">{it.story}</Text></Section>{/if}
     <ListOf {list} whole {known} says={everything} end={choices} none={which === 'here' ? 'None of it is in your library' : 'You have all of it'} />
   {/if}
 </Page>

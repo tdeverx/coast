@@ -7,7 +7,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
+  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rank, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
   import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ReadingDetailData } from '#lib/reading/presentation.js';
@@ -162,7 +162,7 @@
   const rates = $derived(can.use && !own.comes && moment !== 'seen');
   const stars = $derived(moment === 'seen' && !clip);
   const sets = $derived(item?.kind === 'movie' && !from.visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
-  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['story', 'friends', 'cast', 'trailers', 'about']);
+  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'trailers', 'about']);
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -182,6 +182,8 @@
       facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: from.visits ? undefined : episodeNote(episode),
     };
   });
+  /** All of it stands at the foot, as the top only has room for its first lines. It is about whatever stands up there. */
+  const story = $derived(episode ? episode.overview : plain?.story);
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
   const about = $derived(episode ?? item), goes = $derived(episode ?? detail?.next ?? undefined);
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), scores = $derived(scoresOf(tmdb, trakt)), reviews = $derived(reviewsOf(tmdb, trakt)), details = $derived(detail && known ? detailsOf(from.visits ? { ...detail, availability: [] } : detail, tmdb) : []);
@@ -196,13 +198,13 @@
   const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
   // A collection: how far you are in it, and which title is in view.
   const members = $derived(from.visits ? [] : detail?.members ?? []), reach = $derived(reachedIn(members, (one) => changed.of(one))), inView = $derived.by(() => { const one = members.findIndex(({ id }) => id === watched); return one < 0 || one === Math.floor(reach) ? undefined : one; });
-  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming?.available && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
+  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
   useAlong(() => {
     if (stage !== 'ready' || !item) return undefined;
     const what = { id: item.id, name: nameOf(item), onplay: playNext };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
     if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); } });
-    if (members.length > 1) return setLine({ ...what, onplay: playSet, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
+    if (members.length > 1) return setLine({ ...what, onplay: playSet, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
     return undefined;
   });
 </script>
@@ -227,7 +229,7 @@
           {/if}
           {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
           {#if it.id !== item.id}<Button bare material="none" icon="close" label={`Back to ${nameOf(item)}`} onclick={() => (chosen = undefined)} />
-          {:else if look !== undefined}<Button bare material="none" icon="close" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
+          {:else if look !== undefined}<Button bare material="none" icon="history" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
         {/snippet}
       </TitleMenu>
     {/key}
@@ -248,10 +250,7 @@
 {#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away={!!href} />{/each}{/snippet}
 
 {#snippet part(which: Row)}
-  {#if which === 'story'}
-    <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
-    {#if screen.narrow && lead?.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
-  {:else if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
+  {#if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
   {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew" href={from.visits || !item ? undefined : castHref(item.id)}>{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : personHref(one)} onclick={from.visits ? undefined : meets({ id: one, name, art, line: as || undefined })} />{/each}</Section>{/if}
   {:else if which === 'trailers'}
     {#if clips.length && item}
@@ -263,9 +262,10 @@
     {/if}
   {:else if which === 'set'}{#if sets.length}<Section title="Collections" foot steps>{#each sets as one (one.id)}<Deck name={nameOf({ kind: 'collection', title: one.title })} line={`${one.items.length} titles`} arts={one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3)} onclick={() => void goto(`/media/${one.id}`)} />{/each}</Section>{/if}
   {:else}
-    {#if known && item && (rates || scores.length || details.length)}
+    {#if item && (story || (known && (rates || scores.length || details.length)))}
       <Section title="About" list>
-        {#if rates || scores.length || reviews.length}
+        {#if story}<Swap id={episode?.id ?? item.id} what={story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap>{/if}
+        {#if known && (rates || scores.length || reviews.length)}
           <Cells label="Ratings">
             {#if rates}<TitleMenu title={shownOf(item)} now={own} {can}>{#snippet children(_menu, _behind, _request, it)}{#if it}<Cell icon="star" label="You"><Rating value={own.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/if}{/snippet}</TitleMenu>{/if}
             {#each scores as { from, value, href } (from)}<Cell icon="globe" label={from} {value} {href} away={!!href} />{/each}
@@ -285,7 +285,8 @@
     {#if stage === 'ready' && item}
       {#if show}<Episodes bind:this={row} all={episodes === 'failed' ? 'failed' : episodes && list} from={begins} {chosen} bind:opened onlook={(one) => (watched = one)} onchoose={choose} />
       {:else if detail?.members.length && !from.visits}
-        <Section title="In this collection" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one (one.id)}<Title title={shownOf(one)} onpoint={(is) => { if (is) watched = one.id; }} />{/each}</Section>
+        <!-- In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked. -->
+        <Section title="In order" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still guide onpoint={(is) => { if (is) watched = one.id; }} /></Rank>{/each}</Section>
       {/if}
       {#if after.length}<Section title="What comes next" size="large" steps>{#each after as one (one.id)}<Title large title={shownOf(one)} />{/each}</Section>{/if}
       {#each rows as which (which)}{@render part(which)}{/each}

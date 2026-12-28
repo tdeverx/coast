@@ -16,14 +16,14 @@ describe('a movie before, during and after', () => {
     expect(momentOf({ left: 40, watched: true })).toBe('seen');
   });
   test('trailers come first before you see it, and friends first after', () => {
-    expect(rowsOf.new[1]).toBe('trailers');
+    expect(rowsOf.new[0]).toBe('trailers');
     expect(rowsOf.halfway[0]).toBe('cast');
     expect(rowsOf.seen[0]).toBe('friends');
   });
   test('a scene you have reached says its name and shows its picture', () => {
     expect(sceneAt(scenes, 599)).toBe(0);
     const place = placeAt('Ferry', scenes, 700, 900, 1800);
-    expect(place).toMatchObject({ name: 'Scene 2', ahead: false, at: '11:40', rest: '18 min left', whole: picture(1), art: `${picture(1)}&size=card` });
+    expect(place).toMatchObject({ name: 'Scene 2', ahead: false, at: '11:40', rest: '−18:20', whole: picture(1), art: `${picture(1)}&size=card` });
     expect(lookNote(place, 700, scenes)).toBe('12 min in, Scene 2');
   });
   test('what is ahead keeps its name to itself, and only the tiniest copy of its picture is asked for', () => {

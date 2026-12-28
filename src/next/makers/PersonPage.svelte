@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Cell, Hero, Page, Rank, Section, Text, screen } from 'coastal';
+  import { Button, Cell, Hero, Page, Rank, Section, Text } from 'coastal';
   import type { PersonDetails } from '#lib/media/details.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
@@ -44,6 +44,6 @@
       {#snippet one(card, item, before)}{@const decade = decadeOf(item)}{#if decade && (!before || decadeOf(before) !== decade)}<Rank place={said(decade)} art={picturesOf(item, true)[0]}>{@render card()}</Rank>{:else}{@render card()}{/if}{/snippet}
     </ListOf>
     <ListOf list={made} known={cards} quiet steps as={inOf} />
-    {#if screen.narrow && person.biography}<Section title="Story" list><Text as="p" role="read">{person.biography}</Text></Section>{/if}
+    {#if person.biography}<Section title="About" list><Text as="p" role="read">{person.biography}</Text></Section>{/if}
   {/if}
 </Page>

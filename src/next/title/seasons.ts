@@ -1,4 +1,5 @@
 // All of a show in one row and on one line: where you are in it, what is still to come, and when. Nothing is asked from here, and nothing is a look.
+import { toGo } from 'coastal';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Facts } from '../card/badges';
 import { dateOf, overDay } from '../for-you/cards';
@@ -48,5 +49,5 @@ export const partsOf = (all: One[]) => all.flatMap(({ item }, at) => (at && all[
 /** What is at a place on the line. */
 export function episodeAt(all: One[], to: number, many: boolean) {
   const at = Math.min(all.length - 1, Math.max(0, Math.floor(to))), { item, sealed } = all[at]!, rest = all.length - at - 1, art = sealed ? undefined : picturesOf(item, true)[0];
-  return { id: item.id, name: sealed ? `Episode ${item.episodeNumber ?? at + 1}` : item.title, line: sealed && !many ? undefined : sealed ? seasonName(item.seasonNumber ?? 0) : placeOf(item, many), art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: rest ? `${rest} to go` : 'The last one' };
+  return { id: item.id, name: sealed ? `Episode ${item.episodeNumber ?? at + 1}` : item.title, line: sealed && !many ? undefined : sealed ? seasonName(item.seasonNumber ?? 0) : placeOf(item, many), art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: toGo(rest) };
 }

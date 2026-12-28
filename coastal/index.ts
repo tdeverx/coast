@@ -106,6 +106,7 @@ export { default as Soft } from './materials/Soft.svelte';
 export { default as Sky } from './effects/Sky.svelte';
 export type { SkyName } from './tokens/sky';
 export { clock, saying, type Face, type NoteAction, type NoteContent } from './elements/note';
+export { toGo } from './elements/playing';
 export type { Chapter, Going, Place, Playing, Segment } from './elements/playing';
 export { since, type Moment } from './elements/timeline';
 export type { IconName } from './elements/Icon.svelte';
