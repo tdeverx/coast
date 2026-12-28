@@ -21,14 +21,12 @@
   import { gone } from './gone';
   import Text from './Text.svelte';
   import Named from './Named.svelte';
-  let { channels, start, ends, after, now, says, step = 60, whole = false, waits: awaits, onat, onopen, children }: {
+  let { channels, start, ends, now, says, step = 60, whole = false, waits: awaits, onat, onopen, children }: {
     channels: Channel[];
     /** When it begins, in minutes since midnight. A day before that one is below nothing. */
     start: number;
     /** When it ends, on the same clock. Without it that is when the last thing does. */
     ends?: number;
-    /** With `whole`: what stands at the top in place of the hours once those are over, over what each line has for `later`. */
-    after?: string;
     now?: number;
     /** The time as the app writes it. */
     says: (minutes: number) => string;
@@ -127,12 +125,12 @@
 {#snippet guide()}<div class="guide" class:whole bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
   {#if !whole}<div class="hours">{@render clock()}</div>{/if}
   {#each lines as { name, art, href, all }, line (idOf(line))}
-    <div class="channel">{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if whole}{@render uncut(one)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if whole}<span class="words"><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if whole}{#each free(all).filter(({ from, next }) => drawn(from, next.at - from)) as { from, next, says } (next.id)}<div class="one free" {@attach put({ '--begins': since(from), '--minutes': next.at - from })}><span class="words"><Plane><span class="said"><Text quiet lines={1}>{next.name}</Text><Text role="small" quiet lines={1}>{says}</Text></span></Plane></span></div>{/each}{/if}{#if now !== undefined}<span class="line"></span>{/if}{#if whole}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}><span class="name">{@render named(name, arts[idOf(line)], href)}</span></div>{/if}</div>
+    <div class="channel">{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if whole}{@render uncut(one)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if whole}<span class="words"><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if whole}{#each free(all).filter(({ from, next }) => drawn(from, next.at - from)) as { from, next, says } (next.id)}<div class="one free" {@attach put({ '--begins': since(from), '--minutes': next.at - from })}><span class="words"><Plane><span class="said"><Text quiet lines={1}>{next.name}</Text><Text role="small" quiet lines={1}>{says}</Text></span></Plane></span></div>{/each}{/if}{#if now !== undefined}<span class="line" class:short={whole && free(all).some(({ from, next }) => from <= now && now < next.at)}></span>{/if}{#if whole}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}><span class="name">{@render named(name, arts[idOf(line)], href)}</span></div>{/if}</div>
   {/each}
   <!-- After the channels, so it lies over them. -->
   {#if whole}<div class="floats">
     <div class="strip"><Edge at="top" sliver {stands} /></div>
-    <div class="head"><div class="hours" {@attach measure}>{@render clock()}{#if after && most}<div class="after" {@attach put({ '--begins': hours + APART })}><span>{@render said(after)}</span></div>{/if}</div></div>
+    <div class="head"><div class="hours" {@attach measure}>{@render clock()}</div></div>
   </div>{/if}
 </div>{/snippet}
 
@@ -147,9 +145,6 @@
   .hours { position: relative; height: var(--size-icon); }
   .hour { --begins: 0; position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); }
   .now { left: calc(var(--names) + var(--now) * var(--minute)); translate: calc(-100% / 2); }
-  /* It takes the place of the hours, and stays at the edge for as long as something comes. */
-  .after { --begins: 0; position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); right: 0; }
-  .after > span { position: sticky; left: var(--space-edge); display: block; width: max-content; white-space: nowrap; }
   .channel { position: relative; height: calc(var(--high) + var(--space-nest) + var(--size-control)); }
   .name { position: absolute; inset: 0 auto auto 0; display: flex; align-items: center; width: calc(var(--names) - var(--space-gap)); height: var(--high); }
   .one { --begins: 0; --minutes: 1; --outer-card: var(--high); position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); display: grid; gap: var(--space-nest); }
@@ -164,6 +159,8 @@
   .whole .channel { height: calc(var(--above) + var(--high)); }
   .whole .one, .whole .line { top: var(--above); }
   .whole .line { margin-top: calc(-1 * var(--space-tight)); }
+  /* Where only words stand it ends above them, so it never runs through one. */
+  .whole .short { height: calc(var(--high) - var(--size-control) - var(--space-gap)); }
   /* The name stands over its line, so all of the screen is for what is on. */
   .stays { position: sticky; left: 0; width: var(--names); height: 100%; pointer-events: none; }
   .stays .name { left: var(--space-edge); width: max-content; height: var(--size-icon-large); pointer-events: auto; }
