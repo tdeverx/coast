@@ -43,9 +43,9 @@ export const emails: Email[] = [
     subject: 'June wants to be friends', title: 'June wants to be friends', line: 'You can say yes or no in Coast.', top: 'dawn', face: june, button: 'Answer June' },
   { number: 16, group: FRIENDS, name: 'You’d like this', when: 'Once a day at most, all tips together.', verdict: 'yes', why: 'A friend picked it for you.',
     subject: 'Sol thinks you’d like Hollow Tide', title: 'Sol thinks you’d like this', line: 'Hollow Tide, a movie of 1 h 41 min.', top: 'hollow-tide', button: 'Open Hollow Tide' },
-  { number: 19, group: FRIENDS, name: 'Caught up with you', when: 'When a friend is as far as you, and the next episode is new or has a day. Once per episode.', verdict: 'picked', why: 'You can watch the new one together.',
-    subject: 'Watch the new Kestrel Station with Sol?', title: 'Sol caught up with you', line: 'Watch the new episode together?', top: 'kestrel-station', ticket: 'kestrel-station',
-    parts: [stub({ above: 'Season 2, episode 6', big: 'Kestrel Station', left: 'New on Wednesday', right: '48 min', role: 'long' })], button: 'Plan it with Sol' },
+  { number: 19, group: FRIENDS, name: 'Catching up with you', when: 'When a friend is 2 episodes behind you. Once per season.', verdict: 'picked', why: 'Time to plan it before they’re past you.',
+    subject: 'Sol is catching up on Kestrel Station', title: 'Sol is catching up', line: 'Why not watch the next one together when they do?', top: 'kestrel-station', ticket: 'kestrel-station',
+    parts: [stub({ above: 'Season 2, episode 6', big: 'Kestrel Station', left: 'Sol has 2 to go', right: '48 min', role: 'long' })], button: 'Plan it with Sol' },
 
   { number: 21, group: TITLES, name: 'Your request is ready', when: 'As soon as you can watch it.', verdict: 'yes', why: 'You may have waited weeks for it.',
     subject: 'Saltglass is ready', title: 'Saltglass is ready', line: 'You asked for it on Monday.', top: 'saltglass', button: 'Watch Saltglass' },
