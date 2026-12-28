@@ -154,6 +154,8 @@ void main() {
     else if (page == 1) color = texture(uPage[1], uv);
     else if (page == 2) color = texture(uPage[2], uv);
     else color = texture(uPage[3], uv);
+    // Coast: `grayscale()`, weighed as CSS does.
+    color.rgb = mix(color.rgb, vec3(dot(color.rgb, vec3(0.2126, 0.7152, 0.0722))), vInk.x);
     // Most bitmaps (text runs) are square: no rounded box to cover.
     if (vExtra.w > 0.0 || any(notEqual(vRadii, vec4(0.0)))) color *= cover(roundedBox(p, halfSize, vRadii));
   } else if (vKind == 2) {

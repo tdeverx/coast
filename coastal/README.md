@@ -113,6 +113,7 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | Attribute | What it is |
 | --- | --- |
 | `data-tone` | The colour of what is said, as `var(--tone)`. A tinted `Surface` has it too |
+| `data-grey` | What draws a picture that is in black and white while `grey` is on, for whatever is no `<img>`. An `<img>` needs nothing: its address says so, see [Media](docs/Media.md) |
 | `data-cover` | A picture that fills its box and is cut off where that ends. `data-cover="out"` takes it out of the flow |
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |

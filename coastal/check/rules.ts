@@ -77,8 +77,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
     // The one blur the browser draws.
     if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
-    // And the one picture it blurs, as strong as that.
-    if (value === 'blur(var(--soft))' && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
+    // And the one picture it blurs, as strong as that, and in black and white where it is of something that is not there.
+    if (/^blur\(var\(--soft\)\) var\(--grey,\s*\)$/.test(value) && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
     // A picture that comes into focus is that same blur of the browser's, as strong as it is far.
     if (prop === 'filter' && file.endsWith('materials/Clearing.svelte')) return;
     // How large subtitles are, their font and what they stand on is up to who reads them.

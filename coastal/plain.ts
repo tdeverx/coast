@@ -5,3 +5,4 @@ export { extras, plain, tinting } from './tokens/materials';
 export { tints } from './tokens/tints';
 export { wording } from './tokens/words';
 export { lasts } from './tokens/hands';
+export { greyed, isMarked, unmarked } from './materials/grey';

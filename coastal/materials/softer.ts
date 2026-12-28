@@ -1,5 +1,6 @@
 import type { Attachment } from 'svelte/attachments';
 import { waits } from '../tokens/hands';
+import { unmarked } from './grey';
 import { nearScreen } from './near';
 
 /** Whoever uses the kit says here which smaller ones of a picture there are, the best first. Without it a picture only has itself. */
@@ -25,7 +26,7 @@ export const softened: Attachment<HTMLImageElement> = (node) => {
       const src = node.getAttribute('src');
       if (!src || (node.complete && node.naturalWidth)) return;
       const at = node.style.objectPosition || 'center';
-      node.style.background = (softer.of?.(src) ?? []).map((one) => `url(${JSON.stringify(one)}) ${at} / cover no-repeat`).join(', ');
+      node.style.background = (softer.of?.(unmarked(src)) ?? []).map((one) => `url(${JSON.stringify(one)}) ${at} / cover no-repeat`).join(', ');
     }, waits.opens);
   });
   return () => { stop.abort(); rest(); };

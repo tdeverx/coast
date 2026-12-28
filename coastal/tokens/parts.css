@@ -16,3 +16,6 @@
 /* What is pressed when a whole piece is one thing to press: it lies over all of it and shows nothing by itself, unless it is tinted. */
 [data-hit] { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
 [data-hit]:not([data-tint]) { background: none; }
+
+/* A picture of something that is not there is in black and white, where the app has `grey` on. Its address says which one it is, and a piece that draws its picture in another way says `data-grey`. Whatever a piece sets for itself counts first, and takes `--grey` along. */
+:where([data-greys]) :where(img[src$='#grey'], [data-grey]) { --grey: grayscale(1); filter: var(--grey); }

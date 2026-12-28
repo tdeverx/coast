@@ -4,6 +4,7 @@
   import type { RequestAbout } from '#lib/media/request-pages.js';
   import type { RequestDestination } from '#lib/media/requests.js';
   import { seasonsOf } from '../card/menu/request';
+  import { picturedAs } from '../pictures';
   import { shownOf } from '../titles';
   import { openSeasons, seasonLine } from './words';
   let { about, server, sharp, own = [], picks = $bindable(), fixed = false }: {
@@ -32,7 +33,7 @@
 <Section title={show.name} list="cards">
   {#each all as one (one.number)}
     {@const free = open.includes(one.number)}
-    <Card art={one.item?.artwork?.primary || one.item?.poster ? shownOf(one.item).talls : show.talls} name={`Season ${one.number}`} caption line={seasonLine(one, free ? undefined : why.get(one.number) ?? (own.includes(one.number) ? undefined : 'Not to be had'), own.includes(one.number))}
+    <Card art={one.item?.artwork?.primary || one.item?.poster ? shownOf(one.item).talls : picturedAs(show.talls, one.item ?? {})} name={`Season ${one.number}`} caption line={seasonLine(one, free ? undefined : why.get(one.number) ?? (own.includes(one.number) ? undefined : 'Not to be had'), own.includes(one.number))}
       badges={marks(one.number, one.by)} corners={{ 'top-left': ['why'] }} aside={!free && !fixed} picked={free || own.includes(one.number) ? picks.includes(one.number) : undefined} onclick={fixed ? undefined : () => flip(one.number)} />
   {/each}
 </Section>

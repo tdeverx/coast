@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { iconOf, isWide, picturesOf, softerOf } from '../src/next/pictures';
+import { cardOf, iconOf, isMissing, isWide, picturedAs, picturesOf, softerOf } from '../src/next/pictures';
 
 const episode = {
   poster: '/own/still', backdrop: null, kind: 'episode',
@@ -47,4 +47,22 @@ test('only what has a wide picture somewhere counts as wide', () => {
   expect(isWide(episode)).toBe(true);
   expect(isWide({ poster: '/own/poster', backdrop: null })).toBe(false);
   expect(isWide({ poster: '/own/poster', backdrop: '/own/backdrop' })).toBe(true);
+});
+
+test('every picture of a title that is missing is marked, in every size, and one nobody knows about is not', () => {
+  const film = { poster: '/api/v1/artwork/tmdb/original/p.jpg', backdrop: '/b' }, card = '/api/v1/artwork/tmdb/w1280/p.jpg?size=card';
+  expect(picturesOf({ ...film, available: false }, false)).toEqual([`${card}#grey`, '/b#grey']);
+  expect(picturesOf({ ...film, available: true, canOpen: false }, true, 'whole')).toEqual(['/b#grey', '/api/v1/artwork/tmdb/original/p.jpg#grey']);
+  expect(picturesOf({ ...film, available: true, canOpen: true }, false)).toEqual([card, '/b']);
+  expect(picturesOf(film, false)).toEqual([card, '/b']);
+  // Another size of it stays what it was.
+  expect(cardOf('/api/v1/artwork/tmdb/original/p.jpg#grey')).toBe(`${card}#grey`);
+});
+test('a game someone has is there, and a borrowed picture stands as whoever borrows it does', () => {
+  expect(isMissing({ kind: 'game', available: false, collected: true })).toBe(false);
+  expect(isMissing({ kind: 'game', available: false })).toBe(true);
+  expect(isMissing({ kind: 'album', available: false, collected: true })).toBe(true);
+  expect(picturedAs(['/a', '/b#grey'], { available: false })).toEqual(['/a#grey', '/b#grey']);
+  expect(picturedAs('/a#grey', { available: true })).toEqual(['/a']);
+  expect(picturedAs(undefined, { available: false })).toEqual([]);
 });

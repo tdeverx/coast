@@ -1,4 +1,5 @@
 // A wall of posters that leans: where each one stands, and the drawing of it. The glass sets straight whatever leans in the page, so the wall is one drawn picture.
+import { isGrey } from '../materials/grey';
 import { drew } from '../materials/liquid-glass/vendor/capture/media';
 
 export type Spot = { slot: string; column: number; x: number; y: number; width: number; height: number; of: number };
@@ -63,6 +64,8 @@ export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 
   pen.save();
   if (corner) { cornered(pen, spot, corner); pen.clip(); }
   pen.drawImage(picture, (from - cut.width) / 2, (high - cut.height) / 2, cut.width, cut.height, spot.x, spot.y, spot.width, spot.height);
+  // Of something that is not there. Safari has no filter for what is drawn, so all of its colour is taken off in one more step.
+  if (isGrey(picture.src)) { pen.globalCompositeOperation = 'saturation'; pen.fillRect(spot.x, spot.y, spot.width, spot.height); pen.globalCompositeOperation = 'source-over'; }
   if (dark) { pen.globalAlpha = dark; pen.fillRect(spot.x, spot.y, spot.width, spot.height); }
   pen.restore();
 }
@@ -106,7 +109,7 @@ const PAGE = 0.36;
 /** A poster as it is on a wall, cut out and as large as it is drawn. A wall that scrolls draws a dozen of them with every picture, and making each small and round again every time is most of that work. */
 const cut = new WeakMap<HTMLImageElement, { as: string; canvas: HTMLCanvasElement }>();
 function ready(picture: HTMLImageElement, { width, height }: Pick<Spot, 'width' | 'height'>, { corner, sharp }: Look, dark: number) {
-  const as = [width, height, corner, sharp, dark].join(' '), had = cut.get(picture);
+  const as = [width, height, corner, sharp, dark, isGrey(picture.src)].join(' '), had = cut.get(picture);
   if (had?.as === as) return had.canvas;
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(width * sharp), height: Math.ceil(height * sharp) }), pen = canvas.getContext('2d')!;
   pen.scale(canvas.width / width, canvas.height / height); pen.imageSmoothingQuality = 'high';

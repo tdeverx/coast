@@ -252,7 +252,7 @@ async function makersOf(userId: string, of: Makers) {
     ), ordered as (select id,name,row_number() over(partition by name order by md5(name||id::text),id) as place from owned where name is not null)
     select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${MAKERS}`);
 }
-export const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
+export const coverOf = ({ id, poster, backdrop, artwork, artworkSources, available, canOpen }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources, available, canOpen });
 async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
   const rows = Array.from(await makersOf(userId, of));
   const [views, logos] = await Promise.all([mediaViewsForIds(userId, rows.flatMap(row => row.ids)), makerLogos(of, rows.map(({ name, ids }) => ({ name, covers: ids })))]);

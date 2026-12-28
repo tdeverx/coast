@@ -44,7 +44,7 @@ import {
   type Placement,
   videoReadable,
 } from "./media";
-import { blurOf, gridOf, soften } from "./soft";
+import { blurOf, greyOf, gridOf, soften } from "./soft";
 import { rasteriseSvg, svgMarkup } from "./svg";
 import {
   drawRun,
@@ -197,6 +197,7 @@ function sameWalk(a: Walk, b: Walk): boolean {
     Math.abs(a.zoom - b.zoom) < 1e-4 &&
     Math.abs(a.turn - b.turn) < 1e-6 &&
     a.blur === b.blur &&
+    a.grey === b.grey &&
     a.flexItem === b.flexItem &&
     a.decorations.length === b.decorations.length &&
     a.decorations.every((d, i) => {
@@ -240,6 +241,7 @@ export function rootWalk(root: Element): Walk {
     zoom: scaleAround(root),
     turn: 0,
     blur: 0,
+    grey: 0,
     decorations: [],
     ellipsis: null,
     flexItem: false,
@@ -746,6 +748,7 @@ export class Walker {
     const transformed = transform !== "none" || set(scale) || set(rotate) || set(translate);
     const filter = style.filter;
     const blur = blurOf(filter, zoom, input.blur);
+    const grey = greyOf(filter, input.grey);
     const contain = style.contain;
     const paintContained = contain !== "none" && /paint|strict|content|layout/.test(contain);
     record.context =
@@ -783,7 +786,7 @@ export class Walker {
     }
     const ownShape = record.maskClip || record.shapeClip;
     const alpha = input.opacity * opacity;
-    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha, ...(turn ? { turn } : {}) };
+    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha, ...(turn ? { turn } : {}), ...(grey ? { grey } : {}) };
     const borders: [number, number, number, number] = [
       px(style.borderTopWidth) * zoom,
       px(style.borderRightWidth) * zoom,
@@ -892,6 +895,7 @@ export class Walker {
       zoom,
       turn: angle,
       blur,
+      grey,
       decorations,
       ellipsis,
       flexItem: /flex|grid/.test(display),
@@ -997,7 +1001,7 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     display: string,
     zoom: number,
     radii: () => Radii,
@@ -1083,7 +1087,7 @@ export class Walker {
     image: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     radii: () => Radii,
   ): void {
@@ -1114,7 +1118,7 @@ export class Walker {
 
   private bitmap(
     key: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     rect: Rect,
     radii: Radii,
     res: Resource,
@@ -1244,7 +1248,7 @@ export class Walker {
     style: TextStyle,
     box: Rect,
     zoom: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     fill: boolean,
     ownerRecord: { drafts: Draft[] },
     dpr = this.dpr,
@@ -1304,7 +1308,7 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
   ): void {
     const type = style.listStyleType;
@@ -1404,7 +1408,7 @@ export class Walker {
     tag: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     radii: () => Radii,
     blur: number,
@@ -1455,7 +1459,7 @@ export class Walker {
     record: ElementRecord,
     rect: Rect,
     radii: Radii,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
   ): void {
     this.host.tainted();
     this.adopt(
@@ -1527,7 +1531,7 @@ export class Walker {
     img: HTMLImageElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
     blur: number,
@@ -1572,7 +1576,7 @@ export class Walker {
     name: string,
     natural: { width: number; height: number },
     place: Placement,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     blur: number,
   ): boolean {
     const grid = gridOf(place.dest, blur), { x, y, width, height } = place.source;
@@ -1592,7 +1596,7 @@ export class Walker {
     svg: SVGSVGElement,
     style: CSSStyleDeclaration,
     rect: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     blur: number,
   ): void {
@@ -1648,7 +1652,7 @@ export class Walker {
     el: HTMLVideoElement | HTMLCanvasElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
     blur: number,
@@ -1710,7 +1714,7 @@ export class Walker {
     video: HTMLVideoElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
   ): void {
@@ -1746,7 +1750,7 @@ export class Walker {
     rect: Rect,
     borders: [number, number, number, number],
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn; grey?: number },
     zoom: number,
     radii: () => Radii,
   ): void {

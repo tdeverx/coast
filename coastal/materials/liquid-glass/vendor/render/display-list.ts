@@ -1026,7 +1026,8 @@ export class DisplayList {
     data[o + 14] = page % PAGES_PER_DRAW;
     // Coast: a turned one has edges that need smoothing.
     data[o + 15] = item.turn ? 1 : 0;
-    data[o + 16] = 0;
+    // Coast: a picture has no ink, so the first of its places says how grey it is.
+    data[o + 16] = item.grey ?? 0;
     data[o + 17] = 0;
     data[o + 18] = 0;
     data[o + 19] = 0;

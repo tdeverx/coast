@@ -5,7 +5,7 @@ import { makerHref } from '#lib/media/makers.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { isWide, picturesOf } from '../pictures';
+import { isWide, picturedAs, picturesOf } from '../pictures';
 import type { Detail } from '../title/pages';
 import { heroOf, nameOf, shownOf } from '../titles';
 import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, featuredOf, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
@@ -97,7 +97,7 @@ export class Asks {
         const { worlds } = await this.#get<WorldsAnswer>('for-you/worlds'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
         return { cards: [], piles: worlds.flatMap(({ id, name, have, logo, picture, covers }): Pile[] => {
           // The world is one wide picture, the first of its titles that has one, and only its titles go round it.
-          const wide = picture ?? covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1))[0];
+          const wide = picture ?? picturedAs(covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1)), {})[0];
           return wide ? [{ id, name, logo, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/worlds/${id}`, more: () => this.#get<ItemsAnswer>('for-you/world', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
         }) };
       }

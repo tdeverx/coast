@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
+  import { grey } from '../materials/grey';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { nearScreen } from '../materials/near';
@@ -87,6 +88,7 @@
     rest = link.glide((dt) => { moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || !settled()); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
+  $effect(() => { void grey.on; moving?.draw(); });
   let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
   /** There is glass over it, also while that goes. Without this it would have to read a wall that still moves anew each time. */
   let covered = $state(false);

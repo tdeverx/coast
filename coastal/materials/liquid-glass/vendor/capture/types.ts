@@ -53,6 +53,8 @@ export interface Walk {
   readonly turn: number;
   /** Coast: how far its ancestors blur it, px on the page. */
   readonly blur: number;
+  /** Coast: how much of the colour its ancestors take off it, from 0 to 1. */
+  readonly grey: number;
   /** Text decorations propagated from ancestors. */
   readonly decorations: readonly Decoration[];
   readonly ellipsis: Ellipsis | null;
@@ -104,6 +106,8 @@ interface DraftBase {
   radii: Radii;
   /** Coast: `rect` is where it stands before this. */
   turn?: Turn;
+  /** Coast: how much of its colour is taken off, from 0 to 1. Only a picture shows it. */
+  grey?: number;
 }
 
 export interface BoxDraft extends DraftBase {

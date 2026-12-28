@@ -3,7 +3,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Weather, blurs, device, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
   import { growing } from './card/growing.svelte';
@@ -70,6 +70,10 @@
 
   // How the cards look is kept with the account, and read from it whenever that is.
   $effect(() => cards.take(user?.settings.cards));
+
+  // What is not there is in black and white, where someone wants that. Guests have no library, so nothing is missing for them.
+  $effect(() => { grey.on = !!user && yours.account.settings.monochromeMissing !== false; });
+  $effect(() => () => { grey.on = false; });
 
   // Nights and weeks are counted where someone is, and only their browser knows where that is.
   $effect(() => {

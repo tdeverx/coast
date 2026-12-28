@@ -24,7 +24,7 @@
   import { meets } from '../makers/leads.svelte';
   import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
-  import { cardOf, picturesOf } from '../pictures';
+  import { cardOf, picturedAs, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import { useBar } from '../search/bar.svelte';
   import { factsOf, heroOf, nameOf, shownOf } from '../titles';
@@ -165,7 +165,7 @@
   });
   const lead = $derived.by((): Featured | undefined => {
     if (!plain || !detail || !item) return undefined;
-    if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
+    if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...picturedAs(plain.art, {})], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
     if (moment === 'halfway' && here) {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
@@ -173,7 +173,7 @@
     if (!episode) return { ...plain, note: from.visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
-      id: episode.id, name: episode.title, art: episode.backdrop ?? plain.art, path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
+      id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
       facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: from.visits ? undefined : episodeNote(episode),
     };
   });
@@ -244,7 +244,7 @@
     {#if clips.length && item}
       <Section title="Trailers">
         {#each clips as one (one.id)}
-          <Card shape="wide" caption name={one.name} art={[`${one.picture}&size=card`, ...picturesOf(item, true)]} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => screenClip(one) }} onpoint={(is) => { if (is) measure(one); }} onclick={() => screenClip(one)} />
+          <Card shape="wide" caption name={one.name} art={[`${one.picture}&size=card`, ...picturedAs(picturesOf(item, true), {})]} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => screenClip(one) }} onpoint={(is) => { if (is) measure(one); }} onclick={() => screenClip(one)} />
         {/each}
       </Section>
     {/if}

@@ -40,7 +40,8 @@ export type DecadesAnswer = { decades: Decade[] };
 export type RatedAnswer = { items: MediaView[]; watched: Record<string, string> };
 /** `plays`: how often you played something from it in the last 30 days. */
 export type AlbumsAnswer = { items: ShelfItem[]; plays: Record<string, number> };
-export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources'>;
+/** `available` and `canOpen`: whether it is there, so its picture can say so too. */
+export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources' | 'available' | 'canOpen'>;
 /** `covers`: the first three of each, `counts`: how many it holds. */
 export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cover[]>; counts: Record<string, number> };
 /** `at`: which of them comes next, counted from 0. */
