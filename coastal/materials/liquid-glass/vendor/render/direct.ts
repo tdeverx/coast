@@ -9,6 +9,8 @@ const WARM_POLL_MS = 50;
 const WARM_IDLE_MS = 400;
 /** Coast: this long after the last picture, what only a deeper stack of glass needed is let go. */
 const REST_MS = 1200;
+/** Coast: a browser that gives the graphics card back does so within about a second. After this long it won't, and only a new canvas helps. */
+const RESTORE_MS = 3000;
 
 type ClientOptions = Parameters<typeof import("./client").createRenderClient>[0];
 
@@ -35,6 +37,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
   let redrawTimer: ReturnType<typeof setTimeout> | undefined;
   let warmTimer: ReturnType<typeof setTimeout> | undefined;
   let restTimer: ReturnType<typeof setTimeout> | undefined;
+  let lostTimer: ReturnType<typeof setTimeout> | undefined;
   let lastDraw = -Infinity;
 
   const fail = (error: unknown) => {
@@ -97,8 +100,13 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
     ready = false;
     renderer?.lose();
     options.onLost();
+    // Coast: Chrome keeps the card from a page for two minutes once it was lost twice, and one that made too many
+    // pictures loses the oldest. Neither is ever told to have come back.
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(() => fail("The graphics card was taken away"), RESTORE_MS);
   };
   const restored = () => {
+    clearTimeout(lostTimer);
     if (disposed || !scratch || !renderer) return;
     try {
       const gl = scratch.getContext("webgl2", contextOptions) as WebGL2RenderingContext | null;
@@ -187,6 +195,7 @@ export function createDirectRenderClient(options: ClientOptions): RenderClient {
       clearTimeout(redrawTimer);
       clearTimeout(warmTimer);
       clearTimeout(restTimer);
+      clearTimeout(lostTimer);
       scratch?.removeEventListener("webglcontextlost", lost);
       scratch?.removeEventListener("webglcontextrestored", restored);
       renderer?.dispose();
