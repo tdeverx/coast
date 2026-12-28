@@ -65,7 +65,7 @@ const profileMissing = 'Profile not found.';
 const claimCode = v.pipe(v.string(),v.regex(/^[a-zA-Z0-9_-]{43}$/));
 const invalidPin = 'Incorrect PIN. Try again.';
 
-async function protectProfilePin(pin: string) {
+export async function protectProfilePin(pin: string) {
   return encryptCredential(await Bun.password.hash(pin));
 }
 
@@ -119,7 +119,7 @@ async function saveIdentity(tx: Sql, userId: string, data: {name:string;locked?:
   } else if (newPinHash) await savePin(tx,userId,newPinHash);
 }
 
-async function savePin(tx: Sql, userId: string, hash: string) {
+export async function savePin(tx: Sql, userId: string, hash: string) {
   await tx`INSERT INTO profile_pins(user_id,pin_hash) VALUES(${userId},${hash})
     ON CONFLICT (user_id) DO UPDATE SET pin_hash=excluded.pin_hash,failures=0,retry_at=null`;
 }
@@ -575,6 +575,7 @@ export async function linkHomeMember(owner: SessionUser, sessionId: string, inpu
     const [elsewhere] = await tx`SELECT 1 FROM home_profiles WHERE member_id=${owner.id}`;
     if (elsewhere) throw new AppError(409,'Leave the home you’re in before linking someone to your own.');
     await tx`INSERT INTO home_profiles (owner_id,member_id) VALUES (${owner.id},${member.id})`;
+    await (await import('./home-invitations.server')).dropInvitations(tx,member.id);
     if (hash) await savePin(tx,member.id,hash);
   });
 }
