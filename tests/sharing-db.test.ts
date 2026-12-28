@@ -11,6 +11,10 @@ import {createShare,claimShare,startShared,sharedStream,sharedProgress,revokeSha
 import {openPublicShare,externalStream} from '../src/lib/sharing/external.server';
 import {publicSharePath} from '../src/lib/sharing/policy';
 import {releaseViewer,expireSharedViewers} from '../src/lib/sharing/leases.server';
+import {answerShare,guestState,meetGuest,senderPicture} from '../src/lib/sharing/guests.server';
+import {streamCover} from '../src/lib/sharing/cover.server';
+import {feltSigns} from '../src/lib/sharing/guest-policy';
+import {avatarPacks} from '../src/lib/auth/home-profile';
 import {sharedStreamRows} from '../src/lib/sharing/streams.server';
 import {activeStreams,streamCount} from '../src/lib/application/streams.server';
 import {POST as shareApiPost,GET as shareApiGet} from '../src/routes/api/share/[...path]/+server';
@@ -673,4 +677,84 @@ run('VRChat estimates coverage from complete segment responses without counting 
  expect(await watchCount(link.id)).toBe(1);
  await download(b[9]);
  expect(await watchCount(link.id)).toBe(1);
+});
+
+const picture=avatarPacks[0]!.artwork[0]!.image,news=(user=owner)=>getSql()`select kind,title,body,data from notifications where user_id=${user} order by created_at,id`;
+const allow=()=>getSql()`update system_settings set value=value||'{"experimentalParties":true,"allowSocial":true}'::jsonb where key='coast'`;
+run('a guest of the new page says who they are and answers once, and the sender hears both',async()=>{
+ const db=getSql();await db`delete from notifications`;await allow();
+ await db`insert into ratings(user_id,media_id,value) values(${owner},${work},4.5) on conflict do nothing`;
+ const at=new Date(Date.now()+3600000).toISOString();
+ const link=await createShare(actor,{workId:work,connectionId:connection,page:'next',signed:true,together:true,startsAt:at});
+ const grant=await claimShare({token:link.token},null),second=await claimShare({token:link.token},null);
+ const viewer=()=>shareViewer(grant.token);
+ let guest=await guestState(await viewer());
+ expect(guest.sender).toEqual({name:'sharing-admin',picture:undefined});
+ expect(guest.party).toMatchObject({startsAt:at});
+ // Someone who only looked is seen by nobody else.
+ expect(guest.party!.people.map(({you,host})=>[you,host])).toEqual([[false,true],[true,false]]);
+ await expect(meetGuest(await viewer(),{coming:true})).rejects.toMatchObject({status:400});
+ await expect(meetGuest(await viewer(),{picture:'https://evil.invalid/a.png'})).rejects.toThrow();
+ guest=await meetGuest(await viewer(),{name:' Ro\u202Ewan ',picture,coming:true});
+ expect(guest.you).toEqual({name:'Ro wan',picture});
+ await meetGuest(await viewer(),{coming:false});await meetGuest(await viewer(),{coming:true});
+ expect((await guestState(await shareViewer(second.token))).party!.people.map(({name})=>name)).toEqual(['sharing-admin','Ro wan','']);
+ expect((await guestState(await viewer())).theirs).toBeUndefined();
+ await expect(answerShare(await viewer(),{})).rejects.toMatchObject({status:400});
+ guest=await answerShare(await viewer(),{stars:4,felt:feltSigns[5],words:'So good'});
+ expect(guest).toMatchObject({answer:{stars:4,felt:feltSigns[5],words:'So good'},theirs:4.5});
+ await expect(answerShare(await viewer(),{stars:1})).rejects.toMatchObject({status:409});
+ const told=await news();
+ expect(told.map((one:any)=>[one.kind,one.title,one.body])).toEqual([['shared-link','Ro wan will be there',null],['shared-link',`Ro wan gave it 4 stars ${feltSigns[5]}`,'So good']]);
+ expect(told[0].data.destination).toBe('/next/share?id='+link.id);
+ await revokeShare(actor,link.id);
+ // Taken back is closed, also for an answer.
+ await expect(shareViewer(grant.token,true)).rejects.toMatchObject({status:410});
+});
+run('an answer still arrives for an hour after a link ran out, and nothing else opens',async()=>{
+ const link=await createShare(actor,{workId:work,connectionId:connection,page:'next',signed:false}),grant=await claimShare({token:link.token},null);
+ expect((await guestState(await shareViewer(grant.token))).sender).toBeUndefined();
+ await expect(senderPicture(await shareViewer(grant.token))).rejects.toMatchObject({status:404});
+ await expect(streamCover(await shareViewer(grant.token),new Request('http://coast.test'))).rejects.toMatchObject({status:404});
+ await getSql()`update playback_shares set expires_at=now()-interval '20 minutes' where id=${link.id}`;
+ await expect(shareViewer(grant.token)).rejects.toMatchObject({status:410});
+ expect((await answerShare(await shareViewer(grant.token,true),{stars:3})).theirs).toBeUndefined();
+ await getSql()`update playback_shares set expires_at=now()-interval '61 minutes' where id=${link.id}`;
+ await expect(shareViewer(grant.token,true)).rejects.toMatchObject({status:410});
+});
+run('a friend who opens it signed in, or signs in after, hears of it once, and a stranger never',async()=>{
+ const db=getSql();await db`delete from notifications`;await allow();
+ const them={id:other,username:'sharing-user',role:'user' as const,email:null,settings:{}};
+ const create=(signed=true)=>createShare(actor,{workId:work,connectionId:connection,page:'next',signed});
+ const strange=await create();await claimShare({token:strange.token},them);
+ expect(await news(other)).toHaveLength(0);
+ const [a,b]=[owner,other].sort();
+ await db`insert into friendships(user_a,user_b,requested_by,state) values(${a},${b},${owner},'accepted')`;
+ try{
+  const hidden=await create(false);await claimShare({token:hidden.token},them);
+  expect(await news(other)).toHaveLength(0);
+  const link=await create(),before=await claimShare({token:link.token},null);
+  expect((await guestState(await shareViewer(before.token))).yours).toBeUndefined();
+  await expect(claimShare({},null,before.token)).rejects.toMatchObject({status:400});
+  await expect(claimShare({},them)).rejects.toMatchObject({status:400});
+  const after=await claimShare({},them,before.token);
+  expect(after.token).toBe(before.token);
+  await claimShare({},them,before.token);await claimShare({token:link.token},them);
+  const told=await news(other);
+  expect(told).toHaveLength(1);expect(told[0].kind).toBe('recommendation');
+  expect(await guestState(await shareViewer(after.token))).toMatchObject({you:{name:'sharing-user'},yours:undefined});
+ }finally{await db`delete from friendships where user_a=${a} and user_b=${b}`;}
+});
+run('only the new page takes what is new, and a time needs everyone together',async()=>{
+ const create=(more:object)=>createShare(actor,{workId:work,connectionId:connection,...more}),soon=new Date(Date.now()+3600000).toISOString();
+ await allow();
+ await expect(create({signed:true})).rejects.toMatchObject({status:400});
+ await expect(create({page:'next',startsAt:soon})).rejects.toMatchObject({status:400});
+ await expect(create({page:'next',together:true,startsAt:new Date(Date.now()-1000).toISOString()})).rejects.toMatchObject({status:400});
+ await expect(create({page:'next',target:'vrchat'})).rejects.toMatchObject({status:400});
+ const classic=await create({}),grant=await claimShare({token:classic.token},null);
+ await expect(meetGuest(await shareViewer(grant.token),{name:'Rowan'})).rejects.toMatchObject({status:404});
+ expect((await openPublicShare(classic.token,request('/share/x'),'1.1.1.1')).headers.get('location')).toStartWith('/share#invite=');
+ const next=await create({page:'next'});
+ expect((await openPublicShare(next.token,request('/share/x'),'1.1.1.1')).headers.get('location')).toStartWith('/next/share#invite=');
 });

@@ -8,7 +8,7 @@ import { queueProviderRequest, deferProviderRequests, retryAfterSeconds, tmdbRea
 
 export interface ProviderFetchConfig {
   baseUrl: string;
-  provider?: 'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'openlibrary' | 'comic-vine';
+  provider?: 'jellyfin' | 'trakt' | 'tmdb' | 'seerr' | 'igdb' | 'steam' | 'openlibrary' | 'comic-vine' | 'watch-order';
   approved?: boolean;
   allowPrivateNetwork?: boolean;
   allowedPorts?: number[];
@@ -389,7 +389,7 @@ export async function secureProviderFetch(
     };
     // Reading discovery is human-driven. Conservative Comic Vine pacing stays
     // below its 200-per-resource hourly budget without a second hidden queue.
-    const interval = tmdbRead ? 0 : config.provider === 'openlibrary' ? 1100 : config.provider === 'comic-vine' ? 18_100 : config.provider === 'igdb' ? 260 : ['trakt','steam','tmdb'].includes(config.provider ?? '') ? 250 : 0;
+    const interval = tmdbRead ? 0 : config.provider === 'openlibrary' ? 1100 : config.provider === 'watch-order' ? 1500 : config.provider === 'comic-vine' ? 18_100 : config.provider === 'igdb' ? 260 : ['trakt','steam','tmdb'].includes(config.provider ?? '') ? 250 : 0;
     const response = options.stream && !tmdbRead ? await perform() : await queueProviderRequest(new URL(config.baseUrl).origin,interval,perform,init.signal ?? undefined,config.queueTimeoutMs,tmdbRead?'dispatch':'completion',tmdbRead?tmdbReadConcurrency:1,
       remaining => new ProviderHttpError(429,Math.ceil(remaining/1000),undefined,true));
     const durationMs = performance.now() - started;

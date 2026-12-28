@@ -7,6 +7,8 @@ export type Moment = {
   at: number;
   /** It needs an answer, so it still belongs to now. Once answered, leave this out and it takes its place in the past. */
   waits?: boolean;
+  /** Too small for glass of its own: one line of quiet text beside the time. */
+  quiet?: boolean;
 };
 export type Line =
   | { kind: 'day'; key: string; text: string; lit: boolean }

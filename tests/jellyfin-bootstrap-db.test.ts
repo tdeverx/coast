@@ -200,6 +200,23 @@ run('personal bootstrap opens onboarding without a full inventory and grants no 
   expect(allAccess.some(row => f.titles.slice(100).some(title => title.id === row.mediaId))).toBe(false);
 });
 
+run('a full account scan settles titles with two editions on every page of playback', async () => {
+  const f=await fixture(205), order=[...f.titles.keys()].sort((a,b)=>f.titles[a].id<f.titles[b].id?-1:1);
+  // One title on the first page of 200 and one on the second each get another edition with the newer facts.
+  const chosen=[order[3],order[203]];
+  const editions=chosen.map(index=>({...f.items[index],Id:crypto.randomUUID().replaceAll('-',''),
+    UserData:{Played:false,IsFavorite:true,PlayCount:0,PlaybackPositionTicks:4200000000}}));
+  await getDb().insert(s.providerItems).values(editions.map((item,at)=>({...f.mappings[chosen[at]],externalId:item.Id})));
+  for(const index of [order[0],order[204]])Object.assign(f.items[index].UserData,{Played:true,PlayCount:1});
+  f.visible([...f.items,...editions]);
+  await syncJellyfinUser(f.user.id,f.connection.id,undefined,f.context);
+  const states=await getDb().select().from(s.trackingState).where(eq(s.trackingState.userId,f.user.id));
+  const named=(where:(row:typeof states[number])=>boolean)=>new Set(states.filter(where).map(row=>row.mediaId));
+  expect(named(row=>row.favourite)).toEqual(new Set(chosen.map(index=>f.titles[index].id)));
+  expect(named(row=>row.positionSeconds===420)).toEqual(new Set(chosen.map(index=>f.titles[index].id)));
+  expect(named(row=>row.watched)).toEqual(new Set([f.titles[order[0]].id,f.titles[order[204]].id]));
+});
+
 run('targeted bootstrap resumes between filters without repeating committed history pages', async () => {
   const f = await fixture(251); f.items.forEach(item => {item.UserData.Played = true; item.UserData.PlayCount = 1;});
   f.fail('IsResumable');

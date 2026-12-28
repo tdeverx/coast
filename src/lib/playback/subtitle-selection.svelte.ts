@@ -1,4 +1,5 @@
 import { page } from '$app/state';
+import { opensShare } from '#lib/sharing/policy.js';
 import type { SubtitleSelection } from './subtitles';
 
 // A card can unmount before playback begins. Retain only the latest tab-local choices.
@@ -14,7 +15,7 @@ export function rememberSubtitle(mediaId: string, edition: Edition, selection: S
   choices = [...choices.filter(choice => choice.mediaId !== mediaId), { mediaId, ...edition, ...selection }].slice(-32);
 }
 export function pendingSubtitle(mediaId: string, request: Edition & { sourceId?: string } = {}) {
-  if (page.data.user?.id !== viewer || page.url.pathname === '/share') return undefined;
+  if (page.data.user?.id !== viewer || opensShare(page.url.pathname)) return undefined;
   return choices.find(choice => choice.mediaId === mediaId &&
     (request.edition === undefined || choice.edition === request.edition) &&
     (request.editionName === undefined || choice.editionName === request.editionName) &&

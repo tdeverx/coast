@@ -4,7 +4,9 @@ import * as v from 'valibot';
 import { tasks, type Automation, type TaskId } from '#lib/automations/ready.js';
 import { flat, type Step } from '#lib/automations/steps.js';
 import { getConfig } from '../config';
-import { getSql } from '../db';
+import { eq } from 'drizzle-orm';
+import { getDb, getSql } from '../db';
+import { mediaRequests } from '../db/schema';
 import { AppError } from '../security/errors';
 import { requireAdmin, requireUser, type SessionUser } from '../auth';
 import { answer, release } from './engine.server';
@@ -96,17 +98,27 @@ export async function settleHeld(actor: SessionUser | null, request: string, raw
 }
 /** An answer to a request that still waits here, from where requests are answered: its own person takes it back, an admin who gets to
  * requests sends it on or says no. `false` when it does not wait, which leaves it to the way it always went. It is never removed. */
-export async function answerHeld(actor: SessionUser | null, request: { id: string; userId: string }, action: 'cancel' | 'approve' | 'decline') {
+export async function answerHeld(actor: SessionUser | null, request: { id: string; userId: string }, action: 'cancel' | 'approve' | 'decline' | 'change',
+  /** What is said with a no, and other seasons with a yes. */
+  more: { reason?: string; seasons?: number[] } = {}) {
+  if (action === 'change') return false;
   const db = getSql(), [held] = await db`select 1 from request_holds where request_id = ${request.id} and released_at is null`;
   if (!held) return false;
   const own = action === 'cancel' && actor?.id === request.userId, by = own ? actor : requireAdmin(actor, 'requests');
-  if (action === 'approve') await release(db, request.id, 'by-hand');
-  else await db.begin(async (tx) => {
-    await tx`update media_requests set state = ${action === 'cancel' ? 'cancelled' : 'declined'}, updated_at = now() where id = ${request.id} and external_id is null and state = 'pending'`;
+  if (action === 'approve') {
+    if (more.seasons) await db`update media_requests set seasons = ${`{${more.seasons.join(',')}}`}::integer[], updated_at = now() where id = ${request.id} and external_id is null and state = 'pending'`;
+    await release(db, request.id, 'by-hand');
+  } else await db.begin(async (tx) => {
+    await tx`update media_requests set state = ${action === 'cancel' ? 'cancelled' : 'declined'}, updated_at = now(),
+      answered_by = ${own ? null : by.id}, answered_at = ${own ? null : new Date()}, decline_reason = ${action === 'decline' && more.reason || null} where id = ${request.id} and external_id is null and state = 'pending'`;
     await tx`update request_holds set released_at = now() where request_id = ${request.id} and released_at is null`;
   });
   await db`update automation_runs set state = 'done', at_step = null, wake_at = null, line = ${`${action === 'approve' ? 'Sent' : action === 'cancel' ? 'Taken back' : 'Declined'} by ${by.username}`}, updated_at = now()
     where about->>'request' = ${request.id} and state in ('waiting', 'asking')`;
+  if (action === 'decline' && by.id !== request.userId) {
+    const [{ tellAnswer }, [row]] = await Promise.all([import('#lib/providers/seerr/requests.server.js'), getDb().select().from(mediaRequests).where(eq(mediaRequests.id, request.id))]);
+    if (row) await tellAnswer(getDb(), row, 'declined', more.reason);
+  }
   return true;
 }
 /** How someone stands, set by hand, or with nothing left to what was worked out. */

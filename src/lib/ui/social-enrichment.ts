@@ -1,22 +1,22 @@
 import type { ActivityStatus } from '#lib/social/status.js';
 
 export type WorkSocial = {
-  friends: { username: string; avatar?: string | null; status?: ActivityStatus }[];
+  friends: { username: string; avatar?: string | null; status?: ActivityStatus; /** Only what that friend shares. */ rating?: number | null; watched?: boolean }[];
   total: number;
 };
 export type SocialEnrichment = Record<string, WorkSocial>;
 
-/** Shelf-local results. Appends keep badges; a changed viewer/selection/revision discards them. */
-export function createSocialEnrichment(
-  fetchBatch: (ids: string[], signal: AbortSignal) => Promise<SocialEnrichment>,
-  publish: (value: SocialEnrichment) => void,
+/** Shelf-local results, who else was there or anything else known by title. Appends keep badges; a changed viewer/selection/revision discards them. */
+export function createSocialEnrichment<Value = WorkSocial>(
+  fetchBatch: (ids: string[], signal: AbortSignal) => Promise<Record<string, Value>>,
+  publish: (value: Record<string, Value>) => void,
 ) {
   let scope: string | undefined;
   let ids = new Set<string>();
   const completed = new Set<string>();
   const requests = new Map<AbortController, string[]>();
   let queue: string[] = [];
-  let results: SocialEnrichment = {};
+  let results: Record<string, Value> = {};
 
   function cancel() {
     for (const request of requests.keys()) request.abort();

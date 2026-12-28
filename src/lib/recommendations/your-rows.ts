@@ -21,13 +21,15 @@ export type RowPlan = {
   collections: boolean;
   /** Something you follow has a date in the next 90 days. */
   releases: boolean;
-  /** A movie you want comes out soon, and you have those that came before it. */
-  before: boolean;
+  /** How many of what you wait for come out soon, with something to watch before them. */
+  before: number;
   /** The networks with most shows you can play, and the studios with most movies. */
   networks: string[];
   studios: string[];
   /** Parties you were at with someone else. */
   nights: boolean;
+  /** Worlds with something of them you can play. */
+  universes: boolean;
   /** Friends love something you have not seen. */
   loved: boolean;
 };
@@ -44,16 +46,28 @@ export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cov
 /** `at`: which of them comes next, counted from 0. */
 export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: number };
 
-/** What came before `next`, the oldest first. `watched`: when, for each you have seen, or nothing where nobody knows when. */
-export type BeforeAnswer = { next: MediaView | null; items: MediaView[]; watched: Record<string, string | null> };
+/**
+ * What there is to watch before `next`, in its order: the movies that came before a movie, or the episodes of a show you have not seen.
+ * `on`: the day it comes. `minutes`: how long all of it takes that you have not seen. `watched`: when, for each you have seen, or nothing where nobody knows when.
+ */
+export type Before = { next: MediaView; on: string; minutes: number; items: MediaView[]; watched: Record<string, string | null> };
+/** What comes first stands first. */
+export type BeforeAnswer = { all: Before[] };
 /** `covers`: up to six posters. */
 export type Maker = { name: string; many: number; covers: Cover[] };
 /** Networks or studios, the one with most first. */
 export type MakersAnswer = { makers: Maker[] };
+/** `have`: how many of its titles you can play. `covers`: a few of those, in its own order. */
+export type World = { id: string; name: string; have: number; picture?: string; covers: Cover[] };
+export type UniversesAnswer = { universes: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };
 export type TonightAnswer = { airing: Airing[] };
+/** Something you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. */
+export type Coming = { at?: string; on?: string; item: ShelfItem };
+/** `next`: when the first of what comes after it is out, or nothing when that is all there is. */
+export type ComingAnswer = { coming: Coming[]; next: string | null };
 /** An evening with friends that is over. `with`: who else was there. */
 export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
 export type NightsAnswer = { nights: Night[] };

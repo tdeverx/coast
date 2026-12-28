@@ -1,0 +1,77 @@
+{
+  "epoch": "calm-notices-2026-12-27",
+  "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
+  "blanketAcceptance": false,
+  "review": [
+    "Notices get a choice per kind: said, only kept, or off. It is read with the preferences that were read already, so a write has one boolean more and no further query. Kept notices are written with the time their toast was hidden, which both interfaces already follow. The classic switches for reactions, recommendations and new friends go on meaning the same, in both directions. Without a choice everything is delivered as before. No migration: choices and the end of Busy live in the settings of the account.",
+    "Two rounds run with the ordinary maintenance pass, at most every quarter of an hour, each behind one existence check by source key: the morning notice for administrators, only when something new needs them, and new episodes of the week on Friday afternoon. One more statement ends Busy to the minute. A failure of any of it is logged and stops nothing else of the pass.",
+    "The first qualified report of an episode looks for accepted friends at that episode or right before it, after the playback transaction has been committed and without anything waiting for it. It respects who may see presence and progress, invisibility, dropped shows and a party they already share. The notice is only readable while that session is live, checked where the inbox reads it.",
+    "In the new interface several of a kind are gathered from what is already loaded. The kit's onleave also says whether someone sent a note away themselves. Classic components are unchanged."
+  ],
+  "files": {
+    "coastal/package.json": {
+      "previous": "4b17d9f77007fa0b66e2ab7f69d8623c93a4f352aa8e6f3f0068d1a1831ab1bf",
+      "current": "e7353e16ee66ed8c8fc5565ddde9e7eaf513df1a7887bf058f5338ea73e8fc6c"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "b7158a352c1d13b87fcf56f9619b8fa1a122437caa7da4e2ba0d2274b5ffdc15",
+      "current": "76010ed04f111c4d363b60c12c751fdc32adf7539b2b8979db874b2d527f514e"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "fbcc993464ea89d7b12539a2875167ccfbc3e4b10a9342e5f526f5bc30bdec11",
+      "current": "0aa235e6b8bcf56019f86a589cb00702da4b69a94fb37d6c17bf47d536015038"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "4b7c0fcc63705c20a5d5479bdcc9d63a203cba145112e9b9702f9e5df9ce030c",
+      "current": "85cc7c8678bdcc05abad821ce200c1a9a5cb64947875e0694a2d28cdd2e01af8"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "374a9237423fdd0e6c53461eb15d63ecda8278ccd0bed81629ad57c8e2290ab9",
+      "current": "8f1ab55f307ce66e1f1271c55dc25227d5c3481f53a1576fd6761a3a4c5cc4c8"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
+      "current": "64b66fc5c1bf9536d8ed8785d571892fce9a0e5190ed5c5d90551b456f8b0ef8"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "f0932e9c05bdb9ab575d7f60bf03b77875af3c3a53b11dbd891e227f493f34e2",
+      "current": "037fdaa738b775e0318ecfb9fd72a8435c9e68f5b78f930e5ab1a308abaaf09f"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "0892c506b5886d3000661ca73bbe76ba272d145eb7c0f73208ca18d4bd2ef16f",
+      "current": "8cd708547fbf80741c2dfbcf76da72c29f6d4274ad580084b83e330914bbded9"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "b84cf7127bfa346d36ee29737d454ffcf9e0e1cd04f03da6faa136a0c09b87a0",
+      "current": "de03c182172d84e05ad8067734ab915c6230fcfcdbbaf0b5b662cbc1a477bb5a"
+    },
+    "src/lib/social/status.server.ts": {
+      "previous": "c1d0981fd0c12d17168a12cdadb3c99e56e221eaf12cc7721cb872791d60bf93",
+      "current": "1136d136a106785cacae8da5293a0b0c22b39d4bc05bed830ffcabeddd706339"
+    },
+    "src/lib/social/status.svelte.ts": {
+      "previous": "d4aa10f4dce03d0dd5a7540c58bbd3911823e427a799f866b882f8bc228a8f3c",
+      "current": "17627941a46a188226fa63460d43f3bdcffafdddd1b69f04f6f1a45f6c8007a2"
+    },
+    "src/lib/social/status.ts": {
+      "previous": "a33d2f8d0c6a85fb9d96652edef0911c2777b4b85254cbe2ff8a607d95fbb6fc",
+      "current": "d1e260e483b025fe48e339ead71b36fc271590e1facac663f26442567329d656"
+    },
+    "tests/maintenance-lifecycle.test.ts": {
+      "previous": "96930f70078b8f3aa7b718a9fb5e55d2ff1bd95c9bb4b79b037d032ec964f2ff",
+      "current": "982c1f2f9ffbb575715d26449523f0b41c860ce3727b81b2d3cb7ad0fcec998d"
+    },
+    "tests/notification-batching.test.ts": {
+      "previous": "c2fbc068c6a940e45efa17981ed730daf233b31d28e382fe7a3c35dfddd22386",
+      "current": "fc2bc9a6ca8a06d2d6c5d3bfced28861d71218e97d3841e6097e89138e5c4e2e"
+    },
+    "tests/notification-preferences.test.ts": {
+      "previous": "eccce803b6931395e5d4b807fb8c01c7f6b1880fbb698a6a60db3f0995dbff52",
+      "current": "c9dff1207e1e52c8f51839d72924e364f4246d2732fddf325abea67c877a0e47"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "ea3f1ba398868d6a785f66caa7f7839d34a7f0ed2f697e226e083532ac4a3402"
+    }
+  }
+}

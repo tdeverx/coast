@@ -17,8 +17,9 @@
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
+  import Along from './Along.svelte';
   import { Drop, pass, type Held } from './hands.svelte';
-  import Swap from '../materials/Swap.svelte';
+  import Jump from './Jump.svelte';
   import { waits } from '../tokens/hands';
   import { screen } from '../tokens/screen';
 
@@ -107,15 +108,11 @@
   {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
-{#snippet jump(back: boolean)}{@const there = back ? backs : ons}<div class="jump" inert={!there} {@attach share('--near', () => there, 'push')}><div class="in" {@attach focus(() => there, 'push')}>{@render step(back)}</div></div>{/snippet}
-{#snippet where()}<div class="line">
-  <div class="lead">
-    <div class="names"><Swap fit="high" id={playing.id} what={playing}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.title}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>{/snippet}</Swap></div>
-    <Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text>
-  </div>
+{#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
+{#snippet where()}<Along id={playing.id} name={playing.title} {line} at={place(playing.kind, playing.at)} {rest} over={screen.narrow}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
   {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
-</div>{/snippet}
+</Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
 {#if all}<div class="all" data-at={at} {@attach room} {@attach follow('--between', () => between || undefined, 'push')}>
@@ -127,8 +124,8 @@
         {@render jump(true)}
         {#if !screen.narrow}{@render where()}{/if}
         {@render jump(false)}
-        {#if playing.kind === 'film'}<div class="jump" inert={!skips} {@attach share('--near', () => skips, 'push')}><div class="in" {@attach focus(() => skips, 'push')}><Button bare material="none" icon="skip" label="Next chapter" onclick={() => ahead && player.onseek(ahead.at)} /></div></div>{/if}
-        {#if over.what}<div class="jump round" inert={!over.out || loud} {@attach share('--near', () => over.out, 'push', { gone: over.joined })}><div class="in" {@attach focus(() => over.out, 'push')}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></div></div>{/if}
+        {#if playing.kind === 'film'}<Jump shown={skips}><Button bare material="none" icon="skip" label="Next chapter" onclick={() => ahead && player.onseek(ahead.at)} /></Jump>{/if}
+        {#if over.what}<Jump round shown={over.out} off={loud} gone={over.joined}><Button bare icon="skip" label={over.what.label} tinted onclick={() => pass(player, over.what!)} /></Jump>{/if}
       </div>
     </div>
     <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
@@ -137,7 +134,7 @@
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
       </div>{/if}
-      {#if hands.full !== undefined}<div class="jump" inert={!flips || loud} {@attach share('--near', () => flips, 'push')}><div class="in" {@attach focus(() => flips && !loud, 'push')}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></div></div>{/if}
+      {#if hands.full !== undefined}<Jump shown={flips} off={loud}><Button bare material="none" icon="fullscreen" label={hands.full ? 'Leave full screen' : 'Full screen'} pressed={hands.full} onclick={hands.flip} /></Jump>{/if}
     </div>
     {#if social || leaves}<span class="hole ends" data-more={Number(social) * 2 + Number(leaves)}></span>{/if}
   </div>
@@ -185,24 +182,6 @@
   [data-at='left'] > .first { flex-direction: row-reverse; }
   /* The line with a jump at each of its ends, back before it and on after it, whichever side play stands on. */
   .mid { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
-  /* Nothing at rest, so the line has their room. As high as the pill, so a pointer gets there from the line whichever way it goes. */
-  .jump { --near: 0; --side: var(--sign); margin-inline: calc(max(0, var(--near)) * var(--side)); flex: none; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; align-self: stretch; width: calc(max(0, var(--near)) * var(--size-control)); margin-block: calc(-1 * var(--space-nest)); pointer-events: auto; }
-  .jump.round { --side: calc(var(--between) / 2); }
-  .jump > .in { opacity: 0; visibility: hidden; }
-  /* It is there to be read, so all of the ink stays although the glass can be pressed. */
-  /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
-  .line { --share: 100%; position: relative; flex: 1; min-width: 0; padding-inline: var(--space-gap); overflow-x: clip; }
-  .first .line { padding-inline: calc(var(--between) / 2); }
-  /* As high as the pill, so the line is easy to hit. */
-  .first .line { align-self: stretch; align-content: center; margin-block: calc(-1 * var(--space-nest)); }
-  /* Over the buttons it has the same room as beside them. Its own foot already keeps `--space-tight` under it to press on. */
-  .all > .line { margin-block-start: calc(-1 * var(--space-nest)); padding-block: var(--space-gap) calc(var(--space-gap) - var(--space-tight)); }
-  /* What is left of it goes out of sight where its name would have too little room. */
-  .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
-  .names { flex: 1 1 var(--width-least); min-width: 0; }
-  /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
-  .name > :global(:last-child:not(:first-child)) { flex: 1 1 var(--width-least); }
   /* The glass grows out of the middle of the button and lies over what stands beside it, which stays where it is. */
   .volume { --loud: 0; --left: 0px; --right: 0px; --out: max(0, var(--loud)); position: relative; }
   .loud { position: absolute; inset: 0 calc(-1 * var(--out) * var(--right)) 0 calc(-1 * var(--out) * var(--left)); pointer-events: auto; opacity: 0; visibility: hidden; }

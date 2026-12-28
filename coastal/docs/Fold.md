@@ -9,6 +9,7 @@ A round button of glass that turns into what it holds. With `says` it is a pill 
 | `icon` | `IconName` | required |  |
 | `label` | `string` | required | What it holds, for a screen reader and as its hint. |
 | `says` | `string` |  | Stands beside the icon at rest, like where you are. Without it the button is round. |
+| `logo` | `string` |  | The same as a picture, see-through round it, like the logo of a franchise. It takes the place of the icon and the words, which are still what a screen reader says. |
 | `open` | `boolean` | `$bindable(false)` |  |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |

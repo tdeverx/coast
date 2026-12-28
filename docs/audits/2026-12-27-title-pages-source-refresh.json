@@ -1,0 +1,48 @@
+{
+ "epoch": "title-pages-2026-12-27",
+ "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+ "blanketAcceptance": false,
+ "review": [
+  "The page of a movie or a show gets its episodes as slices, its trailers, cast and crew, and what there is to know about it. On the server: media/{id} also answers the stored crew credits, media/{id}/trailers lists every local trailer a browser can play as it is, and trailer/{id}/picture and trailer/{id}/crop answer for one of them. Those two ask exactly what the stream asked: a sealed address of a day, for this account, this title and this connection, and a copy this account may see now. That question moved from streamTrailer into openTrailer and is otherwise the same, also for shared pages. TMDB's creators of a show now count as crew.",
+  "Tried on 27 December 2026 in Chromium, WebKit and Firefox with made-up titles and a stand-in for Jellyfin: three playable trailers were listed and one that could not be read was left out, the video, picture and crop answered, and the address of one title was refused for another.",
+  "Not tried: a real Jellyfin with real trailers and the real companion, a real phone, and answers of TMDB and Trakt other than made-up ones."
+ ],
+ "files": {
+  "src/lib/playback/service.server.ts": {
+   "previous": "fbcc993464ea89d7b12539a2875167ccfbc3e4b10a9342e5f526f5bc30bdec11",
+   "current": "95cc4ab21ed2b9f041f078145bf636be3dd4d5615b10d31488181cffc52cd0ca"
+  },
+  "src/lib/providers/tmdb/details.server.ts": {
+   "previous": "503c166023b424dd80e3873dbb0849ffddf3453aab54ac760d72973f2510676e",
+   "current": "c6d73a182ba38357a08e682e60829b2bd848568671b4ae405f6a4f8851b62fec"
+  },
+  "src/lib/server/api/index.server.ts": {
+   "previous": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181",
+   "current": "bc390fe3b91fdad3e1230aef38c9f5f9cde41e5ca7d27246379a65b7abba6f9b"
+  },
+  "src/lib/server/api/media.server.ts": {
+   "previous": "965878c67dc440221ad13c42b878c3836523e1e3c574db8add5ad7c0c0a1c4bc",
+   "current": "5bdf13ecc3eb0d40cd6edf6a9fe68a936097d260a1bb10e5454315662774e5ec"
+  },
+  "src/lib/server/diagnostics/request.ts": {
+   "previous": "f00e04560d6b241c906ae058d5721874c205636503cf5586c7eeb8e58454c016",
+   "current": "43de7f7f3224b00b506ef78c1db425b026407b88b7d775bb8280debb2769eec1"
+  },
+  "src/lib/server/queries/media.ts": {
+   "previous": "6cb7d686eae1016225aba9b477392ab2632d2d13d8636601a133b441be3c8318",
+   "current": "6e9a4014b60089de8b5724d2a86a7ad8d3652c34170dd48e196d4bac0247c258"
+  },
+  "src/lib/social/public.server.ts": {
+   "previous": "465f3dc8efa4cd4b3ba784d934c3c981e763c6a2a7e77141d17975ab77acb95d",
+   "current": "fb603a1ffe1e5220c93930544b08bf23b296f0dd3ab09ee207756500901d7f99"
+  },
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+   "current": "f6a412bef6ba0c1d7c6752e208d2cb779fc893f8dd70df95a627247d641dd8b1"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+   "current": "3be742660c3739fe5f09f45e8732048150127a49a5557f14118c584a79c4c50d"
+  }
+ }
+}

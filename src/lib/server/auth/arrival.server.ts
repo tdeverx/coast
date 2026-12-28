@@ -13,20 +13,21 @@ import { getSql } from '../db';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
 import { SESSION_COOKIE, setSessionCookie } from './cookies';
-import { chooseHomeProfile, homeProfilePicker } from './home-profiles.server';
+import { chooseHomeProfile, claimHomeProfile, homeProfilePicker, lookAtClaim } from './home-profiles.server';
 import { checkLoginRate, createFirstAdmin, requireAdmin, requireUser, type SessionUser } from './index';
 import { beginOnboardingImports, linkOnboarding, onboardingConnections, onboardingPending, onboardingServices, onboardingStatus, onboardingTraktServices, retryInitialImports, startOnboardingTrakt } from './onboarding';
-import { greets, opened, ownPath, signInPage, startsFresh } from './sign-in.server';
+import { ownAccess } from './people.server';
+import { enter, greets, opened, ownPath, signInPage, startsFresh } from './sign-in.server';
 import { visitorOf } from './visitor.server';
 
 type From = Pick<RequestEvent, 'cookies' | 'request' | 'url' | 'getClientAddress' | 'locals'>;
 export type Arriving = Awaited<ReturnType<typeof arriving>>;
 
 /** Everything the way in shows first. Whoever has nothing to do here goes on into Coast. */
-export async function arriving(event: From, at: 'login' | 'setup' | 'invite' | 'register' | 'onboarding') {
+export async function arriving(event: From, at: 'login' | 'setup' | 'invite' | 'register' | 'onboarding' | 'claim') {
   const { locals, url } = event, { user } = locals, choosing = locals.home?.choosing === true, next = ownPath(url.searchParams.get('next'), url);
   const admin = user?.role === 'admin';
-  let way: 'in' | 'who' | 'invite' | 'register' | 'server' | 'titles' | 'waits' | 'made';
+  let way: 'in' | 'who' | 'invite' | 'register' | 'server' | 'titles' | 'waits' | 'made' | 'claim';
   if (at === 'setup') {
     if (locals.setup) way = 'server';
     else if (!user) redirect(303, '/login');
@@ -35,14 +36,16 @@ export async function arriving(event: From, at: 'login' | 'setup' | 'invite' | '
   } else if (at === 'onboarding') {
     if (!await onboardingPending(requireUser(user).id)) redirect(303, '/for-you');
     way = 'made';
-  } else if (choosing && user) {
+  // The link says who it is for, whoever is signed in here.
+  } else if (at === 'claim') way = 'claim';
+  else if (choosing && user) {
     if (at !== 'login') redirect(303, '/login');
     way = 'who';
   // Someone else may come in where someone still is: who was in is out once the other one is in, and not before.
   } else if (user && !(url.searchParams.has('as') && at === 'login')) redirect(303, next);
   else way = at === 'invite' ? 'invite' : at === 'register' ? 'register' : 'in';
   const [page, arts, who] = await Promise.all([signInPage(event), authArtwork('w1280'), way === 'who' ? whoIsThere(event) : null]);
-  return { ...page, way, arts, who, next, as: url.searchParams.get('as')?.slice(0, 254) ?? null, letters: !!siteOrigin(), me: user && !choosing ? { username: user.username, name: user.settings.profile?.displayName || user.username, face: greets(user.settings.profile?.avatar) } : null };
+  return { ...page, way, arts, who, next, as: url.searchParams.get('as')?.slice(0, 254) ?? null, letters: !!siteOrigin(), me: user && !choosing && way !== 'claim' ? { username: user.username, name: user.settings.profile?.displayName || user.username, face: greets(user.settings.profile?.avatar) } : null };
 }
 
 // Who is watching.
@@ -109,7 +112,7 @@ export async function welcome(user: SessionUser) {
   const { requiredProvider: needs, linked, traktLinked, reconnect, complete, phase } = status;
   const enough = !reconnect && (needs === 'none' || needs !== 'trakt' && linked || needs !== 'jellyfin' && traktLinked);
   return {
-    complete, phase, needs, enough, reconnect,
+    complete, phase, needs, enough, reconnect, face: greets(user.settings.profile?.avatar),
     // The invite says who makes the Jellyfin account: Coast, or whoever joins may choose.
     jellyfin: { linked, name: has.jellyfinName, services, makes: offer && !linked ? { choice: has.inviteAccount === 'choice', state: offer.state } : null, assigned: !!offer?.managedReconnect },
     trakt: { linked: traktLinked, name: has.traktName, services: trakt },
@@ -119,7 +122,7 @@ export async function welcome(user: SessionUser) {
 export type Welcome = Awaited<ReturnType<typeof welcome>>;
 /** The picture of an account that cannot open its settings yet. */
 async function wear(user: SessionUser, raw: unknown) {
-  const { face } = v.parse(v.strictObject({ face: v.nullable(v.pipe(v.string(), v.maxLength(avatarRequestLimit))) }), raw), picked = chosenAvatar(face);
+  const { face } = v.parse(v.strictObject({ face: v.pipe(v.string(), v.maxLength(avatarRequestLimit)) }), raw), picked = chosenAvatar(face);
   let before: string | null = null;
   const avatar = await getSql().begin(async (sql) => {
     const [row] = await sql<{ avatar: string | null }[]>`select settings#>>'{profile,avatar}' as avatar from users where id = ${user.id} for update`;
@@ -138,7 +141,7 @@ export async function handleArrival(event: From, path: string[], body: () => Pro
   switch (at) {
     case 'GET who': return Response.json(await whoIsThere(event));
     case 'POST who': { const { rest, next } = await body(); return Response.json(await goInAs(event, rest, next)); }
-    case 'POST setup/account': { const { user } = await makeOwner(event, async () => (await body()).rest); await startsFresh(user.id); await opened(event, user.id, null); return Response.json({ username: user.username }); }
+    case 'POST setup/account': { const { user } = await makeOwner(event, async () => (await body()).rest); await startsFresh(user.id); await opened(event, user.id, null); return Response.json({ username: user.username, face: greets(user.settings.profile?.avatar) }); }
     case 'POST setup/tmdb': { await useTmdb(event, (await body()).rest.key); return Response.json({ arts: await authArtwork('w1280') }); }
     case 'POST setup/open': { const user = requireAdmin(locals.user); return Response.json(await opened(event, user.id, null)); }
     case 'GET welcome': return Response.json(await welcome(requireUser(locals.user)));
@@ -150,6 +153,14 @@ export async function handleArrival(event: From, path: string[], body: () => Pro
       const user = await pending(locals);
       if (user.access?.libraryOnly) throw new AppError(403, 'Unavailable to library-only accounts.');
       return Response.json(await startOnboardingTrakt(user.id, (await body()).rest, { origin: url.origin, sessionId: locals.home?.sessionId ?? '' }));
+    }
+    case 'POST claim/look': checkLoginRate(`claim:${event.getClientAddress()}`, 60); return Response.json(await lookAtClaim((await body()).rest.code));
+    // A profile in a home becomes an account. They are in with it right away, and can ask for more than came along.
+    case 'POST claim': {
+      checkLoginRate(`claim:${event.getClientAddress()}`, 60);
+      const { kept, ...session } = await claimHomeProfile((await body()).rest, visitorOf(event));
+      await startsFresh(session.user.id);
+      return Response.json({ went: await enter(event, session, null), kept, more: await ownAccess(session.user) });
     }
     case 'POST welcome/open': {
       const user = requireUser(locals.user);

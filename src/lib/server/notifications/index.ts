@@ -8,6 +8,8 @@ import { notifications, type UserSettings } from '../db/schema';
 import { getConfig, type CoastConfig } from '../config';
 import { requireAdmin, requireUser, type SessionUser } from '../auth';
 import { AppError } from '../security/errors';
+import { nearLiveSql } from '#lib/social/near-live.server.js';
+import { heard } from '#lib/notifications/calm.js';
 
 export interface NotificationInput {
   userId: string;
@@ -25,6 +27,7 @@ const notificationDialect = new PgDialect();
 // Delivery policy needs these preferences, never profile artwork or other settings.
 const notificationSettings = sql`jsonb_build_object(
   'notificationLevel', settings -> 'notificationLevel',
+  'notices', settings -> 'notices',
   'social', jsonb_build_object('notifications', settings -> 'social' -> 'notifications'))`;
 async function notificationQuery<T extends Record<string, unknown>>(database: NotificationDatabase, query: SQL): Promise<T[]> {
   if ('execute' in database) return Array.from(await database.execute<T>(query)) as T[];
@@ -35,12 +38,14 @@ async function notificationQuery<T extends Record<string, unknown>>(database: No
 function notificationValues(input: NotificationInput, settings: UserSettings, config: CoastConfig) {
   const socialNotifications: Partial<Record<string, boolean>> | undefined = settings.social?.notifications;
   if (!input.locked && input.data && socialNotifications?.[input.kind] === false) return null;
+  const how = input.locked ? 'say' : heard(settings, input.kind, input.data?.actorId);
+  if (how === 'off') return null;
   const preference = config.allowNotificationSilencing && settings.notificationLevel !== 'silent'
     ? settings.notificationLevel : undefined;
   const level = input.locked || input.level === 'persistent' || (preference ?? input.level ?? config.notificationLevel) === 'persistent'
     ? 'persistent' : 'normal';
   return sql`(${input.userId}::uuid, ${input.kind}, ${input.title.slice(0, 160)}, ${input.body?.slice(0, 2000) || null},
-    ${level}, ${input.locked || false}, ${input.sourceKey || null}, ${input.data ?? null}::jsonb)`;
+    ${level}, ${input.locked || false}, ${input.sourceKey || null}, ${input.data ?? null}::jsonb, ${how === 'keep'}::boolean)`;
 }
 
 /** Share preference decisions and bounded writes across single notices and broadcasts. */
@@ -48,11 +53,12 @@ async function writeNotifications(inputs: NotificationInput[], settings: Map<str
   const ids: string[] = [], values: SQL[] = [], keys = new Set<string>();
   const flush = async () => {
     if (!values.length) return;
-    const rows = await notificationQuery<{id: string}>(database, sql`INSERT INTO notifications (user_id, kind, title, body, level, locked, source_key, data)
-      SELECT proposed.* FROM (VALUES ${sql.join(values, sql`, `)}) AS proposed(user_id,kind,title,body,level,locked,source_key,data)
+    const rows = await notificationQuery<{id: string}>(database, sql`INSERT INTO notifications (user_id, kind, title, body, level, locked, source_key, data, toast_hidden_at)
+      SELECT proposed.user_id, proposed.kind, proposed.title, proposed.body, proposed.level, proposed.locked, proposed.source_key, proposed.data, CASE WHEN proposed.kept THEN now() END
+      FROM (VALUES ${sql.join(values, sql`, `)}) AS proposed(user_id,kind,title,body,level,locked,source_key,data,kept)
       WHERE coast_notification_visible(proposed.user_id::uuid,proposed.kind,proposed.data,proposed.source_key)
       ON CONFLICT (user_id, source_key) DO UPDATE SET title = EXCLUDED.title, body = EXCLUDED.body, level = EXCLUDED.level, locked = EXCLUDED.locked, data = EXCLUDED.data,
-        toast_hidden_at = CASE WHEN EXCLUDED.level = 'persistent' AND notifications.level <> 'persistent' THEN NULL ELSE notifications.toast_hidden_at END,
+        toast_hidden_at = CASE WHEN EXCLUDED.level = 'persistent' AND notifications.level <> 'persistent' THEN EXCLUDED.toast_hidden_at ELSE notifications.toast_hidden_at END,
         read_at = CASE WHEN EXCLUDED.level = 'persistent' AND notifications.level <> 'persistent' THEN NULL ELSE notifications.read_at END,
         dismissed_at = CASE WHEN EXCLUDED.level = 'persistent' AND notifications.level <> 'persistent' THEN NULL ELSE notifications.dismissed_at END
       RETURNING id`);
@@ -200,6 +206,7 @@ export async function inbox(actor: SessionUser | null, limit = 50, filters:{kind
     })
     .from(notifications)
     .where(and(eq(notifications.userId, user.id),user.access?.libraryOnly?sql`${notifications.kind} in ('membership-expiry','action-feedback','sign-in')`:undefined,sql`${notifications.kind}<>'friend-request'`, isNull(notifications.dismissedAt),sql`coast_notification_visible(${user.id}::uuid,${notifications.kind},${notifications.data},${notifications.sourceKey})`,
+      sql`(${notifications.kind}<>'friend-near' or ${sql.raw(nearLiveSql('notifications'))})`,
       user.role!=='admin'?sql`(${notifications.sourceKey} is null or ${notifications.sourceKey} not like 'job-attention:%'
         and ${notifications.sourceKey} not like 'admin-attention:%')`:undefined,
       sql`not exists(select 1 from outbox_actions job where ${notifications.kind}='external-action'

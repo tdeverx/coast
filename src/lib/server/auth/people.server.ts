@@ -11,6 +11,7 @@ import type { FeaturePermissions } from '#lib/features.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
 import { getConfig } from '../config';
 import { getSql } from '../db';
+import { notify, notifyMany } from '../notifications';
 import { featureChoicesSchema } from '../features';
 import { AppError } from '../security/errors';
 import { changeMemberAccess } from './account-management.server';
@@ -345,6 +346,27 @@ export async function ownAsks(actor: SessionUser | null) {
   return getSql()<{ id: string; right: string; value: RightValue; why: string; createdAt: Date; settledAt: Date | null; granted: boolean | null }[]>`
     select id, "right", value, why, created_at as "createdAt", settled_at as "settledAt", granted from access_asks where user_id = ${user.id} order by created_at desc, id limit 30`;
 }
+/** Whether a profile that became an account of its own can still ask for more than came along, and whether it did. */
+export async function ownAccess(user: SessionUser): Promise<{ asked: boolean } | null> {
+  if (user.role !== 'user' || user.access?.libraryOnly) return null;
+  const [row] = await getSql()<{ asked: boolean }[]>`select exists(select 1 from access_asks a where a.user_id = u.id and a."right" = 'libraries' and a.settled_at is null) as asked
+    from users u left join onboarding_provisioning p on p.user_id = u.id and p.state = 'complete'
+    where u.id = ${user.id} and exists(select 1 from account_audit where subject_id = u.id and event = 'account.promoted')
+      and p.active_defaults#>>'{jellyfin,EnableAllFolders}' is distinct from 'true'`;
+  return row ?? null;
+}
+const moreNotice = (userId: string) => `access-request:${userId}`;
+/** One press: they would like more than they have now. Every admin who looks after people hears it, and one answer is enough. */
+export async function askForMore(actor: SessionUser | null) {
+  const user = requireUser(actor), now = await ownAccess(user);
+  if (!now) throw new AppError(409, 'There is nothing to ask for here.');
+  if (now.asked) return { asked: true };
+  await askAccess(user, { right: 'libraries', value: 'all' });
+  const { adminAreas } = await getConfig(), admins = await getSql()<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
+  await notifyMany(admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => ({ userId: id, kind: 'access-request', level: 'persistent' as const, sourceKey: moreNotice(user.id),
+    title: `${user.settings.profile?.displayName || user.username} asks for access`, body: 'They have their own account now, and would like more libraries.', data: { destination: `/backstage/people/person/${user.id}` } })));
+  return { asked: true };
+}
 /** Yes, with what and until when, or no. A yes is an exception for that person. */
 export async function settleAsk(actor: SessionUser | null, id: string, raw: unknown) {
   const admin = await requireArea(actor, 'people');
@@ -355,6 +377,12 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
   const result = input.grant ? await setException(admin, ask.userId, { right: ask.right, value: input.value ?? ask.value, until: input.until }) : { missed: [] };
   if (result.missed.length) throw new AppError(409, result.missed[0].message);
   await db`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant} where id = ${id} and settled_at is null`;
+  if (ask.right === 'libraries') {
+    await db`delete from notifications where source_key = ${moreNotice(ask.userId)}`;
+    const [{ promoted }] = await db<{ promoted: boolean }[]>`select exists(select 1 from account_audit where subject_id = ${ask.userId} and event = 'account.promoted') as promoted`;
+    if (promoted) await notify({ userId: ask.userId, kind: 'access-answer', sourceKey: `access-answer:${id}`, title: input.grant ? 'You have more to watch now' : 'Your access stays as it is',
+      body: input.grant ? 'New libraries show up as soon as Jellyfin has them.' : 'An admin looked at what you asked for.', data: { destination: '/for-you' } });
+  }
   return { ok: true };
 }
 

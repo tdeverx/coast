@@ -4,7 +4,7 @@ import { hashToken, randomToken } from '#lib/server/auth/index.js';
 import { encryptCredential, decryptCredential } from '#lib/server/security/credentials.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { assertShare, prepareShared, streamForViewer } from './service.server';
-import { shareTokenPattern } from './policy';
+import { nextSharePage, shareTokenPattern } from './policy';
 
 const headers={'cache-control':'private, no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','vary':'Accept'};
 const capability=v.strictObject({viewerId:v.pipe(v.string(),v.uuid()),shareId:v.pipe(v.string(),v.uuid()),expiresAt:v.number()});
@@ -17,6 +17,8 @@ export async function openPublicShare(token:string,request:Request,address:strin
  if(!shareTokenPattern.test(token))throw new AppError(404,'This playback link is unavailable.');
  const db=getSql(),[share]=await db`select * from playback_shares where token_hash=${await hashToken(token)}`;
  if(!share)throw new AppError(404,'This playback link is unavailable.');
+ // The new page says itself that a link has closed.
+ if(share.page==='next')return new Response(null,{status:302,headers:{...headers,location:`${nextSharePage}#invite=${token}`}});
  await assertShare(share);
  if(share.target==='website')return new Response(null,{status:302,headers:{...headers,location:`/share#invite=${token}`}});
  // Probes must not consume bandwidth slots or launch encoders.

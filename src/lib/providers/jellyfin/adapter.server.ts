@@ -260,6 +260,14 @@ export class JellyfinAdapter {
     validateJellyfinItems([item],[itemId]);
     return item.Chapters.map(chapter=>({start:chapter.StartPositionTicks/10_000_000}));
   }
+  /** Where each chapter begins, with its name and the picture the server took of it. `index` is its place among all of them, which the picture is asked for by. */
+  async scenes(itemId:string,userId:string,signal?:AbortSignal){
+    const chapter=v.object({StartPositionTicks:v.number(),Name:v.nullish(v.string()),ImageTag:v.nullish(v.string())});
+    const item=v.parse(v.object({Id:v.string(),Chapters:v.optional(v.pipe(v.array(chapter),v.maxLength(512)),[])}),
+      await this.call(`/Users/${encodeURIComponent(userId)}/Items/${encodeURIComponent(itemId)}?Fields=Chapters`,{signal}));
+    validateJellyfinItems([item],[itemId]);
+    return item.Chapters.map(({StartPositionTicks,Name,ImageTag},index)=>({start:StartPositionTicks/10_000_000,name:Name?.trim()||undefined,tag:ImageTag||undefined,index}));
+  }
   constructor(
     private request: ProviderTransport,
     private deviceId: string,

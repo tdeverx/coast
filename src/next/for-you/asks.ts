@@ -1,17 +1,19 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, UniversesAnswer } from '#lib/recommendations/your-rows.js';
+import { makerHref } from '#lib/media/makers.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
-import { picturesOf } from '../pictures';
+import { isWide, picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
-import { makes, type Own } from './spread';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import type { Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
 export class Asks {
   #likes = new Map<string, Promise<MediaView[]>>();
+  #before?: Promise<BeforeAnswer>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
   #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
@@ -32,7 +34,7 @@ export class Asks {
   /** Nothing when there is too little for a row. `choice`: for a row that has something to choose in its title. `round`: how often the page came past it before, so it goes on where it was. */
   async fill(own: Own, choice: Choice = '', round = 0): Promise<Filled | undefined> {
     const filled = await this.#fill(own, choice, round);
-    return own.row === 'stars' || own.row === 'in-time' || (makes(own) && choice) || filled?.channels || (filled && (filled.piles ?? filled.cards).length >= ENOUGH) ? filled : undefined;
+    return own.row === 'stars' || own.row === 'in-time' || filled?.channels || (filled && (filled.piles ?? filled.cards).length >= ENOUGH) ? filled : undefined;
   }
   async #fill(own: Own, choice: Choice, round: number): Promise<Filled | undefined> {
     switch (own.row) {
@@ -66,8 +68,10 @@ export class Asks {
       case 'miss': return { cards: (await this.#items('experiments/recommendations', { category: 'screen', available: 'true', page: '1', seed: this.seed })).slice(0, 6).map((item) => card(item, made(item))) };
       case 'releases': return { cards: daysOf((await this.#get<{ items: ShelfItem[] }>('planning', { view: 'releases', category: 'screen' })).items) };
       case 'before': {
-        const { next, items, watched } = await this.#get<BeforeAnswer>('for-you/before');
-        return next ? { next, cards: items.map((item) => card(item, item.id in watched ? watchedIn(watched[item.id] ?? undefined) ?? 'Watched' : 'Not seen yet')) } : undefined;
+        const asked = this.#before ??= this.#get<BeforeAnswer>('for-you/before');
+        asked.catch(() => { this.#before = undefined; });
+        const it = (await asked).all[own.at];
+        return it && { next: it.next, on: dateOf(it.on), minutes: it.minutes, ready: it.items.every(({ id }) => id in it.watched), cards: it.items.map((item) => (item.kind === 'episode' ? { title: shownOf(item) } : card(item, item.id in it.watched ? watchedIn(it.watched[item.id] ?? undefined) ?? 'Watched' : 'Not seen yet'))) };
       }
       case 'years': return { cards: (await this.#get<DecadesAnswer>('for-you/years', { seed: this.seed })).decades.flatMap(({ from, items }) => items.map((item, at) => card(item, item.year ? String(item.year) : undefined, at ? {} : { place: `${from}s` }))) };
       case 'stars': {
@@ -86,9 +90,16 @@ export class Asks {
       }
       case 'networks': case 'studios': {
         const studios = own.row === 'studios', of = (name: string) => this.#get<ItemsAnswer>(studios ? 'for-you/studio' : 'for-you/network', { name }).then(({ items }) => items);
-        if (choice) return { cards: (await of(String(choice))).map((item) => card(item, made(item))) };
         const { makers } = await this.#get<MakersAnswer>(`for-you/${own.row}`);
-        return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: '', more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
+        return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: makerHref(own.row, name), more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
+      }
+      case 'universes': {
+        const { universes } = await this.#get<UniversesAnswer>('for-you/universes'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
+        return { cards: [], piles: universes.flatMap(({ id, name, have, picture, covers }): Pile[] => {
+          // The world is one wide picture, the first of its titles that has one, and only its titles go round it.
+          const wide = picture ?? covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1))[0];
+          return wide ? [{ id, name, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/universes/${id}`, more: () => this.#get<ItemsAnswer>('for-you/universe', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
+        }) };
       }
       case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {
         const date = new Date(at);

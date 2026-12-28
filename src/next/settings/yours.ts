@@ -1,6 +1,7 @@
 // Everything someone sets for themselves, by the tab and the group it stands in. What is not a value, like a password, is on the page itself.
 import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '#lib/seasonal/catalog.js';
+import type { NoticeKind } from '#lib/notifications/calm.js';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab, type Value } from './kinds';
 
 const own = true, near = true;
@@ -14,6 +15,9 @@ const names: Record<string, string> = { premiere: 'Movie premiere' };
 const effects = (from: readonly { id: string; label: string; group?: string }[]): Choice[] => from.map(({ id, label, group }) => ({ value: id, label: names[id] ?? label, group }));
 /** One part of someone's own mix. */
 const part = (field: string, label: string, icon: Setting['icon'], from: keyof typeof effectOptions, start?: string) => one(`mix-${field}`, label, icon, effects(effectOptions[from]), { keeps: `seasonalEffects.mix.${field}`, start, needs: 'mix' });
+
+/** What happens to one kind of notice. */
+const hears = (kind: NoticeKind, label: string, icon: Setting['icon']) => one(`hear-${kind}`, label, icon, [{ value: 'say', label: 'Say it', line: 'In the pill, and in Activity' }, { value: 'keep', label: 'Keep it', line: 'Only in Activity' }, { value: 'off', label: 'Off' }], { keeps: `notices.how.${kind}`, own, also: 'notify alerts mute' });
 
 export const yours: Tab[] = [
   { id: 'profile', label: 'Profile', icon: 'user', groups: [
@@ -78,7 +82,16 @@ export const yours: Tab[] = [
   ] },
   { id: 'notifications', label: 'Notifications', icon: 'bell', groups: [
     { id: 'hear', name: 'What you hear about', settings: [
-      several('notify', 'Notifications', 'bell', choices({ 'friend-accepted': 'New friends', recommendation: 'Recommendations', reaction: 'Reactions', 'synced-invite': 'Party invites' }), { keeps: 'socialNotifications', own, near, also: 'notify alerts quiet silent' }),
+      one('hear', 'Notifications', 'bell', choices({ everything: 'Everything', calm: 'Calm', silent: 'Silent' }), { keeps: 'notices.how', own, near, also: 'notify alerts quiet silent mute less' }),
+    ] },
+    { id: 'hear-friends', name: 'Friends', settings: [
+      hears('reactions', 'Reactions', 'heart'), hears('tips', 'Recommendations', 'sparkle'), hears('friends', 'New friends', 'friends'), hears('plans', 'Plans', 'calendar'), hears('near', 'On your episode', 'broadcast'),
+      onOff('hear-invites', 'Party invites', 'party', true, { keeps: 'socialNotifications', own, also: 'notify seat join' }),
+    ] },
+    { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
+    { id: 'hear-coast', name: 'Coast', settings: [hears('sync', 'Trakt', 'refresh'), hears('notices', 'From whoever runs it', 'shield')] },
+    { id: 'hear-less', name: 'Only in Activity', settings: [several('fewer', 'Fewer from', 'friends', [], { keeps: 'notices.fewer', own, also: 'notify less person mute' })] },
+    { id: 'stay', name: 'In the pill', settings: [
       one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
     ] },
   ] },

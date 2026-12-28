@@ -8,6 +8,7 @@ A picture out of focus, as a ground for something in its colours. The browser bl
 | --- | --- | --- | --- |
 | `art` | `string` | required |  |
 | `from` | `'top' \| 'bottom'` | `'top'` | Which end of the picture stays in sight where it is cut off. |
+| `hides` | `boolean` | `false` | Nobody may see what is on it, only its colours. Glass over it draws a picture itself, without the blur, so here there is no more to it than a few dots. |
 
 <!-- /options -->
 

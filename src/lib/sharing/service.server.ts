@@ -13,6 +13,8 @@ import {externalShareResourcePath,shareCompletionPercent} from './policy';
 import { reserveViewer, ensureSharedEncoding, releaseViewer, stopViewerPlayback } from './leases.server';
 import { externalDeliveryEvidence, websiteShareEvidence } from '#lib/analytics/share-capture.server.js';
 import { completeShare, recordShareSegment } from './progress.server';
+import { answerGraceMinutes, nextShare, togetherGraceMinutes } from './guest-policy';
+import { guestState, tellFriend } from './guests.server';
 import { readingShareSource } from '#lib/reading/sessions.server.js';
 
 const uuid=v.pipe(v.string(),v.uuid());
@@ -20,8 +22,10 @@ export const shareCookie='coast_share_viewer';
 export async function createShare(actor:SessionUser|null,input:unknown){
  const user=requireUser(actor),config=await getFeatureConfig(user.id);
  if(!config.allowPlaybackSharing)throw new AppError(403,featureDenialMessage(config.featureDenials.sharing),'feature_disabled');
- const data=v.parse(v.strictObject({workId:uuid,connectionId:uuid,hours:v.optional(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(24)),6),together:v.optional(v.boolean(),false),target:v.optional(v.picklist(['website','vrchat']),'website'),videoCodec:v.optional(v.picklist(['h264','hevc']),'h264'),autoRevoke:v.optional(v.boolean(),false),trackProgress:v.optional(v.boolean(),false)}),input);
+ const data=v.parse(v.strictObject({workId:uuid,connectionId:uuid,hours:v.optional(v.pipe(v.number(),v.integer(),v.minValue(1),v.maxValue(24)),6),together:v.optional(v.boolean(),false),target:v.optional(v.picklist(['website','vrchat']),'website'),videoCodec:v.optional(v.picklist(['h264','hevc']),'h264'),autoRevoke:v.optional(v.boolean(),false),trackProgress:v.optional(v.boolean(),false),page:v.optional(v.picklist(['classic','next']),'classic'),signed:v.optional(v.boolean(),false),startsAt:v.optional(v.pipe(v.string(),v.isoTimestamp()))}),input);
+ nextShare(data);
  if(data.target==='vrchat'&&!config.allowTranscoding)throw new AppError(400,'VRChat sharing requires Jellyfin transcoding.');
+ if(data.target==='vrchat'&&data.page==='next')throw new AppError(400,'Choose a valid sharing destination.');
  if(data.target==='website'&&data.videoCodec!=='h264'||data.target==='vrchat'&&data.together)throw new AppError(400,'Choose a valid sharing destination.');
  if(data.videoCodec==='hevc'&&!config.allowVrchatHevc)throw new AppError(403,'H.265 VRChat sharing is disabled by the administrator.');
  if(data.together&&!config.experimentalParties)throw new AppError(400,'Synced playback is experimental. Enable it before sharing together.');
@@ -47,7 +51,13 @@ export async function createShare(actor:SessionUser|null,input:unknown){
   }
   if(!playable)throw new AppError(404,'Jellyfin has no playable file for this title.','playback_source_unavailable');
  }
- const token=randomToken(),expiresAt=new Date(Date.now()+data.hours*3600000);
+ const token=randomToken();
+ let expiresAt=new Date(Date.now()+data.hours*3600000);
+ if(data.startsAt){
+  // It stays open until the end of what is watched together, with time to say what everyone thought.
+  const [length]=await db`select coalesce(e.runtime_minutes,m.runtime_minutes,180) as minutes from media m left join episodes e on e.media_id=m.id where m.id=${data.workId}`;
+  expiresAt=new Date(Date.parse(data.startsAt)+(Number(length?.minutes??180)+togetherGraceMinutes)*60000);
+ }
  const [tokenHash,encryptedToken]=await Promise.all([hashToken(token),encryptCredential(token)]);
  return db.begin(async tx=>{
   await tx`select pg_advisory_xact_lock(hashtextextended(${user.id},0))`;
@@ -60,7 +70,7 @@ export async function createShare(actor:SessionUser|null,input:unknown){
   }
   const [count]=await tx`select count(*)::int as total from playback_shares where owner_id=${user.id} and revoked_at is null and expires_at>now()`;
   if(count.total>=20)throw new AppError(409,'Revoke an active link before creating more.');
-  const [row]=await tx`insert into playback_shares(owner_id,work_id,connection_id,account_generation,token_hash,encrypted_token,together,target,video_codec,expires_at,auto_revoke,track_progress,source_id,edition) values(${user.id},${data.workId},${data.connectionId},${context.connection.accountGeneration},${tokenHash},${encryptedToken},${data.together},${data.target},${data.videoCodec},${expiresAt},${data.autoRevoke},${data.trackProgress},${readingSource?.externalId??null},${readingSource?.edition??null}) returning id`;
+  const [row]=await tx`insert into playback_shares(owner_id,work_id,connection_id,account_generation,token_hash,encrypted_token,together,target,video_codec,expires_at,auto_revoke,track_progress,source_id,edition,page,signed,starts_at) values(${user.id},${data.workId},${data.connectionId},${context.connection.accountGeneration},${tokenHash},${encryptedToken},${data.together},${data.target},${data.videoCodec},${expiresAt},${data.autoRevoke},${data.trackProgress},${readingSource?.externalId??null},${readingSource?.edition??null},${data.page},${data.signed},${data.startsAt??null}) returning id`;
   return {id:row.id,token,expiresAt,target:data.target,videoCodec:data.videoCodec};
  });
 }
@@ -72,23 +82,31 @@ export async function revokeShare(actor:SessionUser|null,id:string){
  const viewers=await getSql()<{id:string}[]>`select id from share_viewers where share_id=${id} and ended_at is null limit 64`;
  for(let i=0;i<viewers.length;i+=2)await Promise.allSettled(viewers.slice(i,i+2).map(viewer=>releaseViewer(user.id,viewer.id)));
 }
+/** Whose link it is may be said, so a friend of theirs hears it. */
+const friendly=(share:Record<string,any>)=>share.page==='next'&&share.signed?{ownerId:share.owner_id as string,workId:share.work_id as string}:undefined;
 export async function claimShare(input:unknown,actor:SessionUser|null,previous?:string){
  // Previously loaded clients can still include this optional field; collection follows server policy.
  const data=v.parse(v.strictObject({analyticsDisclosed:v.optional(v.boolean()),token:v.optional(v.pipe(v.string(),v.regex(/^[A-Za-z0-9_-]{43}$/))),id:v.optional(uuid)}),input);
- if(!data.token&&!data.id)throw new AppError(400,'Supply an invitation.');
+ // Whoever signs in after opening a link goes on with the one this browser holds.
+ const held=!data.token&&!data.id&&actor&&previous;
+ if(!data.token&&!data.id&&!held)throw new AppError(400,'Supply an invitation.');
  const db=getSql(),session=randomToken();
  const grant=await db.begin(async tx=>{
-  const [share]=data.token?await tx`select * from playback_shares where token_hash=${await hashToken(data.token)} for update`:await tx`select * from playback_shares where id=${data.id} and owner_id=${actor?.id??null}::uuid for update`;
+  const [share]=data.token?await tx`select * from playback_shares where token_hash=${await hashToken(data.token)} for update`:held?await tx`select s.* from playback_shares s join share_viewers v on v.share_id=s.id where v.token_hash=${await hashToken(held)} for update of s`:await tx`select * from playback_shares where id=${data.id} and owner_id=${actor?.id??null}::uuid for update`;
   if(!share)throw new AppError(404,'This playback invitation is unavailable.');
   await assertShare(share,tx);
   const host=actor?.id===share.owner_id;
-  if(previous){const [existing]=await tx`select id from share_viewers where token_hash=${await hashToken(previous)} and share_id=${share.id} and host=${host}`;if(existing)return {token:previous,expiresAt:share.expires_at,shareId:share.id,viewerId:existing.id,record:!host&&share.target==='website'};}
+  if(previous){const [existing]=await tx`select id from share_viewers where token_hash=${await hashToken(previous)} and share_id=${share.id} and host=${host}`;if(existing){
+   const [known]=!host&&actor?await tx`update share_viewers set user_id=${actor.id} where id=${existing.id} and user_id is null returning id`:[];
+   return {token:previous,expiresAt:share.expires_at,shareId:share.id,viewerId:existing.id,record:!host&&share.target==='website',told:known?friendly(share):undefined};
+  }}
   const [count]=await tx`select count(*)::int as total from share_viewers where share_id=${share.id}`;
   if(count.total>=64)throw new AppError(429,'This link has reached its viewer-session limit. Create a new link.');
   if(!host)await tx`update playback_shares set claimed_at=coalesce(claimed_at,now()) where id=${share.id}`;
-  const [viewer]=await tx`insert into share_viewers(share_id,token_hash,host) values(${share.id},${await hashToken(session)},${host}) returning id`;
-  return {token:session,expiresAt:share.expires_at,shareId:share.id,viewerId:viewer.id,record:!host&&share.target==='website'};
+  const [viewer]=await tx`insert into share_viewers(share_id,token_hash,host,user_id) values(${share.id},${await hashToken(session)},${host},${actor?.id??null}) returning id`;
+  return {token:session,expiresAt:share.expires_at,shareId:share.id,viewerId:viewer.id,record:!host&&share.target==='website',told:!host&&actor?friendly(share):undefined};
  });
+ if(grant.told)await tellFriend(grant.told.ownerId,actor!.id,grant.told.workId,grant.shareId,grant.viewerId);
  if (grant.record) websiteShareEvidence(grant.shareId,grant.viewerId,'share_open',grant.viewerId);
  return {token:grant.token,expiresAt:grant.expiresAt};
 }
@@ -105,12 +123,16 @@ export async function assertShare(share:Record<string,any>,db=getSql()){
  if(['book','comic'].includes(current.kind)&&(!config.features.reader||current.target!=='website'||current.together||!current.source_id||!current.edition))throw new AppError(410,'This reading invitation is unavailable.');
  if(!current.accessible)throw new AppError(410,'The shared source is no longer accessible.');
 }
-export async function shareViewer(token?:string){
+export async function shareViewer(token?:string,answers=false){
  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw new AppError(401,'Open a valid playback invitation.');
  const [row]=await getSql()`select s.*,v.id as viewer_id,v.host,v.playback_id,v.reading_session_id,w.kind,p.state as playback_state,coalesce(m.title,a.title,r.title) as title from share_viewers v join playback_shares s on s.id=v.share_id join works w on w.id=s.work_id left join media m on m.id=s.work_id left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id left join playback_sessions p on p.id=v.playback_id where v.token_hash=${await hashToken(token)}`;
- if(!row)throw new AppError(401,'Open a valid playback invitation.');await assertShare(row);return row;
+ if(!row)throw new AppError(401,'Open a valid playback invitation.');
+ // What someone thought still arrives for a while after the link ran out or closed by itself at the end. It opens nothing.
+ const closed=Date.now()-Math.min(Number(new Date(row.expires_at)),row.revoked_at?Number(new Date(row.revoked_at)):Infinity);
+ if(!(answers&&row.page==='next'&&row.target==='website'&&closed>0&&closed<answerGraceMinutes*60000&&(!row.revoked_at||row.completed_at)))await assertShare(row);
+ return row;
 }
-export async function sharedState(token?:string){const row=await shareViewer(token);if(row.reading_session_id)await reserveViewer(row.owner_id,row.viewer_id,false,row.reading_session_id);else if(row.playback_id&&row.playback_state!=='stopped')await reserveViewer(row.owner_id,row.viewer_id);return {id:row.id,workId:row.work_id,title:row.title,mediaType:['book','comic'].includes(row.kind)?'reading':row.kind==='track'?'audio':'video',host:row.host,together:row.together,positionSeconds:row.position_seconds,durationSeconds:row.duration_seconds,paused:row.paused,updatedAt:row.updated_at,serverTime:new Date().toISOString(),expiresAt:row.expires_at};}
+export async function sharedState(token?:string){const row=await shareViewer(token);if(row.reading_session_id)await reserveViewer(row.owner_id,row.viewer_id,false,row.reading_session_id);else if(row.playback_id&&row.playback_state!=='stopped')await reserveViewer(row.owner_id,row.viewer_id);return {id:row.id,workId:row.work_id,title:row.title,mediaType:['book','comic'].includes(row.kind)?'reading':row.kind==='track'?'audio':'video',host:row.host,together:row.together,positionSeconds:row.position_seconds,durationSeconds:row.duration_seconds,paused:row.paused,updatedAt:row.updated_at,serverTime:new Date().toISOString(),expiresAt:row.expires_at,...(row.page==='next'?{guest:await guestState(row)}:{})};}
 export async function startShared(token:string|undefined,input:unknown,signal?:AbortSignal){
  signal?.throwIfAborted();
  const viewer=await shareViewer(token);

@@ -23,6 +23,7 @@
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', content: yours },
+    backstage: { id: 'backstage', title: 'Backstage', href: '/backstage', content: servers },
   };
   const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open || !hub.place) return; if (hub.place !== 'party') return pages[hub.place]; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
@@ -30,6 +31,10 @@
   const out = async () => { await fetch('/logout', { method: 'POST' }).catch(() => {}); location.assign('/login'); };
   // Who is in the home is only asked for once someone wants to see it.
   $effect(() => { if (hub.who) void switching?.read(); });
+  /** How long Busy lasts. by hand: the morning starts at eight */
+  const lengths = [{ id: 'hour', label: 'An hour', icon: 'clock' }, { id: 'tomorrow', label: 'Until tomorrow', icon: 'moon' }, { id: 'open', label: 'Until I change it', icon: 'eyeOff' }] as const;
+  const ends = { hour: () => new Date(Date.now() + 3_600_000).toISOString(), tomorrow: () => { const at = new Date(); at.setDate(at.getDate() + 1); at.setHours(8, 0, 0, 0); return at.toISOString(); }, open: () => null };
+  const busyFor = $derived.by(() => { const until = userStatus.quiet?.until; return !until ? 'open' : until === ends.tomorrow() ? 'tomorrow' : 'hour'; });
   const people = $derived(switching?.people(you) ?? [you]);
 </script>
 
@@ -41,11 +46,21 @@
   {:else}<Empty icon="bell" title="Nothing yet" line="What happens with you and your friends shows up here." />{/if}
 {/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={hub.place === 'activity' && ahead !== undefined}>
+{#snippet servers(here: boolean)}
+  {#if told?.backstage.length}<Timeline bind:this={feed} label="Backstage" moments={told.backstage} now={told.now} bind:looked={told.looked.backstage} bind:ahead shown={here && hub.open} onearlier={() => void told.more('backstage')} />
+  {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
+{/snippet}
+
+<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={(hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
   {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
+      {#if may.social && userStatus.preference === 'busy'}
+        <Cells title="Busy for" message="Someone who saved you a seat right now still comes through. The rest is one note afterwards.">
+          {#each lengths as { id, label, icon } (id)}<Cell {icon} {label} pressed={busyFor === id} onclick={() => void chooseStatus('busy', ends[id]())} />{/each}
+        </Cells>
+      {/if}
       <Cells>
         {#if switching}<Cell icon="fullscreen" label="Who’s watching" onclick={switching.widen} />{/if}
         {#if switching?.manages}<Cell icon="friends" label="Manage profiles" opens onclick={() => hub.set(['profile'])} />{/if}

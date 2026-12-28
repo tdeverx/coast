@@ -62,8 +62,16 @@ export function libraryTrackingCondition(
           : undefined;
 }
 
+/** The genres its card shows, by the same override and provider precedence. */
+export const libraryGenres = (config: Pick<Awaited<ReturnType<typeof getFeatureConfig>>, 'metadataSource'>) => sql`coalesce(
+    (select genres from metadata_overrides where media_id=${s.media.id}),
+    (select genres from metadata_snapshots where media_id=${s.media.id} and genres is not null
+      and (${sourcePreference(config.metadataSource,'details') !== 'tmdb-only'} or provider='tmdb')
+      order by ${snapshotRank(config.metadataSource,'details',sql`provider`)}, updated_at desc, id limit 1),
+    ${s.media.genres})`;
+
 /** Probe the title and its episodes through the availability indexes. */
-function libraryScreenSource(userId: string, source: string, includesShows: boolean) {
+export function libraryScreenSource(userId: string, source: string, includesShows: boolean) {
   const available = (id: SQL) => sql`exists (
     select 1 from availability a
     join provider_connections c on c.id=a.connection_id
@@ -95,12 +103,7 @@ async function libraryRead(userId:string,rawOptions:unknown,firstPage?:number,si
   const config = await getFeatureConfig(userId);
   // Match the same override/provider precedence used by the cards, before pagination.
   const genre = input.genre
-    ? sql`exists(select 1 from unnest(coalesce(
-    (select genres from metadata_overrides where media_id=${s.media.id}),
-    (select genres from metadata_snapshots where media_id=${s.media.id} and genres is not null
-      and (${sourcePreference(config.metadataSource,'details') !== 'tmdb-only'} or provider='tmdb')
-      order by ${snapshotRank(config.metadataSource,'details',sql`provider`)}, updated_at desc, id limit 1),
-    ${s.media.genres})) g where lower(g)=lower(${input.genre}))`
+    ? sql`exists(select 1 from unnest(${libraryGenres(config)}) g where lower(g)=lower(${input.genre}))`
     : undefined;
   const segment=await librarySegmentCondition(userId,userId,input.segment,s.media.id,'screen');
   signal?.throwIfAborted();

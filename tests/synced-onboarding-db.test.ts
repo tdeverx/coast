@@ -296,7 +296,10 @@ run('ready checks wait for each joined member and report unavailable playback',a
  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,readyCheck:true},revision:r.revision});expect(r.bufferingPaused).toBe(true);
  r=await commandRoom(ids[0],r.id,{action:'ready',ready:true,revision:r.revision});expect(r.bufferingPaused).toBe(true);
  r=await commandRoom(ids[1],r.id,{action:'ready',ready:true,revision:r.revision});expect(r.bufferingPaused).toBe(false);
- r=await roomState(ids[1],r.id,{buffering:false,unavailable:true});expect(r.bufferingPaused).toBe(true);expect(r.participants.find(p=>p.userId===ids[1])?.unavailable).toBe(true);
+ r=await roomState(ids[1],r.id,{buffering:false,unavailable:true});expect(r.bufferingPaused).toBe(false);expect(r.participants.find(p=>p.userId===ids[1])?.unavailable).toBe(true);
+ r=await roomState(ids[0],r.id,{buffering:false,unavailable:true});expect(r.bufferingPaused).toBe(true);
+ r=await roomState(ids[0],r.id,{buffering:true});expect(r.bufferingPaused).toBe(true);
+ r=await roomState(ids[0],r.id,{buffering:false});expect(r.bufferingPaused).toBe(false);
  r=await roomState(ids[1],r.id,{buffering:false,unavailable:false});expect(r.bufferingPaused).toBe(false);
  r=await commandRoom(ids[0],r.id,{action:'item',playbackId:play[0],revision:r.revision});expect(r.participants.every(p=>!p.ready)).toBe(true);
 });

@@ -167,6 +167,7 @@
 {#snippet stars()}<Cell only label="Your rating"><Rating value={now.rating ?? 0} disabled={it.busy} onchange={(rating) => run(it.rate(rating))} /></Cell>{/snippet}
 {#snippet rated()}<Opens onopen={it.open} onclose={it.stop} />{@render stars()}{/snippet}
 {#snippet kept()}<Opens onopen={it.open} onclose={it.stop} /><Cell icon="bookmark" label="Keep for later" pressed={now.saved} disabled={it.busy} onclick={() => run(it.save())} />{#if can.lists}<Cell icon="list" label="Lists" menu={lists} />{/if}{/snippet}
+{#snippet far()}<Opens onopen={it.open} onclose={it.stop} />{@render starts()}{@render tracking()}{/snippet}
 
 {#snippet volume()}
   {@render starts()}
@@ -214,5 +215,5 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept } : {}, undefined)}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

@@ -44,11 +44,20 @@ export const planBody = (workId: string, at: Date, party: boolean, friends: stri
 // Links that play without signing in.
 /** VRChat only plays films and episodes. Everything else gets a link for a browser. */
 export const targetOf = (kind: Made, target: ShareTarget): ShareTarget => (filmed(kind) ? target : 'website');
-export type LinkSet = { source: string; hours: string; codec: VrchatVideoCodec; after: boolean; track: boolean };
+export type LinkSet = { source: string; hours: string; codec: VrchatVideoCodec; after: boolean; track: boolean; /** They see whose it is. */ signed: boolean; /** Everyone at the same time, from then on, as `20:30`. */ together?: string };
+/** The next time a clock says that: later today, or else tomorrow. */
+export function nextAt(time: string, now = new Date()) {
+  const [hours = 0, minutes = 0] = time.split(':').map(Number), at = new Date(now);
+  at.setHours(hours, minutes, 0, 0);
+  if (at <= now) at.setDate(at.getDate() + 1);
+  return at;
+}
 /** What a book cannot do is not sent at all. */
-export const linkBody = (workId: string, kind: Made, target: ShareTarget, { source, hours, codec, after, track }: LinkSet) => ({
+export const linkBody = (workId: string, kind: Made, target: ShareTarget, { source, hours, codec, after, track, signed, together }: LinkSet, now = new Date()) => ({
   workId, connectionId: source, hours: Number(hours), target: targetOf(kind, target),
   ...(!paged(kind) && { videoCodec: targetOf(kind, target) === 'vrchat' ? codec : 'h264' as const, autoRevoke: after, trackProgress: filmed(kind) && track }),
+  // A screen in VRChat has no page to show any of this on.
+  ...(targetOf(kind, target) === 'website' && { page: 'next' as const, signed, ...(together && filmed(kind) && { together: true, startsAt: nextAt(together, now).toISOString() }) }),
 });
 
 // What an admin writes over what the providers say.

@@ -8,9 +8,10 @@
   import Handed from '../../people/Links.svelte';
   import Lines from '../Lines.svelte';
   import { homes as mine, insideOf, type Homes } from './homes.svelte';
-  import { accountStates, dayOf, endOf, hoursTo, inAccess, inside, shelves, speedOf, speedTo, useOptions, usesOf, using, whoOf } from './living';
+  import { accountStates, dayOf, endOf, handsOver, hoursTo, inAccess, inside, shelves, speedOf, speedTo, useOptions, usesOf, using, whoOf } from './living';
   import Lock from './Lock.svelte';
   import Picture from './Picture.svelte';
+  import { safe } from './safety.svelte';
   let { path, user, homes = mine, whose, disabled = false, onopen, onback }: {
     /** Which one, and what of it. */
     path: string[];
@@ -24,7 +25,7 @@
     onback: () => void;
   } = $props();
   const id = $derived(path[0]!), one = $derived(homes.one(id)), away = $derived(homes.mine(id)), who = $derived(one && whoOf(one));
-  onMount(() => untrack(() => { void homes.read(user.id).then(() => { if (who === 'profile' && !homes.libraries) void homes.look(); }); }));
+  onMount(() => untrack(() => { if (!whose) void safe.read(user.id); void homes.read(user.id).then(() => { if (who === 'profile' && !homes.libraries) void homes.look(); }); }));
 
   const access = $derived(one?.access), jellyfin = $derived(access?.jellyfin), scope = $derived(homes.scope);
   const waiting = $derived(one?.promotion === 'pending'), held = $derived(disabled || waiting || homes.doing === id), sets = insideOf(untrack(() => homes), () => id);
@@ -32,12 +33,15 @@
   const none = $derived(homes.libraries && !homes.libraries.length ? (whose ? `${whose} has no libraries to share yet. That takes their own Jellyfin account, and the server’s key.` : 'You have no libraries to share yet. That takes your own Jellyfin account, and an admin who gave Coast the server’s key.') : undefined);
 
   const picture = () => onopen('picture');
-  const wear = (image: string | null) => homes.wear(id, profileArtwork(image));
+  const wear = (image: string) => homes.wear(id, profileArtwork(image));
   const rename = (name: string) => { if (name.trim() && name.trim() !== one?.name) void homes.change(id, 'Their name', (now) => ({ ...now, name: name.trim() })); };
 
   let links: string[] = $state.raw([]);
   const promote = async () => { const link = await homes.promote(id); if (link) links = [link]; };
-  const askPromote = ({ name }: Profile) => { asker.now = { title: `An account for ${name}?`, message: `${name} gets a link to choose a username and password, which works for a day. History, ratings and lists come along. With their own account they leave your home, and your libraries stay here.`, yes: 'Make a link', run: () => void promote() }; };
+  const askPromote = ({ name }: Profile) => { asker.now = { title: `An account for ${name}?`, message: `${name} gets a link to choose a username and password, which works for a day. History, ratings and lists come along. They stay in your home, with the libraries and the age they have now, and can ask an admin for more.`, yes: 'Make a link', run: () => void promote() }; };
+  const day = (at: string) => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at));
+  const askGive = async ({ name }: Profile) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Give ${name} your home?`, message: handsOver(preview, true), yes: 'Offer it', run: () => homes.offer(id) }; };
+  const askTake = async (home: string) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Take over ${home}’s home?`, message: handsOver(preview, false), yes: 'Take it over', run: () => homes.accept(id, onback) }; };
   const askOut = ({ name }: Profile) => { asker.now = { title: `Sign ${name} out everywhere?`, message: 'Whatever plays there stops.', yes: 'Sign out', run: () => void homes.signOut(id, name) }; };
   const askUnlink = ({ name }: Profile) => { asker.now = { title: `Take ${name} out of your home?`, message: 'They keep their account and everything in it. Only your home no longer opens it.', yes: 'Take out', danger: true, run: async () => { if (await homes.unlink(id)) onback(); } }; };
   const askLeave = (home: string) => { asker.now = { title: `Leave ${home}’s home?`, message: 'You keep your account and everything in it. Only their home no longer opens it.', yes: 'Leave', danger: true, run: async () => { if (await homes.leave(id)) onback(); } }; };
@@ -45,6 +49,10 @@
 
 {#if away}
   <Stack>
+    {#if away.handover}<Cells title={`${away.home} wants to give you this home`} message={`You can say yes until ${day(away.handover)}.`}>
+      <Cell icon="home" label="Take it over" line="It first says what changes" busy={homes.doing === id || safe.busy === id} onclick={() => void askTake(away.home)} />
+      <Cell icon="close" label="No, thanks" disabled={homes.doing === id || safe.busy === id} onclick={() => void homes.end(id)} />
+    </Cells>{/if}
     <Cells label="This home"><Cell icon="logout" label="Leave this home" danger busy={homes.doing === id} onclick={() => askLeave(away.home)} /></Cells>
   </Stack>
 {:else if !one}
@@ -60,7 +68,11 @@
       <Cell icon="atSign" label="Username" value={one.linkedAccount!.username} />
       <Cell icon="shield" label="PIN" value={one.locked ? 'Set' : 'None'} />
     </Cells>
-    <Cells label="This profile"><Cell icon="logout" label="Take out of your home" danger busy={homes.doing === id} onclick={() => askUnlink(one)} /></Cells>
+    <Cells label="This profile" message={one.handover ? `${one.name} can take over your home until ${day(one.handover)}.` : undefined}>
+      {#if one.handover}<Cell icon="close" label="Take the offer back" line="Your home stays yours" disabled={homes.doing === id} onclick={() => void homes.end(id)} />
+      {:else}<Cell icon="home" label="Give them your home" line="They look after everyone in it" busy={safe.busy === id} disabled={homes.doing === id} onclick={() => void askGive(one)} />{/if}
+      <Cell icon="logout" label="Take out of your home" danger busy={homes.doing === id} onclick={() => askUnlink(one)} />
+    </Cells>
   </Stack>
 {:else if path[1] === 'picture'}<Picture name={one.name} face={one.artwork?.image} pack={path[2]} page={!!whose} {wear} {onopen} />
 {:else if path[1] === 'jellyfin'}
