@@ -1,0 +1,40 @@
+{
+  "epoch": "next-version-2026-12-28",
+  "baseline": "824ddca3f01740066592b4d0470572a97ef1a307",
+  "blanketAcceptance": false,
+  "review": [
+    "Brings the pieces of the version after v0.4 together: parties that keep together, the row changes, and a clean stop. Each piece has its own record; this one covers the files where they meet and the stop.",
+    "Live was stopped by a tool that allows five seconds in all. A job's request to another service kept the application open for up to its 15 second limit, the supervisor killed it after almost five seconds, and the database was told to stop too late. Coast now ends its process once HTTP and the database pool are closed, open requests and queries get one second instead of two, and the supervisor waits three seconds for the application instead of five.",
+    "Reproduced and checked with this entrypoint, the built application and PostgreSQL 19 in a container with a five second limit and a service that never answers: killed with the database open before, closed cleanly after. A job that was running is taken up again by the existing recovery of jobs whose lock is older than five minutes."
+  ],
+  "files": {
+    "Dockerfile": {
+      "previous": "0face502dd491cd8724511b1901c309349e60dd023241fa75481e6ace13457e5",
+      "current": "68adef8ec9f49ce67f16dd4b94c9d3b67f469c19c24c7371e30fb0095ddda79e"
+    },
+    "docs/deployment.md": {
+      "previous": "8d50618383eef7c6094aa605990be1c7e5411b776db720e73d2b1b39659cef77",
+      "current": "af95cbdcd64f825800dccad089a18701d4095fbfa0ac39f3f8d534d744fdf75c"
+    },
+    "docs/synced-experiences.md": {
+      "previous": "6babd16c58471681f5c2e92e96e64514f72a35d4815badfc5cfa6c3254987ca7",
+      "current": "aebdef4cb715770b4788956687cf67410eeca22605f3642269f02a67ec58901e"
+    },
+    "scripts/container-entrypoint.sh": {
+      "previous": "b9b071d848a617be6ddcfdd10159c8b555332a55c9de76b4049f5adae7ee43c2",
+      "current": "74c372101b224936e742b3c93ebfe1d66db5699120bc4b4a1574271170420695"
+    },
+    "src/lib/server/startup.ts": {
+      "previous": "7e769911fffac5f768baac15fb9de6a476c99cded995af10ccf54ec6cd703588",
+      "current": "edbcc494762122f35377e5bdcbc97f776244789bec3a4bed442f6ba48d64ee00"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "1f5a1df34164db432f3d1bce90e9af9c9a637c8c089515383947b183dd724cf7",
+      "current": "2102f9742013d116ec2ff32caef306ff6fb5e5fcd717b0c3c7e5ddc4f5b8b8e4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a98ca4add0741e960e13eff88a8bd1a58c2c5a7b846225979669352b9fcabcc3",
+      "current": "1b8785820e858384bdbb885c598a531b9bbb63c3d75c224f9dd8bdb88a627b21"
+    }
+  }
+}
