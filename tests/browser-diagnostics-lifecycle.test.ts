@@ -57,6 +57,35 @@ test('repeated image failures share one warning and leave runtime and stylesheet
  }finally{stop();Object.assign(globalThis,previous);}
 });
 
+test('a script error says which page and which line of Coast, never its message, and a size notice says nothing', async () => {
+ const previous={window:globalThis.window,document:globalThis.document,fetch:globalThis.fetch,Element:globalThis.Element};
+ const locationDescriptor=Object.getOwnPropertyDescriptor(globalThis,'location');
+ const win=new EventTarget(),doc=Object.assign(new EventTarget(),{hidden:false}),reports: unknown[]=[];
+ Object.assign(globalThis,{window:win,document:doc,Element:class {},fetch:async (_url: string,init?: RequestInit)=>{
+  if(init?.body)reports.push(JSON.parse(String(init.body)));
+  return new Response(null,{headers:{'x-coast-diagnostic-level':'info'}});
+ }});
+ Object.defineProperty(globalThis,'location',{configurable:true,value:{pathname:'/people/private-name'}});
+ const stop=installBrowserDiagnostics();
+ try {
+  await settle();
+  win.dispatchEvent(new ErrorEvent('error',{message:'ResizeObserver loop completed with undelivered notifications.'}));
+  const cause=new TypeError('private title');
+  cause.stack='TypeError: private title\n    at draw (https://private.host/_app/immutable/chunks/Ab-1_c.js:12:345)';
+  win.dispatchEvent(new ErrorEvent('error',{message:'private title',error:cause}));
+  win.dispatchEvent(new ErrorEvent('error',{message:'private title',filename:'https://private.host/people/private-name',lineno:1,colno:2}));
+  expect(reports).toEqual([
+   {event:'browser.error',fields:{failure:'unexpected',browserSource:'runtime',browserError:'TypeError',codePlace:'chunks/Ab-1_c.js:12:345',operation:'people'}},
+   {event:'browser.error',fields:{failure:'unexpected',browserSource:'runtime',operation:'people'}},
+  ]);
+  expect(JSON.stringify(reports)).not.toContain('private');
+ }finally{
+  stop();Object.assign(globalThis,previous);
+  if(locationDescriptor)Object.defineProperty(globalThis,'location',locationDescriptor);
+  else Reflect.deleteProperty(globalThis,'location');
+ }
+});
+
 test('invitation playback never posts to account diagnostics',()=>{
  const locationDescriptor=Object.getOwnPropertyDescriptor(globalThis,'location');
  const previous=globalThis.fetch;
