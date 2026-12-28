@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it. Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from. Someone's picture goes over into their page. What closes the page splits off its glass there, and flows back into it. The page of a pill splits out of that pill, which closes it meanwhile. What there is to say about it splits out of it the same way, and flows back in when that has been said.
+A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it. No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it. Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from. Someone's picture goes over into their page. What closes the page splits off its glass there, and flows back into it. The page of a pill splits out of that pill, which closes it meanwhile. That pill is a `Pill` too, so it says what there is to say about it itself.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ A side when it is closed: a slim strip down the right of the screen that is alwa
 | `notes` | `NoteContent[]` | required | The ones it is about, like friends, in the order they stand. As many as there are: they scroll, and only those in sight exist. Their `actions` stand at the far end of what they say, for something like a pin. |
 | `foot` | `NoteContent[]` | `[]` | The few that stay put at the foot. |
 | `last` | `NoteContent` |  | Stands in a pill of its own under all of that, like the `Pill` on top: its icon, and how much is new. |
-| `news` | `NoteContent[]` | `[]` | Everything there is to say about `last`, the newest first. It comes out of that pill beside the strip, one at a time, and says how many more wait. While a page is open it waits. |
+| `news` | `NoteContent[]` | `[]` | Everything there is to say about `last`, the newest first. That pill says it, the way the one on top says its own. |
 | `onleave` | `(note: NoteContent, sent: boolean) => void` |  | This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `news`. |
 | `page` | `SidePage` |  | What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. |
 | `from` | `string` |  | The `id` of the one on the strip that the page is of. It stands next to that, or without one next to the `Pill` on top. |
@@ -53,7 +53,7 @@ It is one piece of glass: it goes along from one to the next and takes the next 
 - `notes` can be any number. They scroll, and only those in sight exist. At both ends they go on under the pill and under what stays put, behind the same blur as in a side. Reach one there by pointer or keyboard and it comes into sight first.
 - `foot` is for the few that stay put.
 - `last` stands under those in a pill of its own, with its `news` as a number, like the [Pill](Pill.md) on top. For the one place with news that is not yours, like the server's.
-- `news` is what there is to say about `last`. It is a note as the [Pill](Pill.md) on top says it, answers included, but it splits out of the pill at the foot and stands beside the strip. When it has been said it flows back in. One at a time, the newest first, with how many more wait. By the same rules: it holds still under a pointer or the keyboard, one with `stays` goes by itself, and Escape or a pull up sends it away. `onleave` hears of all of that. While a page is open it waits, and it goes on into the page of `last` in the same glass when that is pressed. Hand it to the `Pill` on top instead while `there` is false, or nobody hears it.
+- `news` is what there is to say about `last`. That pill is a [Pill](Pill.md) with `foot`, so it does with it what the one on top does: it turns into the note, the rest splits off, above it here, and what goes on for longer steps out into a circle. Nothing is said while a page is open. Hand all of it to the `Pill` on top while `there` is false, or nobody hears it.
 - What is going on and how much is new does not go on it. The [Pill](Pill.md) says that, and stands `upright` on top of the strip, in the same column. The strip begins under it, however high it is. Nothing has to be handed over for that.
 
 Open the side and the strip goes out of focus while its sliver of blur widens into the whole. Close it and it comes back the same way, also when a finger pushes the side away.

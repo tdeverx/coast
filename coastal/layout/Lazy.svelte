@@ -208,7 +208,8 @@
 
   const stand: Attachment<HTMLElement> = (node) => {
     let up = node.parentElement;
-    while (up && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
+    // What only scrolls once there is more than fits says so beforehand, or this would take the page behind it.
+    while (up && !('scrolls' in up.dataset) && !/auto|scroll/.test(getComputedStyle(up).overflowY)) up = up.parentElement;
     const found = up ?? (document.scrollingElement as HTMLElement), quit = new AbortController(), { signal } = quit;
     const style = getComputedStyle(node);
     space = parseFloat(style.rowGap) || 0;
