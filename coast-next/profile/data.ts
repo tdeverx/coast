@@ -29,7 +29,7 @@ export const things = (...ids: string[]): Thing[] => {
 };
 
 /** What someone lets their friends see. */
-export const sections = ['progress', 'activity', 'ratings', 'favourites', 'lists', 'together'] as const;
+export const sections = ['progress', 'activity', 'ratings', 'favourites', 'lists', 'together', 'insights'] as const;
 export type Part = (typeof sections)[number];
 export type Shares = 'all' | 'some' | 'none';
 /** by hand: what somebody careful might leave on */
@@ -91,8 +91,8 @@ persons.mira.worlds = [2, 0].map((at) => pool.worlds[at % pool.worlds.length]!.n
 /** What the two have between them. */
 export const both = {
   /** They love it, you haven't seen it. */
-  fresh: things('silo', 'the-school-for-good-and-evil', 'book night-circus', 'a-knight-of-the-seven-kingdoms', 'the-gilded-age', 'music superache', 'puss-in-boots', 'black-mirror'),
-  loved: things('stardust', 'heartstopper', 'coco', 'encanto', 'practical-magic', 'inside-out-2', 'book circe', 'casper'),
+  fresh: things('music kid-krow', 'silo', 'the-school-for-good-and-evil', 'book night-circus', 'a-knight-of-the-seven-kingdoms', 'the-gilded-age', 'music superache', 'puss-in-boots', 'black-mirror'),
+  loved: things('stardust', 'heartstopper', 'coco', 'encanto', 'practical-magic', 'inside-out-2', 'book circe', 'casper', 'music folklore', 'game game-a-short-hike'),
   apart: pool.pick(['gladiator', 'love-death-robots', 'the-lord-of-the-rings-the-fellowship-of-the-ring', 'the-simpsons', 'resident-evil']).map((title, i) => ({ title, line: `You ${[5, 4, 5, 4, 3][i]}, Mira ${[2, 1, 3, 2, 1][i]}` })),
   /** Shows you both are in the middle of. */
   same: pool.pick(['lanterns', 'visionquest', 'loki', 'the-lord-of-the-rings-the-rings-of-power']).map((title, i) => ({ title, line: ['Same episode', 'Mira is 2 ahead', 'You are 1 ahead', 'Same episode'][i]! })),

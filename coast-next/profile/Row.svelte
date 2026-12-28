@@ -1,27 +1,38 @@
 <!-- One part of someone's page, as one of the approved rows. What they don't share, or what has nothing of the kind asked for, isn't there. -->
 <script lang="ts" module>
+  import { both, shows, type Kind, type Part, type Person, type Shares, type Thing } from './data';
   export type RowId = 'watching' | 'ten' | 'loves' | 'again' | 'stars' | 'lately' | 'lists' | 'nights' | 'kept' | 'years' | 'worlds' | 'actors' | 'albums' | 'reading' | 'playing' | 'waits' | 'friends' | 'stats' | 'fresh' | 'loved' | 'apart' | 'same';
+  /** Which part of what someone shares a row belongs to. What is between you two is seen by both anyway. */
+  const partOf: Partial<Record<RowId, Part>> = { watching: 'progress', reading: 'progress', playing: 'progress', albums: 'activity', lately: 'activity', stars: 'ratings', ten: 'favourites', loves: 'favourites', again: 'favourites', years: 'favourites', worlds: 'favourites', actors: 'favourites', lists: 'lists', waits: 'lists', kept: 'together', nights: 'together', fresh: 'favourites', loved: 'favourites', apart: 'ratings', same: 'progress', stats: 'insights' };
+  export const kindOf: Partial<Record<RowId, Kind>> = { watching: 'screen', stars: 'screen', years: 'screen', worlds: 'screen', actors: 'screen', waits: 'screen', nights: 'screen', kept: 'screen', apart: 'screen', same: 'screen', again: 'screen', albums: 'music', reading: 'book', playing: 'game' };
+  const what: Partial<Record<RowId, (who: Person) => Thing[]>> = { ten: (who) => who.ten, loves: (who) => who.loves, lately: (who) => who.lately.flatMap(({ did }) => did.map(({ what }) => what)), lists: (who) => who.lists.flatMap(({ of }) => of), fresh: () => both.fresh, loved: () => both.loved };
+  /** Whether there is anything in it: they share it, and it has something of that kind. */
+  export const filled = (of: RowId, who: Person, kind: Kind, shares: Shares) => {
+    if (shares !== 'all' && partOf[of] && !shows(partOf[of], shares)) return false;
+    if (kind === 'all') return true;
+    const list = what[of]?.(who).filter((one) => one.kind === kind);
+    return list ? list.length >= (of === 'ten' ? 5 : 1) : !kindOf[of] || kindOf[of] === kind;
+  };
 </script>
 <script lang="ts">
   import { Button, Card, Cutout, Deck, Empty, Kept, Rank, Rating, Section, Stub, Surface, Text, World } from '../../coastal';
   import Title from '../card/Title.svelte';
   import Progress from '../progress/Progress.svelte';
   import * as pool from '../row-styles/pool';
-  import { around, artists, both, shows, thing, type Kind, type Of, type Part, type Person, type Shares, type Thing } from './data';
+  import { around, artists, thing, type Of } from './data';
   import One from './One.svelte';
-  let { of, who, kind = 'all', shares = 'all', all = () => undefined, onfriend }: {
+  let { of, who, kind = 'all', shares = 'all', all = () => undefined, onfriend, onkind }: {
     of: RowId; who: Person; kind?: Kind; shares?: Shares;
     /** Where the whole of a part is. */
     all?: (of: Of) => string | undefined;
     onfriend?: () => void;
+    /** Takes the whole page to one kind. With it, the rows of a kind lead there. */
+    onkind?: (kind: Kind) => void;
   } = $props();
   const { card, wideOf, tallOf, pick, long } = pool;
   const you = $derived(who.id === 'you');
-  /** Which part of what someone shares a row belongs to. What is between you two is seen by both anyway. */
-  const partOf: Partial<Record<RowId, Part>> = { watching: 'progress', reading: 'progress', playing: 'progress', albums: 'activity', lately: 'activity', stars: 'ratings', ten: 'favourites', loves: 'favourites', again: 'favourites', years: 'favourites', worlds: 'favourites', actors: 'favourites', lists: 'lists', waits: 'lists', kept: 'together', nights: 'together', fresh: 'favourites', loved: 'favourites', apart: 'ratings', same: 'progress' };
-  const kindOf: Partial<Record<RowId, Kind>> = { watching: 'screen', stars: 'screen', years: 'screen', worlds: 'screen', actors: 'screen', waits: 'screen', nights: 'screen', apart: 'screen', same: 'screen', again: 'screen', albums: 'music', reading: 'book', playing: 'game' };
   const ofKind = (list: Thing[]) => list.filter((one) => kind === 'all' || one.kind === kind);
-  const there = $derived((shares === 'all' || !partOf[of] || shows(partOf[of], shares)) && (kind === 'all' || !kindOf[of] || kindOf[of] === kind));
+  const there = $derived(filled(of, who, kind, shares));
 
   const now = new Date(), ahead = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
   const near = (days: number) => (days === 0 ? 'Today' : days === -1 ? 'Yesterday' : days === 1 ? 'Tomorrow' : ahead(days).toLocaleDateString('en-GB', Math.abs(days) < 7 ? { weekday: 'long' } : { month: 'long' }));
@@ -39,6 +50,8 @@
 {#snippet thingsIn(title: string, list: Thing[], to?: Of)}<Section {title} href={to && all(to)} steps>{#each list as one (one.id)}<One {one} />{/each}</Section>{/snippet}
 {#snippet starsSay()}<Text role="title">{you ? 'You gave these' : `${who.name} gave these`}</Text><Rating label="Which rating" bind:value={() => stars, (value) => { if (value) stars = value; }} />{/snippet}
 {#snippet more()}<Button bare icon="right" label="See all" href={all('rated')} />{/snippet}
+
+{#snippet kindSays()}{@const to = kindOf[of]!}{@const first = (to === 'music' ? who.played : to === 'book' ? who.reading : who.playing)[0]!}<Cutout text={to === 'music' ? 'Music' : to === 'book' ? 'Books' : 'Games'} art={first.wide ?? first.art} onclick={() => onkind!(to)} />{/snippet}
 
 {#if there}
   {#if of === 'watching'}<Progress titles={who.watching} href={all('finished')} profile />
@@ -61,14 +74,14 @@
   {:else if of === 'years'}<Section title="Through the years" steps>{#each years as { decade, titles } (decade)}{#each titles as title, i (title.id)}{#if i}<One one={thing(title, String(title.year))} />{:else}<Rank place={`${String(decade).slice(2)}s`} art={wideOf(title)}><One one={thing(title, String(title.year))} /></Rank>{/if}{/each}{/each}</Section>
   {:else if of === 'worlds'}<Section title="Worlds" size="large" steps>{#each pool.worlds.filter(({ name }) => who.worlds.includes(name)) as { name, ids }, i (name)}{@const titles = pick(ids, 6, i * 4)}<World {name} logo={pool.logoOf(name)} line={`${9 + i * 3} seen`} arts={[wideOf(titles.find(({ wide }) => wide) ?? titles[0]!), ...titles.map(tallOf)]} onclick={() => {}} />{/each}</Section>
   {:else if of === 'actors'}<Section title="People" steps>{#each [...who.actors, ...(kind === 'screen' ? [] : artists.slice(you ? 0 : 5, you ? 3 : 8))] as { name, art } (name)}<Card shape="circle" caption {name} {art} onclick={() => {}} />{/each}</Section>
-  {:else if of === 'albums'}<Section title="Played a lot lately" foot steps>{#each who.played as { id, name, line, art } (id)}<Deck as="record" {name} {line} arts={[art]} onclick={() => {}} />{/each}</Section>
-  {:else if of === 'reading'}<Section title="Books" steps>{#each who.reading as one, i (one.id)}<One {one} line={i < 3 ? `${[38, 64, 12][i]}% read` : 'Finished'} />{/each}</Section>
-  {:else if of === 'playing'}<Section title="Games" steps>{#each who.playing as one (one.id)}<One {one} line={`${one.left ?? 6} hr to go`} />{/each}</Section>
+  {:else if of === 'albums'}<Section title="Played a lot lately" says={onkind && kind === 'all' ? kindSays : undefined} foot steps>{#each who.played as { id, name, line, art } (id)}<Deck as="record" {name} {line} arts={[art]} onclick={() => {}} />{/each}</Section>
+  {:else if of === 'reading'}<Section title="Books" says={onkind && kind === 'all' ? kindSays : undefined} steps>{#each who.reading as one, i (one.id)}<One {one} line={i < 3 ? `${[38, 64, 12][i]}% read` : 'Finished'} />{/each}</Section>
+  {:else if of === 'playing'}<Section title="Games" says={onkind && kind === 'all' ? kindSays : undefined} steps>{#each who.playing as one (one.id)}<One {one} line={`${one.left ?? 6} hr to go`} />{/each}</Section>
   {:else if of === 'waits'}<Section title="Looking forward to" steps>{#each who.waits as { title, days } (title.id)}<Rank place={ahead(days).getDate()} label={near(days)} art={wideOf(title)}><One one={thing(title, title.kind === 'show' ? 'New season' : 'Comes out')} /></Rank>{/each}</Section>
-  {:else if of === 'friends'}<Section title="Friends" steps>{#each around.filter(({ name }) => name !== who.name) as { name, art, match } (name)}<Card shape="circle" caption {name} line={you ? `${match}% alike` : undefined} {art} onclick={() => name === 'Mira' && onfriend?.()} />{/each}</Section>
+  {:else if of === 'friends'}<Section title={you ? 'Friends' : 'Friends you share'} steps>{#each around.filter(({ name }) => name !== who.name).slice(0, you ? undefined : 4) as { name, art, match } (name)}<Card shape="circle" caption {name} line={you ? `${match}% alike` : undefined} {art} onclick={() => name === 'Mira' && onfriend?.()} />{/each}</Section>
   {:else if of === 'stats'}<Section title="Stats" list="whole"><Surface size="panel"><Empty icon="rising" title="Stats go here" line="Left open on purpose." /></Surface></Section>
   {:else if of === 'fresh' && ofKind(both.fresh).length}{#snippet says()}<Text role="title">{who.name} loves these, new to you</Text>{/snippet}<Section title={`${who.name} loves these, new to you`} {says} steps>{#each ofKind(both.fresh) as one (one.id)}<One {one} />{/each}</Section>
-  {:else if of === 'loved' && ofKind(both.loved).length}{@render thingsIn('You both love', ofKind(both.loved))}
+  {:else if of === 'loved' && ofKind(both.loved).length}{@render thingsIn(you ? 'You and your friends love' : 'You both love', ofKind(both.loved))}
   {:else if of === 'apart'}<Section title="Where you disagree" steps>{#each both.apart as { title, line } (title.id)}<One one={thing(title, line)} />{/each}</Section>
   {:else if of === 'same'}<Section title="Both in the middle of" size="large" steps>{#each both.same as { title, line } (title.id)}<Title title={card(title, line)} kind="series" large />{/each}</Section>
   {/if}

@@ -1,5 +1,5 @@
 <!--
-  Six ways a profile page can work, your own and a friend's. The corner at the top right goes from one to the next, since the foot belongs to the page.
+  Six ways a profile page can work, your own and a friend's, and the seventh, which is all of them in one and opens first. The corner at the top right goes from one to the next, since the foot belongs to the page.
   `#1` is the first of them, `#1-mira` the same on a friend, `#1-mira-all-rated` the grid behind it, so the way back of the browser works too.
 -->
 <script lang="ts">
@@ -13,7 +13,7 @@
 
   const clean = new URLSearchParams(location.search).has('clean');
   type At = { n: number; mira: boolean; all?: Of };
-  const read = (): At => { const [, n, mira, all] = /^#(\d+)(-mira)?(?:-all-(\w+))?$/.exec(location.hash) ?? []; return { n: ideas.some((idea) => idea.n === Number(n)) ? Number(n) : 1, mira: !!mira, all: opens.find(({ value }) => value === all)?.value }; };
+  const read = (): At => { const [, n, mira, all] = /^#(\d+)(-mira)?(?:-all-(\w+))?$/.exec(location.hash) ?? []; return { n: ideas.some((idea) => idea.n === Number(n)) ? Number(n) : 7, mira: !!mira, all: opens.find(({ value }) => value === all)?.value }; };
   const to = ({ n, mira, all }: At) => `#${n}${mira ? '-mira' : ''}${all ? `-all-${all}` : ''}`;
   let at = $state.raw(read()), kind = $state<Kind>('all'), shares = $state<Shares>('all'), guest = $state(false), choosing = $state(false), searching = $state(false), room = $state(0);
   const idea = $derived(ideas.find(({ n }) => n === at.n)!), who = $derived(persons[at.mira ? 'mira' : 'you']);
@@ -27,8 +27,9 @@
     4: [{ value: 'now', label: 'Now' }, { value: 'loves', label: 'Loves' }, { value: 'lists', label: 'Lists' }, { value: 'together', label: 'Together' }, { value: 'stats', label: 'Stats' }],
     5: kinds.map(({ value, label }) => ({ value, label: value === 'screen' && screen.phone ? 'Watch' : label })),
     6: at.mira ? [{ value: 'both', label: 'Both of you' }, { value: 'them', label: who.name }] : [{ value: 'you', label: 'You' }, { value: 'friends', label: 'With friends' }],
+    7: [{ value: 'page', label: at.mira ? who.name : 'You' }, { value: 'loves', label: 'Loves' }, at.mira ? { value: 'together', label: 'Both of you' } : { value: 'friends', label: 'With friends' }, ...(shows('insights', seen) ? [{ value: 'stats', label: 'Stats' }] : [])],
   });
-  const foot = $derived(seen === 'none' ? undefined : foots[at.n]), key = $derived(`${at.n}${at.n === 6 && at.mira ? 'm' : ''}`), part = $derived(chosen[key] ?? foot?.[0]!.value ?? '');
+  const foot = $derived(seen === 'none' ? undefined : foots[at.n]), key = $derived(`${at.n}${at.n >= 6 && at.mira ? 'm' : ''}`), part = $derived(foot?.find(({ value }) => value === chosen[key])?.value ?? foot?.[0]!.value ?? '');
   const choose = (value: string) => { chosen = { ...chosen, [key]: value }; scrollTo({ top: 0, behavior: 'instant' }); };
 
   const parts = $derived(opens.map(({ value, label, part }) => ({ value, label, disabled: !shows(part, seen) })));
@@ -43,7 +44,7 @@
     if (before.all !== next.all) void tick().then(() => scrollTo({ top: !next.all && before.n === next.n ? was : 0, behavior: 'instant' }));
     else scrollTo({ top: 0, behavior: 'instant' });
   };
-  const beside = $derived<SidePage>({ id: 'ideas', title: 'Six ideas', content: options });
+  const beside = $derived<SidePage>({ id: 'ideas', title: 'Profile ideas', content: options });
 </script>
 
 <svelte:window onhashchange={hear} onkeydown={(event) => { if (event.defaultPrevented || (event.target as Element).closest?.('[role=radiogroup], [role=group], input')) return; if (event.key === 'Escape') { if (choosing) choosing = false; else if (at.all) go({}); } const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) step(by); }} />
@@ -53,7 +54,7 @@
     {#if now.all}
       <Page aside={choosing}><Section title={opens.find(({ value }) => value === at.all)?.label ?? ''} alone list="cards" shown={`${at.all} ${kind}`}>{#snippet children()}{#each grid ?? [] as one (one.id)}<One {one} only />{/each}{/snippet}</Section></Page>
     {:else}
-      <Profile n={now.n} who={persons[now.mira ? 'mira' : 'you']} {kind} shares={seen} {part} aside={choosing} {guest} all={(all) => to({ ...at, all })} onfriend={() => go({ mira: true })} onguest={() => (guest = !guest)} />
+      <Profile n={now.n} who={persons[now.mira ? 'mira' : 'you']} {kind} shares={seen} {part} aside={choosing} {guest} all={(all) => to({ ...at, all })} onfriend={() => go({ mira: true })} onguest={() => (guest = !guest)} onkind={(to) => { kind = to; scrollTo({ top: 0, behavior: 'instant' }); }} />
     {/if}
   {/snippet}</Swap>
 {/snippet}
@@ -77,10 +78,10 @@
   </Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={choosing} />{/snippet}
-{#snippet hub()}<Side label="Six ideas" open={choosing} onclose={screen.narrow ? () => (choosing = false) : undefined} page={beside}>{#snippet children()}{/snippet}</Side>{/snippet}
+{#snippet hub()}<Side label="Profile ideas" open={choosing} onclose={screen.narrow ? () => (choosing = false) : undefined} page={beside}>{#snippet children()}{/snippet}</Side>{/snippet}
 {#snippet pill()}{#if !clean}
   <Pill label={choosing ? 'Close' : 'Choose an idea'} upright={choosing} pressed={choosing} onclick={() => (choosing = !choosing)} shown={!(screen.phone && searching)} bind:width={room}>
-    <Swap fit id={String(choosing)} what={{ choosing }}>{#snippet children({ choosing: open })}{#if open}<Icon name="close" />{:else}<Stack across gap="nest"><Icon name="layers" /><Text>{screen.phone ? `${idea.n} of 6` : `${idea.n}. ${idea.name}`}</Text></Stack>{/if}{/snippet}</Swap>
+    <Swap fit id={String(choosing)} what={{ choosing }}>{#snippet children({ choosing: open })}{#if open}<Icon name="close" />{:else}<Stack across gap="nest"><Icon name="layers" /><Text>{screen.phone ? `${idea.n} of 7` : `${idea.n}. ${idea.name}`}</Text></Stack>{/if}{/snippet}</Swap>
   </Pill>
 {/if}{/snippet}
 
