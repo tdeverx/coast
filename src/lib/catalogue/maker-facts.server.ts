@@ -16,9 +16,9 @@ export const factsOf = (source: Source, of: MakerKind, id: number) => known(JSON
 
 /** How long a row waits for logos. What comes later is there the next time. */
 const WAITS = 2_500;
-/** The logo of each of these by its name, as far as TMDB has one and says so in time. `covers`: some titles of each, to know which one it is. */
+/** The logo of each of these by its name, as far as TMDB has one and says so in time. A connection that is broken gives none, and the row is there all the same. `covers`: some titles of each, to know which one it is. */
 export async function makerLogos(of: MakerKind, makers: { name: string; covers: string[] }[]): Promise<Map<string, string>> {
-  const logos = new Map<string, string>(), covers = [...new Set(makers.flatMap((one) => one.covers))], source = covers.length ? await getTmdb() : undefined;
+  const logos = new Map<string, string>(), covers = [...new Set(makers.flatMap((one) => one.covers))], source = covers.length ? await getTmdb().catch(() => null) : undefined;
   if (!source) return logos;
   const names = makers.map(({ name }) => name), { cacheTmdbArtwork } = await getConfig();
   const found = Array.from(await getDb().execute<{ name: string; id: string }>(sql`
