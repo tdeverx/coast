@@ -1,0 +1,43 @@
+{
+  "epoch": "server-webhooks-2026-12-28",
+  "baseline": "dc3cc588108a1112bf3a92ca731aa78bb6a13b0c",
+  "blanketAcceptance": false,
+  "review": [
+    "Administrators who get into the services can add webhooks that tell another app what is new on the server: arrivals, requests that wait, and what needs an administrator. There are none until one is added. A round once a minute, after the worlds, reads what is kept anyway; `provider_items.arrived_at` says when something could be played here for the first time, and is set for everything that was there before the migration. No name of a person and no text of a note is sent.",
+    "Addresses and keys are encrypted and only the host is shown. Every send goes through `secureProviderFetch`, with its port rules, its pinned lookup and no redirects; private addresses need the switch for the own network. A webhook is kept only after a message got through, and a key never goes to another origin than it was typed for. Verified against PostgreSQL and a local receiver (tests/server-webhooks-db.test.ts), and by hand against a real ntfy and a real Gotify. Not checked: real Discord and Home Assistant, Safari, Firefox and a real phone."
+  ],
+  "files": {
+    "docs/README.md": {
+      "previous": "0d27ad765cb3ef66bdfab94510382103202ef2ed015090db9fd017b34cda3bd9",
+      "current": "56744000f7421a98ce7080e4b0c63a23d357d5890c7e9dbe75369bba890920d0"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "b07929fc73f78468aebbf9ac9ba347d244477d00dbdc55c8c13f4760e9179bef",
+      "current": "f9a1c9e5314974077031fbb6679a90d1dd1c0c67aba1926610a03ddff9e8a39b"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "ebbeeffa4b8e44ac8242a36e72e25c27a3ce87fdcd9c5fda9089e28a39e0b8ad",
+      "current": "42c85e71a70344f766d0d610c5c922e0dbd70a48d64543b55786d7c5f1672cf9"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "eb359cf8b330994243072875c3f9a586ce451e0f61678839d7acab40c9d190b7",
+      "current": "8f10bd89c58952ed176eaa7b28039811b96e37d3a93d4354ee3281a7601a0416"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "5cc3841389cae20a59a2ec7f6ce066836f8e1beee3f5571516657c999eb6c143",
+      "current": "5f707ceb37b3ea54182643c5045cc573acc3468fab8ac28aceec11f60909d167"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "745b1562c409f49b4f746908e6ffca006d76c738dc34b7a9cf7278e87b4e8fd5",
+      "current": "36ae2e0d9f82ac224ea8ed4f07840cf07b762c7dee43ea69f74cd910201e14a2"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "1acef7f3ac7aba9dee835e390b63d2b264aa091f5f9a7716066db8a33cb6c69a",
+      "current": "10d9b83a367298e49f10621f8bc14044f61ab995ae5734b985c67da38d46358d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "527738dba35d5bea4cd8b44cc71f340adbd6c61e2123a91d4f50efc81dcb6023",
+      "current": "47cada0a2dcc813143834db2dc6362bbd319626205c4040fedb0bc6668a29177"
+    }
+  }
+}

@@ -11,14 +11,17 @@
   import { picks } from './card/picks.svelte';
   import { analyticsVisit, configureCollection, flushObservations } from '#lib/analytics/client.js';
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
-  import { refreshRouteDependencies } from '#lib/ui/client.js';
+  import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
+  import { foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
+  import { planning } from './planning/opening';
+  import { asking } from './requests/asking';
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
   import { onDevice } from './settings/themes.svelte';
@@ -38,6 +41,9 @@
   import { Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
   import { MediaQuery } from 'svelte/reactivity';
+  import { making } from './lists/making.svelte';
+  import Putting from './lists/Putting.svelte';
+  import { leads } from './makers/leads.svelte';
   import Whole from './player/Whole.svelte';
   import Book from './reading/Book.svelte';
   import { Reading } from './reading/reading.svelte';
@@ -64,16 +70,27 @@
   // How the cards look is kept with the account, and read from it whenever that is.
   $effect(() => cards.take(user?.settings.cards));
 
+  // Nights and weeks are counted where someone is, and only their browser knows where that is.
+  $effect(() => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (user && zone && user.settings.timeZone !== zone) untrack(() => void api('settings', { timeZone: zone }).catch(() => {}));
+  });
+
   // Everything Coast tells whoever looks: the pill says it, and Activity keeps it. Read anew when the count of what is unread changes.
   // One for each account: `user` is another object after every look at the session, and a new one takes what just came as already there.
   let history: History | undefined = $state.raw();
   const teller = $derived(user?.access?.libraryOnly ? undefined : user?.id);
   $effect(() => {
     if (!teller) return;
-    const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go }));
+    const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
+      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
+      holds: () => (playback.whole && player.session?.mediaType !== 'audio' ? 'film' : busy() ? 'busy' : undefined) }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
   });
+
+  /** Busy, and not past the end they gave it. The clock is the one of the history, so it ends by itself. */
+  const busy = () => { const { preference, quiet } = userStatus; return preference === 'busy' && !(quiet?.until && (history?.now ?? 0) >= new Date(quiet.until).getTime()); };
 
   // The hub knows what is going on, for the side, the strip and the pill alike.
   const admin = $derived(user?.role === 'admin'), restricted = $derived(user?.access?.libraryOnly === true);
@@ -83,21 +100,29 @@
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { requests: () => void goto('/requests'), backstage: () => void goto('/backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   $effect(() => hub.take(user?.settings));
+  planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
+  asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
-  /** Opens settings in the sidebar, for an address of the classic ones. Says whether it is one. What stands after the # is a key or what is wrong. */
-  function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get'> }) {
-    const [, first, section] = pathname.split('/'), service = searchParams.get('service');
+  /** Opens settings and requests in the sidebar, for an address of the classic ones. Says whether it is one. What stands after the # is a key or what is wrong. */
+  function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get' | 'has'> }) {
+    const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
+    if (first === 'requests' && hub.may().requests) {
+      const ask = searchParams.get('ask'), one = searchParams.get('one');
+      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin ? 'people' : 'list');
+      return true;
+    }
+    if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     if (first !== 'settings') return false;
-    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted ? ['profile'] : ['security']);
+    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
     if (hash === '#stolen') safe.stolen = true;
     return true;
   }
-  /** To an address of Coast's. Settings come up beside the page someone is on. */
+  /** To an address of Coast's. Settings and requests come up beside the page someone is on. */
   const go = (href: string) => { if (!opens(new URL(href, location.origin))) void goto(href); };
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
@@ -113,7 +138,13 @@
     leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else void goto(`/backstage/${path.slice(1).join('/')}`); },
   };
   let counted: number | undefined;
-  $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
+  $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
+  // Whoever is pressed in a cast comes up in the sidebar first.
+  $effect(() => { leads.person = hub.person; return () => { leads.person = undefined; }; });
+  // A list that is being made stands in the sidebar, and what goes into it is pressed on the page beside that. Put away, one that is there already is done.
+  $effect(() => { making.show = hub.list; making.hide = () => { if (hub.place === 'list') hub.close(); }; return () => { making.show = making.hide = undefined; }; });
+  const listing = $derived(hub.open && hub.place === 'list');
+  $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
   $effect(() => { if (user) return hub.watch(() => rail); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
@@ -133,7 +164,7 @@
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest.
   const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : []);
-  const leave = (note: NoteContent) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note); };
+  const leave = (note: NoteContent, sent?: boolean) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   /** The chat of the party you are in. */
   const talk = new Talk(() => user?.id);
@@ -191,6 +222,7 @@
 
   $effect(() => {
     userStatus.preference = user?.settings.activityStatus ?? 'automatic';
+    userStatus.quiet = user?.settings.busy ?? null;
     userStatus.sharePresence = (user?.settings.social?.sections?.presence ?? user?.settings.social?.audience ?? 'friends') !== 'private';
   });
   const present = $derived(!!user && data.capabilities.social && data.capabilities.presence);
@@ -223,9 +255,11 @@
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} leave={hub.open ? hub.rest : wide}>
     {#snippet beside(room)}<SearchBar {room} small={screen.phone && 'beside'} />{/snippet}
   </Dock>
+  <!-- The bar of a page steps aside for whatever has the whole screen, and for the open search on a phone. -->
+  {#if foot.is}{@render foot.is(!full && !alone && !picks.on && !(making.on && !listing) && !said && !(screen.narrow && hub.open))}{/if}
 {/snippet}
 
-{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade shown={hub.open} rail={rail && (!full || hub.open)} />{/snippet}
+{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open} rail={rail && (!full || hub.open)} />{/snippet}
 
 {#snippet beside()}<HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} />{/snippet}
 {#snippet pill()}
@@ -242,7 +276,7 @@
 {#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={side()} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full} />{/if}{/snippet}
-{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.stands} aside={hub.open} waits={playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking />{/snippet}
+{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.stands} aside={hub.open} waits={playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

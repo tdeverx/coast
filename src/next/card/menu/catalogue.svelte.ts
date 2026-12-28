@@ -202,7 +202,6 @@ export class Catalogue {
   });
   inList = ({ count }: WorkList) => count > 0;
   async list(list: WorkList) { return this.#then(await this.#plain((work) => any.list(work, list)), () => this.loadLists(true)); }
-  async newList(name: string) { return this.#then(await this.#plain((work) => any.newList(work, name)), () => this.loadLists(true)); }
   /** Of the list this card stands in. */
   moveIn = (list: string, entry: string, by: -1 | 1) => this.#do(() => any.move(list, entry, by), { needs: false, reload: false });
   takeOut = (list: string, entry: string) => this.#do(() => any.remove(list, entry), { needs: false, reload: false });

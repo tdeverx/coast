@@ -2,8 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { homeOf, pages, placeAt, placesFor, types, type Has } from '../src/next/places';
-import { laterOf, soonOf, upcomingOf } from '../src/next/library/lists';
-import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
 const all: Has = { features: {}, planning: true, experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true };
@@ -12,12 +11,12 @@ const at = (href: string, among = placesFor(all)) => placeAt(new URL(href, 'http
 const names = (has: Has) => placesFor(has).map(({ name }) => name);
 
 describe('the places in the menu', () => {
-  test('four for everything, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Discover', 'Later', 'Upcoming', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+  test('seven for everything, then one for each type', () => {
+    expect(names(all)).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('what is switched off is not there', () => {
-    expect(names(none)).toEqual(['For You', 'Discover', 'Later', 'Movies', 'Shows']);
-    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Discover', 'Later', 'Music', 'Comics', 'Games']);
+    expect(names(none)).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
+    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
   });
   test('each address leads back to its own place', () => {
     for (const { id, href } of [...pages, ...types]) expect(at(href)).toBe(id);
@@ -30,8 +29,8 @@ describe('the places in the menu', () => {
     expect(at('/library', placesFor({ ...all, features: { screen: false } as Has['features'] }))).toBe('music');
   });
   test('a list someone made, a plan and a title are not in the menu', () => {
-    for (const href of ['/lists?view=0b1f', '/lists?view=favourites', '/planning', '/media/1', '/backstage', '/library/x']) expect(at(href)).toBeUndefined();
-    expect(at('/lists?view=watchlist')).toBe('later');
+    for (const href of ['/lists?view=0b1f', '/lists?view=favourites', '/genres/Drama', '/planning', '/media/1', '/backstage', '/library/x']) expect(at(href)).toBeUndefined();
+    expect(['/lists?view=watchlist', '/lists?view=all', '/genres'].map((href) => at(href))).toEqual(['later', 'lists', 'genres']);
   });
   test('a title lives with its type', () => {
     expect(['movie', 'episode', 'artist', 'comic', 'game'].map((kind) => homeOf(kind)?.name)).toEqual(['Movies', 'Shows', 'Music', 'Comics', 'Games']);
@@ -48,14 +47,8 @@ describe('what stands on them', () => {
     }
     for (const type of libraryTypes) expect(libraryTypeOf(libraryTypeQuery(type))).toBe(type);
   });
-  test('Later and Upcoming have only the types someone has', () => {
-    expect(laterOf(placesFor(none)).map(({ name }) => name)).toEqual(['Movies', 'Shows']);
-    expect(upcomingOf(placesFor(none)).map(({ name }) => name)).toEqual(['Movies and shows']);
-    expect(upcomingOf(placesFor(all))).toHaveLength(4);
-  });
-  test('Upcoming says when, in words', () => {
-    const item = { id: 'a', kind: 'album', title: 'Slow Tide', href: '/music/work/a', captionSubtitle: 'Releases 2027-01-09' } as ShelfItem;
-    expect(soonOf(item, new Date('2026-12-27')).line).toBe('9 January 2027');
-    expect(soonOf({ ...item, captionSubtitle: 'June Alder' } as ShelfItem).line).toBe('June Alder');
+  test('Later has a list for each other type someone has', () => {
+    expect(laterOf(placesFor(none))).toEqual([]);
+    expect(laterOf(placesFor(all)).map(({ name }) => name)).toEqual(['Music', 'Books', 'Comics', 'Games']);
   });
 });

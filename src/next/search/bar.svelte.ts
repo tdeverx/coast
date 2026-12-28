@@ -1,10 +1,12 @@
 // What the search knows and does. No looks in here, only what kind of cell something is.
 import { getContext, setContext, tick } from 'svelte';
 import { goto } from '$app/navigation';
+import { worldSays } from '#lib/worlds/model.js';
 import { page } from '$app/state';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
+import type { MediaView } from '#lib/ui/types.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryTypeSummary } from '#lib/library-types.js';
@@ -14,8 +16,10 @@ import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
 import { all, server, yours, type Found } from '../settings/list';
 import type { Sets } from '../settings/sets';
-import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
+/** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
+export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
 /** What `search` on Coast's server answers. */
 type Answer = { items: ShelfItem[] };
 /** What became of asking for a title. With its `id` it can be taken back. */
@@ -73,6 +77,7 @@ export class Bar {
     if (this.open) return this.input?.focus();
     this.open = true; this.said = ''; this.path = []; this.query = ''; this.cursor = 0;
     void this.#friends();
+    void this.#charted();
     await tick();
     // On a touch screen the keyboard would cover what just opened. There it waits for a tap on the field.
     if (fine()) this.input?.focus({ preventScroll: true });
@@ -91,6 +96,10 @@ export class Bar {
   readonly here = $derived(placeAt(page.url, this.places));
   /** What the title on the page is, said by the page once it knows. */
   kind = $state<string>();
+  /** The world on the page, said by it once it knows. */
+  world = $state.raw<{ name: string; logo?: string }>();
+  /** The worlds someone has something of, those with most of it first. */
+  worlds = $state.raw<WorldTile[]>([]);
   /** The place before a title's page, which stands until that says what it is. */
   #last = $state.raw<Place>();
   /** What the menu's button says: the place this is, or where the title on it lives. */
@@ -103,10 +112,16 @@ export class Bar {
     const now = contentRevisionKey(page.data, ['tracking']);
     if (this.#counted === now) return;
     this.#counted = now;
+    void this.#charted();
     try {
       const { types } = await api<{ types: LibraryTypeSummary[] }>('library/types', undefined, 'GET');
       this.counts = Object.fromEntries(types.map((one) => [one.type, one]));
     } catch { this.#counted = ''; /* The menu leads everywhere without them. */ }
+  };
+
+  #charted = async () => {
+    if (!page.data.worlds) return;
+    try { this.worlds = (await api<{ worlds: WorldTile[] }>('worlds', undefined, 'GET')).worlds; } catch { /* The ones from the last time stay. */ }
   };
 
   say(text: string) {
@@ -125,11 +140,11 @@ export class Bar {
     this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY };
   };
   arrived = () => {
-    const from = this.#from, to = page.url.pathname;
+    const from = this.#from, to = page.url.pathname + page.url.search;
     this.#from = undefined;
     // The menu leads to every place and says which one this is, so only what is not in it has a way back.
     if (this.here) { this.#last = this.here; this.trail = []; }
-    if (!from || from.href.split('?')[0] === to) return;
+    if (!from || pathOf(from.href) === pathOf(to)) return;
     this.trail = trailed(this.trail, from, to, this.here ? [to] : []);
     if (this.open) this.hide();
   };
@@ -339,11 +354,12 @@ export class Bar {
     return may ? { ...item, aside: { name: ask.name, icon: ask.icon, run: ask.run ?? (() => { this.into(item); this.into(ask); }) } } : item;
   };
   pages = (): Item[] => this.places.map(({ id, href, name, icon, also }) => ({ id: `page-${id}`, name, icon, also, kind: 'page', fit: 'half', to: href }));
+  asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
   asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
   search(text: string): Item[] {
     const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
     return arrange(text, {
-      known: [...this.pages(), ...this.#people.map(this.asPerson), ...this.settings()],
+      known: [...this.pages(), ...this.worlds.map(this.asWorld), ...this.#people.map(this.asPerson), ...this.settings()],
       here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
       onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
     });

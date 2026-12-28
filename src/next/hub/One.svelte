@@ -7,10 +7,12 @@
   import { syncedPlayer, canInviteToParty } from '#lib/playback/synced/client.svelte.js';
   import type { Friends, Known } from './friends.svelte';
   import type { Going } from './going.svelte';
-  let { friend, friends, going, whole, ongone }: {
+  let { friend, friends, going, onplan, whole, ongone }: {
     friend: Known; friends: Friends;
     /** Parties, when whoever looks may have them. */
     going?: Going;
+    /** Plans one for later with them, when that is something Coast does. */
+    onplan?: () => void;
     /** Where their profile is. */
     whole?: string;
     /** They are no longer a friend. */
@@ -32,6 +34,7 @@
   {#if now}<Rows label={`What ${name} is on`} notes={[now]} />{/if}
   <Cells label={`You and ${name}`}>
     {#if going}<Cell icon="party" label={reader.session ? 'Read together' : 'Watch together'} line={together} busy={asking} disabled={!!there || !(room || on) || !canInviteToParty()} onclick={ask} />{/if}
+    {#if onplan}<Cell icon="calendar" label="Plan a party" opens onclick={onplan} />{/if}
     <Cell icon="pin" label="Pin to the top"><Switch label="Pin to the top" bind:on={() => friends.pinned(friend), () => friends.pin(friend)} /></Cell>
   </Cells>
   <Cells label="More"><Cell icon="minus" label="Remove friend" danger onclick={() => friends.remove(friend, ongone)} /></Cells>

@@ -109,6 +109,7 @@ export function stopProviderMaintenance() {
   }
   void stopAvatarSweep();
   void import('#lib/media/artwork-copies.server.js').then(({ stopArtworkRound }) => stopArtworkRound()).catch(() => {});
+  void import('#lib/worlds/round.server.js').then(({ stopWorldRound }) => stopWorldRound()).catch(() => {});
   process.off('SIGTERM',stopProviderMaintenance);
   process.off('SIGINT',stopProviderMaintenance);
 }
@@ -331,6 +332,24 @@ function runArtworkCopies() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'artwork-copies',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { copying = null; });
 }
+/** Coast's own copy of the worlds. It takes its time, so as not to ask too much of a small service. */
+let charting: Promise<void> | null = null;
+function runWorlds() {
+  charting ??= import('#lib/worlds/round.server.js').then(({ worldRound }) => worldRound()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {stage:'watch-order',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'watch-order',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { charting = null; });
+}
+/** News of the server for the webhooks an admin set up. Someone else's server may be slow, so nothing waits for it. */
+let telling: Promise<void> | null = null;
+function runWebhooks() {
+  telling ??= import('#lib/server/webhooks/round.server.js').then(({ webhookRound }) => webhookRound()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {operation:'webhooks',stage:'server-webhooks',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'webhooks',stage:'server-webhooks',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { telling = null; });
+}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -341,7 +360,12 @@ async function maintenanceTick() {
   if((await getConfig()).developerMode)return;
   runAvatarCleanup();
   runArtworkCopies();
+  runWorlds();
+  runWebhooks();
   await expireMemberships();
+  await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
   await scheduleProviderMaintenance();
   await (await import('#lib/server/automations/engine.server.js')).round();
   if (Date.now() < retentionDue) return;

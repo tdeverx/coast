@@ -80,7 +80,7 @@ export async function playMedia(
     editionName?:string;
     expectedDuration?: number;
     fromStart?: boolean;
-    /** Where the player begins, when that is not where this person left off: a party's place. Stays in the browser. */
+    /** Where the player begins, when that is not where this person left off: a party's place, or a scene someone picked. Stays in the browser. */
     startSeconds?: number;
     retry?: boolean;
     subtitleIndex?: number;
@@ -110,6 +110,7 @@ export async function playMedia(
     player.role === 'playback' &&
     JSON.stringify(options.sequence) === JSON.stringify(player.session.sequence) &&
     !options.fromStart &&
+    options.startSeconds === undefined &&
     !options.retry &&
     options.fallbackSessionId === undefined &&
     options.reconfigureSessionId === undefined &&

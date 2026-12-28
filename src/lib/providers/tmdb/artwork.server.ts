@@ -90,7 +90,8 @@ export async function streamTmdbArtwork(width: string, filename: string, request
     // The same picture in another width is better than none while its source is away.
     const instead = await larger();
     if (instead) return instead;
-    if (classifyFailure(error) !== 'timeout') throw error;
+    // The browser may still get there when Coast doesn't.
+    if (!['timeout', 'network'].includes(classifyFailure(error))) throw error;
     return undefined;
   });
   request.signal.throwIfAborted();

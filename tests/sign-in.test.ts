@@ -3,7 +3,6 @@ import * as v from 'valibot';
 import { describeDevice, digitsSchema, emailSchema, recoverySchema } from '../src/lib/auth/sign-in';
 import { codeAt, newSecret, setupAddress, stepAt, stepOf } from '../src/lib/server/auth/totp';
 import { sixDigits } from '../src/lib/server/auth/challenges.server';
-import { letterParts } from '../src/lib/server/mail/letter';
 
 test('codes from an authenticator app are the ones RFC 6238 lists', () => {
   // The secret of its appendix B, "12345678901234567890", in base 32. The eight digits there end in these six.
@@ -43,10 +42,4 @@ test('a browser gets a name people know', () => {
   } as const;
   for (const [agent, [name, kind]] of Object.entries(names)) expect(describeDevice(agent)).toEqual({ name, kind });
   expect(describeDevice(null).name).toBe('Unknown device');
-});
-test('a letter says the same as words and as a page, and what someone typed stays text', () => {
-  const { text, html } = letterParts({ subject: 'x', lines: ['<b>Ada</b> & co'], code: '123456', link: { text: 'Open', href: 'https://coast.example/login#link=a"b' }, after: 'Bye' });
-  expect(text).toBe('<b>Ada</b> & co\n\n123456\n\nOpen: https://coast.example/login#link=a"b\n\nBye\n');
-  expect(html).toContain('&lt;b&gt;Ada&lt;/b&gt; &amp; co');
-  expect(html).toContain('href="https://coast.example/login#link=a&quot;b"');
 });

@@ -1,10 +1,12 @@
 // Who lives in your home, or in the one an admin looks at, as Coast keeps it. Each change is saved by itself, one after the other, and shows at once.
 import { deserialize } from '$app/forms';
-import type { HomeMemberProof, OwnProfile, Profile, ProfileLibrary } from '#lib/auth/home-profile.js';
+import type { HandoverPreview, HomeMemberProof, OwnProfile, Profile, ProfileLibrary } from '#lib/auth/home-profile.js';
 import { api, ApiError, coastConnectionMessage, message, refreshRouteDependencies } from '#lib/ui/client.js';
 import { told } from '../../notes/told';
 import { bodyOf, fresh, isInside, idle, changeTo, forget, read, startOf, type Change, type Living, type Lock } from './living';
+import { CLAIM, CLAIM_DOOR } from '#lib/interface.js';
 import { names } from './names';
+import { safe } from './safety.svelte';
 import { same, type Sets } from '../sets';
 
 type Answer = { profiles?: Profile[]; own?: OwnProfile[]; libraries?: ProfileLibrary[]; profile?: { id: string }; member?: HomeMemberProof; claim?: string; warning?: string; destination?: string };
@@ -29,6 +31,7 @@ export class Homes {
   #last: Promise<unknown> = Promise.resolve();
   #turn = 0;
   ready = $state(false);
+  readonly gives = $derived(!!this.#known.gives);
   busy = $state(false);
   failed = $state('');
   /** What is being done to someone, by their id. */
@@ -119,9 +122,22 @@ export class Homes {
   unlink = (id: string) => this.#once(id, 'Taking them out', async () => { await this.#does('unlink', { id }); return true; });
   signOut = (id: string, name: string) => this.#once(id, 'Signing them out', async () => { await this.#does('revokeSessions', { id }); told.say({ icon: 'check', tone: 'success', title: `${name} is signed out` }); });
   sync = (id: string) => this.#once(id, 'Their Jellyfin account', async () => { await this.#does('syncJellyfin', { id }); told.say({ icon: 'check', tone: 'success', title: 'Jellyfin knows what they may do' }); });
-  /** Hands back the link, this once. */
-  promote = (id: string) => this.#once(id, 'The link', async () => (await this.#does('promote', { id })).claim);
+  /** Hands back the link, this once. It opens the new way in, also where nobody was before. */
+  promote = (id: string, library: boolean) => this.#once(id, 'The link', async () => (await this.#does('promote', { id, library: String(library) })).claim?.replace(`${CLAIM}#`, `${CLAIM_DOOR}#`));
   keep = (id: string) => this.#once(id, 'Taking the link back', async () => { await this.#does('cancelPromotion', { id }); });
+  /** What handing a home over would do. Nothing is done yet. */
+  handing = (id: string) => this.#once(id, 'Handing over the home', () => api<HandoverPreview>(`home-profiles/handover/${id}`, undefined, 'GET'));
+  #hand = <T = Living>(id: string, what: 'offer' | 'accept' | 'end') => this.#next(async () => { const now = await api<Living & T>(`home-profiles/handover/${id}/${what}`, {}); this.#turn += 1; this.busy = false; this.#take(now); return now; });
+  /** Both sides say who they are first, and the server moves nobody without that. */
+  offer = (id: string) => safe.sure(id, 'Handing over your home', () => this.#hand(id, 'offer'));
+  accept = (id: string, done: () => void) => safe.sure(id, 'Taking over the home', async () => {
+    const { late } = await this.#hand<{ late: string[] }>(id, 'accept');
+    done();
+    told.say(late.length ? { icon: 'warning', tone: 'warning', title: 'You look after the home now', line: `Jellyfin did not hear it yet for ${late.join(', ')}` } : { icon: 'home', tone: 'success', title: 'You look after the home now' });
+    await refreshRouteDependencies(['session', 'home-profiles']).catch(() => {});
+  });
+  /** Takes the offer back, or says no to one. */
+  end = (id: string) => this.#once(id, 'Your answer', () => this.#hand(id, 'end'));
   /** Out of someone else's home. On a device of that home it goes back to who is watching. */
   leave = (id: string) => this.#once(id, 'Leaving', async () => {
     const { destination } = await this.#does('leave', { id });

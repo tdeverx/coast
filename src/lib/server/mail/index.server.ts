@@ -2,12 +2,13 @@ import * as v from 'valibot';
 import { createTransport } from 'nodemailer';
 import { emailSchema } from '#lib/auth/sign-in.js';
 import { getSql } from '../db';
-import { classifyFailure, logDiagnostic } from '../diagnostics';
+import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '../diagnostics';
 import { requireArea, type SessionUser } from '../auth';
 import { decryptCredential, encryptCredential } from '../security/credentials';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
 import { letterParts, type Letter } from './letter';
+import { testLetter } from './letters';
 
 /** `none` is for a mail server on the same machine or network, which often has no certificate. */
 export const mailSecurity = ['tls', 'starttls', 'none'] as const;
@@ -19,8 +20,8 @@ const settingsSchema = v.strictObject({
   port: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(65535)),
   security: v.picklist(mailSecurity),
   username: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(254)), ''),
-  /** Left out, the one Coast has stays. */
-  password: v.optional(v.pipe(v.string(), v.maxLength(1024))),
+  /** Left out, the one Coast has stays. A copied one easily brings a space along. */
+  password: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(1024))),
   from: emailSchema,
 });
 const WAIT_MS = 10_000, AGAIN_MS = [5_000, 30_000];
@@ -41,10 +42,24 @@ function transport(to: Kept, password: string | undefined) {
     connectionTimeout: WAIT_MS, greetingTimeout: WAIT_MS, socketTimeout: WAIT_MS, disableFileAccess: true, disableUrlAccess: true,
   });
 }
+type Failed = { code?: string; response?: string; responseCode?: number };
+const noted = (level: 'warn' | 'error', cause: unknown) => void logDiagnostic(level, 'application.failed', { operation: 'mail', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause) });
+/** Why a mail server would not have it, for the admin who is setting it up. What the server itself said comes along, because only it knows. */
+export function refusal(cause: unknown, port: number): string {
+  const { code, response } = (cause ?? {}) as Failed, said = response?.replace(/\s+/g, ' ').trim().slice(0, 240), its = said ? ` It said: ${said}` : '';
+  switch (code) {
+    case 'EAUTH': return `The mail server didn’t take the username or password. iCloud and Gmail want an app password, not the one you sign in with.${its}`;
+    // Some refuse the sender only once they have the whole letter.
+    case 'EENVELOPE': case 'EMESSAGE': return `The mail server didn’t take the letter. The address it’s sent from has to exist there first, on your own domain too.${its}`;
+    case 'EDNS': case 'ENOTFOUND': return 'There is no mail server by that name.';
+    case 'ETLS': return 'The mail server couldn’t keep the connection private this way. Try another one, with its own port.';
+    default: return said ? `The mail server said no: ${said}` : `The mail server didn’t answer on port ${port}.`;
+  }
+}
 async function post(settings: Kept, letter: Letter & { to: string }) {
   const password = settings.password ? await decryptCredential(settings.password) : undefined, mail = transport(settings, password);
   try {
-    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: letter.to }, subject: letter.subject, ...letterParts(letter),
+    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: letter.to }, subject: letter.subject, ...letterParts(letter, siteOrigin()?.host),
       headers: { 'Auto-Submitted': 'auto-generated' } });
   } finally { mail.close(); }
 }
@@ -55,8 +70,8 @@ export async function sendMail(letter: Letter & { to: string }): Promise<void> {
   if (!settings || !siteOrigin()) throw new AppError(409, 'This server can’t send email.', 'mail_unavailable');
   try { await post(settings, letter); }
   catch (cause) {
-    void logDiagnostic('warn', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
-    throw new AppError(502, 'The mail server didn’t take the letter. Try again.', 'mail_failed');
+    noted('warn', cause);
+    throw new AppError(422, 'The mail server didn’t take the letter. Try again.', 'mail_failed');
   }
 }
 /**
@@ -71,7 +86,7 @@ export function postMail(letter: Letter & { to: string }): void {
         if (settings && siteOrigin()) await post(settings, letter);
         return;
       } catch (cause) {
-        if (tries >= AGAIN_MS.length) return void logDiagnostic('error', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
+        if (tries >= AGAIN_MS.length) return noted('error', cause);
         await new Promise((done) => setTimeout(done, AGAIN_MS[tries]));
       }
     }
@@ -97,11 +112,10 @@ export async function saveMailSettings(actor: SessionUser | null, raw: unknown) 
   if (input.password === undefined && input.username && !same) throw new AppError(400, 'Enter the password for this mail server.');
   const password = input.password === undefined ? (same ? before.password : null) : input.password ? await encryptCredential(input.password) : null;
   const next: Kept = { host: input.host, port: input.port, security: input.security, username: input.username, password, from: input.from };
-  try { await post(next, { to, subject: 'Coast can send email', lines: ['This is the test letter from your Coast server. Nothing else to do.'] }); }
+  try { await post(next, { to, ...testLetter() }); }
   catch (cause) {
-    void logDiagnostic('warn', 'application.failed', { operation: 'mail', failure: classifyFailure(cause) });
-    const code = (cause as { code?: string }).code;
-    throw new AppError(502, code === 'EAUTH' ? 'The mail server didn’t take the username or password.' : code === 'EENVELOPE' ? 'The mail server doesn’t send from this address.' : 'The mail server didn’t answer.', 'mail_failed');
+    noted('warn', cause);
+    throw new AppError(422, refusal(cause, next.port), 'mail_failed');
   }
   await getSql()`insert into system_settings(key, value) values('mail', ${next}::jsonb) on conflict(key) do update set value = excluded.value, updated_at = now()`;
   return mailSettings(actor);

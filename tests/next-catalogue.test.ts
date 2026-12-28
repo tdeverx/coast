@@ -105,7 +105,6 @@ describe('what is sent', () => {
     expect(() => books.progress(id(1), { state: 'reading', page: 10, pages: 9 })).toThrow('cannot exceed');
     expect(() => games.session(id(1), id(2), { minutes: 0, at: past })).toThrow('1440');
     expect(() => games.progress(id(1), 'planned', 101)).toThrow('100');
-    expect(() => any.newList(id(1), '  ')).toThrow('name');
     expect(() => any.link(id(1), { from: id(2), hours: 25 }, false)).toThrow('24');
   });
   test('each relationship goes through its own door', () => {

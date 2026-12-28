@@ -1,0 +1,37 @@
+{
+ "epoch": "party-planner-2026-12-28",
+ "baseline": "5c63a3d9f216cb61112d44e509abda2598f29903",
+ "blanketAcceptance": false,
+ "review": [
+  "Planning a party in the sidebar (28 December 2026): how it goes, what is on, when, and who comes. A planned party can have several titles, several times to choose from, a name, a note and what guests may do. Friends are asked right away and answer, suggest, bring someone or ask for another time.",
+  "Migration 0135 only adds: one table for who is asked, and columns with defaults on `media_plans`. Plans from before keep working as they did, and their reminder has the same words.",
+  "Every read and write of a planned party goes through its host or someone who was asked. Someone who is asked sees only the party, and may bring only a friend who is the host's friend too, if the host allows it. What friends have on their lists is only shown for friends, and only where they share it and the title can be watched by whoever looks.",
+  "The reminder comes when the host chose. Within half an hour of the start it says the party is about to start, further ahead that it is coming up. Tests run asking, answering, choosing a time, suggesting, bringing and the reminder against PostgreSQL."
+ ],
+ "files": {
+  "drizzle/meta/_journal.json": {
+   "previous": "b07929fc73f78468aebbf9ac9ba347d244477d00dbdc55c8c13f4760e9179bef",
+   "current": "6e8e6685b02401fff0550d85008ad67d02e8e2c78ee88339f4b1b571cd788a0e"
+  },
+  "src/lib/planning/service.server.ts": {
+   "previous": "d63066a168257f8996a867a7866a686db8ab2fdcbb925c513632cf63cf01b068",
+   "current": "d276f36973eaa09ea3ea68ca5cba12e8f200ec5a8bd7b563535d27a5b9b8e04f"
+  },
+  "src/lib/server/api/index.server.ts": {
+   "previous": "ba294d1183847741fe91ddd0a7fe0277ddc7a56791834691d50c771a5691c0c8",
+   "current": "f2726268a541aaf8d28c079d53c6e618f5de9459cb72d2c9c743a16e35f502d9"
+  },
+  "src/lib/server/db/schema.ts": {
+   "previous": "745b1562c409f49b4f746908e6ffca006d76c738dc34b7a9cf7278e87b4e8fd5",
+   "current": "82cf8b8e7dfb638635d508dbf0ef88f94981d7b00e68c3d5075d462255a1c563"
+  },
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "1acef7f3ac7aba9dee835e390b63d2b264aa091f5f9a7716066db8a33cb6c69a",
+   "current": "666ac465f1ac07b7ca37fb88edcdf0e50ecf16d44910dfc19f039f555d110d08"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "527738dba35d5bea4cd8b44cc71f340adbd6c61e2123a91d4f50efc81dcb6023",
+   "current": "0798bfa4f45f5f49bafc6b79be097978a13fbf8f0a118bb94d1f17b0cf51482c"
+  }
+ }
+}

@@ -9,7 +9,7 @@ import { person } from '../src/lib/server/auth/people.server';
 import { clearSecondStep, facesOf } from '../src/lib/server/auth/security.server';
 import { createInvite, previewInvite } from '../src/lib/server/auth/invites.server';
 import { codeAt, stepAt } from '../src/lib/server/auth/totp';
-import { mailSettings, saveMailSettings } from '../src/lib/server/mail/index.server';
+import { mailSettings, refusal, saveMailSettings } from '../src/lib/server/mail/index.server';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 import { inbox } from '../src/lib/server/notifications';
 import { AppError } from '../src/lib/server/security/errors';
@@ -337,6 +337,18 @@ run('devices can be signed out one by one or all but this one, and only your own
   expect((await new Browser().signIn('')).faces).toEqual([]);
 });
 
+run('the code on the ticket in an email joins like its link, and only so many are tried', async () => {
+  await updateConfig(admin, { registrationMode: 'invite', registrationProvider: 'none' });
+  await createInvite(admin, { email: 'ivy@example.com' });
+  const { text } = await letter('ivy@example.com'), code = /^Invite code: (.{4} .{4})$/m.exec(text)![1]!, browser = new Browser();
+  const seen = await previewInvite(code.toLowerCase().replace(' ', '-'), 'ivy');
+  expect(seen).toMatchObject({ code: code.replace(' ', ''), email: 'ivy@example.com' });
+  await browser.signIn('join', { username: 'ivy', displayName: 'Ivy', code });
+  expect((await browser.own('')).security).toMatchObject({ email: 'ivy@example.com', confirmed: true });
+  await expect(previewInvite(code, 'ivy')).rejects.toThrow('expired');
+  const tries = await Promise.allSettled(Array.from({ length: 12 }, () => previewInvite('AAAA BBBB', 'guesser')));
+  expect((tries.at(-1) as PromiseRejectedResult).reason).toMatchObject({ status: 429 });
+});
 run('an invite by email joins without a password and confirms the address, and its code alone does not', async () => {
   await updateConfig(admin, { registrationMode: 'invite', registrationProvider: 'none' });
   const invite = await createInvite(admin, { email: 'May@example.com' }), { link, text } = await letter('may@example.com');
@@ -376,19 +388,26 @@ run('an admin takes away a second step someone lost, but not the owner’s', asy
   expect((await person(admin, id)).account).toMatchObject({ password: true, twice: true });
   await clearSecondStep(admin, id);
   expect((await person(admin, id)).account.twice).toBe(false);
-  expect((await letter(email)).text).toContain('turned off the second step');
+  expect((await letter(email)).text).toContain('Second step: Off');
   expect((await at.own('')).security).toMatchObject({ mailStep: false, twice: false, codes: 0 });
 });
 
 run('the mail server is tried before it is kept, and its password never comes back', async () => {
   const input = { host: '127.0.0.1', port: post!.port, security: 'none' as const, from: 'coast@example.com', to: 'admin@example.com' };
-  await expect(saveMailSettings(admin, { ...input, port: 1 })).rejects.toMatchObject({ code: 'mail_failed' });
+  await expect(saveMailSettings(admin, { ...input, port: 1 })).rejects.toMatchObject({ code: 'mail_failed', status: 422, message: 'The mail server didn’t answer on port 1.' });
   expect(JSON.stringify(await saveMailSettings(admin, input))).not.toContain('to"');
-  expect((await letter('admin@example.com')).text).toContain('test letter');
+  expect((await letter('admin@example.com')).text).toContain('Email works');
   await getSql()`update system_settings set value = value || ${{ username: 'coast', password: 'kept-secret' }}::jsonb where key = 'mail'`;
   expect(JSON.stringify(await mailSettings(admin))).not.toContain('kept-secret');
   await expect(saveMailSettings(admin, { ...input, host: 'localhost', username: 'coast' })).rejects.toMatchObject({ status: 400 });
   await expect(mailSettings({ id: crypto.randomUUID(), username: 'x', email: null, role: 'user', settings: {} })).rejects.toMatchObject({ status: 403 });
+});
+
+test('an admin hears why a mail server said no', () => {
+  expect(refusal({ code: 'EAUTH', response: '535 5.7.8 Error: authentication failed' }, 587)).toBe('The mail server didn’t take the username or password. iCloud and Gmail want an app password, not the one you sign in with. It said: 535 5.7.8 Error: authentication failed');
+  expect(refusal({ code: 'EMESSAGE', response: '550 5.7.0 From address is not\r\n one of your addresses' }, 587)).toContain('on your own domain too. It said: 550 5.7.0 From address is not one of your addresses');
+  expect(refusal({ code: 'ETIMEDOUT' }, 465)).toBe('The mail server didn’t answer on port 465.');
+  expect(refusal(undefined, 25)).toBe('The mail server didn’t answer on port 25.');
 });
 
 run('questions nobody answered are thrown away', async () => {

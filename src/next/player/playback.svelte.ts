@@ -40,6 +40,8 @@ export class Playback {
   among: { title: string; show?: string; list: MediaView[] } | undefined = $state.raw();
   /** Another one of them. */
   pick = (id: string) => { if (id !== this.engine.player.session?.mediaId) void this.media(id, { continuationId: this.among?.show }); };
+  /** What a shared link knows of what it plays, as its player is told nothing of the title: a picture, and who has the controls when that is not you. */
+  given = $state.raw<{ art?: string; host?: string }>();
   /** Someone writes in the chat, so the controls keep still. */
   writes = $state(false);
   stands = $state(0);
@@ -90,7 +92,7 @@ export class Playback {
     // An episode comes with the others of its season, for the page that lists them. Read once per season.
     $effect(() => {
       const id = this.engine.player.session?.mediaId, episode = this.engine.currentCard.kind === 'episode';
-      if (!id || !episode) { if (!id) this.among = undefined; return; }
+      if (!id || !episode || this.engine.sharedMode) { if (!id) this.among = undefined; return; }
       if (untrack(() => this.among?.list.some((one) => one.id === id))) return;
       const going = new AbortController(), read = (what: string) => api<Detail | { reading: unknown }>(`media/${what}`, undefined, 'GET', { signal: going.signal });
       void (async () => {
@@ -125,7 +127,7 @@ export class Playback {
   /** Who has the controls, when that is someone else. */
   readonly host = $derived.by(() => {
     const room = this.engine.partyRoom;
-    return this.engine.followingHost ? room?.participants.find(({ userId }) => userId === room.hostId)?.username ?? 'The host' : undefined;
+    return this.engine.followingHost ? room?.participants.find(({ userId }) => userId === room.hostId)?.username ?? 'The host' : this.engine.sharedMode ? this.given?.host : undefined;
   });
   /** In a party: where it was just sent to, until the others have been told. Presses on skip add up from here. */
   #aim: number | undefined = $state();
@@ -137,7 +139,7 @@ export class Playback {
     if (!session || !engine.active) return;
     const song = engine.audioMode, length = engine.duration || session.durationSeconds || 0;
     return {
-      id: session.mediaId, kind: song ? 'song' : 'film', ...namesOf(session), art: session.artwork ?? '',
+      id: session.mediaId, kind: song ? 'song' : 'film', ...namesOf(session), art: session.artwork ?? (engine.sharedMode ? this.given?.art : undefined) ?? '',
       paused: engine.player.paused, loading: engine.player.loading || !!engine.switchingVideo, wrong: engine.error || undefined,
       at: Math.min(this.#aim ?? engine.current, length), length,
       chapters: chaptersOf(session.chapters), segments: session.segments,
@@ -271,7 +273,8 @@ export class Playback {
   }
 
   // Starting something, from a card, a menu or a page.
-  media = async (id: string, how: How = {}) => { try { await this.#film(id, how); } catch (cause) { told.failed('Playing', cause); } };
+  /** Says whether it plays. */
+  media = async (id: string, how: How = {}) => { try { await this.#film(id, how); return true; } catch (cause) { told.failed('Playing', cause); return false; } };
   /** Someone asked for it. What has a picture gets the whole screen, what is only heard starts small. */
   #film = async (id: string, how: Parameters<typeof playMedia>[1]) => { await playMedia(id, how); this.#seen(); };
   #due = false;

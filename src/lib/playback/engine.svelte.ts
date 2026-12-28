@@ -3,6 +3,7 @@
 // component is being made, and give it the elements with `video`, `audio` and `host`.
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
+import { opensShare } from '#lib/sharing/policy.js';
 import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced} from '#lib/playback/synced/client.svelte.js';
 import {alignStep} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
@@ -797,7 +798,7 @@ export function createPlaybackEngine(options: {
   }
   async function restorePlayback(signal: AbortSignal) {
     const viewer = stopOwner;
-    if (!viewer || page.url.pathname === '/share' || player.session || player.loading) return;
+    if (!viewer || opensShare(page.url.pathname) || player.session || player.loading) return;
     const saved = takePlaybackSnapshot(viewer);
     if (!saved) return;
     try {

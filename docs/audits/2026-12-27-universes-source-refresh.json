@@ -1,0 +1,62 @@
+{
+  "epoch": "universes-2026-12-27",
+  "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+  "blanketAcceptance": false,
+  "review": [
+    "Coast can learn from Watch Order which titles make up a universe and in which orders they are watched. Migration 0130 only adds three tables, so an older version runs on the new database. The worker asks nothing while the switch is off, and off is how it starts. What someone has and has seen of a universe is read with the same permission query as the library. Verified with made-up answers from the service only: tests/universes.test.ts, tests/universes-db.test.ts and tests/next-universe.test.ts. Not checked: answers of the real service, Safari, Firefox and a real phone."
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "e52a5cc302d1caf6ecdc5320f4bf1cd2549157d5c3650a0b9dfb6e083fee554c",
+      "current": "0685e293be02d9414f792d9fcbcb089475b010a56fc32ac759be54187c864735"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "164f2c6595a7d2afd203b4560d8ccd92d783ddc7975134399b0da7db93b3c249",
+      "current": "31e800aa73e107bdd35d07978492fa262d42e5702b606be99f6397f9eed9daa7"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "b970d5c376140ae989c6a086fab1d96260d8998327677945bed830f36ccbe960",
+      "current": "9a900b643a5dd416bcd03fd77230e05838c0acc5773f3656040848488219c881"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "4b7c0fcc63705c20a5d5479bdcc9d63a203cba145112e9b9702f9e5df9ce030c",
+      "current": "d1eb47b6987ed661cb73e7b72a24cdfdc9e2e34ff92d47d835a8f5ec3969933a"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "720534ab437af32df7f19aad15ffe48790b2ef27f21337c48892a7c401572181",
+      "current": "675b624d25ea3a949311719c0f8718e7727804464a06b0a48e062f63901867b3"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "31d6cf632322f10166b4dc840bb309dea1e05dcd64a74b792483eb921020ce50",
+      "current": "066b25f8eb7bdd2a4d7b5e11226f887ab250ebc793af458b642171875562db80"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
+      "current": "1e1061ab77fd49c4972049f2d9e7ec6064f2be271b0ed12b97f1f34d117a1aac"
+    },
+    "src/lib/server/security/provider-fetch.ts": {
+      "previous": "03b4964e0d75c96a27b1502f978a979b04f8d4b54512264af9c5bcaeb69e0f58",
+      "current": "ff4656392af8b6138416d44aaffe767d7adabd55ef3e7b371ee5a336b4212cd4"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "0ab409a82f87560c0bfa8982cc00a72c086b0dd1eec8c0f3cb00820ebfa2439c",
+      "current": "9da652bee4527f3f3a60a0a8b19435f259c6525707dc075e64da4c3c0ce2263c"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "4c49eb107691993ff4141c944d6cdea11f66bdeba7dfbbd8332b3553a03beec9",
+      "current": "889d6e0b60bdb7ce15d7de4554d00c5d7c63b998af16ec6ec37bb00f0378cdf5"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+      "current": "c8f4edf8a7a1f00e1311209debefcb5356b1ecfff48f9de3876764b370e56d1a"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "0cce2626ef66b7ec648c7cf0009bf6b0ea799685ebdc96d2e7757cfc8e2c7557",
+      "current": "24e0baab475b09a061d0ccbe91444ff409598742b95361b480a98c94e2226635"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "9e31fa716798dd7458ab7b691936d0aa893810ba70b77537c8a652e9f955068c"
+    }
+  }
+}

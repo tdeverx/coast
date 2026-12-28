@@ -23,7 +23,7 @@ export async function handleSecurity(event: RequestEvent, path: string[]): Promi
     case 'prove/passkey/answer': await proveByPasskey(asker, url, body); return view();
     case 'prove/email': return Response.json(await own.askProofByMail(asker));
     case 'prove/email/code': { const input = v.parse(v.strictObject({ token: own.token, code: digitsSchema }), body); await own.proveByMail(asker, input.token, input.code); return view(); }
-    case 'email': return view(await own.changeEmail(asker, body));
+    case 'email': return view(await own.changeEmail(asker, body, visitorOf(event)));
     case 'email/confirm': await own.confirmEmail(asker, body); return view();
     case 'password': await own.setPassword(asker, body); return view();
     case 'switches': return view(await own.setSwitches(asker, body));

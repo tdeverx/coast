@@ -3,6 +3,7 @@ import { mediaViewsForIds } from '../src/lib/server/queries/media';
 import { beforeAll, afterAll, test, expect } from 'bun:test';
 import { eq, inArray } from 'drizzle-orm';
 import { getDb,getSql } from '../src/lib/server/db';
+import { firstPicture } from '../src/lib/auth/home-profile';
 import { getConfig } from '../src/lib/server/config';
 import {
   users,
@@ -375,7 +376,7 @@ run(
     const view = await profileData(owner);
     expect(view.profile.displayName).toBe('Cinema lover');
     expect(await updateProfile(owner, { action: 'display-name', displayName: '  Film lover  ' }))
-      .toMatchObject({ displayName: 'Film lover', bio: 'Stories', avatar: null, backgroundMediaId: ids[0] });
+      .toMatchObject({ displayName: 'Film lover', bio: 'Stories', avatar: expect.any(String), backgroundMediaId: ids[0] });
     expect((await profileData(owner)).profile.displayName).toBe('Film lover');
     expect(view.background?.id).toBe(ids[0]);
     expect(view.favourites.slice(0, 2).map((i) => i.id)).toEqual([ids[2], ids[1]]);
@@ -414,7 +415,9 @@ run('GIF avatars preserve all frames, enforce visibility and remove replaced fil
   const tooLarge=Buffer.concat([Buffer.from(animatedAvatar,'base64'),Buffer.alloc(5*1024*1024)]);
   await expect(updateProfile(owner,{...input,avatar:'data:image/gif;base64,'+tooLarge.toString('base64')})).rejects.toThrow('5 MB');
   await expect(updateProfile(owner,{...input,avatar:'data:image/gif;base64,PHN2Zz4='})).rejects.toThrow('valid GIF');
-  await updateProfile(owner,{...input,avatar:null});
+  // Everyone has a picture, so nothing chosen keeps the one there is. Another one takes its place.
+  expect((await updateProfile(owner,{...input,avatar:null})).avatar).toBe(saved.avatar);
+  await updateProfile(owner,{...input,avatar:firstPicture()});
   await expect(streamAvatar(owner,hash,owner)).rejects.toThrow('not found');
 });
 

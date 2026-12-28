@@ -21,8 +21,8 @@
     aside?: boolean;
     /** Something else stands in its place for a moment, like the time over the line of a player (`shows` of its `Hands`). It says nothing until that is gone. */
     waits?: boolean;
-    /** This one has been said, or was sent away. Take it out of `notes`. */
-    onleave: (note: NoteContent) => void;
+    /** This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `notes`. */
+    onleave: (note: NoteContent, sent: boolean) => void;
     /** The one on screen right now, to pass on to the `Edge` it stands on. */
     saying?: NoteContent;
     /** How high it is, in px, to pass on as well. */
@@ -30,7 +30,7 @@
   } = $props();
   const { slide, pull } = useMotion();
   let room = $state<number>();
-  const said = useSaying(() => notes, () => room !== 0 && !waits, (note) => onleave(note));
+  const said = useSaying(() => notes, () => room !== 0 && !waits, (note, sent) => onleave(note, sent));
   /** Only the one that is there counts, not the one that is leaving. */
   const measure = (here: () => boolean) => (node: HTMLElement) => {
     if (!here()) return;

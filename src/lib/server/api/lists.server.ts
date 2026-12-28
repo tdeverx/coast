@@ -43,6 +43,8 @@ export async function handleLists(context: ApiContext): Promise<Response | undef
           uuid(path[1]),
           v.parse(v.array(v.pipe(v.string(), v.uuid())), body.ids)
         );
+      else if (path[2] === 'arrange' && method === 'POST')
+        result = await lists.arrangeList(uid, uuid(path[1]), body as Parameters<typeof lists.arrangeList>[2]);
       else if (path[2] === 'move' && method === 'POST')
         result = await lists.moveListItem(uid, uuid(path[1]), body);
       else throw new AppError(404, 'Action not found.');

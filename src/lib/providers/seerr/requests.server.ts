@@ -60,6 +60,9 @@ const requestNoticeTitles: Record<RequestState, string> = {
   failed: 'Your request could not be completed', cancelled: 'Your request was cancelled',
 };
 
+/** How long something can be taken back before Seerr hears of it. A little longer than the interface offers it. */
+export const undoSeconds = 10;
+
 type RequestOption = ReturnType<typeof groupDestination>[number] & {
   instanceId: string;
   connectionId: string;
@@ -310,6 +313,8 @@ export async function requestMedia(userId: string, input: unknown) {
       is4k: v.optional(v.boolean(), false),
       seasons: v.optional(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), []),
       addToWatchlist: v.optional(v.boolean(), true),
+      // It leaves a little later, so whoever asked can still take it back or change it before anyone sees it.
+      undo: v.optional(v.boolean(), false),
     }),
     input
   );
@@ -428,6 +433,7 @@ export async function requestMedia(userId: string, input: unknown) {
       connectionId: connection.id,
       kind: 'seerr.request',
       payload: { requestId: request.id },
+      ...(data.undo ? { nextAttemptAt: sql`clock_timestamp() + make_interval(secs => ${undoSeconds})` } : {}),
       createdAt: sql`clock_timestamp()`,
     });
     made = { request: request.id, person: userId, title: data.mediaId, quota: quota ?? null, units: item.kind === 'show' ? remaining.length : 1 };
@@ -559,6 +565,7 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
           .where(and(eq(availability.userId,userId),eq(availability.connectionId,scope.linkedConnectionId),inArray(availability.id,[...probedSourceIds])));
         if (updates.length) await tx.execute(sql`
           update media_requests r set state=u.state, playback_verified_source_id=u."sourceId",
+            answered_at=case when r.answered_at is null and r.state='pending' and u.state<>'pending' then now() else r.answered_at end,
             observed_scan_id=${point.scanId}::uuid, created_at=least(r.created_at,u."createdAt"),
             updated_at=case when u.changed then now() else r.updated_at end
           from jsonb_to_recordset(${JSON.stringify(updates)}::jsonb)
@@ -691,13 +698,49 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
   }
 }
 
+const manageInput = v.object({
+  action: v.picklist(['cancel', 'approve', 'decline', 'change', 'take-back']),
+  /** Said with a no. */
+  reason: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200))),
+  /** Other seasons than were asked for, with a change or a yes. A movie has none, and a show without any is refused where it is known to be one. */
+  seasons: v.optional(v.pipe(v.array(v.pipe(v.number(), v.integer(), v.minValue(1))), v.maxLength(200))),
+  is4k: v.optional(v.boolean()),
+  /** It leaves a little later, so it can be taken back. */
+  undo: v.optional(v.boolean(), false),
+});
+export const parseManageInput = (raw: unknown) => v.parse(manageInput, raw);
+type ManageMore = Partial<Omit<v.InferOutput<typeof manageInput>, 'action'>>;
+type Actor = import('#lib/server/auth/index.js').SessionUser | null;
+type RequestRow = typeof mediaRequests.$inferSelect;
+const answered = (userId: string, reason?: string) => ({ answeredBy: userId, answeredAt: new Date(), declineReason: reason || null });
+const same = (one: readonly number[], other: readonly number[]) => one.length === other.length && one.every(season => other.includes(season));
+
+/** What a request may become: seasons that are free or were in it already, in a quality its server has. */
+async function changedScope(userId: string, request: RequestRow, more: ManageMore) {
+  const is4k = more.is4k ?? request.is4k, seasons = [...new Set(more.seasons ?? request.seasons)].sort((a, b) => a - b);
+  const sharper = is4k !== request.is4k;
+  if (!sharper && same(seasons, request.seasons)) return;
+  const destination = (await requestOptions(userId, request.mediaId)).find(option => option.instanceId === request.instanceId);
+  const variant = destination?.variants[is4k ? 'fourK' : 'standard'];
+  if (!destination || !variant) throw new AppError(409, 'This quality is not available for your account.');
+  const own = sharper ? [] : Array.from(request.seasons), series = request.seasons.length > 0;
+  const free = new Set([...own, ...variant.seasons.filter(season => !season.requested && !season.available && !season.blockedReason).map(season => season.number)]);
+  if (series ? !seasons.length || seasons.some(season => !free.has(season)) : variant.requested || variant.available)
+    throw new AppError(409, 'This version or season selection is already available or requested.');
+  const extra = series ? seasons.filter(season => !own.includes(season)).length - own.filter(season => !seasons.includes(season)).length : sharper ? 1 : 0;
+  if (!variant.queues && variant.quotaRemaining !== undefined && request.userId === userId && extra > variant.quotaRemaining)
+    throw new AppError(403, requestDeliveryMessages['request-quota']);
+  return { seasons, is4k, serverId: variant.serverId };
+}
+
 export async function manageRequest(
   userId: string,
   requestId: string,
-  action: 'cancel' | 'approve' | 'decline',
-  actor: import('#lib/server/auth/index.js').SessionUser | null = null
+  action: v.InferOutput<typeof manageInput>['action'],
+  actor: Actor = null,
+  more: ManageMore = {}
 ) {
-  if (action !== 'cancel') {
+  if (action !== 'cancel' && action !== 'take-back') {
     await requireFeature(userId,'requests');
     await requireFeature(userId,'screen');
   }
@@ -706,10 +749,22 @@ export async function manageRequest(
     .from(mediaRequests)
     .where(eq(mediaRequests.id, requestId));
   if (!request) throw new Error('Request not found.');
-  if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,'Only pending requests can be approved or declined.');
+  // An answer that has not left yet is taken back by whoever gave it. The request is as it was.
+  if (action === 'take-back') {
+    const back = await getDb().update(outboxActions).set({ state: 'cancelled', updatedAt: new Date() }).where(and(
+      eq(outboxActions.userId, userId), eq(outboxActions.kind, 'seerr.manage'), eq(outboxActions.state, 'pending'),
+      sql`${outboxActions.payload}->>'requestId' = ${requestId}`)).returning({ id: outboxActions.id });
+    if (!back.length) throw new AppError(409, 'This answer was already passed on.');
+    return;
+  }
+  if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,action==='change'?'This request was answered already.':'Only pending requests can be approved or declined.');
+  if (action === 'change' && request.userId !== userId) throw new AppError(403, 'Only whoever asked can change a request.');
+  const scope = action === 'change' || action === 'approve' && more.seasons ? await changedScope(userId, request, action === 'change' ? more : { seasons: more.seasons }) : undefined;
+  if (action === 'change' && !scope) return;
   if (!request.externalId) {
+    if (action === 'change') return changeUnsent(userId, request.id, scope!);
     // One that waits its turn here has no job yet, so it is answered where it waits.
-    if (actor?.id === userId && await (await import('#lib/server/automations/view.server.js')).answerHeld(actor, request, action)) return;
+    if (actor?.id === userId && await (await import('#lib/server/automations/view.server.js')).answerHeld(actor, request, action, { reason: more.reason, seasons: scope?.seasons })) return;
     if (request.userId !== userId || action !== 'cancel')
       throw new Error('This request cannot be changed.');
     await getDb().transaction(async (tx) => {
@@ -754,14 +809,30 @@ export async function manageRequest(
   if (
     action === 'cancel'
       ? !manager && (request.userId !== userId || request.state !== 'pending')
-      : !manager
+      : action !== 'change' && !manager
   )
     throw new AppError(403,action==='cancel'?'Cancel your own pending request or use an account with Seerr Manage Requests permission.':'Your connected Seerr account needs Manage Requests permission.','seerr_manage_requests_required');
   await enqueueAction({
     userId,
     connectionId: connection.id,
     kind: 'seerr.manage',
-    payload: { requestId, action, expectedState: request.state },
+    payload: { requestId, action, expectedState: request.state, ...(action === 'decline' && more.reason ? { reason: more.reason } : {}), ...(scope ?? {}) },
+    // A second change before the first one left takes its place.
+    ...(action === 'change' ? { compactionKey: `request-change:${requestId}` } : {}),
+    ...(more.undo && action !== 'cancel' ? { waits: undoSeconds } : {}),
+  });
+}
+
+/** A request Seerr has not heard of yet simply becomes another one, as long as it is not on its way there. */
+async function changeUnsent(userId: string, requestId: string, scope: NonNullable<Awaited<ReturnType<typeof changedScope>>>) {
+  await getDb().transaction(async tx => {
+    const [job] = await tx.select({ state: outboxActions.state }).from(outboxActions).where(and(eq(outboxActions.userId, userId), eq(outboxActions.kind, 'seerr.request'),
+      sql`${outboxActions.state} in ('pending','running','failed')`, sql`${outboxActions.payload}->>'requestId' = ${requestId}`)).for('update');
+    const [held] = await tx.execute(sql`select 1 from request_holds where request_id=${requestId} and released_at is null for update`);
+    if (job ? job.state === 'running' : !held) throw new AppError(409, 'This request is being sent. Try again in a moment.');
+    const changed = await tx.update(mediaRequests).set({ ...scope, updatedAt: new Date() })
+      .where(and(eq(mediaRequests.id, requestId), eq(mediaRequests.state, 'pending'), sql`${mediaRequests.externalId} is null`)).returning({ id: mediaRequests.id });
+    if (!changed.length) throw new AppError(409, 'This request was answered already.');
   });
 }
 
@@ -809,15 +880,17 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
 }
 
 export async function executeSeerrManagement(action: OutboxAction, resolveAccount: typeof getSeerr = getSeerr) {
-  const data = v.parse(v.object({requestId:uuid,action:v.picklist(['cancel','approve','decline']),
-    resolved:v.optional(v.boolean(),false),expectedState:v.optional(v.string())}),action.payload);
+  const data = v.parse(v.object({requestId:uuid,action:v.picklist(['cancel','approve','decline','change']),
+    resolved:v.optional(v.boolean(),false),expectedState:v.optional(v.string()),reason:v.optional(v.string()),
+    seasons:v.optional(v.array(v.number())),is4k:v.optional(v.boolean()),serverId:v.optional(v.number())}),action.payload);
   if(data.action!=='cancel'){
     await requireFeature(action.userId,'requests');
     await requireFeature(action.userId,'screen');
   }
   const [request] = await getDb().select().from(mediaRequests).where(eq(mediaRequests.id,data.requestId));
   if (!request?.externalId) return;
-  const { adapter, connection, scope } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
+  const { adapter, connection, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
+  if (data.action==='change') return changeSent(action.userId,request,data,{adapter,scope,homeQuotaRemaining});
   const desired = data.action==='cancel'?'cancelled':data.action==='approve'?'approved':'declined';
   if (!data.resolved) {
     let remoteState: typeof mediaRequests.$inferSelect.state;
@@ -849,11 +922,59 @@ export async function executeSeerrManagement(action: OutboxAction, resolveAccoun
     }
   }
   await getDb().transaction(tx => assertSeerrAccount(tx,scope));
+  // Other seasons first, so the yes is for what whoever answers saw.
+  const picked = data.action==='approve' && data.seasons?.length ? await changeSeasons(adapter,request,data.seasons) : undefined;
   await adapter.manage(Number(request.externalId),data.action);
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);
     await tx.update(syncValues).set({conflict:false,agreed:{value:desired},remote:{value:desired},updatedAt:new Date()})
       .where(and(eq(syncValues.connectionId,connection.id),eq(syncValues.category,`request:${request.id}`)));
-    await tx.update(mediaRequests).set({state:desired,playbackVerifiedSourceId:null,updatedAt:new Date()}).where(eq(mediaRequests.id,request.id));
+    await tx.update(mediaRequests).set({state:desired,playbackVerifiedSourceId:null,updatedAt:new Date(),...(picked ? {seasons:picked} : {}),
+      ...(data.action==='cancel' ? {} : answered(action.userId,data.action==='decline' ? data.reason : undefined))}).where(eq(mediaRequests.id,request.id));
+    if (desired!=='cancelled' && request.userId!==action.userId)
+      await tellAnswer(tx,request,desired,data.action==='decline' ? data.reason : undefined);
+  });
+}
+
+/** Whoever asked hears the answer, with what was said along with a no. The key is the one a later scan would use, so it is said once. */
+export async function tellAnswer(db: Pick<Database,'select'|'execute'>, request: Pick<RequestRow,'id'|'userId'|'mediaId'|'instanceId'|'externalId'>, state: 'approved'|'declined', reason?: string) {
+  const [title] = await db.select({title:media.title}).from(media).where(eq(media.id,request.mediaId));
+  await notifyMany([{userId:request.userId,kind:'request',title:requestNoticeTitles[state],body:[title?.title,reason].filter(Boolean).join(' · ')||undefined,
+    sourceKey:`seerr:${request.instanceId}:${request.externalId ?? request.id}:${state}`,
+    data:{actorId:request.userId,subjectId:request.id,workId:request.mediaId,destination:`/media/${request.mediaId}`}}],db);
+}
+
+/** Seerr numbers the season of a title that is one season of an anthology as its first. */
+async function changeSeasons(adapter: SeerrAdapter, request: RequestRow, seasons: number[]) {
+  const mapping = await requestIdentity(request.mediaId);
+  if (mapping?.kind!=='show' || mapping.season!==null) return Array.from(request.seasons);
+  return adapter.change(Number(request.externalId),seasons);
+}
+
+/** A change by whoever asked. Seerr can only change the seasons, so for another quality it gets a new request, and then the old one goes. */
+async function changeSent(userId: string, request: RequestRow, data: {seasons?:number[];is4k?:boolean;serverId?:number},
+  {adapter,scope,homeQuotaRemaining}: Pick<Awaited<ReturnType<typeof getSeerr>>,'adapter'|'scope'|'homeQuotaRemaining'>) {
+  if (request.userId!==userId || !data.seasons) return;
+  const is4k = data.is4k ?? request.is4k, old = Number(request.externalId);
+  const state = seerrRequestState(await adapter.requestDetails(old));
+  await getDb().transaction(tx => assertSeerrAccount(tx,scope));
+  let next: Partial<typeof mediaRequests.$inferInsert> = {};
+  // Someone answered in the meantime. That stands, and the next scan tells it.
+  if (state!=='pending') return;
+  if (is4k===request.is4k) next = {seasons:await changeSeasons(adapter,request,data.seasons)};
+  else {
+    const mapping = await requestIdentity(request.mediaId);
+    if (!mapping) return;
+    const made = await adapter.create({kind:mapping.kind,tmdbId:mapping.id,is4k,serverId:data.serverId,seasons:mapping.season===null ? data.seasons : [1]},
+      homeQuotaRemaining ? async units => {
+        if (units > await homeQuotaRemaining(mapping.kind,is4k)) throw new ProviderActionError(requestDeliveryMessages['request-quota'],'request-quota');
+      } : undefined);
+    await adapter.manage(old,'cancel');
+    const now = seerrRequestState(made.request);
+    next = {externalId:String(made.request.id),is4k,serverId:data.serverId ?? null,seasons:mapping.season===null ? made.seasons : Array.from(request.seasons),state:now==='available' ? 'processing' : now};
+  }
+  await getDb().transaction(async tx => {
+    await assertSeerrAccount(tx,scope);
+    await tx.update(mediaRequests).set({...next,updatedAt:new Date()}).where(eq(mediaRequests.id,request.id));
   });
 }

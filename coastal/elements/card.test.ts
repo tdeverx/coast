@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { moved, placed } from './card';
+import { closer, moved, placed, poles } from './card';
 
 const badge = (id: string) => ({ id, label: id });
 
@@ -16,4 +16,18 @@ test('a badge that is picked for one corner leaves the other', () => {
   const before = { 'top-left': ['left', 'behind'], 'bottom-left': ['rating'] };
   expect(moved(before, 'bottom-left', ['rating', 'left'])).toEqual({ 'top-left': ['behind'], 'top-right': [], 'bottom-left': ['rating', 'left'], 'bottom-right': [] });
   expect(before['top-left']).toEqual(['left', 'behind']);
+});
+test('a circle has one place on top and one in its foot, and the left one goes first', () => {
+  const where = poles({ 'top-left': ['left'], 'top-right': ['saved'], 'bottom-right': ['friends'] });
+  expect(placed([badge('saved'), badge('friends')], where)).toEqual({ 'top-left': badge('saved'), 'bottom-left': badge('friends') });
+  expect(placed([badge('saved'), badge('left')], where)).toEqual({ 'top-left': badge('left') });
+});
+
+test('two badges drop words only as far as they have to, and get them back', () => {
+  expect(closer([90], 0, 100)).toBe(0);
+  expect(closer([140], 0, 100)).toBe(1);
+  expect(closer([140, 140], 1, 100)).toBe(2);
+  expect(closer([140, 140, 80], 2, 100)).toBe(2);
+  expect(closer([140, 140, 80], 2, 150)).toBe(1);
+  expect(closer([140, 140, 120, 110], 3, 100)).toBe(3);
 });

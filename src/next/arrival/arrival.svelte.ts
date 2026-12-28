@@ -7,9 +7,11 @@ import { passwordRules } from '#lib/auth/passwords.js';
 import { api, ApiError, message } from '#lib/ui/client.js';
 import { codeOf, shut, type Options } from '../keys';
 import { goInAs, Picking, readWho, type Went } from '../switching/picking.svelte';
-import { atHome, blank, entries, inviteOf, mailServer, owner, servers, theirs, type StepId } from './entries';
+import { atHome, blank, claimed, entries, inviteOf, mailServer, owner, servers, theirs, type StepId } from './entries';
 
 type Entered = Went | { step: { token: string; ways: SecondStep[] } };
+/** Whose home it is, and who they are in it. */
+type Claim = { code: string; name: string; home: string; face?: string };
 type Invite = { code: string; inviter: string | null; inviterAvatar: string | null; server: string | null; email: string | null };
 const anyone = 'new';
 
@@ -29,6 +31,10 @@ export class Arrival {
   /** The address is not one of ours, or the invite in it no longer works. */
   missing = $state(false);
   invite = $state.raw<Invite>();
+  /** A profile in a home that becomes an account. */
+  claim = $state.raw<Claim>();
+  /** Where they go from there. */
+  became = $state.raw<{ went: Went }>();
   /** The account someone is in, once they made it. */
   me = $state.raw<Arriving['me']>(null);
   welcome = $state.raw<Welcome>();
@@ -56,7 +62,7 @@ export class Arrival {
   }) {
     this.me = page.me; this.arts = page.arts; this.front = page.faces[0]?.username ?? anyone;
     this.picking = new Picking({ in: (went) => this.#land(went), account: (username) => { this.#straight = true; this.#at(username); }, next: () => page.next });
-    const { way } = page, hash = new URLSearchParams(location.hash.slice(1));
+    const { way } = page, link = location.hash.slice(1), hash = new URLSearchParams(link);
     // What is in the address is a key, so it does not stay there.
     if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
     if (way === 'who' && page.who) { this.picking.take(page.who); this.whole = this.picking.there = this.picking.open = true; }
@@ -64,13 +70,14 @@ export class Arrival {
     else if (hash.get('link')) { this.#link = hash.get('link')!; this.trail = ['link']; }
     else if (way === 'in' || way === 'who') this.trail = [page.faces.length ? 'how' : 'door'];
     else if (way === 'invite') { this.trail = ['invite']; const code = hash.get('invite') ?? hash.get('code'); if (code) void this.#invited(code, true); }
+    else if (way === 'claim') { this.trail = ['claim']; this.#link = link; void this.claims(); }
     else if (way === 'made') { this.trail = ['ready']; void this.#welcome(); }
     else this.trail = [way === 'titles' ? 'titles' : way === 'waits' ? 'waits' : 'you'];
   }
 
   readonly step = $derived(this.trail.at(-1)!);
   readonly server = $derived.by(() => this.page.way === 'server' || this.page.way === 'titles');
-  readonly asked = $derived(this.server && this.step === 'you' ? owner : this.step === 'library' ? (this.server ? servers : theirs) : entries[this.step] ?? []);
+  readonly asked = $derived(this.server && this.step === 'you' ? owner : this.claim ? claimed[this.step] ?? [] : this.step === 'library' ? (this.server ? servers : theirs) : entries[this.step] ?? []);
   readonly passkeys = $derived.by(() => !!this.page.passkeys && !this.server && browserSupportsWebAuthn());
   readonly mails = $derived.by(() => this.page.mail);
   /** Whoever signed in on this device before, and room for someone new. */
@@ -78,21 +85,24 @@ export class Arrival {
   readonly person = $derived(this.faces.find(({ id }) => id === this.front) ?? this.faces[0]!);
   readonly stranger = $derived(this.front === anyone);
   /** The picture someone wears, while they pick one. */
-  readonly face = $derived(this.me?.face);
-  readonly name = $derived(this.me?.name ?? (this.values.nickname.trim() || this.values.username.trim()));
+  readonly face = $derived(this.me?.face ?? this.claim?.face);
+  readonly name = $derived(this.me?.name ?? this.claim?.name ?? (this.values.nickname.trim() || this.values.username.trim()));
   /** An invite went to it, so it is theirs already, and needs no password. */
   readonly address = $derived(this.mails ? this.invite?.email ?? undefined : undefined);
 
   titleOf = (step: StepId): string => ({
     how: 'Sign in', door: 'Sign in', address: 'Email me a code', password: 'Password', code: 'Check your email', second: 'Second step', recovery: 'Recovery code', link: 'Sign in',
-    invite: this.invite ? (this.invite.inviter ? `${this.invite.inviter} invited you` : 'You’re invited') : 'Join Coast', you: this.server ? 'Set up Coast' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
-    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', bringing: 'Bringing in your library', waits: 'Almost there',
+    invite: this.invite ? (this.invite.inviter ? `${this.invite.inviter} invited you` : 'You’re invited') : 'Join Coast', you: this.server ? 'Set up Coast' : this.claim ? 'Your username' : 'Who are you?', safe: 'How will you sign in?', choose: 'Set a password',
+    picture: 'Picture', pack: 'Picture', titles: 'Movies and Shows', library: 'Jellyfin', email: 'Email', ready: this.server ? 'Coast is ready' : 'You’re in', claim: 'An account of your own', claimed: 'You’re in', bringing: 'Bringing in your library', waits: 'Almost there',
   })[step];
   readonly title = $derived(this.titleOf(this.step));
   lineOf = (step: StepId): string | undefined => ({
     address: 'If you gave Coast your email, a code goes there.', code: 'Type the code we sent, or open the link in it.', second: this.by === 'email' ? 'Type the code we sent to your email.' : 'Type what your authenticator app shows.',
     recovery: 'One of those you kept. It works once.', link: 'The link from your email works once.',
-    invite: this.invite ? `To watch together${this.invite.server ? `, on ${this.invite.server}` : ''}.` : 'Someone who’s in can invite you.', you: this.server ? 'You’ll run this server.' : undefined,
+    invite: this.invite ? `To watch together${this.invite.server ? `, on ${this.invite.server}` : ''}.` : 'Someone who’s in can invite you.', you: this.server ? 'You’ll run this server.' : this.claim ? 'You sign in with it from now on.' : undefined,
+    choose: this.claim ? `Without a PIN, everyone in ${this.claim.home}’s home can open your account.` : undefined,
+    claim: this.claim && `You stay in ${this.claim.home}’s home, and everything you watched, rated and listed comes along.`,
+    claimed: 'Your history, ratings, lists and friends are all here.',
     titles: 'Coast gets its pictures from TMDB, with a free key.', library: this.server ? 'What you own, ready to play.' : 'With your own account there.', email: 'For codes, invites and new devices.',
     bringing: 'This can take a few minutes.', waits: 'Whoever runs this server still has to finish setting it up.',
   } as Partial<Record<StepId, string>>)[step];
@@ -221,11 +231,23 @@ export class Arrival {
     this.me = { username, name: displayName, face: undefined };
     await this.#made('picture');
   }
+  /** Looks who the link in the address is for. */
+  claims = () => this.#does(async () => {
+    const code = this.#link;
+    try { this.claim = { code, ...await api<Omit<Claim, 'code'>>('sign-in/claim/look', { code }) }; }
+    catch (cause) { if (cause instanceof ApiError && [400, 404].includes(cause.status)) this.missing = true; else throw cause; }
+  });
+  #claimed = async () => {
+    const { code, name, face } = this.claim!, { username, password, again, pin } = this.values;
+    this.became = await api<NonNullable<typeof this.became>>('sign-in/claim', { code, username: username.trim(), password, passwordConfirmation: again, pin });
+    this.me = { username: username.trim(), name, face }; this.values = blank();
+    this.#on('claimed'); this.leads.at(this.became.went.to);
+  };
   /** There is an account now. The address says so, for whoever loads the page again. */
-  async #made(to: StepId) { this.values.password = this.values.again = ''; await this.#welcome(); this.#on(to); this.leads.at('/onboarding'); }
+  async #made(to: StepId) { this.values.password = this.values.again = ''; await this.#welcome(); if (this.me) this.me = { ...this.me, face: this.welcome?.face }; this.#on(to); this.leads.at('/onboarding'); }
   #welcome = async () => { this.welcome = await api<Welcome>('sign-in/welcome', undefined, 'GET'); };
-  wear = async (face: string | null) => { const { face: now } = await api<{ face: string | null }>('sign-in/welcome/picture', { face }); this.me = { ...this.me!, face: now ?? undefined }; };
-  /** They like their picture, or go without. */
+  wear = async (face: string) => { const { face: now } = await api<{ face: string | null }>('sign-in/welcome/picture', { face }); this.me = { ...this.me!, face: now ?? undefined }; };
+  /** They like their picture, or keep the one they came with. */
   pictured = () => { if (this.step === 'pack' || this.trail.includes('ready')) return this.back(); this.#on('ready'); };
   trakt = (instanceId: string) => this.#does(async () => { location.assign((await api<{ url: string }>('sign-in/welcome/trakt', { instanceId })).url); });
   retry = (kind: string) => this.#does(async () => { this.welcome = await api<Welcome>('sign-in/welcome/again', { kind }); });
@@ -239,6 +261,7 @@ export class Arrival {
   // Into Coast.
 
   open = () => this.#does(async () => {
+    if (this.became) return this.#land(this.became.went);
     if (this.server) return this.#land(await api<Went>('sign-in/setup/open', {}));
     if (this.makes) this.welcome = await api<Welcome>('sign-in/welcome/make', {});
     await this.#begin();
@@ -267,18 +290,20 @@ export class Arrival {
     if (this.asked.some(({ key }) => key === 'again')) {
       if (passwordRules(values.password).some(({ met }) => !met)) { this.error = 'The password needs a bit more'; return; }
       if (values.password !== values.again) { this.error = 'The two are not the same'; return; }
+      if (values.pin && !/^\d{4}$/.test(values.pin)) { this.error = 'A PIN is four digits'; return; }
     }
     if (step === 'address') return this.letter();
     if (step === 'invite') { const code = inviteOf(values.invite); if (!code) { this.error = 'That’s not an invite'; return; } return this.#invited(code); }
-    if (step === 'you' && !this.server) return this.go(this.passkeys || this.address ? 'safe' : 'choose');
+    if (step === 'you' && !this.server) return this.go(this.claim ? 'choose' : this.passkeys || this.address ? 'safe' : 'choose');
     return this.#does(async () => {
       if (step === 'door' || step === 'password') return this.#entered(await api<Entered>('sign-in/password', { username: step === 'door' ? values.username.trim() : this.person.id, password: values.password, ...this.#next() }));
       if (step === 'recovery') return this.#entered(await api<Entered>('sign-in/step', { token: this.#token, way: 'recovery', code: values.recovery, ...this.#next() }));
+      if (step === 'choose' && this.claim) return this.#claimed();
       if (step === 'choose') return this.#join('password');
       if (step === 'you') {
         const username = values.username.trim();
-        await api('sign-in/setup/account', { username, displayName: username, password: values.password, passwordConfirmation: values.again });
-        this.me = { username, name: username, face: undefined }; values.password = values.again = '';
+        const { face } = await api<{ face?: string }>('sign-in/setup/account', { username, displayName: username, password: values.password, passwordConfirmation: values.again });
+        this.me = { username, name: username, face }; values.password = values.again = '';
         return this.#on('titles');
       }
       if (step === 'titles') { this.arts = (await api<{ arts: string[] }>('sign-in/setup/tmdb', { key: values.tmdb.trim() })).arts; values.tmdb = ''; return this.#on('ready'); }

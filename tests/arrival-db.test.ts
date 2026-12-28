@@ -2,10 +2,11 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Cookies } from '@sveltejs/kit';
 import { closeDb, getSql } from '../src/lib/server/db';
 import { authenticateSession, createFirstAdmin, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
-import { saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
+import { homeProfilePicker, offerHomePromotion, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 import { handleSignIn } from '../src/lib/server/auth/sign-in.server';
 import { arriving } from '../src/lib/server/auth/arrival.server';
-import { primaryProfile } from '../src/lib/auth/home-profile';
+import { dressEveryone } from '../src/lib/core/profile/avatar-storage.server';
+import { firstPictures, primaryProfile } from '../src/lib/auth/home-profile';
 import { updateConfig } from '../src/lib/application/configuration.server';
 import { getFeatureConfig } from '../src/lib/server/features';
 
@@ -83,4 +84,36 @@ run('a new account wears a picture, starts with the new interface once it may, a
   await expect(at.ask('welcome/picture', { face: 'https://elsewhere.example/x.png' })).rejects.toBeDefined();
   expect(await at.ask('welcome/open', {})).toMatchObject({ to: '/for-you', fresh: true });
   await expect(at.ask('welcome/picture', { face: null })).rejects.toMatchObject({ status: 409 });
+});
+
+run('a profile gets an account through its link, is in at once, and stays in the home', async () => {
+  const kid = await saveHomeProfile(owner, { name: 'Juno' });
+  await getSql()`update users set settings = jsonb_set(settings, '{featurePermissions,newInterface}', 'true') where id = (select member_id from home_profiles where id = ${kid.id})`;
+  const code = await offerHomePromotion(owner, kid.id), at = new Browser();
+  // Also where someone is signed in already, like on a screen everyone uses.
+  await at.ask('password', { username: 'arrival-owner', password }); await at.ask('who', { id: primaryProfile });
+  expect(await at.page('claim')).toMatchObject({ way: 'claim', me: null });
+  expect(await at.ask('claim/look', { code })).toMatchObject({ name: 'Juno', home: 'arrival-owner' });
+  await expect(at.ask('claim/look', { code: 'x'.repeat(43) })).rejects.toMatchObject({ status: 404 });
+  await expect(at.ask('claim', { code, username: 'arrival-owner', password })).rejects.toMatchObject({ code: 'username_taken' });
+  expect(await at.ask('claim', { code, username: 'juno', password, passwordConfirmation: password, pin: '' })).toMatchObject({ went: { to: '/for-you', choosing: false, fresh: true } });
+  expect((await authenticateSession(at.jar.get('coast_session')))?.user.username).toBe('juno');
+  await expect(at.ask('claim/look', { code })).rejects.toMatchObject({ status: 404 });
+  expect((await homeProfilePicker(owner.id, true)).find(({ id }) => id === kid.id)).toMatchObject({ name: 'Juno', linkedAccount: { username: 'juno' }, locked: false });
+});
+
+run('nobody is without a picture, whoever was here before included, and nobody loses the one they have', async () => {
+  const db = getSql(), kid = await saveHomeProfile(owner, { name: 'Rue' }), pictureOf = async (id: string) => (await db`select settings#>>'{profile,avatar}' as art from users where id = ${id}`)[0].art as string | null;
+  expect(firstPictures).toContain((await homeProfilePicker(owner.id, true)).find(({ id }) => id === kid.id)!.artwork!.image);
+  expect(firstPictures.some((art) => art.endsWith('.gif'))).toBe(false);
+  // Taking it off changes nothing.
+  const before = (await pictureOf(owner.id))!;
+  await saveHomeProfile(owner, { id: primaryProfile, name: 'Sam', artwork: null });
+  expect(await pictureOf(owner.id)).toBe(before);
+  const old = await db`insert into users(username, settings) values('old-one', '{}'), ('old-two', '{"theme":"dark","profile":{"bio":"Hello","avatar":null}}') returning id`;
+  await dressEveryone();
+  for (const { id } of old) expect(firstPictures).toContain((await pictureOf(id))!);
+  expect(await pictureOf(owner.id)).toBe(before);
+  const [{ settings }] = await db`select settings from users where username = 'old-two'`;
+  expect(settings).toMatchObject({ theme: 'dark', profile: { bio: 'Hello' } });
 });

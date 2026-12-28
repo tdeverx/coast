@@ -23,7 +23,11 @@ export type Pile = { id: string; name: string; line: string; arts: string[]; hre
   /** Others of it, for one that goes on showing something else. */
   more?: () => Promise<string[]>;
 };
-export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number; next?: MediaView };
+export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number;
+  /** What all of it leads to, the day that comes, and how long what is left of it takes, in minutes. */
+  next?: MediaView; on?: Date; minutes?: number;
+  /** You have seen all of it. */
+  ready?: boolean };
 /** What a row has in its title to choose from: how many stars, until when, or which network or studio. */
 export type Choice = string | number;
 
@@ -42,29 +46,31 @@ export const card = (item: MediaView, line: string | undefined, more: Omit<One, 
 export const and = (names: string[]) => (names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and '));
 
 /** A day as the calendar has it, whatever the time zone. */
-const dateOf = (item: MediaView) => { const [year, month, day] = (item.releaseDate ?? item.firstAiredAt ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
+export const dateOf = (text: string | null | undefined) => { const [year, month, day] = (text ?? '').slice(0, 10).split('-').map(Number); return year && month && day ? new Date(year, month - 1, day) : undefined; };
+/** What stands over the number of a day: how near it is, or else its weekday or its month. */
+export function overDay(date: Date, now = new Date()) {
+  const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
+  return away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
+}
 /** What comes when, one card for each title and day, with the day before the first of it. */
 export function daysOf(items: ShelfItem[], now = new Date()): One[] {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()), found = new Map<string, { item: MediaView; date: Date; many: number }>();
   for (const item of items) {
-    const date = known(item) ? dateOf(item) : undefined;
+    const date = known(item) ? dateOf(item.releaseDate ?? item.firstAiredAt) : undefined;
     if (!date || !known(item) || date < today) continue;
     const key = `${item.showId ?? item.id} ${date.getTime()}`, had = found.get(key);
     if (had) had.many += 1; else found.set(key, { item, date, many: 1 });
   }
   let last = 0;
   return [...found.values()].sort((a, b) => a.date.getTime() - b.date.getTime()).slice(0, MANY).map(({ item, date, many }) => {
-    const away = Math.round((date.getTime() - today.getTime()) / 86400000), fresh = date.getTime() !== last;
+    const fresh = date.getTime() !== last;
     last = date.getTime();
     const line = item.kind !== 'episode' ? (item.kind === 'show' ? 'A new show' : 'Comes out') : many > 1 ? `${many} episodes` : item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}`;
-    const label = away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', away < 7 ? { weekday: 'long' } : { month: 'long' });
-    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label }) };
+    return { title: { ...shownOf(item, true), line }, ...(fresh && { place: date.getDate(), label: overDay(date, now) }) };
   });
 }
 /** How long until it comes out, in words. */
-export function untilOf(item: MediaView, now = new Date()): string | undefined {
-  const date = dateOf(item);
-  if (!date) return undefined;
+export function untilOf(date: Date, now = new Date()): string {
   const away = Math.round((date.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000);
   return away < 0 ? 'Out now' : away === 0 ? 'Today' : away === 1 ? 'Tomorrow' : `In ${away} days`;
 }
@@ -77,11 +83,11 @@ export function endings(now = new Date()): { all: number[]; first: number } {
   const from = Math.ceil((minuteOf(now) + 90) / 30) * 30, all = Array.from({ length: 6 }, (_, i) => from + i * 30);
   return { all, first: all.find((at) => at >= 1380) ?? all.at(-1)! };
 }
-/** A line for each network. Parts of one show that follow each other are one, and what is on at the same time gets a line of its own. */
-export function channelsOf(airing: Airing[]): Channel[] {
+/** A line for each network, or for each day of one of them. `most`: of all those lines, the ones with most on. Parts of one show that follow each other are one, and what is on at the same time gets a line of its own. */
+export function channelsOf(airing: Airing[], lineOf: (one: Airing) => string = ({ network }) => network, most: number | 'all' = LINES): Channel[] {
   const lines: Channel[] = [], shows = new Map<string, Slot & { many: number }>();
-  for (const { network, at, item } of airing) {
-    const art = picturesOf(item, true)[0], begins = minuteOf(new Date(at)), minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${network} ${item.showId}`, had = shows.get(key); // by hand: an hour where nobody says, and never too short to press
+  for (const one of airing) {
+    const { at, item } = one, network = lineOf(one), art = picturesOf(item, true)[0], begins = minuteOf(new Date(at)), minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${network} ${item.showId}`, had = shows.get(key); // by hand: an hour where nobody says, and never too short to press
     if (!art) continue;
     if (had) { had.many += 1; had.minutes += minutes; had.line = `${had.many} episodes`; continue; }
     const slot = { id: item.id, name: item.showTitle ?? nameOf(item), line: `Season ${item.seasonNumber}, episode ${item.episodeNumber}`, art, at: begins, minutes, many: 1 };
@@ -90,7 +96,7 @@ export function channelsOf(airing: Airing[]): Channel[] {
     if (free) free.all.push(slot); else lines.push({ name: network, all: [slot] });
   }
   // The networks with most on, so the row stays one that fits on a screen.
-  return lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, LINES);
+  return most === 'all' ? lines : lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, most);
 }
 /** What was watched when, as someone would say it. */
 export const watchedIn = (when: string | undefined, now = new Date()) => {

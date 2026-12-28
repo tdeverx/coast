@@ -14,6 +14,12 @@ export const emailSchema = v.pipe(v.string(), v.trim(), v.toLowerCase(), v.email
 export const digitsSchema = v.pipe(v.string(), v.maxLength(20), v.transform((typed) => typed.replace(/[\s-]/g, '')), v.regex(/^\d{6}$/, 'Enter the six digits.'));
 /** Letters that are not mixed up when someone writes them down. */
 export const recoveryLetters = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+/** So many of them, each as likely as the next: what lies past the last whole round is thrown away. */
+export function plainCode(length: number) {
+  let code = '';
+  while (code.length < length) for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < recoveryLetters.length * 8 && code.length < length) code += recoveryLetters[byte % recoveryLetters.length];
+  return code;
+}
 export const recoverySchema = v.pipe(v.string(), v.maxLength(40), v.transform((typed) => typed.toUpperCase().replace(/[^A-Z0-9]/g, '')),
   v.regex(new RegExp(`^[${recoveryLetters}]{10}$`), 'That is not a recovery code.'));
 

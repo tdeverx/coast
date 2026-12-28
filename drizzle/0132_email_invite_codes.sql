@@ -1,0 +1,2 @@
+ALTER TABLE "registration_invites" ADD COLUMN "email_code_hash" text;--> statement-breakpoint
+ALTER TABLE "registration_invites" ADD CONSTRAINT "registration_invites_email_code_hash_unique" UNIQUE("email_code_hash");

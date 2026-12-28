@@ -70,6 +70,19 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
         const mail = await import('#lib/server/mail/index.server.js');
         result = method === 'GET' ? await mail.mailSettings(user) : method === 'POST' ? await mail.saveMailSettings(user, body) : await mail.removeMailSettings(user);
       }
+      else if (path[1] === 'webhooks' && path.length <= 4) {
+        const hooks = await import('#lib/server/webhooks/index.server.js'), id = path[2];
+        if (!id && method === 'GET') result = { webhooks: await hooks.webhooks(user) };
+        else if (!id && method === 'POST') result = await hooks.addWebhook(user, body);
+        else if (id && path.length === 3 && method === 'PATCH') result = await hooks.changeWebhook(user, uuid(id), body);
+        else if (id && path.length === 3 && method === 'DELETE') result = await hooks.removeWebhook(user, uuid(id));
+        else if (id && path[3] === 'test' && method === 'POST') result = await hooks.tryWebhook(user, uuid(id));
+        else throw new AppError(404, 'Action not found.');
+      }
+      else if (path[1] === 'worlds' && ((path.length === 2 && method === 'GET') || (path.length === 3 && method === 'PATCH'))) {
+        const shown = await import('#lib/worlds/shown.server.js');
+        result = method === 'GET' ? { worlds: await shown.everyWorld(user) } : await shown.showWorld(user, path[2]!, body);
+      }
       else if (path[1] === 'users' && path.length === 3 && method === 'DELETE')
         result = await deleteUser(user, uuid(path[2]));
       else if (path[1] === 'users' && path.length === 3 && method === 'PATCH')

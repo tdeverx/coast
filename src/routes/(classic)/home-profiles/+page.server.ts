@@ -117,7 +117,7 @@ export const actions = {
       else if (command === 'unlink') await unlinkHomeMember(user,fields.get('id'));
       else if (command === 'cancelPromotion') await cancelHomePromotion(user,fields.get('id'));
       else if (command === 'promote') {
-        const code = await offerHomePromotion(user,fields.get('id'));
+        const code = await offerHomePromotion(user,fields.get('id'),fields.get('library') === 'true');
         return { claim:new URL('/home-profiles/claim#'+code,url).href,profiles:await managedProfiles() };
       } else return fail(400,{error:'Choose a valid profile action.'});
       return { profiles:await managedProfiles() };

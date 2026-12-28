@@ -9,6 +9,7 @@
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { emojis, reactionLabels } from '#lib/social/model.js';
   import { asker } from '../../ask.svelte';
+  import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import type { BadgeId } from '../badges';
@@ -133,7 +134,7 @@
 {/snippet}
 {#snippet lists()}
   <Opens onopen={() => void it.loadLists(true)} />
-  <Cell icon="plus" label="New list" opens onclick={() => open('list')} />
+  <Cell icon="plus" label="New list" opens onclick={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} />
   <Divider />
   {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : it.inList(list)} keeps={!list.playlist} disabled={it.busy} onclick={() => run(it.list(list))} />{/each}
   {#if it.lists.more}<Cell icon="right" label="More lists" keeps onclick={() => void it.loadLists()} />{/if}
@@ -167,6 +168,7 @@
 {#snippet stars()}<Cell only label="Your rating"><Rating value={now.rating ?? 0} disabled={it.busy} onchange={(rating) => run(it.rate(rating))} /></Cell>{/snippet}
 {#snippet rated()}<Opens onopen={it.open} onclose={it.stop} />{@render stars()}{/snippet}
 {#snippet kept()}<Opens onopen={it.open} onclose={it.stop} /><Cell icon="bookmark" label="Keep for later" pressed={now.saved} disabled={it.busy} onclick={() => run(it.save())} />{#if can.lists}<Cell icon="list" label="Lists" menu={lists} />{/if}{/snippet}
+{#snippet far()}<Opens onopen={it.open} onclose={it.stop} />{@render starts()}{@render tracking()}{/snippet}
 
 {#snippet volume()}
   {@render starts()}
@@ -214,5 +216,5 @@
   {:else}{@render all()}{/if}
 {/snippet}
 
-{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept } : {}, undefined)}
+{@render children(can.use ? menu : undefined, can.use && kind !== 'volume' && thing.workId ? { rating: rated, saved: kept, page: far, trophies: far, nearly: far, playing: far, repeat: far, unheard: far } : {}, undefined)}
 {#if ask}<CatalogueAsk {it} {ask} onclose={() => { ask = undefined; }} />{/if}

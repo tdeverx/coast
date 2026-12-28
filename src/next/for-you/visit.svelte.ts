@@ -5,7 +5,7 @@ import type { RowPlan } from '#lib/recommendations/your-rows.js';
 import { Row } from '../rows.svelte';
 import { Asks } from './asks';
 import { ENOUGH, endings, type Choice, type Filled } from './cards';
-import { keyOf, makes, onward, spread, type Fixed, type Own, type Spread } from './spread';
+import { keyOf, onward, spread, type Fixed, type Own, type Spread } from './spread';
 
 const isFixed = (one: Spread): one is Fixed => one.row === 'new' || one.row === 'across' || one.row === 'friends' || one.row === 'worth';
 
@@ -21,7 +21,7 @@ export class Line {
   #given: Record<string, Filled> = {};
   #chosen = false;
   constructor(readonly key: string, readonly own: Own, private asks: Asks, readonly rated: number[], private round = 0, /** What stands further up, for a row that should have something new. */ private seen?: Set<string>, readonly large = false) {
-    this.chooses = own.row === 'stars' || own.row === 'in-time' || makes(own);
+    this.chooses = own.row === 'stars' || own.row === 'in-time';
     this.choice = this.#first = own.row === 'stars' ? rated[0] ?? 5 : own.row === 'in-time' ? this.ends.first : '';
   }
   get all() { return typeof this.filled === 'object' ? this.filled : undefined; }
@@ -32,7 +32,7 @@ export class Line {
     this.filled = undefined;
     try {
       let answer = await this.asks.fill(this.own, which, this.round);
-      if (answer && this.seen && !answer.piles) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH ? undefined : { ...answer, cards }; }
+      if (answer && this.seen && !answer.piles && !answer.next) { const cards = answer.cards.filter(({ title }) => !this.seen!.has(title.id)); answer = cards.length < ENOUGH ? undefined : { ...answer, cards }; }
       if (answer && this.chooses) this.#given[which] = answer;
       if (which !== this.choice) return;
       // Nothing for what it begins with is no row. Once someone chose, it says so.

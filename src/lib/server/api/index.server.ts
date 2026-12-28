@@ -8,15 +8,17 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { readJsonBody as readBody } from '#lib/server/security/request-body.js';
 import {databaseReady} from '#lib/server/readiness.js';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
-import { providerApiError } from '#lib/server/security/provider-api-error.js';
+import { plainly, providerApiError } from '#lib/server/security/provider-api-error.js';
 import { createShare,listShares,revokeShare } from '#lib/sharing/service.server.js';
 import { activeShareExpiry, copySharePath, listActiveShares } from '#lib/sharing/links.server.js';
 import { stopSharedLinkPlayback } from '#lib/sharing/leases.server.js';
-import { planningData,createPlan,cancelPlan,completePlan } from '#lib/planning/service.server.js';
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { cardFacts, cardParents } from '#lib/card-facts.server.js';
+import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
+import { keptUp } from '#lib/profile/kept.server.js';
 import {playbackBackground} from '#lib/media/artwork.js';
 import { uuid, text } from './context.server';
 import * as synced from '#lib/playback/synced/service.server.js';
@@ -69,6 +71,7 @@ import { ProviderActionError } from '#lib/providers/contracts.js';
 import { trackWithExports } from '#lib/sync/changes.server.js';
 import { updateJellyfinReconciliation, updateJellyfinWatchRemovals } from '#lib/providers/jellyfin/connection.server.js';
 import { playbackDetails, streamPlayback, streamTrailer } from '#lib/playback/service.server.js';
+import { trailerCrop, trailerPicture } from '#lib/playback/trailers.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
 import { handleGames } from './games.server';
@@ -90,7 +93,9 @@ import { handleConflicts } from './conflicts.server';
 import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
-import { handleHomeProfiles } from './home-profiles.server';
+import { handleHandover, handleHomeProfiles } from './home-profiles.server';
+import { handlePlanning } from './planning.server';
+import { handleWorlds } from './worlds.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -134,7 +139,7 @@ export const handler: RequestHandler = async (event) => {
     if (path[0] === 'security') return await handleSecurity(event, path.slice(1));
     const subjectId =
       method === 'GET' &&
-      (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section'].includes(path[1]))) &&
+      (['progress', 'collection'].includes(path[0]) || (path[0] === 'profile' && ['activity', 'section', 'kept'].includes(path[1]))) &&
       url.searchParams.has('username')
         ? (await profileUser(url.searchParams.get('username')!)).id
         : uid;
@@ -160,6 +165,7 @@ export const handler: RequestHandler = async (event) => {
       if (method==='DELETE' && path.length===3) {await revokeInvite(user,uuid(path[2]));return Response.json({revoked:true});}
     }
     if(path[0]==='home-profiles'&&path.length===1&&method==='GET')return Response.json(await handleHomeProfiles(user,locals.home,url.searchParams.get('owner')));
+    if(path[0]==='home-profiles'&&path[1]==='handover'&&path.length>2&&path.length<5)return Response.json(await handleHandover(user,locals.home,method,path.slice(2),()=>readBody(request)));
     if(path[0]==='member-invites') {
       await requireFeature(uid,'social');
       if(method==='GET'&&path.length===1)return Response.json(await memberInviteOverview(user,url.searchParams));
@@ -176,12 +182,18 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===2&&method==='DELETE'){await revokeShare(user,path[1]);return Response.json({revoked:true});}
       if(path.length===2&&path[1]==='sources'&&method==='GET'){await requireFeature(uid,'sharing');const workId=uuid(url.searchParams.get('workId')??'');return Response.json(await getSql()`select distinct c.id,i.name from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.user_id=${uid} and a.media_id=${workId} and a.state='available' and c.status='connected' and i.enabled and exists(select 1 from works where id=${workId}::uuid and coast_category_enabled(${uid}::uuid,category))`);}
     }
-    if(path[0]==='planning'){if(method==='POST'&&path.length===3&&path[2]==='complete')return Response.json(await completePlan(uid,path[1]));if(path.length===1&&method==='GET')return Response.json(await planningData(uid,url));if(path.length===1&&method==='POST')return Response.json(await createPlan(uid,await readBody(request)));if(method==='DELETE'&&path.length===2)return Response.json(await cancelPlan(uid,path[1]));}
+    if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
+    if(path[0]==='cards'&&method==='GET'){
+      if(path.length===1)return Response.json(await cardFacts(uid,url,request.signal));
+      if(path.length===3&&path[2]==='parents')return Response.json(await cardParents(uuid(path[1])));
+    }
+    if(path[0]==='worlds'&&path.length<=2&&method==='GET')return Response.json(await handleWorlds(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
+    if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
       if(path.length===1&&method==='GET'){
         const rooms=await synced.listRooms(uid),hosts=await social.friends(uid,1,'accepted',[...new Set(rooms.filter(room=>room.hostId!==uid).map(room=>room.hostId))]);
@@ -256,6 +268,7 @@ export const handler: RequestHandler = async (event) => {
     // Collection, Progress and mixed favourites enforce actual category privacy in their read models.
     if(subjectId!==uid && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
       await requireVisible(subjectId,uid,path[1]==='activity'?'activity':'insights','screen');
+    if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
     if(path[0]==='music' && path[2]==='history' && path.length===4 && method==='DELETE')return Response.json(await removeMusicListen(uid,uuid(path[1]),uuid(path[3])));
@@ -304,6 +317,17 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await libraryContent(uid, url,request.signal));
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
+    if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
+      const pages = await import('#lib/server/queries/screen-pages.server.js');
+      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
+    }
+    // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
+    if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {
+      const pages = await import('#lib/server/queries/list-pages.server.js');
+      return Response.json(await (path[1] === 'rows' ? pages.listRows(uid, request.signal) : path[1] === 'cards' ? pages.listCards(uid, url.searchParams.get('ids'), request.signal) : pages.wholeList(uid, uuid(path[1]), request.signal)));
+    }
+    if (path[0] === 'lists' && path[1] === 'later' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/screen-pages.server.js')).laterTitles(uid, request.signal));
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
@@ -330,7 +354,9 @@ export const handler: RequestHandler = async (event) => {
     if (path[0] === 'playback' && path[2] === 'stream' && method === 'GET')
       return await streamPlayback(uid, uuid(path[1]), request);
     if (path[0] === 'trailer' && method === 'GET')
-      return await streamTrailer(uid, uuid(path[1]), request);
+      return path[2] === 'picture' ? await trailerPicture(uid, uuid(path[1]), request)
+        : path[2] === 'crop' ? await trailerCrop(uid, uuid(path[1]), request)
+        : await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
       return streamTmdbArtwork(text(path[2]), text(path[3]), request);
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
@@ -374,7 +400,7 @@ export const handler: RequestHandler = async (event) => {
         { status: 400 }
       );
     if (error instanceof AppError || error instanceof DomainError)
-      return Response.json({ error: error.message, code: error.code }, { status: error.status });
+      return Response.json({ error: error.message, code: error.code }, { status: plainly(error.status) });
     if (isHttpError(error))
       return Response.json({ error: error.body.message, code: 'request_failed' }, { status: error.status });
     if (error instanceof ProviderActionError)
@@ -384,7 +410,7 @@ export const handler: RequestHandler = async (event) => {
       );
     if(error instanceof ProviderHttpError){
       const failure=providerApiError(error);
-      return Response.json(failure.body,{status:failure.status,headers:failure.headers});
+      return Response.json(failure.body,{status:plainly(failure.status),headers:failure.headers});
     }
     void logDiagnostic('error', path[0] === 'playback' ? 'playback.failed' : 'application.failed', {
       ...requestDiagnostics(url), method, failure: classifyFailure(error), errorCode: diagnosticErrorCode(error),
