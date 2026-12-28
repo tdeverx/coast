@@ -43,3 +43,27 @@ test('the session check that comes every minute asks for no card again and takes
   expect(known.social).toEqual({});
   stop();
 });
+
+test('rows that come into sight together share a request, and scrolling back asks for nothing', async () => {
+  asked.length = 0;
+  const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`, { known, stop } = rig(Known, [id(1)]);
+  asked[0]!.answer(); await Bun.sleep(0);
+  const leave = known.show([id(2)]); known.show([id(3)]);
+  await Bun.sleep(150);
+  expect(asked.map(({ path }) => path.split('ids=')[1])).toEqual([id(1), `${id(2)},${id(3)}`]);
+  asked[1]!.answer(); await Bun.sleep(0);
+  leave(); await Bun.sleep(150);
+  known.show([id(2)]); await Bun.sleep(150);
+  expect(asked).toHaveLength(2);
+  stop();
+});
+
+test('a page that closed asks for nothing any more', async () => {
+  asked.length = 0;
+  const id = '10000000-0000-4000-8000-000000000001', { known, stop } = rig(Known, [id]);
+  // It stops first, and its rows go after that.
+  known.stop(); stop();
+  await Bun.sleep(150);
+  expect(asked).toHaveLength(1);
+  expect(asked[0]!.signal.aborted).toBeTrue();
+});

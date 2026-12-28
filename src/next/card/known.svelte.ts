@@ -46,6 +46,8 @@ export class Known {
   /** Rows come into sight one after the other within a moment. Their cards are asked for together. */
   #soon() { this.#wait ??= setTimeout(() => { this.#wait = undefined; this.#ask(); }, TOGETHER); }
   #ask() {
+    // Without any card in sight the page is gone or empty, and nothing is kept for it.
+    if (!this.#ids.size) this.#left.clear();
     const ids = [...this.#ids, ...this.#left];
     this.#friends.update({ ids, scope: this.#scope, active: this.#social });
     if (!this.#likes) { this.#stop(); return; }
