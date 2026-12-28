@@ -974,6 +974,13 @@
       "when": 1798469428606,
       "tag": "0139_metadata_refresh_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798487240756,
+      "tag": "0140_earned_quota",
+      "breakpoints": true
     }
   ]
 }

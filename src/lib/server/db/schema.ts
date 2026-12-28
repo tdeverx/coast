@@ -1203,6 +1203,8 @@ export const mediaRequests = pgTable(
     answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
     declineReason: text('decline_reason'),
+    // When it was counted towards how much its person may ask for. Each request counts once.
+    countedAt: timestamp('counted_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -2305,6 +2307,17 @@ export const accountStanding = pgTable('account_standing', {
   byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
   workedAt: timestamp('worked_at', { withTimezone: true }),
 });
+/** What Coast changed about how much someone may ask for in Seerr. No row: nothing. */
+export const requestQuotas = pgTable('request_quotas', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+  /** How it was before, to go back to. */
+  usual: jsonb('usual').$type<Record<string, unknown>>(),
+  byHand: boolean('by_hand').notNull().default(false),
+  /** The last step an automation took, and why. */
+  moved: jsonb('moved').$type<Record<string, unknown>>(),
+  updatedAt: updatedAt(),
+}, t => [primaryKey({ columns: [t.userId, t.instanceId] })]);
 /** A world as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. Its tables are from before it was called a world. */
 export const worlds = pgTable('universes', {
   id: text('id').primaryKey(),

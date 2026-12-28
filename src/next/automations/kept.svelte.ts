@@ -3,7 +3,7 @@ import { api, ApiError, message } from '#lib/ui/client.js';
 import type { starters } from '#lib/automations/ready.js';
 import { again as copied, type Step } from '#lib/automations/steps.js';
 import { told } from '../notes/told';
-import { changed, halfway, isTask, laid, type Asked, type Edit, type Held, type Level, type One, type Run, type Stands, type View } from './words';
+import { changed, halfway, isTask, laid, type Asked, type Edit, type Held, type Level, type One, type Quota, type Run, type Stands, type View } from './words';
 
 const get = <T>(path: string) => api<T>(path, undefined, 'GET');
 const base = 'admin/automations';
@@ -108,5 +108,8 @@ export class Kept {
 
   held = (one: Held, action: 'send' | 'decline' | 'sooner') => this.#does(`Your answer on ${one.title}`, () => api(`${base}/held/${one.id}`, { action }));
   answer = (one: Asked, yes: boolean) => this.#does('Your answer', () => api(`automations/asks/${one.id}`, { way: yes ? 'accept' : 'decline' }));
+  /** What someone may ask for, as Seerr has it now. Nothing for who has no account there. */
+  quota = (id: string) => get<Quota | null>(`${base}/quota/${id}`);
+  setQuota = (one: Stands, to: Partial<Quota['counts']> | null) => this.#does(`What ${one.name} may ask for`, () => api(`${base}/quota/${one.id}`, { to }));
   stand = (one: Stands, level: Level | null) => this.#does(`The standing of ${one.name}`, () => api(`${base}/standing/${one.id}`, { level }));
 }

@@ -47,7 +47,7 @@ afterAll(async () => {
 run('what came with Coast is there without a row, and requests pass the queue', async () => {
   const all = await automations(sql);
   expect(all.find(({ id }) => id === 'queue')).toMatchObject({ on: true, how: 'does' });
-  expect(all.filter(({ id }) => ['watch', 'fair', 'unwatched', 'share'].includes(id)).every((one) => one.on && one.how === 'try')).toBe(true);
+  expect(all.filter(({ id }) => ['watch', 'fair', 'earned', 'unwatched', 'share'].includes(id)).every((one) => one.on && one.how === 'try')).toBe(true);
   expect(all.filter(({ id }) => ['more', 'episode', 'asleep', 'round-up'].includes(id)).some((one) => one.on)).toBe(false);
   expect(await gated(sql)).toBe(true);
 });

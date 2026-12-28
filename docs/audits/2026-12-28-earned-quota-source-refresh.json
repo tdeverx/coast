@@ -1,0 +1,47 @@
+{
+  "epoch": "earned-quota-2026-12-28",
+  "baseline": "7a901e375702cbbdf575ba74e26527d345eb8b77",
+  "blanketAcceptance": false,
+  "review": [
+    "Once a week, what someone may ask for in Seerr moves by one, up or down, by what they did with the requests that newly count. The movie limit and the season limit both move, each stays between a floor and a ceiling, and the days stay as they are.",
+    "It is a ready-made automation that is off, and starts by only writing what it would do. In that state Seerr is only read.",
+    "A number or a standing set by hand wins. No limit stays no limit, and zero is never written. The limits from before the first change are kept and can be put back. A managed profile never gets more than the owner of its home.",
+    "The limits are written with the admin key and only to the account linked to that person. The page of settings in Seerr is read first and sent back with only the limits changed. One run moves a person at most once, and a request counts once.",
+    "The rule that set half or a quarter of a quota by standing is not offered any more. Automations that already have it keep it.",
+    "Checked against a stand-in for Seerr with made-up people, never against a real one. Not tried in Safari, in Firefox or on a phone."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "b8dc8c679e72356248feaf91a5abe78151e17c0c8a975c72a3f690ced61e32c9",
+      "current": "04319a59fe23f4fa6b794f2e4fb219635111600c79cffd0cf130498ca29e007e"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "1c94a1d32146457298b926c773ec93ab18ef565660e1ab02ccbe98f506452333",
+      "current": "490de5f236a016431dc4a16ef6c8c447fe5a7369df304192fd534e1d53930ccd"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "9204299217e1f89a6fd20851e4b891e2b595dbde3a349325e8e08d0b6ce0040f",
+      "current": "a3e21014bb12f3b35c17aaaf59a95feb4bfb0ca0c5f960ee1d81b75f5b67439e"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "5f707ceb37b3ea54182643c5045cc573acc3468fab8ac28aceec11f60909d167",
+      "current": "65fcd306cfe4a4eb7f4b4dbe18a3b5c3db0a53c1e9edd30486171a61046e744a"
+    },
+    "src/lib/server/automations/engine.server.ts": {
+      "previous": "8d3c2d4fbba72eb767ceb4d966057a64c7b8773332655fb99fc2f916c69bbf56",
+      "current": "657d4b2815483c0d9c4a68f00d1585dfa3dc46360212bb9827c3cc58c6270bee"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "5f3fcdf4da6af89cf842fa0f816a5123f0353f849b4112273857f662b8769647",
+      "current": "87b10d22127c42afaf79d042f8a5b49fc6f5f6c2e157d0c86e91aa40e9dc3e22"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "c7d107283a56266af77e06e6ae2b790c20fb6fd88ca4c4bfa4dbd99c0f7c1189",
+      "current": "ccede879bc2c3f913cb7eced0260f5707e2b73a6e94b2d78e7dab52259d01f4f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8ba6ab26a2b2848407b470d611a046992d622420c5ece05f908ded5150a3fd21",
+      "current": "44aa24b0c2f7da026b6a86fe385510dd14022539c73c76404165a73773b63a57"
+    }
+  }
+}

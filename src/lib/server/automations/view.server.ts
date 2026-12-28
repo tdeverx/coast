@@ -9,6 +9,7 @@ import { getDb, getSql } from '../db';
 import { mediaRequests } from '../db/schema';
 import { AppError } from '../security/errors';
 import { requireAdmin, requireUser, type SessionUser } from '../auth';
+import { isAway, quotaOf, setQuota } from '#lib/providers/seerr/quotas.server.js';
 import { answer, release } from './engine.server';
 import { automations, standing } from './store.server';
 import { kindsOf, runTask, shown, taskIds, timings, waits } from './tasks.server';
@@ -138,6 +139,22 @@ export async function ownStanding(actor: SessionUser | null) {
   ]);
   return { level: row?.level ?? 'good', watched: row?.watched ?? 0, of: row?.of ?? 0, held };
 }
+/** What someone may ask for in Seerr, for the admin who opens them. */
+export async function personQuota(actor: SessionUser | null, userId: string) {
+  requireAdmin(actor, 'automations', 'view');
+  return quotaOf(getSql(), v.parse(uuid, userId)).catch(answered);
+}
+/** Sets it by hand, which goes before every automation, or gives it back to them as it was at first. */
+export async function setPersonQuota(actor: SessionUser | null, userId: string, raw: unknown) {
+  requireAdmin(actor, 'automations');
+  const many = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1000)), id = v.parse(uuid, userId);
+  const { to } = v.parse(v.strictObject({ to: v.nullable(v.strictObject({ movie: v.optional(many), tv: v.optional(many) })) }), raw);
+  await setQuota(getSql(), id, to).catch(answered);
+  return { ok: true };
+}
+/** Your own, with how much of it is left. */
+export const ownQuota = (actor: SessionUser | null) => quotaOf(getSql(), requireUser(actor).id).catch(answered);
+const answered = (cause: unknown): never => { throw isAway(cause) ? new AppError(502, 'Seerr did not answer.') : cause; };
 /** An answer to something an automation asked. */
 export const answerAsk = (actor: SessionUser | null, id: string, raw: unknown) => answer(requireUser(actor), v.parse(uuid, id), v.parse(v.strictObject({ way: v.pipe(v.string(), v.maxLength(40)) }), raw).way);
 export type AutomationsView = Awaited<ReturnType<typeof automationsView>>;

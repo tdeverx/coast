@@ -3,9 +3,12 @@
   import { Cell, Cells, Rows, Stack, type NoteContent } from 'coastal';
   import { asker } from '../ask.svelte';
   import type { Kept } from './kept.svelte';
-  import { forAdmins, levels, levelWord, standsAt, watchedLine, when, why, type Held } from './words';
+  import Stands from './Stands.svelte';
+  import { forAdmins, when, why, type Held } from './words';
   let { kept }: { kept: Kept } = $props();
   const { all, view } = $derived(kept);
+  /** Whose line is open. */
+  let open = $state<string>();
   const sooner = (one: Held) => { asker.now = { title: `Let ${one.title} go first?`, message: `It takes the turn of what ${one.name} asked for just before it.`, yes: 'Go first', run: () => void kept.held(one, 'sooner') }; };
   const held = $derived(view.held.map((one): NoteContent => ({ id: one.id, title: one.title, line: `${one.name}, ${why(one.why, one.retryAt)}`, art: one.art ?? undefined, faces: [{ name: one.name, art: one.avatar ?? undefined }], open: one.first ? undefined : () => sooner(one), actions: [
     { text: `Send ${one.title} now`, icon: 'check', tone: 'success', run: () => void kept.held(one, 'send') }, { text: `Decline ${one.title}`, icon: 'close', tone: 'danger', run: () => void kept.held(one, 'decline') }] })));
@@ -20,10 +23,7 @@
   {#if asked.length}<Rows named label="Questions" notes={asked} />{/if}
   {#if held.length}<Rows named label="Requests that wait" notes={held} />{/if}
   {#if !asked.length && !held.length}<Cells label="Requests that wait"><Cell icon="check" label="Nothing waits" /></Cells>{/if}
-  {#if view.standing.length}<Cells title="How everyone stands">
-    {#each view.standing as one (one.id)}
-      {#snippet menu()}{#each levels as { value, label } (value)}<Cell {label} pressed={standsAt(one) === value} onclick={() => void kept.stand(one, value)} />{/each}{/snippet}
-      <Cell icon="user" art={one.avatar ?? undefined} label={one.name} line={one.byHand ? `${watchedLine(one)}, set by hand` : watchedLine(one)} value={levelWord(standsAt(one))} onreset={one.byHand ? () => void kept.stand(one, null) : undefined} {menu} />
-    {/each}
+  {#if view.standing.length}<Cells title="How everyone stands" message="What you set by hand goes before every automation. A limit of 0 is no limit.">
+    {#each view.standing as one (one.id)}<Stands {one} {kept} bind:open={() => open === one.id, (on) => (open = on ? one.id : undefined)} />{/each}
   </Cells>{/if}
 </Stack>

@@ -190,6 +190,7 @@
     "src/next/automations/Options.svelte": 1,
     "src/next/automations/Settings.svelte": 1,
     "src/next/automations/Standing.svelte": 1,
+    "src/next/automations/Stands.svelte": 1,
     "src/next/automations/Steps.svelte": 1,
     "src/next/automations/Watching.svelte": 1,
     "src/next/card/asks/AskHistory.svelte": 2,
