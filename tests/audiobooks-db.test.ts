@@ -13,6 +13,7 @@ import { encryptCredential } from '../src/lib/server/security/credentials';
 import * as transport from '../src/lib/server/security/provider-fetch';
 import { readingProgressIds } from '../src/lib/server/queries/progress';
 import { progressExperimentData } from '../src/lib/server/queries/progress-experiment';
+import { permittedWorkSources } from '../src/lib/server/queries/media';
 import { progressOptionsSchema } from '../src/lib/progress';
 import { workShelf, worksCards } from '../src/lib/server/queries/work-shelves.server';
 import { importAudiobooks } from '../src/lib/sync/jellyfin-audiobooks.server';
@@ -72,11 +73,15 @@ run('There is one place in all of it, and hearing it is reading it', async () =>
   expect([await going('all'), await going('available'), await going('all', other)]).toEqual([[ebook], [ebook], []]);
   const books = { category: 'reading', kind: 'book', view: 'continue', scope: 'available' };
   const heard = { total: 1, items: [{ id: ebook, listens: true, available: false }] };
+  expect(await permittedWorkSources(me, [ebook])).toEqual(new Set([ebook]));
+  expect(await permittedWorkSources(other, [ebook])).toEqual(new Set());
   expect(await progressExperimentData(me, books, { preview: true, segments: 'overview' })).toMatchObject(heard);
   expect(await progressExperimentData(me, { view: 'continue', scope: 'available' })).toMatchObject(heard);
+  expect(await progressExperimentData(me, { ...books, scope: 'all' })).toMatchObject(heard);
   await getDb().update(s.providerInstances).set({ enabled: false }).where(eq(s.providerInstances.id, instance));
   try {
     expect(await progressExperimentData(me, books)).toMatchObject({ total: 0, items: [] });
+    expect(await permittedWorkSources(me, [ebook], 'reading')).toEqual(new Set());
   } finally {
     await getDb().update(s.providerInstances).set({ enabled: true }).where(eq(s.providerInstances.id, instance));
   }
@@ -84,6 +89,7 @@ run('There is one place in all of it, and hearing it is reading it', async () =>
   expect((await audiobook(me, id)).at).toBe(130);
   expect(await keepPlace(me, id, { seconds: 9999 })).toEqual({ at: 200, finished: true });
   expect(await state()).toBe('completed');
+  expect(await progressExperimentData(me, { ...books, view: 'finished' })).toMatchObject(heard);
   await keepPlace(me, id, { seconds: 10 });
   expect([(await audiobook(me, id)).finished, await state()]).toEqual([false, 'completed']);
   expect(keepPlace(me, id, { seconds: -1 })).rejects.toThrow();

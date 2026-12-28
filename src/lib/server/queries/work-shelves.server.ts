@@ -1,6 +1,6 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
-import { heardBy } from '#lib/audiobooks/access.server.js';
+import { booksHeardBy, heardBy } from '#lib/audiobooks/access.server.js';
 import { audiobookCards } from '#lib/audiobooks/query.server.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { ownedGameAvailable } from '#lib/games/availability.server.js';
@@ -24,7 +24,7 @@ const here = (userId: string) => sql`select a.media_id from availability a join 
 const sources = {
   music: (me: string) => sql`select m.id,m.title as name,m.year,w.created_at as added,m.genres,0 as seen from music_works m join works w on w.id=m.id where m.kind='album' and m.id in (${here(me)})`,
   // Something to hear that is no book Coast knows stands among them by itself.
-  book: (me: string) => sql`${reading(me, 'book', sql` or r.id in (select b.work_id from audiobooks b where b.id in (${heardBy(me)}))`)}
+  book: (me: string) => sql`${reading(me, 'book', sql` or r.id in (${booksHeardBy(me)})`)}
     union all select b.id,b.title as name,b.year,b.created_at as added,null::text[] as genres,case when p.finished_at is not null then 2 when p.seconds>0 then 1 else 0 end as seen
     from audiobooks b left join audiobook_progress p on p.audiobook_id=b.id and p.user_id=${me} where b.work_id is null and b.id in (${heardBy(me)})`,
   comic: (me: string) => reading(me, 'comic'),
