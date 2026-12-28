@@ -1,5 +1,5 @@
 // What the progress row and the page behind it share for one visit: which part someone is on, which parts have anything in them, and what of it shows. No looks in here.
-import { kinds, type Of, type Setting } from '../narrow';
+import { kinds, type Any, type Choice, type Setting } from '../narrow';
 import { keptOn } from '../narrows.svelte';
 import type { Filter, View } from './views';
 
@@ -16,10 +16,11 @@ let last: Parts | undefined;
 export const partsFor = (who: string) => (last?.who === who ? last : (last = new Parts(who)));
 
 /** What someone set on For You holds for the page behind its row too, and the other way round. */
-export const watching = (who: string) => keptOn<{ kind: Of; here: '' | 'here' }>('for-you', who, { kind: '', here: '' });
+export const watching = (who: string) => keptOn<{ kind: Any; here: '' | 'here' }>('for-you', who, { kind: '', here: '' });
 type Watching = ReturnType<typeof watching>;
 export const filterOf = ({ said: { kind, here } }: Watching): Filter => ({ type: kind === 'movie' ? 'film' : kind === 'show' ? 'series' : 'all', here: here === 'here' });
-export const settingsOf = ({ said, set }: Watching): Setting[] => [
-  { key: 'kind', label: 'Kind', icon: 'film', value: said.kind, choices: kinds, set: set('kind') },
+/** `all`: every kind the page has. One it has not, like music on the page of this row, counts as nothing set there. */
+export const settingsOf = ({ said, set }: Watching, all: readonly Choice<Any>[] = kinds): Setting[] => [
+  { key: 'kind', label: 'Kind', icon: 'film', value: all.some(({ value }) => value === said.kind) ? said.kind : '', choices: all, set: set('kind') },
   { key: 'here', label: 'Ready to play', icon: 'play', value: said.here, choices: [{ value: '', label: 'All of it' }, { value: 'here', label: 'Only what can play now' }], set: set('here') },
 ];

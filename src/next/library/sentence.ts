@@ -1,6 +1,6 @@
 // What all movies, all shows, a genre or a list can be set to: what that leaves and how it is put in groups. No questions and no looks in here.
 import { letterOf, type ShelfTitle } from '#lib/screen-pages.js';
-import type { Kind } from '../for-you/spread';
+import type { Watched as Kind } from '../for-you/spread';
 import type { Choice, Setting } from '../narrow';
 
 /** A title of a list or a genre too, where there is more to know of it. */
