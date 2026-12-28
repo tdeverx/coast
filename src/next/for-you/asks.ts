@@ -1,6 +1,7 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
+import type { MusicRows } from '#lib/music/pages.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicMedium, DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
@@ -18,6 +19,7 @@ export class Asks {
   #likes = new Map<string, Promise<ShelfItem[]>>();
   #before?: Promise<BeforeAnswer>;
   #collections?: Promise<CollectionsAnswer>;
+  #music?: Promise<MusicRows>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
   #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
@@ -40,6 +42,9 @@ export class Asks {
     return asked;
   }
 
+  /** What someone listened to is asked for again. */
+  forget() { this.#music = undefined; }
+
   /** What the server would show further down, in another order each round. One that does not answer is left out, and only when none does is there nothing. */
   async onward(round: number, media: readonly DynamicMedium[]): Promise<Said> {
     const feed = (from: string, query: Record<string, string>) => this.#get<{ rows: DynamicRow[] }>(`${from}/feed`, { ...query, seed: `${this.seed}${round}` }).then(({ rows }) => rows);
@@ -54,6 +59,7 @@ export class Asks {
   /** Nothing when there is too little for a row. `choice`: for a row that has something to choose in its title. `round`: how often the page came past it before, so it goes on where it was. */
   async fill(own: Own, choice: Choice = '', round = 0): Promise<Filled | undefined> {
     const filled = await this.#fill(own, choice, round);
+    if (own.row === 'music') return filled && (filled.piles ?? filled.cards).length ? filled : undefined;
     return own.row === 'stars' || own.row === 'in-time' || filled?.channels || (filled && (filled.piles ?? filled.cards).length >= ENOUGH) ? filled : undefined;
   }
   async #fill(own: Own, choice: Choice, round: number): Promise<Filled | undefined> {
@@ -132,6 +138,13 @@ export class Asks {
         const { items, plays } = await this.#get<AlbumsAnswer>('for-you/albums');
         const piles = items.map((item): Pile => { const title = shownOf(item), many = plays['workId' in item ? item.workId ?? item.id : item.id] ?? 0; return { id: item.id, name: title.name, line: `${many} ${many === 1 ? 'play' : 'plays'}`, arts: title.talls.slice(0, 1), href: title.href }; });
         return { cards: [], piles: piles.filter(({ arts }) => arts.length) };
+      }
+      case 'music': {
+        const asked = this.#music ??= this.#get<MusicRows>('music/rows');
+        asked.catch(() => { this.#music = undefined; });
+        const items = (await asked)[own.of];
+        if (own.of === 'singles') return { cards: items.map((item) => ({ title: shownOf(item) })) };
+        return { cards: [], piles: items.map((item): Pile => { const { name, line, talls, href } = shownOf(item); return own.of === 'repeat' ? { id: item.id, name, line, arts: talls.slice(0, 1), href } : { id: item.id, name, arts: talls, href }; }) };
       }
       case 'collection': {
         for (const item of featuredOf(await this.#sets(), own.day)) {

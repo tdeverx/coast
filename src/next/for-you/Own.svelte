@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { Button, Card, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { Known } from '../card/known.svelte';
@@ -75,6 +75,7 @@
       case 'worlds': return 'Worlds';
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
+      case 'music': return own.of === 'repeat' ? 'On repeat this week' : own.of === 'artists' ? 'Who you play' : 'One song only';
       case 'albums': return 'Played a lot lately';
       case 'collection': case 'collections': return 'Collections';
     }
@@ -82,6 +83,8 @@
   /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. */
   const leads = $derived(own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show');
   const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  /** People stand in circles. */
+  const circles = $derived(own.row === 'music' && own.of === 'artists');
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
 </script>
 
@@ -109,7 +112,7 @@
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
 {:else if filled !== 'none'}
-  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
@@ -119,8 +122,10 @@
       {#each all.piles as { id, href, ...world } (id)}<World {...world} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'nights'}
       {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.wide} onclick={() => void goto(title.href)}><Title {title} wide caption="inside" still {known} /></Stub>{/each}
+    {:else if circles && all?.piles}
+      {#each all.piles as { id, name, arts, href } (id)}<Card shape="circle" caption icon="user" {name} art={arts} {href} />{/each}
     {:else if all?.piles}
-      {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
+      {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' || own.row === 'music' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'before' && all?.next && all.on}
       {@const next = shownOf(all.next)}
       {#each cards as it (it.title.id)}{#if it.title.kind === 'episode'}<Title guide wide caption title={it.title} {known} />{:else}{@render one(it)}{/if}{/each}
