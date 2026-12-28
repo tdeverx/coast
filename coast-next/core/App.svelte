@@ -25,6 +25,8 @@
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
   import { providePlays } from './plays.svelte';
+  import { takes } from './takes';
+  import { evening } from './upcoming';
 
   const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
   $effect(() => () => server.stop());
@@ -45,6 +47,7 @@
     if (page === 'book') { const book = bookOf(id), all = seriesOf(book); if (all.length < 2) return { ...own, ...wholeOf({ id: book.id, name: book.name, one: 'page', at: Math.min(book.page, book.pages), length: book.pages, look, onlook }), play: book.page ? 'Read on' : 'Read' }; const on = all.findIndex((one) => !read(one)), one = all[on]; return { ...own, ...alongOf({ id: all[0]!.id, name: all[0]!.series!, one: 'book', list: all.map(({ id, name, year, art }) => ({ id, name, line: String(year), art })), at: one ? on + one.page / one.pages : all.length, look, onlook }), play: 'Read on' }; }
     if (page === 'comic') { const run = runOf(id); return { ...own, ...alongOf({ id: run.id, name: run.name, one: 'issue', list: issuesOf(run).map(({ id, number, arc, art }) => ({ id, name: `Issue ${number}`, line: arc || undefined, art: art ?? run.art })), at: nextIn(run) - 1 + 0.4, look, onlook }), play: 'Read on' }; }
     if (page === 'game' || page === 'prizes') { const game = gameOf(id); return { ...own, ...wholeOf({ id: game.id, name: game.name, one: 'hour', at: game.hours, length: game.hours + game.left, look, onlook }), play: 'Play on Steam' }; }
+    if (page === 'guide' && core.take === '3') return { ...own, ...evening(core), onplay: () => { core.look = undefined; } };
     const { title } = core;
     if (!title) return;
     const does = { id: title.id, name: title.name, onplay };
@@ -72,7 +75,9 @@
 <svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
-{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
+{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock>{#if core.at.page === 'guide' && !core.hub && !playback.whole}<Dock at="top">{@render takesOf()}</Dock>{/if}<Foot />{/snippet}
+<!-- Only to try the takes, in the middle of the top, and no part of any of them. -->
+{#snippet takesOf()}<Stack center><Segmented label="Which take, only to try them" options={Object.keys(takes).map((value) => ({ value, label: value === '0' ? 'Before' : value }))} bind:value={() => core.take, (id) => core.go({ page: 'guide', id })} /></Stack>{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
 {#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
 {#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>

@@ -1,6 +1,6 @@
 <!-- Any row of any page: For You, Discover, a studio, someone, or the page of one thing. What is in it says how it looks, and which page it is on never does. -->
 <script lang="ts">
-  import { Button, Card, Cells, Cell, Cutout, Deck, Heads, Mosaic, Rank, Rating, Section, Segmented, Stack, Strip, Text } from '../../coastal';
+  import { Button, Card, Cells, Cell, Cutout, Deck, Guide, Heads, Mosaic, Rank, Rating, Section, Segmented, Stack, Strip, Text } from '../../coastal';
   import Title from '../card/Title.svelte';
   import { mine } from '../card/yours.svelte';
   import * as pool from '../row-styles/pool';
@@ -9,6 +9,7 @@
   import { inPart } from '../see-all/data';
   import One from '../see-all/One.svelte';
   import { useCore } from './core.svelte';
+  import { clock } from './data';
   import { idOf } from './library';
   import { going, type Kind } from './media';
   import type { PageId } from './pages';
@@ -30,20 +31,22 @@
   const columns = (all: Line[]) => { const many = Math.ceil(all.length / LONG), each = Math.ceil(all.length / many); return Array.from({ length: many }, (_, i) => all.slice(i * each, (i + 1) * each)); };
   const part = $derived(core.partNow as 'continue' | 'later' | 'favourites'), watched = $derived(!core.goes);
   const says = $derived(one.mosaic?.pieces[near ?? -1] ?? one.mosaic?.pieces.find(({ id }) => id === one.here));
-  const wideOf = (card: Held) => ('work' in card ? card.work.wide ?? card.work.art : pool.wideOf(card.title));
+  const wideOf = (card: Held) => ('work' in card ? card.work.wide ?? card.work.art : (one.aired && card.title.large) || pool.wideOf(card.title));
 </script>
 
 {#snippet beside()}{#if one.adds}<Button icon="plus" label={one.adds} onclick={() => {}} />{:else}<Text quiet>{one.end}</Text>{/if}{/snippet}
 {#snippet named()}{#if one.list}<Cutout large text={one.name} art={wideOf(one.cards!.find((it) => 'title' in it && it.title.wide) ?? one.cards![0]!)} onclick={() => core.library({ from: `list:${one.name}` })} />{:else}{#if one.faces}<Heads faces={one.faces} />{/if}{#if one.before}<Text role="title">{one.before}</Text>{/if}{#if one.to && one.art}<Cutout text={one.to.page === 'title' ? pool.one(one.to.about).name : one.name} art={one.art} onclick={() => go(one.to!.page, one.to!.about)} />{:else}<Text role="title">{one.name}</Text>{/if}{/if}{/snippet}
-{#snippet card(it: Held)}{#if 'work' in it}<Work work={it.seen === undefined ? it.work : { ...it.work, done: it.seen }} here={one.here === it.work.id} onopen={one.onpick && (() => one.onpick!(it.work.id))} />{:else}<Screen title={it.title} line={it.line} seen={it.seen} large={one.as === 'large'} caption={one.as !== 'large'} />{/if}{/snippet}
+{#snippet card(it: Held)}{#if 'work' in it}<Work aired={one.aired} work={it.seen === undefined ? it.work : { ...it.work, done: it.seen }} here={one.here === it.work.id} onopen={one.onpick && (() => one.onpick!(it.work.id))} />{:else}<Screen aired={one.aired} title={it.title} line={it.line} seen={it.seen} large={one.as === 'large'} caption={one.as !== 'large'} />{/if}{/snippet}
 {#snippet slice(it: Slice)}{@const wide = opened === it.id}
   <Strip name={it.name} line={it.line} short={it.short} art={it.art} open={wide} sealed={it.sealed}>
     {#snippet children(picture)}<Title kind="episode" guide wide here={wide && one.here === it.id} more={{ slim: !wide, picture, onpoint: (is) => { if (is && !it.sealed) opened = it.id; } }} title={{ id: it.id, name: it.name, wide: it.art, tall: it.art, facts: it.seen ? { watched: true } : it.left ? { left: it.left } : {} }} onopen={() => { if (wide) one.onpick?.(it.id); else opened = it.id; }} />{/snippet}
   </Strip>{/snippet}
 {#snippet segments()}<Segmented label="Progress" options={core.parts} bind:value={() => core.partNow, (to) => { core.part = to as typeof core.part; }} />{/snippet}
 
+{#snippet programme({ id, name, line }: { id: string; name: string; line?: string }, picture: import('svelte').Snippet)}{@const about = id.slice(id.lastIndexOf(' ') + 1)}<Title title={{ ...pool.card(pool.one(about), line), name }} wide more={{ picture, caption: 'inside', tells: true }} onopen={() => one.onpick?.(id)} />{/snippet}
 {#if one.as === 'approved'}<Approved of={one.row!.of as 'cards'} look={one.row!.look} on={one.row!.on} />
 {:else if one.as === 'places'}<Places />
+{:else if one.as === 'guide'}<Section title={one.name} steps><Guide uncut {...one.guide!} step={30} says={clock}>{#snippet children(it, picture)}{@render programme(it, picture)}{/snippet}</Guide></Section>
 {:else if one.as === 'progress'}<Section title={one.name} href={`#library-${idOf({ part: core.kindNow, from: core.partNow })}`} end={segments} shown={core.partNow}>{#if watched}{#each inPart(core.partNow, (core.kindNow || 'all') as Of).slice(0, 12) as it (it.title.id)}<One one={it} />{/each}{:else}{#each going[core.kindNow as Exclude<Kind, 'album'>][part] as work (work.id)}<Work {work} />{/each}{/if}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list>

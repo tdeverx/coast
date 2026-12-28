@@ -32,7 +32,7 @@
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
   import Named from './Named.svelte';
-  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
+  let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, slim = false, tells = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
     /** Its picture, or several to try in turn, see `Media`. */
@@ -49,6 +49,8 @@
     logo?: string;
     /** The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. */
     caption?: boolean | 'inside';
+    /** That line is always there, also `inside`, where it otherwise comes up when it is pointed at. For what nobody can choose without it, like when it is on. */
+    tells?: boolean;
     /** One line under the name, like which episode. Only with `caption`. */
     line?: string;
     /** What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. */
@@ -212,7 +214,7 @@
 
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
-    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
+    <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {tells} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
     {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
     {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}

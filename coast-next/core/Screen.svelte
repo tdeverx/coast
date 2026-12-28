@@ -4,8 +4,8 @@
   import Title from '../card/Title.svelte';
   import * as pool from '../row-styles/pool';
   import { isHere } from './here';
-  let { title, line = pool.factsOf(title), seen, large = false, caption = true }: { title: (typeof pool.screen)[number]; line?: string; /** Among the parts of one thing, so having seen it or not is worth knowing. */ seen?: boolean; large?: boolean; caption?: boolean } = $props();
-  const here = $derived(isHere('screen', title.id)), card = $derived(pool.card(title, line, seen ? { watched: true } : {})), art = $derived((of: string | null | undefined) => (of && !here ? greyed(of) : of));
+  let { title, line = pool.factsOf(title), seen, large = false, aired = false, caption = true }: { title: (typeof pool.screen)[number]; line?: string; /** Among the parts of one thing, so having seen it or not is worth knowing. */ seen?: boolean; large?: boolean; /** On television or coming out, see `Spec`. */ aired?: boolean; caption?: boolean } = $props();
+  const here = $derived(aired || isHere('screen', title.id)), card = $derived(pool.card(title, line, seen ? { watched: true } : {})), art = $derived((of: string | null | undefined) => (of && !here ? greyed(of) : of));
 </script>
 
-<Title title={{ ...card, wide: art(card.wide), tall: art(card.tall) } as typeof card} kind={title.kind === 'show' ? 'series' : 'film'} away={!here} guide={seen !== undefined} {large} {caption} />
+<Title title={{ ...card, wide: art(card.wide), tall: art(card.tall) } as typeof card} kind={title.kind === 'show' ? 'series' : 'film'} away={!here} wide={aired} guide={seen !== undefined} {large} {caption} />

@@ -12,6 +12,7 @@ What is on tonight, as a guide: a line for each network, everything as long as i
 | `says` | `(minutes: number) => string` | required | The time as the app writes it. |
 | `step` | `number` | `60` | How many minutes are between the times it writes. Each step is as wide, so a shorter one gives everything more room. |
 | `whole` | `boolean` | `false` | Fills the screen and scrolls both ways by itself, under whatever floats over the page. What is on tomorrow goes on counting, so its `at` is over a day. It opens at `now`. |
+| `uncut` | `boolean` | `false` | Every picture is there whole, as wide as any wide card, and that is half an hour. What is on for longer begins with it, and goes on in its colours after that. Its name stands in the foot of its `Card`, so that takes `caption="inside"` and `tells`, and the name of a line stands over it, as over any row. |
 | `onat` | `(from: number, to: number) => void` |  | With `whole`: hears which minute stands beside the channels, and which at the other end. |
 | `onopen` | `(href: string) => void` |  | Goes where the name of a line leads, in place of the browser. |
 | `children` | `Snippet<[one: Shown, picture: Snippet]>` | required | The `Card` for one of them. It takes this as its `picture`. |
