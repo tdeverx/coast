@@ -14,7 +14,7 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
-  import { foot } from './foot.svelte';
+  import { along, foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
@@ -183,7 +183,10 @@
   const leave = (note: NoteContent, sent?: boolean) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
-  const lifted = $derived(!playback.whole && said && (screen.phone || side() === 'middle') ? stands : 0);
+  /** The foot of the page is there for what the page has there. */
+  const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free ? along.is : undefined);
+  // What is said stands over the bar of a page, as over the controls of a film.
+  const lifted = $derived(!playback.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
   /** The chat of the party you are in. */
   const talk = new Talk(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change');
   $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
@@ -275,7 +278,7 @@
     {#snippet beside(room)}<Stack across><SearchBar {room} back={!hub.corner} small={screen.phone && (hub.corner ? true : 'beside')} />{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
   </Dock>
   <!-- The bar of a page steps aside for whatever has the whole screen, and for the open search on a phone. -->
-  {#if foot.is}{@render foot.is(!full && !alone && !picks.on && !(making.on && !listing) && !said && !(screen.narrow && hub.open))}{/if}
+  {#if foot.is}{@render foot.is(free && !said)}{/if}
 {/snippet}
 
 {#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} />{/snippet}
@@ -294,10 +297,10 @@
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet card()}<Stage open={dressing} ongone={() => (dressed = undefined)} over={dressing ? example : undefined} />{/snippet}
 {#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={() => dressed!, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
-{#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
+{#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
-{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : 0} aside={hub.open} waits={playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking /><Putting />{/snippet}
+{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

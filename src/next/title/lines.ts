@@ -1,0 +1,56 @@
+// What the bar at the foot goes along on the page of a movie, a show or a collection. Nothing is asked from here, and nothing is a look.
+import type { MediaView } from '#lib/ui/types.js';
+import type { Along } from '../foot.svelte';
+import type { Facts } from '../card/badges';
+import { cardOf, picturesOf } from '../pictures';
+import { factsOf, nameOf } from '../titles';
+import { placeAt, sceneAt, type Scene } from './scenes';
+import { episodeAt, partsOf, type One } from './seasons';
+
+/** What it does for all three. */
+type Does = { id: string; name: string; /** Left out when there is nothing to play, or someone may not. */ onplay?: () => void };
+const plays = ({ onplay }: Does, label: string) => ({ onplay: () => onplay?.(), play: onplay && label });
+
+/** A movie someone is in the middle of: lit up to where they stopped. Along it is every scene, and those still ahead keep to themselves. */
+export function movieLine(of: Does & { scenes: Scene[]; /** Where someone stopped, in seconds. */ here: number; length: number; /** Where they look now. Nothing while that is where they stopped. */ look?: number; onlook: (to?: number) => void }): Along {
+  const { id, name, scenes, here, length, look, onlook } = of, own = sceneAt(scenes, here), which = look === undefined ? own : sceneAt(scenes, look);
+  /** by hand: nearer than this on the line is the place itself */
+  const near = length / 200, go = (to: number) => onlook(Math.abs(to - here) < near ? undefined : Math.round(to));
+  const turn = (by: number) => { const to = scenes[which + by]; return to && (() => onlook(which + by === own ? undefined : Math.ceil(to.at))); };
+  return {
+    ...plays(of, 'Resume'), onlook: (to) => { if (to !== undefined) go(to); }, onseek: go, onback: turn(-1), onskip: turn(1),
+    playing: { kind: 'page', id, title: name, at: here, length, look, chapters: scenes.map(({ at }, i) => ({ at, title: `Scene ${i + 1}` })), step: 60, what: (to) => placeAt(name, scenes, to, here, length) },
+  };
+}
+/** All of a show: every episode of every season on one line, lit up to where someone is. */
+export function showLine(of: Does & { /** Those that count, in order. */ all: One[]; /** How far someone is, in episodes. */ at: number; /** Which one is in view. Nothing while that is where they are. */ look?: number; /** What the button does, like go on. */ label: string; /** Hears which one to bring into view. */ onlook: (at: number) => void }): Along {
+  const { id, name, all, at, look, label, onlook } = of, now = look ?? Math.min(all.length - 1, Math.floor(at)), parts = partsOf(all), many = parts.length > 1;
+  return {
+    // In the middle of an episode, so the line lies on it and not between two.
+    ...plays(of, label), ...row(all.length, now, onlook), playing: { kind: 'page', id, title: name, at, length: all.length, look: look === undefined ? undefined : look + 0.5, chapters: parts, what: (to) => episodeAt(all, to, many) },
+  };
+}
+
+/** How far someone is in the titles of a collection, which are seen in order: at the first they have not seen, a little way into it when they began it, or at the end. */
+export function reachedIn(all: MediaView[], since: (id: string) => Facts | undefined = () => undefined, now = new Date()): number {
+  const seen = (one: MediaView) => !!{ ...factsOf(one, now), ...since(one.id) }.watched, at = all.findIndex((one) => !seen(one));
+  if (at < 0) return all.length;
+  const { progress, duration } = all[at]!;
+  return at + (progress > 0 && duration > progress ? progress / duration : 0);
+}
+/** All of a collection: a title is one part of it, however long it is, since not every length is known. */
+export function setLine(of: Does & { all: MediaView[]; at: number; look?: number; label: string; onlook: (at: number) => void }): Along {
+  const { id, name, all, at, look, label, onlook } = of, now = look ?? Math.min(all.length - 1, Math.floor(at));
+  return {
+    ...plays(of, label), ...row(all.length, now, onlook), playing: { kind: 'page', id, title: name, at, length: all.length, look: look === undefined ? undefined : look + 0.5, chapters: all.map((one, at) => ({ at, title: nameOf(one) })), what: (to) => titleAt(all, to) },
+  };
+}
+export function titleAt(all: MediaView[], to: number) {
+  const at = Math.min(all.length - 1, Math.max(0, Math.floor(to))), one = all[at]!, rest = all.length - at - 1, art = picturesOf(one, true)[0];
+  return { id: one.id, name: nameOf(one), line: one.year ? String(one.year) : undefined, art: art && cardOf(art), at: `${at + 1} of ${all.length}`, rest: rest ? `${rest} to go` : 'The last one' };
+}
+/** Going along things that stand in a row: from one to the next, and to the one under a hand. */
+function row(many: number, now: number, onlook: (at: number) => void) {
+  const to = (at: number) => onlook(Math.min(many - 1, Math.max(0, Math.floor(at)))), turn = (by: number) => (now + by >= 0 && now + by < many ? () => onlook(now + by) : undefined);
+  return { onlook: (at?: number) => { if (at !== undefined) to(at); }, onseek: to, onback: turn(-1), onskip: turn(1) };
+}

@@ -1,0 +1,20 @@
+{
+  "epoch": "media-bar-2026-12-28",
+  "baseline": "7ac41b2793b45f345af714e1e9758fcd783f9c7b",
+  "blanketAcceptance": false,
+  "review": [
+    "The bar at the foot of a movie, a show, a collection and a world is now the same piece that holds the controls of what plays and the chat of a party. The second piece, Tracker, is gone, so the counts of what the interface uses changed.",
+    "Nothing on the server changed, and nothing new is asked for: a collection's bar uses the titles its page already had.",
+    "Checked with the built application, PostgreSQL 16 and made-up titles, on a desktop and a phone size in Chromium."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "2102f9742013d116ec2ff32caef306ff6fb5e5fcd717b0c3c7e5ddc4f5b8b8e4",
+      "current": "40349f278ac3a25f0ffbd9112acebc7d7d2bcf579922cedb5e2fb04be93133ef"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "919cc1f3aa8324ec019c160f7262d70bc2f01b44db42b24106a1cf72fe263c9f",
+      "current": "a3182c77dcfa8e63fd57c3c1c394ba0e4ea88402868ffae696367307709a5cc5"
+    }
+  }
+}

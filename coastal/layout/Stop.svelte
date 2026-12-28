@@ -20,7 +20,7 @@
     full?: boolean;
     /** A line of its own that comes in here from the side, in this colour, like another part of the world. What came along it stands in this stop. */
     joins?: string;
-    /** Where it begins on the line of a `Tracker`, for a page that goes with one. */
+    /** Where it begins on the line of the bar at the foot, for a page that goes with one. */
     from?: number;
     /** And where it ends. */
     to?: number;

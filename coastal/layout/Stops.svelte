@@ -17,7 +17,7 @@
     at: string;
     /** Which way that is once it is out of sight, for a button that leads back. */
     away?: 'up' | 'down';
-    /** What is on the screen, by the `from` and `to` of each `Stop`, for the dot of a `Tracker`. */
+    /** What is on the screen, by the `from` and `to` of each `Stop`, for the bar at the foot, see `Controls`. */
     look?: number;
     /** Several stories in place of one, each with a line of its own down the side, in its colour. The first is the main one. Which is whose is said by the `rail` of each `Stop`, and where one runs into another by its `meets`. */
     rails?: StopLine[];

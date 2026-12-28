@@ -32,6 +32,22 @@ export type Playing = {
 /** How a place in it is said, and what is left of it. */
 export const place = (kind: Playing['kind'], at: number) => (kind === 'book' ? `Page ${Math.max(1, Math.round(at))}` : clock(at));
 export const left = ({ kind, at, length }: Pick<Playing, 'kind' | 'at' | 'length'>) => (kind === 'book' ? `of ${length}` : `−${clock(length - at)}`);
+/** What is at a place on a line: its name, a word about it, how far that is and what is left from there. */
+export type Place = { id: string; name: string; line?: string; /** A picture of it. */ art?: string; at: string; rest: string };
+/**
+ * What a page goes along and nothing plays: a movie someone is in the middle of, a show, a collection, a world, a book, a series of books or comics.
+ * It counts in whatever its page does, like minutes, episodes, hours or pages, so the page says what is where.
+ */
+export type Going = Pick<Playing, 'id' | 'title' | 'at' | 'length' | 'chapters' | 'segments'> & {
+  kind: 'page';
+  what: (at: number) => Place;
+  /** What is on the screen now, when that is not where someone is. The line goes along with it. */
+  look?: number;
+  /** How far an arrow key goes. */
+  step?: number;
+};
+/** Where it is, or what is somewhere else on it: of what plays, its part there. */
+export const placeIn = (on: Playing | Going, at: number): Omit<Place, 'id' | 'name' | 'rest'> & { name?: string } => (on.kind === 'page' ? on.what(at) : { name: partAt(on, at), art: on.still?.(at), at: place(on.kind, at) });
 export type Chapter = { at: number; title: string };
 /** `type` is one of Jellyfin's: `Intro`, `Recap`, `Preview`, `Commercial` or `Outro`. Others are left alone. */
 export type Segment = { type: string; start: number; end: number };

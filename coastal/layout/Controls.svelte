@@ -1,5 +1,6 @@
 <!--
-  What someone can do with what has the whole screen, for the pill of a `Chat`. Small it says how far it is, or during an intro and the like how far that is, with the way past it. Grown it is all of it in one low
+  The one bar for whatever goes along something, for the pill of a `Chat`: a film, a song or a book that has the whole screen, and a movie, a show, a collection or a world while someone is on its page. On a page it is always
+  all there. Over a film small it says how far it is, or during an intro and the like how far that is, with the way past it. Grown it is all of it in one low
   row: play, the line with its name and times over it, and the buttons. What those open comes out over the pill. The jump back comes out
   before the line and the jump on after it while someone is at it, and the line for the volume out of its button, over what stands beside it.
 -->
@@ -8,7 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import Button from '../elements/Button.svelte';
-  import { hops, left as leftOf, partAt, place, type Skippable } from '../elements/playing';
+  import { hops, left as leftOf, partAt, place, type Place, type Skippable } from '../elements/playing';
   import { clock } from '../elements/note';
   import Scrubber from '../elements/Scrubber.svelte';
   import Slider from '../elements/Slider.svelte';
@@ -24,7 +25,7 @@
   import { screen } from '../tokens/screen';
 
   let { player, all = false, past, at = 'right', social = false, leaves = false }: {
-    /** What is playing, and what can be done with it. */
+    /** What is playing, or what the page goes along, and what can be done with it. */
     player: Held;
     /** All of it, or only how far it is. */
     all?: boolean;
@@ -38,16 +39,19 @@
     leaves?: boolean;
   } = $props();
   const { share, focus, follow } = useMotion();
-  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), plays = $derived(!host && !book);
-  const line = $derived(host ? `${host} has the controls` : past?.name ?? playing.line ?? partAt(playing, playing.at));
-  const rest = $derived(leftOf(playing));
+  const playing = $derived(player.playing), hands = $derived(player.hands), host = $derived(player.host), pages = $derived(player.pages ?? []), song = $derived(playing.kind === 'song'), book = $derived(playing.kind === 'book'), going = $derived(playing.kind === 'page' ? playing : undefined), plays = $derived(going ? !!player.play : !host && !book);
+  /** What stands over the line. On a page that goes along with a hand, and with what is on the screen. */
+  const now = $derived<Place>(playing.kind === 'page' ? playing.what(hands.moving ?? playing.look ?? playing.at)
+    : { id: playing.id, name: playing.title, line: host ? `${host} has the controls` : past?.name ?? playing.line ?? partAt(playing, playing.at), at: place(playing.kind, playing.at), rest: leftOf(playing) });
+  let drags = false;
+  $effect(() => { const to = hands.moving; if (to === undefined && !drags) return; drags = to !== undefined; untrack(() => going && player.onlook?.(to)); });
   // The way past an intro and the like, for as long as that is on.
   const over = new Drop<Skippable>();
   $effect.pre(() => { const now = all ? past : undefined; untrack(() => over.set(now)); });
   // The jumps are there while a pointer that means it is at the line or at them, with a moment to get from one to the other. A finger and the keyboard cannot point, so for those they stay. The steps between songs always do.
   const finger = new MediaQuery('hover: none');
   let beside = $state(false), near = $state(false);
-  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!book || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || screen.narrow || near));
+  const wanted = $derived(beside || hands.pointing !== undefined || hands.moving !== undefined), leaps = $derived(!(book || going) || !!(player.onback || player.onskip)), jumps = $derived(!host && leaps && (song || finger.current || screen.narrow || near));
   // On a phone there is only so much room: while the way past is there, the whole display goes, and with the chat in the pill the jump on too, which goes the same way.
   const crowds = $derived(screen.phone && over.out), backs = $derived(jumps && !(crowds && social && pages.length > 1)), ons = $derived(jumps && !(crowds && social));
   // Between those it goes to the next chapter, and comes and goes with the jumps as one of them.
@@ -58,7 +62,9 @@
   const between = $derived.by(() => {
     if (!screen.narrow || !sizes.width) return sizes.gap;
     const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
-    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1);
+    // Where a sign stands at an end and no glass, half of what is between two is left beside it, so it stays clear of the round corner.
+    const bare = Number(!plays) + Number(!(social || leaves));
+    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare / 2);
   });
   $effect(() => { if (between) hands.between = between; });
   // How far the volume comes out at the side of the end buttons, where it stops short of the first of them, and at the side of the line, which makes the room that lacks there.
@@ -97,6 +103,8 @@
     const off = pointed(node, (over) => { left = !over; });
     return () => { stop.abort(); off(); lets(); };
   };
+  /** From one to the next, back and on. A film goes by seconds instead. */
+  const steps = $derived(song ? ['Previous song', 'Next song'] : book ? ['Previous chapter', 'Next chapter'] : going ? ['The one before', 'The next one'] : undefined);
   const go = (by: number) => player.onseek(Math.min(playing.length, Math.max(0, playing.at + by)));
   /** A page that closes gives the keyboard back to its button. */
   function turn(id: string, { currentTarget }: MouseEvent) { const button = currentTarget as HTMLElement; hands.page = hands.page === id ? undefined : id; void tick().then(() => button.isConnected && button.matches(':focus-visible') && button.focus()); }
@@ -104,14 +112,13 @@
 </script>
 
 {#snippet step(back: boolean)}
-  {#if song}<Button bare material="none" icon={back ? 'skipBack' : 'skip'} label={back ? 'Previous song' : 'Next song'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
-  {:else if book}<Button bare material="none" icon={back ? 'left' : 'right'} label={back ? 'Previous chapter' : 'Next chapter'} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
+  {#if steps}<Button bare material="none" icon={back ? 'skipBack' : 'skip'} label={steps[back ? 0 : 1]} disabled={!!host || !(back ? player.onback : player.onskip)} onclick={back ? player.onback : player.onskip} />
   {:else}<Button bare material="none" icon={back ? 'rewind' : 'forward'} label={back ? `Back ${hops.back} seconds` : `Forward ${hops.on} seconds`} disabled={!!host} onclick={() => go(back ? -hops.back : hops.on)} />{/if}
 {/snippet}
 {#snippet jump(back: boolean)}<Jump shown={back ? backs : ons}>{@render step(back)}</Jump>{/snippet}
-{#snippet where()}<Along id={playing.id} name={playing.title} {line} at={place(playing.kind, playing.at)} {rest} over={screen.narrow}>
+{#snippet where()}<Along id={now.id} name={now.name} line={now.line} at={now.at} rest={now.rest} over={screen.narrow}>
   <!-- Someone else has the controls: where it is and what is left stay, the line to go along it does not. -->
-  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind} label={playing.title} at={playing.at} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
+  {#if !host}<div {@attach track}><Scrubber tall kind={playing.kind === 'page' ? undefined : playing.kind} label={playing.title} at={playing.at} look={going && (going.look ?? going.at)} step={going && (going.step ?? 1)} says={going && ((to) => going.what(to).name)} length={playing.length} chapters={playing.chapters} segments={playing.segments} disabled={!!host} onseek={player.onseek} bind:moving={hands.moving} bind:pointing={hands.pointing} /></div>{/if}
 </Along>{/snippet}
 
 <!-- Play, the chat and the reactions stand over the room this leaves for them, small and grown. -->
@@ -129,7 +136,7 @@
       </div>
     </div>
     <div class="some" {@attach follow('--room', () => (loud ? spread.room : 0), 'push')}>
-      {#each pages as { id, icon, label, menu }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
+      {#each pages as { id, icon, label, menu, onclick, pressed, disabled }, i (id)}<span class="by" inert={loud} {@attach focus(() => !loud || i < pages.length - 2, 'push')}>{#if menu}<Button bare material="none" {icon} {label} {menu} {pressed} {disabled} />{:else if onclick}<Button bare material="none" {icon} {label} {pressed} {disabled} {onclick} />{:else}<Button bare material="none" {icon} {label} pressed={hands.page === id} onclick={(event) => turn(id, event)} />{/if}</span>{/each}
       {#if player.volume !== undefined}<div class="volume" {@attach follow('--left', () => (at === 'left' ? spread.ends : spread.line), 'push')} {@attach follow('--right', () => (at === 'left' ? spread.line : spread.ends), 'push')} {@attach around} {@attach share('--loud', () => loud, 'push')}>
         <div class="mute"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label="Volume" open={loud} onclick={() => { left = false; sound.set(true); }} /></div>
         {#if sound.what}<div class="loud" inert={!loud} {@attach focus(() => loud, 'push', { gone: sound.joined })}><Surface material="glass" shape="round"><div class="level"><Button bare material="none" icon={player.muted || !player.volume ? 'muted' : 'volume'} label={player.muted ? 'Sound on' : 'Mute'} onclick={() => player.onmute?.()} /><Slider label="Volume" bind:value={() => (player.muted ? 0 : player.volume!), (to) => player.onvolume?.(to)} says={(to) => `${Math.round(to)} percent`} /></div></Surface></div>{/if}
@@ -145,7 +152,7 @@
   <Button bare icon="skip" label={past.label} tinted onclick={() => pass(player, past)} />
   {#if social}<span class="hole" data-more="2"></span>{/if}
 </div>
-{:else}<div class="row rest" data-at={at}>{#if plays}<span class="hole"></span>{/if}<span class="time"><Text counts>{place(playing.kind, playing.at)}</Text><Text quiet counts>{rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
+{:else}<div class="row rest" data-at={at}>{#if plays}<span class="hole"></span>{/if}<span class="time"><Text counts>{now.at}</Text><Text quiet counts>{now.rest}</Text></span>{#if social}<span class="hole" data-more="2"></span>{/if}</div>{/if}
 
 <style>
   .row, .some, .volume { display: flex; align-items: center; }
@@ -173,11 +180,11 @@
   .first.bare { padding-inline: calc(var(--between) / 2) 0; }
   [data-at='left'] > .first.bare { padding-inline: 0 calc(var(--between) / 2); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
-  .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(min(var(--width-wide), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
+  .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(var(--broad, min(var(--width-wide), 100vw - 2 * var(--space-edge))) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }
   .all[data-at='middle'] { justify-items: center; }
   .all > :global(*) { width: var(--wide, var(--full)); }
-  .all > .row { justify-content: end; }
+  .all > .row { justify-content: end; min-height: var(--size-control); }
   .first { flex: 1 1 0; display: flex; align-items: center; align-self: stretch; min-width: 0; }
   [data-at='left'] > .first { flex-direction: row-reverse; }
   /* The line with a jump at each of its ends, back before it and on after it, whichever side play stands on. */

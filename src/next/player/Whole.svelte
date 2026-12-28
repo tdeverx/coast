@@ -16,13 +16,15 @@
   import Sets from './Sets.svelte';
   import { choicesFor } from './sets';
   import type { Talk } from './talk.svelte';
-  let { playback, reading, talk, you, part, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
+  let { playback, reading, talk, you, part, along, covered = false, under = 0, above = 0, aside = false, at = 'middle', shown = true }: {
     playback: Playback;
     /** What someone reads. It has the pill while it is there. */
     reading?: Reading;
     /** What is said in the party, and you beside what you say. */
     talk: Talk; you?: Who;
     part: 'stage' | 'pill';
+    /** What the page goes along, while nothing has the whole screen. */
+    along?: Held;
     /** Something else has the screen for a moment, like the hub. */
     covered?: boolean;
     /** How high what is said above the controls is, in px. */
@@ -58,7 +60,7 @@
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
       pages: song ? (engine.sharedMode ? [] : [{ id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }]) : [...choices, ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
-  const held = $derived(read ?? film);
+  const held = $derived(read ?? film ?? along);
 </script>
 
 {#snippet subtitles()}<Sets {playback} of="subtitles" />{/snippet}
@@ -87,5 +89,5 @@
 {:else}
   <!-- Over a film it comes with the controls. Beside the open hub only the chat is left of it. -->
   <Chat lines={talk.lines} player={held} alone={!talk.party} {you} felt={talk.felt} bind:open={playback.writes} {at} {aside} {above} keys={(playback.whole || !!reading?.open) && !covered}
-    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
+    shown={shown && (reading?.there ? reading.open || (covered && !!talk.party) : playback.whole ? playback.controls || (covered && (!!talk.party || !!held)) : !!talk.party || !!along)} onsend={talk.send} onreact={talk.react} onremove={talk.remove} ongone={talk.gone} />
 {/if}

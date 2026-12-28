@@ -1,6 +1,14 @@
 import type { Snippet } from 'svelte';
+import { Hands, type Going, type Held } from 'coastal';
 /** Hears whether there is room for it. */
 export type Foot = Snippet<[shown: boolean]>;
 /** What a page has at the foot of the screen, over everything on it. The shell stands it there, and it goes with its page. */
 export const foot = $state<{ is?: Foot }>({ is: undefined });
 export const useFoot = (is: () => Foot | undefined) => { $effect(() => { const mine = is(); foot.is = mine; return () => { if (foot.is === mine) foot.is = undefined; }; }); };
+
+/** What a page goes along, for the one bar at the foot: the same that holds the controls of what plays, and the chat. */
+export type Along = Omit<Held, 'hands' | 'onstop' | 'playing'> & { playing: Going };
+let is = $state.raw<() => Along | undefined>();
+const hands = new Hands();
+export const along = { hands, get is(): Held | undefined { const now = is?.(); return now && { ...now, hands, onstop: () => {} }; } };
+export const useAlong = (mine: () => Along | undefined) => { $effect(() => { is = mine; return () => { if (is === mine) is = undefined; }; }); };

@@ -1,6 +1,6 @@
 import { tick, type Snippet } from 'svelte';
 import type { IconName } from '../elements/Icon.svelte';
-import type { Playing, Skippable } from '../elements/playing';
+import type { Going, Playing, Skippable } from '../elements/playing';
 
 /**
  * Between a `FullPlayer` and the pill that holds its controls, which stand in two layers. Make one and hand it to both.
@@ -36,20 +36,27 @@ export class Hands {
   line = $state.raw<HTMLElement>();
 }
 
-/** What a pill needs to hold the controls of what is playing. */
+/** What a pill needs to hold the bar of what is playing, or of a page. */
 export type Held = {
   hands: Hands;
-  playing: Playing;
+  /** What plays, or what a page goes along while nothing does. That one is always all there. */
+  playing: Playing | Going;
   /** Who has the controls, when that is someone else. */
   host?: string;
   /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
-  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet }[];
+  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet; /** Or what a press does right away. */ onclick?: () => void; pressed?: boolean; disabled?: boolean }[];
   /** From 0 to 100. Without it there is no volume. */
   volume?: number;
   muted?: boolean;
   onplay: () => void;
+  /** What the button that plays says on a page, like Resume. Without it a page has none. */
+  play?: string;
+  /** What it would play is not there. */
+  off?: boolean;
   onstop: () => void;
   onseek: (seconds: number) => void;
+  /** Hears where the line of a page is dragged to, and nothing once it is let go. */
+  onlook?: (to?: number) => void;
   onback?: () => void;
   /** On to the next one. For a film it is also what the way past its last credits does, so without it there is none. */
   onskip?: () => void;

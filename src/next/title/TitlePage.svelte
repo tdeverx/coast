@@ -20,7 +20,7 @@
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Title from '../card/Title.svelte';
   import type { Clip } from '../card/trailers';
-  import { useFoot } from '../foot.svelte';
+  import { useAlong } from '../foot.svelte';
   import { meets } from '../makers/leads.svelte';
   import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
@@ -31,11 +31,10 @@
   import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
   import Episodes from './Episodes.svelte';
   import Friends from './Friends.svelte';
-  import MovieLine from './MovieLine.svelte';
+  import { movieLine, reachedIn, setLine, showLine } from './lines';
   import { day, episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
   import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
   import { allOf, counted, reached } from './seasons';
-  import ShowLine from './ShowLine.svelte';
   import { coast, type Source } from './source';
   let { id, onname, from = coast, does }: {
     id: string;
@@ -60,8 +59,8 @@
   /** All of a show's episodes. After a change they stay on the screen until they were read again. */
   let episodes = $state.raw<MediaView[] | 'failed'>();
   let round = $state(0);
-  /** The episode that is wide, and the one the line is at when that is not where you are. */
-  let opened = $state<string>(), watched = $state<string>(), row = $state<Episodes>();
+  /** The episode that is wide, and the one the line is at when that is not where you are. In a collection that is a title. */
+  let opened = $state<string>(), watched = $state<string>(), row = $state<Episodes>(), titles = $state<Section>();
   /** The second of the movie someone looks at, when that is not where they stopped. */
   let look = $state<number>();
   let asking: AbortController | undefined;
@@ -189,7 +188,17 @@
   /** The line goes along with the row, and says nothing of its own while that is where you are. */
   const looked = $derived.by(() => { const one = watched === undefined ? -1 : line.findIndex(({ item: it }) => it.id === watched); return one < 0 || one === Math.floor(at) ? undefined : one; });
   const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
-  useFoot(() => (stage !== 'ready' ? undefined : moment === 'halfway' && here && length > here ? movieLine : line.length > 1 ? showLine : undefined));
+  // A collection: how far you are in it, and which title is in view.
+  const members = $derived(from.visits ? [] : detail?.members ?? []), reach = $derived(reachedIn(members, (one) => changed.of(one))), inView = $derived.by(() => { const one = members.findIndex(({ id }) => id === watched); return one < 0 || one === Math.floor(reach) ? undefined : one; });
+  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming?.available && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
+  useAlong(() => {
+    if (stage !== 'ready' || !item) return undefined;
+    const what = { id: item.id, name: nameOf(item), onplay: playNext };
+    if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
+    if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); } });
+    if (members.length > 1) return setLine({ ...what, onplay: playSet, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
+    return undefined;
+  });
 </script>
 
 {#snippet actions(it: Featured)}
@@ -231,8 +240,6 @@
   {/if}
 {/snippet}
 {#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away={!!href} />{/each}{/snippet}
-{#snippet movieLine(shown: boolean)}{#if item}<MovieLine name={nameOf(item)} {scenes} {here} {length} bind:look={() => look, (to) => { look = to; chosen = undefined; }} {shown} onplay={playNext} />{/if}{/snippet}
-{#snippet showLine(shown: boolean)}{#if item}<ShowLine name={nameOf(item)} all={line} {at} look={looked} {shown} label={next && factsOf(next).left ? 'Resume' : 'Play'} onlook={(to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); }} onplay={playNext} />{/if}{/snippet}
 
 {#snippet part(which: Row)}
   {#if which === 'story'}
@@ -271,7 +278,7 @@
     {#if stage === 'ready' && item}
       {#if show}<Episodes bind:this={row} all={episodes === 'failed' ? 'failed' : episodes && list} from={begins} {chosen} bind:opened onlook={(one) => (watched = one)} onchoose={choose} />
       {:else if detail?.members.length && !from.visits}
-        <Section title="In this collection">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
+        <Section title="In this collection" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one (one.id)}<Title title={shownOf(one)} onpoint={(is) => { if (is) watched = one.id; }} />{/each}</Section>
       {/if}
       {#if after.length}<Section title="What comes next" size="large" steps>{#each after as one (one.id)}<Title large title={shownOf(one)} />{/each}</Section>{/if}
       {#each rows as which (which)}{@render part(which)}{/each}
