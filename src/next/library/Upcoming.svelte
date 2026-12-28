@@ -85,7 +85,7 @@
 </script>
 
 {#snippet nothing()}<Nothing id="upcoming" name="Nothing coming up" story="What is on, and what you follow, shows here before it comes out." />{/snippet}
-{#snippet all()}{#if channels.length}<Guide whole bind:this={guide} {channels} {start} {ends} after="Coming up" {now} {says} {waits} onat={seen} onopen={(href) => void goto(href)}>{#snippet children(slot, picture)}
+{#snippet all()}{#if channels.length}<Guide whole bind:this={guide} {channels} {start} {ends} {now} {says} {waits} onat={seen} onopen={(href) => void goto(href)}>{#snippet children(slot, picture)}
   {@const item = items.get(slot.id)}{@const shown = item && shownOf(item, true)}{@const later = item ? undefined : outs.get(slot.id)}
   <!-- Where it stands says when it is on, so its card says no other day. -->
   {#if shown}<Title title={{ ...shown, facts: { ...shown.facts, comes: undefined } }} wide still {picture} {known} />

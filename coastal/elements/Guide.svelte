@@ -21,14 +21,12 @@
   import { gone } from './gone';
   import Text from './Text.svelte';
   import Named from './Named.svelte';
-  let { channels, start, ends, after, now, says, step = 60, whole = false, waits: awaits, onat, onopen, children }: {
+  let { channels, start, ends, now, says, step = 60, whole = false, waits: awaits, onat, onopen, children }: {
     channels: Channel[];
     /** When it begins, in minutes since midnight. A day before that one is below nothing. */
     start: number;
     /** When it ends, on the same clock. Without it that is when the last thing does. */
     ends?: number;
-    /** With `whole`: what stands at the top in place of the hours once those are over, over what each line has for `later`. */
-    after?: string;
     now?: number;
     /** The time as the app writes it. */
     says: (minutes: number) => string;
@@ -132,7 +130,7 @@
   <!-- After the channels, so it lies over them. -->
   {#if whole}<div class="floats">
     <div class="strip"><Edge at="top" sliver {stands} /></div>
-    <div class="head"><div class="hours" {@attach measure}>{@render clock()}{#if after && most}<div class="after" {@attach put({ '--begins': hours + APART })}><span>{@render said(after)}</span></div>{/if}</div></div>
+    <div class="head"><div class="hours" {@attach measure}>{@render clock()}</div></div>
   </div>{/if}
 </div>{/snippet}
 
@@ -147,9 +145,6 @@
   .hours { position: relative; height: var(--size-icon); }
   .hour { --begins: 0; position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); }
   .now { left: calc(var(--names) + var(--now) * var(--minute)); translate: calc(-100% / 2); }
-  /* It takes the place of the hours, and stays at the edge for as long as something comes. */
-  .after { --begins: 0; position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); right: 0; }
-  .after > span { position: sticky; left: var(--space-edge); display: block; width: max-content; white-space: nowrap; }
   .channel { position: relative; height: calc(var(--high) + var(--space-nest) + var(--size-control)); }
   .name { position: absolute; inset: 0 auto auto 0; display: flex; align-items: center; width: calc(var(--names) - var(--space-gap)); height: var(--high); }
   .one { --begins: 0; --minutes: 1; --outer-card: var(--high); position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); display: grid; gap: var(--space-nest); }
