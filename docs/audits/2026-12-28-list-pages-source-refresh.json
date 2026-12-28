@@ -1,0 +1,41 @@
+{
+ "epoch": "list-pages-2026-12-28",
+ "baseline": "39bad8b5602ce9a30f72cba98f86df13877aa753",
+ "blanketAcceptance": false,
+ "review": [
+  "The pages for lists and genres in the new interface (28 December 2026), on top of v0.4, so this record comes after that of v0.4. Three reads were added: `lists/rows`, `lists/{id}/whole` and `lists/cards` for up to 60 entries at a time. All three give someone only their own lists, and leave out the kinds of media they switched off.",
+  "Migration 0133 only adds: how the page of a list shows it, its chapters, and in which of them an entry stands. A list that plays in order starts out ranked, every other one from A to Z.",
+  "`lists/{id}/arrange` writes the chapters and the order of a list at once, under the same lock and with the same exact match as `order`. What someone can not see because its kind is switched off stays in the list, after the rest. A new list can begin with several titles, each checked as one was before.",
+  "The cards of a list are put together by one function, which the classic page of a list uses as well, with the same statements as before. The same goes for what counts as seen in the library. Tests run the new reads and writes against PostgreSQL."
+ ],
+ "files": {
+  "drizzle/meta/_journal.json": {
+   "previous": "99bba33ba5338be7e29f758250b8f61f29df34ead15c9316e069c7eb6287bac9",
+   "current": "b07929fc73f78468aebbf9ac9ba347d244477d00dbdc55c8c13f4760e9179bef"
+  },
+  "src/lib/core/lists/service.server.ts": {
+   "previous": "77e71c90a72fc63d8509b78c811225c4717a29fe81165ec569f7b2090c5a143d",
+   "current": "bd777053c7cdaf43d32707f789c7832582215621af09012774e5ab292948f905"
+  },
+  "src/lib/server/api/index.server.ts": {
+   "previous": "8cf13bfe6cf1c56a145f7546510e2bb9cfaa1620b1d1b13949ce7e4f7bd55db6",
+   "current": "85fb1a2d2c5154363aded26cdbdf19378a4569594e1ad8852bc347812a8cca5f"
+  },
+  "src/lib/server/db/schema.ts": {
+   "previous": "b95174941490f6a93d9f574a085eaa111eb01c6d8f06648a64634b9eda161cb4",
+   "current": "f28852c369a6a7e958013f313a2c43c09ba2c5dfe38b816da80464b80e0af8ce"
+  },
+  "src/lib/server/queries/lists.ts": {
+   "previous": "fb69e04219e78a69effd5f8e1dfe3fcb56a9cdffe1c454fa1154f6d01907168f",
+   "current": "f58b1781242b63cadbf55691669591eb78c17c09959ff8d57887dc6c557f9658"
+  },
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "738ff462ffdadc40ae1685a1540dd97a8532c21f39663d8f1e40582375d72d09",
+   "current": "9368e7ef04fdef95058eb29699812f674316d8f4a52f0b415e6ecae83506d46b"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "6eb800465561a0ea3552ab57c5c2ce8808a2dc7c1642eb2ba0235979182148a7",
+   "current": "542e191ae22252d36247c74742ca5002af1a0d3c60062555490bd670eee76a35"
+  }
+ }
+}

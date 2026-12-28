@@ -1,6 +1,6 @@
 <!-- What the menu of a game, a book, a comic or music has to ask first. The longer questions stand in files of their own. -->
 <script module lang="ts">
-  export type Wonder = 'marked' | 'again' | 'playthrough' | 'progress' | 'session' | 'page' | 'list' | 'link' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste';
+  export type Wonder = 'marked' | 'again' | 'playthrough' | 'progress' | 'session' | 'page' | 'link' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste';
 </script>
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -35,7 +35,7 @@
   const when = () => new Date(`${date}T${time}`);
 
   let song = $state(''), platform = $state(at.platform ?? ''), replay = $state(!!round), done = $state(String(round?.done ?? 0)), stage: string = $state(round?.state ?? 'playing');
-  let minutes = $state('60'), note = $state(''), called = $state('');
+  let minutes = $state('60'), note = $state('');
   let reading: string = $state(at.reading ?? 'reading'), leaf = $state(String(at.page ?? 0)), leaves = $state(at.pages ? String(at.pages) : '');
   const past = $derived(!!leaves && +leaf > +leaves);
   $effect(() => { if (ask === 'marked' && kind === 'artist') untrack(() => void it.loadSongs(true)); });
@@ -65,8 +65,6 @@
     <Picker icon="book" label="State" bind:value={reading} options={Object.entries(readingSays).map(([value, label]) => ({ value, label }))} />
     <Cell icon="bookmark" label="Page"><Field kind="number" bind:value={leaf} min={0} max={1000000} required /></Cell>
     <Cell icon="layers" label="Of"><Field kind="number" bind:value={leaves} min={1} max={1000000} note="Optional" placeholder="Your edition" /></Cell>
-  {:else if ask === 'list'}
-    <Cell icon="list" label="Name"><Field bind:value={called} required length={120} /></Cell>
   {/if}
 {/snippet}
 
@@ -99,11 +97,6 @@
   <Dialog bind:open title={`Your place in ${name}`} {onclose} onsend={() => { if (!past) void send(() => it.toPage(+leaf, leaves ? +leaves : undefined, reading as Reading)); }}>
     <Cells material="fill" state={past || wrong ? 'wrong' : undefined} message={wrong || (past ? 'The page you are on cannot be past the last one.' : 'Reaching the last page does not finish it. Choose Finished when you are done.')}>{@render inside()}</Cells>
     {#snippet actions()}{@render back()}<Button tinted submit label="Save" busy={saving} disabled={past} />{/snippet}
-  </Dialog>
-{:else if ask === 'list'}
-  <Dialog bind:open title="Create a list" {onclose} onsend={() => send(() => it.newList(called.trim()))}>
-    {@render fill()}
-    {#snippet actions()}{@render back()}<Button tinted submit label="Create" busy={saving} disabled={!called.trim()} />{/snippet}
   </Dialog>
 {:else if ask === 'recommend'}<AskRecommend {...rest} />
 {:else if ask === 'plan'}<AskPlan {...rest} party={it.can.party} />

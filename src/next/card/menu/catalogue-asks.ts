@@ -67,11 +67,6 @@ export const any = {
   list: (work: string, { id, playlist, entries }: WorkList): Ask => (entries[0] && !playlist
     ? { path: `lists/${id}/items`, body: { entryId: entries[0].id }, method: 'DELETE', said: 'List updated.' }
     : { path: `lists/${id}/items`, body: { mediaId: work }, said: 'List updated.' }),
-  newList: (work: string, name: string): Ask => {
-    const called = name.trim();
-    if (!called || called.length > 120) throw new Wrong('Enter a name of up to 120 characters.');
-    return { path: 'lists', body: { name: called, mediaId: work }, said: `Added to ${called}.` };
-  },
   move: (list: string, entry: string, by: -1 | 1): Ask => ({ path: `lists/${list}/move`, body: { entryId: entry, direction: by }, said: 'Entry moved.' }),
   remove: (list: string, entry: string): Ask => ({ path: `lists/${list}/items`, body: { entryId: entry }, method: 'DELETE', said: 'Entry removed.' }),
   background: (work: string, on: boolean): Ask => ({ path: 'profile', body: { action: 'background', mediaId: on ? work : null }, said: on ? 'Profile background set.' : 'Profile background cleared.' }),

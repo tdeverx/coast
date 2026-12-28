@@ -14,6 +14,7 @@
   import { looksUp, minute, parties, playing, told } from './facts.svelte';
   import { filmed, growing, Showing } from './growing.svelte';
   import type { Known } from './known.svelte';
+  import { making } from '../lists/making.svelte';
   import { canOf } from './menu/can';
   import { changed } from './menu/changed.svelte';
   import CatalogueMenu from './menu/CatalogueMenu.svelte';
@@ -73,8 +74,9 @@
   const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
   /** Said on a large one, where a press goes. */
   const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
-  // While several are picked a press picks this one, and nothing else comes up on it.
-  const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
+  // While several are picked, or put into a list, a press picks this one, and nothing else comes up on it.
+  const target = $derived(targetOf(title)), putting = $derived(making.on), picking = $derived(picks.on || putting), picked = $derived(picking && !!target && (putting ? making : picks).has(target.id));
+  const flip = () => { if (!target) return; if (putting) making.flip(target.id, title); else picks.flip(target); };
   const onpick = $derived(target && (() => picks.start(target)));
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
@@ -89,7 +91,7 @@
   $effect(() => () => { growing.gone(me); if (untrack(() => growing.inPlace) === me) growing.inPlace = undefined; });
   /** Its trailer is on it, so what to do with it stands at its foot and not in the middle. */
   const plain = $derived(!!shows || (rests && !!own?.film));
-  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
+  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); flip(); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
   const corners = $derived.by(() => {
     if (slim) return { 'top-left': ['watched'] };
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));

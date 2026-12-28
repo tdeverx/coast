@@ -285,14 +285,6 @@ export class Screen {
     if (done) await this.lookLists();
     return done;
   }
-  /** A new one, with this title in it. */
-  async newList(name: string) {
-    const { id, title } = this.active;
-    const done = await this.#run('Your list', () => change('lists', { name, mediaId: id }), { icon: 'list', title: `Added to ${name}`, line: title });
-    if (done) await this.lookLists();
-    return done;
-  }
-
   // Asking for it.
   /** The film or the series that is asked for, whatever part of it this is. */
   get wanted() { return this.data ? this.data.requestTarget : ['movie', 'show'].includes(this.#item.kind) ? this.#item : null; }
