@@ -1,6 +1,7 @@
 import {sql} from 'drizzle-orm';
 import * as v from 'valibot';
 import {workCards} from '#lib/collection/query.server.js';
+import {comicCoverUrl} from '#lib/reading/cover.js';
 import {getDb} from '../db';
 import {getFeatureConfig} from '../features';
 import {requireEnabledCategory} from '../experimental';
@@ -72,7 +73,7 @@ export async function libraryContainers(userId:string,url:URL,signal?:AbortSigna
   signal?.throwIfAborted();
   const items:LibraryContent['items']=result.items.map(item=>{
     const detail=byId.get(item.id);
-    return {id:item.id,kind:'collection',title:item.title,poster:detail?.poster??covers.get(detail?.cover_id??''),
+    return {id:item.id,kind:'collection',title:item.title,poster:comicCoverUrl(detail?.poster)??covers.get(detail?.cover_id??''),
       captionSubtitle:`${detail?.members??0} ${playlist?'tracks':'issues'}`,href:playlist?`/lists?view=${item.id}`:`/media/reading-collection/${item.id}`};
   });
   return {items,page,pages,total:result.total,...(interval?{range:{...bounds,counts:Array.from({length:page-bounds.firstPage+1},(_,index)=>items.slice(index*PAGE_SIZE,(index+1)*PAGE_SIZE).length)}}:{})};

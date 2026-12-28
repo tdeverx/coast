@@ -1,5 +1,6 @@
 // What the page of a book or a comic makes of what Coast says about it. Nothing is asked from here, and nothing is a look.
 import type { Featured } from 'coastal';
+import { comicCoverUrl } from '#lib/reading/cover.js';
 import type { ReadingDetailData } from '#lib/reading/presentation.js';
 import type { Issue } from '#lib/reading/pages.js';
 import type { MediaCardPresentation } from '#lib/ui/types.js';
@@ -21,7 +22,7 @@ const THICK = 900, THIN = 0.15;
 /** The card of what the page is about, from what it says of itself. */
 export function cardFrom({ item, progress }: ReadingDetailData, known?: MediaCardPresentation): MediaCardPresentation {
   return {
-    ...(known ?? { id: item.id, kind: item.kind, title: item.title, href: `/media/${item.id}`, workId: item.id }), title: item.title, poster: item.coverUrl, backdrop: item.backdropUrl, artwork: item.artwork, year: item.publishedYear, available: !!item.available,
+    ...(known ?? { id: item.id, kind: item.kind, title: item.title, href: `/media/${item.id}`, workId: item.id }), title: item.title, poster: comicCoverUrl(item.coverUrl), backdrop: item.backdropUrl, artwork: item.artwork, year: item.publishedYear, available: !!item.available,
     ...(progress ? { watched: progress.state === 'completed', trackingProgress: { unit: 'pages' as const, value: progress.page, ...(progress.totalPages ? { total: progress.totalPages } : {}) } } : {}),
   };
 }

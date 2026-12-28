@@ -56,6 +56,7 @@ import { profileSectionData, profileInsightsData } from '#lib/server/queries/pro
 import { artworkSize } from '#lib/media/artwork-sizes.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
+import { streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
@@ -125,6 +126,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(!locals.user && method==='GET' && isPublicReadPath(url.pathname,'public-read-only') && isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) {
       if(path[0]==='artwork'&&path[1]==='tmdb')return await streamTmdbArtwork(path[2],path[3],request);
+      if(path[0]==='artwork'&&path[1]==='comic-vine')return await streamComicCover(path.slice(2).join('/'),request);
       if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo')return await streamGameLogo(request);
       if(path[0]==='profile' && ['section','activity'].includes(path[1]) && url.searchParams.has('username')) {
         const owner=await profileUser(url.searchParams.get('username')!);
@@ -374,6 +376,7 @@ export const handler: RequestHandler = async (event) => {
         : await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
       return await streamTmdbArtwork(text(path[2]), text(path[3]), request);
+    if (path[0] === 'artwork' && path[1] === 'comic-vine' && method === 'GET') return await streamComicCover(path.slice(2).join('/'), request);
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return await streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');

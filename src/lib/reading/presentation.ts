@@ -1,4 +1,5 @@
 import type { MediaCardPresentation, MediaHeroPresentation } from '#lib/ui/types.js';
+import { comicCoverUrl } from './cover';
 import type { ReadingKind, ReadingProvider, ReadingState } from './model';
 export type ReadingDisplay = {
   id: string; kind: ReadingKind; provider: ReadingProvider; externalId: string;
@@ -31,7 +32,7 @@ export function readingCard(item: ReadingCardMetadata, href = `/media/${item.id}
   return {
     id: item.id, kind: item.kind, title: item.title, href,
     workId: canonical ? item.id : undefined,
-    poster: item.coverUrl, backdrop: item.backdropUrl, artwork:item.artwork,logo:item.artwork?.logo, year: item.publishedYear, available: item.available ?? false,
+    poster: comicCoverUrl(item.coverUrl), backdrop: item.backdropUrl, artwork:item.artwork,logo:item.artwork?.logo, year: item.publishedYear, available: item.available ?? false,
     ...(progress ? { watched: progress.state === 'completed', trackingProgress: { unit: 'pages' as const, value: progress.page, ...(progress.totalPages ? { total: progress.totalPages } : {}) } } : {}),
     captionSubtitle: subtitle || (issue ? undefined : item.kind === 'book' ? 'Book' : 'Comic'),
     attribution: item.provider === 'comic-vine' || (!item.provider && item.sourceUrl?.startsWith('https://comicvine.gamespot.com/')) ? { label: 'Comic Vine', href: item.sourceUrl ?? 'https://comicvine.gamespot.com' } : undefined,

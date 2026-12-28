@@ -1,0 +1,39 @@
+{
+  "epoch": "comic-covers-2026-12-28",
+  "baseline": "6023958bfa1859ba92c3ba957d435bc5078f52b1",
+  "blanketAcceptance": false,
+  "review": [
+    "Covers from Comic Vine are shown through this server, because Comic Vine lets no page read its pictures and glass has to. What is stored stays the address at Comic Vine, and only uploaded pictures there can be asked for, by a fixed host and a checked path. Guests may load them wherever they may load covers from TMDB.",
+    "The covers go under the one limit for Coast's copies and follow the switch for copies from media servers. When Coast can't get one, the browser is sent to Comic Vine as before. No query, permission or category check changes."
+  ],
+  "files": {
+    "src/lib/catalogue/overrides/presentation.server.ts": {
+      "previous": "1eacec501a2e5aded1efe10989b6995b7615d89aaedc3d954169c34ed1523834",
+      "current": "8bd6833223a75e05f8c23311fcba46b02ab9ab0e26bc66173ffb4090bd42aefe"
+    },
+    "src/lib/reading/groups.server.ts": {
+      "previous": "ce5fa6b6b515a400341b97e8f4e529d433a4683770f2ade6e360a7169c7e2bf5",
+      "current": "c1ef2d58eff40fe54c31236afee6b66febd3abb1ae5acbd76fdf8fce98ec8a81"
+    },
+    "src/lib/reading/presentation.ts": {
+      "previous": "58fef658b7808b45eac0053ba055d86ca0aa86b85cf9faa5edc2da0a17447145",
+      "current": "8e615392cb3821816ce3063eec2ae37194fdd0fc36a25def21632cf413f3d228"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "c8788a5dbf2ed128afeecb1a8111e009c97359df5b40f7998141825d6cc148c8",
+      "current": "7675829ada6a61c77157aa80d0fd7dc85a7631b6e17e7d3cb023b6a4ad67b024"
+    },
+    "src/lib/server/queries/library-containers.ts": {
+      "previous": "7758601bb65bf19e63f6c280a6fdf95ad21ca277278744ed3765deb3a70013ab",
+      "current": "efdaf78a83c5a0395ffafdfaab4c0c27f16d4d56b7915ac12b164d7b44a697a4"
+    },
+    "src/lib/social/public.server.ts": {
+      "previous": "fb603a1ffe1e5220c93930544b08bf23b296f0dd3ab09ee207756500901d7f99",
+      "current": "e1e3b2e680bfb3d51f46dba2a1a922152c81ffe0474017ca6b235209f353176b"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9d3b5386534df2c0173d42b184a3e9817e63b901ca0eeaedb168751f55d002b1",
+      "current": "d4c60b81d7e555b9e67802e38c9fd2824b922b1142dd16940f5d603d3a3d903b"
+    }
+  }
+}

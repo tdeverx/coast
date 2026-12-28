@@ -5,6 +5,7 @@ import { requireAnalyticsAdmin } from './access.server';
 import { AppError } from '#lib/server/security/errors.js';
 import { analyticsReports, popularityRankings, type AnalyticsReport, type AnalyticsItem } from './reports';
 import { tmdbArtwork } from '#lib/providers/tmdb/artwork.js';
+import { comicCoverUrl } from '#lib/reading/cover.js';
 
 export const pageSize = 24;
 const dayMs = 86_400_000;
@@ -111,6 +112,8 @@ export async function hydrateTitles(items:AnalyticsItem[], viewerId:string,manag
     if(!m){item.label||='Unavailable title';delete item.target;continue;}
     if(!item.label)item.label=m.title;
     if(m.image)item.artworkAspect=m.aspect;
-    if(m.image)item.artwork=tmdbArtwork(m.image,'w780')??(/^(https:\/\/|\/api\/)/.test(m.image)?m.image:undefined);
+    // A managed profile is only handed pictures of its own library, so there it stays the address of the source.
+    const image=managed?m.image:comicCoverUrl(m.image);
+    if(image)item.artwork=tmdbArtwork(image,'w780')??(/^(https:\/\/|\/api\/)/.test(image)?image:undefined);
   }
 }
