@@ -11,7 +11,8 @@
   const core = useCore(), company = useCompany();
   /** Something someone said: it stands on the wide picture, and a press opens those words. */
   const says = $derived('key' in one);
-  const open = () => { if (says) company.answerTo(one as Said); else if (one.title) core.open(one.title.id); else core.openWork(one.work!.kind, one.work!.id); };
+  /** A review or something sent is answered. A comment opens all that was said about the thing. */
+  const open = () => { if (says && ('review' in one || (one as Said).to)) company.answerTo(one as Said); else if (says) company.comment(one); else if (one.title) core.open(one.title.id); else core.openWork(one.work!.kind, one.work!.id); };
   const badges = $derived([...(who.length ? [{ id: 'who', faces: facesOf(who), label: and(who) }] : []), ...(stars ? [{ id: 'stars', icon: 'star' as const, on: true, label: String(stars) }] : [])]);
   const more = $derived<Partial<ComponentProps<typeof Card>>>({ ...(side && { place: 'side' as const }), ...(badges.length && { badges, corners: { 'top-left': ['who'], 'top-right': ['stars'] } }) });
 </script>

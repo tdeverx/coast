@@ -16,6 +16,8 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
+| `across` | `boolean` | `false` | A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. |
+| `nest` | `Snippet` |  | What stands in a `large` one that goes `across`, at its far end and as wide as a panel: a few `Bubble`s of what was said about it. It is pressed by itself, the rest of the card opens the card. |
 | `does` | `Snippet` |  | `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. |
 | `aloud` | `Snippet` |  | A `Button` at the other end of that line, like the sound of its trailer. |
 | `trailer` | `{ src: string; part?: Part; play: boolean; sound?: boolean; onplay?: () => void; onend?: () => void; onfail?: () => void }` |  | Plays over its picture while `play` is on, on a `large` one. See `Trailer`. |
@@ -106,3 +108,18 @@ A badge says something that is different for this person, or now: their rating, 
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.
+
+### Across, with what was said in it
+
+```svelte
+<Section title="Lanterns" list="whole">
+  <Card size="large" shape="wide" across name="Lanterns" {logo} art={still} leads={{ icon: 'info', label: 'Learn more' }} onclick={open}>
+    {#snippet nest()}<Group down>{#each lines as line (line.id)}<Bubble {line} onclick={read} />{/each}</Group>{/snippet}
+  </Card>
+</Section>
+```
+
+- `across` is the feature row as a card: a `large` one that takes the whole width of what it stands in, at the page's usual distance from its sides, with its corners, its lift and its menu like every card. Its picture is cut to fit. It stands alone in a `Section` with `list="whole"`.
+- `nest` stands at its far end, from the foot up, a panel wide: a few `Bubble`s of what was said about it. What is nested is pressed by itself. Keep it to what fits: more than its height holds is cut off.
+- Without `across` there is no `nest`.
+
