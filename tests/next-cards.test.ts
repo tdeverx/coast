@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import { corners } from 'coastal/plain';
 import { cardPlacesSchema } from '../src/lib/card-places';
 import { badges, badgesOf, hereOf, kinds, standard, type BadgeId } from '../src/next/card/badges';
-import { asked, partsOf, viewOf, viewsOf } from '../src/next/progress/views';
+import { asked, hrefOf, keyOf, named, ordersOf, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf } from '../src/next/progress/views';
 import { factsOf, shownOf } from '../src/next/titles';
 import type { MediaView } from '../src/lib/ui/types';
 
@@ -70,4 +70,18 @@ test('an episode in the progress row is named by its series', () => {
   const episode = view({ kind: 'episode', title: 'Chapter 2', showTitle: 'Saltglass', seasonNumber: 1, episodeNumber: 2, backdrop: 'wide.jpg' });
   expect(shownOf(episode, true)).toMatchObject({ name: 'Saltglass', line: 'Season 1, episode 2', kind: 'episode', href: '/media/a', wide: 'wide.jpg', tall: 'wide.jpg' });
   expect(shownOf(view({ year: 2024, available: false }))).toMatchObject({ name: 'A film', line: '2024', kind: 'film', away: true });
+});
+
+test('the page behind the progress row asks for the part it is on, and a link from the classic interface finds its own', () => {
+  const filter = { type: 'series', here: true } as const;
+  expect(pathOf('later', filter, { page: '2', order: 'left' })).toBe('progress/experiment?kind=show&category=screen&view=watchlist&scope=available&page=2&order=left');
+  expect(partOf(`${keyOf('paused', filter)} title`)).toBe('paused');
+  expect(['all', 'movie', 'show', 'book'].map(typeOf)).toEqual(['all', 'film', 'series', 'book']);
+  expect(['watching', 'up-next', 'next', 'watchlist', 'favourites'].map(named)).toEqual(['continue', 'next', 'next', 'later', 'favourites']);
+  // A type of its own keeps to itself, and nobody knows how much of a book is left.
+  expect((['film', 'book'] as const).map(hrefOf)).toEqual(['/progress', '/progress?kind=book']);
+  expect(ordersOf('continue', 'game').map(({ label }) => label)).toEqual(['Latest first', 'A to Z']);
+  // What is behind you is only on a profile.
+  expect([null, 'finished', 'recommendations'].map(named)).toEqual([undefined, undefined, undefined]);
+  expect((['continue', 'later'] as const).map((view) => ordersOf(view)[0]!.label)).toEqual(['Last watched', 'Latest first']);
 });

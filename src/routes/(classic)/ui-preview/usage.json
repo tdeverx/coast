@@ -210,7 +210,7 @@
     "src/next/card/Title.svelte": 34,
     "src/next/card/Where.svelte": 2,
     "src/next/for-you/Own.svelte": 3,
-    "src/next/for-you/Rows.svelte": 1,
+    "src/next/for-you/Rows.svelte": 2,
     "src/next/ForYou.svelte": 1,
     "src/next/games/Achievements.svelte": 1,
     "src/next/games/Game.svelte": 1,
@@ -232,8 +232,8 @@
     "src/next/library/Lead.svelte": 1,
     "src/next/library/Library.svelte": 5,
     "src/next/library/ListOf.svelte": 5,
-    "src/next/library/NoneLike.svelte": 5,
-    "src/next/library/Nothing.svelte": 5,
+    "src/next/library/NoneLike.svelte": 6,
+    "src/next/library/Nothing.svelte": 6,
     "src/next/library/Parties.svelte": 1,
     "src/next/library/Upcoming.svelte": 1,
     "src/next/library/Whole.svelte": 1,
@@ -251,8 +251,7 @@
     "src/next/music/Album.svelte": 1,
     "src/next/music/Artist.svelte": 1,
     "src/next/music/Music.svelte": 1,
-    "src/next/music/Rows.svelte": 1,
-    "src/next/NotYet.svelte": 6,
+    "src/next/NotYet.svelte": 7,
     "src/next/people/Account.svelte": 1,
     "src/next/people/Admins.svelte": 1,
     "src/next/people/Allowance.svelte": 1,
@@ -283,6 +282,7 @@
     "src/next/player/Queue.svelte": 1,
     "src/next/player/Sets.svelte": 3,
     "src/next/player/Whole.svelte": 4,
+    "src/next/progress/All.svelte": 1,
     "src/next/progress/Progress.svelte": 2,
     "src/next/reading/Book.svelte": 2,
     "src/next/reading/Contents.svelte": 1,
@@ -406,6 +406,7 @@
     "src/routes/(next)/next/networks/[name]/+page.svelte": 1,
     "src/routes/(next)/next/people/[id]/+page.svelte": 1,
     "src/routes/(next)/next/planning/+page.svelte": 1,
+    "src/routes/(next)/next/progress/+page.svelte": 1,
     "src/routes/(next)/next/studios/[name]/+page.svelte": 1,
     "src/routes/(next)/next/worlds/[id]/+page.svelte": 1
   },
@@ -799,7 +800,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 83,
+    "clear": 84,
     "glassDark": 4
   },
   "charts": {

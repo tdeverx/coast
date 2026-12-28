@@ -2,7 +2,7 @@
 export const greyAreas = ['for-you', 'upcoming', 'library', 'titles', 'search', 'side'] as const;
 export type GreyArea = (typeof greyAreas)[number];
 
-const pages: Record<string, GreyArea> = { 'for-you': 'for-you', planning: 'upcoming', library: 'library', lists: 'library', genres: 'library' };
+const pages: Record<string, GreyArea> = { 'for-you': 'for-you', progress: 'for-you', planning: 'upcoming', library: 'library', lists: 'library', genres: 'library' };
 /** Which part a page is. Whatever is opened from one of the others, like a title or a studio, counts as titles. */
 export const greyAreaAt = (pathname: string): GreyArea => pages[pathname.split('/')[1] ?? ''] ?? 'titles';
 

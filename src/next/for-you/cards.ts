@@ -17,7 +17,7 @@ export type One = {
 /** Something on television. `at` in minutes since midnight. */
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
 export type Channel = { name: string; art?: string; href?: string; all: Slot[] };
-export type Pile = { id: string; name: string; line: string; arts: string[]; href: string;
+export type Pile = { id: string; name: string; line?: string; arts: string[]; href: string;
   /** Its name as a picture. */
   logo?: string;
   /** Others of it, for one that goes on showing something else. */
