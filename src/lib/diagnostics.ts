@@ -181,6 +181,8 @@ export function safeFields(input: Record<string, unknown> = {}) {
     result.browserSource = String(input.browserSource);
   if (['AbortError','TimeoutError','NetworkError','NotAllowedError','TypeError','SyntaxError','RangeError','ReferenceError','SecurityError'].includes(String(input.browserError)))
     result.browserError = String(input.browserError);
+  // A built file of Coast with its line and column.
+  if (typeof input.codePlace === 'string' && /^[a-z]{1,20}\/[\w.-]{1,80}\.js:\d{1,7}:\d{1,7}$/.test(input.codePlace)) result.codePlace = input.codePlace;
   if (input.mediaType === 'video' || input.mediaType === 'audio') result.mediaType = input.mediaType;
   if (['direct', 'hls'].includes(String(input.delivery))) result.delivery = String(input.delivery);
   if (['start', 'reconfigure', 'fallback', 'shared'].includes(String(input.playbackChange))) result.playbackChange = String(input.playbackChange);

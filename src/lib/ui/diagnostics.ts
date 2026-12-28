@@ -53,6 +53,16 @@ export function browserDiagnostic(event: DiagnosticEvent, fields: Record<string,
     /* Reporting never interrupts playback. */
   }
 }
+/** Which kind of page it is, by the first part of its address and never more of it. */
+const pageKind = () => typeof location === 'undefined' ? undefined : location.pathname.split('/')[1] || undefined;
+/** Where in Coast's own built files it went wrong. An address of anything else says nothing, and neither does the message: it may hold what someone typed or watches. */
+const codePlace = (text: unknown) => typeof text === 'string' ? /\/_app\/immutable\/([\w./-]+\.js:\d+:\d+)/.exec(text)?.[1] : undefined;
+const describe = (cause: unknown, place?: string) => ({
+  browserError: cause instanceof Error ? cause.name : undefined,
+  codePlace: codePlace(cause instanceof Error ? cause.stack : undefined) ?? codePlace(place),
+  operation: pageKind(),
+});
+
 export function installBrowserDiagnostics() {
   let stopped = false, pending = false;
   let imageWindowStarted = -Infinity;
@@ -70,11 +80,14 @@ export function installBrowserDiagnostics() {
     }
     const browserSource = tag === 'SCRIPT' ? 'script' : tag === 'LINK' ? 'style'
       : tag === 'VIDEO' || tag === 'AUDIO' ? 'media' : tag ? 'resource' : 'runtime';
-    const cause = event instanceof ErrorEvent ? event.error : undefined;
-    browserDiagnostic('browser.error', { failure: 'unexpected', browserSource, browserError: cause instanceof Error ? cause.name : undefined });
+    const thrown = !tag && typeof ErrorEvent !== 'undefined' && event instanceof ErrorEvent ? event : undefined;
+    // The browser says so when a size changed again while sizes were being answered, and tells the rest with the next frame. Nothing is broken.
+    if (thrown && !thrown.error && thrown.message.startsWith('ResizeObserver loop')) return;
+    browserDiagnostic('browser.error', { failure: 'unexpected', browserSource,
+      ...describe(thrown?.error, thrown && `${thrown.filename}:${thrown.lineno}:${thrown.colno}`) });
   };
   const onRejection = (event: PromiseRejectionEvent) => browserDiagnostic('browser.rejection', {
-    failure: 'unexpected', browserSource: 'promise', browserError: event.reason instanceof Error ? event.reason.name : undefined,
+    failure: 'unexpected', browserSource: 'promise', ...describe(event.reason),
   });
   window.addEventListener('error', onError, true);
   window.addEventListener('unhandledrejection', onRejection);

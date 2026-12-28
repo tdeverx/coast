@@ -139,12 +139,9 @@
     }
     const handle = scene.addSurface(host, untrack(readOptions));
     parent = handle;
-    let live = true;
     let previous: readonly Shape[] = [];
     const still = resized(touch, host);
-    void scene.drawn().then(() => {
-      if (live) fallback = !!scene.error;
-    });
+    const heard = scene.onAway((away) => { fallback = away; });
     const stop = scene.animate(() => {
       if (!dirty && !scene.layoutChanged) return false;
       const changed = dirty;
@@ -202,11 +199,10 @@
         previous = shapes;
         handle.setShapes(shapes, 'members');
       }
-      if (scene.error && !fallback) fallback = true;
       return false;
     }, { movesLayout: false });
     return () => {
-      live = false;
+      heard();
       still();
       stop();
       handle.remove();

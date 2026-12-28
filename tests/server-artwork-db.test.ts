@@ -146,3 +146,13 @@ run('ordinary server artwork shares one copy across authorized profiles, retaini
     expect(images).toBe(17);
   } finally { metadata.mockRestore(); image.mockRestore(); }
 });
+
+run('a picture the browser cancels ends inside the API, not as an error of the server', async () => {
+  const {handler}=await import('../src/lib/server/api/index.server');
+  const given=crypto.randomUUID();
+  for(const path of [`artwork/${given}/${given.replaceAll('-','')}/primary`,'artwork/tmdb/w342/fixture.jpg']){
+    const url=new URL('https://fixture.invalid/api/v1/'+path);
+    const response=await handler({request:new Request(url,{signal:AbortSignal.abort()}),url,params:{path},locals:{user:admin}} as Parameters<typeof handler>[0]);
+    expect(response.status).toBe(499);
+  }
+});

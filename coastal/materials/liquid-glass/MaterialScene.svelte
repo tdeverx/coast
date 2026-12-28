@@ -83,3 +83,9 @@
 <div {...attributes} bind:this={element} data-lg-scene="">
   {@render children()}
 </div>
+
+<style>
+  /* Glass that was gone comes up again, out of the plain bodies that stood in for it. */
+  :global([data-lg-back] [data-lg-canvas]) { animation: back var(--motion); }
+  @keyframes back { from { opacity: 0; } }
+</style>
