@@ -1,6 +1,7 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
-import { audiobookCards, heardBy } from '#lib/audiobooks/query.server.js';
+import { heardBy } from '#lib/audiobooks/access.server.js';
+import { audiobookCards } from '#lib/audiobooks/query.server.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { ownedGameAvailable } from '#lib/games/availability.server.js';
 import { libraryTypeEnabled, type LibraryType } from '#lib/library-types.js';

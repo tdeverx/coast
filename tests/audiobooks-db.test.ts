@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { eq } from 'drizzle-orm';
+import * as v from 'valibot';
 import type { SoundFile } from '../src/lib/audiobooks/model';
 import { audiobook, audiobookOf, keepPlace, streamAudiobook } from '../src/lib/audiobooks/query.server';
 import { chooseBook } from '../src/lib/audiobooks/link.server';
@@ -10,6 +11,8 @@ import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { encryptCredential } from '../src/lib/server/security/credentials';
 import * as transport from '../src/lib/server/security/provider-fetch';
+import { readingProgressIds } from '../src/lib/server/queries/progress';
+import { progressOptionsSchema } from '../src/lib/progress';
 import { workShelf, worksCards } from '../src/lib/server/queries/work-shelves.server';
 import { importAudiobooks } from '../src/lib/sync/jellyfin-audiobooks.server';
 
@@ -63,6 +66,9 @@ run('There is one place in all of it, and hearing it is reading it', async () =>
   const id = await idOf('Low Tide'), state = async () => (await getDb().select().from(s.readingProgress).where(eq(s.readingProgress.workId, ebook)))[0]?.state;
   await keepPlace(me, id, { seconds: 130 });
   expect([(await audiobook(me, id)).at, await state()]).toEqual([130, 'reading']);
+  // It goes on from For You like a book that was opened, also where only what is in the library is shown.
+  const going = (scope: 'all' | 'available', who = me) => readingProgressIds(who, v.parse(progressOptionsSchema, { category: 'reading', kind: 'book', view: 'watching', scope }));
+  expect([await going('all'), await going('available'), await going('all', other)]).toEqual([[ebook], [ebook], []]);
   await sync();
   expect((await audiobook(me, id)).at).toBe(130);
   expect(await keepPlace(me, id, { seconds: 9999 })).toEqual({ at: 200, finished: true });
