@@ -3,7 +3,7 @@
   import { Button, Empty, Hero, Page, Section, type Featured } from '../../coastal';
   import * as pool from '../row-styles/pool';
   import { games, kinds, thing, type Kind, type Of, type Person, type Shares, type Thing } from './data';
-  import Row, { filled, kindOf, type RowId } from './Row.svelte';
+  import Row, { filled, type RowId } from './Row.svelte';
   let { n, who, kind, shares, part, all, aside = false, guest = false, onfriend, onguest, onkind }: {
     n: number; who: Person; kind: Kind; shares: Shares;
     /** What is chosen at the foot, for a way that has something there. */
@@ -23,14 +23,15 @@
     4: { now: ['watching', 'lately', 'waits', 'albums'], loves: ['ten', 'loves', 'stars', 'worlds', 'actors'], lists: ['lists', 'again', 'years'], together: ['nights', 'kept', 'friends'], stats: ['stats'] },
     5: { all: ['loves', 'watching', 'reading', 'albums', 'playing', 'stats'], screen: ['watching', 'again', 'loves', 'stars', 'years', 'worlds', 'actors'], music: ['albums', 'loves', 'lately'], book: ['reading', 'loves', 'lately', 'lists'], game: ['playing', 'loves', 'lately'] },
     6: { them: ['ten', 'watching', 'lately', 'stars', 'lists', 'kept', 'stats'], both: ['fresh', 'same', 'loved', 'nights', 'apart'], you: ['ten', 'watching', 'lately', 'stars', 'lists', 'kept', 'stats'], friends: ['friends', 'nights', 'kept', 'loved'] },
-    7: { you: ['watching', 'ten', 'days', 'taste', 'also', 'stars', 'worlds', 'lists', 'kept', 'actors', 'nights', 'stats', 'friends'], mira: ['watching', 'both', 'ten', 'days', 'taste', 'also', 'nights', 'stars', 'worlds', 'lists', 'kept', 'actors', 'stats', 'friends'] },
+    7: {
+      you: ['watching', 'lately', 'loves', 'ten', 'albums', 'reading', 'playing', 'stars', 'again', 'worlds', 'actors', 'lists', 'waits', 'years', 'kept', 'stats', 'nights', 'loved', 'friends'],
+      mira: ['watching', 'lately', 'loves', 'ten', 'albums', 'reading', 'playing', 'stars', 'again', 'worlds', 'actors', 'lists', 'waits', 'years', 'kept', 'stats', 'nights', 'both', 'friends'],
+    },
   };
   /** At the foot of the fifth, a kind is what is chosen there. */
   const of = $derived(n === 5 ? (part as Kind) : kind);
   const order = $derived(orders[n]![n === 7 ? who.id : part] ?? Object.values(orders[n]!)[0]!);
-  /** A kind that was asked for brings its own row up first. */
-  const own = (row: RowId) => kindOf[row] === of || (row === 'also' && of !== 'screen');
-  const rows = $derived((n === 7 && of !== 'all' ? order.toSorted((a, b) => Number(own(b)) - Number(own(a))) : order).filter((row) => filled(row, who, of, shares)));
+  const rows = $derived(order.filter((row) => filled(row, who, of, shares)));
 
   const picture = (id: string, art: { art?: string; wall?: string[]; tint?: string }, more: Partial<Featured> = {}): Featured => ({ id: `${who.id} ${id}`, name: who.name, face: who.face, facts: who.facts, story: who.story, ...art, ...more });
   const from = (title: Person['behind']) => ({ art: title.large ?? pool.wideOf(title), tint: title.tint ?? undefined });
@@ -47,8 +48,6 @@
       ];
     }
     if (n === 7) {
-      const lots = { screen: who.again.map((title) => thing(title)), music: who.played, book: who.reading, game: who.playing };
-      if (of !== 'all') return [picture(of, wall(lots[of]))];
       const live = shares === 'all' && !guest;
       return [picture('page', from(who.behind), { note: live && !you ? `Watching ${doing.title.name}` : undefined }), ...(live ? [{ ...picture('now', from(doing.title)), name: doing.title.name, logo: doing.title.logo ?? undefined, path: `${who.name} is watching`, facts: [doing.line, doing.left], story: undefined }] : []), picture('loves', wall(who.loves))];
     }

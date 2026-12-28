@@ -1,25 +1,18 @@
 <!--
   One part of someone's page, as one of the approved rows. What they don't share, or what has nothing of the kind asked for, isn't there.
-  Rows that say nearly the same are one, with segments between them like the row of what someone is watching. With one part left there are no segments, and it has the name of that part.
 -->
 <script lang="ts" module>
   import { both, shows, type Kind, type Part, type Person, type Shares, type Thing } from './data';
-  export type RowId = 'watching' | 'ten' | 'loves' | 'again' | 'stars' | 'lately' | 'lists' | 'nights' | 'kept' | 'years' | 'worlds' | 'actors' | 'albums' | 'reading' | 'playing' | 'waits' | 'friends' | 'stats' | 'fresh' | 'loved' | 'apart' | 'same' | 'both' | 'taste' | 'days' | 'also';
-  type Several = { title: (who: Person) => string; parts: { of: RowId; label: string; /** Only on your own page. */ own?: boolean }[] };
-  export const several: Partial<Record<RowId, Several>> = {
-    both: { title: (who) => `You and ${who.name}`, parts: [{ of: 'fresh', label: 'New to you' }, { of: 'same', label: 'Both watching' }, { of: 'loved', label: 'Both love' }, { of: 'apart', label: 'Disagree' }] },
-    taste: { title: () => 'Favourites', parts: [{ of: 'loves', label: 'All' }, { of: 'again', label: 'Again and again' }, { of: 'years', label: 'By year' }, { of: 'loved', label: 'Friends love too', own: true }] },
-    days: { title: () => 'Day by day', parts: [{ of: 'lately', label: 'Lately' }, { of: 'waits', label: 'Looking forward to' }] },
-    also: { title: () => 'More than movies', parts: [{ of: 'albums', label: 'Music' }, { of: 'reading', label: 'Books' }, { of: 'playing', label: 'Games' }] },
-  };
-  const partsIn = (of: RowId, who: Person, kind: Kind, shares: Shares) => several[of]!.parts.filter((part) => (!part.own || who.id === 'you') && filled(part.of, who, kind, shares));
+  export type RowId = 'watching' | 'ten' | 'loves' | 'again' | 'stars' | 'lately' | 'lists' | 'nights' | 'kept' | 'years' | 'worlds' | 'actors' | 'albums' | 'reading' | 'playing' | 'waits' | 'friends' | 'stats' | 'fresh' | 'loved' | 'apart' | 'same' | 'both';
+  /** Rows that say nearly the same are one plain row: what is in it comes in turns, and its line says why it is there. */
+  const mixed: Partial<Record<RowId, RowId[]>> = { both: ['fresh', 'same', 'loved', 'apart'] };
   /** Which part of what someone shares a row belongs to. What is between you two is seen by both anyway. */
   const partOf: Partial<Record<RowId, Part>> = { watching: 'progress', reading: 'progress', playing: 'progress', albums: 'activity', lately: 'activity', stars: 'ratings', ten: 'favourites', loves: 'favourites', again: 'favourites', years: 'favourites', worlds: 'favourites', actors: 'favourites', lists: 'lists', waits: 'lists', kept: 'together', nights: 'together', fresh: 'favourites', loved: 'favourites', apart: 'ratings', same: 'progress', stats: 'insights' };
   export const kindOf: Partial<Record<RowId, Kind>> = { watching: 'screen', stars: 'screen', years: 'screen', worlds: 'screen', actors: 'screen', waits: 'screen', nights: 'screen', kept: 'screen', apart: 'screen', same: 'screen', again: 'screen', albums: 'music', reading: 'book', playing: 'game' };
   const what: Partial<Record<RowId, (who: Person) => Thing[]>> = { ten: (who) => who.ten, loves: (who) => who.loves, lately: (who) => who.lately.flatMap(({ did }) => did.map(({ what }) => what)), lists: (who) => who.lists.flatMap(({ of }) => of), fresh: () => both.fresh, loved: () => both.loved };
   /** Whether there is anything in it: they share it, and it has something of that kind. */
   export const filled = (of: RowId, who: Person, kind: Kind, shares: Shares): boolean => {
-    if (several[of]) return partsIn(of, who, kind, shares).length > 0;
+    if (mixed[of]) return mixed[of].some((one) => filled(one, who, kind, shares));
     if (shares !== 'all' && partOf[of] && !shows(partOf[of], shares)) return false;
     if (kind === 'all') return true;
     const list = what[of]?.(who).filter((one) => one.kind === kind);
@@ -27,7 +20,7 @@
   };
 </script>
 <script lang="ts">
-  import { Button, Card, Deck, Empty, Kept, Rank, Rating, Section, Segmented, Stub, Surface, Text, World } from '../../coastal';
+  import { Button, Card, Deck, Empty, Kept, Rank, Rating, Section, Stub, Surface, Text, World } from '../../coastal';
   import Title from '../card/Title.svelte';
   import Progress from '../progress/Progress.svelte';
   import * as pool from '../row-styles/pool';
@@ -43,12 +36,13 @@
   const you = $derived(who.id === 'you');
   const ofKind = (list: Thing[]) => list.filter((one) => kind === 'all' || one.kind === kind);
   const there = $derived(filled(of, who, kind, shares));
-  /** Of several in one row: which can be chosen, and which is. */
-  const parts = $derived(several[of] ? partsIn(of, who, kind, shares) : []);
-  let part = $state<string>();
-  const now = $derived((parts.find(({ of }) => of === part) ?? parts[0])?.of);
-  const names: Partial<Record<RowId, string>> = { loves: 'Favourites', years: 'Through the years', albums: 'Played a lot lately', reading: 'Books', playing: 'Games', lately: 'Lately', waits: 'Looking forward to', again: 'Again and again' };
-  const leads: Partial<Record<RowId, Of>> = { loves: 'favourites', lately: 'lately' };
+  /** One of each in turn, until all are there, and nothing twice. */
+  const turns = (lots: Thing[][]) => { const seen = new Set<string>(); return Array.from({ length: Math.max(...lots.map(({ length }) => length)) }, (_, i) => lots.flatMap((lot) => lot[i] ?? [])).flat().filter(({ id }) => !seen.has(id) && seen.add(id)); };
+  const said = $derived<Partial<Record<RowId, Thing[]>>>({
+    fresh: both.fresh.map((one) => ({ ...one, line: 'New to you' })), loved: both.loved.map((one) => ({ ...one, line: 'You both love it' })),
+    same: both.same.map(({ title, line }) => thing(title, line)), apart: both.apart.map(({ title, line }) => thing(title, line)),
+  });
+  const blend = $derived(mixed[of] ? turns(mixed[of].filter((one) => filled(one, who, kind, shares)).map((one) => ofKind(said[one] ?? []))) : []);
 
   const today = new Date(), ahead = (days: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
   const near = (days: number) => (days === 0 ? 'Today' : days === -1 ? 'Yesterday' : days === 1 ? 'Tomorrow' : ahead(days).toLocaleDateString('en-GB', Math.abs(days) < 7 ? { weekday: 'long' } : { month: 'long' }));
@@ -77,13 +71,12 @@
   {:else if of === 'apart'}{#each both.apart as { title, line } (title.id)}<One one={thing(title, line)} />{/each}
   {:else if of === 'same'}{#each both.same as { title, line } (title.id)}<One one={thing(title, line)} />{/each}{/if}
 {/snippet}
-{#snippet choose()}<Segmented label={several[of]!.title(who)} options={parts.map(({ of, label }) => ({ value: of, label }))} bind:value={() => now!, (to) => (part = to)} />{/snippet}
 {#snippet starsSay()}<Text role="title">{you ? 'You gave these' : `${who.name} gave these`}</Text><Rating label="Which rating" bind:value={() => stars, (value) => { if (value) stars = value; }} />{/snippet}
 {#snippet more()}<Button bare icon="right" label="See all" href={all('rated')} />{/snippet}
 
 
 {#if there}
-  {#if now}<Section title={parts.length > 1 ? several[of]!.title(who) : names[now] ?? several[of]!.title(who)} href={leads[now] && all(leads[now])} end={parts.length > 1 ? choose : undefined} shown={now} foot={of === 'also'} steps={parts.length < 2}>{#snippet children(which)}{@render cards(which as RowId)}{/snippet}</Section>
+  {#if blend.length}<Section title={`You and ${who.name}`} steps>{#each blend as one (one.id)}<One {one} />{/each}</Section>
   {:else if of === 'watching'}<Progress titles={who.watching} href={all('finished')} profile />
   {:else if of === 'ten' && ten.length > 4}
     {@const [first, ...others] = ten}
@@ -104,7 +97,7 @@
   {:else if of === 'years'}<Section title="Through the years" steps>{@render cards(of)}</Section>
   {:else if of === 'worlds'}<Section title="Worlds" size="large" steps>{#each pool.worlds.filter(({ name }) => who.worlds.includes(name)) as { name, ids }, i (name)}{@const titles = pick(ids, 6, i * 4)}<World {name} logo={pool.logoOf(name)} line={`${9 + i * 3} seen`} arts={[wideOf(titles.find(({ wide }) => wide) ?? titles[0]!), ...titles.map(tallOf)]} onclick={() => {}} />{/each}</Section>
   {:else if of === 'actors'}<Section title="People" steps>{#each [...who.actors, ...(kind === 'screen' ? [] : artists.slice(you ? 0 : 5, you ? 3 : 8))] as { name, art } (name)}<Card shape="circle" caption {name} {art} onclick={() => {}} />{/each}</Section>
-  {:else if of === 'albums'}<Section title="Played a lot lately" foot steps>{@render cards(of)}</Section>
+  {:else if of === 'albums'}<Section title="Music" foot steps>{@render cards(of)}</Section>
   {:else if of === 'reading'}<Section title="Books" steps>{@render cards(of)}</Section>
   {:else if of === 'playing'}<Section title="Games" steps>{@render cards(of)}</Section>
   {:else if of === 'waits'}<Section title="Looking forward to" steps>{@render cards(of)}</Section>

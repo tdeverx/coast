@@ -35,8 +35,8 @@
   const parts = $derived(opens.map(({ value, label, part }) => ({ value, label, disabled: !shows(part, seen) })));
   const grid = $derived(at.all && inside(who, at.all).filter((one) => kind === 'all' || one.kind === kind));
 
-  /** Nothing to filter where nothing is shared, or where the foot already has the kinds. */
-  const filters = $derived(seen !== 'none' && (!!at.all || at.n !== 5)), named = $derived(kinds.find(({ value }) => value === kind)!.label);
+  /** Nothing to filter where nothing is shared, or where the foot already has the kinds. The seventh is one page with nothing to choose first: its rows have the kinds, and what a title opens is only that. */
+  const filters = $derived(seen !== 'none' && (!!at.all || (at.n !== 5 && at.n !== 7))), named = $derived(kinds.find(({ value }) => value === kind)!.label);
 
   let was = 0;
   const hear = () => {
@@ -78,8 +78,8 @@
 {#snippet toast()}
   <Dock at="bottom" wide shown={!(screen.narrow && choosing) && !(screen.phone && searching)}>
     <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot || filters ? 'page' : undefined}>{#snippet children(which)}<Stack center><Group>
-      {#if which === 'grid'}<Segmented label="Which part" options={parts} bind:value={() => at.all ?? 'favourites', (all) => go({ all: all as Of })} />
-      {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => part, choose} />{/if}
+      {#if which === 'grid' && at.n !== 7}<Segmented label="Which part" options={parts} bind:value={() => at.all ?? 'favourites', (all) => go({ all: all as Of })} />
+      {:else if which === 'page' && foot}<Segmented label="Part of the page" options={foot} bind:value={() => part, choose} />{/if}
       {@render filter()}
     </Group></Stack>{/snippet}</Swap>
   </Dock>
