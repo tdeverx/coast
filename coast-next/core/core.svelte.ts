@@ -39,7 +39,9 @@ export class Core {
   readonly parts = $derived(partsOf(viewsOf(false), [], this.part).map((one) => ({ ...one, disabled: !inPart(one.value as Part).length })));
   crew = $state('cast');
   kind = $state<Record<string, string>>({});
-  readonly kindNow = $derived(this.kind[this.at.page] ?? '');
+  /** The guide is For You seen another way, so what one is set to the other is too. */
+  readonly #kindOf = $derived(this.at.page === 'guide' ? 'for-you' : this.at.page);
+  readonly kindNow = $derived(this.kind[this.#kindOf] ?? '');
   said = $state<Record<string, Said>>({});
   readonly saidNow = $derived(this.said[this.at.page] ?? begins);
   say = (more: Partial<Said>) => { this.said = { ...this.said, [this.at.page]: { ...this.saidNow, ...more } }; };
@@ -60,7 +62,7 @@ export class Core {
       const own = this.isLibrary ? genres.filter((name) => this.#all.some((one) => one.genres.includes(genres.indexOf(name)))) : [];
       return settingsOf({ said: this.saidNow, say: this.say, begins, kind: page === 'shows' ? 'show' : 'movie' }, { genres: own, parts: this.isLibrary ? [] : kinds.slice(1) });
     }
-    return ['for-you', 'later', 'upcoming', 'progress'].includes(page) ? [{ key: 'kind', label: 'Kind', icon: 'film', value: this.kindNow, choices: kinds, set: (value) => { this.kind = { ...this.kind, [page]: value }; } }] : [];
+    return ['for-you', 'later', 'guide', 'progress'].includes(page) ? [{ key: 'kind', label: 'Kind', icon: 'film', value: this.kindNow, choices: kinds, set: (value) => { this.kind = { ...this.kind, [this.#kindOf]: value }; } }] : [];
   });
   /** What the filter has: what stands at the foot is not said twice. */
   readonly atFoot = $derived(!this.isLibrary || this.foot === 'types' ? [] : this.foot === 'order' ? ['order'] : this.settings.map(({ key }) => key).filter((key) => key !== 'long'));
@@ -69,15 +71,13 @@ export class Core {
   readonly set = $derived(changed(this.narrow).length > 0);
   clear = (all = this.narrow) => { for (const { choices, plain = choices[0]!.value, set } of changed(all)) set(plain); };
 
-  /** What is coming, as rows or as a guide. */
-  coming = $state<'upcoming' | 'guide'>('upcoming');
   /** Which day of the guide is in sight. */
   day = $state(today);
   /** Whether now is out of sight there, and the way back to it. */
   away = $state(false);
   toNow = () => {};
   /** What the menu says. A title says its own name, large, so there it is only the button. */
-  readonly here = $derived(!this.says || this.at.title ? undefined : this.at.page === 'upcoming' && this.coming === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? pool.houses[1]!.name : this.at.page === 'person' ? pool.person.name : this.page.name);
+  readonly here = $derived(!this.says || this.at.title ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? pool.houses[1]!.name : this.at.page === 'person' ? pool.person.name : this.page.name);
   go = (at: At) => { location.hash = hashOf(at); };
   open = (id: string) => { if (titleOf(id)) this.go({ page: 'title', title: id }); };
   back = () => this.go(this.trail.at(-1) ?? { page: 'for-you' });
@@ -92,7 +92,7 @@ export class Core {
     if (matchMedia('(max-width: 816px)').matches) this.hub = false;
     const top = returns ? this.#tops.get(hashOf(next)) ?? 0 : 0;
     // by hand: a grid only knows how high its lines are once they stand there, so it is brought back once more after that
-    void tick().then(() => { const there = () => scrollTo({ top, behavior: 'instant' }); there(); requestAnimationFrame(() => requestAnimationFrame(there)); });
+    void tick().then(() => { const there = () => scrollTo({ top, behavior: 'instant' }); there(); setTimeout(there, 32); });
   };
 }
 const key = Symbol('core');
