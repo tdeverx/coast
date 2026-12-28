@@ -38,10 +38,10 @@
     {/each}
   </Page>
 {:else if n === 2}
-  <Page {aside}>
+  <Page hero={stage.fronted && room === 'now' ? top : undefined} {aside}>
     {#if room === 'now'}
       <Section title="Needs you" list end={many} {aside}>{@render needs()}</Section>
-      <Section title="Watching now" list="cards" {aside}>{#each shown('now') as one (one.id)}<Thing {one} {stage} grid />{:else}<Cells label="Watching now"><Cell icon="moon" label="Nobody" /></Cells>{/each}</Section>
+      {#if !stage.fronted}<Section title="Watching now" list="cards" {aside}>{#each shown('now') as one (one.id)}<Thing {one} {stage} grid />{:else}<Cells label="Watching now"><Cell icon="moon" label="Nobody" /></Cells>{/each}</Section>{/if}
       <Section title="More" list {aside}><Cells label="More">{#each cards('now') as one (one.id)}<Thing {one} {stage} line />{/each}</Cells></Section>
     {:else}
       {#if shown(room).length}<Section title="Everyone" list="cards" {aside}>{#each shown(room) as one (one.id)}<Thing {one} {stage} grid />{/each}</Section>{/if}

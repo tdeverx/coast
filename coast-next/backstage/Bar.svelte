@@ -1,23 +1,13 @@
 <!-- The top left as it is on every page of Coast: back, the menu, and the search, which here finds every setting too. -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Button, Cell, Divider, Fold, Search, Stack, Tiles, screen, type TileContent } from '../../coastal';
-  import { connected } from '../settings/services';
-  import { server } from '../settings/server';
+  import { Button, Cell, Divider, Fold, Search, Stack, Tiles, screen } from '../../coastal';
+  import { findIn, type Found } from './found';
   import type { Stage } from './stage.svelte';
   import { rooms } from './things.svelte';
   let { stage, room }: { stage: Stage; room?: number } = $props();
   let cursor = $state(0), input = $state<HTMLInputElement>(), button = $state<HTMLElement>();
-  type Found = TileContent & { to: string };
-  const every = [...server.flatMap(({ groups }) => groups).flatMap(({ id, settings }) => settings.map((setting) => ({ group: id, setting }))), ...connected.flatMap(({ id, groups }) => groups.flatMap(({ settings }) => settings.map((setting) => ({ group: `service/${id}`, setting }))))];
-  const found = $derived.by((): Found[] => {
-    const text = stage.query.trim().toLowerCase();
-    if (!text) return [];
-    const has = (words: string) => ` ${words.toLowerCase()}`.includes(` ${text}`);
-    const things = stage.all.filter(({ name, id }) => has(name) && !id.startsWith('stream')).slice(0, 6).map(({ id, name, icon, art, says, shape }): Found => ({ id: `found-${id}`, to: id, label: name, line: says, icon, fit: 'row', art, shape: shape === 'circle' ? 'circle' : undefined }));
-    const settings = every.filter(({ setting }) => has(`${setting.label} ${setting.also}`)).slice(0, 6).flatMap(({ group, setting }): Found[] => { const one = stage.all.find(({ id, of }) => id === group || of?.includes(group)); return one ? [{ id: `set-${setting.id}`, to: one.id, label: setting.label, line: one.name, icon: setting.icon, fit: 'row' }] : []; });
-    return [...things, ...settings];
-  });
+  const found = $derived(findIn(stage, stage.query));
   const lit = $derived(Math.min(cursor, found.length - 1));
   const show = () => { stage.searching = true; stage.hub.open = false; cursor = 0; if (matchMedia('(pointer: fine)').matches) void tick().then(() => input?.focus({ preventScroll: true })); };
   const hide = () => { stage.searching = false; stage.query = ''; input?.blur(); };
