@@ -10,11 +10,13 @@ import type { Letter } from './letters';
  * A mail app knows no custom properties and no `color-mix`, so the values of the kit are read here and worked out to plain ones.
  */
 const value = (name: string) => tokens.match(new RegExp(`--${name}:\\s*([^;]+);`))![1]!.trim();
-const rgb = (hex: string) => (hex.length === 4 ? [...hex.slice(1)].map((c) => c + c) : hex.slice(1).match(/../g)!).map((part) => parseInt(part, 16));
+export const rgb = (hex: string) => (hex.length === 4 ? [...hex.slice(1)].map((c) => c + c) : hex.slice(1).match(/../g)!).map((part) => parseInt(part, 16));
 /** So much of one colour on another, as one solid colour. */
 export const on = (top: string, share: number, under: string) => `#${rgb(top).map((part, i) => Math.round(part * share + rgb(under)[i]! * (1 - share)).toString(16).padStart(2, '0')).join('')}`;
 const share = (name: string) => parseFloat(value(`opacity-${name}`)) / 100;
 const BLACK = '#000000', WHITE = '#ffffff', INK = value('ink'), REST = share('rest'), QUIET = share('shade');
+/** What a card is made of. The pictures that fade into one end in exactly this. */
+export const CARD = { day: on(BLACK, 0.05, WHITE), dark: on(INK, 0.1, BLACK) };
 const TIGHT = value('space-tight'), NEST = value('space-nest'), GAP = value('space-gap'), EDGE = value('space-edge'), SECTION = value('space-section'), RADIUS = value('radius'), CONTROL = parseInt(value('size-control'));
 /** The fonts that are there already: San Francisco on a Mac or an iPhone, the nearest thing to Inter elsewhere. Only Apple's mail app would load Inter itself. */
 const FONT = `-apple-system, BlinkMacSystemFont, Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif`;
@@ -39,7 +41,7 @@ type Ways = { day: boolean; ground: string; ink: string; soft: string; less: str
 type Tint = { ink: string; fill: string; edge: string };
 const solid = (fill: string, ink: string): Tint => ({ ink, fill, edge: fill }), glass = (ink: string, ground: string): Tint => ({ ink, fill: on(ink, 0.15, ground), edge: on(ink, 0.25, ground) });
 const ways = ({ day, sky }: Asked): Ways => { const ground = day ? WHITE : BLACK, ink = day ? BLACK : INK;
-  return { day, ground, ink, soft: on(ink, REST, ground), less: on(ink, QUIET, ground), paper: on(ink, day ? 0.05 : 0.1, ground), line: on(ink, day ? 0.12 : 0.2, ground), mark: day ? dark : mark, tint: day ? solid(BLACK, INK) : glass(INK, BLACK), sky: (name) => sky(day && !name.endsWith('card') ? `${name} day` : name) }; };
+  return { day, ground, ink, soft: on(ink, REST, ground), less: on(ink, QUIET, ground), paper: CARD[day ? 'day' : 'dark'], line: on(ink, day ? 0.12 : 0.2, ground), mark: day ? dark : mark, tint: day ? solid(BLACK, INK) : glass(INK, BLACK), sky: (name) => sky(day && !name.endsWith('card') ? `${name} day` : name) }; };
 
 const button = (label: string | undefined, { ink, fill, edge }: Tint, wide = false) => (label ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ${wide ? 'width="100%"' : ''} style="border-collapse:separate"><tr><td align="center" bgcolor="${fill}" style="background:${fill};border:1px solid ${edge};border-radius:999px"><a href="#" style="display:block;padding:0 ${EDGE};${BODY}line-height:${CONTROL - 2}px;color:${ink};text-decoration:none;white-space:nowrap">${safe(label)}</a></td></tr></table>` : '');
 const code = (digits: string | undefined, style: string) => (digits ? words(`${style}letter-spacing:0.04em;white-space:nowrap;font-variant-numeric:tabular-nums;`, digits) : '');
@@ -77,13 +79,13 @@ const whole = (ground: string, inside: string, more = '') => ({ ground, html: ta
 
 /** What Taylor liked of the others in one: the card and the picture of 10 without the post, the code of 4 and its face for an invite, the short note of 5, the rows of 6, and paper with the colour of its own sky. */
 const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts.', good: 'One layout for all seven, and each has its own colour', bad: 'An invite sends someone’s picture by email',
-  make: (asked) => { const { letter } = asked, w = ways(asked), { paper } = w, art = w.sky(`${letter.sky} ticket`), ink = w.ink, big = 96, ring = 4, whom = big + 2 * ring;
+  make: (asked) => { const { letter } = asked, w = ways(asked), { paper } = w, art = w.sky(`${letter.sky} ticket`), ink = w.ink, big = 96, ring = 4, whom = big + 2 * ring, edge = `${parseInt(RADIUS) - 1}px`;
     // Only an invite is about a person: who asks. The rest is about your own account, and you know your own face.
     const asks = letter.id === 'invite';
-    // Half on the picture: it takes no height itself, and starts as far down as the picture is high (half its width), less half of itself. A mail app that can't do that shows it above the picture.
-    const top = `${asks ? `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>` : ''}${picture(w.sky(`${letter.sky} card`), 'height:auto;border-radius:12px;')}`;
+    // On the end of the picture: it takes no height itself, and starts half the picture's width down, less half of itself, where the picture is fading. A mail app that can't do that shows it above the picture.
+    const top = `${asks ? `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>` : ''}${picture(w.sky(`${letter.sky} fading`), `height:auto;border-radius:${edge} ${edge} 0 0;`)}`;
     const facts = ['new', 'address', 'changed'].includes(letter.id) && table(`background:${paper} url(${art}) center / cover no-repeat;border-radius:${RADIUS};overflow:hidden;`, row(`padding:${NEST} ${EDGE};`, letter.facts.map(([name, is]) => `<div style="padding:${NEST} 0">${ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${ink};`, safe(is)))}</div>`).join('')), `bgcolor="${paper}"`);
-    return whole(w.ground, both(row(`padding:${EDGE} ${GAP} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${RADIUS}">${both(row(`padding:${NEST} ${NEST} 0;`, top), row(`padding:${asks ? `${whom / 2}px` : NEST} ${GAP} ${GAP};text-align:center;`, both(space(NEST),
+    return whole(w.ground, both(row(`padding:${EDGE} ${GAP} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${RADIUS}">${both(row('', top), row(`padding:${asks ? EDGE : '0'} ${GAP} ${GAP};text-align:center;`, both(space(NEST),
       words(`${text('hero-long')}letter-spacing:-0.025em;color:${ink};`, safe(letter.title), 'h1'), space(NEST), words(`${READ}color:${on(ink, REST, paper)};`, safe(letter.brief?.line ?? letter.line)),
       letter.ticket && space(EDGE) + ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art, centred: true }), letter.code && space(EDGE) + pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }), facts && space(EDGE) + facts,
       letter.button && space(GAP) + button(letter.button, w.day ? w.tint : glass(ink, paper), true))))}</table>`),

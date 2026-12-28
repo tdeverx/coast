@@ -4,6 +4,7 @@ import { cornered, LEAN, spotsOf } from '../../coastal/elements/leaning';
 import { flat, painter } from '../../coastal/effects/sky';
 import { skies, type SkyName } from '../../coastal/tokens/sky';
 import { from } from '../for-you/media';
+import { CARD, rgb } from './ideas';
 
 const canvas = () => document.createElement('canvas');
 /** Down to what the words stand on, the way the hero ends: black, or white in a light mail app. */
@@ -33,6 +34,8 @@ async function draw() {
     made[`${name} day`] = ended(sea(name, 1200, 720), 1200, 720, 0.55, 1, WHITE);
     made[`${name} tall day`] = ended(sea(name, 1000, 1500), 1000, 1500, 0.36, 0.6, WHITE);
     made[`${name} ticket`] = paper(sea(name, 1200, 600), PAPER); made[`${name} ticket day`] = paper(sea(name, 1200, 600), DAY);
+    // Into a card: the same picture for all, with the end in the colour of the card.
+    for (const [way, card] of [['', CARD.dark], [' day', CARD.day]] as const) made[`${name} fading${way}`] = ended(sea(name, 1200, 720), 1200, 720, 0.52, 0.97, rgb(card).join(','));
     made[`${name} card`] = sea(name, 1200, 600).toDataURL('image/png');
   }
   const wall = Object.assign(canvas(), { width: 1200, height: 760 }), pen = wall.getContext('2d')!;
