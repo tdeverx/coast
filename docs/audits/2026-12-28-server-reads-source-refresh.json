@@ -54,6 +54,10 @@
       "previous": "2f358678cae4eb7559d6f343318f5ba29926689b8e410ae7b7eb4708b7bb2cae",
       "current": "7efe2a96431b09e96274e69537e768c74fd2952f42d29cdce22511e5618e48ad"
     },
+    "tests/for-you-db.test.ts": {
+      "previous": "92b523e136884a34bca17f3483c5f1ee1000c52e4e0b9b7b900263f869a03c94",
+      "current": "610558a2dba0e0f0a1945eb5d24728fce7fae9db26d6fdcaebaf8ebfec2dcd62"
+    },
     "tests/jellyfin-companion-db.test.ts": {
       "previous": "b13faf553ef39a1fe2ec297a692d318376327f832621417d8e64714f1e7bbd9e",
       "current": "b903b5e7a6b8cac9e1dac25a50dc68e5907001ac7dc7a7c2bc6072d9e703f815"
