@@ -239,7 +239,8 @@
   <!-- The same card as a line: its picture as high as a row without its gaps, its name, and what it knows without glass, since it stands on glass. -->
   {@const says = place === 'search' ? [kind, line].filter(Boolean).join(', ') : line}
   {@const known = Object.values(shown)}
-  <div class="entry" data-lg-whole {@attach attend}>
+  <!-- The first one a search found is lit without anyone pointing at it, so only a hand or the keyboard brings its colours back. -->
+  <div class="entry" data-greys={over || at || kept ? 'off' : undefined} data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
       <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
       <span class="about"><Named {name} line={says} /></span>

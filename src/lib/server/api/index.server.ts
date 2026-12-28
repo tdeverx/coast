@@ -75,6 +75,7 @@ import { trailerCrop, trailerPicture } from '#lib/playback/trailers.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
 import { handleGames } from './games.server';
+import { handleAudiobooks } from './audiobooks.server';
 import { handleReading } from './reading.server';
 import { handleGamePlaythroughs } from './game-playthroughs.server';
 import { handleSession } from './session.server';
@@ -251,7 +252,7 @@ export const handler: RequestHandler = async (event) => {
         if(action==='checkins'){
           const live=await (await import('#lib/social/presence.server.js')).presence(uid);
           const cards=await workCardsById(uid,uid,live.map((item:{workId:string})=>item.workId));
-          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster};}));
+          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,collected:card?.collected};}));
         }
       } else if(method==='POST') {
         const input=await readBody(request);
@@ -271,6 +272,12 @@ export const handler: RequestHandler = async (event) => {
     if(subjectId!==uid && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
       await requireVisible(subjectId,uid,path[1]==='activity'?'activity':'insights','screen');
     if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal));
+    // The pages of the new interface for an album or an artist, and the rows above all there is.
+    if (path[0] === 'music' && method === 'GET' && (path[1] === 'rows' && path.length === 2 || path[2] === 'page' && path.length === 3)) {
+      const pages = await import('#lib/music/pages.server.js');
+      return Response.json(await (path.length === 2 ? pages.musicRows(uid, request.signal) : pages.musicPage(uid, uuid(path[1]), request.signal)));
+    }
+    if (path[0] === 'music' && path[2] === 'lyrics' && path.length === 3 && method === 'GET') return Response.json(await (await import('#lib/music/pages.server.js')).songLines(uid, uuid(path[1]), request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
     if(path[0]==='music' && path[2]==='history' && path.length===4 && method==='DELETE')return Response.json(await removeMusicListen(uid,uuid(path[1]),uuid(path[3])));
@@ -319,6 +326,11 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await libraryContent(uid, url,request.signal));
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
+    // The same for albums, books, comics and games.
+    if (path[0] === 'library' && ['works', 'work-cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
+      const pages = await import('#lib/server/queries/work-shelves.server.js');
+      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
+    }
     if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
       return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
@@ -387,7 +399,7 @@ export const handler: RequestHandler = async (event) => {
     }
 
     const context = { path, method, url, user, uid, subjectId, body, request, locals };
-    for (const dispatch of [handleUpNext, handleGames, handleReading, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
+    for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
       const response = await dispatch(context);
       if (response) return response;
     }

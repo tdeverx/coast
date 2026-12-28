@@ -7,7 +7,7 @@ export type KeptKind = 'nights' | 'fridays' | 'weeks' | 'directors';
  * `last`: the day it reached that, as YYYY-MM-DD where that person lives.
  * `art`: something watched during it. `friend`: who it was with, as far as whoever looks may know.
  */
-export type Kept = { kind: KeptKind; many: number; last: string; art: Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources'>; friend?: { username: string; avatar: string | null } };
+export type Kept = { kind: KeptKind; many: number; last: string; art: Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources' | 'available' | 'canOpen'>; friend?: { username: string; avatar: string | null } };
 export type KeptAnswer = { kept: Kept[] };
 
 const DAY = 86400000;

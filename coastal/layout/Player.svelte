@@ -191,7 +191,7 @@
         {#if !host}<div class="line"><Scrubber kind={what.kind} label={what.title} at={what.at} length={what.length} {onseek} bind:moving /></div>{/if}
         <div class="row">
           {#if what.wrong || !(host || book)}<Button bare material="clear" icon={what.wrong ? 'retry' : what.paused ? 'play' : 'pause'} label={what.loading ? 'Loading' : what.wrong ? 'Try again' : what.paused ? 'Play' : 'Pause'} busy={what.loading} onclick={onplay} />{/if}
-          <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label="Next song" onclick={skip} /></div>{/snippet}</Swap></div>
+          <div class="skip"><Swap fit id={song && onskip ? 'skip' : undefined} what={song ? onskip : undefined}>{#snippet children(skip)}<div class="next"><Button bare material="clear" icon="skip" label={`Next ${what?.one ?? 'song'}`} onclick={skip} /></div>{/snippet}</Swap></div>
           <div class="words"><Swap id={`${what.id} ${what.wrong ?? ''}`} what={{ title: what.title, on: !!what.loading, line: moving === undefined ? (what.wrong ?? what.line ?? (book ? `${said('book', what.at)} ${left(what)}` : `${clock(what.length - what.at)} left`)) : said(what.kind, moving) }}>{#snippet children({ title, line, on })}<Shimmer {on}><Text lines={1}>{title}</Text></Shimmer><Text role="small" quiet counts lines={1}>{line}</Text>{/snippet}</Swap></div>
           <Button bare material="clear" icon="exit" label="Stop" onclick={onstop} />
         </div>
@@ -212,7 +212,7 @@
     --there: 1; --aside: 0; --out: 0; --open: 0; --pill: 0px;
     /* A film or a song, and on the way from one to the other. */
     --song: 0;
-    --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
+    --panel: min(var(--size-panel), var(--width-page));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
     --high: calc((1 - var(--song)) * var(--panel) / (var(--shape-wide)) + var(--song) * (var(--height-rows) + var(--space-gap)));

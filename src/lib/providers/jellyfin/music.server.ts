@@ -199,6 +199,14 @@ export async function musicObservation(
   return { item:mapItem({...item, Id:id}), played:item.UserData?.Played, playCount:item.UserData?.PlayCount };
 }
 
+const lyricsSchema = v.object({ Lyrics: v.nullish(v.array(v.object({ Text: text, Start: number })), []) });
+/** The lines of a song and when each comes, in seconds. Words without times say nothing about when, so those are left out. */
+export async function musicLyrics(call: ProviderTransport, id: string): Promise<{ at: number; text: string }[]> {
+  v.parse(jellyfinMusicIdSchema, id);
+  const found = v.parse(lyricsSchema, await call(`/Audio/${encodeURIComponent(id)}/Lyrics`));
+  return found.Lyrics!.flatMap(({ Text, Start }) => (Start != null && Text?.trim() ? [{ at: Start / 1e7, text: Text.trim() }] : [])).sort((one, other) => one.at - other.at);
+}
+
 /** Authenticated rich hydration for only the identities missing from shared metadata. */
 export async function musicItems(call: ProviderTransport, userId: string, ids: string[]): Promise<MusicItem[]> {
   const requested = [...new Map(ids.map(id => [jellyfinItemKey(v.parse(jellyfinMusicIdSchema, id)), id])).values()];

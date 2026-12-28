@@ -1,5 +1,5 @@
 <!--
-  The page of a movie, a show or a collection. The top is the only place that tells you something: choose an episode or a trailer
+  The page of a movie, a show or a collection, and the way to that of a book or a comic. The top is the only place that tells you something: choose an episode or a trailer
   further down and it comes up there, with what you can do. What comes later than the rest, or not at all, leaves no gap.
   A movie's page is another one before you see it, in the middle of it and after. A show is one row and one line, however many seasons it has.
 -->
@@ -7,9 +7,10 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
+  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rank, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
   import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import type { ReadingDetailData } from '#lib/reading/presentation.js';
   import type { MediaInsights } from '#lib/media/details.js';
   import type { MediaView } from '#lib/ui/types.js';
   import { long } from '../card/badges';
@@ -20,22 +21,22 @@
   import TitleMenu from '../card/menu/TitleMenu.svelte';
   import Title from '../card/Title.svelte';
   import type { Clip } from '../card/trailers';
-  import { useFoot } from '../foot.svelte';
+  import { useAlong } from '../foot.svelte';
   import { meets } from '../makers/leads.svelte';
   import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
-  import { cardOf, picturesOf } from '../pictures';
+  import Reading from '../reading/ReadingPage.svelte';
+  import { cardOf, picturedAs, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import { useBar } from '../search/bar.svelte';
   import { factsOf, heroOf, nameOf, shownOf } from '../titles';
   import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
   import Episodes from './Episodes.svelte';
   import Friends from './Friends.svelte';
-  import MovieLine from './MovieLine.svelte';
+  import { movieLine, reachedIn, setLine, showLine } from './lines';
   import { day, episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
   import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
   import { allOf, counted, reached } from './seasons';
-  import ShowLine from './ShowLine.svelte';
   import { coast, type Source } from './source';
   let { id, onname, from = coast, does }: {
     id: string;
@@ -54,14 +55,16 @@
 
   /** `other`: Coast knows it, and it is not something to watch. `gone`: there is no such title. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'other' | 'gone' | 'failed'>('loading');
+  /** A book or a comic, which has a page of its own kind. */
+  let reading = $state.raw<ReadingDetailData>();
   let chosen: string | undefined = $state(), whole = $state<Page>();
   /** Which season someone came here for. */
   let asked: number | undefined;
   /** All of a show's episodes. After a change they stay on the screen until they were read again. */
   let episodes = $state.raw<MediaView[] | 'failed'>();
   let round = $state(0);
-  /** The episode that is wide, and the one the line is at when that is not where you are. */
-  let opened = $state<string>(), watched = $state<string>(), row = $state<Episodes>();
+  /** The episode that is wide, and the one the line is at when that is not where you are. In a collection that is a title. */
+  let opened = $state<string>(), watched = $state<string>(), row = $state<Episodes>(), titles = $state<Section>();
   /** The second of the movie someone looks at, when that is not where they stopped. */
   let look = $state<number>();
   let asking: AbortController | undefined;
@@ -69,11 +72,13 @@
   async function load(quiet = false) {
     asking?.abort();
     const mine = asking = new AbortController(), { signal } = mine;
-    if (!quiet) { stage = 'loading'; detail = undefined; episodes = undefined; opened = watched = chosen = look = undefined; }
+    if (!quiet) { stage = 'loading'; detail = undefined; reading = undefined; episodes = undefined; opened = watched = chosen = look = undefined; }
     try {
       let answer = await from.read(id, signal);
       lives('item' in answer ? answer.item.kind : answer.reading.kind);
-      if ('reading' in answer || !screened(answer.item.kind)) { stage = 'other'; return; }
+      if ('reading' in answer) { stage = 'other'; if (!from.visits) { reading = answer.reading as ReadingDetailData; onname?.(reading.item.title); } return; }
+      // What has a page elsewhere is shown there, also for who came by an old address.
+      if (!screened(answer.item.kind)) { const to = shownOf(answer.item).href; if (!from.visits && !to.startsWith('/media/')) await goto(to, { replaceState: true }); else stage = 'other'; return; }
       const at = from.visits ? { id: answer.item.id } : standsOn(answer);
       if (at.id !== answer.item.id) answer = await from.read(at.id, signal);
       if ('reading' in answer) { stage = 'other'; return; }
@@ -87,7 +92,7 @@
   }
   $effect(() => { void id; untrack(() => void load()); return () => asking?.abort(); });
   let seen: string | undefined;
-  $effect(() => { const now = revision; untrack(() => { if (seen !== undefined && seen !== now && stage === 'ready') void load(true); seen = now; }); });
+  $effect(() => { const now = revision; untrack(() => { if (seen !== undefined && seen !== now && (stage === 'ready' || reading)) void load(true); seen = now; }); });
   // The episodes come right after the page itself, and all at once: they are one row.
   const show = $derived(detail?.item.kind === 'show' && detail.seasons.length ? detail.item.id : undefined);
   $effect(() => {
@@ -157,7 +162,7 @@
   const rates = $derived(can.use && !own.comes && moment !== 'seen');
   const stars = $derived(moment === 'seen' && !clip);
   const sets = $derived(item?.kind === 'movie' && !from.visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
-  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['story', 'friends', 'cast', 'trailers', 'about']);
+  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'trailers', 'about']);
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -165,7 +170,7 @@
   });
   const lead = $derived.by((): Featured | undefined => {
     if (!plain || !detail || !item) return undefined;
-    if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
+    if (clip) return { ...plain, id: `${item.id}-${clip.id}`, art: [clip.picture, ...picturedAs(plain.art, {})], note: clip.name, trailer: { src: clip.url, part: parts[clip.id]?.part, wait: !parts[clip.id] } };
     if (moment === 'halfway' && here) {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
@@ -173,10 +178,12 @@
     if (!episode) return { ...plain, note: from.visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
-      id: episode.id, name: episode.title, art: episode.backdrop ?? plain.art, path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
+      id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || !!from.visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
       facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: from.visits ? undefined : episodeNote(episode),
     };
   });
+  /** All of it stands at the foot, as the top only has room for its first lines. It is about whatever stands up there. */
+  const story = $derived(episode ? episode.overview : plain?.story);
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
   const about = $derived(episode ?? item), goes = $derived(episode ?? detail?.next ?? undefined);
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), scores = $derived(scoresOf(tmdb, trakt)), reviews = $derived(reviewsOf(tmdb, trakt)), details = $derived(detail && known ? detailsOf(from.visits ? { ...detail, availability: [] } : detail, tmdb) : []);
@@ -189,7 +196,17 @@
   /** The line goes along with the row, and says nothing of its own while that is where you are. */
   const looked = $derived.by(() => { const one = watched === undefined ? -1 : line.findIndex(({ item: it }) => it.id === watched); return one < 0 || one === Math.floor(at) ? undefined : one; });
   const begins = $derived(Math.max(0, list.findIndex(({ item: one }) => one.id === (watched ?? line[Math.min(line.length - 1, Math.floor(at))]?.item.id)) - (watched ? 0 : 2))); // by hand: with the two before it, to see where you came from
-  useFoot(() => (stage !== 'ready' ? undefined : moment === 'halfway' && here && length > here ? movieLine : line.length > 1 ? showLine : undefined));
+  // A collection: how far you are in it, and which title is in view.
+  const members = $derived(from.visits ? [] : detail?.members ?? []), reach = $derived(reachedIn(members, (one) => changed.of(one))), inView = $derived.by(() => { const one = members.findIndex(({ id }) => id === watched); return one < 0 || one === Math.floor(reach) ? undefined : one; });
+  const coming = $derived(members[Math.floor(reach)] ?? members[0]), begun = $derived(!!coming && !!factsOf(coming).left), playSet = $derived(coming && can.play && item ? () => void plays.media(coming.id, { continuationId: item.id }) : undefined);
+  useAlong(() => {
+    if (stage !== 'ready' || !item) return undefined;
+    const what = { id: item.id, name: nameOf(item), onplay: playNext };
+    if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
+    if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); } });
+    if (members.length > 1) return setLine({ ...what, onplay: playSet, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
+    return undefined;
+  });
 </script>
 
 {#snippet actions(it: Featured)}
@@ -212,7 +229,7 @@
           {/if}
           {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}
           {#if it.id !== item.id}<Button bare material="none" icon="close" label={`Back to ${nameOf(item)}`} onclick={() => (chosen = undefined)} />
-          {:else if look !== undefined}<Button bare material="none" icon="close" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
+          {:else if look !== undefined}<Button bare material="none" icon="history" label="Back to where you are" onclick={() => (look = undefined)} />{/if}
         {/snippet}
       </TitleMenu>
     {/key}
@@ -231,28 +248,24 @@
   {/if}
 {/snippet}
 {#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away={!!href} />{/each}{/snippet}
-{#snippet movieLine(shown: boolean)}{#if item}<MovieLine name={nameOf(item)} {scenes} {here} {length} bind:look={() => look, (to) => { look = to; chosen = undefined; }} {shown} onplay={playNext} />{/if}{/snippet}
-{#snippet showLine(shown: boolean)}{#if item}<ShowLine name={nameOf(item)} all={line} {at} look={looked} {shown} label={next && factsOf(next).left ? 'Resume' : 'Play'} onlook={(to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); }} onplay={playNext} />{/if}{/snippet}
 
 {#snippet part(which: Row)}
-  {#if which === 'story'}
-    <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
-    {#if screen.narrow && lead?.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
-  {:else if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
+  {#if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
   {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew" href={from.visits || !item ? undefined : castHref(item.id)}>{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : personHref(one)} onclick={from.visits ? undefined : meets({ id: one, name, art, line: as || undefined })} />{/each}</Section>{/if}
   {:else if which === 'trailers'}
     {#if clips.length && item}
       <Section title="Trailers">
         {#each clips as one (one.id)}
-          <Card shape="wide" caption name={one.name} art={[`${one.picture}&size=card`, ...picturesOf(item, true)]} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => screenClip(one) }} onpoint={(is) => { if (is) measure(one); }} onclick={() => screenClip(one)} />
+          <Card shape="wide" caption name={one.name} art={[`${one.picture}&size=card`, ...picturedAs(picturesOf(item, true), {})]} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => screenClip(one) }} onpoint={(is) => { if (is) measure(one); }} onclick={() => screenClip(one)} />
         {/each}
       </Section>
     {/if}
   {:else if which === 'set'}{#if sets.length}<Section title="Collections" foot steps>{#each sets as one (one.id)}<Deck name={nameOf({ kind: 'collection', title: one.title })} line={`${one.items.length} titles`} arts={one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3)} onclick={() => void goto(`/media/${one.id}`)} />{/each}</Section>{/if}
   {:else}
-    {#if known && item && (rates || scores.length || details.length)}
+    {#if item && (story || (known && (rates || scores.length || details.length)))}
       <Section title="About" list>
-        {#if rates || scores.length || reviews.length}
+        {#if story}<Swap id={episode?.id ?? item.id} what={story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap>{/if}
+        {#if known && (rates || scores.length || reviews.length)}
           <Cells label="Ratings">
             {#if rates}<TitleMenu title={shownOf(item)} now={own} {can}>{#snippet children(_menu, _behind, _request, it)}{#if it}<Cell icon="star" label="You"><Rating value={own.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/if}{/snippet}</TitleMenu>{/if}
             {#each scores as { from, value, href } (from)}<Cell icon="globe" label={from} {value} {href} away={!!href} />{/each}
@@ -265,13 +278,15 @@
   {/if}
 {/snippet}
 
-{#if stage === 'other'}<NotYet />
+{#if reading}<Reading detail={reading} known={others} />
+{:else if stage === 'other'}<NotYet />
 {:else}
   <Page {hero} bind:this={whole}>
     {#if stage === 'ready' && item}
       {#if show}<Episodes bind:this={row} all={episodes === 'failed' ? 'failed' : episodes && list} from={begins} {chosen} bind:opened onlook={(one) => (watched = one)} onchoose={choose} />
       {:else if detail?.members.length && !from.visits}
-        <Section title="In this collection">{#each detail.members as one (one.id)}<Title title={shownOf(one)} />{/each}</Section>
+        <!-- In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked. -->
+        <Section title="In order" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still guide onpoint={(is) => { if (is) watched = one.id; }} /></Rank>{/each}</Section>
       {/if}
       {#if after.length}<Section title="What comes next" size="large" steps>{#each after as one (one.id)}<Title large title={shownOf(one)} />{/each}</Section>{/if}
       {#each rows as which (which)}{@render part(which)}{/each}

@@ -66,7 +66,7 @@
   .drain::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) calc(4 * var(--opacity-hover)), transparent); transform-origin: left; scale: var(--left) 1; }
   .small { --outer-card: var(--size-dial); }
   .words { display: flex; align-items: center; gap: var(--space-gap); text-align: start; }
-  .strip { width: min(var(--size-panel), 100vw - 2 * var(--space-edge)); }
+  .strip { width: min(var(--size-panel), var(--width-page)); }
   .run { flex: 1; display: flex; align-items: center; gap: var(--space-nest); }
   .line { --left: 1; flex: 1; height: var(--space-tight); margin-inline: var(--space-nest); border-radius: var(--radius-round); overflow: clip; background: var(--fill-quiet); }
   .line i { display: block; height: 100%; width: calc(100% * (1 - var(--left))); border-radius: inherit; background: var(--ink); }

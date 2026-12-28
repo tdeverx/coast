@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
+  import { grey } from '../materials/grey';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { nearScreen } from '../materials/near';
@@ -48,7 +49,7 @@
     let sheet: ReturnType<typeof windowIn> | undefined, round: ReturnType<typeof ball> | undefined;
     const begins = () => { sheet = windowIn(sign, ...inks); round = undefined; };
     begins();
-    const one = drawnOn(canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
+    const one = drawnOn(link, canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
       if (as === 'wall') { sheet?.(frame, named); } else if (frame.part === 'world') (round ??= ball(sign, frame.picture(0)))(frame);
     });
     let there = true, asked = false, size = () => {};
@@ -75,7 +76,7 @@
       asked = true;
       void more().then((others) => { if (there) others.filter((art) => !all.includes(art)).forEach((art, i) => load(art, all.length + i)); }, () => { asked = false; });
     };
-    return () => { there = false; under = []; moving = undefined; further = () => {}; sight(); size(); };
+    return () => { there = false; one.end(); under = []; moving = undefined; further = () => {}; sight(); size(); };
   };
   // It is drawn once for every picture of the screen, by nobody else: while someone points at it, and a moment after until it has come to rest.
   let scrolls = false, rest = () => {};
@@ -87,6 +88,8 @@
     rest = link.glide((dt) => { moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || !settled()); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
+  // Pointed at, all on it has its colours, see `Look`. Those of a planet go round outside of that, so the whole of it says so.
+  $effect(() => { void grey.on; void near; moving?.draw(); });
   let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
   /** There is glass over it, also while that goes. Without this it would have to read a wall that still moves anew each time. */
   let covered = $state(false);
@@ -98,7 +101,7 @@
 
 {#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} data-greys={near ? 'off' : undefined} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>
@@ -125,7 +128,7 @@
   i { position: absolute; inset: 0; background: color-mix(in srgb, var(--canvas) calc(var(--aside) * var(--opacity-shade)), transparent); }
 
   /* The planet stands in the middle, and its titles go past it on both sides. by hand: how wide that is */
-  [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc((100vw - 2 * var(--space-edge)) / 1.55)); } /* by hand: as said above, and never wider than the page */
+  [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc(var(--width-page) / 1.55)); } /* by hand: as said above, and never wider than the page */
   /* It is as high as the planet, so what is above and below stands as near as it does to a card. The orbit goes on past that, over the name too. */
   [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); height: calc(var(--tall) * 0.66); } /* by hand: as said above, and the size of the planet */
   .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: 0; left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
@@ -140,6 +143,6 @@
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
   /* A wall of posters, leaning. Its name is drawn on it, so the glass over it sees the whole of it. */
-  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; }
+  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: var(--width-page); overflow: hidden; }
   canvas { font: var(--text-title); letter-spacing: var(--tracking-tight); display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
 </style>

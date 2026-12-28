@@ -13,7 +13,7 @@
   import { holds } from './holds';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
 
-  let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, heights = new Map(), onmove, onlaid, onend, children }: {
+  let { label, items, key, kind = () => '', gap = 'gap', scroller = $bindable(), grows = false, heights = new Map(), onmove, onlaid, onend, onat, children }: {
     /** For a screen reader. */
     label: string;
     /** All of them, in the order they stand. */
@@ -36,6 +36,8 @@
     onlaid?: () => void;
     /** Less than a screen and a half is left of it, so what is still to come can be asked for. Said again whenever it changed and that is still so. */
     onend?: () => void;
+    /** Another one stands at the top now: where someone scrolled to, or where `show` went, also when the end of the page keeps it lower. */
+    onat?: (key: string) => void;
     /** Draws one. */
     children: Snippet<[item: T]>;
   } = $props();
@@ -94,6 +96,14 @@
   /** How far the list has gone past the top of what it scrolls in. */
   const above = () => (scroller === document.scrollingElement ? 0 : scroller!.getBoundingClientRect().top) - list!.getBoundingClientRect().top;
 
+  /** Which one it last said is at the top. */
+  let topmost: string | undefined;
+  function tops() {
+    if (!onat || !list || !scroller || !laid.keys.length) return;
+    const last = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop <= 1 && scroller.scrollTop > 1;
+    const now = aim !== undefined && laid.index.has(aim) ? aim : last ? laid.keys.at(-1)! : laid.keys[under(laid, seen - off + parseFloat(getComputedStyle(list.firstElementChild ?? list).scrollMarginTop) + 1)]!;
+    if (now !== topmost) onat((topmost = now));
+  }
   function look() {
     if (!scroller || !list) return;
     seen = above(); tall = scroller.clientHeight;
@@ -101,6 +111,7 @@
     const next = around(laid, seen - off, seen - off + tall, reach, made);
     if (next.first !== made.first || next.last !== made.last) made = next;
     if (onend && told !== laid && laid.at.at(-1)! + off - seen - tall < 1.5 * tall) { told = laid; onend(); } // by hand: as said above
+    tops();
     // At the start there is no room left to be off in.
     if (off && (!busy || next.first === 0 || laid.at[next.first]! + off < 0)) { owed -= off; off = 0; }
   }
@@ -219,7 +230,7 @@
     // Holding on to what stands under a list that grows, the browser would go down with it, and more would be asked for without end.
     const still = resized(sized, node, found), free = holds(found, 'overflow-anchor', 'none');
     alive = true;
-    const quiet = () => { busy = false; look(); }, lets = () => { aim = undefined; };
+    const quiet = () => { busy = false; look(); }, lets = ({ defaultPrevented }: Event) => { if (!defaultPrevented) aim = undefined; };
     for (const by of ['wheel', 'touchmove', 'keydown'] as const) (found === document.scrollingElement ? document : found).addEventListener(by, lets, { signal, passive: true });
     const scrolled = () => { busy = true; clearTimeout(rest); rest = setTimeout(quiet, waits.pauses); look(); };
     (found === document.scrollingElement ? document : found).addEventListener('scroll', scrolled, { signal, passive: true });

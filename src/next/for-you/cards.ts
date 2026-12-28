@@ -17,7 +17,7 @@ export type One = {
 /** Something on television. `at` in minutes since midnight. */
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
 export type Channel = { name: string; art?: string; href?: string; all: Slot[] };
-export type Pile = { id: string; name: string; line: string; arts: string[]; href: string;
+export type Pile = { id: string; name: string; line?: string; arts: string[]; href: string;
   /** Its name as a picture. */
   logo?: string;
   /** Others of it, for one that goes on showing something else. */
@@ -33,6 +33,11 @@ export type Filled = { cards: One[]; piles?: Pile[]; meet?: [MediaView, MediaVie
 /** What a row has in its title to choose from: how many stars, until when, or which network or studio. */
 export type Choice = string | number;
 
+/** What someone does with it. */
+export const doingOf = ({ item, thing }: Shown) => (item ? 'watch' : thing?.kind === 'game' ? 'play' : 'read');
+/** Everything there is to do in a row, always in the same order. */
+export const doingsOf = (cards: One[]) => ['watch', 'read', 'play'].filter((doing) => cards.some(({ title }) => doingOf(title) === doing));
+
 /** Any of them, in any order. */
 export const some = <Item>(all: Item[], many: number) => all.map((one) => [Math.random(), one] as const).sort(([a], [b]) => a - b).slice(0, many).map(([, one]) => one);
 /** Fewer than this is no row. */
@@ -46,8 +51,9 @@ export function featuredOf({ items, counts }: Pick<CollectionsAnswer, 'items' | 
 }
 /** What it has in common with all of these, by what the catalogue says it is. */
 export const shares = (item: MediaView, ...all: MediaView[]) => upper((item.genres ?? []).filter((genre) => all.every(({ genres }) => genres?.includes(genre))).slice(0, 2).join(', ').toLowerCase());
-export const made = ({ genres, runtimeMinutes, year }: MediaView) => [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', ');
-export const card = (item: MediaView, line: string | undefined, more: Omit<One, 'title'> = {}): One => ({ title: { ...shownOf(item), line: line || (item.year ? String(item.year) : undefined) }, ...more });
+/** What it is like and how long, or what its card says of it anyway. */
+export const made = (item: ShelfItem) => { if (!known(item)) return undefined; const { genres, runtimeMinutes, year } = item; return [genres?.[0], runtimeMinutes ? long(runtimeMinutes) : year && String(year)].filter(Boolean).join(', '); };
+export const card = (item: ShelfItem, line: string | undefined, more: Omit<One, 'title'> = {}): One => ({ title: { ...shownOf(item), ...(line ? { line } : known(item) && { line: item.year ? String(item.year) : undefined }) }, ...more });
 
 /** Two by name, more as how many. */
 export const and = (names: string[]) => (names.length > 2 ? `${names[0]} and ${names.length - 1} others` : names.join(' and '));

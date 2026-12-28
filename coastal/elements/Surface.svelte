@@ -166,7 +166,7 @@
   /* Without a body of its own, what is round it already counts. */
   :global(.coastal-surface:is([data-material='line'], [data-material='none'])) { --gone: var(--outer-gap, 0px); }
   :global(.coastal-surface[data-fit]) { width: max-content; max-width: 100%; }
-  :global(.coastal-surface[data-size='small']) { --height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  :global(.coastal-surface[data-size='small']) { --height: var(--size-control-small); }
   /* A finger gets a whole control's height all the same. */
   :global(.coastal-surface[data-size='small'][data-press])::after { content: ''; position: absolute; inset: calc(-1 * var(--space-nest)) calc(-1 * var(--space-tight)); }
   :global(.coastal-surface[data-size='row']) { --height: var(--height-row); }

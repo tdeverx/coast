@@ -42,7 +42,7 @@
 <style>
   .spot { --rise: 0px; position: absolute; right: var(--space-edge); bottom: calc(var(--space-edge) + var(--rise)); opacity: 0; visibility: hidden; }
   .spot:is([data-idea='2'], [data-idea='3'], [data-idea='4'], [data-idea='6']) { left: var(--space-edge); }
-  .lead { display: grid; gap: var(--space-edge); max-width: var(--width-copy); }
+  .lead { display: grid; gap: var(--space-edge); max-width: var(--width-read); }
   .names { display: grid; gap: var(--space-nest); text-align: start; }
   .does { display: flex; flex-wrap: wrap; gap: var(--space-gap); }
   /* Without glass the first one starts where the words do. */

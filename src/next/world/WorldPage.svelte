@@ -1,4 +1,4 @@
-<!-- A whole world as one timeline. It opens where you are in it, and its foot is a player's bar for all of it. -->
+<!-- A whole world as one timeline. It opens where you are in it, and the bar at the foot goes along all of it. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -6,10 +6,12 @@
   import { ApiError, api } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { WorldAnswer } from '#lib/worlds/model.js';
-  import { useFoot } from '../foot.svelte';
+  import { canOf } from '../card/menu/can';
+  import { useAlong } from '../foot.svelte';
   import { useBar } from '../search/bar.svelte';
   import EveryLine from './EveryLine.svelte';
-  import Progress from './Progress.svelte';
+  import { worldLine } from './line';
+  import Orders from './Orders.svelte';
   import Timeline from './Timeline.svelte';
   import { Trip } from './trip.svelte';
   import { Verse } from './verse.svelte';
@@ -37,11 +39,12 @@
   $effect(() => { void id; untrack(() => void load()); return () => asking?.abort(); });
   let known: string | undefined;
   $effect(() => { const now = revision; untrack(() => { if (known !== undefined && known !== now && stage === 'ready') void load(true); known = now; }); });
-  useFoot(() => (stage === 'ready' ? progress : undefined));
+  const can = $derived(canOf(page.data));
+  useAlong(() => (stage === 'ready' && verse ? worldLine({ verse, trip, may: can.play, orders }) : undefined));
   const empty = $derived<Featured>(stage === 'gone' ? { id: 'gone', name: 'This world isn’t here', story: 'It may have been renamed, or the link is not right.', sky: 'dusk' } : { id: 'failed', name: 'This page can’t be reached', story: 'Coast did not answer. Try again in a moment.', sky: 'dusk' });
 </script>
 
-{#snippet progress(shown: boolean)}{#if verse}<Progress {verse} {trip} {shown} />{/if}{/snippet}
+{#snippet orders()}{#if verse}<Orders {verse} />{/if}{/snippet}
 {#snippet hero()}
   {#if stage === 'loading'}<Hero full titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
   {:else}<Hero full titles={[empty]}>{#snippet actions()}

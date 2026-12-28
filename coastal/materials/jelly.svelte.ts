@@ -10,7 +10,7 @@ import { moves } from '../tokens/hands';
 import { capture, clickGuard, controlDragPad, controlSurface, pointIn, rectIn, reducedMotion } from './liquid-glass/control-surface.svelte';
 import { createLensMachine, lensRoom, lensShapes, type LensLayout, type LensMachine } from './liquid-glass/vendor/motion/lens';
 import { resolveColor } from './liquid-glass/vendor/core/color';
-import type { Rgba } from './liquid-glass/vendor/protocol';
+import type { Rgba, Shape } from './liquid-glass/vendor/protocol';
 import type { GlassSurfaceHandle, Rect } from './liquid-glass/vendor';
 import { handSpeed } from './hand';
 import { pointed } from './pointed';
@@ -26,10 +26,12 @@ const CLEAR: Rgba = [0, 0, 0, 0];
  *
  * `view` is what scrolls in it when there are more than fit. Then the clear glass stands still in the middle, and the choices flow under it.
  * What a choice says is only ever in its own colour. The glass turns from the tint of the one into that of the other on its way.
+ * `upright`, they stand under each other. Everything here is worked out as if they lay side by side, and turned on its way in and out.
+ * `live`, a hand anywhere on it takes the clear glass there at once, and each one it comes to is chosen. What is chosen from outside then only slides.
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow, upright = () => false, live = () => false, onhold }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
@@ -42,10 +44,18 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   pick: (index: number) => void;
   /** A mouse takes the choices along by so many px, and lets go of them at a speed, per second. A finger scrolls by itself. */
   flow?: { by: (px: number) => void; land: (speed: number) => void };
+  upright?: () => boolean;
+  live?: () => boolean;
+  /** A hand is on it, or has let go. */
+  onhold?: (on: boolean) => void;
 }) {
+  /** What is up and down lies left and right in here, and the other way round. */
+  const lie = <Box extends Rect>(r: Box): Box => (upright() ? { ...r, x: r.y, y: r.x, width: r.height, height: r.width } : r);
+  const lieAt = (p: Point): Point => (upright() ? { x: p.y, y: p.x } : p);
+  const stand = (shape: Shape): Shape => (upright() ? { ...shape, rect: lie(shape.rect), radii: [shape.radii[0], shape.radii[3], shape.radii[2], shape.radii[1]], ...(shape.give && { give: [shape.give[1], shape.give[0]] }) } : shape);
   let machine: LensMachine | undefined, layout: LensLayout | undefined, items: HTMLElement[] = [];
   let room = $state.raw({ lensHeight: 0, overhang: 0, overhangY: 0 });
-  let pointer: number | undefined, over: number | null = null, down = false;
+  let pointer: number | undefined, over: number | null = null, down = false, passed = -1;
   const guard = clickGuard(), highlight = useHighlight(), here = useTheme();
   $effect(() => { highlight(); untrack(() => glass.wake()); });
 
@@ -86,9 +96,9 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       const own = tones(node), lead = middle(frame.lens);
       const colour = own[0]?.colour, rest = parseFloat(getComputedStyle(node).getPropertyValue('--opacity-rest')) / 100;
       const chosenInk = colour ? [colour[0], colour[1], colour[2], rest] as const : undefined;
-      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true });
+      const shapes = lensShapes(frame, { bar: 'capsule', segment: null, restBar: layout.bar, selectionColor: chosenInk, selectionInks: upright() ? undefined : inksOf(own), lensTint: blend(own.map(({ glass }) => glass), lead), tabBar: true }).map(stand);
       // What lies on it, like snow, goes along when it grows or is pulled.
-      reaches(node, shapes[0]!.rect, layout.bar);
+      reaches(node, shapes[0]!.rect, lie(layout.bar));
       // The same steps as everything else: on is one, pointed at is one more, held is three. by hand: steps, see tokens/ink.css
       const steps = down && machine.dragging ? 3 : 1 + Number(over !== null && over === machine.selected);
       const chosen = blend(own.map(({ tint }) => tint(steps)), lead), pointed = resolveColor(tintOf(1, node)!, node);
@@ -149,24 +159,26 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     if (!node?.offsetWidth) return;
     items = choices(node);
     const row = view?.();
-    scrolls = !!row && row.scrollWidth / lists() > row.clientWidth + 1;
+    const up = upright();
+    scrolls = !!row && (up ? row.scrollHeight / lists() > row.clientHeight + 1 : row.scrollWidth / lists() > row.clientWidth + 1);
+    const long = up ? node.offsetHeight : node.offsetWidth;
     layout = {
-      bar: { x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight },
-      segments: items.map((item): Rect => (scrolls ? inSight(rectIn(item, node), node.offsetWidth) : rectIn(item, node))),
+      bar: lie({ x: 0, y: 0, width: node.offsetWidth, height: node.offsetHeight }),
+      segments: items.map((item): Rect => (scrolls ? inSight(lie(rectIn(item, node)), long) : lie(rectIn(item, node)))),
       disabled: items.map(off),
       dpr: devicePixelRatio || 1,
     };
     if (!items.length) return;
-    const index = Math.max(0, at()), locked = scrolls && lists() > 1, now = row?.scrollLeft ?? 0;
+    const index = Math.max(0, at()), locked = scrolls && lists() > 1, now = (up ? row?.scrollTop : row?.scrollLeft) ?? 0;
     if (!jump) machine?.flow(now - left);
     left = now;
-    if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', calm: true, reducedMotion });
+    if (!machine) machine = createLensMachine(layout, index, { profile: 'tabBar', calm: true, steps: live(), reducedMotion });
     else {
       machine.layout(layout);
-      if (index !== machine.selected || jump) machine.select(index, !jump);
+      if (index !== machine.selected || jump) machine.select(index, !jump, undefined, !live());
     }
     machine.hold(locked);
-    const next = lensRoom(layout, 'tabBar');
+    const lying = lensRoom(layout, 'tabBar'), next = up ? { ...lying, overhang: lying.overhangY, overhangY: lying.overhang } : lying;
     if (next.lensHeight !== room.lensHeight || next.overhang !== room.overhang || next.overhangY !== room.overhangY) room = next;
     glass.wake();
   }
@@ -186,7 +198,9 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     measure();
     const index = nearest(point.x);
     if (!machine || index < 0 || off(items[index])) return false;
-    down = true;
+    down = true; passed = index;
+    onhold?.(true);
+    if (live() && !scrolls && index !== machine.selected) { machine.select(index, true, undefined, false); pick(index); }
     machine.press(index, point);
     if (scrolls && flow) {
       hold = { from: point.x, at: point.x, goes: false };
@@ -198,6 +212,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   }
   function move(point: Point) {
     machine?.move(point);
+    if (live() && !hold && down) { const index = nearest(point.x); if (index !== passed && !off(items[index])) { passed = index; pick(index); } }
     if (hold) {
       hand.at(point.x);
       // A press that trembles is still a press.
@@ -208,6 +223,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   }
   function end(commit: boolean) {
     pointer = undefined; down = false;
+    onhold?.(false);
     const row = hold, speed = hand.letGo() ?? 0;
     hold = undefined;
     if (!machine?.touching) return;
@@ -218,7 +234,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       return glass.wake();
     }
     const next = machine.release(commit);
-    if (commit) { guard.mark(); pick(next); }
+    if (commit) { guard.mark(); pick(next); } else if (live()) machine.select(Math.max(0, at()), true, undefined, false);
     glass.wake();
   }
   function point(index: number | null) {
@@ -228,7 +244,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     machine?.raise(index !== null);
     glass.wake();
   }
-  const padded = controlDragPad(track, () => !scrolls, { down: start, move, up: end });
+  const padded = controlDragPad(track, () => !scrolls, { down: (spot) => start(lieAt(spot)), move: (spot) => move(lieAt(spot)), up: end });
 
   $effect(() => {
     const node = track();
@@ -247,12 +263,12 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
     const mine = (event: PointerEvent) => event.pointerId === pointer;
     node.addEventListener('pointerdown', (event) => {
       // With a key held down a link opens somewhere else, and that is the browser's.
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || pointer !== undefined || ((padded() || scrolls) && event.pointerType === 'touch') || !start(pointIn(event, node))) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || pointer !== undefined || ((padded() || scrolls) && event.pointerType === 'touch') || !start(lieAt(pointIn(event, node)))) return;
       pointer = event.pointerId;
       capture(node, event);
     }, { signal });
     node.addEventListener('pointermove', (event) => {
-      const spot = pointIn(event, node);
+      const spot = lieAt(pointIn(event, node));
       if (mine(event)) move(spot);
       if (event.pointerType === 'mouse') { last = spot; if (near) aim(); }
     }, { signal });
@@ -268,7 +284,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   });
   $effect(() => {
     const index = at();
-    untrack(() => { if (machine && index >= 0 && index !== machine.selected) machine.select(index); glass.wake(); });
+    untrack(() => { if (machine && index >= 0 && index !== machine.selected) machine.select(index, true, undefined, !live()); glass.wake(); });
   });
 
   return {

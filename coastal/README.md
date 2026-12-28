@@ -113,11 +113,13 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | Attribute | What it is |
 | --- | --- |
 | `data-tone` | The colour of what is said, as `var(--tone)`. A tinted `Surface` has it too |
+| `data-grey` | What draws a picture that is in black and white while `grey` is on, for whatever is no `<img>`. An `<img>` needs nothing: its address says so, see [Media](docs/Media.md) |
+| `data-greys` | Whether such pictures in it are in black and white. `off` gives them their colours back, like on what is pointed at. The nearest one counts. For a part of the screen there is [Greys](docs/Greys.md) |
 | `data-cover` | A picture that fills its box and is cut off where that ends. `data-cover="out"` takes it out of the flow |
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |
 
-A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What steps back does so by `--opacity-shade`.
+A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. A line that leads from one thing to the next is `--size-thread` thick, `--ink` as far as someone has come and `--fill-ahead` after that. What steps back does so by `--opacity-shade`.
 
 ## Corners
 

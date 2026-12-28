@@ -103,7 +103,7 @@
   .thing { --asked: 0px; position: relative; max-width: 100%; }
   .wide { width: min(100%, var(--size-panel)); }
   .asked { width: min(100%, var(--asked)); }
-  .words { display: grid; gap: var(--space-nest); max-width: var(--width-copy); }
+  .words { display: grid; gap: var(--space-nest); max-width: var(--width-read); }
   /* Half of what a screen has between its two blurs, so as much is left for the options. */
   .preview { --corner: var(--radius); --side: var(--size-panel); display: grid; position: relative; height: calc((100svh - 2 * var(--reach-blur) - 2 * var(--space-section)) / 2); background: var(--fill-quiet); overflow: hidden; pointer-events: auto; }
   .preview > .middle { position: relative; padding: var(--space-gap); overflow: hidden; }

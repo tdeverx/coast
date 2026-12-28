@@ -146,6 +146,8 @@ export interface BitmapItem extends ItemBase {
   readonly bitmap: number;
   /** The part of the bitmap to draw, in bitmap pixels. */
   readonly source: Rect;
+  /** Coast: how much of its colour is taken off, from 0 to 1. */
+  readonly grey?: number;
 }
 
 export type Item = BoxItem | BitmapItem;

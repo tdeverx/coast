@@ -103,7 +103,7 @@ async function episodesOf(userId:string,rows:any[]){
  const db=getSql(),found=await db<{id:string;show_id:string;title:string;season:number;episode:number;at:string|null}[]>`select e.media_id as id,e.show_id,m.title,e.season_number as season,e.episode_number as episode,to_char(own.release_date,'YYYY-MM-DD') as at
  from episodes e join media own on own.id=e.media_id join media m on m.id=e.show_id where e.media_id in ${db(ids)}`;
  const cards=await workCardsById(userId,userId,[...new Set(found.map(row=>row.show_id))]);
- return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,at:row.at}];}));
+ return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,at:row.at}];}));
 }
 async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>{
  const userId=user.id;

@@ -1,11 +1,18 @@
 import type { MediaView } from '#lib/ui/types.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import type { DynamicMedium } from './model';
 
 /** Something in your history that other titles can be like. `liked`: you said so, with a heart or a rating. */
-export type RowSeed = { item: MediaView; liked: boolean };
+export type RowSeed<Item extends ShelfItem = MediaView> = { item: Item; liked: boolean };
+/** A medium that is switched on. `much`: how many of its titles you have shown an interest in, which says how often it gets its turn. */
+export type RowMedium = { medium: DynamicMedium; much: number; /** Of what is not watched. Movies and shows have theirs in the plan itself. */ seeds: RowSeed<ShelfItem>[] };
 
 /** Which rows can be filled for someone, and with what. Nothing in it is a card yet. */
 export type RowPlan = {
+  /** Everything that is switched on, movies and shows among them. What you do most comes first. */
+  media: RowMedium[];
+  /** Friends can be asked what they are into. */
+  social: boolean;
   /** The strongest first. */
   seeds: RowSeed[];
   /** What you watch most, by the catalogue's own names. */
@@ -40,7 +47,8 @@ export type DecadesAnswer = { decades: Decade[] };
 export type RatedAnswer = { items: MediaView[]; watched: Record<string, string> };
 /** `plays`: how often you played something from it in the last 30 days. */
 export type AlbumsAnswer = { items: ShelfItem[]; plays: Record<string, number> };
-export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources'>;
+/** `available` and `canOpen`: whether it is there, so its picture can say so too. */
+export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | 'artworkSources' | 'available' | 'canOpen'>;
 /** `covers`: the first three of each, `counts`: how many it holds. */
 export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cover[]>; counts: Record<string, number> };
 /** `at`: which of them comes next, counted from 0. */

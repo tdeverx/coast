@@ -342,7 +342,7 @@ export async function askAccess(actor: SessionUser | null, raw: unknown) {
   const [asked] = await db<{ id: string }[]>`insert into access_asks(user_id, "right", value, why) values(${user.id}, ${input.right}, ${json(input.value)}::jsonb, ${input.why})
     on conflict (user_id, "right") where settled_at is null do update set value = excluded.value, why = excluded.why, created_at = now() returning id`;
   // An automation may answer it. It never holds up the asking.
-  if (input.right === 'bitrate') void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
+  void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, right: input.right, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
   return { ok: true };
 }
 /** What someone asked for and what became of it, newest first. */
@@ -379,7 +379,9 @@ export async function askForMember(actor: SessionUser, memberId: string, librari
   const [asked] = await db`insert into access_asks(user_id, "right", value, why, settled_at, settled_by, granted)
     select ${memberId}::uuid, 'libraries', ${json(libraries)}::jsonb, ${`${name} asks for them`}::text, ${gives ? db`now()` : null}::timestamptz, ${gives ? actor.id : null}::uuid, ${gives ? true : null}::boolean
     where not exists (select 1 from access_asks where user_id = ${memberId} and "right" = 'libraries' and coalesce(granted, true)) returning id`;
-  if (asked && !gives) await tellAdmins(memberId);
+  if (!asked || gives) return;
+  await tellAdmins(memberId);
+  void import('../automations/engine.server').then(({ fire }) => fire('access', { person: memberId, ask: asked.id, right: 'libraries', what: `${name} asks for them` }, `${asked.id}:${Date.now()}`)).catch(() => {});
 }
 /** Libraries for someone whose account came out of a home, within the limits they had there. */
 async function giveLibraries(admin: string | null, memberId: string, value: RightValue) {

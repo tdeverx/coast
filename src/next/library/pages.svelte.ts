@@ -1,4 +1,5 @@
 // A list of Coast's server that comes in pages: the first once it is shown, each next one when its end is near.
+import { untrack } from 'svelte';
 import { api, ApiError } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { List } from './lists';
@@ -58,4 +59,14 @@ export function pagesOf(list: List, of: string): Pages {
   last.set(list.id, { pages, of });
   if (last.size > 8) last.delete(last.keys().next().value!);
   return pages;
+}
+
+/** A list for as long as something shows it: read once, and read anew after a change while nobody went on in it. Another list takes its place, and `of` still has the one before while that goes. */
+export function showing(list: () => List, revision: () => string) {
+  const had = new Map<string, Pages>();
+  const pages = $derived.by(() => { const which = list(), now = untrack(() => pagesOf(which, revision())); had.set(which.id, now); return now; });
+  $effect(() => { const mine = pages; if (!untrack(() => mine.known)) void mine.first(); return () => mine.stop(); });
+  let seen = untrack(revision);
+  $effect(() => { const now = revision(); untrack(() => { if (now !== seen && pages.known && pages.short) void pages.first(); seen = now; }); });
+  return { get pages() { return pages; }, of: (id: string) => had.get(id)?.items ?? [] };
 }

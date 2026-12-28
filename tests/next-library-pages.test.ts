@@ -5,7 +5,7 @@ import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
 import { laterOf } from '../src/next/library/later';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
-import { answer, lotsOf, plain, settingsOf } from '../src/next/library/sentence';
+import { answer, lotsOf, marksOf, plain, settingsOf } from '../src/next/library/sentence';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, kind: 'movie', title: id, ...more }) as MediaView, first = new Date(2026, 0, 10);
 test('a day begins in the morning, so whoever is still up is on the evening before', () => {
@@ -70,4 +70,11 @@ test('the title says what is set, and an order is no reason to', () => {
 });
 test('a movie and a show are told apart by whatever they are called', () => {
   expect([['episode', 'show'], ['series', 'show'], ['film', 'movie'], ['movie', 'show'], ['album', 'movie'], ['album', '']].map(([kind, of]) => isOf(kind!, of!))).toEqual([true, true, true, false, false, true]);
+});
+test('along the side every letter is in its place, also one with nothing under it', () => {
+  const lots = lotsOf([title('Lantern'), title('1917')], 'title', 'movie'), marks = marksOf(lots, 'title');
+  expect(marks.map(({ says }) => says).join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ#');
+  expect(marks.filter(({ none }) => !none)).toEqual([{ id: 'L', says: 'L' }, { id: '#', says: '#' }]);
+  expect(marksOf(lotsOf([title('Солярис')], 'title', 'movie'), 'title')).toHaveLength(1);
+  expect(marksOf(lotsOf([title('a', { stars: 4 })], 'stars', 'movie'), 'stars')).toMatchObject([{ says: '4' }]);
 });

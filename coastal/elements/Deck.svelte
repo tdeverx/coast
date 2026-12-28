@@ -29,7 +29,7 @@
   const put = (name: '--deep' | '--thick', much: number) => (node: HTMLElement) => { node.style.setProperty(name, String(much)); };
 </script>
 
-<div class="deck" data-as={as} {@attach put('--thick', as === 'stack' ? under.length : 0)} {@attach here.watch} {@attach share('--near', () => near, 'push')}>
+<div class="deck" data-as={as} data-greys={near ? 'off' : undefined} {@attach put('--thick', as === 'stack' ? under.length : 0)} {@attach here.watch} {@attach share('--near', () => near, 'push')}>
   <div class="body">
     {#if as === 'pile'}
       {#if arts[2]}<span class="behind right"><Look {aside}><Media art={arts[2]} name="" /></Look></span>{/if}

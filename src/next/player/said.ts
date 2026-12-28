@@ -1,4 +1,4 @@
-// How subtitles look on this device: how large, which colour, and what they stand on. Kept in the browser, as their size always was. Apart from the rest, so a test can read it without Svelte.
+// How subtitles look on this device, and whether songs show their words. The look: how large, which colour, and what they stand on. Kept in the browser, as their size always was. Apart from the rest, so a test can read it without Svelte.
 import type { Wording } from 'coastal';
 import { tints, wording } from 'coastal/plain';
 import { keptSubtitleSize, subtitleSizes } from '#lib/playback/subtitle-fit.js';
@@ -21,3 +21,8 @@ export function keptLook(): Wording { let words: string | null = null; try { wor
 export function keepLook(look: Wording) { try { localStorage.setItem(KEY, JSON.stringify(look)); } catch { /* It holds until the page is left. */ } }
 /** One press smaller or larger, as far as it goes. */
 export const sized = (look: Wording, by: -1 | 1): Wording => ({ ...look, size: within(look.size + by * wording.step) });
+
+const LYRICS = 'coast:lyrics';
+/** Whether a song shows its words. It does until somebody turns them off here. */
+export function lyricsKept(): boolean { try { return localStorage.getItem(LYRICS) !== 'off'; } catch { return true; } }
+export function keepLyrics(on: boolean) { try { if (on) localStorage.removeItem(LYRICS); else localStorage.setItem(LYRICS, 'off'); } catch { /* It holds until the page is left. */ } }

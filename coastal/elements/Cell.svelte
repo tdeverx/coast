@@ -5,6 +5,7 @@
   import { tick, type Snippet } from 'svelte';
   import { useInside, useOpener } from '../layout/menus.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
+  import { pointed } from '../materials/pointed';
   import { inkOf } from '../materials/answer.svelte';
   import Shimmer from '../effects/Shimmer.svelte';
   import Icon, { type IconName } from './Icon.svelte';
@@ -16,11 +17,15 @@
   import Swap from '../materials/Swap.svelte';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { label, icon, art, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, only = false, details, open = $bindable(false), onreset, onclick, children }: {
+  let { label, icon, art, number, plays, line, long = false, value, heading = false, opens = false, pressed, disabled: off = false, busy = false, danger, tone, hint, href, away = false, menu, keeps = false, one = false, only = false, details, open = $bindable(false), onreset, onclick, children }: {
     label: string;
     icon?: IconName;
     /** A small picture in front, in place of the icon. */
     art?: string;
+    /** Which one it is, in place of the icon, like a song on its record. While it is pointed at, or has the keyboard, it makes way for a sign that says a press plays it. */
+    number?: number;
+    /** With a `number`: this one is what plays, or it is on hold. Then its sign stays, and says what a press does. */
+    plays?: 'now' | 'held';
     /** One line under the label. */
     line?: string;
     /** The line under it may take as many lines as it needs, for a few words of help. */
@@ -70,6 +75,16 @@
   const opener = useOpener(() => ({ label, menu: menu && (onreset ? choices : menu), element }));
   provideLine({ id: `${id}-label`, get label() { return label; }, get disabled() { return disabled; }, get busy() { return busy; }, get alone() { return only; }, holds: (press) => { control = press; return () => { control = undefined; }; }, works: (now) => { works = now; } });
 
+  let over = $state(false), keyed = $state(false);
+  /** What stands where its number is: what a press does to it, once someone is at it or it is on. */
+  const acts = $derived<IconName | undefined>(number === undefined || disabled ? undefined : plays === 'now' ? 'pause' : plays === 'held' || over || keyed ? 'play' : undefined);
+  $effect(() => {
+    if (number === undefined || !element) return;
+    const node = element, stop = new AbortController(), { signal } = stop, past = pointed(node, (is) => { over = is; });
+    node.addEventListener('focusin', () => { keyed = node.matches(':focus-visible'); }, { signal });
+    node.addEventListener('focusout', () => { keyed = false; }, { signal });
+    return () => { stop.abort(); past(); };
+  });
   const does = $derived(!!onclick || !!menu || !!details);
   const press = $derived(does || (href && inside) ? (event: MouseEvent) => {
     onclick?.(event);
@@ -117,7 +132,7 @@
 
 {#snippet choices()}<Cell icon="retry" label="Back to the default" onclick={onreset} />{@render menu?.()}{/snippet}
 
-{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text lines={long ? undefined : 1}>{label}</Text>{#if line}<Text role="small" quiet lines={long ? undefined : 1}>{line}</Text>{/if}</span></Stack>{/snippet}
+{#snippet name()}<Stack across gap="nest">{#if art}<Media size="control" shape="square" {art} name="" />{:else if number !== undefined}<span class="number"><Swap id={acts ?? 'number'} what={acts ?? number}>{#snippet children(what)}{#if typeof what === 'number'}<Text quiet counts>{what}</Text>{:else}<Icon name={what} />{/if}{/snippet}</Swap></span>{:else if icon}<Icon name={icon} {tone} />{/if}<span class="words" class:long><Text lines={long ? undefined : 1}>{label}</Text>{#if line}<Text role="small" quiet lines={long ? undefined : 1}>{line}</Text>{/if}</span></Stack>{/snippet}
 
 {#if heading}<div class="heading" data-ends="all"><Text role="small" quiet>{label}</Text></div>{:else}
 <Surface material="line" nest="tight" pressed={role ? undefined : pressed} {disabled} {busy} {danger} {hint} {href} {tells} answers={!!control} onclick={press} bind:element>
@@ -142,6 +157,8 @@
   /* A press right at the top or the bottom counts too. */
   .held { margin-block: calc(-1 * var(--space-tight)); padding-block: var(--space-tight); cursor: pointer; }
   .name { flex: 1 1 auto; min-width: 0; }
+  /* As wide as an icon or as two digits, so every name begins at the same place and nothing moves when one takes the place of the other. */
+  .number { display: grid; flex: none; place-items: center; width: var(--size-icon); }
   .lone { flex: 0 1 auto; }
   /* Beside the label, so that what is set stays where it is. */
   .reset { display: flex; flex: none; margin-inline: calc(-1 * var(--space-nest)) auto; }

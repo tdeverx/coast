@@ -171,9 +171,9 @@
   .line::before, .line::after {
     content: '';
     position: absolute;
-    left: calc(var(--size-control) + (var(--space-nest) - var(--size-line)) / 2);
-    width: var(--size-line);
-    background: var(--fill-quiet);
+    left: calc(var(--size-control) + (var(--space-nest) - var(--size-thread)) / 2);
+    width: var(--size-thread);
+    background: var(--fill-ahead);
   }
   .line::before { top: calc(var(--space-gap) / -2); bottom: calc(100% / 2 + var(--space-nest)); }
   .line::after { top: calc(100% / 2 + var(--space-nest)); bottom: calc(var(--space-gap) / -2); }
@@ -181,6 +181,6 @@
   [data-kind='day']::after { top: calc(100% / 2); }
   /* From where you last looked down to now it is lit. */
   [data-lit]::before, [data-lit]::after { background: var(--ink); }
-  [data-kind='looked']::before, [data-kind='now']::after { background: var(--fill-quiet); }
+  [data-kind='looked']::before, [data-kind='now']::after { background: var(--fill-ahead); }
   [data-end='first']::before, [data-end='last']::after { content: none; }
 </style>

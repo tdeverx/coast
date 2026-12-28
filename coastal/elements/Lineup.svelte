@@ -116,7 +116,7 @@
   .moves { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .held { z-index: 1; cursor: grabbing; }
   .lifts { --off: 0px; transform: translateY(var(--off)); }
-  .between { display: grid; place-items: center; height: calc(var(--size-control) - 2 * var(--space-nest) + 2 * var(--space-tight)); }
+  .between { display: grid; place-items: center; height: calc(var(--size-control-small) + 2 * var(--space-tight)); }
   button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   /* by hand: never so low that its words don't fit, with room above, between and below them */
   .piece { --long: 0; --corner: var(--radius); --side: max(calc(var(--long) * var(--minute)), calc(var(--size-control) + 3 * var(--space-gap))); position: relative; display: block; height: var(--side); overflow: hidden; background: var(--fill-quiet); }

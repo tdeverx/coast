@@ -173,7 +173,7 @@ function toItem(draft: Draft): Item {
       shadows: draft.shadows,
     };
   }
-  return { kind: "bitmap", ...base, bitmap: draft.res.bitmap, source: draft.source };
+  return { kind: "bitmap", ...base, ...(draft.grey ? { grey: draft.grey } : {}), bitmap: draft.res.bitmap, source: draft.source };
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) < 1e-3;
@@ -198,6 +198,7 @@ function itemEqual(a: Item, b: Item): boolean {
   if (a.kind === "bitmap" && b.kind === "bitmap") {
     return (
       a.bitmap === b.bitmap &&
+      a.grey === b.grey &&
       near(a.source.x, b.source.x) &&
       near(a.source.y, b.source.y) &&
       near(a.source.width, b.source.width) &&

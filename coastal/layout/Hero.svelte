@@ -9,6 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Avatar from '../elements/Avatar.svelte';
   import Button from '../elements/Button.svelte';
+  import Cover from '../elements/Cover.svelte';
   import { firstOf, missed } from '../elements/missing';
   import Options from '../elements/Options.svelte';
   import Text from '../elements/Text.svelte';
@@ -17,6 +18,7 @@
   import Waiting from '../elements/Waiting.svelte';
   import Wall from '../elements/Wall.svelte';
   import { useAnswer } from '../materials/answer.svelte';
+  import Blurred from '../materials/Blurred.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
   import { pointed } from '../materials/pointed';
@@ -86,11 +88,11 @@
   const paused = $derived(stopped || (still && !asked) || phase === 'done');
   const artsOf = (one?: Featured) => (typeof one?.art === 'string' ? [one.art] : one?.art ?? []);
   /** The first of its pictures that is not known to be missing. `broken` is read so that one that fails here moves it on. */
-  const art = $derived.by(() => { void broken.length; const all = title?.sky || title?.wall ? [] : artsOf(title); return all[firstOf(all)]; });
+  const art = $derived.by(() => { void broken.length; const all = title?.sky || title?.wall || title?.cover ? [] : artsOf(title); return all[firstOf(all)]; });
   /** The title with the one picture that is shown of it. */
   const pictured = $derived(title && { ...title, art });
   const trailer = $derived(top && title && !failed.includes(title.id) ? title.trailer : undefined);
-  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky || one.wall));
+  const any = $derived(top && titles.some((one) => one.trailer)), scenic = $derived(titles.some((one) => artsOf(one).length || one.sky || one.wall || one.cover));
   /** The line beside the buttons is there for every title or for none, so the buttons never move. */
   const aside = $derived(titles.length > 1 || any || titles.some((one) => one.note));
 
@@ -202,8 +204,8 @@
   <div class="scene">
   <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
-    <Swap id={title.id} what={art || title.sky || title.wall ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall ? title.id : art} what={art || title.sky || title.wall ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
+    <Swap id={title.id} what={art || title.sky || title.wall || title.cover ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
+    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall || title.cover ? title.id : art} what={art || title.sky || title.wall || title.cover ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else if one.cover}<Blurred art={one.cover.art} hides /><Shade />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
@@ -219,6 +221,7 @@
 <header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
   {@render scene()}
   <Plane>
+  {#if titles.some((one) => one.cover)}<div class="stands"><Swap id={title.id} what={title.cover}>{#snippet children(one)}<div class="cover" class:disc={one.as === 'record'}><Cover {...one} /></div>{/snippet}</Swap></div>{/if}
   {#if pressed}<button class="open" data-hit type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
@@ -228,8 +231,7 @@
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
-        <!-- by hand: lines of the story -->
-        {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
+        {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
       </div>
     {/snippet}</Swap></div>
@@ -255,7 +257,7 @@
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  header { --copy: var(--width-read); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   .scene { position: absolute; inset: 0; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
@@ -271,6 +273,13 @@
   /* What is under the words and between the buttons is pressed. */
   .open ~ .on :is(.words, .does) { pointer-events: none; }
   .open ~ .on .can > :global(*) { pointer-events: auto; }
+  /* A cover stands in what the words leave free, in the middle of it, or over them where that is too narrow. by hand: how much of the hero that is, and room for a book to turn */
+  .stands { position: absolute; inset: var(--space-section) 0 calc(var(--more) + var(--space-section)) calc(100% * 0.56); overflow-x: clip; pointer-events: auto; } /* by hand: as said above */
+  .cover { --tall: calc(var(--size-hero) - 4 * var(--space-section)); display: grid; place-items: center; height: var(--tall); } /* by hand: clear of the bar and of the row under it */
+  .disc { margin-inline-end: calc(var(--tall) * 0.3); } /* by hand: what comes out of a sleeve needs room */
+  [data-place='across'] .cover { --tall: calc(var(--width-name) - 2 * var(--space-section)); }
+  .narrow .stands { inset: calc(2 * var(--space-edge) + var(--size-control)) 0 auto; }
+  .narrow .cover { --tall: calc(var(--size-hero) * 0.42); } /* by hand: as said above */
   .face { width: var(--size-dial); height: var(--size-dial); }
   .narrow .words { gap: var(--space-nest); }
   /* One line, and whatever would start a second one is not there. */

@@ -24,7 +24,7 @@
 
 <style>
   .switch {
-    --lg-switch-height: calc(var(--size-control) - 2 * var(--space-nest));
+    --lg-switch-height: var(--size-control-small);
     --lg-switch-width: calc(2 * var(--lg-switch-height) + var(--space-nest));
     --lg-switch-thumb-width: calc(var(--lg-switch-height) + var(--space-nest));
     --lg-switch-inset: var(--size-line);

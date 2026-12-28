@@ -4,18 +4,18 @@
   import { Button, Cell, Cells, Empty, Field, Flow, Page, passed, Picker, screen, Section, Segmented, Stack, Swap, Switch, type FlowPlace } from 'coastal';
   import { Studio } from 'coastal/studio';
   import { all, blockOf, groups } from '#lib/automations/blocks.js';
-  import { hooked } from '#lib/automations/hooked.js';
   import type { How } from '#lib/automations/ready.js';
   import { find, flat, made, put, take, troubles, type Step } from '#lib/automations/steps.js';
   import { asker } from '../ask.svelte';
   import { useHub } from '../hub/hub.svelte';
   import Block from './Block.svelte';
+  import Choosing from './Choosing.svelte';
   import type { Kept } from './kept.svelte';
   import LeaveOut from './LeaveOut.svelte';
   import OptionLine from './OptionLine.svelte';
   import Options from './Options.svelte';
   import Watching from './Watching.svelte';
-  import { acts, changed, few, fits, fixed, goes, iconOf, isTask, others, said, starts, stateOf, was, type One } from './words';
+  import { acts, changed, few, fits, fixed, goes, isTask, others, said, starts, stateOf, was, type One } from './words';
   let { one, kept, onopen, onback }: { one: One; kept: Kept; onopen: (id?: string) => void; onback: () => void } = $props();
   /** Its sidebar holds what the step on the canvas can be set to. */
   const hub = useHub();
@@ -45,6 +45,8 @@
   const START = 'start';
   let at: string | FlowPlace | undefined = $state.raw();
   const look = (to: string | FlowPlace) => { at = JSON.stringify(to) === JSON.stringify(at) ? undefined : to; };
+  /** The sort of step that is being looked for. */
+  let sort = $state('Then');
   /** All of it is in sight. */
   let whole = $state(true);
   // Both are for as long as this is the page, and the next one may be there before this has gone.
@@ -123,17 +125,17 @@
   </Stack>
 {/snippet}
 
-{#snippet add(place: FlowPlace)}{@const fit = fits(one, place, all)}
-  {#each groups as group (group)}{@const some = fit.filter(({ as }) => as === group)}
-    {#if some.length}<Cells title={group}>{#each some as block (block.id)}<Cell icon={iconOf(block)} label={block.label} line={hooked.has(block.id) ? undefined : 'Coast can’t do this yet'} onclick={() => { at = change((steps) => put(steps, place, block.id)).id; }} />{/each}</Cells>{/if}
-  {/each}
-  {#if !fit.length}<Cells label="Nothing fits"><Cell icon="info" label="Nothing can come in here" /></Cells>{/if}
+{#snippet add(place: FlowPlace)}{@const fit = fits(one, place, all)}{@const kinds = groups.filter((group) => fit.some(({ as }) => as === group))}
+  {#if kinds.length}{@const kind = kinds.find((one) => one === sort) ?? kinds.at(-1)!}
+    {#if kinds.length > 1}<Segmented label="What sort of step" options={kinds.map((value) => ({ value, label: value }))} bind:value={() => kind, (to) => (sort = to)} />{/if}
+    <Choosing label={kind} from={fit.filter(({ as }) => as === kind)} onpick={(id) => { at = change((steps) => put(steps, place, id)).id; }} />
+  {:else}<Cells label="Nothing fits"><Cell icon="info" label="Nothing can come in here" /></Cells>{/if}
 {/snippet}
 
 {#snippet options(id: string)}{@const page = of(id)}
   {#if page?.step}{@const step = page.step}<Options {step} trouble={wrong.get(step.id)} others={others(one, step, all)} {still} fixed={(option) => fixed(one, step, option)} onset={(option, value) => set(step, option, value)} onswap={(to) => swap(step, to)} onremove={goes(one, step) ? () => { at = undefined; change((steps) => take(steps, step.id)); } : undefined} />
   {:else if page?.place}<Stack>{@render add(page.place)}</Stack>
-  {:else}<Cells label="What starts it">{#each starts(all) as block (block.id)}<Cell icon={iconOf(block)} label={block.label} line={hooked.has(block.id) ? undefined : 'Coast can’t do this yet'} onclick={() => { at = change((steps) => { const first = made(block.id); steps.splice(0, steps.length, first); return first; }).id; }} />{/each}</Cells>{/if}
+  {:else}<Choosing label="What starts it" from={starts(all)} onpick={(id) => { at = change((steps) => { const first = made(id); steps.splice(0, steps.length, first); return first; }).id; }} />{/if}
 {/snippet}
 
 {#snippet hero()}<Studio fill full id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>

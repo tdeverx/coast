@@ -137,7 +137,7 @@
 
 <style>
   .view {
-    --beside: 0; --clear: 0px; --wide: min(var(--size-panel), calc(100vw - 2 * var(--space-edge)));
+    --beside: 0; --clear: 0px; --wide: min(var(--size-panel), var(--width-page));
     position: relative; height: var(--size-hero); overflow: clip; overscroll-behavior: contain; touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; pointer-events: auto;
     /* Nothing scrolls. This is what stands along the edges, for whoever asks how much room there is. */
     scroll-padding: var(--space-edge) calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))) var(--space-edge) var(--space-edge);
@@ -161,19 +161,19 @@
   .step { width: var(--wide); }
   .join { display: flex; flex-direction: column; align-items: center; }
   .name { padding-block: var(--space-tight); }
-  .line, .turn { --wire: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }
+  .line, .turn { --wire: var(--fill-ahead); }
   .on { --wire: var(--ink); }
-  .turn > span { --across: color-mix(in srgb, var(--ink) var(--opacity-off), transparent); }
+  .turn > span { --across: var(--fill-ahead); }
   .turn > .over { --across: var(--ink); }
-  .line { width: var(--size-line); height: var(--space-gap); background: var(--wire); transition: background var(--motion); }
+  .line { width: var(--size-thread); height: var(--space-gap); background: var(--wire); transition: background var(--motion); }
   .ways { display: flex; align-items: start; gap: var(--space-gap); }
   /* From the line above to the middle of this way: across half the gap on either side, and down at the ends with a corner. */
   .turn { display: grid; grid-template-columns: 1fr 1fr; align-self: stretch; height: var(--space-gap); margin-inline: calc(var(--space-gap) / -2); }
-  .turn > span { --corner: var(--space-gap); box-sizing: border-box; border: 0 solid var(--wire); border-block-start: var(--size-line) solid var(--across); }
+  .turn > span { --corner: var(--space-gap); box-sizing: border-box; border: 0 solid var(--wire); border-block-start: var(--size-thread) solid var(--across); }
   .way:first-child > .turn > :first-child, .way:last-child > .turn > :last-child { border-block-start-width: 0; }
-  .turn > :first-child { margin-inline-end: calc(var(--size-line) / -2); border-inline-end-width: var(--size-line); }
-  .turn > :last-child { margin-inline-start: calc(var(--size-line) / -2); }
+  .turn > :first-child { margin-inline-end: calc(var(--size-thread) / -2); border-inline-end-width: var(--size-thread); }
+  .turn > :last-child { margin-inline-start: calc(var(--size-thread) / -2); }
   .way:first-child > .turn > :first-child { border-inline-end-width: 0; }
-  .way:first-child > .turn > :last-child { border-inline-start-width: var(--size-line); border-start-start-radius: var(--corner); }
+  .way:first-child > .turn > :last-child { border-inline-start-width: var(--size-thread); border-start-start-radius: var(--corner); }
   .way:last-child > .turn > :first-child { border-start-end-radius: var(--corner); }
 </style>

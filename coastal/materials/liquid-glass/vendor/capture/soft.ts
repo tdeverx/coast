@@ -27,6 +27,13 @@ export function blurOf(filter: string, zoom: number, around = 0): number {
   return 2 ** (Math.round(Math.log2(blur) * steps) / steps);
 }
 
+/** How much of its colour something loses, from 0 to 1, with what its parents take off. */
+export function greyOf(filter: string, around = 0): number {
+  let left = 1 - around;
+  if (filter !== "none") for (const [, much, percent] of filter.matchAll(/grayscale\(([\d.e+-]+)(%?)\)/g)) left *= 1 - Math.min(1, Number(much) / (percent ? 100 : 1));
+  return 1 - left;
+}
+
 /** The grid a blurred picture is drawn on: how many cells it fills, and where the whole of it goes, with the room it runs out into. */
 export function gridOf(rect: Rect, blur: number): { columns: number; rows: number; width: number; height: number; rect: Rect } {
   const columns = Math.max(1, Math.ceil(rect.width / blur)), rows = Math.max(1, Math.ceil(rect.height / blur));

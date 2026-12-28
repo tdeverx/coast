@@ -30,7 +30,7 @@
   .foot { position: absolute; inset: auto 0 var(--space-edge); display: grid; justify-items: center; }
   .row { display: flex; align-items: center; gap: var(--space-nest); width: max-content; }
   .says { display: grid; margin-inline: var(--space-tight) var(--space-nest); max-width: var(--width-half); }
-  .run { display: flex; align-items: center; gap: var(--space-nest); width: calc(min(var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--size-control) - 2 * var(--space-gap)); padding-inline-start: var(--space-tight); }
+  .run { display: flex; align-items: center; gap: var(--space-nest); width: calc(min(var(--size-panel), var(--width-page)) - 2 * var(--size-control) - 2 * var(--space-gap)); padding-inline-start: var(--space-tight); }
   .line { --done: 0; flex: 1; height: var(--space-tight); margin-inline: var(--space-tight); border-radius: var(--radius-round); overflow: clip; background: var(--fill-quiet); }
   .line i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: inherit; background: var(--ink); }
   .time { display: flex; gap: var(--space-nest); padding-inline: var(--space-nest) var(--space-gap); }

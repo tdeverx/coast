@@ -184,8 +184,8 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-tight);
-    min-width: min(calc(var(--width-half) + var(--size-control)), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
-    max-width: min(var(--size-panel), 100vw - 2 * var(--space-edge) - 2 * var(--space-tight));
+    min-width: min(calc(var(--width-half) + var(--size-control)), var(--width-page) - 2 * var(--space-tight));
+    max-width: min(var(--size-panel), var(--width-page) - 2 * var(--space-tight));
     max-height: calc(var(--room) - 2 * var(--space-tight));
     overflow-y: auto;
     overscroll-behavior: contain;

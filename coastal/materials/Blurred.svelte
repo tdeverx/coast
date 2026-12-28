@@ -5,6 +5,7 @@
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
   import { gone } from '../elements/gone';
+  import { isMarked } from './grey';
   import { onPicture } from '../tokens/materials';
   let { art, hides = false }: {
     art: string;
@@ -31,9 +32,9 @@
   };
 </script>
 
-{#if hides}<canvas width={dots.across * TIMES} height={dots.high * TIMES} style:--soft="{onPicture.blur}px" {@attach draws(art)}></canvas>{:else}<img src={art} alt="" draggable="false" onerror={gone} style:--soft="{onPicture.blur}px" />{/if}
+{#if hides}<canvas data-grey={isMarked(art) || undefined} width={dots.across * TIMES} height={dots.high * TIMES} style:--soft="{onPicture.blur}px" {@attach draws(art)}></canvas>{:else}<img src={art} alt="" draggable="false" onerror={gone} style:--soft="{onPicture.blur}px" />{/if}
 
 <style>
   /* by hand: past every side by more than twice the blur, where it would run out into nothing */
-  img, canvas { position: absolute; inset: calc(-2 * var(--space-edge)); display: block; width: calc(100% + 4 * var(--space-edge)); height: calc(100% + 4 * var(--space-edge)); object-fit: cover; object-position: top; filter: blur(var(--soft)); }
+  img, canvas { position: absolute; inset: calc(-2 * var(--space-edge)); display: block; width: calc(100% + 4 * var(--space-edge)); height: calc(100% + 4 * var(--space-edge)); object-fit: cover; object-position: top; filter: blur(var(--soft)) var(--grey, ); }
 </style>

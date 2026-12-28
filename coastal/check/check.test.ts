@@ -198,6 +198,9 @@ test('an icon moves in a circle only where its weight and its gap to the rim bot
   expect(() => of('M4 4A2 2 0 0 1 8 8')).toThrow();
   expect(iconsIn('const icons = { play: PlayIcon,\n left: ArrowLeft01Icon } as const')).toEqual({ play: 'PlayIcon', left: 'ArrowLeft01Icon' });
 });
+test('a small control and the page without its edges are tokens', () => {
+  for (const css of ['a { height: calc(var(--size-control) - 2 * var(--space-nest)) }', 'a { width: min(var(--size-panel), 100vw - 2 * var(--space-edge)) }']) expect(checkStyles(css, new Set(['size-control', 'space-nest', 'size-panel', 'space-edge'])).map(({ text }) => /by hand/.test(text))).toEqual([true]);
+});
 test('a size is never a token times something', () => {
   for (const css of ['a { width: calc(1.5 * var(--size-panel)) }', 'a { width: calc(var(--size-panel) * 1.25) }', 'a { width: calc(2 * var(--size-control)) }', 'a { width: calc(var(--size-panel) / 2) }', 'a { width: calc(var(--size-panel) / 3 + var(--space-gap)) }', 'a { --deep: 3 }', 'a { width: min(100%, 2 * var(--size-panel)) }']) expect(looseStyles(css).filter(({ why }) => !why)).toHaveLength(1);
   // Both sides, the middle, and a switch.

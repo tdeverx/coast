@@ -4,17 +4,18 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { Button, Card, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
-  import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
   import { nameOf, shownOf, type Shown } from '../titles';
   import { long } from '../card/badges';
-  import { and, clock, minuteOf, untilOf, type One } from './cards';
-  import { makes, type Kind } from './spread';
+  import { and, clock, doingsOf, minuteOf, untilOf, type One } from './cards';
+  import type { DynamicMedium } from '#lib/recommendations/model.js';
+  import type { ShelfItem } from '#lib/ui/shelves/types.js';
+  import { aboutOf, makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
   let { line, known, keeps, onretry }: {
     line: Line;
@@ -32,15 +33,17 @@
   let over = $state.raw<One>();
   const point = (one: One) => (is: boolean) => { if (is) over = one; else if (own.row === 'loved' && over === one) over = undefined; };
   const open = (id: string) => void goto(`/media/${id}`);
-  const wideOf = (item: MediaView) => picturesOf(item, true)[0];
+  const wideOf = (item: ShelfItem) => picturesOf(item, true)[0];
   const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
-  const kinds: Record<Kind, string> = { movie: 'movies', show: 'shows' };
+  const kinds: Record<Kind, string> = { movie: 'movies', show: 'shows', album: 'albums', book: 'books', comic: 'comics', game: 'games' };
+  const media: Record<DynamicMedium, string> = { screen: 'movies and shows', music: 'music', reading: 'books and comics', game: 'games' };
+  const now = (kind: Kind) => (kind === 'book' || kind === 'comic' ? 'to read now' : 'to play now');
   /** What is out there, by what the catalogue calls it. */
   const foundOf = (kind: Kind, variant: string, genre?: string) => {
     const of = genre ? `${(getProviderGenre(genre)?.label ?? genre).toLowerCase()} ${kinds[kind]}` : kinds[kind];
-    return variant.endsWith('upcoming') ? `${upper(of)} coming soon` : variant.endsWith('rated') ? `Top rated ${of}` : variant.endsWith('popular') ? `Popular ${of}` : variant === 'library' ? `${upper(of)} to play now` : `Discover ${of}`;
+    return variant.endsWith('upcoming') ? `${upper(of)} coming soon` : variant.endsWith('rated') ? `Top rated ${of}` : variant.endsWith('popular') ? `Popular ${of}` : variant === 'library' ? `${upper(of)} ${now(kind)}` : `Discover ${of}`;
   };
-  const genre = $derived(own.row === 'genre' ? [upper(own.genre), own.kind && kinds[own.kind], own.here && 'to play now'].filter(Boolean).join(' ') : own.row === 'by' ? own.name : '');
+  const genre = $derived(own.row === 'genre' ? [upper(own.genre.replace(/\s*\(.*\)$/, '')), own.kind && kinds[own.kind], own.here && now(own.kind ?? 'movie')].filter(Boolean).join(' ') : own.row === 'by' ? own.name : '');
   const shown = $derived(over ?? cards[0]);
   /** The same row in other words, for one they said they like. */
   const alike = $derived(own.row === 'because' ? 'Because you liked' : 'More like');
@@ -54,8 +57,12 @@
       case 'meets': return all?.meet ? all.meet.map(nameOf).join(' meets ') : 'Between two you know';
       case 'genre': return genre;
       case 'by': return `From ${own.name}`;
-      case 'here': return `${upper(kinds[own.kind])} to play now`;
+      case 'here': return `${upper(kinds[own.kind])} ${now(own.kind)}`;
       case 'found': return foundOf(own.kind, own.variant, own.genre);
+      case 'mixed': return `${getProviderGenre(own.genre)?.label ?? own.genre} to ${doingsOf(cards).join(', ').replace(/, ([^,]*)$/, ' and $1')}`;
+      case 'newest': return `The newest ${kinds[own.kind]}`;
+      case 'out': return own.section === 'recent' ? `Just out: ${media[own.medium]}` : `Popular right now: ${media[own.medium]}`;
+      case 'friendly': return `${upper(media[own.medium])} your friends are into`;
       case 'miss': return 'Don’t miss';
       case 'releases': return 'Coming up';
       case 'before': return all?.next ? `Before ${nameOf(all.next)}` : 'Before the next one';
@@ -68,15 +75,20 @@
       case 'worlds': return 'Worlds';
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
+      case 'music': return own.of === 'repeat' ? 'On repeat this week' : own.of === 'artists' ? 'Who you play' : 'One song only';
       case 'albums': return 'Played a lot lately';
       case 'collection': case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. */
+  const leads = $derived(own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show');
+  const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  /** People stand in circles. */
+  const circles = $derived(own.row === 'music' && own.of === 'artists');
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
 </script>
 
-{#snippet named(item: MediaView)}<Cutout text={nameOf(item)} art={wideOf(item)} onclick={() => open(item.id)} />{/snippet}
+{#snippet named(item: ShelfItem)}<Cutout text={nameOf(item)} art={wideOf(item)} onclick={() => void goto(shownOf(item).href)} />{/snippet}
 {#snippet lovedSays()}<Swap id={over?.title.id ?? ''} what={over?.faces ? { faces: over.faces, says: `${and(over.faces.map(({ name }) => name))} loved this` } : { faces: everyone, says: name }} fit>{#snippet children({ faces, says })}<Stack across gap="nest"><Heads faces={faces.slice(0, FACES)} /><Text role="title">{says}</Text></Stack>{/snippet}</Swap>{/snippet}
 {#snippet likeSays()}<Text role="title">{alike}</Text>{#if own.row === 'like' || own.row === 'because'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
@@ -86,7 +98,7 @@
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
@@ -100,7 +112,7 @@
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
 {:else if filled !== 'none'}
-  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
@@ -110,8 +122,10 @@
       {#each all.piles as { id, href, ...world } (id)}<World {...world} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'nights'}
       {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.wide} onclick={() => void goto(title.href)}><Title {title} wide caption="inside" still {known} /></Stub>{/each}
+    {:else if circles && all?.piles}
+      {#each all.piles as { id, name, arts, href } (id)}<Card shape="circle" caption icon="user" {name} art={arts} {href} />{/each}
     {:else if all?.piles}
-      {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
+      {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' || own.row === 'music' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'before' && all?.next && all.on}
       {@const next = shownOf(all.next)}
       {#each cards as it (it.title.id)}{#if it.title.kind === 'episode'}<Title guide wide caption title={it.title} {known} />{:else}{@render one(it)}{/if}{/each}

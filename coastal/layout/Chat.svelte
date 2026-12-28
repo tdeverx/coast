@@ -4,7 +4,7 @@
   One more button of glass stands in it, open or not: it turns the line into reactions, and with something written it sends that.
   What goes up goes out of focus at the top, and only that: what is behind it stays as it is. Open, it scrolls back to what was said before,
   and what goes down flows into the pill it came from.
-  Over a film the same pill holds its controls, small or in one wide row, and one more button swaps those for the chat and back. The time and the picture someone goes to on the line come out over it, and so does what its buttons open.
+  Over a film the same pill holds its controls, small or in one wide row, and on a page that goes along something its bar, always all of it, and one more button swaps those for the chat and back. The time and the picture someone goes to on the line come out over it, and so does what its buttons open.
 -->
 <script lang="ts">
   import { flushSync, tick, untrack } from 'svelte';
@@ -15,7 +15,7 @@
   import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
-  import { partAt, place as said, skippable } from '../elements/playing';
+  import { placeIn, skippable } from '../elements/playing';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
@@ -76,11 +76,13 @@
 
   // The controls: all of them once the pill is pressed, until a press anywhere else or until they leave.
   let grown = $state(false);
-  const hands = $derived(player?.hands), held = $derived(!!player && !aside);
-  const all = $derived(held && view === 'rest' && !!hands?.there && grown);
+  // A page's bar is a part of the page: always all of it, also beside an open side.
+  const going = $derived(player?.playing.kind === 'page');
+  const hands = $derived(player?.hands), held = $derived(!!player && (!aside || going));
+  const all = $derived(held && view === 'rest' && (going || (!!hands?.there && grown)));
   const form = $derived(view !== 'rest' || !held ? view : all ? 'all' : 'basic'), plays = $derived(form === 'all' || form === 'basic');
   // The way out of what plays is a button of its own at the very end, only with all the controls. On a phone in company there is no room for it, and the way out is in the hub.
-  const leaves = $derived(!!player && !(screen.phone && !alone)), quits = $derived(form === 'all');
+  const leaves = $derived(!!player && !going && !(screen.phone && !alone)), quits = $derived(form === 'all');
   const place = $derived(at), edge = $derived(place === 'left' ? 'left' : 'right');
   $effect(() => { const to = hands; if (!to || !all) return; return () => { to.page = undefined; }; });
   $effect(() => { if (hands && (!hands.there || !plays)) { grown = false; hands.keys = false; } });
@@ -102,12 +104,12 @@
   }
   // What comes out over it: the place someone goes to on the line, and what a button opens.
   const paper = $derived(player?.playing.kind === 'book');
-  const ahead = new Drop<{ at: number; still?: string; chapter?: string }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
+  const ahead = new Drop<ReturnType<typeof placeIn> & { spot: number }>(), sheet = new Drop<NonNullable<Held['pages']>[number]>();
   const aim = $derived(all && !hands?.page ? hands?.moving ?? hands?.pointing : undefined), opened = $derived(all ? player?.pages?.find(({ id }) => id === hands?.page) : undefined);
-  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { at: seconds, still: now.still?.(seconds), chapter: partAt(now, seconds) })); });
+  $effect.pre(() => { const seconds = aim, now = player?.playing; untrack(() => ahead.set(seconds === undefined || !now ? undefined : { ...placeIn(now, seconds), spot: seconds })); });
   $effect.pre(() => { const next = opened; untrack(() => sheet.set(next)); });
   // A way past an intro and the like, for as long as that is on. The controls have it among them, see `Controls`. With the chat in the pill it is a button of its own, beside the pill, on the side that has room, and without any there it comes out of the top, and waits for what else does.
-  const aid = new Drop<{ label: string; end: number; last?: true; beside: boolean }>(), past = $derived(player && !player.host ? skippable(player.playing, !!player.onskip) : undefined), label = $derived(past?.label), end = $derived(past?.end), last = $derived(past?.last), news = $derived(past && `${player!.playing.id} ${past.start}`);
+  const aid = new Drop<{ label: string; end: number; last?: true; beside: boolean }>(), past = $derived(player && !player.host && !going ? skippable(player.playing, !!player.onskip) : undefined), label = $derived(past?.label), end = $derived(past?.end), last = $derived(past?.last), news = $derived(past && `${player!.playing.id} ${past.start}`);
   let offering = $state(false), wide = $state(0);
   // It brings the pill along at first. After that the two come and go together.
   $effect.pre(() => { if (!news) return; offering = true; const waits = setTimeout(() => { offering = false; }, lasts.read * 1000); return () => { clearTimeout(waits); offering = false; }; });
@@ -133,7 +135,7 @@
   const placed: Attachment<HTMLElement> = (node) => {
     const what = ahead.what, line = hands?.line, now = player?.playing;
     if (!what || !line || !home || !now || !size.wide) return;
-    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), pill = line.closest('.one')!.getBoundingClientRect(), share = now.length ? what.at / now.length : 0;
+    const track = line.getBoundingClientRect(), whole = home.getBoundingClientRect(), pill = line.closest('.one')!.getBoundingClientRect(), share = now.length ? what.spot / now.length : 0;
     const left = Math.min(pill.right - size.wide, Math.max(pill.left, track.left + share * track.width - size.wide / 2)) - whole.left;
     node.style.setProperty('--ahead', `${left.toFixed(2)}px`);
     link.run(() => false);
@@ -285,8 +287,8 @@
             <Swap fit="high" id={sheet.what.id} what={sheet.what}>{#snippet children(page)}<div class="page" role="group" aria-label={page.label}>{@render page.content?.()}</div>{/snippet}</Swap>
           </Surface></div></div>{/if}
           <div class="way" {@attach follow('--way', () => (ahead.out && feed.rows.length ? size.high : 0), 'push', 'px')}>{#if ahead.what}<div class="ahead" aria-hidden="true" inert {@attach broad} {@attach placed}><Surface material="glass" size="panel" nest fit connected={!ahead.out} onjoin={ahead.joined}>
-            {#if ahead.what.still}<div class="shot" class:page={paper}><Media size="fill" shape={paper ? 'poster' : 'wide'} art={ahead.what.still} name="" /></div>{/if}
-            <div class="when" class:short={!ahead.what.still}><Text counts>{said(player?.playing.kind ?? 'film', ahead.what.at)}</Text>{#if ahead.what.chapter}<Text role="small" quiet lines={1}>{ahead.what.chapter}</Text>{/if}</div>
+            {#if ahead.what.art}<div class="shot" class:page={paper}><Media size="fill" shape={paper ? 'poster' : 'wide'} art={ahead.what.art} name="" /></div>{/if}
+            <div class="when" class:short={!ahead.what.art}><Text lines={1} counts={!ahead.what.name}>{ahead.what.name ?? ahead.what.at}</Text>{#if ahead.what.name}<Text role="small" quiet counts>{ahead.what.at}</Text>{/if}</div>
           </Surface></div>{/if}</div>
           <div class="one" class:paired={aid.what?.beside} {@attach follow('--aid', () => Number(aid.out), 'push', '')}>
           {#if aid.what}<div class="aid" class:beside={aid.what.beside} inert={!aid.out}><div {@attach aided}><Button icon="skip" label={aid.what.label} connected={!aid.out} onjoin={aid.joined} onclick={() => player && pass(player, aid.what!)} /></div></div>{/if}
@@ -298,7 +300,7 @@
               {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
-            {#if player && player.playing.kind !== 'book'}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={player.playing.paused ? 'play' : 'pause'} label={player.playing.paused ? 'Play' : 'Pause'} disabled={!!player.host} onclick={player.onplay} /></div>{/if}
+            {#if player && (going ? player.play : player.playing.kind !== 'book')}{@const still = player.playing.kind === 'page' || player.playing.paused}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={still ? 'play' : 'pause'} label={still ? player.play ?? 'Play' : 'Pause'} disabled={!!player.host || player.off} onclick={player.onplay} /></div>{/if}
             {#if !alone || leaves}<div class="end" {@attach share('--end', () => open || all, 'push')} {@attach share('--apart', () => quits, 'push')} {@attach follow('--between', () => player?.hands.between, 'push')}>{#if !alone}{#if held && view !== 'pick'}<Button bare icon={plays ? 'chat' : 'sliders'} count={plays ? feed.unseen : 0} label={!plays ? 'Controls' : feed.unseen ? `Chat, ${feed.unseen} new` : 'Chat'} onclick={() => (plays ? write() : control())} />{/if}<Button bare icon={view === 'pick' ? 'chat' : sends ? 'send' : 'smile'} label={view === 'pick' ? 'Write' : sends ? 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} />{/if}{#if leaves && player}<div class="leave" inert={!quits} {@attach share('--out', () => quits, 'push')}><div {@attach focus(() => quits, 'push')}><Button bare icon="exit" tinted danger label={player.playing.kind === 'book' ? 'Close' : player.host ? 'Leave' : 'Stop'} onclick={player.onstop} /></div></div>{/if}</div>{/if}
           </div>
         </Surface></div></div>
@@ -313,7 +315,7 @@
   .chat {
     --above: 0px; --aside: 0; --railed: 0; --more: 0px;
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
-    --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
+    --most: min(var(--size-panel), var(--width-page));
     --broad: var(--most);
     /* What is said goes up as high as this, a panel and a half. */
     --tall: var(--width-read);
@@ -328,7 +330,7 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --broad: min(var(--width-wide), 100vw - 2 * var(--space-edge)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  .held { --broad: min(var(--width-wide), var(--width-page) - var(--aside) * var(--width-side)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
   /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
   .aided { width: min(100vw, var(--broad) + var(--size-panel)); }
   /* As far from what is in the side as from the edge. */
@@ -363,7 +365,7 @@
   .foot { display: grid; }
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */
-  .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-nest)); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
+  .rest { --outer-height: var(--size-control-small); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
   .write, .pick { display: flex; align-items: center; width: calc(var(--most) - 2 * var(--space-nest)); min-height: var(--size-control); }
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }
@@ -409,7 +411,9 @@
   .shot { width: calc(4 * var(--size-control)); aspect-ratio: var(--shape-wide); }
   /* by hand: a page of a book is higher than wide, so it takes three controls where a film takes four */
   .shot.page { display: block; width: calc(3 * var(--size-control)); margin: 0; aspect-ratio: var(--shape-poster); }
-  .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); }
+  .when { display: flex; align-items: baseline; gap: var(--space-nest); padding-block-start: var(--space-nest); white-space: nowrap; }
+  .when > :global(:first-child) { min-width: 0; }
+  .when > :global(:last-child:not(:first-child)) { flex: none; }
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }
   .short { padding-block-end: var(--space-nest); }

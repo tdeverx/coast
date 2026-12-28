@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The middle of a bar that goes along something: what it is and where, over the line. One piece, so the controls of a player and a `Tracker` are the same.
+The middle of a bar that goes along something: what it is and where, over the line. One piece, so every bar is the same.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ The middle of a bar that goes along something: what it is and where, over the li
 
 ## Use
 
-The [Controls](Controls.md) of a player and a [Tracker](Tracker.md) draw it in their bar. Anything else that goes along something does too, so there is only one such bar.
+The [Controls](Controls.md) draw it, for what plays and for what a page goes along. There is only one such bar.
 
 ```svelte
 <Along id="night-ferry" name="Night Ferry" line="Fog" at="28:30" rest="−1:25:30"><Scrubber tall {label} {at} {length} onseek={go} /></Along>

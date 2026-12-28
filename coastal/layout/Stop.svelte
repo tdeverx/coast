@@ -20,7 +20,7 @@
     full?: boolean;
     /** A line of its own that comes in here from the side, in this colour, like another part of the world. What came along it stands in this stop. */
     joins?: string;
-    /** Where it begins on the line of a `Tracker`, for a page that goes with one. */
+    /** Where it begins on the line of the bar at the foot, for a page that goes with one. */
     from?: number;
     /** And where it ends. */
     to?: number;
@@ -42,7 +42,7 @@
 </div>
 
 <style>
-  .stop { --joins: var(--ink); --when: var(--size-control); --line: calc(var(--space-edge) + var(--when) + var(--space-nest) + (var(--space-nest) - var(--size-line)) / 2); --dot: calc((100% - var(--space-section)) / 2); --lit: var(--fill-quiet); position: relative; display: grid; grid-template-columns: var(--when) var(--outer-rail, var(--space-nest)) minmax(0, 1fr); column-gap: var(--space-nest); align-items: center; padding: 0 var(--space-edge) var(--space-section); scroll-margin-top: calc(var(--reach-blur) + var(--space-section)); }
+  .stop { --joins: var(--ink); --when: var(--size-control); --line: calc(var(--space-edge) + var(--when) + var(--space-nest) + (var(--space-nest) - var(--size-thread)) / 2); --dot: calc((100% - var(--space-section)) / 2); --lit: var(--fill-ahead); position: relative; display: grid; grid-template-columns: var(--when) var(--outer-rail, var(--space-nest)) minmax(0, 1fr); column-gap: var(--space-nest); align-items: center; padding: 0 var(--space-edge) var(--space-section); scroll-margin-top: calc(var(--reach-blur) + var(--space-section)); }
   .close { --dot: calc((100% - var(--space-gap)) / 2); padding-bottom: var(--space-gap); }
   [data-by='top'] { --dot: calc(var(--size-icon) / 2 + var(--space-tight) / 2); align-items: start; }
   [data-lit] { --lit: var(--ink); }
@@ -50,19 +50,19 @@
   [data-by='top'] > :is(.when, .dot) { display: grid; align-content: center; height: calc(var(--size-icon) + var(--space-tight)); }
   .dot { display: grid; }
   /* by hand: a wide card gets no wider than what the line leaves of the screen */
-  .what { --outer-card: min(var(--size-card), calc((100vw - 2 * var(--space-edge) - var(--when) - var(--outer-rail, var(--space-nest)) - 2 * var(--space-nest)) / (var(--shape-wide)))); grid-column: 3; min-width: 0; padding-inline-start: var(--space-nest); }
+  .what { --outer-card: min(var(--size-card), calc((var(--width-page) - var(--when) - var(--outer-rail, var(--space-nest)) - 2 * var(--space-nest)) / (var(--shape-wide)))); grid-column: 3; min-width: 0; padding-inline-start: var(--space-nest); }
   /* The line itself, in two halves that leave the dot free. */
-  .stop:not(.full)::before, .stop:not(.full)::after { content: ''; position: absolute; left: var(--line); width: var(--size-line); background: var(--lit); transition: background var(--motion); }
+  .stop:not(.full)::before, .stop:not(.full)::after { content: ''; position: absolute; left: var(--line); width: var(--size-thread); background: var(--lit); transition: background var(--motion); }
   .stop::before { top: 0; bottom: calc(100% - var(--dot) + var(--space-nest)); }
   .stop::after { top: calc(var(--dot) + var(--space-nest)); bottom: 0; }
   .stop:first-child::before, .stop:last-child::after { content: none; }
   /* What joins has no dot, so the line passes it and takes up the other one below it. */
   .joins::before { bottom: 0; }
   .joins::after { content: none; }
-  .curve { position: absolute; left: var(--line); top: var(--dot); bottom: 0; width: var(--space-gap); border: solid var(--joins); border-width: var(--size-line) 0 0 var(--size-line); border-start-start-radius: var(--radius); }
+  .curve { position: absolute; left: var(--line); top: var(--dot); bottom: 0; width: var(--space-gap); border: solid var(--joins); border-width: var(--size-thread) 0 0 var(--size-thread); border-start-start-radius: var(--radius); }
   .full { grid-template-columns: minmax(0, 1fr); padding: 0 0 var(--space-section); }
   .full > .what { grid-column: 1; padding: 0; }
-  .full:not(:last-child)::after { content: ''; position: absolute; left: var(--line); top: calc(100% - var(--space-section)); bottom: 0; width: var(--size-line); background: var(--lit); }
+  .full:not(:last-child)::after { content: ''; position: absolute; left: var(--line); top: calc(100% - var(--space-section)); bottom: 0; width: var(--size-thread); background: var(--lit); }
   /* Beside several lines, those are drawn by the `Stops`. */
   :global(.rails) > .stop::before, :global(.rails) > .stop::after, :global(.rails) > .full:not(:last-child)::after { content: none; }
   :global(.rails) > .stop > .dot { visibility: hidden; }
