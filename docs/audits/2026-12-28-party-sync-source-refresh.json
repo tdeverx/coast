@@ -6,12 +6,13 @@
     "A party kept its own clock and moved whoever fell behind forward, so that person missed what the others saw. Everyone also stopped for each person who joined, and a host who left ended the party for all. Taylor asked on 28 December for the opposite: go back to the one furthest behind, let joins stop nobody, and hand the party on.",
     "Heartbeats now say where a player is and which revision it follows. When someone loads or falls more than 1.5 seconds behind, the party pauses, goes back to that place and goes on once all stand within half a second of it. Someone who joins, was away or is more than 30 seconds behind comes to the party without stopping it. Someone who stops it three times in three minutes gets their own stream at half the bitrate, and after three more stops nobody waits for them for five minutes. The state is in memory. A heartbeat and a join run no more statements than before; leaving runs two more.",
     "A joining player is told where to begin and may read the shared transcode from its first segment, because Coast made the stream itself and knows the player holds nothing. Chrome still reads the beginning of a film first, so the party keeps those two segments in memory, at most 8 MB each. Those are answered without asking Jellyfin about that person again.",
-    "Checked in Chrome with three people against Jellyfin 12.4 in a cloud container. A guest moved four seconds back took everyone back within two seconds and all played on within half a second of each other. Joins paused nobody, took 3 seconds where they took 5 to 7 without the kept segments, and three people started 4 conversions where they started 6 without them. A guest whose segments came late got 1.5 Mbps instead of 3 after the third stop and was with the party again three seconds later; when that was too slow as well, the others played on and the guest caught up once the line was good. The party went on without a pause when the host left, and when the host's browser was closed it had a new one after 14 seconds. Two next episodes used one conversion for all. One run each unless said. Not checked: Safari, a real slow line, more than three people, music."
+    "Checked in Chrome with three people against Jellyfin 12.4 in a cloud container. A guest moved four seconds back took everyone back within two seconds and all played on within half a second of each other. Joins paused nobody, took 3 seconds where they took 5 to 7 without the kept segments, and three people started 4 conversions where they started 6 without them. A guest whose segments came late got 1.5 Mbps instead of 3 after the third stop and was with the party again three seconds later; when that was too slow as well, the others played on and the guest caught up once the line was good. The party went on without a pause when the host left, and when the host's browser was closed it had a new one after 14 seconds. Two next episodes used one conversion for all. One run each unless said.",
+    "On a Mac mini with two people in Chrome and one in WebKit: eight joins stopped nobody while someone was still joining, with picture and sound after 5 to 10 seconds. Someone set back four seconds, in either engine, took everyone back in 4 of 4 runs, and they played on after 1.8 to 3.1 seconds, at most 0.8 seconds apart. The party went on when the host left and when their page was closed. Two parties of two minutes never stopped by themselves. In 3 of 8 joins the WebKit guest loaded once more just after it arrived and stopped the others for one to two seconds. So someone who joins now counts only after five seconds at the place of the party, and more than half a second is caught up at 6% instead of 3%, because some took 28 seconds. These last two changes were not tried on the mini. In one of two next episodes there the host was still loading when the run ended. Not checked: a real slow line, more than three people, music."
   ],
   "files": {
     "docs/synced-experiences.md": {
       "previous": "518d39aa83b71ec0c8b633f459d473eb7980df0cc8ac365c9e4106737952c8e6",
-      "current": "31002c05ed4b6e3aba85783db00b73073219a5911fe25161433ab9c45a32b8c8"
+      "current": "aebdef4cb715770b4788956687cf67410eeca22605f3642269f02a67ec58901e"
     },
     "src/lib/playback/client.svelte.ts": {
       "previous": "1affb5053f3d45ee348769256ca231d027be6c457b11bb7647d50e3e6d2ab867",
@@ -39,7 +40,7 @@
     },
     "tests/synced-onboarding-db.test.ts": {
       "previous": "cc0e8825cb1ed5a5d3e4d0d6f1fcc2f2f89a5034b5be946ebe93723c9687fac4",
-      "current": "61612a583cc893b12696554f7e03ac6cc7eccf0bf001a580114c6eac21494398"
+      "current": "e731bdf8ace8c8a887e9683eb90177beacb97e9d8906cf539e05f67ffffd29e0"
     }
   }
 }

@@ -51,9 +51,13 @@ test('nobody waits for someone who joins midway until they are there', () => {
   expect(comingAlong('room', 'ben')).toBe(true);
   at(4); says('ann', 104); says('ben', 103.5);
   expect(gather('room', here('ann', 'ben'), place(104)).waits).toBe(false);
-  expect(comingAlong('room', 'ben')).toBe(false);
+  // A player often loads once more just after it arrived.
   at(6); says('ann', 106); says('ben', 104);
-  expect(gather('room', here('ann', loads('ben')), place(106))).toEqual({ waits: true, positionSeconds: 104 });
+  expect(gather('room', here('ann', loads('ben')), place(106)).waits).toBe(false);
+  for (const second of [8, 10, 13]) { expect(comingAlong('room', 'ben')).toBe(true); at(second); says('ann', 100 + second); says('ben', 100 + second); gather('room', here('ann', 'ben'), place(100 + second)); }
+  expect(comingAlong('room', 'ben')).toBe(false);
+  at(15); says('ann', 115); says('ben', 113);
+  expect(gather('room', here('ann', loads('ben')), place(115))).toEqual({ waits: true, positionSeconds: 113 });
 });
 
 test('someone who was away or is far behind comes to the party', () => {
@@ -74,10 +78,10 @@ test('a line that stops the party three times gets a lower bitrate, and after th
   expect([needsLower('room', 'ben'), needsLower('room', 'ann')]).toEqual([true, false]);
   // The others play on while the new stream loads.
   expect(stop(50)).toBe(false);
-  at(55); says('ann', 55); says('ben', 55); gather('room', here('ann', 'ben'), place(55));
+  for (const second of [52, 57]) { at(second); says('ann', second); says('ben', second); gather('room', here('ann', 'ben'), place(second)); }
   expect(comingAlong('room', 'ben')).toBe(false);
   expect([60, 70, 80].map(stop)).toEqual([true, true, true]);
-  at(85); says('ann', 85); says('ben', 85); gather('room', here('ann', 'ben'), place(85));
+  for (const second of [82, 87]) { at(second); says('ann', second); says('ben', second); gather('room', here('ann', 'ben'), place(second)); }
   expect(stop(90)).toBe(false);
   startAfresh('room');
   expect(stop(100)).toBe(true);

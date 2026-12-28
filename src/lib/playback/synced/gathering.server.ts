@@ -12,6 +12,8 @@ type Person = {
   revision: number;
   /** Not there yet, so the others play on. */
   coming: boolean;
+  /** Since when they stand at the party's place, while they are still coming. */
+  thereSince: number;
   /** Their line stopped the party again and again: until then nobody waits for them. */
   aloneUntil: number;
   stops: number[];
@@ -21,6 +23,8 @@ type Person = {
 export type Here = { userId: string; buffering: boolean; unavailable: boolean };
 export type Now = { revision: number; positionSeconds: number; paused: boolean; waiting: boolean };
 
+/** A player often loads once more just after it arrived. Only someone who stayed there this long is waited for. */
+const arrivesMs = 5_000;
 const freshMs = 4_000, awayMs = 15_000;
 /** So many stops within this time are a line that is too slow for what it gets. */
 const stopsMs = 180_000, stopsKept = 3, aloneMs = 300_000;
@@ -42,13 +46,13 @@ function personOf(roomId: string, userId: string) {
     rooms.set(roomId, people = new Map());
   }
   let person = people.get(userId);
-  if (!person) people.set(userId, person = { at: Date.now(), position: null, revision: -1, coming: false, aloneUntil: 0, stops: [], lower: false });
+  if (!person) people.set(userId, person = { at: Date.now(), position: null, revision: -1, coming: false, thereSince: 0, aloneUntil: 0, stops: [], lower: false });
   return person;
 }
 /** Someone is in the party. `midway` when it already plays without them. */
 export function cameIn(roomId: string, userId: string, midway: boolean) {
   const person = personOf(roomId, userId);
-  Object.assign(person, { at: Date.now(), position: null, revision: -1, coming: midway });
+  Object.assign(person, { at: Date.now(), position: null, revision: -1, coming: midway, thereSince: 0 });
 }
 export function wentOut(roomId: string, userId: string) {
   const people = rooms.get(roomId);
@@ -91,14 +95,18 @@ export function gather(roomId: string, here: Here[], now: Now): { waits: boolean
     // They played on since they said so.
     const place = person.position !== null && person.revision === now.revision && since < freshMs ? person.position + (runs ? since / 1000 : 0) : null;
     const behind = place === null ? null : now.positionSeconds - place;
-    if (person.coming && !buffering && behind !== null && Math.abs(behind) <= inSyncSeconds) person.coming = false;
+    if (person.coming) {
+      if (buffering || behind !== null && Math.abs(behind) > inSyncSeconds) person.thereSince = 0;
+      else if (behind !== null) person.thereSince ||= Date.now();
+      if (person.thereSince && (now.waiting || now.paused || Date.now() - person.thereSince >= arrivesMs)) { person.coming = false; person.thereSince = 0; }
+    }
     // Too far to take the others back: they come to the party instead.
     else if (!person.coming && !now.waiting && !now.paused && behind !== null && behind > tooFarSeconds) person.coming = true;
     return { person, buffering, place, behind, along: !person.coming && person.aloneUntil <= Date.now() };
   });
   // Nobody left who can play.
   if (!able.length) return { waits: true };
-  const along = able.filter(one => one.along), waited = along.length ? along : able;
+  const along = able.filter(one => one.along), there = able.filter(one => one.person.thereSince), waited = along.length ? along : there.length ? there : able;
   if (now.waiting) {
     // Go on once everybody has what they need and stands at the same place. A browser that doesn't say where it is is believed.
     return { waits: !waited.every(one => !one.buffering && (one.person.position === null || one.behind !== null && Math.abs(one.behind) <= inSyncSeconds)) };

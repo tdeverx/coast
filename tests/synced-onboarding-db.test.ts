@@ -1,3 +1,4 @@
+import {cameIn} from '../src/lib/playback/synced/gathering.server';
 import {presence} from '../src/lib/social/presence.server';
 import {enqueueAction,runQueueOnce,registerActionHandler} from '../src/lib/server/queue';
 import {encryptCredential} from '../src/lib/server/security/credentials';
@@ -339,6 +340,8 @@ run('a party goes back to whoever loads, and does not stop for someone who joins
  // Still loading where they came in: the host plays on.
  r=await roomState(ids[1],r.id,{buffering:true,positionSeconds:0,revision:r.revision});expect(r.bufferingPaused).toBe(false);expect(r.participants.find(p=>p.userId===ids[1])?.coming).toBe(true);
  const clock=()=>r.positionSeconds+(Date.parse(r.serverTime)-Date.parse(r.updatedAt))/1000;
+ // They count once they have been there for a while.
+ cameIn(r.id,ids[1],false);
  r=await roomState(ids[1],r.id,{buffering:false,positionSeconds:clock(),revision:r.revision});expect(r.participants.find(p=>p.userId===ids[1])?.coming).toBe(false);
  const place=clock()-3;
  r=await roomState(ids[1],r.id,{buffering:true,positionSeconds:place,revision:r.revision});expect(r.bufferingPaused).toBe(true);expect(r.positionSeconds).toBeCloseTo(place,3);

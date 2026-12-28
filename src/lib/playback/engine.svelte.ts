@@ -857,7 +857,7 @@ export function createPlaybackEngine(options: {
         if(state.paused){media.playbackRate=1;pause(true);}
         else {
           const drift=state.positionSeconds-media.currentTime;
-          media.playbackRate=Math.abs(drift)>0.25?(drift>0?1.03:0.97):1;
+          media.playbackRate=Math.abs(drift)>0.25?1+Math.sign(drift)*(Math.abs(drift)>0.5?0.06:0.03):1;
           if(media.paused)void media.play().catch(cause=>{
             if(cause instanceof DOMException&&cause.name==='NotAllowedError'&&!media.muted){
               // Muted playback is permitted when async source preparation outlasts the Join gesture.
