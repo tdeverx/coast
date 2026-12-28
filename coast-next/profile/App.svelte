@@ -28,7 +28,6 @@
     4: [{ value: 'now', label: 'Now' }, { value: 'loves', label: 'Loves' }, { value: 'lists', label: 'Lists' }, { value: 'together', label: 'Together' }, { value: 'stats', label: 'Stats' }],
     5: byKind,
     6: at.mira ? [{ value: 'both', label: 'Both of you' }, { value: 'them', label: who.name }] : [{ value: 'you', label: 'You' }, { value: 'friends', label: 'With friends' }],
-    7: byKind,
   });
   const foot = $derived(seen === 'none' ? undefined : foots[at.n]), key = $derived(`${at.n}${at.n >= 6 && at.mira ? 'm' : ''}`), part = $derived(foot?.find(({ value }) => value === chosen[key])?.value ?? foot?.[0]!.value ?? '');
   const choose = (value: string) => { chosen = { ...chosen, [key]: value }; scrollTo({ top: 0, behavior: 'instant' }); };
@@ -37,7 +36,7 @@
   const grid = $derived(at.all && inside(who, at.all).filter((one) => kind === 'all' || one.kind === kind));
 
   /** Nothing to filter where nothing is shared, or where the foot already has the kinds. */
-  const filters = $derived(seen !== 'none' && (!!at.all || (at.n < 5 || at.n === 6))), named = $derived(kinds.find(({ value }) => value === kind)!.label);
+  const filters = $derived(seen !== 'none' && (!!at.all || at.n !== 5)), named = $derived(kinds.find(({ value }) => value === kind)!.label);
 
   let was = 0;
   const hear = () => {
@@ -78,9 +77,9 @@
 {#snippet filter()}{#if filters}<Button bare={kind === 'all' || screen.phone} icon="sliders" label={kind === 'all' || screen.phone ? 'Filter' : named} pressed={kind !== 'all'} menu={choices} />{/if}{/snippet}
 {#snippet toast()}
   <Dock at="bottom" wide shown={!(screen.narrow && choosing) && !(screen.phone && searching)}>
-    <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot ? 'page' : undefined}>{#snippet children(which)}<Stack center><Group>
+    <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot || filters ? 'page' : undefined}>{#snippet children(which)}<Stack center><Group>
       {#if which === 'grid'}<Segmented label="Which part" options={parts} bind:value={() => at.all ?? 'favourites', (all) => go({ all: all as Of })} />
-      {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => (at.n === 7 ? kind : part), (to) => { if (at.n === 7) kind = to as Kind; choose(to); }} />{/if}
+      {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => part, choose} />{/if}
       {@render filter()}
     </Group></Stack>{/snippet}</Swap>
   </Dock>

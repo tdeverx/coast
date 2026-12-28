@@ -7,5 +7,5 @@ export const ideas: Idea[] = [
   { n: 4, name: 'In parts', line: 'Now, Loves, Lists and Together, chosen at the foot.', good: 'Short pages, and stats get a part of their own.', bad: 'You see a quarter of someone at a time.' },
   { n: 5, name: 'By kind', line: 'Movies and shows, music, books and games, chosen at the foot.', good: 'Someone who mostly reads gets a profile that says so.', bad: 'Thin for whoever only watches.' },
   { n: 6, name: 'The two of you', line: 'On a friend, the foot goes from them to both of you.', good: 'The only one that is about you two, and finds something for tonight.', bad: 'Needs a few things in common before it says much.' },
-  { n: 7, name: 'All six in one', line: 'One page to scroll. Rows that say nearly the same are one row with segments, and the foot turns all of it to one kind.', good: 'Everything about someone in one go, in about half as many rows.', bad: 'Still long for someone who shares everything.' },
+  { n: 7, name: 'All six in one', line: 'One page to scroll. Only rows, and the filter at the foot turns all of it to one kind.', good: 'Everything about someone in one go, without choosing anything first.', bad: 'Still long for someone who shares everything.' },
 ];
