@@ -171,6 +171,9 @@
   :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent); --fill-ahead: color-mix(in srgb, var(--ink) calc(3 * var(--opacity-hover)), transparent); }
   :global([data-inked][data-inked][data-inked]) { color: var(--ink); }
 
+  /* Only for the body itself: handed down, everything in it would be looked at anew while it scrolls. */
+  @property --plain-mask { syntax: '*'; inherits: false; }
+  @property --plain-mask-at { syntax: '*'; inherits: false; }
   /* A body that is no glass. It lies under what is inside, not round it: what blurs behind itself hides that from everything in it. */
   :global([data-plain]), :global([data-plain-bar]) { isolation: isolate; }
   :global([data-plain])::before {
@@ -183,6 +186,11 @@
     background-color: var(--plain-body);
     box-shadow: var(--plain-light, none);
     opacity: calc(var(--plain-here, 1) * var(--plain-part, 1));
+    --plain-mask: inherit;
+    --plain-mask-at: inherit;
+    mask: var(--plain-mask, none);
+    mask-position: var(--plain-mask-at, 0 0);
+    mask-composite: intersect;
     pointer-events: none;
   }
   :global([data-plain='blur'])::before { -webkit-backdrop-filter: blur(var(--plain-blur)); backdrop-filter: blur(var(--plain-blur)); }
