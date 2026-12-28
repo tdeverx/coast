@@ -8,7 +8,7 @@ Surfaces of the same glass that belong together. Close to each other they flow i
 | --- | --- | --- | --- |
 | `material` | `'glass' \| 'clear'` | `'glass'` | The finish they share. |
 | `gap` | `'tight' \| 'nest' \| 'gap'` | `'nest'` | At `tight` they touch and flow together, at `gap` they stay apart. |
-| `at` | `'middle' \| 'top'` | `'middle'` | How they line up when they are not all as high. |
+| `at` | `'middle' \| 'top' \| 'bottom'` | `'middle'` | How they line up when they are not all as high. |
 | `down` | `boolean` | `false` | Under each other, as wide as there is room, instead of side by side. |
 | `children` | `Snippet` | required |  |
 
