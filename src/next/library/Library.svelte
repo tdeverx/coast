@@ -1,9 +1,12 @@
-<!-- The page behind each line of the menu that has titles. Movies, shows, Later, Upcoming and the calendar each have one of their own, the other types have a list of all there is. -->
+<!-- The page behind each line of the menu that has titles. Movies, shows, Later, lists, genres, Upcoming and the calendar each have one of their own, and so has each list, the other types have a list of all there is. -->
 <script lang="ts">
   import { page } from '$app/state';
   import { Page, Segmented } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { Known } from '../card/known.svelte';
+  import Genres from '../genres/Genres.svelte';
+  import List from '../lists/List.svelte';
+  import Overview from '../lists/Overview.svelte';
   import type { Place } from '../places';
   import { useBar } from '../search/bar.svelte';
   import Calendar from './Calendar.svelte';
@@ -13,12 +16,12 @@
   import Upcoming from './Upcoming.svelte';
   import Whole from './Whole.svelte';
   import { allOf, halfwayOf, laterOf, sorts, type Sort } from './lists';
-  let { place }: { place: Place } = $props();
+  let { place, list, onname }: { place?: Place; /** One list someone made, in the place of a place. */ list?: string; /** Hears what that is called. */ onname?: (name: string) => void } = $props();
   const bar = useBar(), may = $derived(page.data.capabilities);
   const known = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   let sort = $state<Sort>('added');
-  const all = $derived(place.type && allOf(place.type, place.name, sort)), halfway = $derived(place.type && halfwayOf(place.type));
+  const all = $derived(place?.type && allOf(place.type, place.name, sort)), halfway = $derived(place?.type && halfwayOf(place.type));
   /** Which lists turned out to have something. */
   let filled = $state<Record<string, boolean>>({});
   const told = (id: string) => (has: boolean) => { filled[id] = has; };
@@ -26,9 +29,13 @@
 </script>
 
 {#snippet order()}<Segmented label="Order" options={sorts} bind:value={sort} />{/snippet}
-{#snippet nothing()}<Nothing id={place.id} name={`No ${place.name.toLowerCase()} yet`} story="They show here once your library has some." />{/snippet}
+{#snippet nothing()}{#if place}<Nothing id={place.id} name={`No ${place.name.toLowerCase()} yet`} story="They show here once your library has some." />{/if}{/snippet}
 
-{#if place.id === 'upcoming'}<Upcoming {known} />
+{#if list}<List id={list} {known} {onname} />
+{:else if !place}<!-- Nowhere. -->
+{:else if place.id === 'lists'}<Overview {known} />
+{:else if place.id === 'genres'}<Genres {known} />
+{:else if place.id === 'upcoming'}<Upcoming {known} />
 {:else if place.id === 'calendar'}<Calendar {known} />
 {:else if place.id === 'later'}<Later {known} {screen} bare={others.every(({ id }) => filled[id] === false)}>{#each others as list (list.id)}<ListOf {list} quiet {known} onfilled={told(list.id)} />{/each}</Later>
 {:else if place.type === 'movie' || place.type === 'show'}<Whole place={{ ...place, type: place.type }} {known} />

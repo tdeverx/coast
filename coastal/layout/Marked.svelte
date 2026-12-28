@@ -6,9 +6,11 @@
   import Text from '../elements/Text.svelte';
   import { nearScreen } from '../materials/near';
   import { fit } from './fit';
-  let { mark, says, many, art, onend, children }: {
-    /** A letter, a year or a number: at most five signs. */
-    mark: string;
+  let { mark, label, says, many, art, onend, children }: {
+    /** A letter, a year or a number: at most five signs. Without it they begin the line themselves, like `Rank`s, which have a number each. */
+    mark?: string;
+    /** For a screen reader, where there is no mark. */
+    label?: string;
     /** A word over it, like what the number counts. */
     says?: string;
     /** How many there are, which may be more than are here yet. */
@@ -21,13 +23,13 @@
     children: Snippet;
   } = $props();
   // by hand: two signs are as wide as a card, three and up to five need to be lower
-  const long = $derived(mark.length > 3 ? 'very' : mark.length > 2 ? 'more' : undefined);
+  const signs = $derived(mark?.length ?? 0), long = $derived(signs > 3 ? 'very' : signs > 2 ? 'more' : undefined);
   const last = (tell: () => void): Attachment<HTMLElement> => (node) => nearScreen(node, (near) => { if (near) tell(); });
 </script>
 
-<section aria-label={[mark, says].filter(Boolean).join(' ')}>
-  <div class="cards" data-cards {@attach fit(true, '.mark')}>
-    <div class="mark">{#if says}<Text quiet>{says}</Text>{/if}<span class="cut" data-long={long}><Cutout as="number" text={mark} {art} /></span><Text role="small" quiet counts>{many}</Text></div>
+<section aria-label={mark === undefined ? label : [mark, says].filter(Boolean).join(' ')}>
+  <div class="cards" data-cards {@attach fit(mark !== undefined, '.mark')}>
+    {#if mark !== undefined}<div class="mark">{#if says}<Text quiet>{says}</Text>{/if}<span class="cut" data-long={long}><Cutout as="number" text={mark} {art} /></span><Text role="small" quiet counts>{many}</Text></div>{/if}
     {@render children()}
   </div>
   {#if onend}<i {@attach last(onend)}></i>{/if}

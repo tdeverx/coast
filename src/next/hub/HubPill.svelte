@@ -20,8 +20,8 @@
   const coming = $derived(hub.requests.coming && { ...hub.requests.coming, open: () => hub.ask('list', `one:${hub.requests.coming!.id.replace('coming-', '')}`) });
   /** An invite runs out, so it goes before the party you are in, and that before a title that comes in. */
   const ongoing = $derived(told?.invite ? told.here(told.invite) : hub.going.party ?? coming);
-  /** What is for right now stands over the page, once that is built. Until then the pill says it too. */
-  const notes = $derived(told?.notes ?? []);
+  /** What is for right now stands over the page, once that is built. Until then the pill says it too. What is about the server comes out of its own pill on the strip, and only without that out of this one. */
+  const notes = $derived((hub.strip ? told?.said.activity : told?.notes) ?? []);
   const label = $derived(['Your hub', status?.label, ongoing?.line, fresh && `${fresh} new`].filter(Boolean).join(', '));
 </script>
 

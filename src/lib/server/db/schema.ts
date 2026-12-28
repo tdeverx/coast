@@ -839,6 +839,10 @@ export const lists = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     playlist: boolean('playlist').notNull().default(false),
+    /** How its page shows it: by letter, as places, or in chapters its owner made. */
+    layout: text('layout').$type<import('#lib/list-pages.js').ListLayout>().notNull().default('letters'),
+    /** In their order. An entry says which one it stands in; one that is not here any more counts as none. */
+    chapters: jsonb('chapters').$type<import('#lib/list-pages.js').Chapter[]>().notNull().default([]),
     playbackStartedAt: timestamp('playback_started_at', { withTimezone: true }),
     source: text('source').notNull().default('coast'),
     externalId: text('external_id'),
@@ -851,6 +855,7 @@ export const lists = pgTable(
   },
   (t) => [
     index('lists_user_idx').on(t.userId),
+    check('lists_layout_check', sql`${t.layout} in ('letters','ranked','chapters')`),
     uniqueIndex('lists_source_identity_unique').on(t.userId, t.source, t.externalId, t.sourceAccountId),
   ]
 );
@@ -865,6 +870,7 @@ export const listItems = pgTable(
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
+    chapter: uuid('chapter'),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('list_items_position_idx').on(t.listId, t.position)]

@@ -10,7 +10,7 @@ import type { Themes } from '../settings/themes.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'list';
 /** What whoever looks may see and do. */
 export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
@@ -26,6 +26,8 @@ export class Hub {
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
+  /** The strip beside the closed hub can be used, so what is about the server comes out of its pill there. */
+  strip = $state(false);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
   /** What the account keeps, and what was changed here since. */
@@ -85,8 +87,10 @@ export class Hub {
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
-  /** What Coast told them, or whoever runs it, in the open hub. */
-  hear = (side: 'activity' | 'backstage') => { this.open = true; this.who = false; this.place = side; this.at = []; };
+  /** Backstage's own activity beside the strip, read again. */
+  serve = () => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); };
+  /** What Coast told them, in the open hub. What it told whoever runs it stands beside the strip, next to its own pill, while that is there. */
+  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side) this.serve(); return; } this.open = true; this.who = false; this.place = side; this.at = []; };
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */
@@ -102,6 +106,8 @@ export class Hub {
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
   ask = (...at: string[]) => { this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  /** The list that is being made or changed. */
+  list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
   out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */

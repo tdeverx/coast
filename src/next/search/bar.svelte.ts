@@ -16,7 +16,7 @@ import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
 import { all, server, yours, type Found } from '../settings/list';
 import type { Sets } from '../settings/sets';
-import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
+import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
 export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
@@ -140,11 +140,11 @@ export class Bar {
     this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY };
   };
   arrived = () => {
-    const from = this.#from, to = page.url.pathname;
+    const from = this.#from, to = page.url.pathname + page.url.search;
     this.#from = undefined;
     // The menu leads to every place and says which one this is, so only what is not in it has a way back.
     if (this.here) { this.#last = this.here; this.trail = []; }
-    if (!from || from.href.split('?')[0] === to) return;
+    if (!from || pathOf(from.href) === pathOf(to)) return;
     this.trail = trailed(this.trail, from, to, this.here ? [to] : []);
     if (this.open) this.hide();
   };
