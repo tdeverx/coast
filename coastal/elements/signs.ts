@@ -100,12 +100,32 @@ function shapeOf(sign: Sign, made: Made | undefined, width: number, height: numb
 const read = (sign: Sign) => { const pixels = sign.logo && pixelsOf(sign.logo); return pixels && madeOf(pixels); };
 type Over = (frame: Pick<Frame, 'pen' | 'width' | 'height' | 'look'>, much: number) => void;
 
+/**
+ * Where to go through a sign: well inside one of its letters, and as near to its middle as there is such a place. From -0.5 to 0.5, both ways.
+ * `holes`: how much of each cell is open, `across` of them in a line.
+ */
+export function wayThrough(holes: ArrayLike<number>, across: number): { x: number; y: number } {
+  const down = holes.length / across, far = Array.from(holes, (much) => (much > 0.5 ? Infinity : 0)), at = (x: number, y: number) => (x < 0 || y < 0 || x >= across || y >= down ? 0 : far[y * across + x]!); // by hand: half open
+  // How far each open cell is from the nearest edge: once from the top left, and once back.
+  for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) far[y * across + x] = Math.min(at(x, y), at(x - 1, y) + 1, at(x, y - 1) + 1);
+  for (let y = down - 1; y >= 0; y--) for (let x = across - 1; x >= 0; x--) far[y * across + x] = Math.min(at(x, y), at(x + 1, y) + 1, at(x, y + 1) + 1);
+  const most = Math.max(...far);
+  let best = { x: 0, y: 0 }, least = Infinity;
+  if (most > 0) for (let y = 0; y < down; y++) for (let x = 0; x < across; x++) {
+    if (at(x, y) < most * 0.7) continue; // by hand: nearly as much room as there is anywhere
+    const spot = { x: (x + 0.5) / across - 0.5, y: (y + 0.5) / down - 0.5 }, off = Math.hypot(spot.x, spot.y);
+    if (off < least) { least = off; best = spot; }
+  }
+  return best;
+}
+/** by hand: how far in it goes, until no letter is left in sight, and how fine it is looked at for a way through */
+const IN = 40, FINE = 160;
 /** by hand: how much of a wall its name may take */
 const WALL = { width: 0.72, height: 0.5 };
-/** A sheet over a wall, with the sign cut out of it: what is behind shows through. `much` is how much of it there is. */
+/** A sheet over a wall, with the sign cut out of it: what is behind shows through. `much` is how much of it there is: with less of it one comes nearer and nearer, until one is through a letter. */
 export function window(sign: Sign, sheet: string, ink: string): Over {
   const made = read(sign);
-  let had: { of: string; canvas: HTMLCanvasElement } | undefined;
+  let had: { of: string; canvas: HTMLCanvasElement; through: { x: number; y: number } } | undefined;
   return ({ pen, width, height, look }, much) => {
     if (much <= 0) return;
     const of = `${width} ${height} ${look.sharp}`;
@@ -114,11 +134,19 @@ export function window(sign: Sign, sheet: string, ink: string): Over {
       all.pen.fillStyle = sheet; all.pen.fillRect(-width / 2, -height / 2, width, height);
       all.pen.globalCompositeOperation = 'destination-out';
       all.pen.drawImage(shapeOf(sign, made, room.width, room.height, look.sharp, height / 90 * 2, undefined, true), -room.width / 2, -room.height / 2, room.width, room.height); // by hand: a short name is no more than twice as large as a title
-      had = { of, canvas: all.canvas };
+      const small = Object.assign(document.createElement('canvas'), { width: FINE, height: Math.round((FINE * height) / width) }), eye = small.getContext('2d', { willReadFrequently: true })!;
+      eye.drawImage(all.canvas, 0, 0, small.width, small.height);
+      let through = { x: 0, y: 0 };
+      // The logo may not let itself be read, then it goes through the middle.
+      try { const { data } = eye.getImageData(0, 0, small.width, small.height), full = data[PIXEL - 1]! || 1; through = wayThrough(Array.from({ length: data.length / PIXEL }, (_, i) => 1 - data[(i + 1) * PIXEL - 1]! / full), small.width); } catch { /* as said above */ }
+      had = { of, canvas: all.canvas, through };
     }
     pen.save();
     pen.globalAlpha = 0.3 * much; pen.fillStyle = ink; pen.fillRect(-width / 2, -height / 2, width, height); // by hand: as in Cutout
-    pen.globalAlpha = 0.82 * much; pen.drawImage(had.canvas, -width / 2, -height / 2, width, height); // by hand: dark enough for the name to be read, and the wall still seen
+    const x = had.through.x * width, y = had.through.y * height, near = 1 + (1 - much) ** 2 * IN;
+    pen.translate(x, y); pen.scale(near, near); pen.translate(-x, -y);
+    if (near > 1) pen.imageSmoothingQuality = 'low';
+    pen.globalAlpha = 0.82 * Math.min(1, much * 2); pen.drawImage(had.canvas, -width / 2, -height / 2, width, height); // by hand: dark enough for the name to be read, and the wall still seen
     pen.restore();
   };
 }

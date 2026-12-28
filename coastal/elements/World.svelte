@@ -27,14 +27,15 @@
     arts: string[];
     /** More posters for all but a `meet`, asked for once it is pointed at. Without it, it goes on with the ones it has. */
     more?: () => Promise<string[]>;
-    /** `planet`: a ball in the colour of the world, with its logo inside. Its titles are in orbit, before it and then behind it. Every planet has an orbit of its own, another one each time. `wall`: through its logo. Pointed at, that goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
+    /** `planet`: a ball in the colour of the world, with its logo inside. Its titles are in orbit, before it and then behind it. Every planet has an orbit of its own, another one each time. `wall`: through its logo. Pointed at, one goes in through a letter and the wall scrolls for as long as that lasts, with any of its posters coming in. */
     as?: 'planet' | 'meet' | 'wall';
     onclick?: () => void;
   } = $props();
   const link = useLink(), { share } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
   const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2);
-  /** How much there is of what stands on the wall. */
+  /** How much there is of what stands on the wall, and whether that still changes. */
   let named = 1;
+  const settled = () => pace <= 0 && (as !== 'wall' || named === 1);
   /** How fast it scrolls right now, as a share: it starts and stops softly, and stays where it came to. */
   let pace = 0, moving: { on: (dt: number, share: number) => void; draw: () => void } | undefined, further = () => {};
   const drawings: Record<'planet' | 'wall', () => Drawing> = { planet, wall: () => wall };
@@ -76,35 +77,39 @@
     };
     return () => { there = false; under = []; moving = undefined; further = () => {}; sight(); size(); };
   };
-  // It scrolls only while someone points at it, and a moment after until it has come to rest.
+  // It is drawn once for every picture of the screen, by nobody else: while someone points at it, and a moment after until it has come to rest.
   let scrolls = false, rest = () => {};
   $effect(() => {
     if (as === 'meet' || !near || link.still) return;
     further();
     if (scrolls) return;
     scrolls = true;
-    rest = link.glide((dt) => { if (pace) moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || pace > 0); }); // by hand: after a pause it does not jump
+    rest = link.glide((dt) => { moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || !settled()); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
   let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
+  /** There is glass over it, also while that goes. Without this it would have to read a wall that still moves anew each time. */
+  let covered = $state(false);
+  $effect(() => { if (near) covered = true; });
+  const onclear = () => { covered = false; };
   // The glass over it looks at all that is under it, and only while there is any.
-  $effect(() => { if (!near || shut) return; const all = under.map((canvas) => scene?.()?.addSource(canvas)); return () => { for (const stop of all) stop?.(); }; });
+  $effect(() => { if (!covered || shut) return; const all = under.map((canvas) => scene?.()?.addSource(canvas)); return () => { for (const stop of all) stop?.(); }; });
 </script>
 
 {#snippet picture(art: string | undefined)}{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
 <div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
-  <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'refocus', { hear: (now) => { if (named === now) return; named = now; moving?.draw(); } })}>
+  <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>
-      <span class="core"><Look shape="circle" near={near && !shut} {held} {aside}><span class="round"><canvas data-part="world"></canvas></span></Look></span>
+      <span class="core"><Look shape="circle" near={near && !shut} {held} {aside} {onclear}><span class="round"><canvas data-part="world"></canvas></span></Look></span>
       <Plane><canvas class="round-it" data-part="before"></canvas></Plane>
     {:else if as === 'meet'}
       <!-- Each world is a round, and what both of them cover is the title. -->
       <span class="round one">{@render picture(arts[1])}<i></i></span><span class="round two">{@render picture(arts[2])}<i></i></span>
       <span class="round one lens"><span class="round over"><span class="both">{@render picture(arts[0])}</span></span></span>
     {:else}
-      <Look shape="wide" near={near && !shut} {held} {aside}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
+      <Look shape="wide" near={near && !shut} {held} {aside} {onclear}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
     {/if}
     <button class="hit" class:circle={as === 'planet'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
