@@ -17,6 +17,7 @@ import { told } from '../notes/told';
 import { largeOf } from '../pictures';
 import { upNextOf } from '../titles';
 import type { How } from '../plays.svelte';
+import { Turntable } from './turntable.svelte';
 import { placeOf, seasonName, type Detail } from '../title/pages';
 
 /** Seconds before the end when the next one is offered. */
@@ -67,10 +68,13 @@ export class Playback {
   /** The long way to look for them is open, starting in this language. */
   finding = $state.raw<{ tongue: string }>();
   find = (tongue: string) => { this.finding = { tongue }; };
+  /** The record a song is on, and its words. */
+  readonly turntable: Turntable;
   /** Already gone on from this one, so the end does not do it twice. */
   #went = '';
 
   constructor() {
+    this.turntable = new Turntable(this);
     // The end of one goes on to the next, when that is how this person has it.
     $effect(() => {
       const { engine } = this, session = engine.player.session;
@@ -296,6 +300,10 @@ export class Playback {
       if (result.next?.available) await this.#film(result.next.id, { sequence: result.next.sequence, continuationId: source.kind === 'collection' ? source.id : undefined });
       else told.say(result.next ? { icon: 'play', title: `${result.next.title} is next`, line: 'It isn’t here to play' } : { icon: 'check', title: 'All of it is watched', line: 'Mark it to watch again to start over' });
     } catch (cause) { told.failed('Playing', cause); }
+  };
+  /** These songs one after the other, from one of them on. */
+  songs = async (list: { id: string; name: string; here: boolean }[], from: number) => {
+    try { await playMusicQueue({ items: list.map(({ id, name, here }) => ({ id, title: name, availability: here ? 'available' : 'unavailable' })), continueId: null }, false, from); this.#seen(); } catch (cause) { told.failed('Playing', cause); }
   };
   /** An album, a track or all of an artist. */
   music = async (workId: string, how: { artist?: boolean; shuffle?: boolean } = {}) => {

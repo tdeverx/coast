@@ -7,6 +7,7 @@ import { searchIgdb, igdbDetails, importIgdbGame } from '#lib/providers/igdb/ser
 import * as games from '#lib/core/games/service.server.js';
 import {gameInsights,gameReviews,gameAchievements,gameProviderInsights,gameProviderReviews,setGameAchievement} from '#lib/games/insights.server.js';
 
+import { gamePage } from '#lib/games/pages.server.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import { uuid, type ApiContext } from './context.server';
@@ -36,6 +37,7 @@ export async function handleGames(context: ApiContext): Promise<Response | undef
         const local=items.length?await getDb().select().from(gameExternalIds).where(and(eq(gameExternalIds.provider,'igdb'),inArray(gameExternalIds.externalId,items.map(item=>item.externalId)))):[];
         result={items:items.map(item=>({id:local.find(row=>row.externalId===item.externalId)?.gameId,externalId:item.externalId,title:item.title,label:item.catalogueFacts?.editionTitle??item.title,platforms:item.platforms,detail:item.editionFeatures.join(' · ')||undefined}))};
       }
+      else if(path.length===3&&path[2]==='page'&&method==='GET')result=await gamePage(uid,uuid(path[1]),context.request.signal);
       else if(path.length===3&&path[2]==='insights'&&method==='GET')result=await gameInsights(uid,uuid(path[1]),url.searchParams.get('version'),context.request.signal);
       else if(path.length===3&&path[2]==='reviews'&&method==='GET')result=await gameReviews(uid,uuid(path[1]),url.searchParams.get('version'),url.searchParams.get('cursor')??'*',context.request.signal);
       else if(path.length===3&&path[2]==='achievements'&&method==='GET')result=await gameAchievements(uid,uuid(path[1]),url.searchParams.get('version'),Number(url.searchParams.get('page')??1),url.searchParams.get('state')??'all');

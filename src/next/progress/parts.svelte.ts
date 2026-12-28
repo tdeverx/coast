@@ -1,7 +1,7 @@
 // What the progress row and the page behind it share for one visit: which part someone is on, which parts have anything in them, and what of it shows. No looks in here.
 import { kinds, type Any, type Choice, type Setting } from '../narrow';
 import { keptOn } from '../narrows.svelte';
-import type { Filter, View } from './views';
+import { alone, type Filter, type Type, type View } from './views';
 
 class Parts {
   view = $state<View>('continue');
@@ -9,11 +9,16 @@ class Parts {
   filled = $state.raw<View[]>();
   /** What someone had watched, kept and liked when that was asked. */
   counted = '';
-  constructor(readonly who: string) {}
   count(filled: View[], now: string) { this.filled = filled; this.counted = now; }
 }
-let last: Parts | undefined;
-export const partsFor = (who: string) => (last?.who === who ? last : (last = new Parts(who)));
+let last = { who: '', all: new Map<string, Parts>() };
+/** What is watched is one, and each other type is on a part of its own. */
+export function partsFor(who: string, type: Type): Parts {
+  if (last.who !== who) last = { who, all: new Map() };
+  const of = alone(type) ? type : 'all', had = last.all.get(of) ?? new Parts();
+  last.all.set(of, had);
+  return had;
+}
 
 /** What someone set on For You holds for the page behind its row too, and the other way round. */
 export const watching = (who: string) => keptOn<{ kind: Any; here: '' | 'here' }>('for-you', who, { kind: '', here: '' });

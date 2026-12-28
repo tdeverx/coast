@@ -12,7 +12,7 @@
   import { Row } from '../rows.svelte';
   import { shownOf } from '../titles';
   import { partsFor } from './parts.svelte';
-  import { atEpisode, keyOf, lies, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf, type Filter, type View } from './views';
+  import { atEpisode, hrefOf, keyOf, lies, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf, type Filter, type View } from './views';
   let { who, known, revision, filter, onclear, onfilled }: {
     /** Whose it is. The page behind it opens on the part this is on. */
     who: string;
@@ -20,13 +20,13 @@
     /** Changes when what you watched, kept or liked has. */
     revision: string;
     filter: Filter;
-    /** Everything again. */
-    onclear: () => void;
+    /** Everything again. Left out where nothing was set. */
+    onclear?: () => void;
     /** Hears whether there is anything in it at all, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
-  const views = viewsOf(false), parts = untrack(() => partsFor(who));
-  const filtered = $derived(filter.here || filter.type !== 'all');
+  const views = $derived(viewsOf(false, filter.type)), parts = $derived(partsFor(who, filter.type));
+  const filtered = $derived(!!onclear && (filter.here || filter.type !== 'all'));
   const shown = $derived(keyOf(parts.view, filter));
 
   const row = new Row<ProgressExperimentContent>();
@@ -52,17 +52,17 @@
 </script>
 
 {#snippet end()}<Segmented label="Progress" options={partsOf(views, parts.filled, parts.view)} bind:value={() => parts.view, (value) => (parts.view = value as View)} />{/snippet}
-{#snippet waiting()}<Waiting shape={lies(parts.view) ? 'wide' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={lies(parts.view, filter.type) ? 'wide' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if row.failed}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load(shown, revision)} /></Empty>
   {:else}<Empty caption sky="clear" title="Nothing like that here" line={filtered ? 'There is more in this part than you are showing.' : undefined}>{#if filtered}<Button material="clear" label="Show everything" onclick={onclear} />{/if}</Empty>{/if}
 {/snippet}
 
 {#if !parts.filled || parts.filled.length}
-  <Section title="Progress" href="/progress" {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
+  <Section title="Progress" href={hrefOf(filter.type)} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
     {#snippet children(which)}
       {@const part = partOf(which)}
-      {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part)} caption {known} />{/each}
+      {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, filter.type)} caption {known} />{/each}
     {/snippet}
   </Section>
 {/if}

@@ -18,19 +18,20 @@
   import { Row } from '../rows.svelte';
   import { shownOf } from '../titles';
   import { filterOf, partsFor, settingsOf, watching } from './parts.svelte';
-  import { atEpisode, keyOf, lies, named, ordersOf, partOf, partsOf, pathOf, viewOf, viewsOf, type Order, type View } from './views';
+  import { alone, atEpisode, hrefOf, keyOf, lies, named, ordersOf, partOf, partsOf, pathOf, viewOf, viewsOf, type Order, type Type, type View } from './views';
+  let { type = 'all' }: { /** All that is watched, or one of the types with a page of their own. */ type?: Type } = $props();
   const me = untrack(() => page.data.user?.id ?? ''), may = $derived(page.data.capabilities);
   const known = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   const revision = $derived(contentRevisionKey(page.data, ['tracking', 'social']));
 
-  const views = viewsOf(false), parts = partsFor(me), set = watching(me), sorted = keptOn<{ order: Order }>('progress', me, { order: 'last' });
-  untrack(() => { parts.view = named(page.url.searchParams.get('view')) ?? parts.view; });
+  const own = untrack(() => alone(type)), views = untrack(() => viewsOf(false, type)), parts = untrack(() => partsFor(me, type)), set = watching(me), sorted = keptOn<{ order: Order }>(untrack(() => hrefOf(type)), me, { order: 'last' });
+  untrack(() => { const view = named(page.url.searchParams.get('view')); if (view && views.includes(view)) parts.view = view; });
   // A link may name a part. From then on the segments say which, so coming back finds the last one and not that.
-  onMount(() => { if (page.url.search) void goto(page.url.pathname, { replace: true, reset: false }); });
-  const filter = $derived(filterOf(set)), order = $derived(sorted.said.order), some = $derived(filter.here || filter.type !== 'all');
-  const clear = () => { set.clear(); sorted.clear(); };
-  narrows(() => (none ? undefined : { settings: [...settingsOf(set), { key: 'order', label: 'Order', icon: 'sliders', value: order, choices: ordersOf(parts.view), set: sorted.set('order'), order: true }], clear }));
+  onMount(() => { if (page.url.searchParams.has('view')) void goto(hrefOf(type), { replace: true, reset: false }); });
+  const filter = $derived(own ? { type, here: false } : filterOf(set)), order = $derived(sorted.said.order), some = $derived(!own && (filter.here || filter.type !== 'all'));
+  const clear = () => { if (!own) set.clear(); sorted.clear(); };
+  narrows(() => (none ? undefined : { settings: [...(own ? [] : settingsOf(set)), { key: 'order', label: 'Order', icon: 'sliders', value: order, choices: ordersOf(parts.view, type), set: sorted.set('order'), order: true }], clear }));
 
   const shown = $derived(`${keyOf(parts.view, filter)} ${order}`);
   const list = $derived.by(() => { const view = parts.view, of = filter, by = order; return { id: `progress ${shown}`, name: 'Progress', path: (page: number) => pathOf(view, of, { page: String(page), ...(by !== 'last' && { order: by }) }) }; });
@@ -41,18 +42,19 @@
   $effect(() => { const now = revision; untrack(() => { if (parts.counted !== now) void count(now); }); });
   $effect(() => row.stop);
   async function count(now: string) {
-    await row.load(pathOf(parts.view, { type: 'all', here: false }, { page: '1', preview: 'true', segments: 'true' }), true);
+    await row.load(pathOf(parts.view, { type: own ? type : 'all', here: false }, { page: '1', preview: 'true', segments: 'true' }), true);
     const filled = row.answer?.availableViews?.map(viewOf);
     if (!filled || now !== revision) return;
     parts.count(filled, now);
-    if (filled.length && !filled.includes(parts.view)) parts.view = filled[0]!;
+    const first = views.find((view) => filled.includes(view));
+    if (first && !filled.includes(parts.view)) parts.view = first;
   }
   const none = $derived(parts.filled?.length === 0);
   $effect(() => known.show(pages.items.map(({ id }) => id)));
 </script>
 
 {#snippet segments()}<Segmented label="Progress" options={partsOf(views, parts.filled, parts.view)} bind:value={() => parts.view, (value) => (parts.view = value as View)} />{/snippet}
-{#snippet waiting()}<Waiting shape={lies(parts.view) ? 'wide' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={lies(parts.view, type) ? 'wide' : 'poster'} caption />{/snippet}
 {#snippet away()}<Empty caption sky="fog" title="This didn’t load" line="Nothing of yours is lost."><Button material="clear" icon="retry" label="Try again" busy={pages.busy} onclick={pages.again} /></Empty>{/snippet}
 {#snippet nothing()}{#if some}<NoneLike onclear={set.clear} />{:else}<Empty caption sky="clear" title="Nothing here now" />{/if}{/snippet}
 {#snippet hero()}<Nothing id="progress" name="Nothing here yet" story="Play, keep or like something and it shows here." />{/snippet}
@@ -61,7 +63,7 @@
   {#if !none}
     <Section title="Progress" end={segments} list="cards" {shown} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>{#snippet children(which)}
       {@const part = partOf(which)}
-      {#each all.of(`progress ${which}`) as item (item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part)} caption {known} />{/each}
+      {#each all.of(`progress ${which}`) as item (item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, type)} caption {known} />{/each}
     {/snippet}</Section>
   {/if}
 </Page>

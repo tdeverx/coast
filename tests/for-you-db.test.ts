@@ -688,4 +688,11 @@ run('Progress can go by what is left and by name, a series by its episode and it
  expect(await ids('favourites','title')).toEqual([long,series,short]);
  expect(await ids('favourites','left')).toEqual([series,short,long]);
  await expect(progressExperimentData(owner,{order:'random'})).rejects.toThrow();
+ // A game goes by its own name, and nobody knows how much of it is left.
+ const games=Array.from({length:3},()=>crypto.randomUUID());
+ await db.insert(s.works).values(games.map(id=>({id,category:'game',kind:'game' as const})));
+ await db.insert(s.games).values(games.map((id,index)=>({id,title:['Cinder','The Alder','Birch'][index]!})));
+ await db.insert(s.gamePlaythroughs).values(games.map(gameId=>({userId:owner,gameId,status:'paused' as const})));
+ expect((await progressExperimentData(owner,{category:'game',view:'paused',order:'title'})).items.map(item=>item.id)).toEqual([games[1]!,games[2]!,games[0]!]);
+ expect((await progressExperimentData(owner,{category:'game',view:'paused',order:'left'})).total).toBe(3);
 });

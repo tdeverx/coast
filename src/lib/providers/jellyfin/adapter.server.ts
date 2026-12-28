@@ -4,7 +4,7 @@ import {vrchatDeviceProfile,type VrchatVideoCodec} from '#lib/sharing/vrchat-pro
 import { artworkKeys, artworkTypes } from '#lib/artwork.js';
 import {activeSessionsSchema,streamPresentation} from './streams';
 import * as v from 'valibot';
-import { browseMusic, musicObservation, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
+import { browseMusic, musicLyrics, musicObservation, musicItems, type MusicBrowseOptions, type MusicScanOptions } from './music.server';
 import { jellyfinItemKey, validateJellyfinItems, validateJellyfinPage } from './paging';
 import { jellyfinAddedDate } from './added-date.server';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
@@ -540,6 +540,10 @@ export class JellyfinAdapter {
   }
   async musicObservation(userId: string, id: string,signal?:AbortSignal) {
     return musicObservation((path, init) => this.call(path, {...init,signal}), userId, id);
+  }
+  /** None where the song has none, or the server is from before it knew of any. */
+  async musicLyrics(id: string, signal?: AbortSignal) {
+    try { return await musicLyrics((path, init) => this.call(path, { ...init, signal }), id); } catch (error) { if (error instanceof ProviderHttpError && error.status === 404) return []; throw error; }
   }
   async setMusicFavourite(userId: string, id: string, value: boolean) {
     const item = await this.musicItem(userId, id);

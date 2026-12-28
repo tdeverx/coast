@@ -1,4 +1,4 @@
-// All movies, all shows, a genre or a list of one visit: what is known of each, what someone set and how far someone was. It outlives the page, so going back finds it as it was.
+// All there is of a type, a genre or a list of one visit: what is known of each, what someone set and how far someone was. It outlives the page, so going back finds it as it was.
 import { api, ApiError } from '#lib/ui/client.js';
 import type { ListAnswer } from '#lib/list-pages.js';
 import { byName, type ShelfAnswer } from '#lib/screen-pages.js';
@@ -6,7 +6,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Watched as Kind } from '../for-you/spread';
 import { Cards } from './cards.svelte';
-import { answer, lotsOf, plain, type Lot, type Said, type Shelved } from './sentence';
+import { answer, lotsOf, plain, type Held, type Lot, type Said, type Shelved } from './sentence';
 
 /** by hand: how many of a group come at once */
 const PART = 60;
@@ -14,15 +14,15 @@ const PART = 60;
 export type Known = Omit<ShelfAnswer, 'titles'> & { titles: Shelved[] };
 export type Source<Item extends ShelfItem, All extends Known> = {
   read: (signal: AbortSignal) => Promise<All>;
-  /** Whether short and long are those of a movie or of an episode. */
-  kind: Kind;
+  /** What it holds, which says what there is to choose from. */
+  kind: Held;
   cards?: Cards<Item>;
   /** What is set at first, and again once that is something else. */
   said?: (all: All) => Partial<Said>;
 };
 export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known> {
   readonly cards: Cards<Item>;
-  readonly kind: Kind;
+  readonly kind: Held;
   all = $state.raw<All>();
   failed = $state(false);
   /** Not there any more, or not for whoever looks. */
@@ -74,6 +74,10 @@ export function kept<One extends { failed: boolean; stop: () => void }>(id: stri
 }
 const readOf = (kind: Kind) => (signal: AbortSignal) => api<ShelfAnswer>(`library/shelf?kind=${kind}`, undefined, 'GET', { signal });
 export const shelfOf = (kind: Kind, who: string) => kept(kind, who, () => new Shelf({ kind, read: readOf(kind) }));
+/** All albums, books, comics or games. */
+export const worksOf = (kind: Exclude<Held, Kind>, who: string) => kept(kind, who, () => new Shelf<ShelfItem>({
+  kind, read: (signal) => api<ShelfAnswer>(`library/works?type=${kind}`, undefined, 'GET', { signal }), cards: new Cards<ShelfItem>('library/work-cards', (card) => ('workId' in card ? card.workId : undefined)),
+}));
 
 /** Movies and shows together, each genre once however either of them writes it, the one with most titles first. */
 export function together(all: { kind: Kind; answer: ShelfAnswer }[]): Known {
