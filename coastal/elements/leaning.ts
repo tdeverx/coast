@@ -1,4 +1,6 @@
 // A wall of posters that leans: where each one stands, and the drawing of it. The glass sets straight whatever leans in the page, so the wall is one drawn picture.
+import { drew } from '../materials/liquid-glass/vendor/capture/media';
+
 export type Spot = { slot: string; column: number; x: number; y: number; width: number; height: number; of: number };
 
 /** by hand: how far it leans, in turns, and how much larger than what it stands in it is, to fill the corners */
@@ -82,6 +84,7 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
       const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] };
       pen.save(); paint(frame, now); pen.restore();
       over?.(frame);
+      drew(canvas);
     }
   };
   return {

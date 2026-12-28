@@ -35,6 +35,7 @@ import {
   bitmapOf,
   bitmapSize,
   canvasReadable,
+  drawings,
   fitObject,
   imageReadable,
   loadImage,
@@ -1610,6 +1611,15 @@ export class Walker {
     );
   }
 
+  /** Coast: which picture of a canvas or a film this is. One that says when it is drawn (`drew`) is the same until then, any other may be a new one each time. */
+  private versionOf(el: HTMLVideoElement | HTMLCanvasElement): string {
+    const drawn = drawings.get(el);
+    if (drawn !== undefined) return `drawn ${drawn}`;
+    const version = (this.snapshots.get(el) ?? 0) + 1;
+    this.snapshots.set(el, version);
+    return String(version);
+  }
+
   private media(
     record: ElementRecord,
     el: HTMLVideoElement | HTMLCanvasElement,
@@ -1636,8 +1646,7 @@ export class Walker {
     // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
     if (blur && !video && canvasReadable(el as HTMLCanvasElement)) {
-      const version = (this.snapshots.get(el) ?? 0) + 1;
-      this.snapshots.set(el, version);
+      const version = this.versionOf(el);
       if (this.softly(record, key, el, `still|${key}|${version}`, natural, place, base, blur)) return;
     }
     const live = this.host.sourceOf(el, size);
@@ -1661,11 +1670,8 @@ export class Walker {
       else if (video) this.placeholder(record, place.dest, radii, base);
       return;
     }
-    const version = (this.snapshots.get(el) ?? 0) + 1;
-    this.snapshots.set(el, version);
-    const resource = this.store.putAsync(`still|${key}|${version}`, () =>
-      bitmapOf(el, size.width, size.height),
-    );
+    const name = `still|${key}|${this.versionOf(el)}|${size.width}x${size.height}`;
+    const resource = this.store.get(name) ?? this.store.putAsync(name, () => bitmapOf(el, size.width, size.height));
     const k = size.width / natural.width;
     const source = {
       x: place.source.x * k,
