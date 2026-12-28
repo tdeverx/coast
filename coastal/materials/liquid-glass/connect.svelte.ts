@@ -55,10 +55,11 @@ function nearest(node: HTMLElement) {
 /**
  * Lets a piece be one with the nearest glass of its group, or stand on its own. Between the two it flows out of
  * that glass or back into it, on push, in step with everything else. The movement lives here and nowhere else.
+ * `onway` hears whether it is on its way or one with it, so anything but standing on its own.
  * `from` is the glass it belongs to, for where another one stands nearer.
  * A number is a finger that holds it on the way: how far it is one with the other, from 0 to 1.
  */
-export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void, from?: () => HTMLElement | undefined): Attachment<HTMLElement> {
+export function connecting(connected: () => boolean | number, link: Link, scene: () => GlassScene | undefined, onjoin?: () => void, from?: () => HTMLElement | undefined, onway?: (on: boolean) => void): Attachment<HTMLElement> {
   return (node) => {
     const spring = createSpring(1 - Number(untrack(connected)));
     let home: HTMLElement | undefined, way = { x: 0, y: 0 }, lean = { x: 0, y: 0 }, revision = 0;
@@ -77,6 +78,7 @@ export function connecting(connected: () => boolean | number, link: Link, scene:
 
     const draw = (moving = false) => {
       const glass = scene(), apart = spring.value;
+      onway?.(moving || apart !== 1);
       // Only what is in it blurs, the glass takes its shape.
       // Glass is drawn by its group and stays whole while its content goes. A body that is no glass stands in the piece itself, so there only the content is let through.
       const flat = !!node.querySelector('[data-plain]');

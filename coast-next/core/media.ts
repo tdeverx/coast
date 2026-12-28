@@ -2,6 +2,7 @@
 import real from 'virtual:media';
 import { toGo, type Line } from '../../coastal';
 import { row } from '../../src/next/title/lines';
+import { wayBack } from '../../src/next/way-back';
 import type { Held, Shelved } from '../../src/next/library/sentence';
 import type { Item } from '../player/playback.svelte';
 import { from } from '../for-you/media';
@@ -129,6 +130,15 @@ export function alongOf({ id, name, one, list, at, look, onlook }: { id: string;
     ...row(list.length, now, onlook),
     playing: { kind: 'page' as const, one, id, title: name, at, length: list.length, look: look === undefined ? undefined : look + 0.5, chapters: list.map(({ name }, at) => ({ at, title: name })), // by hand: in the middle of it, so the line lies on it
       what: (to: number) => { const at = Math.min(list.length - 1, Math.max(0, Math.floor(to))), rest = list.length - at - 1; return { ...list[at]!, at: `${at + 1} of ${list.length}`, rest: toGo(rest) }; } },
+  };
+}
+
+/** The bar of what is one long thing: a book in its pages, a game in its hours. */
+export function wholeOf({ id, name, one, at, length, look, onlook }: { id: string; name: string; /** What it counts in. */ one: string; at: number; length: number; look?: number; onlook: (at?: number) => void }) {
+  const said = one[0]!.toUpperCase() + one.slice(1), go = (to: number) => onlook(Math.round(to) === Math.round(at) ? undefined : Math.round(to));
+  return {
+    onseek: go, pages: [wayBack(look !== undefined, () => onlook(undefined))],
+    playing: { kind: 'page' as const, one, id, title: name, at, length, look, what: (to: number) => { const on = Math.round(to); return { id: `${one} ${on}`, name, at: on ? `${said} ${on}` : 'Not started', rest: toGo(length - on, one) }; } },
   };
 }
 

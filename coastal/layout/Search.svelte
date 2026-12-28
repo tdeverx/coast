@@ -2,7 +2,7 @@
   The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for.
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
-  Away from where you started, a way back splits off on its left, like that of a `Fold`.
+  Away from where you started, a way back splits off on its left, like that of a `Fold`. Open, this takes that in too.
   What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place.
   What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it.
   It decides nothing: what is found, and what the keys do, is up to the page.
@@ -19,7 +19,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, tools, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -46,12 +46,14 @@
     room?: number;
     /** It stands in something with a foot, like a `Side`. It is as wide as that has room for, and what is found ends over the foot. */
     foot?: boolean;
-    /** The page you came from. With it a button back to there stands on the left. On a phone that goes while this is open. */
+    /** The page you came from. With it a button back to there stands on the left. Open, this takes it in: that has its own way out. */
     before?: string;
     /** Back to the page before this one. */
     onreturn?: () => void;
     /** What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. */
     aside?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
+    /** Bare `Button`s for the page behind it, before the one that closes it, and only there while this is open. A menu of theirs leaves this open. */
+    tools?: Snippet;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
     /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
@@ -73,7 +75,7 @@
   const takes = $derived(open || small === true), shows = $derived(open && list !== undefined), tiny = $derived(!!small && !open);
   /** How wide what stands aside is. */
   let broad = $state(0);
-  const returns = $derived(!!before && !(open && screen.phone));
+  const returns = $derived(!!before && !open);
   /** How far down it stands. What is found ends on the screen, also when it is not along the top. */
   let top = $state(0);
   $effect(() => { if (shows && root) top = root.getBoundingClientRect().top; });
@@ -83,6 +85,8 @@
   const given = $derived(room ?? around);
   /** What stands before it takes of the room. */
   let lead = $state(0);
+  /** How wide what stands at its end is. */
+  let ends = $state(0);
   /** How wide the words in it are at rest. */
   let words = $state<DOMRectReadOnly>();
   /** To the next whole px, or the last letter would not fit. */
@@ -98,21 +102,23 @@
   $effect(() => { element = root?.querySelector<HTMLElement>('.bar button.under') ?? undefined; });
   $effect(() => { if (open && active) document.getElementById(active)?.parentElement?.scrollIntoView({ block: 'nearest' }); });
   const within = (event: Event, ...parts: (HTMLElement | undefined)[]) => event.target instanceof Node && parts.some((part) => part?.contains(event.target as Node));
-  const press = (event: PointerEvent) => { if (open && !within(event, glass, found)) onclose(); };
+  /** A menu one of its `tools` has open stands somewhere else, but belongs to it. */
+  const asks = () => !!glass?.querySelector('[aria-haspopup][aria-expanded="true"]');
+  const press = (event: PointerEvent) => { if (open && !asks() && !within(event, glass, found)) onclose(); };
 </script>
 
 {#snippet rests({ said, hint }: { said?: string; hint: string })}{#if said}<span class="said">{#if icon}<Icon name={icon} />{/if}<Text lines={1}>{said}</Text></span>{:else}<Text lines={1}>{hint}</Text>{/if}{/snippet}
 
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
-<svelte:window onpointerdown={press} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && within(event, glass, found)) event.preventDefault(); }} />
+<svelte:window onpointerdowncapture={press} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && within(event, glass, found)) event.preventDefault(); }} />
 
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
-  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={onreturn} /></div></div>{/if}
+  {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} from={glass} onclick={onreturn} /></div></div>{/if}
   {#if aside}<div class="aside" {@attach follow('--broad', () => broad, 'push')}><div class="stands" bind:offsetWidth={broad}>{@render aside(open, glass)}</div></div>{/if}
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
-    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
+    <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')} {@attach follow('--ends', () => ends || undefined, 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
@@ -124,7 +130,8 @@
         </div>
       </div>
       {#if small}<span class="icon" {@attach focus(() => tiny)}><Icon name={icon ?? 'search'} /></span>{/if}
-      <div class="end" inert={!open} {@attach focus(() => open, 'push')}><Button bare icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></div>
+      <!-- svelte-ignore a11y_no_static_element_interactions (Escape closes it from a button in it as well) -->
+      <div class="end" inert={!open} onkeydown={(event) => { if (event.key === 'Escape' && !asks()) onkeydown(event); }} bind:offsetWidth={ends} {@attach focus(() => open, 'push')}>{@render tools?.()}<Button bare icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></div>
     </div>
   </Surface>
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
@@ -153,14 +160,14 @@
   .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
   /* At rest one control high. Open as high and as round as the line of a `Chat`, and what is in it goes in as far. Small it is one control, round, with its icon in the middle. */
   .in {
-    --line: 1; --open: 0; --hug: 0px; --more: 0px; --given: var(--width-page);
+    --line: 1; --open: 0; --hug: 0px; --more: 0px; --ends: var(--size-control); --given: var(--width-page);
     --wide: min(calc(var(--size-panel) + 2 * var(--space-section) + max(0px, var(--more) - var(--space-gap))), var(--given));
     --round: var(--size-control-small); --most: calc(var(--wide) - 2 * var(--space-nest));
     --rest: calc(var(--round) + var(--line) * (min(var(--most), var(--hug) + 2 * var(--space-nest)) - var(--round)));
     position: relative; width: calc(var(--rest) + var(--open) * (var(--most) - var(--rest))); height: calc(var(--size-control) - (1 - var(--open)) * 2 * var(--space-nest));
   }
   /* Words go in as far as any. What was picked is a button like the one at the end, so it stands right in its own end of the line, as far from the side as from above and below. */
-  .write { --picked: 0; display: flex; align-items: center; height: 100%; padding-inline: calc((1 - var(--picked)) * (var(--space-nest) + var(--open) * (var(--space-gap) - var(--space-nest)))) calc(var(--space-nest) + var(--open) * var(--size-control)); }
+  .write { --picked: 0; display: flex; align-items: center; height: 100%; padding-inline: calc((1 - var(--picked)) * (var(--space-nest) + var(--open) * (var(--space-gap) - var(--space-nest)))) calc(var(--space-nest) + var(--open) * var(--ends)); }
   .line { flex: 1; position: relative; min-width: 0; height: 100%; }
   /* The bounce on the way back is not a reason to cut the word off. */
   .hint { position: absolute; inset: 0; min-width: min(var(--hug), var(--most)); display: grid; align-items: center; pointer-events: none; }
@@ -168,7 +175,7 @@
   .size { position: absolute; width: max-content; visibility: hidden; }
   .over { opacity: 0; }
   .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; }
-  .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
+  .end { position: absolute; inset: 0 0 auto auto; display: flex; gap: var(--space-nest); --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   input { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
   /* However long a name is, there is room left to type. */
   .steps { max-width: calc(var(--given) - 2 * var(--space-nest) - var(--size-control) - var(--width-least)); display: flex; align-items: center; gap: var(--space-nest); }

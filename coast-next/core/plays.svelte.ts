@@ -1,7 +1,8 @@
 // What is heard: an album, one of its songs, or a book that is read out, with its words where there are any. No looks in here.
 import { getContext, setContext } from 'svelte';
 import { Hands } from '../../coastal';
-import { Playback } from '../player/playback.svelte';
+import { episode, Playback, run, type Item } from '../player/playback.svelte';
+import * as pool from '../row-styles/pool';
 import { heard, itemsOf, itemsOfBook, song, type Album, type Book } from './media';
 
 export class Plays {
@@ -16,6 +17,13 @@ export class Plays {
   get book() { return this.#on.book; }
   hear = (album: Album, at = 0, full = false) => { const all = itemsOf(album); this.#on = { album }; this.playback.start(all.list[at % all.list.length]!, all); if (full) this.playback.full(); };
   listen = (book: Book, at = 0, full = false) => { const all = itemsOfBook(book); this.#on = { book }; this.playback.start(all.list[at]!, all); if (full) this.playback.full(); };
+  /** A movie, or the episode of a show someone is in, over the whole screen. by hand: how long they are and what is left, in minutes */
+  watch = (title: (typeof pool.screen)[number]) => {
+    const art = title.large ?? pool.wideOf(title), { name, id } = title;
+    this.#on = {};
+    this.playback.start(title.kind === 'show' ? episode({ id, name: pool.seasons[1]!.episodes[1]!.name, series: name, season: 'Season 2', at: 1, art, minutes: 42, left: 25 }) : { id, kind: 'film', title: name, art, still: () => art, ...run(114, 66) } satisfies Item);
+    this.playback.full();
+  };
   readonly at = $derived(this.playback.among?.list.findIndex(({ id }) => id === this.playback.last.id) ?? -1);
   /** Whether one of them is on: the song of an album, the chapter of a book. */
   of = (id: string, at?: number): 'now' | 'held' | undefined => { const { playing } = this.playback; return playing && (this.album?.id ?? this.book?.id) === id && (at === undefined || at === this.at) ? (playing.paused ? 'held' : 'now') : undefined; };

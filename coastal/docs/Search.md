@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, like that of a `Fold`. What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
+The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, like that of a `Fold`. Open, this takes that in too. What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -20,9 +20,10 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `small` | `boolean \| 'beside'` | `false` | At rest only its icon, for where something else stands beside it and there is little room. `true` takes in what stands before it, `'beside'` leaves that where it is. |
 | `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. |
 | `foot` | `boolean` | `false` | It stands in something with a foot, like a `Side`. It is as wide as that has room for, and what is found ends over the foot. |
-| `before` | `string` |  | The page you came from. With it a button back to there stands on the left. On a phone that goes while this is open. |
+| `before` | `string` |  | The page you came from. With it a button back to there stands on the left. Open, this takes it in: that has its own way out. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
 | `aside` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. |
+| `tools` | `Snippet` |  | Bare `Button`s for the page behind it, before the one that closes it, and only there while this is open. A menu of theirs leaves this open. |
 | `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
 | `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
@@ -60,6 +61,8 @@ Leave out `list` until there is something to show, and nothing opens below the l
 The ways to the pages go in its `start`, in a [Fold](Fold.md). The two are one [Group](Group.md): open, or `small`, this takes that button in and stands in its place. Hand on what `start` hears as `taken` and `into`. While that is open over this, set `over`, and it is the other way round.
 
 It can stand further down as well, like in the `preview` of a [Side](Side.md), in the middle of a `Stack`. Say `foot`, and it is as wide as that has room for, and what it finds ends over the foot.
+
+What changes the page behind it, like a menu to sort and filter, goes in its `tools`: bare [Button](Button.md)s before the one that closes it. They are only there while it is open, so at rest let `said` tell what is set.
 
 There is no blur and no darkening behind any of it.
 

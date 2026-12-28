@@ -42,7 +42,9 @@
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
   const id = $props.id(), { scroll } = useMotion(), link = useLink(), scene = useMaterialScene();
-  const connect = connecting(() => connected ?? false, link, () => scene?.(), undefined, () => from);
+  /** On its way into another glass, or one with it. */
+  let flowing = $state(untrack(() => connected ?? false));
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), undefined, () => from, (on) => { flowing = on; });
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   /** Which way they go. */
   const along = $derived(upright ? 'scrollTop' : 'scrollLeft');
@@ -55,7 +57,7 @@
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
   const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)),
-    upright: () => upright, live: () => live, onhold: (on) => onhold?.(on),
+    upright: () => upright, live: () => live, joins: () => flowing, onhold: (on) => onhold?.(on),
     flow: { by: (px) => { if (!view) return; view[along] += px; link.moved([view]); wrap(); if (live) passes(); jelly.place(false); }, land } });
   // by hand: one before it, one after it
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
@@ -196,7 +198,7 @@
 {#snippet whole()}<div class="row" class:upright data-size={size}>
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-  <svelte:element this={leads ? 'nav' : 'div'} class="track" data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
     <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={() => { taken(); rests(); }} ontouchstart={() => { finger = true; }} ontouchend={lifts} ontouchcancel={lifts}>
       <div class="list">
@@ -251,6 +253,8 @@
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
   button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
+  /* The glass of a group knows of no words, so on the way they have their own ink. */
+  .flowing [data-selected]:not(:disabled, [aria-disabled]) { color: var(--highlight); }
   /* A bar that is no glass draws its own boxes under the words. */
   .track:has(> :global([data-plain-shape])) :is(button:not(:disabled), a:not([aria-disabled])) { color: color-mix(in srgb, currentColor max(var(--opacity-rest), var(--least)), transparent); }
   .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected] { color: var(--highlight); }

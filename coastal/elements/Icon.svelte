@@ -246,9 +246,13 @@
   /** Every one there is, for something that shows them all. */
   export const iconNames = Object.keys(icons) as IconName[];
 
+  /** By how much one is drawn larger round its middle, where the library leaves so much room round it that it looks small beside the others. by hand: from 14 across to 20, as large as a compass */
+  const larger: Partial<Record<IconName, number>> = { sparkle: 20 / 14 };
+  /** All that is in such a path counts from the corner, so each number in it can go away from the middle by itself. by hand: 12, half of the 24 it is drawn in */
+  const grow = (path: string, by: number) => path.replace(/-?[\d.]+/g, (at) => String(+(12 + (Number(at) - 12) * by).toFixed(3)));
   /** The library sets its own stroke on every shape. Only the shape is taken, the weight is ours. */
   const shapes = Object.fromEntries(Object.entries(icons).map(([name, icon]) => [name,
-    icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => ({ tag, shape }))]));
+    icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => { const by = larger[name as IconName]; return { tag, shape: by && 'd' in shape ? { ...shape, d: grow(String(shape.d), by) } : shape }; })]));
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
   /** One closed shape, so it can be filled when it is on. */

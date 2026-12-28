@@ -10,7 +10,7 @@ import { Stage } from './backstage/stage.svelte';
 import { say, titleOf, today } from './data';
 import { askedOf, genres, idOf, inLibrary, orderOf, partOf, parts, sources, takenFrom, type Asked, type Part, type Type } from './library';
 import { pages, type PageId } from './pages';
-import type { List } from './places';
+import { oneOf, type Inside } from './places';
 import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
 
@@ -42,8 +42,8 @@ export class Core {
   at = $state.raw<At>(read());
   trail = $state.raw<At[]>([]);
   #tops = new Map<string, number>();
-  /** Opens the search in one of its lists. */
-  find = (_: List) => {};
+  /** Opens the search a step in: in one of its lists, or in a type. */
+  find = (_: Inside) => {};
   searching = $state(false); query = $state('');
   /** Backstage, and the sidebar it opens in. */
   backstage = new Stage((id) => this.go({ page: 'automation', id }));
@@ -116,10 +116,18 @@ export class Core {
     ];
     return all.filter(({ choices }) => choices.length > 1);
   });
+  /** What the search starts inside of here: the type, genre, studio or person this is about. */
+  readonly inside = $derived.by((): Inside | undefined => {
+    const { page, id } = this.at, { part, from, genre } = this.asked;
+    if (this.isLibrary) return /^(studio|person):/.test(from) ? from as Inside : from || part === 'person' ? undefined : part || (genre ? `genre:${genre}` : undefined);
+    return page === 'discover' ? (id as Type) || undefined : page === 'genre' ? `genre:${id ?? pages.genre.name}` : page === 'studio' ? `studio:${houseOf(id).name}` : page === 'person' ? `person:${pool.person.name}` : undefined;
+  });
   /** What the menu beside the switch has: all but the type and where it is from, which are chosen where someone comes in. */
   readonly filters = $derived(this.settings.filter(({ key }) => key !== 'part' && key !== 'from'));
   /** What is set, in a few words, with the row or list someone came from. */
   readonly words = $derived(wordsOf(this.settings.filter(({ key }) => key !== 'part')).replace(/^./, (first) => first.toUpperCase()));
+  /** The same without where it is from, for beside a name that says that. */
+  readonly narrowed = $derived(wordsOf(this.filters.filter(({ key }) => !(key === 'genre' && this.inside?.startsWith('genre:')))));
   readonly set = $derived(changed(this.settings).length > 0);
   clear = () => { for (const { choices, plain = choices[0]!.value, set } of changed(this.settings)) set(plain); };
 
@@ -144,7 +152,7 @@ export class Core {
   away = $state(false);
   toNow = () => {};
   /** Where someone is, for what can say so. A title says its own name, large. */
-  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : this.nameOf(this.at));
+  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };

@@ -12,6 +12,7 @@
   import { sameSurfaceOptions } from './surface-options';
   import { inkStyle, plainStyle, sizedShadow } from './plain';
   import { seenAs } from './seen';
+  import { fitted } from '../fitted';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
   type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
@@ -107,6 +108,8 @@
     };
   });
 
+  // Glass in glass: the outer one may get lower as it splits or merges, and this goes along.
+  $effect(() => { if (element && !group) return fitted(element); });
   $effect(() => { if (flat && element) return sizedShadow(element); });
   $effect(() => { if (flat && surface && element) surface.update(seenAs(plain!, element)); });
 

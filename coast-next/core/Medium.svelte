@@ -5,6 +5,7 @@
   import { bookHero, gameHero, runHero } from './heroes';
   import { heroOf } from '../search/brain/library';
   import * as pool from '../row-styles/pool';
+  import { titleOf } from './data';
   import { inPart, type Of } from '../see-all/data';
   import One from '../see-all/One.svelte';
   import { isHere } from './here';
@@ -27,7 +28,7 @@
 
 {#snippet actions({ id }: Featured)}{@const fresh = watched && !isHere('screen', id)}{@const open = () => (watched ? core.open(id) : core.openWork(kind as Kind, id))}
   {#if fresh}<Button material="clear" icon="info" label="Learn more" onclick={open} />
-  {:else if watched}<Button material="clear" icon="play" label="Resume" onclick={() => {}} />
+  {:else if watched}<Button material="clear" icon="play" label="Resume" onclick={() => plays.watch(titleOf(id)!)} />
   {:else if kind === 'game'}<Button material="clear" icon="gamepad" label="Play on Steam" onclick={() => {}} />
   {:else}<Button material="clear" icon="book" label="Read on" onclick={open} />{#if kind === 'book'}<Button bare material="none" icon="headphones" label="Listen on" onclick={() => { const book = bookOf(id); plays.listen(book, 0, true); }} />{/if}{/if}
   {#if !fresh}<Button bare material="none" icon="info" label="Learn more" onclick={open} />{/if}

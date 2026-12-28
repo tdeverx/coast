@@ -1,4 +1,4 @@
-<!-- The library's places as a row, in the look of the networks and studios: each type, and then the genres, studios and networks, which open as a list in the search. -->
+<!-- The library's places as a row, in the look of the networks and studios: each type, and then the genres, studios and networks. All of them open in the search, a step in. -->
 <script lang="ts">
   import { Section, World } from '../../coastal';
   import { useCore } from './core.svelte';
@@ -9,6 +9,6 @@
 </script>
 
 <Section title="Library" steps>
-  {#each types as { value, label, many, arts } (value)}<World as="wall" name={label} line={`${many} ${said[value] ?? label.toLowerCase()}`} {arts} onclick={() => core.go({ page: 'discover', id: value })} />{/each}
+  {#each types as { value, label, many, arts } (value)}<World as="wall" name={label} line={`${many} ${said[value] ?? label.toLowerCase()}`} {arts} onclick={() => core.find(value)} />{/each}
   {#each names as list (list)}{@const { label, all, arts } = lists[list]}<World as="wall" name={label} line={`${all.length} ${label.toLowerCase()}`} {arts} onclick={() => core.find(list)} />{/each}
 </Section>
