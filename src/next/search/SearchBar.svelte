@@ -1,16 +1,16 @@
-<!-- The way to the pages and Coast's search: what the brain knows, in the kit's pieces. It opens on its own glass, without a blur behind it. -->
+<!-- What always stands at the top left: back where there is a way back, the ways to see the page, and Coast's search, which says where someone is. Nothing is there before someone types. What the brain knows, in the kit's pieces. -->
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte';
   import { afterNavigate, beforeNavigate } from '$app/navigation';
-  import { Button, Card, Empty, Icon, Search, Segmented, Slider, Stack, Switch, Text, Tiles, screen, type CardBadge, type TileContent } from 'coastal';
+  import { Button, Card, Empty, Icon, Search, Segmented, Slider, Switch, Text, Tiles, type CardBadge, type TileContent } from 'coastal';
   import { useBar } from './bar.svelte';
   import { sourceOf, type Item } from './found';
-  import Links from './Links.svelte';
-  import Narrow from './Narrow.svelte';
+  import Sorts from './Sorts.svelte';
+  import Ways from './Ways.svelte';
   let { small = false, back = true, room, nothing }: {
-    /** Only the magnifying glass, until it opens. `beside`: the menu keeps its place next to it. */
+    /** Only its icon, until it opens. `beside`: what stands before it keeps its place. */
     small?: boolean | 'beside';
-    /** The way back stands before the pages, once there is one. */
+    /** The way back stands before it, where there is one. */
     back?: boolean;
     /** How wide it can be, from its `Dock`. */
     room?: number;
@@ -21,10 +21,12 @@
   beforeNavigate(bar.leaving);
   afterNavigate(bar.arrived);
   onMount(() => bar.stop);
+  $effect(() => bar.want());
 
   type Found = TileContent & { item: Item };
-  const picture = ({ fit, kind, person, title }: Item): Pick<TileContent, 'art' | 'shape'> => {
+  const picture = ({ fit, kind, person, title, art }: Item): Pick<TileContent, 'art' | 'shape' | 'fades' | 'inline'> => {
     if (person) return { art: person.art };
+    if (art) return { art, shape: 'behind', fades: true, inline: true };
     const wide = title?.wide || title?.tall || undefined;
     if (fit === 'banner' || kind === 'collection') return { art: wide, shape: 'behind' };
     if (fit !== 'row') return {};
@@ -59,10 +61,13 @@
   {#if control?.type === 'choice'}<Segmented label={name} bind:value={() => control.value, control.set} options={control.options} />{/if}
 {/snippet}
 
-<Search open={bar.open} label="Search and go" about="Places, people and results" said={bar.said} {small} {room} over={bar.paged || bar.narrowed}
-  query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.path.length ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
+{#snippet aside(taken: boolean, into: HTMLElement | undefined)}<Ways {taken} {into} />{/snippet}
+{#snippet tools()}<Sorts />{/snippet}
+
+<Search open={bar.open} label="Search and go" about="Places, people and results" icon="find" said={bar.said || (!bar.open && bar.where ? [bar.where, bar.set].filter(Boolean).join(', ') : undefined)} small={small || (!bar.where && 'beside')} {room}
+  before={back ? bar.before : undefined} onreturn={() => void bar.return()} aside={bar.thing && bar.thing.ways.length > 1 ? aside : undefined} tools={bar.narrow ? tools : undefined}
+  query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.listed ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
   active={instead || !bar.current ? undefined : `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
-  {#snippet start(taken, into)}<Stack across gap={screen.phone ? 'nest' : 'gap'}><Links {back} {taken} {into} /><Narrow taken={taken || bar.paged} {into} /></Stack>{/snippet}
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(bar.cursor, list.length - 1)} empty={instead ?? 'Nothing called that'} loading={instead ? 0 : bar.loading} onpick={({ item }) => bar.pick(item)} onpoint={(at) => (bar.cursor = at)} {end} {under} {card} {carded} lower={({ item }) => item.control?.type === 'choice'} />{/snippet}
 </Search>

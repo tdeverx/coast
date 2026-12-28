@@ -12,7 +12,7 @@ const onOff: Choice[] = [{ value: 'off', label: 'Off' }, { value: 'on', label: '
 // Making their own is not offered yet (Taylor, 25 December: "not yet"). `may` in automations.svelte.ts still knows `make`, for when it is.
 const makes: Choice[] = [{ value: 'off', label: 'Off' }, { value: 'use', label: 'Turn on' }];
 export const rights: Right[] = [
-  { id: 'screen', label: 'Films & TV', icon: 'film', section: 'In Coast', options: onOff },
+  { id: 'screen', label: 'Movies and shows', icon: 'film', section: 'In Coast', options: onOff },
   { id: 'music', label: 'Music', icon: 'headphones', section: 'In Coast', options: onOff },
   { id: 'games', label: 'Games', icon: 'gamepad', section: 'In Coast', options: onOff },
   { id: 'reading', label: 'Books & comics', icon: 'book', section: 'In Coast', options: onOff },

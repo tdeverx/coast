@@ -56,6 +56,14 @@ export type Item = {
   aside?: { name: string; icon: IconName; run: () => void };
   /** Said once, above the first of its sort. */
   above?: string;
+  /** A place to search in. Picked, nothing is listed until something is typed. */
+  bare?: boolean;
+  /** Asks for its card, while only its name is known. */
+  needs?: () => void;
+  /** Its own picture, wide, for a place. */
+  art?: string;
+  /** What is in it by what was typed, for a place that knows more than a list. */
+  find?: (text: string) => Item[];
   /** What comes after it, and what has to be asked for before that is known. */
   next?: () => Item[];
   enter?: () => void;

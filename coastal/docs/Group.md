@@ -75,3 +75,5 @@ Each surface in the group answers with a tint of its own. Where two flow togethe
 `down` puts them under each other, as wide as there is room, like the rows in a side.
 
 When the material is no glass (`theme`, see the README) they stand and move in the same way, but touch instead of flowing together, and there is no thread between them.
+
+Glass that stands in a bar of glass, like the button at the end of a [Search](Search.md), is never part of its shape. While that bar gets lower, as when it merges, what stands in it gets smaller with it and keeps the same gap on every side, so it never reaches over the edge (`materials/fitted.ts`). Every nested glass does this by itself.

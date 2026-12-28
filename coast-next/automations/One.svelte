@@ -13,8 +13,8 @@
   import OptionLine from './OptionLine.svelte';
   import Watching from './Watching.svelte';
   import { against, againstAt, find, lacks, made, plain, put, take, touches, troubles, type Step } from './steps';
-  let { hub, one, automations, who, onback, onopen }: { /** Its sidebar holds what the step on the canvas can be set to. */ hub: Hub; one: Automation; automations: Automations; /** The member it belongs to, when they are the one looking. */ who?: string; onback: () => void; onopen: (id: string) => void } = $props();
-  let view = $state(untrack(() => (plain(one.steps).length || (who && [...touches(one.steps)].some((scope) => !automations.may(who).has(scope))) ? 'list' : 'canvas'))), looked: string | undefined = $state();
+  let { hub, one, automations, who, drawn = false, onback, onopen }: { /** Its sidebar holds what the step on the canvas can be set to. */ hub: Hub; one: Automation; automations: Automations; /** The member it belongs to, when they are the one looking. */ who?: string; /** Begins on the canvas, for when its settings are somewhere else too. */ drawn?: boolean; onback: () => void; onopen: (id: string) => void } = $props();
+  let view = $state(untrack(() => (!drawn && (plain(one.steps).length || (who && [...touches(one.steps)].some((scope) => !automations.may(who).has(scope)))) ? 'list' : 'canvas'))), looked: string | undefined = $state();
   /** How it was before each change, to go back to. */
   let before = $state.raw<string[]>([]);
   const change = (does: () => void) => { before = [...before, JSON.stringify(one.steps)]; looked = undefined; does(); };

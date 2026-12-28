@@ -7,6 +7,7 @@
   import Progress from '../progress/Progress.svelte';
   import { goingOf } from '../progress/titles';
   import type { Title as Known } from '../search/brain/library';
+  import { opens } from '../card/opens';
   import * as pool from './pool';
   import type { PlaceId } from './styles';
   type Channel = ComponentProps<typeof Guide>['channels'][number];
@@ -60,7 +61,7 @@
 </script>
 
 {#snippet poster(title: Known, line?: string)}<Title title={card(title, line)} caption more={{ onpoint: point(title.id) }} />{/snippet}
-{#snippet named(title: Known)}<Cutout text={title.name} art={wideOf(title)} onclick={() => {}} />{/snippet}
+{#snippet named(title: Known)}<Cutout text={title.name} art={wideOf(title)} onclick={() => opens.title?.(title.id)} />{/snippet}
 {#snippet follows(text: string, list: Known[])}{@const title = lit(list)}<Swap id={title.id} what={wideOf(title)} fit>{#snippet children(art)}<Cutout {text} {art} onclick={() => {}} />{/snippet}</Swap>{/snippet}
 {#snippet programme({ id }: { id: string }, picture: Snippet)}{@const title = one(id.slice(id.indexOf(' ') + 1))}<Title title={card(title)} wide more={{ picture }} />{/snippet}
 
@@ -121,15 +122,15 @@
 {:else if of === 'large'}
   <Section title={look === 'worth' ? 'Worth a look' : look === 'newest' ? 'Newest' : 'What comes next'} size="large" steps>{#each look === 'next' ? set.slice(2) : look === 'newest' ? pick(house.ids, 40).filter(({ wide }) => wide).slice(0, 6) : pick(['eternally-yours', 'visionquest', 'forgotten-island', 'wildwood']) as title (title.id)}<Title title={card(title, pool.factsOf(title))} large />{/each}</Section>
 {:else if of === 'networks'}{@const [names, titles] = look === 'networks' ? [['HBO', 'Netflix', 'Prime Video', 'Disney+', 'Apple TV'], pool.shows] : [['Pixar', 'Walt Disney Pictures', 'Warner Bros.', 'Marvel Studios', 'A24'], pool.movies]}
-  <Section title={look === 'networks' ? 'Networks' : 'Studios'} steps>{#each names as name, i (name)}<World as="wall" {name} logo={pool.logoOf(name)} line={`${31 - i * 5} ${look === 'networks' ? 'shows' : 'movies'}`} arts={(i ? titles.slice(i * 7, i * 7 + 6) : pick(pool.houses[look === 'networks' ? 0 : 1]!.ids, 6)).map(tallOf)} onclick={() => {}} />{/each}</Section>
+  <Section title={look === 'networks' ? 'Networks' : 'Studios'} steps>{#each names as name, i (name)}<World as="wall" {name} logo={pool.logoOf(name)} line={`${31 - i * 5} ${look === 'networks' ? 'shows' : 'movies'}`} arts={(i ? titles.slice(i * 7, i * 7 + 6) : pick(pool.houses[look === 'networks' ? 0 : 1]!.ids, 6)).map(tallOf)} onclick={() => opens.place?.('studio', name)} />{/each}</Section>
 {:else if of === 'worlds'}<Section title="Worlds" size="large" steps>{#each pool.worlds as { name, ids }, i (name)}{@const titles = pick(ids, 6, i * 4)}<World {name} logo={pool.logoOf(name)} line={`${12 + i * 3} titles`} arts={[lead(titles), ...titles.map(tallOf)]} onclick={() => {}} />{/each}</Section>
 {:else if of === 'collections'}
-  <Section title="Collections" foot steps><Deck name={pool.set.name} line={`${set.length} movies`} arts={set.slice(0, 3).map(tallOf)} onclick={() => {}} />{#each on === 'movie' ? [['Marvel, in order', 'agatha-all-along,visionquest,loki']] : [['Toy boxes', 'toy-story,cars,bugs-life'], ['Pandora’s garage', 'wall-e,up,ratatouille'], ['Monster nights', 'monsters-inc,hotel-transylvania,casper'], ['Undercover', 'congeniality,heat,oceans-8'], ['Long roads', 'speed,lost-city,bullet-train']] as [name, ids], i (name)}<Deck name={name!} line={`${3 + i} movies`} arts={pick(ids!.split(','), 3, i * 3).map(tallOf)} onclick={() => {}} />{/each}</Section>
-{:else if of === 'albums'}<Section title="Played a lot lately" foot steps>{#each pool.albums as { name, by, art } (name)}<Deck as="record" {name} line={by} arts={[art]} onclick={() => {}} />{/each}</Section>
+  <Section title="Collections" foot steps><Deck name={pool.set.name} line={`${set.length} movies`} arts={set.slice(0, 3).map(tallOf)} onclick={() => opens.place?.('collection', pool.set.name)} />{#each on === 'movie' ? pool.collections.slice(-1) : pool.collections.slice(1) as { name, ids }, i (name)}<Deck {name} line={`${ids.length} titles`} arts={pick(ids, 3, i * 3).map(tallOf)} onclick={() => opens.place?.('collection', name)} />{/each}</Section>
+{:else if of === 'albums'}<Section title="Played a lot lately" foot steps>{#each pool.albums as { name, by, art } (name)}<Deck as="record" {name} line={by} arts={[art]} onclick={() => opens.place?.('album', name)} />{/each}</Section>
 {:else if of === 'tickets'}
   {@const nights = look === 'nights'}
   <Section title={nights ? 'Nights with friends' : 'Parties'} steps>{#each pick(nights ? ['lanterns', 'gladiator', 'other-mommy', 'eternally-yours', 'speed', 'encanto'] : ['forgotten-island', 'zootopia', 'wildwood']) as title, i (title.id)}{@const at = 20 * 60 + (i % 4) * 30}{@const faces = pool.some(i * 3, 2 + (i % 3))}
-    <Stub day={`${spoken(ahead(nights ? -3 - i * 9 : 2 + i * 5))}, ${clock(at)}`} line={nights ? `With ${and(faces.map(({ name }) => name))}` : `Over at ${clock(at + (title.minutes ?? 110))}`} {faces} art={wideOf(title)} onclick={() => {}}><Card shape="wide" caption="inside" art={wideOf(title)} name={title.name} line={pool.lengthOf(title)} onclick={() => {}} /></Stub>{/each}</Section>
+    <Stub day={`${spoken(ahead(nights ? -3 - i * 9 : 2 + i * 5))}, ${clock(at)}`} line={nights ? `With ${and(faces.map(({ name }) => name))}` : `Over at ${clock(at + (title.minutes ?? 110))}`} {faces} art={wideOf(title)} onclick={() => opens.title?.(title.id)}><Card shape="wide" caption="inside" art={wideOf(title)} name={title.name} line={pool.lengthOf(title)} onclick={() => opens.title?.(title.id)} /></Stub>{/each}</Section>
 {:else if of === 'guide'}
   {#if look === 'tonight'}<Section title="On tonight" steps><Guide channels={tonight} start={19 * 60} now={20 * 60 + 22} says={clock} onopen={() => {}}>{#snippet children(slot, picture)}{@render programme(slot, picture)}{/snippet}</Guide></Section>
   {:else}
@@ -140,7 +141,7 @@
     </Section>
   {/if}
 {:else if of === 'episodes'}<Section title="Episodes" at={7} steps>{#each episodes as episode (episode.id)}{#if episode.season}<Rank {...episode.season}>{@render slice(episode)}</Rank>{:else}{@render slice(episode)}{/if}{/each}</Section>
-{:else if of === 'cast'}<Section title="Cast and crew" href="#cast">{#each pool.castOf(on === 'show' ? 'lanterns' : 'avengers-age-of-ultron') as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => {}} />{/each}</Section>
+{:else if of === 'cast'}<Section title="Cast and crew" href="#cast">{#each pool.castOf(on === 'show' ? 'lanterns' : 'avengers-age-of-ultron') as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => opens.place?.('person', name)} />{/each}</Section>
 {:else if of === 'trailers'}<Section title="Trailers">{#each pool.scenes.slice(0, 4) as { art }, i (i)}{@const name = ['Trailer', 'Final trailer', 'Teaser', 'Behind the scenes'][i]!}<Card shape="wide" caption {name} {art} badges={i ? [] : [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }]} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${name}`, onclick: () => {} }} onclick={() => {}} />{/each}</Section>
 {:else}
   {@const arts = wides(6, 4)}

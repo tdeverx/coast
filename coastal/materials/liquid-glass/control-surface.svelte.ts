@@ -1,5 +1,6 @@
 // Runtime bindings adapted from upstream React hooks (MIT; see vendor/LICENSE).
 import { untrack } from 'svelte';
+import { waits } from '../../tokens/hands';
 import { useMaterialScene } from './scene-context';
 import { provideSurface, rectWithin, useFallbackAppearance, useMaterialGroup } from './surface-context';
 import type { Made } from '../materials';
@@ -96,12 +97,18 @@ export function controlSurface(
   options: () => Made,
   draw?: (now: number, dt: number, handle?: GlassSurfaceHandle) => boolean,
   movesLayout: boolean | (() => boolean) = false,
-  joinGroup = true,
+  /** Whether its group draws it. One that changes its mind is drawn both ways until the new one is there, so it never blinks. */
+  joinGroup: boolean | (() => boolean) = true,
 ) {
   const read = useMaterialScene();
   const group = useMaterialGroup();
   const fallback = useFallbackAppearance();
   let active = $state.raw<GlassSurfaceHandle>();
+  const joins = $derived(typeof joinGroup === 'function' ? joinGroup() : joinGroup);
+  /** The one before it, for as long as the new one is not there yet. */
+  let before: { handle: GlassSurfaceHandle; timer: ReturnType<typeof setTimeout> } | undefined;
+  const forget = () => { if (!before) return; clearTimeout(before.timer); before.handle.remove(); before = undefined; };
+  $effect(() => forget);
   provideSurface(() => active);
   let awake = true;
   let fallbackFrame = 0;
@@ -145,9 +152,12 @@ export function controlSurface(
     const scene = read?.();
     if (!element) return;
     injectStyles(element.ownerDocument);
+    const shared = joins && group && !group.plain ? group : undefined;
+    // Two of the same kind on one node would be in each other's way.
+    if (before && before.handle.id < 0 === !!shared) forget();
     const initial = untrack(options);
     let step: ((now: number, dt: number) => boolean) | undefined;
-    const own = scene ? flat ? standIn(element, () => { if (step?.(performance.now(), 0)) wake(); }) : (joinGroup && group && !group.plain ? group : scene).addSurface(element, initial) : undefined;
+    const own = scene ? flat ? standIn(element, () => { if (step?.(performance.now(), 0)) wake(); }) : (shared ?? scene).addSurface(element, initial) : undefined;
     active = own;
     lastShapes = new Map();
     prepared = own ? { handle: own, options: initial } : undefined;
@@ -168,7 +178,8 @@ export function controlSurface(
       cancelAnimationFrame(fallbackFrame);
       fallbackFrame = 0;
       stop && stop();
-      own?.remove();
+      if (own && typeof joinGroup === 'function' && group) { forget(); before = { handle: own, timer: setTimeout(forget, waits.rests) }; }
+      else own?.remove();
       active = undefined;
     };
   });

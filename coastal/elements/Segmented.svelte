@@ -6,13 +6,15 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { useJelly } from '../materials/jelly.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
+  import { connecting } from '../materials/liquid-glass/connect.svelte';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { resized } from '../materials/resized';
   import { throws, waits } from '../tokens/hands';
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
-  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', live = false, item, onhold, onchange }: {
+  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', bare = false, live = false, connected, from, item, onhold, onchange }: {
     /** For a screen reader. */
     label: string;
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
@@ -24,8 +26,14 @@
     upright?: boolean;
     /** One control high, or as high as what stands nested in one, with small words. */
     size?: 'control' | 'small';
+    /** Only the icons, each in a circle. Its label is what a screen reader says, and what shows when a pointer rests on it. */
+    bare?: boolean;
     /** For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. */
     live?: boolean;
+    /** One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. */
+    connected?: boolean;
+    /** What it is one with while `connected`, when that is not the nearest. */
+    from?: HTMLElement;
     /** Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. */
     item?: Snippet<[option: Choice]>;
     /** A hand is on it, or has let go. */
@@ -33,7 +41,10 @@
     /** Hears which, and whether that was back (-1) or on (1). */
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
-  const id = $props.id(), { scroll } = useMotion(), link = useLink();
+  const id = $props.id(), { scroll } = useMotion(), link = useLink(), scene = useMaterialScene();
+  /** On its way into another glass, or one with it. */
+  let flowing = $state(untrack(() => connected ?? false));
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), undefined, () => from, (on) => { flowing = on; });
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   /** Which way they go. */
   const along = $derived(upright ? 'scrollTop' : 'scrollLeft');
@@ -46,7 +57,7 @@
   let turn = $state(0);
   const list = (node: HTMLElement) => [...node.querySelectorAll<HTMLElement>('[data-lg-segment]')];
   const jelly = useJelly({ track: () => track, view: () => view, lists: () => copies, colours: () => slots.map(({ option }) => (option.tone ? `var(--${option.tone})` : undefined)), choices: list, at: () => (at < 0 ? -1 : turn * options.length + at), pick: (index) => pick(index % options.length, undefined, Math.floor(index / options.length)),
-    upright: () => upright, live: () => live, onhold: (on) => onhold?.(on),
+    upright: () => upright, live: () => live, joins: () => flowing, onhold: (on) => onhold?.(on),
     flow: { by: (px) => { if (!view) return; view[along] += px; link.moved([view]); wrap(); if (live) passes(); jelly.place(false); }, land } });
   // by hand: one before it, one after it
   const copies = $derived(jelly.scrolls && options.length > 1 ? 3 : 1);
@@ -182,28 +193,30 @@
   }
 </script>
 
-{#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/snippet}
+{#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}{#if !(bare && option.icon)}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/if}{/snippet}
 
-<div class="row" class:upright data-size={size}>
+{#snippet whole()}<div class="row" class:upright data-size={size}>
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
-  <svelte:element this={leads ? 'nav' : 'div'} class="track" data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
+  <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
     <div class="view" class:scrolls={jelly.scrolls} bind:this={view} onscroll={scrolled} onpointerdown={taken} onwheel={() => { taken(); rests(); }} ontouchstart={() => { finger = true; }} ontouchend={lifts} ontouchcancel={lifts}>
       <div class="list">
         {#each slots as { option, index, copy, real } (`${copy}-${option.value}`)}
           {@const chosen = index === at}
           {#if option.href}
-            <a href={option.disabled ? undefined : option.href} data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
+            <a href={option.disabled ? undefined : option.href} data-lg-segment aria-label={bare ? option.label : undefined} title={bare ? option.label : undefined} data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
           {:else}
-            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
+            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment aria-label={bare ? option.label : undefined} title={bare ? option.label : undefined} data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
           {/if}
         {/each}
       </div>
     </div>
   </svelte:element>
   {#if arrows}<Button bare material="none" icon="right" label="The one after" onclick={() => go(1)} />{/if}
-</div>
+</div>{/snippet}
+
+{#if connected === undefined}{@render whole()}{:else}<div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render whole()}</div>{/if}
 
 <style>
   .row { display: flex; align-items: center; width: fit-content; max-width: 100%; min-width: 0; }
@@ -240,6 +253,8 @@
   /* All of them step back. The glass, or the rule at the end without it, gives the chosen one its ink. */
   button, a { color: color-mix(in srgb, currentColor var(--opacity-rest), transparent); }
   button:disabled, a[aria-disabled] { color: color-mix(in srgb, currentColor var(--opacity-off), transparent); opacity: 1; cursor: default; }
+  /* The glass of a group knows of no words, so on the way they have their own ink. */
+  .flowing [data-selected]:not(:disabled, [aria-disabled]) { color: var(--highlight); }
   /* A bar that is no glass draws its own boxes under the words. */
   .track:has(> :global([data-plain-shape])) :is(button:not(:disabled), a:not([aria-disabled])) { color: color-mix(in srgb, currentColor max(var(--opacity-rest), var(--least)), transparent); }
   .track:has(> :global([data-plain-shape])) :is(button, a)[data-selected] { color: var(--highlight); }

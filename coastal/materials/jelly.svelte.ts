@@ -31,7 +31,7 @@ const CLEAR: Rgba = [0, 0, 0, 0];
  * `track` is the box of glass, `choices` finds what can be chosen in it, in order. Attach `answer` to the track.
  * Call it while the piece is being made.
  */
-export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow, upright = () => false, live = () => false, onhold }: {
+export function useJelly({ track, view, lists = () => 1, choices, colours, at, pick, flow, upright = () => false, live = () => false, joins = () => false, onhold }: {
   track: () => HTMLElement | undefined;
   view?: () => HTMLElement | undefined;
   choices: (track: HTMLElement) => HTMLElement[];
@@ -46,6 +46,8 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   flow?: { by: (px: number) => void; land: (speed: number) => void };
   upright?: () => boolean;
   live?: () => boolean;
+  /** It flows into another glass of its group, or out of it. Only then the group draws it: what it says goes along with its own glass and not with that of a group. */
+  joins?: () => boolean;
   /** A hand is on it, or has let go. */
   onhold?: (on: boolean) => void;
 }) {
@@ -112,7 +114,7 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
       if (flat) boxes?.draw(all.map((shape, index) => ({ shape, as: shapes[index].role === 'lens' ? (up.plain ? 'lens' : undefined) : shapes[index].role === 'body' ? 'body' : isOver(shapes[index]) ? 'hover' : 'pill' })));
       else glass.setShapes(all, 'jelly');
       return frame.moving;
-    });
+    }, false, () => joins());
 
   /** A body that is no glass, as the one tint a glass bar takes for it. */
   const solid = (plain: NonNullable<typeof up.plain>) => resolveColor(bodyOf(plain)!, document.documentElement);

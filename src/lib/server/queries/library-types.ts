@@ -3,6 +3,8 @@ import { getFeatureConfig } from '#lib/server/features.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { libraryContent } from './library-content.js';
 
+/** As many as a wall of posters shows. */
+const COVERS = 6;
 /** What the menu says about each type. It asks for the very list the type's page shows, so the two never disagree. */
 export async function libraryTypeSummaries(userId: string, signal?: AbortSignal): Promise<LibraryTypeSummary[]> {
   const config = await getFeatureConfig(userId);
@@ -10,7 +12,7 @@ export async function libraryTypeSummaries(userId: string, signal?: AbortSignal)
     try {
       const { items, total, failure } = await libraryContent(userId, new URL(`http://coast/library?${libraryTypeQuery(type)}`), signal);
       if (failure && !items.length) return { type };
-      return { type, total, item: items.find((item) => 'backdrop' in item && item.backdrop) ?? items.find(({ poster }) => poster) };
+      return { type, total, item: items.find((item) => 'backdrop' in item && item.backdrop) ?? items.find(({ poster }) => poster), covers: items.filter(({ poster }) => poster).slice(0, COVERS) };
     } catch (cause) {
       signal?.throwIfAborted();
       // One source that is away takes only its own number along.
