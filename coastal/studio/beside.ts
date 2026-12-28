@@ -10,6 +10,8 @@ export type Beside = {
   preview?: Snippet;
   /** Stays put at the foot of the side, like the one button that everything in it leads to. A concept. */
   foot?: Snippet;
+  /** One step back in it, before the way out of it. */
+  back?: () => void;
   /** Someone is done with it: they closed the side, or went back. */
   gone?: () => void;
 };

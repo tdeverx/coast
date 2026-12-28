@@ -47,7 +47,7 @@
     return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
   });
   /** Activity and Settings close with their own button, a party and what is deeper have a way back. */
-  const back = $derived(deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return);
+  const back = $derived(deeper || (hub.open && hub.place === 'party') ? hub.out : beside?.back ?? hub.return);
 </script>
 
 <svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />

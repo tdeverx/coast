@@ -131,6 +131,6 @@ export class Hub {
   /** From what is beside the page back to where the hub was. */
   readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
+  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.#beside?.back) this.#beside.back(); else if (this.return) this.return(); else this.open = false; };
   stop() { this.history.stop(); }
 }

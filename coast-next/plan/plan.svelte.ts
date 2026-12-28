@@ -9,6 +9,7 @@ export type From = 'movie' | 'friend' | 'nothing' | 'set';
 export type Slot = { day: number; at: number };
 /** The questions of a plan that asks them one at a time. */
 export type Step = 'who' | 'what' | 'when';
+export const steps: Step[] = ['who', 'what', 'when'];
 export type Answer = 'yes' | 'no';
 
 const order = ['joss', 'devi', 'mira', 'theo', 'ana', 'wren', 'noor', 'oskar'];
@@ -18,11 +19,14 @@ export const long = (one: Title) => one.minutes ?? LONG;
 export const here = all.filter((one) => one.kind === 'movie' && one.here && one.tall && one.wide);
 
 const today = new Date();
-/** Today and the week after it. */
-export const days = Array.from({ length: 8 }, (_, i) => {
+/** Today and what comes after it, as far as anyone plans. */
+export const ahead = Array.from({ length: 56 }, (_, i) => {
   const date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i), name = date.toLocaleDateString('en-GB', { weekday: 'long' });
-  return { day: i, date: date.getDate(), short: name.slice(0, 3), label: i === 0 ? 'Tonight' : i === 1 ? 'Tomorrow' : name };
+  // Past the week a name alone could be any of them.
+  return { day: i, date: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }), short: name.slice(0, 3), label: i === 0 ? 'Tonight' : i === 1 ? 'Tomorrow' : i < 7 ? name : `${name.slice(0, 3)} ${date.getDate()} ${date.toLocaleDateString('en-GB', { month: 'short' })}` };
 });
+/** This week. */
+export const days = ahead.slice(0, 8);
 export const times = [19 * 60, 19 * 60 + 30, 20 * 60, 20 * 60 + 30, 21 * 60, 21 * 60 + 30];
 /** From when someone is usually around that day. In Coast that comes from when they watch, for friends who share it. */
 export const freeFrom = (name: string, day: number) => { const i = friends.findIndex((one) => one.name === name), hours = [18.25, 19.25, 20.25, 21.25, 22.25]; return hours[(i + day * 2) % hours.length]! * 60; };
@@ -50,7 +54,7 @@ export class Plan {
   /** Who can make which of the moments, by `keyOf`. */
   votes = $state.raw<Record<string, string[]>>({});
   /** Someone would rather have it later. */
-  wish = $state.raw<{ name: string; at: number }>();
+  wish = $state.raw<{ name: string } & Slot>();
   #clocks: ReturnType<typeof setTimeout>[] = [];
 
   constructor(from: From) {
@@ -62,13 +66,16 @@ export class Plan {
   readonly faces = $derived(this.who.map(faceOf));
   readonly name = $derived(!this.titles.length ? 'A movie' : this.titles.length === 1 ? this.titles[0]!.name : `${this.titles.length} movies`);
   readonly set = $derived(this.now || this.at !== undefined);
-  readonly when = $derived(this.offers.length ? (this.offers.length === 1 ? clocked(this.offers[0]!) : `${this.offers.length} times to choose`) : this.now ? 'Right now' : this.at === undefined ? 'When?' : `${days[this.day]!.label} at ${clock(this.at)}`);
+  readonly when = $derived(this.offers.length ? (this.offers.length === 1 ? clocked(this.offers[0]!) : `${this.offers.length} times to choose`) : this.now ? 'Right now' : this.at === undefined ? 'When?' : `${ahead[this.day]!.label} at ${clock(this.at)}`);
   readonly over = $derived(this.now ? `${spoken(this.minutes || LONG)} together` : this.at === undefined ? spoken(this.minutes || LONG) : `Over at ${clock(this.at + (this.minutes || LONG))}`);
   /** Whether that question has its answer. */
   has = (step: Step) => (step === 'who' ? !!this.who.length : step === 'what' ? !!this.titles.length : this.set || !!this.offers.length);
   /** What is answered, apart from the question that is up. */
   readonly done = $derived((['who', 'what', 'when'] as Step[]).filter((step) => step !== this.step && this.has(step)));
   readonly next = $derived((['who', 'what', 'when'] as Step[]).find((step) => step !== this.step && !this.has(step)));
+  /** The question after this one, and the one before it. */
+  readonly after = $derived(steps[steps.indexOf(this.step) + 1]);
+  readonly before = $derived(steps[steps.indexOf(this.step) - 1]);
   readonly answered = $derived(this.has(this.step));
   /** What is still open, in the order it is asked for. */
   readonly missing = $derived(!this.titles.length ? 'Pick something to watch' : !this.set && !this.offers.length ? 'Pick a time' : !this.who.length ? 'Pick who comes' : undefined);
@@ -76,6 +83,12 @@ export class Plan {
   brings = (name: string) => { this.who = this.who.includes(name) ? this.who.filter((one) => one !== name) : [...this.who, name]; };
   /** One title, or with `more` one after another. */
   shows = (one: Title, more = false) => { const has = this.titles.some(({ id }) => id === one.id); this.titles = has ? this.titles.filter(({ id }) => id !== one.id) : more ? [...this.titles, one] : [one]; };
+  /** One place earlier or later. */
+  shifts = (id: string, by: number) => { const from = this.titles.findIndex((one) => one.id === id), to = from + by; if (from < 0 || to < 0 || to >= this.titles.length) return; const all = [...this.titles]; all.splice(to, 0, ...all.splice(from, 1)); this.titles = all; };
+  /** The one time, or one of several to choose from. */
+  picks = (slot: Slot) => { const all = this.at === undefined ? this.offers : [{ day: this.day, at: this.at }], has = all.some((one) => keyOf(one) === keyOf(slot)), next = has ? all.filter((one) => keyOf(one) !== keyOf(slot)) : [...all, slot]; this.now = false; if (next.length === 1) { this.day = next[0]!.day; this.at = next[0]!.at; this.offers = []; } else { this.at = undefined; this.offers = next; } };
+  /** Every moment that is picked, the first one first. */
+  readonly picked = $derived((this.at === undefined ? this.offers : [{ day: this.day, at: this.at }]).toSorted((one, other) => one.day - other.day || one.at - other.at));
   chooses = (on: boolean) => { this.choose = on; if (on) { this.at = undefined; this.now = false; } else this.offers = []; };
   offer = (slot: Slot) => { const has = this.offers.some((one) => keyOf(one) === keyOf(slot)); this.offers = has ? this.offers.filter((one) => keyOf(one) !== keyOf(slot)) : [...this.offers, slot]; };
 
@@ -84,7 +97,7 @@ export class Plan {
     this.asked = true;
     for (const [i, name] of this.who.entries()) this.#clocks.push(setTimeout(() => {
       if (this.offers.length) { const can = this.offers.filter((_, at) => (at + i) % 3 !== 1 || at === 0); this.votes = { ...this.votes, ...Object.fromEntries(can.map((slot) => [keyOf(slot), [...(this.votes[keyOf(slot)] ?? []), name]])) }; return; }
-      if (i > 1 && i === this.who.length - 1 && !this.now) this.wish = { name, at: this.at! + 30 };
+      if (i > 1 && i === this.who.length - 1 && !this.now) this.wish = { name, day: this.day, at: this.at! + 30 };
       else this.answers = { ...this.answers, [name]: 'yes' };
     }, 1200 * (i + 1)));
   };
@@ -97,10 +110,10 @@ export class Plan {
   vote = (slot: Slot, name: string) => { const who = this.votes[keyOf(slot)] ?? []; this.votes = { ...this.votes, [keyOf(slot)]: who.includes(name) ? who.filter((one) => one !== name) : [...who, name] }; };
   readonly voted = $derived(Object.values(this.votes).some((who) => who.length));
   /** Everyone who said yes hears the new time. */
-  moves = () => { const { wish } = this; if (!wish) return; this.at = wish.at; this.answers = { ...this.answers, [wish.name]: 'yes' }; this.wish = undefined; };
+  moves = () => { const { wish } = this; if (!wish) return; this.day = wish.day; this.at = wish.at; this.answers = { ...this.answers, [wish.name]: 'yes' }; this.wish = undefined; };
   keeps = () => { const { wish } = this; if (wish) this.answers = { ...this.answers, [wish.name]: 'no' }; this.wish = undefined; };
   stop = () => { for (const one of this.#clocks) clearTimeout(one); this.#clocks = []; };
   change = () => { this.stop(); this.asked = false; this.answers = {}; this.votes = {}; this.wish = undefined; };
 }
 export const keyOf = ({ day, at }: Slot) => `${day} ${at}`;
-export const clocked = ({ day, at }: Slot) => `${days[day]!.label} at ${clock(at)}`;
+export const clocked = ({ day, at }: Slot) => `${ahead[day]!.label} at ${clock(at)}`;
