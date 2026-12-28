@@ -75,3 +75,10 @@ export async function recommendationRows(userId:string,feature:string,url:URL){
  const candidates=result.candidates as {id:string;score:number}[];
  return {...pagination(result.total,requested),total:result.total,title:workId&&positive[0]?relatedRowTitle(positive[0].title,genreReason(Number(positive[0].consumed),Number(positive[0].positive)),orderSeed):available&&kind?browseRowTitle(kind,'library',genre):genre?genreRowTitle(category,genre,kind??undefined,reason,orderSeed):recommendationRowTitle(category,orderSeed),items:await workCards(userId,userId,candidates.map(item=>item.id))};
 }
+
+/** What is like each of a few titles, in one answer: a page asks for the rows that come near together. Each is what `row` says for that title alone. */
+export async function likeRows(userId:string,url:URL){
+ const works=v.parse(v.pipe(v.array(v.pipe(v.string(),v.uuid())),v.minLength(1),v.maxLength(8)),[...new Set((url.searchParams.get('works')??'').split(',').filter(Boolean))]);
+ const answers=await Promise.all(works.map(work=>{const one=new URL(url);one.searchParams.delete('works');one.searchParams.set('work',work);return recommendationRows(userId,'row',one);}));
+ return {rows:Object.fromEntries(works.map((work,at)=>[work,answers[at]!.items]))};
+}
