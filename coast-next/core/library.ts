@@ -7,30 +7,32 @@ import type { Yours } from '../card/yours.svelte';
 import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
 import { inPart } from '../see-all/data';
+import { isHere } from './here';
+import { lists } from './lists';
 import type { View } from '../progress/views';
 import { shelved as screen, titleOf } from './data';
 import { books, games, genreOf, going, runs, shelvedOf, works, type Kind, type Work } from './media';
 
 export type Part = '' | 'movie' | 'show' | Kind | 'person';
-/** Every type, in the order the menu has them. `held` is in which words it is asked for: of everything together it is only said whether it is finished. */
+/** Every type, in the order the menu has them. The library is always of one of them, never of all together. `held` is in which words it is asked for. */
 export type Type = Exclude<Part, 'person'>;
 export const parts: { value: Type; label: string; icon: IconName; held: Held }[] = [
-  { value: '', label: 'Everything', icon: 'library', held: 'game' }, { value: 'movie', label: 'Movies', icon: 'film', held: 'movie' }, { value: 'show', label: 'Shows', icon: 'tv', held: 'show' },
+  { value: 'movie', label: 'Movies', icon: 'film', held: 'movie' }, { value: 'show', label: 'Shows', icon: 'tv', held: 'show' },
   { value: 'album', label: 'Music', icon: 'music', held: 'music' }, { value: 'book', label: 'Books', icon: 'book', held: 'book' }, { value: 'comic', label: 'Comics', icon: 'comic', held: 'comic' }, { value: 'game', label: 'Games', icon: 'gamepad', held: 'game' },
 ];
-/** Who is in all of it. They are only in the library, and not among everything there. */
+/** Who is in all of it. They are only in the library. */
 type Shelf = Omit<(typeof parts)[number], 'value'> & { value: Part };
 const people: Shelf = { value: 'person', label: 'People', icon: 'friends', held: 'music' };
 export const inLibrary: Shelf[] = [...parts, people];
-export const partOf = (value: Part) => inLibrary.find((one) => one.value === value)!;
+export const partOf = (value: Part) => inLibrary.find((one) => one.value === value) ?? inLibrary[0]!;
 
 const kinds = Object.keys(works) as Kind[], keyOf = (kind: Kind, id: string) => `${kind}:${id}`;
 const own: Partial<Record<Kind, { id: string; genre?: string }[]>> = { book: books, comic: runs, game: games };
 export const genres = [...new Set([...pool.screen.flatMap(({ genres }) => genres), ...Object.values(own).flatMap((list) => list.map(({ id }) => genreOf(list, id)))])].sort();
 /** An album has no genre here. */
 export const all: Shelved[] = [
-  ...screen.map((one) => ({ ...one, genres: titleOf(one.id)!.genres.map((name) => genres.indexOf(name)) })),
-  ...kinds.flatMap((kind) => shelvedOf(kind).map((one) => ({ ...one, id: keyOf(kind, one.id), genres: own[kind] ? [genres.indexOf(genreOf(own[kind], one.id))] : [] }))),
+  ...screen.filter(({ id }) => isHere('screen', id)).map((one) => ({ ...one, genres: titleOf(one.id)!.genres.map((name) => genres.indexOf(name)) })),
+  ...kinds.flatMap((kind) => shelvedOf(kind).filter(({ id }) => isHere(kind, id)).map((one) => ({ ...one, id: keyOf(kind, one.id), genres: own[kind] ? [genres.indexOf(genreOf(own[kind], one.id))] : [] }))),
 ].sort(byName);
 
 type Person = { name: string; line?: string; art?: string };
@@ -38,8 +40,6 @@ const castOf = (id: string): Person[] => pool.castOf(id).map(({ name, as, art })
 const everyone = [...new Map([...castOf('avengers-age-of-ultron'), ...castOf('lanterns'), ...crewOf()].map((one) => [one.name, one])).values()];
 const asShelf = (list: Person[]): Shelved[] => list.map(({ name }): Shelved => ({ id: `person:${name}`, name, kind: 'person', genres: [], seen: 0, added: '' })).sort(byName);
 
-/** What someone put together, in their order. */
-export const lists = [{ name: 'For rainy days', titles: pool.pick(['practical-magic', 'lake-house', 'heartstopper', 'the-gilded-age', 'ratatouille', 'stardust', 'casper', 'two-weeks']) }, { name: 'With the whole family', titles: pool.ofGenre('Family', 4, 9) }, { name: 'One more episode', titles: pool.shows.slice(8, 18) }];
 /** `short` is how it reads in the sentence. */
 const views: (Choice<View> & { short: string })[] = [{ value: 'continue', label: 'Continue', short: 'in progress' }, { value: 'next', label: 'Next', short: 'up next' }, { value: 'paused', label: 'Paused', short: 'paused' }, { value: 'later', label: 'Later', short: 'saved for later' }, { value: 'favourites', label: 'Favourites', short: 'in your favourites' }];
 const isView = (from: string): from is View => views.some(({ value }) => value === from);
@@ -60,7 +60,7 @@ function idsOf(from: string): string[] {
 export function takenFrom(from: string, part: Part = ''): Shelved[] {
   if (part === 'person') return asShelf(from.startsWith('cast:') ? castOf(from.slice(5)) : from.startsWith('crew:') ? crewOf() : everyone);
   if (!from) return all;
-  const ids = idsOf(from), at = new Map(ids.map((id, i) => [id, i + 1]));
+  const kinds = new Map(all.map(({ id, kind }) => [id, kind])), ids = idsOf(from).filter((id) => !part || kinds.get(id) === part), at = new Map(ids.map((id, i) => [id, i + 1]));
   return all.filter(({ id }) => at.has(id)).map((one) => ({ ...one, place: at.get(one.id) }));
 }
 
@@ -77,4 +77,10 @@ export function entryOf(id: string, from: string): Entry {
 /** What a library page is of, as it stands in its address. */
 export type Asked = { part: Part; from: string; genre: string };
 export const idOf = ({ part = '', from = '', genre = '' }: Partial<Asked>) => [part || 'all', from, genre].map(encodeURIComponent).join('/').replace(/\/+$/, '');
-export const askedOf = (id = ''): Asked => { const [part = '', from = '', genre = ''] = id.split('/').map(decodeURIComponent); return { part: inLibrary.some(({ value }) => value === part) ? part as Part : '', from, genre: genres.includes(genre) ? genre : '' }; };
+/** Where nobody said of which type, it is the first that has something in it. */
+export const askedOf = (id = ''): Asked => {
+  const [part = '', from = '', genre = ''] = id.split('/').map(decodeURIComponent), asked = { from, genre: genres.includes(genre) ? genre : '' };
+  if (inLibrary.some(({ value }) => value === part)) return { part: part as Part, ...asked };
+  const found = takenFrom(from), at = genres.indexOf(asked.genre);
+  return { part: (parts.find(({ value }) => found.some((one) => one.kind === value && (at < 0 || one.genres.includes(at)))) ?? parts[0]!).value, ...asked };
+};

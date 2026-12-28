@@ -56,7 +56,7 @@ export function thingsOf(hub: Hub, more: More): Thing[] {
   return [
     ...more.streams.map((one): Thing => ({ id: one.id, room: 'now', name: one.name, icon: 'film', art: one.art, shape: 'wide', says: `${people.one(one.who)!.name}, ${one.on}` })),
     { id: 'watching', room: 'now', name: 'Watched lately', icon: 'history', says: `${count(more.streams.length, 'person', 'people')} now` },
-    { id: 'activity', room: 'now', name: 'What happened', icon: 'bell', says: `Last at 18:41` },
+    { id: 'activity', room: 'now', name: 'Activity', icon: 'bell', says: `Last at 18:41` },
     ...people.all.map((one): Thing => ({ id: `person/${one.id}`, room: 'people', name: one.name, icon: 'user', art: one.face, shape: 'circle', says: one.role === 'owner' ? 'Owner' : one.role === 'admin' ? 'Admin' : people.group(one.group)!.name })),
     ...people.groups.map((one): Thing => ({ id: `group/${one.id}`, room: 'people', with: 'Groups', name: one.name, icon: 'friends', says: count(people.inside(one.id).length, 'person', 'people') })),
     { id: 'joining', room: 'people', with: 'Joining and admins', name: 'Joining', icon: 'key', says: label('register'), of: ['joining'] },

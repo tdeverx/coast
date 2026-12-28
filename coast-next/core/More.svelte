@@ -8,7 +8,7 @@
   import { nextRow, type Any, type Focus, type Spec } from './rows';
   import type { PageId } from './pages';
   import Work from './Work.svelte';
-  let { kind, focus = 'for-you' }: { kind: Any; focus?: Focus } = $props();
+  let { kind, focus = 'library' }: { kind: Any; focus?: Focus } = $props();
   const core = useCore();
   let rows = $state.raw<Spec[]>([]);
   const more = () => { const next = nextRow(kind, rows, focus); if (next) rows = [...rows, next]; };

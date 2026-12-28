@@ -14,8 +14,8 @@ import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, w
 
 /** `id`: which one, for a page there are many of. */
 export type At = { page: PageId; id?: string };
-/** The feed, of one type or of all of them. The guide only has what is on. */
-const feeds: PageId[] = ['for-you', 'discover', 'later'], typed: PageId[] = [...feeds, 'guide'];
+/** These always have a type: the first, when nobody said which. */
+const typed: PageId[] = ['discover', 'suggestions'];
 /** How the rows of each type are called in an address. */
 const homes: Record<string, Type> = { movies: 'movie', shows: 'show', music: 'album', books: 'book', comics: 'comic', games: 'game' };
 const many: PageId[] = [...typed, 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'library', 'automation'];
@@ -26,12 +26,17 @@ const read = (): At => {
   if (said === 'cast') return { page: 'library', id: idOf({ part: 'person', from: 'cast:avengers-age-of-ultron' }) };
   // The full page of the progress is the library too.
   if (/^progress(-|$)/.test(said)) return { page: 'library', id: idOf({ part: said.slice(9) as Type, from: 'continue' }) };
-  if (said in homes) return { page: 'for-you', id: homes[said] };
+  if (said in homes) return { page: 'suggestions', id: homes[said] };
+  // What had a page of its own before, and is part of one now.
+  if (said === 'later' || said === 'lists') return { page: 'for-you' };
+  if (said === 'discover') return { page: said, id: parts[0]!.value };
   if (said in pages && said !== 'title') return { page: said as PageId };
   const page = many.find((one) => said.startsWith(`${one}-`)), rest = page && said.slice(page.length + 1), id = page === 'library' ? rest : rest && decodeURIComponent(rest);
   return page && id && (page !== 'title' || titleOf(id)) && (!typed.includes(page) || parts.some(({ value }) => value === id)) ? { page, id } : { page: 'for-you' };
 };
 const hashOf = ({ page, id }: At) => (id ? `${page}-${page === 'library' ? id : encodeURIComponent(id)}` : page);
+/** As it reads inside a sentence. */
+const low = (label: string) => label[0]!.toLowerCase() + label.slice(1);
 const isKind = (kind: string): kind is Kind => kind in works;
 export class Core {
   at = $state.raw<At>(read());
@@ -48,14 +53,14 @@ export class Core {
   /** Which part of a series or a collection is in view, when that is not where someone is. */
   look = $state<number>();
 
-  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'library' ? askedOf(id).part ? partOf(askedOf(id).part).label : 'Library' : page === 'for-you' && id ? partOf(id as Type).label : pages[page].name); };
+  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'library' ? partOf(askedOf(id).part).label : typed.includes(page) && id ? partOf(id as Type).label : pages[page].name); };
   readonly page = $derived(pages[this.at.page]);
   readonly title = $derived(this.at.page === 'title' && this.at.id ? titleOf(this.at.id) : undefined);
   /** It is about one thing, whose name is large at its top. */
   readonly isOne = $derived(pageOfOne.includes(this.at.page));
   readonly isLibrary = $derived(this.at.page === 'library');
-  /** Rows or the grid. On a page about one thing neither, but it is still the way to both. */
-  readonly way = $derived(this.isLibrary ? 'library' : this.page.menu || ['genre', 'studio', 'person'].includes(this.at.page) ? 'for-you' : '');
+  /** Rows or the grid. Only the library has both. */
+  readonly way = $derived(this.isLibrary ? 'library' : ['suggestions', 'genre', 'studio', 'person'].includes(this.at.page) ? 'suggestions' : undefined);
   readonly before = $derived(this.page.menu || (this.way && !this.trail.length) ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : 'For You');
 
   /** Which part of your progress, the same in its row and on its page. */
@@ -65,12 +70,9 @@ export class Core {
   /** What is read or played has no next episode, so its parts are fewer. */
   readonly partNow = $derived<View>(this.goes && !(this.part in going[this.goes]) ? 'continue' : this.part);
   readonly parts = $derived(partsOf(viewsOf(false).filter((view) => !this.goes || view in going[this.goes]), [], this.partNow).map((one) => ({ ...one, disabled: !this.goes && !inPart(one.value as View).length })));
-  /** The three that are one feed, each about something else. */
-  readonly isFeed = $derived(feeds.includes(this.at.page));
-  /** Of which type the rows are. It stands in the address, and stays as someone goes from one to the other. */
-  readonly kindNow = $derived.by((): Type => { const kind = typed.includes(this.at.page) ? (this.at.id ?? '') as Type : this.at.page === 'genre' ? this.#inGenre : ''; return this.at.page === 'guide' && isKind(kind) ? '' : kind; });
+  /** Of which type the rows are. */
+  readonly kindNow = $derived.by((): Type => { return typed.includes(this.at.page) ? (this.at.id ?? '') as Type : this.at.page === 'genre' ? this.#inGenre : ''; });
   #inGenre = $state<Type>('');
-  focus = (page: PageId) => this.go({ page, id: this.kindNow || undefined });
   /** What the library is of. It stands in the address, so a link leads to the same. */
   readonly asked = $derived(askedOf(this.isLibrary ? this.at.id : undefined));
   /** How it is put, which is only for as long as someone is there. */
@@ -90,39 +92,36 @@ export class Core {
   say = ({ genre, part: _, ...put }: Partial<Said>) => { if (genre !== undefined) this.ask({ genre }); else { this.#put = { ...this.#put, ...put }; scrollTo({ top: 0, behavior: 'instant' }); } };
   readonly held = $derived(partOf(this.asked.part).held);
   readonly inGrid = $derived(this.isLibrary ? answer(takenFrom(this.asked.from, this.asked.part), genres, this.saidNow, this.held) : []);
-  /** The words of the sentence, in the order it is read: what, from where, of which genre, seen or not, how long, and in which order. */
+  /** What the library can be set to, in the order it is read: what, from where, of which genre, seen or not, how long, and in which order. The rows can't be set to anything. */
   readonly settings = $derived.by((): Setting[] => {
-    const { page } = this.at;
-    const kind: Setting = { key: 'part', label: 'Kind', icon: partOf(this.kindNow).icon, value: this.kindNow, choices: page === 'guide' || page === 'genre' ? parts.slice(0, 3) : parts, set: (kind) => { if (page === 'genre') this.#inGenre = kind as Type; else this.go({ page, id: kind || undefined }); } };
-    if (page === 'genre') return [kind, { key: 'genre', label: 'Genre', icon: 'layers', value: this.at.id ?? '', choices: [{ value: '', label: 'Every genre' }, ...genres.map((name) => ({ value: name, label: name, short: `in ${name}` }))], set: (name) => this.go(name ? { page, id: name } : { page: 'for-you', id: this.kindNow || undefined }) }];
-    if (!this.isLibrary) return this.isFeed || page === 'guide' ? [kind] : [];
+    if (!this.isLibrary) return [];
     const { part, from } = this.asked, own = part === 'album' || part === 'person' ? [] : genres.filter((_, at) => takenFrom('').some((one) => (!part || one.kind === part) && one.genres.includes(at)));
     const rest = settingsOf({ said: this.saidNow, say: this.say, begins: this.#begins, kind: this.held }, { genres: own, own: !!this.#order });
     const all: Setting[] = [
-      { key: 'part', label: 'Kind', icon: partOf(part).icon, value: part, choices: inLibrary, set: (to) => this.ask({ part: to as Part, ...((to === 'album' || to === 'person') && { genre: '' }), ...((to === 'person' || part === 'person') && { from: '' }) }) },
+      { key: 'part', label: 'Kind', icon: partOf(part).icon, value: part, plain: part, choices: inLibrary, set: (to) => this.ask({ part: to as Part, ...((to === 'album' || to === 'person') && { genre: '' }), ...((to === 'person' || part === 'person') && { from: '' }) }) },
       { key: 'from', label: 'From', icon: 'library', value: from, choices: part === 'person' && !from ? sources('').slice(0, 1) : sources(from), set: (from) => this.ask({ from }) },
-      ...rest.filter(({ key }) => part !== 'person' || key === 'order').map((one): Setting => (one.key === 'genre' ? { ...one, choices: one.choices.map((choice) => ({ ...choice, short: `in ${choice.label}` })) } : one.key === 'order' && this.#order ? { ...one, choices: one.choices.map((choice) => (choice.value === 'place' ? { ...choice, label: this.#order! } : choice)) } : one)).map((one) => (part === 'person' && one.key === 'order' ? { ...one, choices: one.choices.slice(0, 1) } : one)),
+      ...rest.filter(({ key }) => part !== 'person' || key === 'order').map((one): Setting => (one.key === 'genre' ? { ...one, choices: one.choices.map((choice) => ({ ...choice, short: `in ${choice.value || 'every genre'}` })) } : one.key === 'order' && this.#order ? { ...one, choices: one.choices.map((choice) => (choice.value === 'place' ? { ...choice, label: this.#order! } : choice)) } : one)).map((one) => (part === 'person' && one.key === 'order' ? { ...one, choices: one.choices.slice(0, 1) } : one)),
     ];
     return all.filter(({ choices }) => choices.length > 1);
   });
-  /** The words that are always said. The others only once they are set. */
-  readonly spoken = $derived(this.settings.filter((one) => ['part', 'order'].includes(one.key) || changed([one]).length));
-  readonly unsaid = $derived(this.settings.filter((one) => !this.spoken.includes(one)));
-  readonly sentence = $derived(this.spoken.map((one) => { const { short, label } = chosen(one); return short ?? label; }).join(', '));
+  /** How each of them reads, one after the other. */
+  readonly words = $derived(this.settings.map((setting) => {
+    const { value, short, label } = chosen(setting);
+    return { setting, word: short ?? (setting.key === 'part' || value === 'title' ? label : value ? low(label) : setting.key === 'from' ? this.asked.part === 'person' ? 'from everything' : 'from the whole library' : `in ${low(label)}`) };
+  }));
   readonly set = $derived(changed(this.settings).length > 0);
   clear = () => { for (const { choices, plain = choices[0]!.value, set } of changed(this.settings)) set(plain); };
 
   /** The other way to see the same: that type, that genre, that studio. */
-  turn = (to: 'for-you' | 'library') => {
+  turn = (to: 'suggestions' | 'library') => {
     const { page, id } = this.at;
     this.#turned = true;
-    if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${pool.houses[1]!.name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : page === 'later' ? { from: 'later' } : {}) });
+    if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${pool.houses[1]!.name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
     const { part, from, genre } = this.asked, what = from.split(':')[0];
     if (what === 'studio' || what === 'person') return this.go({ page: what });
-    if (what === 'list') return this.go({ page: 'lists' });
-    const kind = part === 'person' ? '' : part;
+    const kind = part === 'person' ? 'movie' : part;
     if (genre) { this.#inGenre = isKind(kind) ? '' : kind; return this.go({ page: 'genre', id: genre }); }
-    this.go({ page: from === 'later' ? 'later' : 'for-you', id: kind || undefined });
+    this.go({ page: 'suggestions', id: kind });
   };
   #turned = false;
 

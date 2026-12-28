@@ -41,7 +41,7 @@
     {#if stage.needs.length}<Rows named label="Needs you" notes={stage.needs.slice(0, 3)} />{/if}
     {#if stage.needs.length > 3}<Cells label="The rest"><Cell icon="more" label="All that needs you" value={String(stage.needs.length)} opens onclick={() => stage.further('needs')} /></Cells>{/if}
     <Cells title="Backstage">{#each rooms as one (one.id)}<Cell icon={one.icon} label={one.name} line={stage.of(one.id).filter(({ shape }) => one.id === 'now' || !shape).slice(0, 3).map(({ name }) => name).join(', ')} opens onclick={() => stage.further(`room/${one.id}`)} />{/each}</Cells>
-    <Cells title="In passing">
+    <Cells title="Quick actions">
       <Cell icon="pause" label="Pause automations"><Switch bind:on={() => !!automations.paused, (on) => { automations.paused = on ? 'owner' : ''; }} /></Cell>
       <Cell icon="save" label="Back up now" line={running.saved[0] && `Last: ${running.saved[0].when}`} busy={running.busy === 'backup'} onclick={running.backUp} />
     </Cells>
@@ -59,7 +59,7 @@
   {:else if id === 'watching'}
     <Cells title="Now">{#each more.streams as one (one.id)}<Cell art={one.art} label={one.name} line={`${people.one(one.who)!.name}, ${one.on}`} value={`${one.mbps} Mbps`} opens onclick={() => stage.further(one.id)} />{:else}<Cell icon="moon" label="Nobody" />{/each}</Cells>
     <Cells title="Earlier">{#each more.earlier as one (one.id)}<Cell art={one.art} label={one.name} line={one.who} value={one.when} />{/each}</Cells>
-  {:else if id === 'activity'}<Rows label="What happened" notes={earlier(hub)} />
+  {:else if id === 'activity'}<Rows label="Activity" notes={earlier(hub)} />
   {:else if who}{@const fixed = who.role === 'owner'}
     <Cells>
       {#if who.home}<Cell icon="home" label="Profile in" value={`${who.home.of}’s home`} />{:else}<Picker icon="shield" label="Role" disabled={fixed} options={fixed ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => who.role as string, (to) => people.role(who, to as 'member')} />{/if}
