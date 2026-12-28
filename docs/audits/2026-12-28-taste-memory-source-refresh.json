@@ -1,0 +1,30 @@
+{
+  "epoch": "taste-memory-2026-12-28",
+  "baseline": "eecdc4766c64da642dea7bd2625105e64ee6cd2c",
+  "blanketAcceptance": false,
+  "review": [
+    "Taste scores for cards read a person's published models. The store for them was limited to 12 MB, measured by the packed size in the database, while one model takes many times that as objects. One person with a long history did not fit, so memory filled up and the models were still read again for every batch of cards.",
+    "The store now keeps the numbers of a model in plain arrays with one shared list of names, is limited to 96 MB by estimated real size, and gives back what nobody used for ten minutes. The names of titles behind a score are read from the database when somebody opens that explanation, which takes about 80 ms longer.",
+    "Each model becomes text right after it is fitted, so a refresh no longer holds all of a person's models as objects.",
+    "The answers for 1,000 titles and four people were byte for byte the same with old and new code on the same data. A batch of 50 cards took 42 instead of 300 ms, the first one for a person about one second instead of 0.6. The process stood at 293 instead of 605 MB after the cards, and its peak in a refresh at about 500 instead of 640 to 725 MB.",
+    "Measured on made-up data with 666,000 titles, not on live."
+  ],
+  "files": {
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "08e95eceb7af08e45c62a4158d28e42c13e6ca1ed882f79f3f09f22a78811084",
+      "current": "4c5eafa062afc4ada2ba4943a8a6a01a666d1aee6010b2fd8fde376d32ea9876"
+    },
+    "src/lib/social/taste-personal-publish.server.ts": {
+      "previous": "7cd2fc9ce3d88c5b167bbf660c277c5a78157d1ee68f5b00d31e789a34eeb4fc",
+      "current": "d20419c525b82158132c2bdc9559f99ccbf0424f68a840db4ba89775d594a2bc"
+    },
+    "src/lib/social/taste-v2.ts": {
+      "previous": "25c51c83181f2bfcb86c20a155cf5cd0a4f9dce9c1e0748b7e44c98482396553",
+      "current": "5afc68a1b36cc7da18d296db8e96a6b8b825435b69b049c8179bee63625cf340"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9d2eda817e6ebb86034ea7cfeb38dcabdacb348bfa12a173c2b8ea21852eb3c2",
+      "current": "12b95cc36c388c2d4bd6aaa4f8f314877d387f0fdc4314790cfe03bd56928df9"
+    }
+  }
+}
