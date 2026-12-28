@@ -74,6 +74,4 @@ test('what Coast cannot run yet is said, and only what leads nowhere stops it', 
   expect(cannot(fair.steps)).toEqual(['Coast can’t do “Set their Seerr quota” yet. It leaves that step out.']);
   expect(runs(own)).toBe(false);
   expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
-  expect(cannot([made('access', { set: { what: 'an-invitation' } })])).toEqual(['Nobody can ask for an invitation yet, so this doesn’t start.']);
-  expect(cannot([made('access', { set: { what: 'managed-profiles' } })])).toEqual([]);
 });

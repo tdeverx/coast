@@ -416,11 +416,14 @@ export async function requestMemberInvite(actor:SessionUser|null, raw:unknown) {
   if(user.role==='admin')throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
   const {note}=v.parse(v.strictObject({note:v.optional(inviteLabel,'')}),raw);
   const db=getSql();
-  await db.begin(async tx=>{
-    const [request]=await tx`insert into member_invite_requests(user_id,note) values(${user.id},${note}) on conflict do nothing returning id`;
+  const asked=await db.begin(async tx=>{
+    const [request]=await tx<{id:string}[]>`insert into member_invite_requests(user_id,note) values(${user.id},${note}) on conflict do nothing returning id`;
     if(!request)throw new AppError(409,'You already have an open invite request.');
     await recordAccountEvent(tx,'member.requested',user.id,request.id);
+    return request.id;
   });
+  // An automation may start from it. It never holds up the asking.
+  void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, right: 'invitation', what: note }, asked)).catch(() => {});
   return { request: 'pending' as const };
 }
 

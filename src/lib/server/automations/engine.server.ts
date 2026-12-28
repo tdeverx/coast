@@ -24,7 +24,7 @@ export type About = {
   person?: string; title?: string; request?: string; session?: string; ask?: string;
   /** What failed, or what was asked for, in words. */
   what?: string;
-  /** The right that was asked for. */
+  /** The right that was asked for, or an invitation. */
   right?: string;
   /** Quota left in Seerr when the request came in, and how much of it the request takes. Unknown later on. */
   quota?: number | null; units?: number;
@@ -359,7 +359,7 @@ const same = async (db: Sql, run: Run) => (await db<{ line: string }[]>`select l
 
 const kindOf = (kind: string) => ({ movie: 'films', artist: 'music', album: 'music', track: 'music', book: 'books', audiobook: 'books', comic: 'books', game: 'games' }[kind] ?? 'series');
 /** The right behind each thing someone can ask for. Without a choice it is a higher bitrate. */
-const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles' };
+const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles', 'an-invitation': 'invitation' };
 /** Whether what set it off is something this automation is for. */
 async function meant(db: Sql, auto: Automation, about: About): Promise<boolean> {
   const { set } = auto.steps[0], { person, title } = about;

@@ -5,6 +5,7 @@ import { getSql } from '../src/lib/server/db';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { fire, round } from '../src/lib/server/automations/engine.server';
 import { fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
+import { requestMemberInvite } from '../src/lib/server/auth/invites.server';
 import { askAccess } from '../src/lib/server/auth/people.server';
 import { made as step } from '../src/lib/automations/steps';
 import type { SessionUser } from '../src/lib/server/auth';
@@ -64,6 +65,14 @@ run('someone asking for a higher bitrate starts only the automation for that', a
   expect([(await lines(bitrate)).length, (await lines(profiles)).length]).toEqual([1, 1]);
   await asks('hours', null).catch(() => {});
   expect([(await lines(bitrate)).length, (await lines(profiles)).length]).toEqual([1, 1]);
+});
+
+run('someone asking for an invitation starts the automation for that', async () => {
+  const id = await own('invitation', [step('access', { set: { what: 'an-invitation' } }), note()]), bitrate = await own('not bitrate', [step('access'), note()]);
+  await requestMemberInvite(ann, { note: 'For a friend' });
+  await Bun.sleep(400);
+  expect((await lines(id)).map(({ line }) => line)).toEqual(['Told the owner']);
+  expect((await lines(bitrate)).length).toBe(0);
 });
 
 run('raising a bitrate never answers an ask for something else', async () => {
