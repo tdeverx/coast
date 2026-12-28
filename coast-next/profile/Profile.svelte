@@ -23,7 +23,7 @@
     4: { now: ['watching', 'lately', 'waits', 'albums'], loves: ['ten', 'loves', 'stars', 'worlds', 'actors'], lists: ['lists', 'again', 'years'], together: ['nights', 'kept', 'friends'], stats: ['stats'] },
     5: { all: ['loves', 'watching', 'reading', 'albums', 'playing', 'stats'], screen: ['watching', 'again', 'loves', 'stars', 'years', 'worlds', 'actors'], music: ['albums', 'loves', 'lately'], book: ['reading', 'loves', 'lately', 'lists'], game: ['playing', 'loves', 'lately'] },
     6: { them: ['ten', 'watching', 'lately', 'stars', 'lists', 'kept', 'stats'], both: ['fresh', 'same', 'loved', 'nights', 'apart'], you: ['ten', 'watching', 'lately', 'stars', 'lists', 'kept', 'stats'], friends: ['friends', 'nights', 'kept', 'loved'] },
-    7: { you: ['watching', 'ten', 'lately', 'loves', 'waits', 'also', 'stars', 'worlds', 'again', 'lists', 'kept', 'actors', 'years', 'nights', 'loved', 'stats', 'friends'], mira: ['watching', 'both', 'ten', 'lately', 'loves', 'nights', 'also', 'stars', 'worlds', 'again', 'lists', 'waits', 'kept', 'actors', 'years', 'stats', 'friends'] },
+    7: { you: ['watching', 'ten', 'days', 'taste', 'also', 'stars', 'worlds', 'lists', 'kept', 'actors', 'nights', 'stats', 'friends'], mira: ['watching', 'both', 'ten', 'days', 'taste', 'also', 'nights', 'stars', 'worlds', 'lists', 'kept', 'actors', 'stats', 'friends'] },
   };
   /** At the foot of the fifth, a kind is what is chosen there. */
   const of = $derived(n === 5 ? (part as Kind) : kind);
