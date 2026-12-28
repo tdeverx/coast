@@ -614,6 +614,8 @@ export const metadataSnapshots = pgTable(
   },
   (t) => [
     index('metadata_snapshots_media_idx').on(t.mediaId),
+    index('metadata_snapshots_loaded_idx').on(t.mediaId, t.region, t.updatedAt).where(sql`${t.provider}='tmdb' and ${t.raw}->>'detailLoaded'='true'`),
+    index('metadata_snapshots_retry_idx').on(t.mediaId, t.region).where(sql`${t.provider}='tmdb' and ${t.raw}->>'maintenanceRetryAt' is not null`),
     index('metadata_snapshots_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
     uniqueIndex('metadata_snapshot_source_unique').on(
       t.mediaId,

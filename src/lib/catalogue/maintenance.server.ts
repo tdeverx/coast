@@ -269,6 +269,8 @@ export async function scanUserCatalogue(action: OutboxAction) {
 }
 
 /** Shared batches use one durable job; item failures retain retry state in their metadata snapshot. */
+// This runs every minute. It looks up each title's snapshots, and two partial
+// indexes answer the questions about `raw`, so no snapshot has to be unpacked.
 async function metadataCandidates(
   db: Tx | ReturnType<typeof getDb>,
   interval: number,
@@ -278,11 +280,12 @@ async function metadataCandidates(
     with identities as (
       select distinct media_id as id from external_ids where provider='tmdb' and media_kind in ('movie','show','collection')
     ), candidates as (
-      select i.id,coalesce(s.region,'GB') as region,
-        max(s.updated_at) filter(where s.raw->>'detailLoaded'='true') as refreshed,
-        max(s.raw->>'maintenanceRetryAt') as retry_at
-      from identities i left join metadata_snapshots s on s.media_id=i.id and s.provider='tmdb'
-      group by i.id,s.region
+      select i.id,coalesce(known.region,'GB') as region,loaded.refreshed,failed.retry_at from identities i
+      left join lateral (select distinct s.region from metadata_snapshots s where s.media_id=i.id and s.provider='tmdb' offset 0) known on true
+      left join lateral (select max(s.updated_at) as refreshed from metadata_snapshots s
+        where s.media_id=i.id and s.provider='tmdb' and s.region=known.region and s.raw->>'detailLoaded'='true' offset 0) loaded on true
+      left join lateral (select max(s.raw->>'maintenanceRetryAt') as retry_at from metadata_snapshots s
+        where s.media_id=i.id and s.provider='tmdb' and s.region=known.region and s.raw->>'maintenanceRetryAt' is not null offset 0) failed on true
     ) select id,region from candidates
     where (${force} or refreshed is null or exists(select 1 from works w where w.id=candidates.id and w.kind in ('movie','show') and not exists(select 1 from work_features f where f.work_id=w.id and f.provider='tmdb')) or refreshed < now()-make_interval(mins=>${interval}))
       and (${force} or retry_at is null or retry_at::timestamptz<=now())
