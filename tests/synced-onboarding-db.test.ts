@@ -151,8 +151,9 @@ run('private friend membership, own source, revision control, buffering and revo
  r=await commandRoom(ids[0],r.id,{action:'policy',policy:'catch-up',revision:r.revision});
  r=await roomState(ids[1],r.id,{buffering:true});expect(r.bufferingPaused).toBe(false);
  await getSql()`UPDATE synced_participants SET heartbeat_at=NOW()-INTERVAL '30 seconds' WHERE room_id=${r.id} AND user_id=${ids[0]}`;
- r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);
+ r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(false);expect(r.hostId).toBe(ids[1]);
  r=await roomState(ids[0],r.id,{buffering:false});expect(r.bufferingPaused).toBe(false);
+ r=await commandRoom(ids[1],r.id,{action:'promote',userId:ids[0],revision:r.revision});
  await getSql()`UPDATE provider_connections SET external_user_id='replacement-account' WHERE id=${conn[1]}`;
  r=await roomState(ids[0],r.id);expect(r.participants.find(p=>p.userId===ids[1])?.joined).toBe(false);
  await leaveRoom(ids[0],r.id);expect((await roomState(ids[0],r.id)).ended).toBe(true);
@@ -227,6 +228,8 @@ run('idle parties invite and join before playback, then retain membership throug
  expect(r.mediaId).toBeNull();expect(r.ended).toBe(false);
  expect(r.participants.find(p=>p.userId===ids[1])?.joined).toBe(true);
  await leaveRoom(ids[0],r.id);
+ expect((await roomState(ids[1],r.id)).hostId).toBe(ids[1]);
+ await leaveRoom(ids[1],r.id);
  expect((await listRooms(ids[1])).some(p=>p.id===r.id)).toBe(false);
 });
 
@@ -305,6 +308,8 @@ run('ready checks wait for each joined member and report unavailable playback',a
 });
 run('host disconnect policy waits, gives bounded grace, or transfers to an eligible member',async()=>{
  let r=await settingsParty();
+ expect(r.settings.hostDisconnect).toBe('transfer');
+ r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,hostDisconnect:'wait'},revision:r.revision});
  await getSql()`UPDATE synced_participants SET heartbeat_at=NOW()-INTERVAL '20 seconds' WHERE room_id=${r.id} AND user_id=${ids[0]}`;
  r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);
  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,hostDisconnect:'continue'},revision:r.revision});expect(r.bufferingPaused).toBe(false);
@@ -312,6 +317,37 @@ run('host disconnect policy waits, gives bounded grace, or transfers to an eligi
  r=await roomState(ids[1],r.id,{buffering:false});expect(r.bufferingPaused).toBe(true);
  r=await commandRoom(ids[0],r.id,{action:'settings',settings:{...r.settings,hostDisconnect:'transfer'},revision:r.revision});expect(r.hostId).toBe(ids[1]);expect(r.bufferingPaused).toBe(false);
  await expect(commandRoom(ids[0],r.id,{action:'settings',settings:r.settings,revision:r.revision})).rejects.toThrow('host');
+});
+run('a host who leaves or goes elsewhere hands the party on, and it ends when nobody can have it',async()=>{
+ let r=await settingsParty();
+ await leaveRoom(ids[0],r.id);
+ r=await roomState(ids[1],r.id,{buffering:false});expect(r.ended).toBe(false);expect(r.hostId).toBe(ids[1]);expect(r.paused).toBe(false);expect(r.bufferingPaused).toBe(false);
+ expect(r.participants.find(p=>p.userId===ids[0])?.joined).toBe(false);
+ // Starting another party leaves this one the same way.
+ r=await joinRoom(ids[0],r.id,{playbackId:play[0],revision:r.revision});
+ const next=await createRoom(ids[1],{playbackId:play[1]});
+ r=await roomState(ids[0],r.id,{buffering:false});expect(r.hostId).toBe(ids[0]);expect(r.ended).toBe(false);
+ await leaveRoom(ids[1],next.id);
+ const [alone]=await getSql()`SELECT ended_at FROM synced_rooms WHERE id=${next.id}`;expect(alone.ended_at).not.toBeNull();
+ // Nobody else is in it.
+ await leaveRoom(ids[0],r.id);
+ const [over]=await getSql()`SELECT ended_at FROM synced_rooms WHERE id=${r.id}`;expect(over.ended_at).not.toBeNull();
+});
+run('a party goes back to whoever loads, and does not stop for someone who joins',async()=>{
+ await getSql()`UPDATE provider_connections SET status='connected' WHERE id IN (${conn[0]},${conn[1]})`;
+ let r=await settingsParty();
+ // Still loading where they came in: the host plays on.
+ r=await roomState(ids[1],r.id,{buffering:true,positionSeconds:0,revision:r.revision});expect(r.bufferingPaused).toBe(false);expect(r.participants.find(p=>p.userId===ids[1])?.coming).toBe(true);
+ const clock=()=>r.positionSeconds+(Date.parse(r.serverTime)-Date.parse(r.updatedAt))/1000;
+ r=await roomState(ids[1],r.id,{buffering:false,positionSeconds:clock(),revision:r.revision});expect(r.participants.find(p=>p.userId===ids[1])?.coming).toBe(false);
+ const place=clock()-3;
+ r=await roomState(ids[1],r.id,{buffering:true,positionSeconds:place,revision:r.revision});expect(r.bufferingPaused).toBe(true);expect(r.positionSeconds).toBeCloseTo(place,3);
+ r=await roomState(ids[1],r.id,{buffering:false,positionSeconds:place,revision:r.revision});expect(r.bufferingPaused).toBe(false);
+ // The next title is loaded by everyone before it starts.
+ r=await commandRoom(ids[0],r.id,{action:'item',playbackId:play[0],revision:r.revision});
+ r=await joinRoom(ids[1],r.id,{playbackId:play[1],revision:r.revision});
+ r=await roomState(ids[1],r.id,{buffering:true,positionSeconds:0,revision:r.revision});expect(r.bufferingPaused).toBe(true);
+ await leaveRoom(ids[1],r.id);await leaveRoom(ids[0],r.id);
 });
 run('music queue edits preserve playback and enforce queue permissions',async()=>{
  let r=await settingsParty();

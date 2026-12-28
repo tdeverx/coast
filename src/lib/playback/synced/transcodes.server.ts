@@ -44,8 +44,10 @@ type Run = {
   /** Settles with the first piece: a second request that overtakes it would start the transcode somewhere else. */
   first: Promise<boolean>;
 };
+/** Under a name of its own, which no player ever asks for, and which Coast answers from memory. */
+type Opening = { path: string; bytes: Uint8Array<ArrayBuffer>; headers: Headers };
 type Viewer = { reader: PartyReader; inARow: number; own: boolean };
-type Group = { roomId: string; key: string; viewers: Map<string, Viewer>; run: Run | null; strikes: number; restUntil: number };
+type Group = { roomId: string; key: string; viewers: Map<string, Viewer>; run: Run | null; strikes: number; restUntil: number; openings: Map<number, Opening> };
 type Room = { place: Place; people: Map<string, { at: number; joined: boolean }>; changed: Set<() => void> };
 
 /** Heartbeats come every two seconds, but a browser holds back a hidden page to one a minute. */
@@ -59,6 +61,11 @@ const pieceMs = 12_000;
 const restMs = 120_000;
 /** Pieces past the furthest one that may still be asked for. Jellyfin starts again when a request is 24 seconds ahead. */
 const ahead = 2;
+/**
+ * Chrome reads the beginning of a film before it goes to its place. The first pieces are kept, so that everyone who joins
+ * doesn't start a transcode there for them.
+ */
+const openingPieces = 2, openingBytes = 8 * 1024 * 1024;
 /** An administrator can let Jellyfin delete old pieces; its default keeps twelve minutes. */
 const behindSeconds = 300;
 
@@ -201,14 +208,28 @@ function strike(group: Group, run: Run) {
 export async function streamPiece(reader: PartyReader): Promise<Response | null> {
   const piece = partyPiece(reader.path);
   if (!piece) return null;
-  const asked = { ...reader, number: piece.number }, room = roomOf(reader.userId, reader.mediaId);
+  const room = roomOf(reader.userId, reader.mediaId), asked = { ...reader, number: piece.number, read: withOpenings(reader, room, piece) };
   return await restOf(asked, reader.signal) ?? (room && await fromParty(reader, room, piece)) ?? inTime(asked, reader.path, reader.signal);
 }
+/** Reads from Jellyfin, except for a beginning that someone in the party had before, and keeps one that nobody had yet. */
+function withOpenings(reader: PartyReader, room: Room | undefined, piece: Piece): PartyReader['read'] {
+  if (!room || piece.number >= openingPieces) return reader.read;
+  return async (path, signal, range) => {
+    const group = state.groups.get(groupId(reader, room, piece)), kept = group?.openings.get(piece.number);
+    if (kept && kept.path === path) return new Response(kept.bytes, { headers: kept.headers });
+    const response = await reader.read(path, signal, range);
+    if (!group || kept || range || response.status !== 200 || !(Number(response.headers.get('content-length') ?? 0) <= openingBytes)) return response;
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.length <= openingBytes) group.openings.set(piece.number, { path: `opening-${crypto.randomUUID()}`, bytes, headers: new Headers(response.headers) });
+    return new Response(bytes, { headers: response.headers });
+  };
+}
+const groupId = (reader: PartyReader, room: Room, piece: Piece) => `${room.place.id} ${reader.instanceId} ${piece.key}`;
 /** The piece from the party's transcode, or nothing when this person should use their own. */
 async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
-  const id = `${room.place.id} ${reader.instanceId} ${piece.key}`;
+  const id = groupId(reader, room, piece);
   let group = state.groups.get(id);
-  if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, strikes: 0, restUntil: 0 });
+  if (!group) state.groups.set(id, group = { roomId: room.place.id, key: id, viewers: new Map(), run: null, strikes: 0, restUntil: 0, openings: new Map() });
   let viewer = group.viewers.get(reader.userId);
   if (viewer) viewer.reader = reader;
   else {
@@ -218,21 +239,23 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
     tidyEmpty(group);
   }
   const own = () => { viewer.inARow = 0; viewer.own = true; return null; };
-  // What their player holds is unknown, for a new stream and after a restart of Coast. One more piece of their own shows where the next has to follow.
+  // What their player holds is unknown after a restart of Coast. One more piece of their own shows where the next has to follow.
   if (!knowsStream(reader.sessionId)) return own();
+  const opening = group.openings.get(piece.number);
+  if (opening) return inTime({ ...reader, number: piece.number, read: withOpenings(reader, room, piece) }, opening.path, reader.signal);
   if (Date.now() < group.restUntil) return own();
   if (group.viewers.size > 1 && !(group.run && covers(group.run, piece)) && !mayStart(group, room, piece)) {
     await settled(room, reader.signal);
     if (reader.signal.aborted) return own();
   }
-  let run = group.run, opening: ((arrived: boolean) => void) | undefined;
+  let run = group.run, opened: ((arrived: boolean) => void) | undefined;
   if (!run || !covers(run, piece)) {
     if (!mayStart(group, room, piece)) return own();
     endRun(group);
     run = group.run = {
       playSessionId: crypto.randomUUID().replaceAll('-', ''), deviceId: `coast-party-${crypto.randomUUID()}`,
       low: piece.number, lowStart: piece.start, done: piece.number - 1, doneEnd: piece.start, startedAt: Date.now(), aliveAt: Date.now(), pinging: false,
-      first: new Promise(resolve => { opening = resolve; }),
+      first: new Promise(resolve => { opened = resolve; }),
     };
   } else if (!await run.first) return own();
   try {
@@ -245,17 +268,17 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
     group.strikes = 0;
-    opening?.(true);
+    opened?.(true);
     if (++viewer.inARow >= 2 && viewer.own) {
       viewer.own = false;
       void reader.stopOwn().catch(() => { /* Jellyfin ends it by itself. */ });
     }
     return response;
   } catch {
-    opening?.(false);
+    opened?.(false);
     // Whoever still waits for a transcode the party has left is not a failure of the one it reads now.
     if (group.run === run) {
-      if (opening) endRun(group);
+      if (opened) endRun(group);
       strike(group, run);
     }
     return own();

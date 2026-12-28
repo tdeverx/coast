@@ -4,9 +4,9 @@ const moduleUrl = (code:string)=>`data:text/javascript;base64,${Buffer.from(code
 const apiSource=await Bun.file(new URL('../src/lib/ui/client.ts',import.meta.url)).text();
 const featureError=new Bun.Transpiler({loader:'ts'}).transformSync(apiSource.slice(apiSource.indexOf('export function isFeatureDisabled'),apiSource.indexOf('export async function api<')));
 const clientUrl = moduleUrl(`${featureError}export let respond=async()=>{}; export function delivery(fn){respond=fn;} export function api(...args){return respond(...args);} export const message=e=>e.message; export class ApiError extends Error {constructor(status,details){super('fixture');this.status=status;this.details=details;}}`);
-const playbackUrl = moduleUrl(`export const player={session:{id:'playback',mediaId:'media',mediaType:'audio',edition:'',durationSeconds:100},audioQueue:[],audioIndex:0};export const alignments=[];export let stops=0;export const plays=[];export let play=async()=>{};export const playWith=fn=>play=fn;export const playMedia=async(...args)=>{plays.push(args);await play(...args);};export const playbackSnapshot=()=>({positionSeconds:10,buffering:false});export const alignPlayback=state=>alignments.push(state);export const stopPlayback=async()=>{stops++;};`);
+const playbackUrl = moduleUrl(`export const player={session:{id:'playback',mediaId:'media',mediaType:'audio',edition:'',durationSeconds:100},audioQueue:[],audioIndex:0};export const alignments=[];export let stops=0;export const plays=[];export let play=async()=>{};export const playWith=fn=>play=fn;export const playMedia=async(...args)=>{plays.push(args);await play(...args);};let at=10;export const standAt=place=>{at=place;};export const playbackSnapshot=()=>({positionSeconds:at,buffering:false});export const alignPlayback=state=>alignments.push(state);export const stopPlayback=async()=>{stops++;};`);
 const readingUrl = moduleUrl(`export const reader={session:null,location:null,loading:false,rendering:false,syncing:false}; export const alignments=[],retired=[];export const alignReading=async location=>alignments.push(location);export const attachReading=async(session,signal)=>{if(signal?.aborted)retired.push(session.id);else reader.session=session;};export const closeReading=async()=>{reader.session=null;};`);
-const modelUrl = moduleUrl('export const compatibleSource=(r,p)=>r.mediaId===p.mediaId&&r.mediaType===p.mediaType&&r.edition===(p.edition||"")&&Math.abs(r.durationSeconds-p.durationSeconds)<=2;export const timelinePosition=()=>10;export const canControl=(r,u)=>r.hostId===u||r.participants.some(p=>p.userId===u&&p.joined)&&(r.settings.playback==="everyone"||r.settings.playback==="selected"&&r.settings.controllers.includes(u));');
+const modelUrl = moduleUrl('export const inSyncSeconds=1.5,tooFarSeconds=30;export const compatibleSource=(r,p)=>r.mediaId===p.mediaId&&r.mediaType===p.mediaType&&r.edition===(p.edition||"")&&Math.abs(r.durationSeconds-p.durationSeconds)<=2;export const timelinePosition=()=>10;export const canControl=(r,u)=>r.hostId===u||r.participants.some(p=>p.userId===u&&p.joined)&&(r.settings.playback==="everyone"||r.settings.playback==="selected"&&r.settings.controllers.includes(u));');
 const source = await Bun.file(new URL('../src/lib/playback/synced/client.svelte.ts',import.meta.url)).text();
 const code = compileModule(new Bun.Transpiler({loader:'ts'}).transformSync(source),{filename:'client.svelte.js',generate:'client'}).js.code
  .replaceAll('svelte/internal/client',import.meta.resolve('svelte/internal/client'))
@@ -288,7 +288,7 @@ test('a timeline from the open line moves the party at once, and a chosen place 
   const at=new Date().toISOString();
   say('timeline',{revision:3,hostId:'host',mediaId:'media',positionSeconds:10.5,paused:true,bufferingPaused:false,updatedAt:at,serverTime:at,seek:true,start:false});
   expect(sync.syncedPlayer.room?.revision).toBe(3);
-  expect(playback.alignments.at(-1)).toEqual({positionSeconds:10,paused:true,force:true});
+  expect(playback.alignments.at(-1)).toMatchObject({positionSeconds:10,paused:true,force:true});
   // An older one changes nothing.
   say('timeline',{revision:2,hostId:'host',mediaId:'media',positionSeconds:90,paused:false,bufferingPaused:false,updatedAt:at,serverTime:at,seek:true,start:false});
   expect(sync.syncedPlayer.room?.positionSeconds).toBe(10.5);
@@ -316,4 +316,48 @@ test('a party made of what plays here is taken up once, as its host, with the ex
  await sync.adoptSynced('made');expect(sync.syncedPlayer.room).toBeNull();
  client.delivery(()=>Promise.resolve({...made,id:'other',hostId:'someone'}));
  await sync.adoptSynced('other');expect(sync.syncedPlayer.room).toBeNull();expect(sent).toHaveLength(0);
+});
+
+test('a player that falls behind stays there and tells Coast, and one that comes along goes to the party',async()=>{
+ const playback=await import(playbackUrl);
+ playback.player.session={id:'playback',mediaId:'media',mediaType:'audio',edition:'',durationSeconds:100};
+ sync.syncedPlayer.userId='guest';
+ const people=(coming:boolean)=>[{userId:'host',joined:true},{userId:'guest',joined:true,coming}];
+ let answer:any={...room,revision:5,paused:false,bufferingPaused:false,bufferingPolicy:'together',participants:people(false)};
+ const told:any[]=[];
+ client.delivery((path:string,body:any)=>{if(path.endsWith('/heartbeat'))told.push(body);return Promise.resolve(answer);});
+ sync.syncedPlayer.room=answer;
+ try{
+  await sync.pollSynced();
+  expect(told.at(-1)).toMatchObject({positionSeconds:10,revision:5});
+  playback.standAt(6);await sync.pollSynced();
+  expect(told.at(-1)).toMatchObject({positionSeconds:6});
+  expect(playback.alignments.at(-1)).toEqual({positionSeconds:6,paused:false});
+  // While everyone waits, they come close together.
+  answer={...answer,revision:6,bufferingPaused:true};await sync.pollSynced();
+  expect(playback.alignments.at(-1)).toMatchObject({positionSeconds:10,paused:true,close:true});
+  answer={...answer,revision:7,bufferingPaused:false,participants:people(true)};await sync.pollSynced();
+  expect(playback.alignments.at(-1)).toMatchObject({positionSeconds:10,paused:false});
+  // So far back that nobody should have to see it again.
+  playback.standAt(-40);answer={...answer,revision:8,participants:people(false)};await sync.pollSynced();
+  expect(playback.alignments.at(-1)).toMatchObject({positionSeconds:10});
+ }finally{playback.standAt(10);sync.syncedPlayer.room=null;}
+});
+
+test('someone whose line is too slow loads the film once more with fewer bits, and keeps that for the party',async()=>{
+ const playback=await import(playbackUrl);
+ const video={...room,id:'slow-room',revision:5,mediaType:'video',paused:false,bufferingPaused:false,lower:true,participants:[{userId:'host',joined:true},{userId:'guest',joined:true}]};
+ const have=(allowTranscode:boolean,mediaId='media')=>{playback.player.session={id:'playback',mediaId,mediaType:'video',edition:'',durationSeconds:100,quality:{bitrate:6_000_000,bitrateLimit:20_000_000,allowTranscode}};};
+ sync.syncedPlayer.userId='guest';sync.syncedPlayer.room=video;
+ client.delivery(()=>Promise.resolve(video));
+ playback.plays.length=0;have(false);
+ try{
+  await sync.pollSynced();expect(playback.plays).toEqual([]);
+  have(true);
+  await sync.pollSynced();expect(playback.plays.map((play:any)=>play[1].maxBitrate)).toEqual([3_000_000]);
+  await sync.pollSynced();expect(playback.plays).toHaveLength(1);
+  // The next title is asked for the same way.
+  have(true,'another');
+  await sync.pollSynced();expect(playback.plays.map((play:any)=>play[1].maxBitrate)).toEqual([3_000_000,3_000_000]);
+ }finally{sync.syncedPlayer.room=null;}
 });

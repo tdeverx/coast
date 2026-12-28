@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/timing.js';
+import { newStream } from '#lib/playback/clock.server.js';
 import { forgetRoom, leftParty, partyPiece, seenInParty, streamPiece, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
 
 const start = Date.parse('2026-12-26T12:00:00Z');
@@ -41,7 +42,7 @@ function jellyfin() {
   /** Whether that person's piece came from the party's transcode. */
   const shares = async (...what: Parameters<typeof ask>) => { const before = shared().length, response = await ask(...what); return response?.ok === true && shared().length > before && !asked.at(-1)!.session.startsWith('session-'); };
   const part = (user: string, number: number, range: string) => ask(user, number, '', undefined, range);
-  return { part, asked, shared, stopped, own, pinged, ask, shares, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(shared().map(({ session }) => session))] };
+  return { streamOf: (user: string) => `${run}-${user}`, part, asked, shared, stopped, own, pinged, ask, shares, answers: (next: typeof answer) => { answer = next; }, sessions: () => [...new Set(shared().map(({ session }) => session))] };
 }
 /** Two people who share, with the party at five minutes. */
 async function pair() {
@@ -75,6 +76,23 @@ test('two people at one quality read one transcode, and their own ones end', asy
   expect(server.shared()[0].path).not.toContain('session-');
   expect(server.shared()[0].path).toContain('ApiKey=key-ben');
   expect(server.own.sort()).toEqual(['ann', 'ben']);
+});
+
+test('someone who joins goes straight to the shared transcode, and gets the beginning the others had', async () => {
+  const server = await pair();
+  // Ben asked for the beginning. For Cat, Coast made the stream itself, so nothing about it is unknown.
+  seenInParty('cat', place(303));
+  newStream(server.streamOf('cat'));
+  const before = server.asked.length, first = await server.ask('cat', 0);
+  expect(server.asked).toHaveLength(before);
+  expect(new Uint8Array(await first!.arrayBuffer())).toEqual(film(0));
+  expect(await server.shares('cat', 101)).toBe(true);
+  expect(server.sessions()).toHaveLength(1);
+  // The rest of that beginning is from memory as well.
+  expect(new Uint8Array(await (await server.part('cat', 0, 'bytes=1000-'))!.arrayBuffer())).toEqual(film(0).slice(1000));
+  // Another quality has a beginning of its own.
+  expect(await server.shares('cat', 0, '&MaxHeight=480')).toBe(false);
+  expect(server.asked.at(-1)!.session).toBe('session-cat');
 });
 
 test('nobody shares alone, outside a party, or unless it is switched on', async () => {

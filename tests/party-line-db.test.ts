@@ -98,7 +98,7 @@ run('a command reaches every line as its timeline, and a heartbeat that changes 
   await line.next('timeline');
   room = await command(fixture.host, room, 'promote', { userId: fixture.friend });
   expect((await line.next('timeline')).data).toMatchObject({ revision: room.revision, hostId: fixture.friend });
-  await leaveRoom(fixture.friend, room.id);
+  await command(fixture.friend, room, 'end');
   expect((await line.ended()).data).toEqual({ reason: 'ended' });
 });
 
@@ -301,13 +301,13 @@ run('whoever loses access loses the line', async () => {
   expect((await line.ended()).data).toEqual({ reason: 'access' });
   await getSql()`update users set disabled=false where id=${fixture.friend}`;
 
-  // Hosting another party ends the first one for everybody, and joining one leaves the other.
+  // Hosting another party leaves the first one to whoever is in it, and it ends when they leave as well.
   room = await fixture.party();
   line = await open(fixture.friend, room.id);
   hosts = await open(fixture.host, room.id);
   room = await fixture.party();
   expect((await line.ended()).data).toEqual({ reason: 'ended' });
-  expect((await hosts.ended()).data).toEqual({ reason: 'ended' });
+  expect((await hosts.ended()).data).toEqual({ reason: 'left' });
   line = await open(fixture.friend, room.id);
   await createRoom(fixture.friend, {});
   expect((await line.ended()).data).toEqual({ reason: 'left' });
@@ -397,6 +397,7 @@ run('a heartbeat and a command send no more statements than before the line', as
     expect(await count(() => joinRoom(party.friend, room.id, { revision: room.revision }))).toBe(29);
     expect(await count(() => command(party.host, room, 'kick', { userId: party.friend }))).toBe(27);
     await line.ended();
-    expect(await countStatements(() => withRequestConfig(() => leaveRoom(party.host, room.id)))).toHaveLength(3);
+    // Two more than before: the lock, and who could have the party next.
+    expect(await countStatements(() => withRequestConfig(() => leaveRoom(party.host, room.id)))).toHaveLength(5);
   } finally { await party.remove(); }
 });

@@ -12,6 +12,8 @@ const store = Symbol.for('coast.playback.clock');
 const holder = globalThis as typeof globalThis & { [store]?: Map<string, Stream> };
 const streams = holder[store] ??= new Map<string, Stream>();
 
+/** Coast just made this stream, so its player holds nothing yet, and any transcode will do for the first piece. */
+export function newStream(sessionId: string) { given(sessionId); }
 export function knowsStream(sessionId: string) { return streams.has(sessionId); }
 function given(sessionId: string) {
   const stream = streams.get(sessionId) ?? { at: 0, pieces: new Map<number, Given>() };

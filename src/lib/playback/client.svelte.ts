@@ -41,7 +41,7 @@ type PlaybackController = {
   pause: () => void;
   resume: () => Promise<void>;
   snapshot: () => {positionSeconds:number;buffering:boolean;unavailable?:boolean;subtitleIndex?:number};
-  align: (state:{positionSeconds:number;paused:boolean;force?:boolean}) => void;
+  align: (state:{positionSeconds:number;paused:boolean;force?:boolean;close?:boolean}) => void;
 };
 let controller: PlaybackController | undefined;
 export function registerPlaybackController(next: PlaybackController) {
@@ -57,7 +57,7 @@ let releasePreparation:(()=>void)|undefined;
 export function cancelPlaybackPreparation(){preparationRevision++;preparing?.abort();preparing=undefined;releasePreparation?.();releasePreparation=undefined;player.loading=false;}
 export async function stopPlayback(){cancelPlaybackPreparation();await controller?.stop(false);}
 export function playbackSnapshot(){return controller?.snapshot();}
-export function alignPlayback(state:{positionSeconds:number;paused:boolean;force?:boolean}){controller?.align(state);}
+export function alignPlayback(state:{positionSeconds:number;paused:boolean;force?:boolean;close?:boolean}){controller?.align(state);}
 export function pausePlayback() {
   controller?.pause();
 }
@@ -172,6 +172,8 @@ export async function playMedia(
     if(!current() || previous && player.session?.id !== previous.id){await request(`playback/${session.id}/progress`,{event:'stop',positionSeconds:session.startSeconds,durationSeconds:session.durationSeconds}).catch(()=>{});return;}
     attachAttempt(attempt,session); prepared=true;
     if (joinsAt !== undefined && !previous) session.startSeconds = Math.max(0, Math.min(joinsAt, session.durationSeconds > 0 ? session.durationSeconds - 0.1 : joinsAt));
+    // Its first piece is then the one from there, and a party's transcode has that already.
+    if (joinsAt !== undefined && !previous && session.kind === 'hls' && session.startSeconds >= 1) session.url += `?start=${session.startSeconds.toFixed(3)}`;
     if (previous) {
       const atSwitch = controller?.snapshot();
       const start = atSwitch?.positionSeconds ?? session.startSeconds;
