@@ -10,7 +10,7 @@
   const ordersHere = $derived(orders.filter(({ value }) => !screen.phone || value !== 'long'));
   const which = $derived.by(() => {
     const { page } = core.at;
-    if (page === 'upcoming') return 'upcoming';
+    if (page === 'for-you' || page === 'guide') return 'for-you';
     if (page === 'progress') return 'progress';
     if (page === 'genre' || page === 'studio' || page === 'person') return 'whole';
     if (page === 'cast') return 'cast';
@@ -31,7 +31,7 @@
 
 <Dock at="bottom" wide {shown}>
   <Swap id={which} what={which}>{#snippet children(which)}<Stack center><Group>
-    {#if which === 'upcoming'}<Segmented label="See it as" options={[{ value: 'upcoming', label: 'Upcoming' }, { value: 'guide', label: 'Guide' }]} bind:value={() => core.coming, (to) => { core.coming = to as 'guide'; scrollTo({ top: 0, behavior: 'instant' }); }} />{#if core.coming === 'guide' && core.away}<Button icon="clock" label="Now" onclick={() => core.toNow()} />{/if}
+    {#if which === 'for-you'}<Segmented label="See it as" options={[{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Guide' }]} bind:value={() => core.at.page, (to) => core.go({ page: to as 'guide' })} />{#if core.at.page === 'guide' && core.away}<Button icon="clock" label="Now" onclick={() => core.toNow()} />{/if}
     {:else if which === 'progress'}<Segmented label="Progress" options={core.parts} bind:value={() => core.part, (to) => { core.part = to as View; }} />
     {:else if which === 'whole'}
       <Segmented label="See it as" options={[{ value: 'rows', label: 'Rows' }, { value: 'all', label: 'All' }]} bind:value={() => core.wholeNow, (to) => { core.whole = { ...core.whole, [core.at.page]: to as 'rows' | 'all' }; scrollTo({ top: 0, behavior: 'instant' }); }} />

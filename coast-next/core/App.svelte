@@ -43,7 +43,7 @@
   const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
   /** In a party the chat steps aside for what belongs to the page: to the side, or on a phone over it. */
-  const footed = $derived(!core.title && !['for-you', 'later', 'genres'].includes(core.at.page));
+  const footed = $derived(!core.title && !['later', 'genres'].includes(core.at.page));
   const over = 60; // by hand: one control and what stands between two
 </script>
 

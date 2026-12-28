@@ -1,6 +1,6 @@
 <!-- Every page, as rows or as the grid. Not one of them says its own name. -->
 <script lang="ts">
-  import { Button, Card, Cutout, Hero, Page, Section, Segmented, Text } from '../../coastal';
+  import { Button, Card, Cutout, Hero, Page, Rank, Section, Segmented, Text } from '../../coastal';
   import * as pool from '../row-styles/pool';
   import Row from '../row-styles/Row.svelte';
   import Top from '../row-styles/Top.svelte';
@@ -9,15 +9,18 @@
   import One from '../see-all/One.svelte';
   import Title from '../card/Title.svelte';
   import { heroOf } from '../search/brain/library';
-  import Upcoming from './Upcoming.svelte';
+  import Listings from './Listings.svelte';
   import { useCore, type At } from './core.svelte';
   import Grid from './Grid.svelte';
-  import { titleOf } from './data';
+  import { dateOf, outOn, say, titleOf, today } from './data';
   let { at }: { at: At } = $props();
   const core = useCore(), { page } = $derived(at), title = $derived(at.title ? titleOf(at.title) : undefined);
   const all = $derived(core.whole[page] === 'all');
   const topOf = $derived<PlaceId | undefined>(page === 'for-you' || page === 'later' || page === 'studio' || page === 'person' ? page : undefined);
   const kind = $derived((core.kind[page] || 'all') as Of);
+  /** What you follow in the next weeks, by its day. */
+  const follows = $derived(Array.from({ length: 21 }, (_, i) => outOn(today + i, kind === 'all' ? '' : kind)).flat().slice(0, 18));
+  const near = (day: number) => (day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : say(day, day < today + 7 ? { weekday: 'long' } : { month: 'long' }));
   const genres = ['Fantasy', 'Animation', 'Comedy', 'Drama', 'Adventure', 'Family'].map((name, i) => ({ name, titles: pool.ofGenre(name, i * 3, 10) }));
   const lists = [{ name: 'For rainy days', titles: pool.pick(['practical-magic', 'lake-house', 'heartstopper', 'the-gilded-age', 'ratatouille', 'stardust', 'casper', 'two-weeks']) }, { name: 'With the whole family', titles: pool.ofGenre('Family', 4, 9) }, { name: 'One more episode', titles: pool.shows.slice(8, 18) }];
   const people = $derived([...pool.castOf('avengers-age-of-ultron')]);
@@ -32,7 +35,7 @@
   <Section title={name} {says} {end} steps>{#each titles as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} caption />{/each}</Section>
 {/each}{/snippet}
 
-{#if page === 'upcoming'}<Upcoming />
+{#if page === 'guide'}<Listings />
 {:else if page === 'title' && title}
   <Page hero={own}>
     {#if title.kind === 'show'}<Row of="episodes" look="middle" on="show" />{/if}
@@ -43,7 +46,12 @@
 {:else if page === 'for-you'}
   <Page hero={top}>
     <Section title="Progress" href="#progress" end={segments} shown={`${core.part} ${kind}`}>{#each inPart(core.part, kind).slice(0, 12) as one (one.title.id)}<One {one} />{/each}</Section>
-    <Row of="cutout" look="like" on="for-you" /><Row of="large" look="worth" on="for-you" /><Row of="cards" look="line" on="for-you" /><Row of="cutout" look="genre" on="for-you" /><Row of="numbers" look="top" on="for-you" />
+    <Section title="Coming up" steps shown={kind}>{#each follows as { id, title, line, day }, i (id)}
+      {#snippet it()}<Title title={pool.card(title, line)} caption />{/snippet}
+      {#if follows[i - 1]?.day === day}{@render it()}{:else}<Rank place={dateOf(day).getUTCDate()} label={near(day)} art={pool.wideOf(title)}>{@render it()}</Rank>{/if}
+    {/each}</Section>
+    <Row of="cutout" look="like" on="for-you" /><Row of="large" look="worth" on="for-you" /><Row of="tickets" look="planned" on="upcoming" /><Row of="cards" look="line" on="for-you" /><Row of="cutout" look="season" on="upcoming" />
+    <Row of="cutout" look="genre" on="for-you" /><Row of="cutout" look="before" on="upcoming" /><Row of="numbers" look="top" on="for-you" /><Row of="cards" look="larger" on="for-you" />
     <Row of="networks" look="networks" on="for-you" /><Row of="cutout" look="because" on="for-you" />
   </Page>
 {:else if page === 'later'}<Page hero={top}><Row of="numbers" look="lengths" on="later" /><Row of="numbers" look="days" on="later" /><Row of="cutout" look="before" on="later" /></Page>
