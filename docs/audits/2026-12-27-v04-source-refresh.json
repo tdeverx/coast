@@ -11,7 +11,7 @@
   "files": {
     "docs/synced-experiences.md": {
       "previous": "1d6bea996d70c005cf3643af6af0cabf94271beb5fd8aad1bac842a51c450a5e",
-      "current": "4ba86ea3790b67fe4941c5a0483488c34eecf8d1454be6d6a4678b845c9b05a4"
+      "current": "b9baf72ea0cabc1eeeed234e9e159a8a5a520a3302a2c35aa6d384729149e0d3"
     },
     "drizzle/meta/_journal.json": {
       "previous": "d92f857e8d3a1dbc14bb1ac088350418e204230f0fe2af85232465ee92774971",
@@ -91,7 +91,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290",
-      "current": "9efb9d1377a588819ec28301009aa5e41edcfc7a06272e5a765945a8bc04672d"
+      "current": "04b7148edd45b96d5b8c29e8e380eb7a09c5151360bf9ce3cc81cee3a43ac7e0"
     },
     "tests/media-detail-hydration.test.ts": {
       "previous": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48",
@@ -103,7 +103,7 @@
     },
     "tests/performance-audit-register.test.ts": {
       "previous": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f",
-      "current": "3507e1b2c89d60affc4e7c8ae4f945456adde08e6f8dab8d8771cd1aae72f8e5"
+      "current": "42f24d84900805a6e4272f3d0acffde658e1142ceaf4443e8552c47589c2bf0b"
     }
   }
 }

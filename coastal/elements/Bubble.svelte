@@ -15,7 +15,7 @@
   import type { ChatLine, Reaction, Who } from './chat';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
-  let { line, you, at = 'left', connected, reactions, onreact, onjoin, onclick }: {
+  let { line, you, at = 'left', connected, reactions, onreact, onremove, onjoin, onclick }: {
     line: ChatLine;
     /** You, for the picture beside what you said. */
     you?: Who;
@@ -27,6 +27,8 @@
     reactions?: Reaction[];
     /** One of those is pressed. */
     onreact?: (sign: string) => void;
+    /** Takes it away for good. It stands after the reactions, for a line that `removes`. The app asks whether they are sure. */
+    onremove?: () => void;
     /** It has flowed back, and is out of sight. */
     onjoin?: () => void;
     /** Pressed, for a reaction to it, or to leave it at that. */
@@ -44,7 +46,7 @@
 
 {#snippet head()}{#if who}<Avatar name={who.name} art={who.art} />{/if}{/snippet}
 {#snippet answers()}<span class="signs" {@attach taken}><Swap id={count && !reactions ? [felt.signs.join(''), count, ...heads.map(({ name }) => name)].join() : 'none'} what={{ felt: count && !reactions ? felt : undefined }} fit>{#snippet children({ felt: what })}{#if what}<span class="felt"><Surface shape="round" size="small" nest="tight" fit>{#each what.signs as sign, i (i)}<Text role="small">{sign}</Text>{/each}{#if what.heads.length}<Heads small faces={what.heads} />{/if}{#if what.count}<Text role="small" counts>{what.count}</Text>{/if}</Surface></span>{/if}{/snippet}</Swap></span>{/snippet}
-{#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
+{#snippet says()}<Swap id={reactions ? 'pick' : line.writing ? 'dots' : 'words'} what={{ line, reactions }} fit>{#snippet children({ line: what, reactions: all })}{#if all}<span class="pick" role="group" aria-label="React to this">{#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}{#if what.removes && onremove}<Button bare material="none" icon="trash" tone="danger" label="Delete this message" onclick={onremove} />{/if}</span>{:else if what.writing}<span class="dots"><Shimmer on><Text role="title">•••</Text></Shimmer></span>{:else}<span class="words"><Text>{what.text}</Text></span>{/if}{/snippet}</Swap>{/snippet}
 
 <Surface material="glass" nest fit tinted={!line.from} holds {label} busy={line.writing} {connected} expanded={line.writing ? undefined : !!reactions} {onjoin} {onclick}>
   <span class="all" class:headed={!!who} data-at={at} data-ends>

@@ -21,15 +21,17 @@
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
+  /** What is set up on the page stays in use beside it, where there is room for both. */
+  const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((hub.place === 'list' || !!hub.beside) && !screen.narrow);
   /** What the bell and the settings button bring, in the place of the rows. The page of a party comes there too. */
   const pages: Partial<Record<HubPlace, SidePage>> = {
     settings: { id: 'settings', title: 'Settings', content: drawn },
     activity: { id: 'activity', title: 'Activity', content: yours },
-    backstage: { id: 'backstage', title: 'Backstage', href: '/backstage', content: servers },
+    backstage: { id: 'backstage', title: 'Backstage', href: '/backstage', content: drawn },
   };
-  const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open || !hub.place) return; if (hub.place !== 'party') return pages[hub.place]; const page = pageOf(hub); return page && { ...page, content: drawn }; });
+  const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.under ? pages[hub.under] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
   /** What a line in the sidebar leads to. */
-  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: drawn } : undefined; });
+  const deeper = $derived.by((): SidePage | undefined => { const page = hub.open ? pageOf(hub) : undefined; return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed ? servers : drawn } : undefined; });
   const out = async () => { await fetch('/logout', { method: 'POST' }).catch(() => {}); location.assign('/login'); };
   // Who is in the home is only asked for once someone wants to see it.
   $effect(() => { if (hub.who) void switching?.read(); });
@@ -49,12 +51,12 @@
 {/snippet}
 
 {#snippet servers(here: boolean)}
-  {#if told?.backstage.length}<Timeline bind:this={feed} label="Backstage" moments={told.backstage} now={told.now} bind:looked={told.looked.backstage} bind:ahead shown={here && hub.open} onearlier={() => void told.more('backstage')} />
+  {#if told?.backstage.length}<Timeline bind:this={feed} label="Backstage activity" moments={told.backstage} now={told.now} bind:looked={told.looked.backstage} bind:ahead shown={here && hub.open} onearlier={() => void told.more('backstage')} />
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
 {#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
-<Side label="Your hub" preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : undefined} open={hub.open} onclose={hub.place === 'list' && !screen.narrow ? undefined : hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={hub.place === 'planning' || (hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
   {#snippet foot()}{#if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

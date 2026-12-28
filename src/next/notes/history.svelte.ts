@@ -107,6 +107,8 @@ export class History {
   readonly backstage = $derived<Moment[]>(this.#rows('backstage'));
   /** What Backstage cannot fix by itself, for its row in the sidebar. */
   readonly needs = $derived<NoteContent | undefined>(this.#shown.find(({ told, moment }) => told.side === 'backstage' && moment.waits)?.moment.note);
+  /** All of that, the newest first, each with where it is settled. */
+  readonly waiting = $derived(this.#shown.filter(({ told, moment }) => told.side === 'backstage' && moment.waits).map(({ told, moment }) => ({ note: moment.note, where: told.answers?.flatMap(({ does }) => ('go' in does ? [does.go] : []))[0] ?? told.open })));
   /** Said right now. Pressed there it goes, and leads where it leads. */
   readonly notes = $derived.by((): NoteContent[] => this.#spoken.map(({ note }) => note));
   /** The same by whose it is: what is about the server comes out of its own pill, where there is one. */
@@ -129,6 +131,8 @@ export class History {
   });
   /** What cannot wait, so Caption says it. */
   readonly urgent = $derived(new Set(this.#shown.filter(({ told }) => told.caption).map(({ id }) => id)));
+  /** Whether Caption says this one: what cannot wait, until it is answered in the pill. */
+  loud = ({ id }: Pick<NoteContent, 'id'>) => this.urgent.has(id) && this.answered !== id;
   /** A party that asks for you right now. */
   readonly invite = $derived.by((): NoteContent | undefined => this.#shown.find(({ told, moment }) => told.party && moment.waits)?.moment.note);
   /** How many came since you last saw each. What Backstage waits for stands on its row, so that is not in the number. */
