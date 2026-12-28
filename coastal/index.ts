@@ -37,6 +37,7 @@ export { default as Scroll } from './layout/Scroll.svelte';
 export { default as Surface } from './elements/Surface.svelte';
 export { default as Button } from './elements/Button.svelte';
 export { default as Cells } from './elements/Cells.svelte';
+export { default as Cover } from './elements/Cover.svelte';
 export { default as Cell } from './elements/Cell.svelte';
 export { default as Tiles } from './elements/Tiles.svelte';
 export { default as Themes } from './elements/Themes.svelte';
