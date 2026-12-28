@@ -1,21 +1,30 @@
 import { sharedGameId } from '../games/groups.server';
-import { lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
+import { enabledCategories } from '#lib/server/experimental.js';
+import { getFeatureConfig, lockFeaturePolicyInTransaction, requireWorkFeature } from '#lib/server/features.js';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { getDb, type Database } from '../../server/db';
 import { listItems, lists, media, works, games, musicWorks, readingWorks } from '../../server/db/schema';
+import { chaptersOf, listLayouts, type Arrangement } from '#lib/list-pages.js';
 import { DomainError } from '../errors';
 import { enqueueCollectionProjectionInTransaction, enqueueTraktListChangeInTransaction } from '../../sync/changes.server';
 
 const uuidSchema = v.pipe(v.string(), v.uuid());
 export const listInputSchema = v.object({
   playlist: v.optional(v.boolean()),
+  layout: v.optional(v.picklist(listLayouts)),
   name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)),
   description: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(2000)))),
 });
 const createListInputSchema = v.object({
   ...listInputSchema.entries,
   mediaId: v.optional(uuidSchema),
+  /** Several to start with, in this order. */
+  mediaIds: v.optional(v.pipe(v.array(uuidSchema), v.maxLength(500))),
+});
+const arrangementSchema = v.object({
+  chapters: v.pipe(v.array(v.object({ id: uuidSchema, name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(120)) })), v.maxLength(100)),
+  entries: v.pipe(v.array(v.object({ id: uuidSchema, chapter: v.nullish(uuidSchema) })), v.maxLength(10000)),
 });
 const moveListItemInputSchema = v.object({
   entryId: uuidSchema,
@@ -35,12 +44,15 @@ async function ownedList(tx: Transaction, userId: string, listId: string) {
 }
 export async function createList(userId: string, raw: v.InferInput<typeof createListInputSchema>) {
   v.parse(uuidSchema, userId);
-  let { mediaId, ...input } = v.parse(createListInputSchema, raw);
+  const { mediaId, mediaIds, ...input } = v.parse(createListInputSchema, raw);
   return getDb().transaction(async (tx) => {
-    if(mediaId)mediaId=await sharedGameId(tx,mediaId);
-    if (mediaId) await lockFeaturePolicyInTransaction(tx,userId);
+    const asked = [...(mediaId ? [mediaId] : []), ...(mediaIds ?? [])], shared: string[] = [];
+    for (const id of asked) shared.push(await sharedGameId(tx, id));
+    // Only a playlist can have a title twice.
+    const members = input.playlist ? shared : [...new Set(shared)];
+    if (members.length) await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
-    if (mediaId) {
+    for (const mediaId of new Set(members)) {
       await requireWorkFeature(tx,userId,mediaId);
       const [item] = await tx.select({ id: works.id, category: works.category }).from(works).where(eq(works.id, mediaId));
       if (!item) throw new DomainError('This title was not found.', 404, 'not_found');
@@ -49,9 +61,9 @@ export async function createList(userId: string, raw: v.InferInput<typeof create
     }
     const [list] = await tx
       .insert(lists)
-      .values({ userId, ...input })
+      .values({ userId, ...input, layout: input.layout ?? (input.playlist ? 'ranked' : 'letters') })
       .returning();
-    if (mediaId) await tx.insert(listItems).values({ listId: list.id, mediaId, position: 0 });
+    if (members.length) await tx.insert(listItems).values(members.map((mediaId, position) => ({ listId: list.id, mediaId, position })));
     await enqueueCollectionProjectionInTransaction(tx,userId);
     await enqueueTraktListChangeInTransaction(tx,userId,list.id);
     return list;
@@ -68,7 +80,7 @@ export async function updateList(
     const existing = await ownedList(tx, userId, listId);
     if (input.playlist !== undefined && input.playlist !== existing.playlist)
       throw new DomainError('Create a new playlist to change list type.');
-    if (input.name === existing.name &&
+    if (input.name === existing.name && (input.layout === undefined || input.layout === existing.layout) &&
       (input.description === undefined || input.description === existing.description)) return existing;
     const [list] = await tx
       .update(lists)
@@ -96,6 +108,7 @@ export async function getLists(userId: string) {
       description: lists.description,
       source: lists.source,
       playlist: lists.playlist,
+      layout: lists.layout,
       createdAt: lists.createdAt,
       updatedAt: lists.updatedAt,
       itemCount: sql<number>`count(${listItems.mediaId}) filter(where exists(select 1 from works w where w.id=${listItems.mediaId} and coast_category_enabled(${userId}::uuid,w.category)))::int`,
@@ -285,5 +298,31 @@ export async function moveListItem(userId: string, listId: string, raw: unknown)
       );
     await tx.update(lists).set({ updatedAt: new Date() }).where(eq(lists.id, listId));
     await enqueueTraktListChangeInTransaction(tx,userId,listId);
+  });
+}
+
+/** All of a list at once: its chapters, and each entry in its place and its chapter. Places follow the chapters, so what plays next is what stands next. */
+export async function arrangeList(userId: string, listId: string, raw: Arrangement) {
+  const { chapters, entries } = v.parse(arrangementSchema, raw), known = new Set(chapters.map(({ id }) => id));
+  const config = await getFeatureConfig(userId);
+  if (known.size !== chapters.length) throw new DomainError('Each chapter can only be there once.');
+  const placed = chaptersOf(chapters, entries.map(({ id, chapter }) => ({ id, chapter: chapter ?? undefined }))).flatMap(({ chapter, entries }) => entries.map(({ id }) => ({ id, chapter: chapter?.id ?? null })));
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
+    const list = await ownedList(tx, userId, listId);
+    const existing = await tx.select({ id: listItems.id, position: listItems.position, chapter: listItems.chapter, shown: sql<boolean>`coalesce(${enabledCategories(sql`${works.category}`, config)},false)` }).from(listItems).innerJoin(works, eq(works.id, listItems.mediaId)).where(eq(listItems.listId, listId)).orderBy(asc(listItems.position), asc(listItems.id));
+    // Whoever switched books off does not see those that are in it, so they stay, after the rest.
+    const named = new Set(placed.map(({ id }) => id));
+    placed.push(...existing.filter(({ id, shown }) => !shown && !named.has(id)).map(({ id, chapter }) => ({ id, chapter: chapter && known.has(chapter) ? chapter : null })));
+    if (!isExactPermutation(existing.map(({ id }) => id), placed.map(({ id }) => id)))
+      throw new DomainError('Reordering must include every list item exactly once. Reload the list and try again.', 409, 'list_changed');
+    const had = new Map(existing.map((entry) => [entry.id, entry])), moved = placed.some(({ id }, position) => had.get(id)!.position !== position);
+    if (!moved && placed.every(({ id, chapter }) => had.get(id)!.chapter === chapter) && JSON.stringify(list.chapters.map(({ id, name }) => [id, name])) === JSON.stringify(chapters.map(({ id, name }) => [id, name]))) return;
+    // Only changed rows write, as with an order on its own.
+    if (placed.length) await tx.execute(sql`update ${listItems} as target set position=proposed.position,chapter=proposed.chapter
+      from jsonb_to_recordset(${JSON.stringify(placed.map((entry, position) => ({ ...entry, position })))}::jsonb) as proposed(id uuid,chapter uuid,position int)
+      where target.list_id=${listId}::uuid and target.id=proposed.id and (target.position,target.chapter) is distinct from (proposed.position,proposed.chapter)`);
+    await tx.update(lists).set({ chapters, updatedAt: new Date() }).where(eq(lists.id, listId));
+    if (moved) await enqueueTraktListChangeInTransaction(tx, userId, listId);
   });
 }

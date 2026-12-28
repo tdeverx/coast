@@ -8,10 +8,10 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | --- | --- | --- | --- |
 | `name` | `string` | required | Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. |
 | `art` | `string \| string[]` |  | Its picture, or several to try in turn, see `Media`. |
-| `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Guide`. |
+| `picture` | `Snippet` |  | In place of `art`: what draws the picture, for a card that is cut another way, like in a `Strip` or a `Guide`. |
 | `icon` | `IconName` |  | What it is, like a film or a book. It stands where the picture is missing, and without one the name does. |
 | `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | A circle is for a person. |
-| `size` | `'card' \| 'large' \| 'alone'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. |
+| `size` | `'small' \| 'card' \| 'large' \| 'alone'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. `small` is for where very many stand together. |
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
@@ -22,6 +22,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `hushed` | `boolean` |  | Everything on the picture steps aside, so there is only the picture or its trailer. Taken away again, it comes back into focus. Leave it out for one that never does. |
 | `badges` | `CardBadge[]` | `[]` | Everything there is to say about it now. See `elements/card.ts`. |
 | `corners` | `Corners` | `{}` | Which of those stand where. This is what a person sets, once for all cards of a kind. |
+| `slim` | `boolean` | `false` | It is as narrow as one button now, like a closed `Strip`: nothing comes up in its middle or beside its badge. A right click and a long press still open its menu. |
 | `action` | `{ icon: IconName; label: string; onclick: () => void }` |  | The one thing to do with it right here, in the middle. A finger finds it in the menu. |
 | `menu` | `Snippet` |  | `Cell`s, behind a button in the corner, a right click or a long press. |
 | `place` | `'page' \| 'side' \| 'search'` | `'page'` | On a page or in a row of cards, in a line of the side, or in what a search found. It keeps its shape and what it knows. |
@@ -83,6 +84,9 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - `same` is for a title that stands in a row twice, like in the top ten of two people: pointed at in one place, it stays lit in the other.
 - `place` makes it a line, for the side or for what a search found. It keeps its shape and its badges, there without glass. In a search it says its `kind`.
 - A list is split by type: one group for each, so all pictures in it have one shape and the names line up. In the side each group is its own [Cells](Cells.md) with a title, in a search they share one glass with the same title over each.
+- A badge with `sign` has a [Sign](Sign.md) for an icon, like a pie that fills. Its `tone` colours it as it does an icon.
+- A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together.
+- A number in a badge turns like a counter when it changes, like 38 min to 37 min. Any other words go out of focus. See [Changing](Changing.md).
 - `picked` is only there while someone picks several.
 - `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
@@ -98,7 +102,7 @@ A badge says something that is different for this person, or now: their rating, 
 
 - `badges` is everything there is to say about this title. `corners` is what a person chose, one for all cards of a kind. A corner shows the first in its list that has something to say.
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
-- `bare: 'tight'` lets a badge drop its words when two beside each other do not fit, like on a small poster. Only for an icon that says enough without them.
+- Two badges beside each other that do not fit, like on a small poster or once the menu button comes up, drop their words step by step: first those with `bare: 'tight'`, whose icon says enough, then the one on the right, then both. One by itself that is wider than its card does the same. The words are still said to who points at it or listens.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.

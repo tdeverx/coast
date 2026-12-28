@@ -4,24 +4,28 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { Button, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
-  import { nameOf } from '../titles';
+  import { nameOf, shownOf, type Shown } from '../titles';
+  import { long } from '../card/badges';
   import { and, clock, minuteOf, untilOf, type One } from './cards';
   import { makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
-  let { line, known, onretry }: {
+  let { line, known, keeps, onretry }: {
     line: Line;
+    /** Whether one shows, once someone wants to see only some of them. */
+    keeps?: (title: Shown) => boolean;
     known?: Known;
     /** What did not load is asked for again. */
     onretry: () => void;
   } = $props();
   const own = $derived(line.own), ends = $derived(line.ends), chooses = $derived(line.chooses), choice = $derived(line.choice), filled = $derived(line.filled);
-  const all = $derived(line.all), cards = $derived(all?.cards ?? []);
+  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => !keeps || keeps(title))), at = $derived(keeps ? 0 : all?.at ?? 0);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
   /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. Where there is nothing to press, the title goes back. */
@@ -59,12 +63,13 @@
       case 'stars': return `You gave these ${choice} stars`;
       case 'in-time': return `Over by ${clock(Number(choice))}`;
       case 'tonight': return 'On tonight';
-      case 'networks': return choice ? String(choice) : 'Networks';
-      case 'studios': return choice ? String(choice) : 'Studios';
+      case 'networks': return 'Networks';
+      case 'studios': return 'Studios';
+      case 'worlds': return 'Worlds';
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
       case 'albums': return 'Played a lot lately';
-      case 'collections': return 'Collections';
+      case 'collection': case 'collections': return 'Collections';
     }
   });
   const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
@@ -77,31 +82,42 @@
 {#snippet likeSays()}<Text role="title">More like</Text>{#if own.row === 'like'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
-{#snippet beforeEnd()}<Text quiet>{all?.next && untilOf(all.next)}</Text>{/snippet}
+{#snippet beforeEnd()}{#if all?.on}{@const when = untilOf(all.on)}{@const first = all.ready ? 'You’re ready' : all.minutes ? `${long(all.minutes)} to go` : ''}<Text quiet>{first ? `${first}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when}</Text>{/if}{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
-{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} />{/snippet}</Swap>{/if}{/snippet}
+{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} onclick={own.row === 'by' ? () => void goto(makerHref(`${own.of}s`, own.name)) : undefined} />{/snippet}</Swap>{/if}{/snippet}
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
-{#snippet back()}<Button bare icon="arrowLeft" label={own.row === 'studios' ? 'All studios' : 'All networks'} onclick={() => line.choose('')} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || (makes(own) && !choice) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}
 
-{#if filled !== 'none'}
-  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={makes(own) && choice ? back : all?.next ? beforeEnd : undefined} size={own.row === 'miss' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+{#snippet inside()}<Section title="In this collection" at={all?.at ?? 0}>{#each cards as it (it.title.id)}{@render one(it)}{/each}</Section>{/snippet}
+
+{#if own.row === 'collection' && filled !== 'none' && filled !== 'failed'}
+  <Hero place="across" titles={[all?.over ?? { id: 'waits', name: 'A collection', loading: true }]} onopen={all?.over && (({ id }) => open(id))} row={all?.over && inside}>
+    {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
+  </Hero>
+{:else if filled !== 'none'}
+  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
-      {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => line.choose(id)} />{/each}
+      {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
     {:else if all?.channels}
       <Guide channels={all.channels} start={all.start ?? 0} now={minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
+    {:else if own.row === 'worlds' && all?.piles}
+      {#each all.piles as { id, href, ...world } (id)}<World {...world} onclick={() => void goto(href)} />{/each}
     {:else if own.row === 'nights'}
       {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.tall}><Title {title} still {known} /></Stub>{/each}
     {:else if all?.piles}
       {#each all.piles as { id, href, ...pile } (id)}<Deck as={own.row === 'albums' ? 'record' : 'pile'} {...pile} onclick={() => void goto(href)} />{/each}
+    {:else if own.row === 'before' && all?.next && all.on}
+      {@const next = shownOf(all.next)}
+      {#each cards as it (it.title.id)}{#if it.title.kind === 'episode'}<Title guide wide caption title={it.title} {known} />{:else}{@render one(it)}{/if}{/each}
+      <Rank place={all.on.getDate()} label={all.on.toLocaleDateString('en-GB', { month: 'long' })} art={next.wide}><Title title={{ ...next, line: all.next.kind === 'show' ? 'New season' : 'Comes out' }} caption {known} /></Rank>
     {:else if own.row === 'left-off'}
       {#each cards as it (it.title.id)}<Title guide wide caption title={it.title} {known} />{/each}
     {:else}

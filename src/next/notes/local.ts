@@ -11,7 +11,7 @@ export type Did = keyof typeof did;
 export const didOf = (what: Did, { title, art }: { title?: string; art?: string } = {}): Words => ({ ...did[what], line: title, art });
 
 export const noteWords = {
-  failed: (what: string, why?: string): Words => ({ icon: 'warning', tone: 'danger', title: `${what} didn’t save`, line: why }),
+  failed: (what: string, why?: string): Words => ({ icon: 'warning', tone: 'danger', title: `${what} didn’t ${/^\w+ing$/.test(what) ? 'work' : 'save'}`, line: why }),
   offline: { icon: 'warning', tone: 'danger', title: 'Coast can’t be reached', line: 'Check your connection' },
   back: { icon: 'check', tone: 'success', title: 'You’re back' },
   signedOut: { icon: 'key', title: 'You’ve been signed out', line: 'This page stays as it is' },

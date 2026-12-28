@@ -42,6 +42,8 @@ export const configSchema = v.object({
   cacheServerArtwork: v.optional(v.boolean(),true),
   /** How much room Coast's own copies of artwork may take, from every source together. */
   artworkCopiesGiB: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10000)),10),
+  /** Pages for whole worlds, with the orders of Watch Order. Coast asks nobody for them until this is on. */
+  worlds: v.optional(v.boolean(), false),
   metadataSource: metadataSourceSchema,
   notificationLevel: v.picklist(['silent', 'normal', 'persistent']),
   allowNotificationSilencing: v.boolean(),
@@ -85,6 +87,7 @@ export const defaultConfig: CoastConfig = {
   cacheTmdbArtwork: true,
   cacheServerArtwork: true,
   artworkCopiesGiB: 10,
+  worlds: false,
   metadataSource: 'local-preferred',
   notificationLevel: 'normal',
   allowNotificationSilencing: true,

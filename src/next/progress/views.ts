@@ -1,9 +1,8 @@
 // What the progress row can show, and what belongs in each part of it. Coast's server says what is in each. No looks in here.
 export type View = 'continue' | 'next' | 'paused' | 'later' | 'favourites' | 'finished' | 'dropped';
 export type Type = 'all' | 'film' | 'series';
-/** What someone wants to see of a part. Each part keeps its own. */
+/** What someone wants to see of it. */
 export type Filter = { type: Type; here: boolean };
-export const everything: Filter = { type: 'all', here: false };
 
 const labels: Record<View, string> = { continue: 'Continue', next: 'Next', paused: 'Paused', later: 'Later', favourites: 'Favourites', finished: 'Finished', dropped: 'Dropped' };
 /** What is behind you is only on a profile. Favourites have a row of their own there. */

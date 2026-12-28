@@ -2,7 +2,7 @@
   A side when it is closed: a slim strip down the right of the screen that is always there, with the pictures and icons of what is in it.
   No box of its own: like the side it stands on the blur, of which a sliver stays (`Edge rail`). What is pointed at says what it is in one piece of glass that grows out from behind it to the left, and goes along from one to the next. The picture itself never moves: it is the right end of it.
   Pressed, that same glass grows on into the page of it, beside the strip. It goes back behind what it came from.
-  Someone's picture goes over into their page. What closes the page splits off its glass there, and flows back into it. The page of a pill splits out of that pill, which closes it meanwhile.
+  Someone's picture goes over into their page. What closes the page splits off its glass there, and flows back into it. The page of a pill splits out of that pill, which closes it meanwhile. That pill is a `Pill` too, so it says what there is to say about it itself.
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
@@ -31,9 +31,10 @@
   import Edge from './Edge.svelte';
   import Goes from './Goes.svelte';
   import Lazy from './Lazy.svelte';
+  import Pill from './Pill.svelte';
   import Scene from './Scene.svelte';
   import type { SidePage } from './Side.svelte';
-  let { label, there = true, open = false, notes, foot = [], last, page, from, back, onclose }: {
+  let { label, there = true, open = false, notes, foot = [], last, news = [], onleave, page, from, back, onclose }: {
     /** For a screen reader. */
     label: string;
     /** It is part of the screen, so the page leaves room for it. Turn it off on a phone, over a film, or for whoever does not want it. */
@@ -46,6 +47,10 @@
     foot?: NoteContent[];
     /** Stands in a pill of its own under all of that, like the `Pill` on top: its icon, and how much is new. */
     last?: NoteContent;
+    /** Everything there is to say about `last`, the newest first. That pill says it, the way the one on top says its own. */
+    news?: NoteContent[];
+    /** This one has been said, or was sent away by hand, and then `sent` is true. Take it out of `news`. */
+    onleave?: (note: NoteContent, sent: boolean) => void;
     /** What was pressed, to use right there beside the strip, while everything else stays as it is. The `open` of a note brings it. Another one takes its place in the same glass. */
     page?: SidePage;
     /** The `id` of the one on the strip that the page is of. It stands next to that, or without one next to the `Pill` on top. */
@@ -209,7 +214,7 @@
   // Whoever pressed it with the keyboard goes on in it, and back to where they were when it goes.
   $effect(() => {
     if (!page) return;
-    const node = untrack(() => (from === undefined ? document.activeElement as HTMLElement | null : nodes.get(from)?.querySelector('button'))), box = () => all[which(from)].box;
+    const node = untrack(() => (from === undefined ? document.activeElement as HTMLElement | null : nodes.get(from)?.querySelector<HTMLElement>('button:not([data-connected="true"] *)'))), box = () => all[which(from)].box;
     return () => { const had = all.some(({ box }) => box?.contains(document.activeElement)); if (had && !page) node?.focus({ preventScroll: true }); else handKeys(() => (page ? box() : node ?? undefined)); };
   });
   // The glass may still have to be made for it.
@@ -245,6 +250,8 @@
     node.addEventListener('focusout', () => queueMicrotask(() => { if (!signal.aborted) leave(); }), { signal });
     return () => { if (nodes.get(id) === node) nodes.delete(id); stop.abort(); past(); untrack(leave); };
   };
+  /** The place of the pill at the foot is as high as the pill at rest, whatever that says meanwhile. */
+  const rises = follow('--news', () => Number(!!last?.news), 'push', '');
   const quit = () => { if (led) { led = false; at = undefined; } };
 </script>
 
@@ -265,7 +272,7 @@
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure} {@attach lands}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
-        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" class:long={it.long} {@attach follow('--deep', () => Number(!!deep && !page.named), 'push', '')} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
+        <div class="ends" {@attach !!runs && deepen(() => it.up, (now) => (it.above = now))} {@attach !!runs && deepen(() => it.down, (now) => (it.below = now))}><Fade edge="top" late flows stands={it.head} much={it.above}><Fade edge="bottom" late flows stands={it.head} much={it.below}><div class="body" data-scrolls class:long={it.long} {@attach follow('--deep', () => Number(!!deep && !page.named), 'push', '')} role="group" aria-label={page.title} tabindex="0" {@attach here && it.look}><div>{@render page.content(here, page)}</div></div></Fade></Fade></div>
         {#if it.long && here && !runs}<div class="end" data-corner><Edge at="top" by="focus" within stands={it.head} shown={it.up} /></div>{/if}
         <Plane><Swap id={deep ? page.id : undefined} what={deep ? page : undefined}>{#snippet children(page)}<div class="title" data-ends>{#if back}<Button bare size="small" material="none" icon="left" label="Back" onclick={back} />{/if}{#if page.named}<!-- What is in it says so. -->{:else if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/snippet}</Swap></Plane>
       </div>{/if}
@@ -273,7 +280,7 @@
     {#if it.long && !runs}<div class="end foot" data-corner data-body><Edge at="bottom" by="focus" within stands={it.head} shown={it.down} /></div>{/if}</Surface>
     </div>{:else if own}<div class="kept"></div>{/if}
     {#each outs.filter(({ id }) => which(id) === it.kind) as one (one)}<div class="close" {@attach one.begin} {@attach one.stands}><Button bare icon="close" label="Close {one.title}" connected={!(one.made && one.out && one.seen)} onjoin={() => { if (!one.out) one.joined = true; }} onclick={onclose} /></div>{/each}
-    {#if own}<div class="own" {@attach (node) => { node.style.setProperty('--at', `${ends}px`); }}><div class="one" {@attach watch(own.id)}><Surface material="glass" shape="pill" size="panel" nest label={closes ? `Close ${own.title}` : called(own)} tells={{ open: closes }} onclick={closes ? onclose : own.open}><Swap id={closes ? 'close' : String(!!own.news)} what={closes ? { ...own, icon: 'close' as const, news: undefined } : own}>{#snippet children(note)}<div class="stack" data-body>{#if note.news}<Badge count={note.news} />{/if}{#if note.icon}<Icon name={note.icon} tone={note.tone} />{/if}</div>{/snippet}</Swap></Surface></div></div>{/if}
+    {#if own}<div class="own" {@attach (node) => { node.style.setProperty('--at', `${ends}px`); }}><div class="one kept" {@attach rises} {@attach watch(own.id)}><Pill foot upright notes={shown ? news : []} {onleave} label={closes ? `Close ${own.title}` : called(own)} pressed={closes} onclick={() => (closes ? onclose?.() : own.open?.())}><Swap fit id={closes ? 'close' : String(!!own.news)} what={closes ? { ...own, icon: 'close' as const, news: undefined } : own}>{#snippet children(note)}<div class="count">{#if note.news}<Badge count={note.news} />{/if}{#if note.icon}<Icon name={note.icon} tone={note.tone} />{/if}</div>{/snippet}</Swap></Pill></div></div>{/if}
   </Group>  </div>{/if}
 {/snippet}
 
@@ -290,7 +297,7 @@
   {@render says(all[1])}
   <Plane><div class="few" bind:this={few}>
     {#each foot as note (note.id)}{@render one(note)}{/each}
-    {#if last}<div class="kept" {@attach follow('--news', () => Number(!!last.news), 'push', '')}></div>{/if}
+    {#if last}<div class="kept" {@attach rises}></div>{/if}
   </div></Plane>
   {@render says(all[2])}
   {#each outs as one (one)}{#if one.face}<Goes face={one.face} out={one.out} from={one.from} to={one.to} onback={() => { one.home = true; }} />{/if}{/each}
@@ -305,7 +312,7 @@
   .few { position: absolute; inset: auto var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
   /* As high as the pill is at rest: an icon, and the number over it. What it turns into while its page is open stands in this place too, so nothing else moves. */
   .kept { --news: 0; width: var(--size-control); height: calc(var(--size-control) + var(--news) * (var(--space-nest) + var(--size-icon))); }
-  .stack { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .count { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
   /* Up to halfway to the next, so there is always one that is pointed at. */
   .one { position: relative; pointer-events: auto; }
   .one::before { content: ''; position: absolute; inset: calc(var(--space-gap) / -2) 0; }

@@ -199,7 +199,9 @@ export function said(who: Someone, { you, may }: Pick<Everything, 'you' | 'may'>
 // What changed.
 const events: Record<string, string> = {
   'account.access-updated': 'Access changed', 'account.updated': 'Account changed', 'account.suspended': 'Suspended', 'account.restored': 'Back again', 'account.deleted': 'Account deleted', 'account.expired': 'Account ended',
-  'account.membership': 'Another end for the account', 'account.revoke-sessions': 'Signed out everywhere', 'account.password': 'New password', 'account.second-step-cleared': 'Second step turned off', 'account.strange-sign-in': 'A sign-in that wasn’t theirs', 'account.owner': 'Owner now', 'account.home-policy': 'Limits of the home changed',
+  'account.membership': 'Another end for the account', 'account.revoke-sessions': 'Signed out everywhere', 'account.password': 'New password', 'account.second-step-cleared': 'Second step turned off', 'account.strange-sign-in': 'A sign-in that wasn’t theirs', 'account.owner': 'Owner now', 'account.home-policy': 'Limits of the home changed', 'account.promoted': 'Has their own account now',
+  'home.handover-offered': 'Offered a home', 'home.handover-declined': 'Home turned down', 'home.handover-withdrawn': 'Home no longer offered', 'home.handover': 'Home handed over',
+  'home.invited': 'Asked into a home', 'home.joined': 'Joined a home', 'home.invitation-declined': 'Home invitation turned down', 'home.invitation-withdrawn': 'Home invitation taken back',
   'account.jellyfin-disable': 'Jellyfin switched off', 'account.jellyfin-restore': 'Jellyfin back on', 'invite.claimed': 'Joined with an invite', 'invite.ready': 'Ready to go', 'invite.provisioning-failed': 'Jellyfin account not made',
   'account.group': 'Group changed', 'account.exception': 'Something of their own', 'account.exception-lifted': 'No longer something of their own', 'account.exception-ended': 'Something of their own ended', 'group.deleted': 'Group deleted', 'admins.areas': 'What admins get to',
   'member.grant-updated': 'What they may invite', 'member.approved': 'An invite to give away', 'member.denied': 'No invite to give away',

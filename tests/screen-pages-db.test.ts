@@ -1,0 +1,60 @@
+import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { closeDb, getDb } from '../src/lib/server/db';
+import * as s from '../src/lib/server/db/schema';
+import { laterTitles, screenCards, shelfTitles } from '../src/lib/server/queries/screen-pages.server';
+
+const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
+const me = crypto.randomUUID(), other = crypto.randomUUID(), instance = crypto.randomUUID(), connection = crypto.randomUUID();
+const day = (away: number) => new Date(Date.now() + away * 86400000).toISOString().slice(0, 10);
+async function add(kind: 'movie' | 'show' | 'episode' | 'season', title: string, more: Partial<typeof s.media.$inferInsert> = {}, here = true) {
+  const id = crypto.randomUUID(), db = getDb();
+  await db.insert(s.media).values({ id, kind, title, ...more });
+  if (!here) return id;
+  const [item] = await db.insert(s.providerItems).values({ instanceId: instance, mediaId: id, externalId: id, kind }).returning({ id: s.providerItems.id });
+  await db.insert(s.availability).values({ userId: me, connectionId: connection, providerItemId: item!.id, mediaId: id });
+  return id;
+}
+async function show(title: string, minutes: number[], here = true, more: Partial<typeof s.media.$inferInsert> = {}, date?: string) {
+  const id = await add('show', title, more, false), season = await add('season', 'Season 1', {}, false), db = getDb(), parts: string[] = [];
+  await db.insert(s.shows).values({ mediaId: id }); await db.insert(s.seasons).values({ mediaId: season, showId: id, seasonNumber: 1 });
+  for (const [i, runtimeMinutes] of minutes.entries()) { const part = await add('episode', `${title} ${i + 1}`, { runtimeMinutes, releaseDate: date }, here); await db.insert(s.episodes).values({ mediaId: part, showId: id, seasonId: season, seasonNumber: 1, episodeNumber: i + 1 }); parts.push(part); }
+  return { id, parts };
+}
+beforeAll(async () => {
+  if (!on) return;
+  const db = getDb();
+  await db.insert(s.users).values([me, other].map((id, i) => ({ id, username: `pages-${i}-${id}` })));
+  await db.insert(s.providerInstances).values({ id: instance, provider: 'jellyfin', name: 'Home', baseUrl: 'http://home', credentials: 'x' });
+  await db.insert(s.providerConnections).values({ id: connection, userId: me, instanceId: instance, externalUserId: 'x', status: 'connected' });
+});
+afterAll(async () => { if (on) await closeDb(); });
+
+run('a shelf has what can be played, from A to Z, with what someone did with it', async () => {
+  const dark = await add('movie', 'The Long Dark', { runtimeMinutes: 100, year: 2019, genres: ['Drama', 'Mystery'] }), low = await add('movie', 'Low Sun', { genres: ['drama'] }), early = await add('movie', 'Early', {}), db = getDb();
+  await add('movie', 'Not here', {}, false);
+  await db.insert(s.trackingState).values([{ userId: me, mediaId: low, watched: true, playCount: 1 }, { userId: me, mediaId: early, positionSeconds: 60 }, { userId: other, mediaId: dark, watched: true }]);
+  await db.insert(s.ratings).values([{ userId: me, mediaId: low, value: 4.5 }, { userId: other, mediaId: dark, value: 1 }]);
+  const { titles, genres } = await shelfTitles(me, 'movie');
+  expect(genres.map((name) => name.toLowerCase())).toEqual(['drama', 'mystery']);
+  expect(titles.map(({ id, seen, stars, minutes, genres }) => [id, seen, stars, minutes, genres])).toEqual([[early, 1, undefined, undefined, []], [dark, 0, undefined, 100, [0, 1]], [low, 2, 4.5, undefined, [0]]]);
+  expect((await shelfTitles(other, 'movie')).titles).toEqual([]);
+  expect((await screenCards(me, [low, dark].join(','))).items.map(({ id }) => id)).toEqual([low, dark]);
+  expect(shelfTitles(me, 'episode')).rejects.toThrow(); expect(screenCards(me, 'x')).rejects.toThrow();
+});
+run('a show is as long as an episode of it, and seen once all of it is', async () => {
+  const some = await show('Some', [20, 30]), all = await show('Whole', [50]), none = await show('None', [40]);
+  await show('Away', [40], false);
+  await getDb().insert(s.trackingState).values([some.parts[0]!, all.parts[0]!].map((mediaId) => ({ userId: me, mediaId, watched: true, playCount: 1 })));
+  expect((await shelfTitles(me, 'show')).titles.map(({ id, minutes, seen }) => [id, minutes, seen])).toEqual([[none.id, 40, 0], [some.id, 25, 1], [all.id, 50, 2]]);
+});
+run('what was kept says whether it is here, on its way, not out or away', async () => {
+  const db = getDb(), here = await add('movie', 'Here', { runtimeMinutes: 90 }), soon = await add('movie', 'Soon', { releaseDate: day(9) }, false), someday = await add('movie', 'Someday', {}, false), away = await add('movie', 'Gone', { releaseDate: '2001-01-01' }, false), asked = await add('movie', 'Asked', { year: 2001 }, false), theirs = await add('movie', 'Theirs', { year: 2001 }, false), seen = await add('movie', 'Seen it', {}), next = await show('Next', [40], false, {}, day(20));
+  await db.insert(s.trackingState).values([...[here, soon, someday, away, asked, theirs, next.id].map((mediaId) => ({ userId: me, mediaId, watchlist: true })), { userId: me, mediaId: seen, watchlist: true, watched: true }]);
+  await db.insert(s.mediaRequests).values([{ userId: me, mediaId: asked, instanceId: instance, state: 'processing' }, { userId: other, mediaId: theirs, instanceId: instance, state: 'pending' }]);
+  const { titles } = await laterTitles(me), of = (id: string) => titles.find((one) => one.id === id);
+  expect(titles).toHaveLength(7);
+  expect(of(here)).toMatchObject({ name: 'Here', here: true, soon: false, minutes: 90 });
+  expect([of(soon), of(someday), of(next.id)].map((one) => [one?.here, one?.soon, one?.on])).toEqual([[false, true, day(9)], [false, true, undefined], [false, true, day(20)]]);
+  expect([of(away), of(asked), of(theirs)].map((one) => [one?.soon, one?.asked])).toEqual([[false, undefined], [false, 'processing'], [false, undefined]]);
+  expect((await laterTitles(other)).titles).toEqual([]);
+});

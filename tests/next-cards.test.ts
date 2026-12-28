@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import * as v from 'valibot';
 import { corners } from 'coastal/plain';
 import { cardPlacesSchema } from '../src/lib/card-places';
-import { badges, badgesOf, hereOf, kinds, standard } from '../src/next/card/badges';
+import { badges, badgesOf, hereOf, kinds, standard, type BadgeId } from '../src/next/card/badges';
 import { asked, partsOf, viewOf, viewsOf } from '../src/next/progress/views';
 import { factsOf, shownOf } from '../src/next/titles';
 import type { MediaView } from '../src/lib/ui/types';
@@ -16,6 +16,25 @@ test('nothing to say is no badge, and each says what it knows', () => {
   expect(says({ match: 80, friends: [{ name: 'June' }, { name: 'Sol' }] })).toEqual(['For you', 'June and Sol']);
   expect([{}, { request: 'ready' as const }, { request: 'asked' as const }].map((facts) => hereOf(facts, now))).toEqual([true, true, false]);
 });
+test('what was looked up is said short, and only what is known', () => {
+  const evening = new Date(2026, 5, 1, 20, 14);
+  const told = (facts: Parameters<typeof badgesOf>[0]) => badgesOf(facts, evening).map(({ label }) => label);
+  expect(told({ told: {} })).toEqual([]);
+  expect(told({ takes: 120, seen: { done: 3, of: 8 }, playing: true, party: 'June' })).toEqual(['3 of 8', 'Ends 22:14', 'Playing', 'Join June']);
+  expect(told({ comes: new Date(2026, 5, 2, 12) })).toEqual(['2 Jun', 'Tomorrow']);
+  expect(told({ comes: new Date(2026, 5, 20) })).toEqual(['20 Jun']);
+  expect(told({ told: { fresh: 2, ahead: { name: 'June', by: 2 }, planned: new Date(2026, 5, 5, 20).toISOString(), notes: 1, wanted: 1, popular: true } })).toEqual(['2 new', 'June +2', 'Friday 20:00', '1 note', '1 wants this', 'Popular']);
+  expect(told({ told: { silent: true, finale: true, gaps: 2, stopped: new Date(2024, 2, 1).toISOString(), back: '2026-08-20' } })).toEqual(['No subtitles', 'Finale', '2 missing', 'Since 2024', 'Back in August']);
+  expect(told({ told: { page: { at: 40, of: 200 }, trophies: { got: 29, of: 30 }, repeat: true, unheard: 3 } })).toEqual(['Page 40', '29 of 30', '1 to go', 'On repeat', '3 unheard']);
+  expect(told({ told: { trophies: { got: 30, of: 30 } } })).toEqual(['30 of 30']);
+});
+test('colour is said badge by badge, and nothing new has a place before someone picks it', () => {
+  const tones = (coloured?: (id: BadgeId) => boolean) => Object.fromEntries(badgesOf({ rating: 4, request: 'coming', told: { fresh: 2 } }, now, coloured).map(({ id, tone }) => [id, tone]));
+  expect(tones()).toEqual({ request: undefined, rating: undefined, new: 'info' });
+  expect(tones((id) => id === 'rating')).toEqual({ request: undefined, rating: 'warning', new: undefined });
+  const before = ['request', 'comes', 'left', 'behind', 'rating', 'match', 'friends'];
+  for (const { id: kind } of kinds) expect(corners.flatMap((corner) => standard[kind][corner] ?? []).filter((id) => !before.includes(id))).toEqual([]);
+});
 test('a kind of card starts with badges it can have, each in one corner', () => {
   for (const { id: kind } of kinds) {
     const used = corners.flatMap((corner) => standard[kind][corner] ?? []);
@@ -28,7 +47,9 @@ test('several badges are kept per corner in their order, and nothing else', () =
   expect(v.parse(cardPlacesSchema, kept) as unknown).toEqual(kept);
   expect(v.safeParse(cardPlacesSchema, { film: { corners: { 'top-left': ['left', 'left'] } } }).success).toBe(false);
   expect(v.safeParse(cardPlacesSchema, { film: { corners: { 'top-left': ['price'] } } }).success).toBe(false);
-  expect(v.safeParse(cardPlacesSchema, { game: {} }).success).toBe(false);
+  expect(v.safeParse(cardPlacesSchema, { podcast: {} }).success).toBe(false);
+  expect(v.parse(cardPlacesSchema, { game: { shape: 'wide' }, colours: { rating: true, gaps: false } }) as unknown).toEqual({ game: { shape: 'wide' }, colours: { rating: true, gaps: false } });
+  expect(v.safeParse(cardPlacesSchema, { colours: { price: true } }).success).toBe(false);
 });
 test('the progress row has the five parts, named as the server names them', () => {
   expect(viewsOf(false)).toEqual(['continue', 'next', 'paused', 'later', 'favourites']);

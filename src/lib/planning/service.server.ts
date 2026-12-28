@@ -56,8 +56,12 @@ export async function planningData(userId:string,url:URL){
   return {view,category,...paging,total:count.total,plans:rows,items:rows.flatMap(row=>{const card=cardsById.get(row.workId);return card?[{...card,captionSubtitle:new Date(row.startsAt).toLocaleString(),entryId:row.id}]:[];})};
  }
  if(!categoryEnabled(config,category))return {view,category,page:1,pages:1,total:0,plans:[],items:[]};
- const [result]=await db`with upcoming as (
-  select w.id,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as release from works w left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
+ // The few titles with a date in reach come first: asking all of them what someone follows took seconds.
+ const [result]=await db`with soon as materialized(
+  select id from media where release_date between current_date and current_date+90 union select id from games where release_date between current_date and current_date+90
+  union select id from music_works where release_date between current_date and current_date+90 union select id from reading_works where release_date between current_date and current_date+90
+ ), upcoming as (
+  select w.id,coalesce(m.release_date,g.release_date,a.release_date,b.release_date) as release from soon join works w on w.id=soon.id left join media m on m.id=w.id left join games g on g.id=w.id left join music_works a on a.id=w.id left join reading_works b on b.id=w.id
   where (w.category=${category} or ${category}='reading' and w.category in ('book','comic')) and (w.kind<>'book' or ${config.experimentalBooks}) and (w.kind<>'comic' or ${config.experimentalComics}) and w.kind in ('movie','show','episode','game','album','book','comic') and coalesce(m.release_date,g.release_date,a.release_date,b.release_date) between current_date and current_date+90
   and (exists(select 1 from reading_progress rp where rp.user_id=${userId} and rp.work_id=w.id and rp.state='planned') or exists(select 1 from tracking_state t where t.user_id=${userId} and t.media_id=w.id and t.watchlist and not t.dropped)
     or exists(select 1 from episodes e join tracking_state t on t.media_id=e.show_id where e.media_id=w.id and t.user_id=${userId} and not t.dropped and (t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0 or exists(select 1 from episodes watched join tracking_state wt on wt.media_id=watched.media_id and wt.user_id=${userId} where watched.show_id=e.show_id and (wt.watched or wt.position_seconds>0)))))
@@ -71,7 +75,15 @@ export async function remindPlan(userId:string,id:string){
  if(!(await getFeatureConfig(userId)).features.planning)return;
  const [row]=await getSql()`select p.*,u.username from media_plans p join users u on u.id=p.user_id join works w on w.id=p.work_id where p.id=${v.parse(uuid,id)} and p.user_id=${userId} and p.state='scheduled' and not u.disabled and coast_feature_enabled(p.user_id,'planning') and coast_category_enabled(p.user_id,w.category) and (not p.party or coast_feature_enabled(p.user_id,'parties'))`;
  if(!row||new Date(row.starts_at).getTime()<Date.now()||!(await getFeatureConfig(userId)).features.planning)return;
- await notify({userId,kind:'planning',sourceKey:`plan:${id}`,title:'Your plan is coming up',body:'Open Planning to start or change this plan.',data:{actorId:userId,subjectId:id,destination:'/planning',workId:row.work_id}});
+ // by hand: under half an hour is right now, more than that is still ahead
+ const near=!row.titles.length||new Date(row.starts_at).getTime()-Date.now()<=30*60000;
+ const {comingTo,said}=await import('./parties.server.js');
+ await notify({userId,kind:'planning',sourceKey:`plan:${id}${row.titles.length?`:soon:${new Date(row.starts_at).getTime()}`:''}`,title:near?'Your plan is coming up':'Your party is coming up',body:near?'Open Planning to start or change this plan.':said(row.starts_at),data:{actorId:userId,subjectId:id,destination:row.titles.length?`/planning?party=${id}`:'/planning',workId:row.work_id}});
+ if(row.titles.length){
+   await notifyMany((await comingTo(id)).map(friend=>({userId:friend,kind:'planning',sourceKey:`plan:${id}:soon:${new Date(row.starts_at).getTime()}`,title:`${row.username}’s party is ${near?'about to start':'coming up'}`,
+     body:near?'You’ll get a separate invitation when it starts.':said(row.starts_at),data:{actorId:userId,subjectId:id,workId:row.work_id,destination:`/planning?party=${id}`}})));
+   return;
+ }
  // Participants receive a plan notification only while the friendship still exists.
  if(row.party&&row.friends.length){
    const db=getSql();

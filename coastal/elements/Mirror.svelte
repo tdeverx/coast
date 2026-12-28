@@ -26,6 +26,8 @@
     const draw = () => {
       const { videoWidth: wide, videoHeight: high } = film;
       if (!wide || !high || film.readyState < 2) return;
+      // A film can say it is ready and have no picture, like one that came with only its sound. Safari then waits for it for good, and the whole page with it.
+      if (!film.getVideoPlaybackQuality().totalVideoFrames) return;
       if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; onshape?.(wide / high); last = -1; }
       if (film.currentTime === last) return;
       last = film.currentTime;

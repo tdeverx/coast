@@ -101,3 +101,13 @@ Opening/downloading rechecks the connected user’s Jellyfin item permissions, a
 ### Jellyfin LAN URL
 
 In **Settings → Integrations → Edit integration**, keep the existing public Server URL and optionally enter a full **LAN URL**, for example `http://192.168.0.18:8096`. Approve private-network access and include both addresses in any server allowlist. Coast verifies a new instance’s public identity and checks its LAN alias against the same pin. Existing pinned instances verify LAN directly, without requiring the public route to be reachable. The LAN address is used by Coast’s shared server transport, including sync, artwork, reading, playback and parties; it is never a viewer-network or quality setting. Browser media stays behind Coast’s existing authorized relay and bitrate limits. A configured LAN endpoint must be reachable from Coast’s host/container; failures do not silently switch routes. Clear the LAN field and save to return to the public route. Existing account connections and public URL remain intact. No schema migration is required; the optional setting lives in the instance settings JSON.
+
+## Watch Order
+
+[Watch Order](https://watchlist.wxlter.dev) says which movies, shows and seasons make up a world, in which orders they can be watched and what is worth watching before a title that is still to come. It is off until an administrator turns on **Settings → Services → Worlds**. While it is off nothing is asked of it and no world is shown.
+
+The maintenance worker reads the list of worlds once a day, each world once a week and each title every 90 days, one request at a time with a pause between them. The answers are kept in `universes`, `universe_entries` and `universe_titles` (the tables are older than the name), and a failed round leaves what was there. Requests say only that they come from Coast; no account, library or history leaves the installation. Titles are matched to the library by their TMDB or IMDb id, never by name. What someone has and has seen comes from their own permissions and tracking when a page is opened.
+
+Under the same switch, **Which worlds** has one for each. A world is on by itself once the library has a title of it that anyone here can play, and in the menu and the row of whoever has at least two. One an administrator turned on is there for everyone, with or without titles of it. One that was turned off is nowhere: not in the menu, search or a row, its page is not found, and its titles are not asked for again. What was chosen is kept in the setting `worlds.shown`.
+
+A logo is not part of the service or of Coast. A world shows the one its collection has in the library, or its name. The code is in `src/lib/worlds`, the pages are in `src/next/world`.

@@ -1,10 +1,11 @@
 import * as v from 'valibot';
 import type { SQL } from 'bun';
 import { renderSVG } from 'uqr';
-import { digitsSchema, emailSchema, recoveryLetters, type DeviceKind, type SecondStep, type SignInMethod } from '#lib/auth/sign-in.js';
+import { describeDevice, digitsSchema, emailSchema, plainCode, type DeviceKind, type SecondStep, type SignInMethod } from '#lib/auth/sign-in.js';
 import { passwordSchema } from '#lib/auth/registration.js';
 import { getSql } from '../db';
 import { mailReady, postMail, sendMail } from '../mail/index.server';
+import { addressLetter, changedLetter, confirmLetter, newSignInLetter } from '../mail/letters';
 import { decryptCredential, encryptCredential, hashShortCode } from '../security/credentials';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
@@ -55,6 +56,11 @@ const twice = (kept: Kept, mail: boolean) => kept.hasPassword && (!!kept.app || 
 /** What a password alone is not enough for. Empty where no second step is on. */
 export async function secondStepsOf(userId: string): Promise<SecondStep[]> {
   const [kept, mail] = await Promise.all([keptOf(getSql(), userId), mailReady()]);
+  return stepsIn(kept, mail);
+}
+/** The same inside a transaction, where nobody can turn one on until it ends. Whether mail works is asked beforehand, on a connection of its own. */
+export const secondStepsHeld = async (tx: SQL, userId: string, mail: boolean) => stepsIn(await keptOf(tx, userId, true), mail);
+function stepsIn(kept: Kept, mail: boolean): SecondStep[] {
   if (!twice(kept, mail)) return [];
   return [...kept.app ? ['app' as const] : [], ...kept.mailStep && reaches(kept, mail) ? ['email' as const] : [], ...kept.codes ? ['recovery' as const] : []];
 }
@@ -73,12 +79,7 @@ export async function useRecovery(db: SQL, userId: string, code: string): Promis
   return !!used;
 }
 async function newCodes(db: SQL, userId: string): Promise<string[]> {
-  const codes = Array.from({ length: RECOVERY_CODES }, () => {
-    let code = '';
-    // Letters past the last whole round are thrown away, so none comes up more often.
-    while (code.length < 10) for (const byte of crypto.getRandomValues(new Uint8Array(16))) if (byte < recoveryLetters.length * 8 && code.length < 10) code += recoveryLetters[byte % recoveryLetters.length];
-    return code;
-  });
+  const codes = Array.from({ length: RECOVERY_CODES }, () => plainCode(10));
   await db`delete from recovery_codes where user_id = ${userId}`;
   for (const code of codes) await db`insert into recovery_codes(user_id, code_hash) values(${userId}, ${await recoveryHash(userId, code)})`;
   return codes.map((code) => `${code.slice(0, 5)}-${code.slice(5)}`);
@@ -113,7 +114,7 @@ export async function askProofByMail(asker: Asker) {
   if (!reaches(kept, await mailReady())) throw new AppError(409, 'Coast can’t reach you by email.', 'mail_unavailable');
   checkLoginRate(`letter:${asker.user.id}`, 5);
   const { token, code } = await ask('prove', { userId: asker.user.id, data: { sessionId: asker.sessionId }, code: true });
-  await sendMail({ to: kept.email!, subject: 'Confirm it’s you', lines: [`Someone wants to change how ${kept.name} gets into Coast. If that’s you, type this code there.`], code, after: 'It works for ten minutes. If it wasn’t you, don’t give it to anyone.' });
+  await sendMail({ to: kept.email!, ...confirmLetter(kept.name, code!, 'change how you sign in', kept.hasPassword) });
   return { token };
 }
 export async function proveByMail(asker: Asker, token: string, code: string) {
@@ -141,10 +142,10 @@ export async function change<T>(asker: Asker, run: (db: SQL, kept: Kept) => Prom
   return done;
 }
 /** Tells whoever reads the account's confirmed address. Only ever about something that is already done. */
-function tell(kept: Kept, subject: string, line: string) {
-  if (kept.confirmed && kept.email) postMail({ to: kept.email, subject, lines: [line], ...letterHome('If it wasn’t you, look at your devices') });
+function tell(kept: Kept, what: Parameters<typeof changedLetter>[1]) {
+  if (kept.confirmed && kept.email) postMail({ to: kept.email, ...changedLetter(kept.name, what, letterHome()) });
 }
-const letterHome = (text: string) => { const origin = siteOrigin(); return origin ? { link: { text, href: new URL('/settings/account', origin).href } } : {}; };
+const letterHome = () => { const origin = siteOrigin(); return origin ? new URL('/settings/account', origin).href : undefined; };
 
 // The page itself.
 
@@ -175,7 +176,7 @@ async function listDevices(asker: Asker): Promise<Device[]> {
 
 // Email.
 
-export async function changeEmail(asker: Asker, raw: unknown): Promise<{ token: string | null }> {
+export async function changeEmail(asker: Asker, raw: unknown, visitor: Pick<Visitor, 'agent' | 'address'>): Promise<{ token: string | null }> {
   const { email } = v.parse(v.strictObject({ email: v.union([v.literal(''), emailSchema]) }), raw);
   if (!email || !await mailReady()) {
     // Nothing can be sent there, so nobody can show that it is theirs. It is kept as a note, and never lets anyone in.
@@ -186,8 +187,7 @@ export async function changeEmail(asker: Asker, raw: unknown): Promise<{ token: 
   await requireProof(asker);
   checkLoginRate(`letter:${asker.user.id}`, 5);
   const { token, code, link } = await ask('address', { userId: asker.user.id, data: { email }, code: true, link: true, minutes: 30 });
-  await sendMail({ to: email, subject: 'Is this your address?', lines: [`${kept.name} on Coast wants to use this address. If that’s you, type this code there, or open the link where you are signed in.`], code,
-    link: { text: 'Confirm this address', href: new URL(`/settings/account#confirm=${link}`, siteOrigin()!).href }, after: 'It works for half an hour. If it wasn’t you, leave it: nothing changes.' });
+  await sendMail({ to: email, ...addressLetter(kept.name, { device: describeDevice(visitor.agent).name, address: visitor.address }, code!, new URL(`/settings/account#confirm=${link}`, siteOrigin()!).href) });
   return { token };
 }
 export async function confirmEmail(asker: Asker, raw: unknown) {
@@ -200,7 +200,7 @@ export async function confirmEmail(asker: Asker, raw: unknown) {
   };
   const email = 'link' in input ? await answerLink('address', input.link, ({ userId, data }, db) => mine(userId, data, db))
     : await answer('address', input.token, byCode(input.code), ({ userId, data }, db) => mine(userId, data, db));
-  if (before.confirmed && before.email?.toLowerCase() !== email) tell(before, 'Your address on Coast changed', `${before.name} now uses another address, so letters no longer come here.`);
+  if (before.confirmed && before.email?.toLowerCase() !== email) tell(before, 'address');
   forgetGates();
 }
 /** Makes an address the account's own. One address opens one account, so another account that shows the same one gets a no. */
@@ -228,7 +228,7 @@ export async function setPassword(asker: Asker, raw: unknown) {
     await db`delete from sign_in_challenges where user_id = ${asker.user.id}`;
     await recordAccountEvent(db, 'account.password', asker.user.id, asker.user.id);
   });
-  tell(before, 'Your password on Coast changed', `${before.name} has a new password. Every other device has to sign in again.`);
+  tell(before, 'password');
 }
 export async function setSwitches(asker: Asker, raw: unknown): Promise<{ codes?: string[] }> {
   const input = v.parse(v.strictObject({ byMail: v.optional(v.boolean()), mailStep: v.optional(v.boolean()), alerts: v.optional(v.boolean()) }), raw);
@@ -314,7 +314,7 @@ export async function tellOfSignIn(user: SessionUser, sessionId: string, visitor
   await (await import('../notifications')).notify({ userId: user.id, kind: 'sign-in', level: 'persistent', locked: true, title: 'New sign-in', body: from, sourceKey: `sign-in:${sessionId}`, data: { actorId: user.id, subjectId: sessionId, destination: '/settings/account' } });
   const kept = await keptOf(getSql(), user.id);
   if (kept.alerts && reaches(kept, await mailReady()))
-    postMail({ to: kept.email!, subject: 'New sign-in to Coast', lines: [`${kept.name} was signed in on a device Coast hasn’t seen before: ${from}.`, 'If that was you, there’s nothing to do.'], ...letterHome('If it wasn’t you, look at your devices') });
+    postMail({ to: kept.email!, ...newSignInLetter(kept.name, { device: name, address: visitor.address }, letterHome()) });
 }
 /** Whether a strange sign-in was theirs. The strange one itself has no say in it, and neither does any other that nobody vouched for. */
 export async function settleSignIn(asker: Asker, id: string, raw: unknown): Promise<{ changePassword: boolean }> {
@@ -354,7 +354,7 @@ export async function clearSecondStep(admin: SessionUser, userId: string) {
     await recordAccountEvent(db, 'account.second-step-cleared', admin.id, userId);
   });
   const kept = await keptOf(getSql(), userId);
-  if (reaches(kept, await mailReady())) tell(kept, 'Your second step on Coast is off', `An admin turned off the second step of ${kept.name}. Turn it on again under Security.`);
+  if (reaches(kept, await mailReady())) tell(kept, 'step');
 }
 /** Whose faces this browser shows before anyone is signed in: everyone who was in here before and still has a way in. */
 export async function facesOf(visitor: Visitor | null) {

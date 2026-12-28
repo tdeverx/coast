@@ -12,6 +12,7 @@ Anything with a body, made of one of the materials. Nesting works itself out: in
 | `size` | `'small' \| 'control' \| 'row' \| 'panel'` | `'control'` | One control high, as high as what stands nested in one, a row that can hold a control, or as tall as what is inside. |
 | `nest` | `boolean \| 'tight'` | `false` | Leaves the nested gap round what is inside, for things with a shape of their own. `tight` is for what fills it side by side. |
 | `fit` | `boolean` | `false` | As wide as what is inside. Without it, as wide as there is room. |
+| `leads` | `boolean` | `false` | An icon stands first in it, with words after it. In a small round one it goes in the middle of the round end. |
 | `label` | `string` |  | For a screen reader, when there is no text inside. |
 | `hint` | `string` |  | A few words more, shown when a pointer rests on it. |
 | `pressed` | `boolean` |  | On or off, for anything that switches. |

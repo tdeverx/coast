@@ -953,6 +953,13 @@ test('Jellyfin media segments retain typed intro/recap/outro times in seconds',a
  expect(await adapter.mediaSegments('item')).toEqual([{type:'Intro',start:10,end:20},{type:'Recap',start:0,end:9},{type:'Outro',start:90,end:100}]);
 });
 
+test('Jellyfin scenes keep each name and picture with its own place among them',async()=>{
+ const adapter=new JellyfinAdapter(async(path)=>{expect(path).toBe('/Users/viewer/Items/item?Fields=Chapters');return {Id:'item',Chapters:[{StartPositionTicks:0,Name:' Fog ',ImageTag:'a'},{StartPositionTicks:600000000,Name:'',ImageTag:null}]};},'device','token');
+ expect(await adapter.scenes('item','viewer')).toEqual([{start:0,name:'Fog',tag:'a',index:0},{start:60,name:undefined,tag:undefined,index:1}]);
+ const unrelated=new JellyfinAdapter(async()=>({Id:'other',Chapters:[]}),'device','token');
+ await expect(unrelated.scenes('item','viewer')).rejects.toThrow('unexpected item');
+});
+
 test('Jellyfin playback chapters verify requested item identity and retain only timing evidence',async()=>{
  const adapter=new JellyfinAdapter(async(path)=>{expect(path).toBe('/Users/viewer/Items/item?Fields=Chapters');return {Id:'item',Chapters:[{StartPositionTicks:123000000,Name:'generic chapter'}]};},'device','token');
  expect(await adapter.playbackChapters('item','viewer')).toEqual([{start:12.3}]);

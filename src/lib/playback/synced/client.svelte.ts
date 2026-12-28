@@ -61,6 +61,14 @@ export function canInviteToParty(){const r=syncedPlayer.room;return !r||r.settin
 export function canEditPartyQueue(){return !!syncedPlayer.room&&(isSyncHost()||syncedPlayer.room.settings.queue==='everyone');}
 export function updatePartySettings(patch:Partial<PartySettings>){if(syncedPlayer.room)return syncedCommand('settings',{settings:{...syncedPlayer.room.settings,...patch}});}
 export async function resyncNow(){await pollSynced();align(true);}
+/** The player gave up on this one. Load it anew at the party's place; when that fails too, the party goes on without this person until they try again. */
+let reload=false,reloadedAt=-Infinity;
+const reloadEveryMs=60_000;
+export function reloadSynced(){
+  if(!syncedPlayer.room?.mediaId||performance.now()-reloadedAt<reloadEveryMs)return false;
+  reload=true;reloadedAt=performance.now();void pollSynced();
+  return true;
+}
 /** The player is where it was sent: look again at where the party is. */
 export function realignSynced(){align();}
 function remember(id:string|null){if(id)sessionStorage.setItem('coast:synced',id);else sessionStorage.removeItem('coast:synced');}
@@ -111,7 +119,7 @@ export async function joinSynced(room:RoomState){
   loadSyncPreferences();
   if(syncedPlayer.busy)return;
   const epoch=++generation;
-  clearUnavailable();syncedPlayer.busy=true;syncedPlayer.changing=true;syncedPlayer.joining=true;syncedPlayer.notice='';
+  clearUnavailable();reload=false;syncedPlayer.busy=true;syncedPlayer.changing=true;syncedPlayer.joining=true;syncedPlayer.notice='';
   try{
     const previous=syncedPlayer.room;if(previous&&previous.id!==room.id)await api(`synced/${previous.id}/leave`,{});
     if(epoch!==generation)return;
@@ -166,7 +174,7 @@ async function sendCommand(action:PartyAction,extra:Record<string,unknown>={}){
 }
 export async function leaveSynced(keepPlaying=syncPreferences.keepPlaying){
   generation++;
-  const r=syncedPlayer.room;clearUnavailable();syncedPlayer.room=null;remember(null);followLine();
+  const r=syncedPlayer.room;clearUnavailable();reload=false;syncedPlayer.room=null;remember(null);followLine();
   if(r)await api(`synced/${r.id}/leave`,{}).catch(()=>{});
   if(!keepPlaying){await stopPlayback();if(reader.session)await closeReading();}
 }
@@ -189,8 +197,8 @@ export async function pollSynced(){
     if(!next.mediaId&&reader.session)await closeReading();
     if(!next.mediaId&&player.session){syncedPlayer.changing=true;try{await stopPlayback();}finally{syncedPlayer.changing=false;}}
     player.audioQueue=next.mediaType==='audio'?next.queueItems:[];player.audioIndex=next.mediaType==='audio'?next.queueIndex:-1;
-    if(next.mediaId&&sourceKey(next)!==unavailableSource&&!(next.mediaType==='reading'?matchesReading(next):matchesPlayback(next))){
-      syncedPlayer.changing=true;
+    if(next.mediaId&&sourceKey(next)!==unavailableSource&&(next.mediaType==='reading'?!matchesReading(next):reload||!matchesPlayback(next))){
+      syncedPlayer.changing=true;reload=false;
       try{
         if(next.mediaType==='reading'){
           const session=await api<ReadingSessionView>(`reading/${next.mediaId}/matching`,{edition:next.edition});

@@ -57,7 +57,7 @@
         const response = await fetch('/invite?/verify',{method:'POST',body,signal:controller.signal,headers:{accept:'application/json','x-sveltekit-action':'true'}});
         const result = deserialize(await response.text());
         if (controller.signal.aborted) return;
-        if (result.type === 'success' && result.data?.invite) checked = result.data.invite as Invite;
+        if (result.type === 'success' && result.data?.invite) checked = {...result.data.invite as Invite,code:candidate};
         else failure = result.type === 'failure' ? String(result.data?.error ?? 'Could not verify the invitation.') : 'Could not verify the invitation.';
       } catch { if (!controller.signal.aborted) failure = 'Could not verify the invitation. Try again.'; }
     },300);

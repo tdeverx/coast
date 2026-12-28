@@ -32,10 +32,9 @@
   import Text from '../elements/Text.svelte';
   import Fade from '../materials/Fade.svelte';
   import { runsOutBlurred } from '../materials/materials';
-  import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import Plane from '../materials/Plane.svelte';
-  import { useMotion } from '../materials/linked.svelte';
+  import { useLink, useMotion } from '../materials/linked.svelte';
   import { useAside } from './aside.svelte';
   import { provideSided } from './sided';
   import { resized } from '../materials/resized';
@@ -43,6 +42,7 @@
   import Goes from './Goes.svelte';
   import { handKeys } from './keyboard';
   import Scene from './Scene.svelte';
+  import { steady } from './steady';
   let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. */
@@ -50,7 +50,7 @@
     label: string;
     /** Stays put along the top, and may take the whole side. It places itself. */
     header?: Snippet;
-    /** Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. */
+    /** Part of the header: stays put under it, comes and goes in focus, and the content runs out behind it. What the content is about, or changes. */
     preview?: Snippet;
     /** Stays put in the middle of the foot, on the blur, like a button that leads further down. */
     foot?: Snippet;
@@ -68,7 +68,7 @@
     deeper?: SidePage;
     children: Snippet;
   } = $props();
-  const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside();
+  const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside(), link = useLink();
   provideSided();
   const runs = $derived(Number(!runsOutBlurred()));
   let element = $state<HTMLElement>(), before = untrack(() => open);
@@ -82,9 +82,10 @@
   });
   // The line that leads further in steps out of reach along with its page.
   $effect(() => { if (deeper?.id) handKeys(() => element, () => open); });
-  /** How high the preview is. The content starts under it. */
-  let stands = $state(0);
-  const measure: Attachment<HTMLElement> = (node) => { const stop = resized(() => { stands = node.offsetHeight; }, node); return () => { stop(); stands = 0; }; };
+  /** How high the preview is. The content starts under it, and has the whole height again once it goes. */
+  let high = $state(0);
+  const stands = $derived(preview ? high : 0);
+  const measure: Attachment<HTMLElement> = (node) => resized(() => { high = node.offsetHeight; }, node);
   /** Whoever closes the side or its page from in it, or with a button that leaves along with it, goes back to what opened it. */
   function givesBack(there: () => unknown) {
     let returns: HTMLElement | undefined;
@@ -108,12 +109,12 @@
   givesBack(() => page?.id);
   givesBack(() => deeper?.id);
   /** A row of cards runs on over what is beside the side. A press there that is not on a card is one outside. */
-  const beside = (event: MouseEvent) => { if (onclose && element && event.clientX < element.getBoundingClientRect().left && !(event.target as Element).closest('a, button')) onclose(); };
+  const press = (event: MouseEvent) => { steady(link, event); if (onclose && element && event.clientX < element.getBoundingClientRect().left && !(event.target as Element).closest('a, button')) onclose(); };
 </script>
 
 {#snippet column(page: SidePage, here: boolean)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
-  <div class="column page" onclick={beside} data-page={page.id} role="region" aria-label={page.title} tabindex="0">
+  <div class="column page" onclick={press} data-page={page.id} role="region" aria-label={page.title} tabindex="0">
     {#if !page.named}<div class="title" data-arrives>{#if page.href}<h2><Link role="title" label={page.title} href={page.href} /></h2>{:else}<Text as="h2" role="title">{page.title}</Text>{/if}</div>{/if}
     {@render page.content(here && !covered, page)}
   </div>
@@ -127,12 +128,13 @@
     <!-- Not in sight and no stop for Tab, which has Escape. It is here too, since the one in sight stands in another layer. -->
     {#if onclose}<button type="button" class="close" tabindex="-1" onclick={onclose}>Close {label}</button>{/if}
     {#if over?.art}{#key over.id}<Scene art={over.art} out={away} from={() => inRow('.art')} onback={isBack} />{/key}{/if}
-    <Plane past><div class="wide"><Fade edge="top" late past much={runs}><Fade edge="bottom" late past much={runs}>
+    <!-- Under a preview it always fades: a blur would leave what is behind it to be seen round it. -->
+    <Plane past><div class="wide"><Fade edge="top" late past much={stands ? 1 : runs}><Fade edge="bottom" late past much={runs}>
       <!-- Goes out of focus as a whole while the header has the side. What a button of the frame opens takes the place of the content the same way, and what is deeper slides over both. -->
       <div class="all" inert={covered} {@attach focus(() => !covered)}>
         <div class="level" inert={!!deeper} {@attach under(() => (deeper ? -1 : 0))}>
           <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (it scrolls, so the keyboard has to reach it, and Escape closes the side) -->
-          <div class="column" onclick={beside} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
+          <div class="column" onclick={press} role="group" aria-label={label} tabindex="0" inert={!!page} {@attach focus(() => !page)}>{@render children()}</div>
           <Swap id={page?.id} what={page}>{#snippet children(page, here)}{@render column(page, here && !deeper)}{/snippet}</Swap>
         </div>
         <Swap id={deeper?.id} what={deeper} by="push">{#snippet children(page, here)}{@render column(page, here)}{/snippet}</Swap>
@@ -140,7 +142,7 @@
     </Fade></Fade></div></Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     {#if !runs}<Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" />{/if}
-    {#if preview}<Plane past><div class="cover"><Shade solid /></div><div class="cover end"><Shade solid edge="top" /></div></Plane><Plane><div class="preview" {@attach measure}>{@render preview()}</div></Plane>{/if}
+    <Plane><div class="preview" inert={!preview || covered} {@attach focus(() => !!preview && !covered)} {@attach measure}><Swap fit="high" id={preview ? 'preview' : undefined} what={preview}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap></div></Plane>
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
     <Plane><div class="back" inert={!back || covered} {@attach slide(() => !!back && !covered, 'push')}><Button bare icon="left" label="Back" onclick={() => back?.()} /></div></Plane>
@@ -156,7 +158,8 @@
   .close { position: absolute; opacity: 0; pointer-events: none; }
   .body {
     --stands: 0px;
-    --under: clamp(0px, var(--stands), var(--space-edge));
+    /* Under a low preview, like a search, it starts a gap further down than where that ends. */
+    --runs: max(var(--space-edge), calc(var(--reach-blur) - var(--stands) + min(var(--space-gap), var(--stands))));
     position: absolute;
     inset: 0;
     visibility: hidden;
@@ -171,12 +174,11 @@
   .corner { position: absolute; right: var(--space-edge); }
   .back { position: absolute; left: var(--space-edge); visibility: hidden; translate: 0 var(--reach-blur); }
   .foot { position: absolute; inset-inline: 0; display: grid; justify-items: center; visibility: hidden; translate: 0 var(--reach-blur); }
-  .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; }
-  /* Nothing shows through round the preview. It ends on the same curve as every blur. */
-  .cover { position: absolute; inset: 0 0 auto; height: calc(var(--reach-blur) + var(--space-section) + var(--stands)); }
-  .end { inset-block: calc(var(--reach-blur) + var(--space-section) + var(--stands)) auto; height: var(--space-section); }
+  .preview { position: absolute; inset: var(--reach-blur) var(--space-edge) auto; visibility: hidden; }
   /* As far to the side as the blur behind it runs out, for the rows that go on there. */
-  .wide { position: absolute; inset: 0 0 0 calc(-1 * var(--reach-blur)); pointer-events: none; }
+  /* It starts where a preview ends, and what scrolls runs out in the gap under that. */
+  .wide { position: absolute; inset: calc(min(var(--reach-blur), var(--stands)) + var(--stands)) 0 0 calc(-1 * var(--reach-blur)); pointer-events: none; }
+  .wide > :global(.fade) { --last: var(--runs); }
   .all, .level { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
   .all { inset: 0 0 0 var(--reach-blur); }
   .column {
@@ -184,8 +186,8 @@
     /* The sheet goes on past the screen, and so does the column, up and down. */
     inset: 0 var(--space-section);
     /* It starts and ends where the blurs do, and scrolls under them until it is out of sight. */
-    padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
-    scroll-padding-block: calc(var(--reach-blur) + var(--space-section) + var(--stands) + var(--under)) calc(var(--reach-blur) + var(--space-section));
+    padding-block: calc(var(--runs) + var(--space-section)) calc(var(--reach-blur) + var(--space-section));
+    scroll-padding-block: calc(var(--runs) + var(--space-section)) calc(var(--reach-blur) + var(--space-section));
     overflow: hidden auto;
     touch-action: pan-y;
     overscroll-behavior: contain;

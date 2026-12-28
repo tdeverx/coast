@@ -1,6 +1,6 @@
 import { withoutRequestConfig } from '#lib/server/config.js';
 import { sharedResourcePath } from '#lib/sharing/policy.js';
-import { inTime, knowsStream } from '../clock.server';
+import { inTime, knowsStream, restOf } from '../clock.server';
 import { timelinePosition, type RoomState } from './model';
 
 /**
@@ -21,8 +21,10 @@ export type PartyReader = {
   instanceId: string;
   /** The piece as this person's own transcode names it. */
   path: string;
+  /** The part of it the player wants, as it asked. */
+  range?: string | null;
   signal: AbortSignal;
-  read: (path: string, signal: AbortSignal) => Promise<Response>;
+  read: (path: string, signal: AbortSignal, range?: string | null) => Promise<Response>;
   stop: (deviceId: string, playSessionId: string) => Promise<void>;
   /** Ends this person's own transcode, which would otherwise go on to the end of the film. */
   stopOwn: () => Promise<void>;
@@ -52,9 +54,8 @@ const presentMs = 75_000;
 const pingEveryMs = 20_000, goneMs = 50_000;
 /** How long a person who just jumped waits for their party to say it jumped as well. */
 const settleMs = 300;
-const firstMs = 12_000, nextMs = 8_000;
-/** A piece that was there before comes at once. A slow one had to be made again, which moves the transcode for the others. */
-const madeAgainMs = 2_000;
+/** A slow piece is waited for: a transcode for each person instead makes a busy server slower still. */
+const pieceMs = 12_000;
 const restMs = 120_000;
 /** Pieces past the furthest one that may still be asked for. Jellyfin starts again when a request is 24 seconds ahead. */
 const ahead = 2;
@@ -198,9 +199,10 @@ function strike(group: Group, run: Run) {
 
 /** A piece of someone's video, from their party's transcode where that fits, or nothing when this isn't one. */
 export async function streamPiece(reader: PartyReader): Promise<Response | null> {
-  const piece = partyPiece(reader.path), room = piece && roomOf(reader.userId, reader.mediaId);
+  const piece = partyPiece(reader.path);
   if (!piece) return null;
-  return room && await fromParty(reader, room, piece) || inTime(reader.sessionId, piece.number, await reader.read(reader.path, reader.signal));
+  const asked = { ...reader, number: piece.number }, room = roomOf(reader.userId, reader.mediaId);
+  return await restOf(asked, reader.signal) ?? (room && await fromParty(reader, room, piece)) ?? inTime(asked, reader.path, reader.signal);
 }
 /** The piece from the party's transcode, or nothing when this person should use their own. */
 async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise<Response | null> {
@@ -233,16 +235,16 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
       first: new Promise(resolve => { opening = resolve; }),
     };
   } else if (!await run.first) return own();
-  const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const response = await inTime(reader.sessionId, piece.number, await reader.read(sharedResourcePath(reader.path, {
+    const inReach = AbortSignal.timeout(pieceMs);
+    const response = await inTime({ ...reader, number: piece.number }, sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
-    }), AbortSignal.timeout(opening ? firstMs : nextMs)), true);
+    }), inReach, true);
+    if (response.status >= 400) { await response.body?.cancel(); throw new Error('The shared transcode has no such piece.'); }
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
-    if (known && performance.now() - started > madeAgainMs) strike(group, run);
-    else group.strikes = 0;
+    group.strikes = 0;
     opening?.(true);
     if (++viewer.inARow >= 2 && viewer.own) {
       viewer.own = false;

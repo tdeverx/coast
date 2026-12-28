@@ -1,0 +1,109 @@
+{
+  "epoch": "v04-2026-12-27",
+  "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
+  "blanketAcceptance": false,
+  "review": [
+    "The parts of v0.4 come together in one pull request. Each part's own record says what it changed and how that was checked. This one is for files that several of them changed, where no single record knows the merged file, and for what only came with joining them.",
+    "Badges on media cards (#145) have no record of their own. They may say more than a row already knows, once someone gives such a badge a place. Two reads were added next to the For You rows, `cards` for up to 60 titles at a time and `cards/{id}/parents`, both for the signed in person only and both leaving every table as it is. Nobody who placed none of these badges asks for either. What friends did comes from the same social_visible rule as everywhere else, and a kind of media someone turned off says nothing. Tests run each of them against PostgreSQL.",
+    "Three parts brought a migration 0128. Home handover keeps it, better requests is 0129 and universes is 0130, with the same statements as before. All three only add.",
+    "The cast saved with a title was read in two places, by its page and by the page of everyone in it. Both now use one query, which also gives the stored credits. The page of a title leads to everyone in it, and a press on someone opens them in the sidebar, except for someone who came by a shared link."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "1d6bea996d70c005cf3643af6af0cabf94271beb5fd8aad1bac842a51c450a5e",
+      "current": "518d39aa83b71ec0c8b633f459d473eb7980df0cc8ac365c9e4106737952c8e6"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "d92f857e8d3a1dbc14bb1ac088350418e204230f0fe2af85232465ee92774971",
+      "current": "d1d1bcea409355796feaf296fb02ee6af17a76104762b1c77afb06a28fafdbb8"
+    },
+    "src/hooks.server.ts": {
+      "previous": "e88cb27c63aabba8737d0ee5e6644f2e4df2db3a387b9b35b6a6a27eb4f9dc7b",
+      "current": "a84c2e547726efb1d07502a180031facf3ac91624f33d2623442e86a211294f2"
+    },
+    "src/lib/catalogue/details.server.ts": {
+      "previous": "6e3de6fca4d20ea828e0bf0e899154e5c28c67884de9feb562104296c06139ae",
+      "current": "3d97ec9f2fb3005ebe5cbfce50908db983c24f00c543f199436541e153369dfa"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "4fe2caad2ea7f124652aaaa5dfe6b321d69d725c6f69f44aa7e2c63f24f9d493",
+      "current": "818c1810661b613535513de879fe30856a3e9a9c0d063120e7517f913f5c8197"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "31f666ef9977f4821d45729ef1cba6299d1920416fa638a283e25738fa6fd309",
+      "current": "88db925806800a23db229f5641bdbd05d816b105c81f132291ba6f20d1f63019"
+    },
+    "src/lib/planning/service.server.ts": {
+      "previous": "d276f36973eaa09ea3ea68ca5cba12e8f200ec5a8bd7b563535d27a5b9b8e04f",
+      "current": "4aea52be4559601d311775cb1c17c30654471c0d8073bd071e1ff65479da72fe"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "95cc4ab21ed2b9f041f078145bf636be3dd4d5615b10d31488181cffc52cd0ca",
+      "current": "1fc356af6f6a2dc3b21a897949857d318a314be67ae14dc63af8fcceaeaa2121"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "85cc7c8678bdcc05abad821ce200c1a9a5cb64947875e0694a2d28cdd2e01af8",
+      "current": "54fed4ef69d07f4c8b5bef141ff723d81f913eb7abb26835b23eb8cdb991bfa9"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "396be784afadb50795a075c3835539701b1e241ba08f56198f9f624052b29c3d",
+      "current": "857efa1c6c745aae84910f236aec9b96372a9e5a6908de30b71dee9e9be2d4d2"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "e8fc915d458c05e2ac8e2be67d0da9672d29e8a92a427f4c964277919905f726",
+      "current": "53b703ede4b9a39a52735a0ab2dfc503eef7560971c3c6fcc2299c86519f9522"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "35c1e33b4810a562aac27babc9b596ed832c40a154dc4517ba687e99ff9be8ff",
+      "current": "297f5f4a69f9b890528fe9307092f3f483fc15351442ca29c02e1ebd120a74d0"
+    },
+    "src/lib/server/api/requests.server.ts": {
+      "previous": "a5419471cdfc465394e52918acf5929af6b330e5c6a8605558d01ce2e54bad85",
+      "current": "e6ffdf2f93f13e5a4c60b957ffa9fc46f5368f15a05e5d2734431381fdabb43f"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "561aacf3fa850e10b69634f1df21bc5ea6255c8d3e9b74b5ee19dacc76fb3465",
+      "current": "595469729f1b5ddaf614e0679c755879b77660106700d4ed58de47d539183ca6"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "8ab236015b2b921543342af989d6c2813d18036ce90e817d2bc16f21457b468c",
+      "current": "4f5333881047ea257a1c2e2e428f6aeb53cfdd9922bbe744e7ef14d037e0f334"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "037fdaa738b775e0318ecfb9fd72a8435c9e68f5b78f930e5ab1a308abaaf09f",
+      "current": "c75e458acd5565816cc698920129a81129da2a24f1efc3b50bc0ea0998fbf05e"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "beb8ed4d9fbfc4447d029457cf22c9d9269738b114f4c269069af604a3c1ee7e",
+      "current": "ad8891ade13c57d8532308122243c91e9ab706aa99ffda9ca50f461f159f30ea"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "4c2e942c48fe5aea0a8178dba239a257455618a362fe27c0c8e56fcc64ee3a6c",
+      "current": "919469fe2fa866f9c89a88db76011caca770666fd0f3b91e37bb90a00952726f"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "08e8a010ba5b6e571a0a398c36be71383a163a9b655df1562cf1162dcb0fe4c5",
+      "current": "b286190f6074078d549e603d6d3d648964fafb24fcaafa5316d4bf35e6190544"
+    },
+    "src/lib/ui/social-enrichment.ts": {
+      "previous": "efe28058a8d7b2a67873ee74ac4a43dff0a24ded09506ee645f5222520057eef",
+      "current": "d68cea8d6b8db062f62711025575465bb0b08246c7cbc992002d0ff1ab5da329"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290",
+      "current": "1f5a1df34164db432f3d1bce90e9af9c9a637c8c089515383947b183dd724cf7"
+    },
+    "tests/media-detail-hydration.test.ts": {
+      "previous": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48",
+      "current": "41b085b80213d98928342f6f4455832edfb74bce7c96d923997708310d6998ce"
+    },
+    "tests/media-detail-section-projection.test.ts": {
+      "previous": "331d34ba7f7ee26d09577837f7ba273b0d4879169e0671ec08162cfb7b59b8e3",
+      "current": "f46dc2984a53ee3caad016ac4b0cc0419928cf6203b87442f214d1fbf66fa870"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "553f298df502d9799cc57d43a6e37b25df16ef47b449e3f1a1dcad8afe7c341f",
+      "current": "3f84e12e0233a2558df32f6e3e6490b394b513992a396bedac3de670ed0ae7c4"
+    }
+  }
+}

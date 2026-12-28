@@ -7,11 +7,14 @@ import { queueFeatureTransition } from '#lib/application/feature-transition.serv
 import { featureChoicesSchema, getFeatureConfig, userFeatureGrant } from '#lib/server/features.js';
 import type { CoastAccess } from '#lib/auth/invites.js';
 import type { SQL } from 'bun';
+import { firstPicture } from '#lib/auth/home-profile.js';
 import { usernameSchema, passwordSchema } from '#lib/auth/registration.js';
 import { collectionPreferencesSchema } from '#lib/collection/preferences.js';
 import { seasonalPreferencesSchema } from '#lib/seasonal/schema.js';
 import { socialNotificationSettingsSchema, socialSettingsSchema } from '#lib/social/model.js';
 import * as v from 'valibot';
+import { noticeSettingsSchema } from '#lib/notifications/calm.js';
+import { emailChoicesSchema, emailsSince } from '#lib/emails/model.js';
 import { and, eq } from 'drizzle-orm';
 import { getDb, getSql } from '../db';
 import { users, providerConnections, providerInstances, type UserSettings } from '../db/schema';
@@ -204,7 +207,7 @@ export async function createFirstAdmin(input: unknown, visitor?: Visitor): Promi
     const [count] = await sql`SELECT EXISTS (SELECT 1 FROM users) AS exists`;
     if (count.exists) throw new AppError(409, 'Coast has already been set up.');
     const [row] =
-      await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username}}}::jsonb) RETURNING *`;
+      await sql`INSERT INTO users (username, password_hash, email, role, owner, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, 'admin', true, ${{profile:{displayName:account.displayName??account.username,avatar:firstPicture()}}}::jsonb) RETURNING *`;
     return publicUser(row);
   });
   return newSession(user, visitor);
@@ -351,7 +354,7 @@ export async function createUser(actor: SessionUser | null, input: unknown): Pro
   const passwordHash = await hashPassword(account.password);
   try {
     const [row] =
-      await getSql()`INSERT INTO users (username, password_hash, email, role) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, ${account.role}) RETURNING *`;
+      await getSql()`INSERT INTO users (username, password_hash, email, role, settings) VALUES (${account.username}, ${passwordHash}, ${account.email || null}, ${account.role}, ${{profile:{avatar:firstPicture()}}}::jsonb) RETURNING *`;
     return publicUser(row);
   } catch (error) {
     if ((error as { errno?: string }).errno === '23505')
@@ -513,6 +516,7 @@ export async function updateUser(actor: SessionUser | null, userId: string, inpu
   });
 }
 
+const isTimeZone = (zone: string) => { try { return !!new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return false; } };
 const userSettingsPatchSchema = v.partial(v.object({
   syncConflictWinner: v.union([
     v.literal('manual'),
@@ -530,6 +534,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   miniSidebar: v.boolean(),
   pinnedFriends: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(60), v.check((ids) => new Set(ids).size === ids.length, 'A friend is pinned once.')),
   playerPillSide: v.picklist(['middle', 'right', 'left']),
+  timeZone: v.pipe(v.string(), v.maxLength(64), v.check(isTimeZone, 'Send a time zone by its name, such as Europe/London.')),
   action: v.picklist(['watch','listen','play','read']),
   shareDemand: v.boolean(),
   listenThreshold: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(100)),
@@ -543,6 +548,9 @@ const userSettingsPatchSchema = v.partial(v.object({
   theme: v.optional(v.picklist(['dark', 'light', 'system'])),
   notificationLevel: v.nullable(v.picklist(['normal', 'persistent'])),
   notificationsSilenced: v.boolean(),
+  // How much they hear of each kind of thing, and from whom less.
+  notices: noticeSettingsSchema,
+  emails: emailChoicesSchema,
   subtitleLanguages: v.array(v.string()),
   subtitlesAlways: v.boolean(),
   subtitlePrompt: v.boolean(),
@@ -583,9 +591,12 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
     if (config && Object.keys(settings.features ?? {}).some(key =>
       !(key==='requests' && before?.homeRequestsGranted) && !userFeatureGrant(config, current, key as Feature)))
       throw new AppError(403, 'One of these features is unavailable to your account.', 'feature_disabled');
-    const { social, socialNotifications, ...preferences } = settings;
+    const { social, socialNotifications, notices, emails, ...preferences } = settings;
+    const mails = emails && { ...current.settings.emails, ...emails };
     const patch = {
       ...preferences,
+      ...(notices ? { notices: { ...current.settings.notices, ...notices, ...(notices.how ? { how: { ...current.settings.notices?.how, ...notices.how } } : {}) } } : {}),
+      ...(mails ? { emails: mails, emailsSince: emailsSince(current.settings.emails, current.settings.emailsSince, mails) } : {}),
       ...(settings.features ? { features: { ...current.settings.features, ...settings.features } } : {}),
       ...(social || socialNotifications ? { social: {
         ...current.settings.social,
@@ -604,7 +615,8 @@ export async function updateUserSettings(actor: SessionUser | null, input: unkno
   return settings;
 }
 
-async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) {
+/** Ends what is open in someone's home: the devices it is shared on, and whatever its managed profiles play. */
+export async function closeWithdrawnHome(tx: ReturnType<typeof getSql>,ownerId:string) {
   await tx`DELETE FROM sessions WHERE user_id=${ownerId} AND (home_picker OR home_profile_id IS NOT NULL)`;
   const stopped = await tx`UPDATE playback_sessions s SET state='stopped',updated_at=now()
     FROM home_profiles p JOIN users u ON u.id=p.member_id AND u.password_hash IS NULL

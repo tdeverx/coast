@@ -17,7 +17,7 @@
     /** At `tight` they touch and flow together, at `gap` they stay apart. */
     gap?: 'tight' | 'nest' | 'gap';
     /** How they line up when they are not all as high. */
-    at?: 'middle' | 'top';
+    at?: 'middle' | 'top' | 'bottom';
     /** Under each other, as wide as there is room, instead of side by side. */
     down?: boolean;
     children: Snippet;
@@ -30,6 +30,7 @@
 <style>
   :global(.coastal-group) { display: flex; align-items: center; width: max-content; }
   :global(.coastal-group[data-at='top']) { align-items: start; }
+  :global(.coastal-group[data-at='bottom']) { align-items: end; }
   :global(.coastal-group[data-down]) { flex-direction: column; align-items: stretch; width: auto; }
   :global(.coastal-group[data-gap='tight']) { gap: var(--space-tight); }
   :global(.coastal-group[data-gap='nest']) { gap: var(--space-nest); }

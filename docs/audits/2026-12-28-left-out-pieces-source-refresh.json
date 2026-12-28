@@ -1,0 +1,27 @@
+{
+  "epoch": "left-out-pieces-2026-12-28",
+  "baseline": "38c0688042f8f22cff052728ddb3ce7a0d83ff94",
+  "blanketAcceptance": false,
+  "review": [
+    "Six approved pieces that had not reached the new interface: Backstage in the sidebar with the first things that wait, the large caption for what is about right now on every page, automations as a full screen canvas with their options in the sidebar, an example card while card looks are set up, a collection across For You with what is in it, and a button to delete a party message.",
+    "No table changed. One address is new: `DELETE /api/v1/synced/{id}/messages/{messageId}`, only for the host of that party and only for a message in it, both checked on the server. An administrator who may change People still deletes in any party. Tests run both, and everyone who may not, against PostgreSQL. It asks first."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "4ba86ea3790b67fe4941c5a0483488c34eecf8d1454be6d6a4678b845c9b05a4",
+      "current": "dc736e271f49e424627f22f5cb8e4fd73c842a023cfd72341cd97d31fe9f5379"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "22a607a0d980ead3707bf4e9083d72983a851ff0b5b516fdeeb2fc9eb0dbf682",
+      "current": "06f60d96c02a2941998c13cb98af24da531e59f0ea8710fceed4dea35447d849"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "022427dd023986e20c900e1457b483b58ec0c2adf97744ccc970496da9e2a924",
+      "current": "42f24d84900805a6e4272f3d0acffde658e1142ceaf4443e8552c47589c2bf0b"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "dd29ed61f47a0aea65218c1977dc61f9cd5a40184092a3007444f47b908b73e0",
+      "current": "297f5f4a69f9b890528fe9307092f3f483fc15351442ca29c02e1ebd120a74d0"
+    }
+  }
+}

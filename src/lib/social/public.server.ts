@@ -39,7 +39,7 @@ export async function publicDetails(id:string,includeChildren=true) {
  const parentIds=await getSql()`select parent_id from media_relationships where child_id=${id} and kind in ('contains','collection','franchise') union select show_id from episodes where media_id=${id}`;
  const seasonRows=includeChildren?await getSql()<{mediaId:string;showId:string;seasonNumber:number}[]>`select media_id as "mediaId",show_id as "showId",season_number as "seasonNumber" from seasons where show_id=${id} order by season_number,media_id`:[];
  const seasonItems=new Map((await publicMedia(seasonRows.map((season:{mediaId:string})=>season.mediaId))).map(season=>[season.id,season]));
- return {item,episodes:children.filter(m=>m.kind==='episode'),members:children.filter(m=>!['season','episode'].includes(m.kind)),parents:await publicMedia(parentIds.map((r:{parent_id:string})=>r.parent_id)),cast:[],seasons:seasonRows.map(season=>({...season,title:seasonItems.get(season.mediaId)?.title,item:seasonItems.get(season.mediaId)})),next:null,related:[],collections:[],availability:[],history:[]};
+ return {item,episodes:children.filter(m=>m.kind==='episode'),members:children.filter(m=>!['season','episode'].includes(m.kind)),parents:await publicMedia(parentIds.map((r:{parent_id:string})=>r.parent_id)),cast:[],credits:[],seasons:seasonRows.map(season=>({...season,title:seasonItems.get(season.mediaId)?.title,item:seasonItems.get(season.mediaId)})),next:null,related:[],collections:[],availability:[],history:[]};
 }
 
 /** Guest searches never consult private provider accounts or expose server artwork. */

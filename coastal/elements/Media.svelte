@@ -2,13 +2,15 @@
   One picture. As a card it is the same height everywhere, and the shape sets the width. A title to open is a `Card`, which stands on this.
   A picture that does not load counts as none: the next one it was given is tried, and after the last the icon of what it is stands there, never the browser's broken picture.
   One that takes a moment to load is there in a smaller size first, where whoever uses the kit says there is one.
+  One of something that is still on its way can come into focus as that comes nearer, see `clear`.
 -->
 <script lang="ts">
   import Icon, { type IconName } from './Icon.svelte';
+  import Clearing from '../materials/Clearing.svelte';
   import { softened } from '../materials/softer';
   import { firstOf, missed } from './missing';
   import Text from './Text.svelte';
-  let { art, name, shape = 'poster', size = 'card', large = false, icon, says }: {
+  let { art, name, shape = 'poster', size = 'card', large = false, icon, says, clear }: {
     /** Its picture, or several to try in turn: the next one is only asked for when the one before did not load. */
     art?: string | string[];
     /** Without a picture, a circle shows its first letter. */
@@ -23,6 +25,8 @@
     icon?: IconName;
     /** Words in its place where it has neither a picture nor an icon: a name, or its first letter. */
     says?: string;
+    /** How near it is, from 0, only its colours, to 1, sharp. Leave it out for one that is there. */
+    clear?: number;
   } = $props();
   const all = $derived(typeof art === 'string' ? [art] : art ?? []);
   /** How many of them did not load. One that failed anywhere in the last while is passed over without asking. */
@@ -32,8 +36,10 @@
   $effect.pre(() => { void all.join('\n'); past = 0; });
 </script>
 
+{#snippet drawn()}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}{/snippet}
+
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
-  {#if picture}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}
+  {#if picture}{#if clear === undefined}{@render drawn()}{:else}<Clearing {clear}>{@render drawn()}</Clearing>{/if}
   {:else if shape === 'circle' && name}<Text role={large ? 'hero' : size === 'card' ? 'title' : 'body'}>{[...name][0].toLocaleUpperCase()}</Text>
   {:else if icon}<span class="none"><Text quiet><Icon name={icon} size={size === 'control' ? 'normal' : 'large'} /></Text></span>
   {:else if says}<span class="none words"><Text role={[...says].length === 1 ? 'title' : 'body'}>{says}</Text></span>{/if}

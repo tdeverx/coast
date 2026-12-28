@@ -2,15 +2,19 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card } from 'coastal';
+  import { Button, Card, type CardBadge } from 'coastal';
   import { iconOf, isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import type { Shown } from '../titles';
   import { facesOf, heroOf } from '../titles';
   import { untrack, type Snippet } from 'svelte';
-  import { badgesOf, type BadgeId, type Kind } from './badges';
+  import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import { intoParty } from '../hub/going.svelte';
+  import { badges, badgesOf, type BadgeId, type Facts, type Kind } from './badges';
+  import { looksUp, minute, parties, playing, told } from './facts.svelte';
   import { filmed, growing, Showing } from './growing.svelte';
   import type { Known } from './known.svelte';
+  import { making } from '../lists/making.svelte';
   import { canOf } from './menu/can';
   import { changed } from './menu/changed.svelte';
   import CatalogueMenu from './menu/CatalogueMenu.svelte';
@@ -18,12 +22,16 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, caption = false, guide = false, known, here = false, still = false, shows, place, picture, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, small = false, aside = false, caption = false, guide = false, known, here = false, still = false, slim, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
     /** One of a few worth stopping at: a large card, with its logo and what is always true of it. */
     large?: boolean;
+    /** Where very many stand together: only its picture and its menu. */
+    small?: boolean;
+    /** It steps back behind the ones beside it. */
+    aside?: boolean;
     caption?: boolean;
     /** Among all the parts of one thing, where what you have seen is worth knowing whichever badges you picked. */
     guide?: boolean;
@@ -33,6 +41,8 @@
     here?: boolean;
     /** In a line of a row that has several, or in the side: a small card with its name beside it. */
     place?: 'side';
+    /** Whether it is closed, in a row of `Strip`s. The tick is a button there, and closed it is all there is on it. */
+    slim?: boolean;
     /** Drawn in place of its picture, for a row that shows its cards in another way. */
     picture?: Snippet;
     /** Nothing happens when someone stays on it, where a row has no room for a card that grows. */
@@ -46,23 +56,31 @@
   } = $props();
   const kind = $derived(title.kind);
   /** The kind whose look and badges it has. */
-  const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' ? kind : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
+  const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' || kind === 'book' || kind === 'game' ? kind : kind === 'comic' || kind === 'volume' ? 'book' : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
   const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
+  const can = $derived(canOf(page.data));
+  // What only some badges need is looked up while one of them has a place on this kind of card.
+  const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
+  const asks = $derived([...mine].some(looksUp)), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social', 'planning']));
+  $effect(() => (asks ? told.show(work, revision) : undefined));
+  $effect(() => { if (mine.has('playing')) playing.look(); });
+  $effect(() => (mine.has('join') ? parties.show() : undefined));
+  const party = $derived(mine.has('join') ? parties.of(work) : undefined);
   // What its menu changed since comes over what the row said.
-  const now = $derived({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id] });
+  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id], playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
-  const told = $derived(large && title.item ? heroOf(title.item) : undefined);
-  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : told?.facts?.join(', ') || title.line);
+  const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
+  const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);
   /** Said on a large one, where a press goes. */
   const leads = $derived(!large ? undefined : kind === 'collection' ? { icon: 'collection' as const, label: 'See all' } : { icon: 'info' as const, label: 'Learn more' });
-  const can = $derived(canOf(page.data));
-  // While several are picked a press picks this one, and nothing else comes up on it.
-  const target = $derived(targetOf(title)), picking = $derived(picks.on), picked = $derived(picking && !!target && picks.has(target.id));
+  // While several are picked, or put into a list, a press picks this one, and nothing else comes up on it.
+  const target = $derived(targetOf(title)), putting = $derived(making.on), picking = $derived(picks.on || putting), picked = $derived(picking && !!target && (putting ? making : picks).has(target.id));
+  const flip = () => { if (!target) return; if (putting) making.flip(target.id, title); else picks.flip(target); };
   const onpick = $derived(target && (() => picks.start(target)));
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
-  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
+  const film = $derived(filmed(title, can.play)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
   let rests = $state(false);
   // Someone who asked for less movement gets none that they did not start.
   const rest = (picture: HTMLElement, on?: HTMLElement) => {
@@ -73,11 +91,15 @@
   $effect(() => () => { growing.gone(me); if (untrack(() => growing.inPlace) === me) growing.inPlace = undefined; });
   /** Its trailer is on it, so what to do with it stands at its foot and not in the middle. */
   const plain = $derived(!!shows || (rests && !!own?.film));
-  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); if (target) picks.flip(target); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
+  const go = (event: MouseEvent) => { if (picking) { event.preventDefault(); flip(); } else if (onopen) { event.preventDefault(); onopen(); } else if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); void goto(title.href); } };
   const corners = $derived.by(() => {
+    if (slim) return { 'top-left': ['watched'] };
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids?.includes('watched'));
     return guide && !placed ? { ...set, 'top-left': [...(set['top-left'] ?? []), 'watched'] } : set;
   });
+  /** Whether you have seen it, as something to press. What still has to come cannot have been seen. */
+  const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, tone: now.watched && places.coloured('watched') ? badges.find(({ id }) => id === 'watched')?.tone : undefined, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
+  const ticks = $derived(slim !== undefined && !picking && !now.comes);
 </script>
 
 <svelte:window onpointermove={own && rests ? own.stir : undefined} />
@@ -96,8 +118,8 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : 'card'} logo={told?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
-      badges={[...badgesOf(now).map((badge) => ({ ...badge, menu: picking ? undefined : behind[badge.id] })), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
+    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+      badges={small && !picking ? [] : [...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}
       trailer={showing?.film && plain ? { ...showing.film, play: (shows ? shows.there && shows.open : rests) && !growing.covered && !showing.over, sound: growing.sound, onplay: showing.starts, onend: showing.ends, onfail: showing.fails } : undefined} />

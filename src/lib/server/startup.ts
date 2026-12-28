@@ -9,6 +9,8 @@ import { stopProviderMaintenance } from '#lib/providers/maintenance.server.js';
 import { runtimeEvidence } from './diagnostics/runtime';
 import {closeDb} from './db';
 import { closeAllLines } from '#lib/playback/synced/lines.server.js';
+import { dressEveryone } from '#lib/core/profile/avatar-storage.server.js';
+import { classifyFailure, logDiagnostic } from './diagnostics';
 import { startBackupScheduler } from '#lib/backups/service.server.js';
 
 type Runtime = { register?: () => void; initialization: Promise<void>; stop: () => void };
@@ -52,6 +54,8 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
     await initializeReadingCache();
     if(processState[runtimeKey]!==runtime)return;
     registerHandlers?.();
+    // Nobody waits for a picture, and the next start tries again.
+    void dressEveryone().catch((cause) => logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)}));
     runtimeEvidence.start();
     process.once('SIGTERM',onShutdown);process.once('SIGINT',onShutdown);
     process.once('sveltekit:shutdown',onShutdown);

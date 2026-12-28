@@ -1,5 +1,8 @@
 import type {ProviderHttpError} from './provider-fetch';
 
+/** A proxy in front of Coast puts its own page in the place of a 502 or 504, and with it goes the reason. */
+export const plainly = (status: number) => status === 502 || status === 504 ? 503 : status;
+
 /** Upstream authentication is an integration failure, never Coast's own authentication response. */
 export function providerApiError(error:ProviderHttpError) {
   const limited=error.status===429,rejected=error.status===401||error.status===403;

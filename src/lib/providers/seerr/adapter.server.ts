@@ -104,6 +104,18 @@ export const requestSchema = v.object({
 });
 export type SeerrRequest = v.InferOutput<typeof requestSchema>;
 
+// What Radarr and Sonarr are fetching for a title, as Seerr last saw their queues. A season pack is there once per episode.
+const downloadsSchema = v.fallback(v.array(v.object({
+  size: v.number(), sizeLeft: v.number(), estimatedCompletionTime: v.nullish(v.string()),
+  episode: v.nullish(v.object({ seasonNumber: v.optional(v.number()) })),
+})), []);
+const movingSchema = v.object({ media: v.optional(v.object({ downloadStatus: v.optional(downloadsSchema, []), downloadStatus4k: v.optional(downloadsSchema, []) })) });
+export type SeerrDownload = v.InferOutput<typeof downloadsSchema>[number];
+/** Everything of a request that Seerr takes over when it is changed: what is left out there is lost. */
+const keptSchema = v.object({
+  profileId: v.nullish(v.number()), rootFolder: v.nullish(v.string()), languageProfileId: v.nullish(v.number()), tags: v.nullish(v.array(v.number())),
+});
+
 /** Seerr admits seasons whose selected-quality status is unknown or deleted. */
 export function seerrSeasonCoverage(status?: number): 'Available' | RequestSeasonBlockReason | undefined {
   switch (status) {
@@ -434,6 +446,35 @@ export class SeerrAdapter {
   }
   async requestDetails(requestId: number) {
     return v.parse(requestSchema, await this.call(`/request/${requestId}`));
+  }
+  /** One request with what is being fetched for it right now. */
+  async moving(requestId: number) {
+    const answer = await this.call(`/request/${requestId}`), request = v.parse(requestSchema, answer), { media } = v.parse(movingSchema, answer);
+    return { request, downloads: (request.is4k ? media?.downloadStatus4k : media?.downloadStatus) ?? [] };
+  }
+  /** The free room in bytes where one of its servers keeps things. Unknown when it doesn't say. */
+  async freeRoom(kind: DiscoverKind, serverId: number) {
+    const { rootFolders } = v.parse(v.object({ rootFolders: v.optional(v.array(v.object({ freeSpace: v.nullish(v.number()) })), []) }), await this.call(`/service/${kind === 'movie' ? 'radarr' : 'sonarr'}/${serverId}`));
+    const free = rootFolders.flatMap(({ freeSpace }) => (freeSpace ? [freeSpace] : []));
+    return free.length ? Math.max(...free) : undefined;
+  }
+  /** Other seasons in a request that still waits for an answer. Seerr can't change its quality. */
+  async change(requestId: number, seasons: number[]) {
+    const answer = await this.call(`/request/${requestId}`), request = v.parse(requestSchema, answer), kept = v.parse(keptSchema, answer);
+    if (request.status !== 1) throw new ProviderActionError('This request was answered already.', 'invalid-request');
+    const now = request.seasons.map((season) => season.seasonNumber);
+    if (now.length === seasons.length && seasons.every((season) => now.includes(season))) return seasons;
+    const changed = await this.call(`/request/${requestId}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        mediaType: 'tv', seasons, serverId: request.serverId ?? undefined, profileId: kept.profileId ?? undefined, rootFolder: kept.rootFolder ?? undefined,
+        languageProfileId: kept.languageProfileId ?? undefined, tags: kept.tags ?? undefined,
+      }),
+    });
+    const saved = v.safeParse(requestSchema, changed);
+    // Without a request in the answer nothing was left to ask for, and Seerr kept what it had.
+    if (!saved.success) throw new ProviderActionError(requestDeliveryMessages['request-covered'], 'request-covered');
+    return saved.output.seasons.length ? saved.output.seasons.map((season) => season.seasonNumber) : seasons;
   }
   async manage(requestId: number, action: 'cancel' | 'approve' | 'decline') {
     const me = await this.user();

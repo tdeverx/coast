@@ -73,6 +73,12 @@
       <Stack center gap="nest">{#if inviter}<Card shape="circle" name={inviter} art={inviterAvatar ?? undefined} />{/if}<Text>{line}</Text></Stack>
       <Button wide tinted icon="arrow" label="Join" onclick={() => arrival.go('you')} />
     {:else}<Text quiet>{line}</Text>{@render fields()}{/if}
+  {:else if step === 'claim'}
+    <Stack center><Card shape="circle" name={arrival.name} art={arrival.face} /></Stack>
+    {#if wrong}<Cells label="This link" state="wrong" message={wrong}><Cell icon="refresh" label="Try again" busy={arrival.busy} onclick={arrival.claims} /></Cells>
+    {:else}<Button wide tinted icon="arrow" label="Continue" busy={arrival.busy} disabled={!arrival.claim} onclick={() => arrival.go('you')} />{/if}
+  {:else if step === 'claimed'}
+    <Button wide tinted icon="arrow" label="Open Coast" onclick={arrival.open} />
   {:else if step === 'safe'}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong ?? 'You can add the others later, in Security.'}>{@render passkey()}{#if arrival.address}{@render mail()}{/if}<Cell icon="key" label="Password" opens onclick={() => arrival.go('choose')} /></Cells>
   {:else if step === 'waits'}
     <Button wide icon="logout" label="Log out" onclick={arrival.out} />
@@ -86,7 +92,7 @@
         {:else if jellyfin && (jellyfin.linked || jellyfin.makes || jellyfin.services.length)}{@const own = !jellyfin.linked && !!jellyfin.services.length && (!jellyfin.makes || jellyfin.makes.choice)}<Cell icon="server" label={jellyfin.name ?? 'Jellyfin'} value={library} opens={own} onclick={own ? () => arrival.go('library') : undefined} />{/if}
         {#if trakt?.linked}<Cell icon="history" label="Trakt" value="Connected" />
         {:else}{#each trakt?.services ?? [] as { id, name } (id)}<Cell icon="history" label={name} value={needs === 'trakt' ? 'Needed' : 'Later'} opens onclick={() => arrival.trakt(id)} />{/each}{/if}
-        <Cell icon="image" label="Picture" value={arrival.face ? 'Picked' : 'Later'} opens onclick={() => arrival.go('picture')} />
+        <Cell icon="image" label="Picture" value="Change" opens onclick={() => arrival.go('picture')} />
       {/if}
     </Cells>
     <Button wide tinted icon="arrow" label="Open Coast" busy={arrival.busy} disabled={!arrival.may} onclick={arrival.open} />

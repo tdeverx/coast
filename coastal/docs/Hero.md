@@ -16,7 +16,7 @@ A picture to every edge with words standing on the foot of it, and what you can 
 | `onopen` | `(title: Featured) => void` |  | What a press anywhere on it does, for one between the rows. The same as its main button. |
 | `onplace` | `(id: string, seconds: number) => void` |  | Where a trailer is, in seconds, a few times a second and when it stops, to hand to the next place that shows this title. |
 | `actions` | `Snippet<[title: Featured]>` |  | The `Button`s for a title: the main one first, on clear glass, then icons without glass. |
-| `row` | `Snippet` |  | A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. |
+| `row` | `Snippet` |  | A row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. For `across`, which grows by it. |
 
 <!-- /options -->
 
@@ -53,16 +53,21 @@ The same piece further down a page, for something worth stopping at. It shows pi
 <Page {hero}>
   <Section title="New to you">…</Section>
   <Hero place="across" titles={[film]} {menu} onopen={open} {actions} />
-  <Section title="Universes">
-    {#each universes as { id, name, art, many } (id)}<Card size="large" shape="wide" {name} {art} line={`${many} titles`} onclick={() => open(id)} />{/each}
+  <Section title="Worlds">
+    {#each worlds as { id, name, art, many } (id)}<Card size="large" shape="wide" {name} {art} line={`${many} titles`} onclick={() => open(id)} />{/each}
   </Section>
 </Page>
 ```
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
-- **A few of them**, or many titles as one, like a universe, are large [Card](Card.md)s in a `Section`.
+- **A few of them**, or many titles as one, like a world, are large [Card](Card.md)s in a `Section`.
 - **Pressing it** anywhere but on a button does `onopen`, like on a card. It runs off both sides and has no edge to lift by, so it stays as it is, and only its buttons answer.
-- **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. It grows by as much as the row is high. A card in it has its own menu.
+- **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. It grows by as much as the row is high. A card in it has its own menu.
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.
 
 While there is a [Rail](Rail.md), its words and buttons keep clear of it, and its picture goes on under it.
+
+### Someone, or a place
+
+- **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
+- **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.

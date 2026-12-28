@@ -10,7 +10,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `onclose` | `() => void` |  | Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. |
 | `label` | `string` | required |  |
 | `header` | `Snippet` |  | Stays put along the top, and may take the whole side. It places itself. |
-| `preview` | `Snippet` |  | Stays put at the top, under the header, and the content scrolls away under it: what the content is about, or changes. |
+| `preview` | `Snippet` |  | Part of the header: stays put under it, comes and goes in focus, and the content runs out behind it. What the content is about, or changes. |
 | `foot` | `Snippet` |  | Stays put in the middle of the foot, on the blur, like a button that leads further down. |
 | `footed` | `boolean` | `true` | Brings the foot in, and out again. |
 | `corner` | `Snippet` |  | Stays put in the right-hand corner of the foot, whatever the content is and also while the header has the whole side, like the button for settings. |
@@ -51,7 +51,9 @@ It slides in step with the glass (`useMotion` in `materials/linked.svelte.ts`), 
 
 A `header` stays put along the top, over the content and its blurs. When it opens over the whole side, like `Switcher`, set `covered`, and the content goes out of focus, as it does for a page, until it closes.
 
-A `preview` stays put at the top while the content scrolls away under it. It is for a side that is as wide as the screen and changes something you then could not see: that stands there, and its options under it. Where the page is still in sight next to the side, leave it out.
+A `preview` is part of the header: it stays put under it, and the content runs out behind it. It is for what everything in the content is about, like the ticket of a party while you plan that. Or for a side that is as wide as the screen and changes something you then could not see: that stands there, and its options under it. It comes and goes in focus, and the content moves along to where it ends.
+
+A [Card](Card.md) that is pressed in it stays where it is on the screen, whatever comes, grows or goes above it because of that. So picking several, one after another, never moves the next one away.
 
 A `corner` stays put in the right-hand corner of the foot, over the content and the blur, and goes on being the same button whatever page is there, also while the header has the whole side. The `foot` stands in the middle of the same line, so what is in it has to be short enough to leave the corner free: one button of a word or two.
 

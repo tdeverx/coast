@@ -1,0 +1,18 @@
+{
+ "epoch": "week-and-before-2026-12-27",
+ "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
+ "blanketAcceptance": false,
+ "review": [
+  "Upcoming and For You of the new interface show the week that comes and what there is to watch before something is out or back (27 December 2026). Of the pinned files only the generated list of what uses which piece changed: one more file draws a row. It was written by bun run ui:inventory."
+ ],
+ "files": {
+  "src/routes/(classic)/ui-preview/usage.json": {
+   "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+   "current": "558d10d54328e201e6c8c0cbc1ad4b98f0451ddee9c2a86beffcc0b58d935da0"
+  },
+  "tests/performance-audit-register.test.ts": {
+   "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+   "current": "40d2e43b217e57a70d803841c3ed8174758d76b4e067fa03c583ec1148a03cb8"
+  }
+ }
+}

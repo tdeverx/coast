@@ -8,7 +8,8 @@ import { getJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import {logDiagnostic,classifyFailure} from '#lib/server/diagnostics/index.js';
 import { waitSharedRequests, waitSharedRetry } from './request-leases.server';
 import { encodingBitrate, playbackLimits, shareCompletionGraceMinutes, shareIdleMinutes, viewerIdleSeconds } from './policy';
-import {allocateViewers} from './allocation';
+import {allocateViewers,partyShare} from './allocation';
+import { guestAwaySeconds } from './guest-policy';
 
 // Admission and cleanup use the same cutoff for their joined playback share (s).
 function viewerIdleCutoff(db:ReturnType<typeof getSql>,vrchatMinutes:number) {
@@ -34,7 +35,10 @@ export async function reserveViewer(ownerId:string,viewerId:string,force=false,r
     const active=await tx<{id:string;target:'website'|'vrchat';desired_bitrate:number|null}[]>`select v.id,s.target,v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id where s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and v.ended_at is null
       and v.last_seen_at>${viewerIdleCutoff(tx,config.vrchatViewerIdleMinutes)}
       order by v.created_at,v.id limit 21`;
-    const rates=allocateViewers(budget,active,viewer,playbackLimits(config.maxBitrateMbps,owner.settings).personal);
+    // Everyone in a party plays at the same time, so whoever presses play first leaves room for the others.
+    const [party]=await tx<{people:number}[]>`select greatest(2,count(*))::int as people from share_viewers w join playback_shares s on s.id=w.share_id where s.id=(select share_id from share_viewers where id=${viewerId}) and s.together and s.page='next' and (w.host or w.coming_at is not null or w.here_at>now()-${guestAwaySeconds}*interval '1 second') having count(*)>0`;
+    const personal=playbackLimits(config.maxBitrateMbps,owner.settings).personal;
+    const rates=allocateViewers(budget,active,viewer,party?Math.min(personal,partyShare(budget,party.people)):personal);
     const excess=active.filter(row=>!rates.has(row.id)).map(row=>row.id);
     const cleanup=excess.length?await tx<ReleasedSession[]>`with ended as (
       update share_viewers set ended_at=now(),desired_bitrate=null where id in ${tx(excess)} returning playback_id

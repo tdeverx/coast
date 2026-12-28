@@ -4,15 +4,17 @@
   import { message } from '#lib/ui/client.js';
   import { pictureOf } from './picture';
   import { find, packs, pictures, setsOf } from './pictures';
-  let { name, face, pack, page = false, wear, onopen }: {
+  let { name, face, pack, own = true, page = false, wear, onopen }: {
     name: string;
     face?: string;
     /** Only the pictures of this one. */
     pack?: string;
+    /** One from their own device too. Not for a guest, whom nobody knows. */
+    own?: boolean;
     /** On a page of its own, not in the sidebar. */
     page?: boolean;
     /** Puts it on. Throws when Coast would not have it. */
-    wear: (face: string | null) => Promise<unknown>;
+    wear: (face: string) => Promise<unknown>;
     onopen: (id: string) => void;
   } = $props();
   /** Before someone looks for anything, only the titles with a row's worth of them. */
@@ -20,10 +22,10 @@
   let words = $state(''), busy = $state(false), wrong = $state<string>(), going = $state<string>();
   const only = $derived(packs.find(({ id }) => id === pack)), found = $derived(find(words)), sets = $derived(setsOf(found, words ? 1 : several)), now = $derived(going ?? face);
   const known = $derived(pictures.find(({ art }) => art === now));
-  async function puts(what: () => string | null | Promise<string | null>) {
+  async function puts(what: () => string | Promise<string>) {
     if (busy) return;
     busy = true; wrong = undefined;
-    try { const next = await what(); going = next ?? undefined; await wear(next); } catch (cause) { wrong = message(cause); } finally { busy = false; going = undefined; }
+    try { const next = await what(); going = next; await wear(next); } catch (cause) { wrong = message(cause); } finally { busy = false; going = undefined; }
   }
 </script>
 
@@ -34,11 +36,10 @@
 {#snippet top()}
   <Profile {name} art={now} line={known ? known.from : now ? 'Your own picture' : 'No picture yet'} />
   {#if !only}
-    <Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
+    {#if own}<Cells label="Your own" disabled={busy} state={wrong ? 'wrong' : undefined} message={wrong}>
       <Cell icon="upload" label="From this device" {busy}><Field kind="file" accept="image/png,image/jpeg,image/webp,image/gif" onfiles={(files) => { const file = files[0]; if (file) void puts(() => pictureOf(file)); }} /></Cell>
-      {#if face}<Cell icon="trash" label="Take it off" onclick={() => void puts(() => null)} />{/if}
-    </Cells>
-    <Cells label="Look for one"><Cell icon="search" label="Find"><Field kind="search" placeholder="A name or a title" bind:value={words} /></Cell></Cells>
+    </Cells>{/if}
+    <Cells label="Look for one" state={!own && wrong ? 'wrong' : undefined} message={own ? undefined : wrong}><Cell icon="search" label="Find"><Field kind="search" placeholder="A name or a title" bind:value={words} /></Cell></Cells>
     {#if words && !found.length}<Empty icon="search" title="Nobody by that name" />{/if}
   {/if}
 {/snippet}

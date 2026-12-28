@@ -169,11 +169,12 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
 
 /** A page someone was on, and how far down. */
 export type Step = { href: string; name: string; top: number };
-const pathOf = (href: string) => href.split(/[?#]/)[0];
+/** What tells one page from another. Lists have one address, and each is a page of its own. */
+export const pathOf = (href: string) => { const { pathname, searchParams } = new URL(href, 'http://coast'); return pathname === '/lists' ? `${pathname} ${searchParams.get('view') ?? 'watchlist'}` : pathname; };
 /** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */
 export function trailed(trail: readonly Step[], from: Step, to: string, core: readonly string[]): Step[] {
   if (pathOf(from.href) === pathOf(to)) return [...trail];
-  if (core.includes(pathOf(to))) return [];
+  if (core.some((one) => pathOf(one) === pathOf(to))) return [];
   const last = trail.at(-1);
   return last && pathOf(last.href) === pathOf(to) ? trail.slice(0, -1) : [...trail, from];
 }

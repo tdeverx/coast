@@ -1,3 +1,4 @@
+import { noteNear } from '#lib/social/near.server.js';
 import {classifyCredits,type PlaybackSegment,type PlaybackChapter} from './credits';
 import {providerCache} from '#lib/server/utils/provider-cache.js';
 import { homePlaybackBudget } from '#lib/sharing/home-budget.server.js';
@@ -820,7 +821,8 @@ export async function progressPlayback(userId: string, sessionId: string, input:
   v.parse(uuid, sessionId);
   // Fetch optional evidence before taking feature/account/report locks. Recheck its identity below.
   const markers=data.event==='start'?undefined:await trustedPlaybackMarkers(userId,sessionId,true).catch(()=>undefined);
-  return getDb().transaction(async (tx) => {
+  let began: string | undefined;
+  const result = await getDb().transaction(async (tx) => {
     await lockFeaturePolicyInTransaction(tx,userId);
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId},0))`);
     const [session] = await tx
@@ -834,8 +836,11 @@ export async function progressPlayback(userId: string, sessionId: string, input:
         )
       );
     if (!session || session.shareId) throw new Error('This playback session has expired.');
-    return applyPlaybackReport(tx, session, {data, markers});
+    return applyPlaybackReport(tx, session, {data, markers, onbegan: () => { began = session.mediaId; }});
   });
+  // Friends at the same episode hear of it. Nothing of playing waits for that, or fails with it.
+  if (began) void noteNear(userId, began).catch(cause => logDiagnostic('warn', 'job.failed', {stage:'friend-near',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)}));
+  return result;
 }
 
 // Both callers hold the feature and user locks. Supersession uses only
@@ -843,7 +848,7 @@ export async function progressPlayback(userId: string, sessionId: string, input:
 async function applyPlaybackReport(
   tx: Parameters<Parameters<Database['transaction']>[0]>[0],
   session: typeof playbackSessions.$inferSelect,
-  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>}
+  report: 'superseded' | {data: v.InferOutput<typeof playbackReport>; markers?: Awaited<ReturnType<typeof trustedPlaybackMarkers>>; /** They watched long enough to count as having begun. */ onbegan?: () => void}
 ) {
     const {id: sessionId, userId} = session;
     const data: v.InferOutput<typeof playbackReport> = report === 'superseded'
@@ -912,6 +917,7 @@ async function applyPlaybackReport(
     const minimumPlayedSeconds=videoPlaybackMinimum(duration);
     const qualified = playedSeconds >= minimumPlayedSeconds;
     const firstQualifiedReport = qualified && session.playedSeconds < minimumPlayedSeconds;
+    if (firstQualifiedReport && !stop && report !== 'superseded') report.onbegan?.();
     const sourceEventId = `playback:${session.viewingId ?? session.id}`;
     const [completed] = qualified ? await tx.select({ id: trackingEvents.id }).from(trackingEvents).where(and(
       eq(trackingEvents.userId, userId), eq(trackingEvents.source, 'playback'), eq(trackingEvents.sourceEventId, sourceEventId)
@@ -1063,10 +1069,12 @@ export async function streamPlayback(
   const requestedPlaylist = /\.m3u8(?:\?|$)/i.test(path);
   request.signal.throwIfAborted();
   const fetchConfig = { ...(await instanceFetchConfig(instance)), timeoutMs: 20000 };
+  const piecesOf = (range?: string | null) => { const own = new Headers(headers); own.delete('Range'); if (range) own.set('Range', range); return own; };
   const piece = !shareId && session.mediaType === 'video' && session.delivery === 'hls' && session.providerSessionId && request.method === 'GET' && !requestedPlaylist
     ? await streamPiece({
-        userId, mediaId: session.mediaId, sessionId: session.id, instanceId: instance.id, path, signal: request.signal,
-        read: (path, signal) => secureProviderFetch(fetchConfig, path, { headers, signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
+        userId, mediaId: session.mediaId, sessionId: session.id, instanceId: instance.id, path, range: headers.get('Range'), signal: request.signal,
+        // Without the part the player asked for: Coast cuts that from the whole piece itself.
+        read: (path, signal, range) => secureProviderFetch(fetchConfig, path, { headers: piecesOf(range), signal }, { stream: true, maxBytes: 128 * 1024 ** 3 }),
         stop: (deviceId, playSessionId) => adapter.stopEncoding(deviceId, playSessionId),
         stopOwn: () => adapter.stopEncoding(session.providerDeviceId ?? userId, session.providerSessionId!),
         ping: playSessionId => adapter.keepEncoding(playSessionId),
@@ -1220,12 +1228,13 @@ export async function getTrailer(userId: string, mediaId: string,signal?:AbortSi
     }
   return {url:null,crop:null};
 }
-export async function streamTrailer(
+/** Which trailer an address is about, once this account may still see what it belongs to. Otherwise the answer to give. */
+export async function openTrailer(
   userId: string,
   mediaId: string,
   request: Request,
   viewer?: TrailerViewer
-): Promise<Response> {
+) {
   await requireFeature(userId,'playback');
   await requireFeature(userId,'screen');
   const resource = new URL(request.url).searchParams.get('resource');
@@ -1241,6 +1250,7 @@ export async function streamTrailer(
         shareId: v.optional(uuid),
         trailerId: v.pipe(v.string(), v.regex(/^[\w-]+$/)),
         sourceId: v.string(),
+        frame: v.optional(v.object({ width: v.number(), height: v.number() })),
         expiresAt: v.number(),
       }),
       JSON.parse(await decryptCredential(resource))
@@ -1265,6 +1275,16 @@ export async function streamTrailer(
     )
     .limit(1);
   if (!access) return new Response('Trailer unavailable.', { status: 403 });
+  return payload;
+}
+export async function streamTrailer(
+  userId: string,
+  mediaId: string,
+  request: Request,
+  viewer?: TrailerViewer
+): Promise<Response> {
+  const payload = await openTrailer(userId, mediaId, request, viewer);
+  if (payload instanceof Response) return payload;
   const { connection, instance } = await getJellyfin(userId, payload.connectionId),
     credentials = JSON.parse(await decryptCredential(connection.credentials!)) as {
       accessToken: string;

@@ -5,6 +5,7 @@ import { hashToken, type SessionUser } from '#lib/server/auth/index.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { assertShare, shareViewer, sharedState } from './service.server';
 import { shareTokenPattern } from './policy';
+import { sharedCover } from './cover.server';
 
 // As on the login page, never send private provider artwork URLs to guests.
 export function publicImage(value: string | null) {
@@ -29,12 +30,12 @@ async function resolvePresentation(input: unknown, actor: SessionUser | null, co
     id:string; kind:'movie'|'episode'|'book'|'comic'|'track'; title:string; overview:string|null;
     year:number|null; minutes:number|null; season:number|null; episode:number|null; genres:string[]|null;
     certificate:string|null; trailerKey:string|null;
-    logo:string|null; seriesLogo:string|null; seriesName:string|null; poster:string|null; backdrop:string|null; expiresAt:Date;
+    logo:string|null; seriesLogo:string|null; seriesName:string|null; poster:string|null; backdrop:string|null; expiresAt:Date; page:'classic'|'next';
   }[]>`select s.id,w.kind,coalesce(m.title,a.title,r.title) as title,m.overview,m.year,
     coalesce(e.runtime_minutes,m.runtime_minutes) as minutes,e.season_number as season,e.episode_number as episode,
     t.raw->'artwork'->>'logo' as logo, series.logo as "seriesLogo", series.title as "seriesName",
     t.certificate,t.raw->>'trailerKey' as "trailerKey",
-    m.genres,m.poster_path as poster,m.backdrop_path as backdrop,s.expires_at as "expiresAt"
+    m.genres,m.poster_path as poster,m.backdrop_path as backdrop,s.expires_at as "expiresAt",s.page
     from playback_shares s join works w on w.id=s.work_id
     left join media m on m.id=s.work_id left join episodes e on e.media_id=m.id
     left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id
@@ -51,7 +52,7 @@ async function resolvePresentation(input: unknown, actor: SessionUser | null, co
     where s.id=${share.id} and s.revoked_at is null and s.expires_at>now()`;
   if (!item) throw new AppError(410, 'This invitation is unavailable.');
   // Never forward raw provider records, profile URLs, IDs or account metadata.
-  const {certificate,trailerKey,logo,seriesLogo,seriesName,...base}=item;
+  const {certificate,trailerKey,logo,seriesLogo,seriesName,page,...base}=item;
   // Only a TMDB video key for this exact item, never a caller-supplied ID or URL.
   const trailer=trailerKey && /^[A-Za-z0-9_-]{11}$/.test(trailerKey)
     ? youtubeAsset(trailerKey,'Trailer','TMDB')?.url : undefined;
@@ -59,7 +60,8 @@ async function resolvePresentation(input: unknown, actor: SessionUser | null, co
     certificate:certificate && /^[A-Za-z0-9+ -]{1,12}$/.test(certificate) ? certificate : undefined,
     logo: publicImage(logo) ?? publicImage(seriesLogo),
     showTitle: seriesName && seriesName.length <= 256 ? seriesName : undefined,
-    poster: publicImage(item.poster), backdrop: publicImage(item.backdrop), expiresAt:item.expiresAt.toISOString()}};
+    poster: publicImage(item.poster), backdrop: publicImage(item.backdrop), expiresAt:item.expiresAt.toISOString(),
+    ...(page==='next'?await sharedCover(item.id):{})}};
 }
 
 export async function sharedPresentation(input: unknown, actor: SessionUser | null, cookie?: string) {
