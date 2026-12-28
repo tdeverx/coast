@@ -19,6 +19,8 @@ import type { MakerKind } from '#lib/media/makers.js';
 import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
+/** By hand: for so many days it says all that is on. A longer time says no more than that. */
+const FORTNIGHT = 14;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
 /** Everything that is not watched. */
@@ -310,7 +312,7 @@ export async function tonight(userId: string, from: string, to: string, network?
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
       where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
-    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY))}`));
+    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.min(FORTNIGHT, Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY)))}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
 }
