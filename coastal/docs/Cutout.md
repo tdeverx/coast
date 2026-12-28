@@ -7,7 +7,7 @@ A number or a few words as a window: the picture shows through the letters. A nu
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `text` | `string` | required |  |
-| `art` | `string` |  | What shows through. Without it the letters are ink. |
+| `art` | `string` |  | What shows through. Without it the letters are ink. Another one comes up in the place of the one before, once it has loaded. |
 | `as` | `'words' \| 'number'` | `'words'` | Words stand in a title. A number is cut off right round its digits, so it can stand on the same foot as a card. |
 | `large` | `boolean` | `false` | Words as large as the name in a `Hero`, for what heads a part of a page. |
 | `aside` | `boolean` | `false` | Another one beside it is pointed at. |

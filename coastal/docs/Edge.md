@@ -9,6 +9,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
 | `shown` | `boolean` | `true` | Brings it in, and out again. |
 | `rail` | `boolean` |  | For a side that has a `Rail`: while it is closed a sliver stays, and the rest comes to that. Says whether the rail is there. |
+| `sliver` | `boolean` |  | Along the top or the foot: the very sliver a side with a `Rail` leaves while it is closed, turned to that edge. Its blur comes up over half of itself, and what scrolls away under it runs out into the page on the same curve, as in that `Rail`, whatever blur there is. |
 | `by` | `'slide' \| 'focus'` | `'slide'` | Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
