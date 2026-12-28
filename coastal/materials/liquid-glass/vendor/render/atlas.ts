@@ -331,8 +331,15 @@ export class Atlas {
     // Coast: not for a canvas (see `frameOnCard`), which stays as it is, and on the card, only with this one.
     const canvas = !(image instanceof ImageBitmap);
     if (canvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texSubImage2D(gl.TEXTURE_2D, 0, place.x, place.y, gl.RGBA, gl.UNSIGNED_BYTE, image);
-    if (canvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    try {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, place.x, place.y, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    } catch (refused) {
+      // Coast: one picture the browser lets nobody read is left out. It never takes all glass with it.
+      if (!(refused instanceof DOMException && refused.name === "SecurityError")) throw refused;
+      console.warn("Liquid Glass left out a picture from another site");
+    } finally {
+      if (canvas) gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
   }
 
   /**
