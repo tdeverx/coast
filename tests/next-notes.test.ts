@@ -49,8 +49,8 @@ const all: Row[] = [
   ['subtitles', entry('external-action', 'Home could not confirm a subtitle download'), 'Subtitles never arrived', 'Home took them, then nothing', { side: 'backstage' }],
   ['a home', entry('home-handover', 'Ana wants to give you their home', { subjectId: 'p', body: 'You would look after everyone in it.', destination: '/settings/account?view=profile&home=p' }), 'Ana wants to give you their home', 'You would look after everyone in it.', { waits: true }],
   ['a home that moved', entry('home-handover', 'Theo looks after the home now', { subjectId: null, body: 'You are still in it.' }), 'Theo looks after the home now', 'You are still in it.'],
-  ['someone who asks for access', entry('access-request', 'Kid asks for access'), 'Kid asks for access', 'They have their own account now', { side: 'backstage', waits: true }],
-  ['what an admin said', entry('access-answer', 'You have more to watch now', { body: 'Soon.' }), 'You have more to watch now', 'Soon.'],
+  ['someone who asks for access', entry('access-request', 'Ana asks for library access', { body: 'For Kid, who gets their own account.' }), 'Ana asks for library access', 'For Kid, who gets their own account.', { side: 'backstage', waits: true }],
+  ['what an admin said', entry('access-answer', 'Kid gets library access', { body: 'It starts with their own account.' }), 'Kid gets library access', 'It starts with their own account.'],
   ['an old failure', entry('action-feedback', 'Could not save.'), 'Could not save.', undefined, { out: true }],
   ['something new', entry('comet', 'A comet passed', { body: 'Look up' }), 'A comet passed', 'Look up'],
 ];

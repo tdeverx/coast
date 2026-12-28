@@ -16,7 +16,6 @@ import { SESSION_COOKIE, setSessionCookie } from './cookies';
 import { chooseHomeProfile, claimHomeProfile, homeProfilePicker, lookAtClaim } from './home-profiles.server';
 import { checkLoginRate, createFirstAdmin, requireAdmin, requireUser, type SessionUser } from './index';
 import { beginOnboardingImports, linkOnboarding, onboardingConnections, onboardingPending, onboardingServices, onboardingStatus, onboardingTraktServices, retryInitialImports, startOnboardingTrakt } from './onboarding';
-import { ownAccess } from './people.server';
 import { enter, greets, opened, ownPath, signInPage, startsFresh } from './sign-in.server';
 import { visitorOf } from './visitor.server';
 
@@ -155,12 +154,12 @@ export async function handleArrival(event: From, path: string[], body: () => Pro
       return Response.json(await startOnboardingTrakt(user.id, (await body()).rest, { origin: url.origin, sessionId: locals.home?.sessionId ?? '' }));
     }
     case 'POST claim/look': checkLoginRate(`claim:${event.getClientAddress()}`, 60); return Response.json(await lookAtClaim((await body()).rest.code));
-    // A profile in a home becomes an account. They are in with it right away, and can ask for more than came along.
+    // A profile in a home becomes an account. They are in with it right away.
     case 'POST claim': {
       checkLoginRate(`claim:${event.getClientAddress()}`, 60);
-      const { kept, ...session } = await claimHomeProfile((await body()).rest, visitorOf(event));
+      const session = await claimHomeProfile((await body()).rest, visitorOf(event));
       await startsFresh(session.user.id);
-      return Response.json({ went: await enter(event, session, null), kept, more: await ownAccess(session.user) });
+      return Response.json({ went: await enter(event, session, null) });
     }
     case 'POST welcome/open': {
       const user = requireUser(locals.user);

@@ -31,6 +31,7 @@ export class Homes {
   #last: Promise<unknown> = Promise.resolve();
   #turn = 0;
   ready = $state(false);
+  readonly gives = $derived(!!this.#known.gives);
   busy = $state(false);
   failed = $state('');
   /** What is being done to someone, by their id. */
@@ -38,8 +39,6 @@ export class Homes {
   readonly profiles = $derived(this.#known.profiles.map((one) => this.#going.reduce((now, { id, change }) => (id === one.id ? change(now) : now), one)));
   readonly own = $derived(this.#known.own);
   readonly scope = $derived(this.#known.scope);
-  /** You have an account since a while ago and can ask an admin for more than came along, or did. */
-  readonly more = $derived(this.#known.more);
   one = (id: string) => this.profiles.find((one) => one.id === id);
   mine = (id: string) => this.own.find((one) => one.id === id);
 
@@ -52,7 +51,7 @@ export class Homes {
   }
   /** `who` looks. Someone else gets nothing of what was here. */
   read = async (who = this.#who) => {
-    if (who !== this.#who) { this.#who = who; this.ready = false; this.libraries = undefined; this.#take({ profiles: [], own: [], scope: null, more: null }); }
+    if (who !== this.#who) { this.#who = who; this.ready = false; this.libraries = undefined; this.#take({ profiles: [], own: [], scope: null }); }
     const turn = ++this.#turn;
     this.busy = true;
     try { const now = await api<Living>(`home-profiles${this.owner ? `?${new URLSearchParams({ owner: this.owner })}` : ''}`, undefined, 'GET'); if (turn === this.#turn) { this.#take(now); this.ready = true; this.failed = ''; } }
@@ -124,7 +123,7 @@ export class Homes {
   signOut = (id: string, name: string) => this.#once(id, 'Signing them out', async () => { await this.#does('revokeSessions', { id }); told.say({ icon: 'check', tone: 'success', title: `${name} is signed out` }); });
   sync = (id: string) => this.#once(id, 'Their Jellyfin account', async () => { await this.#does('syncJellyfin', { id }); told.say({ icon: 'check', tone: 'success', title: 'Jellyfin knows what they may do' }); });
   /** Hands back the link, this once. It opens the new way in, also where nobody was before. */
-  promote = (id: string) => this.#once(id, 'The link', async () => (await this.#does('promote', { id })).claim?.replace(`${CLAIM}#`, `${CLAIM_DOOR}#`));
+  promote = (id: string, library: boolean) => this.#once(id, 'The link', async () => (await this.#does('promote', { id, library: String(library) })).claim?.replace(`${CLAIM}#`, `${CLAIM_DOOR}#`));
   keep = (id: string) => this.#once(id, 'Taking the link back', async () => { await this.#does('cancelPromotion', { id }); });
   /** What handing a home over would do. Nothing is done yet. */
   handing = (id: string) => this.#once(id, 'Handing over the home', () => api<HandoverPreview>(`home-profiles/handover/${id}`, undefined, 'GET'));
@@ -139,7 +138,6 @@ export class Homes {
   });
   /** Takes the offer back, or says no to one. */
   end = (id: string) => this.#once(id, 'Your answer', () => this.#hand(id, 'end'));
-  ask = () => this.#once('more', 'Asking', async () => { this.#take({ more: await api<{ asked: boolean }>('access/more', {}) }); });
   /** Out of someone else's home. On a device of that home it goes back to who is watching. */
   leave = (id: string) => this.#once(id, 'Leaving', async () => {
     const { destination } = await this.#does('leave', { id });

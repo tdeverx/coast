@@ -1,9 +1,9 @@
 import { afterAll, afterEach, beforeAll, expect, spyOn, test } from 'bun:test';
 import { closeDb, getSql } from '../src/lib/server/db';
 import { authenticateSession, createFirstAdmin, createUser, newSession, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
-import { beginHomePicker, chooseHomeProfile, claimHomeProfile, homeProfilePicker, listOwnHomeProfiles, lookAtClaim, offerHomePromotion, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
+import { beginHomePicker, cancelHomePromotion, chooseHomeProfile, claimHomeProfile, homeProfilePicker, listOwnHomeProfiles, lookAtClaim, offerHomePromotion, saveHomeProfile } from '../src/lib/server/auth/home-profiles.server';
 import { acceptHandover, endHandover, offerHandover, previewHandover } from '../src/lib/server/auth/home-handover.server';
-import { askForMore, ownAccess, people, settleAsk } from '../src/lib/server/auth/people.server';
+import { people, person, settleAsk } from '../src/lib/server/auth/people.server';
 import { markProved } from '../src/lib/server/auth/security.server';
 import { initialManagedAccess } from '../src/lib/auth/home-profile';
 import { encryptCredential } from '../src/lib/server/security/credentials';
@@ -129,7 +129,7 @@ test.skipIf(!enabled)('an admin leaves the home they hand over, because nobody o
   expect(await listOwnHomeProfiles(admin)).toEqual([]);
 });
 
-test.skipIf(!enabled)('libraries follow the new owner’s own access, and a profile keeps its limits as an account of its own', async () => {
+test.skipIf(!enabled)('libraries follow the new owner’s own access, and an account of its own starts without them and keeps its limits', async () => {
   const db = getSql(), ana = await made('ana-four'), theo = await made('theo-four');
   for (const one of [ana, theo]) await mayHome(one.id);
   const { id: hers, generation } = await jellyfin(ana.id, ids.owner, 'token-owner'), { id: his } = await jellyfin(theo.id, ids.other, 'token-other');
@@ -156,32 +156,82 @@ test.skipIf(!enabled)('libraries follow the new owner’s own access, and a prof
   const [job] = await db`select payload from outbox_actions where kind='jellyfin.member-policy' and payload->>'userId'=${id}`;
   expect(job.payload.defaults.folders).toEqual([movies]);
 
-  const code = await offerHomePromotion(theo, kid.id);
+  // The owner of the home may ask for libraries for them. Taking the link back takes that back.
+  const notes = () => db`select title,body from notifications where user_id=${admin.id} and kind='access-request'`;
+  await offerHomePromotion(theo, kid.id);
+  expect((await people(admin)).asks).toHaveLength(0);
+  await offerHomePromotion(theo, kid.id, true);
+  expect(await notes()).toEqual([{ title: 'theo-four asks for library access', body: 'For Kid, who gets their own account.' }]);
+  await cancelHomePromotion(theo, kid.id);
+  expect(await notes()).toEqual([]); expect((await people(admin)).asks).toHaveLength(0);
+  // A no is heard by whoever asked. Asking again is a new ask, and a yes waits for the account.
+  await offerHomePromotion(theo, kid.id, true);
+  const [first] = (await people(admin)).asks;
+  expect(first).toMatchObject({ userId: id, right: 'libraries', why: 'theo-four asks for them' });
+  await settleAsk(admin, first.id, { grant: false });
+  await offerHomePromotion(theo, kid.id, true);
+  const [ask] = (await people(admin)).asks;
+  await expect(settleAsk(admin, ask.id, { grant: true, until: ends })).rejects.toMatchObject({ status: 409 });
+  await settleAsk(admin, ask.id, { grant: true });
+  expect(await notes()).toEqual([]);
+  expect((await db`select title from notifications where user_id=${theo.id} and kind='access-answer' order by created_at`).map((one: { title: string }) => one.title)).toEqual(['No library access for Kid for now', 'Kid gets library access']);
+  // Nothing about them changes yet, and a new link keeps the yes.
+  expect(await db`select 1 from access_exceptions where user_id=${id}`).toHaveLength(0);
+  const code = await offerHomePromotion(theo, kid.id, true);
+  expect((await people(admin)).asks).toHaveLength(0);
   expect(await lookAtClaim(code)).toMatchObject({ name: 'Kid', home: 'theo-four' });
   down = true;
   await expect(claimHomeProfile({ code, username: 'grown-kid', password })).rejects.toMatchObject({ status: 503 });
   down = false;
   await expect(claimHomeProfile({ code, username: 'theo-four', password })).rejects.toMatchObject({ code: 'username_taken' });
   const claimed = await claimHomeProfile({ code, username: 'grown-kid', password, pin: '2468' });
-  expect(claimed).toMatchObject({ kept: true, user: { id, username: 'grown-kid' } });
-  // Coast's own age limit is Jellyfin's to keep from here on.
+  expect(claimed).toMatchObject({ user: { id, username: 'grown-kid' } });
+  // An admin said yes, so the libraries are theirs, and nothing else holds a full account back. Coast's own age limit is Jellyfin's to keep from here on.
+  const kept = async () => (await db`select p.active_defaults,p.lifecycle,c.status,u.access_defaults from onboarding_provisioning p join users u on u.id=p.user_id join provider_connections c on c.user_id=u.id where p.user_id=${id}`)[0];
   expect(childPolicy).toMatchObject({ EnabledFolders: [movies], MaxParentalRating: 13, BlockUnratedItems: ['Movie', 'Series'], IsDisabled: false });
-  const [kept] = await db`select p.active_defaults,p.lifecycle,c.status,u.access_defaults from onboarding_provisioning p join users u on u.id=p.user_id join provider_connections c on c.user_id=u.id where p.user_id=${id}`;
-  expect(kept).toMatchObject({ lifecycle: 'active', status: 'connected', access_defaults: {}, active_defaults: { folders: [movies], access: {}, jellyfin: { MaxParentalRating: 13 } } });
+  expect(await kept()).toMatchObject({ lifecycle: 'active', status: 'connected', access_defaults: {}, active_defaults: { folders: [movies], access: {}, jellyfin: { MaxParentalRating: 13 } } });
   const mine = (await homeProfilePicker(theo.id, true)).find((one) => one.id === kid.id)!;
   expect(mine).toMatchObject({ locked: true, linkedAccount: { username: 'grown-kid' }, libraries: [], maximumRating: 'none' });
   expect(mine.access).toBeUndefined();
 
-  // They can ask for more, once, and an admin's yes is theirs alone.
-  const member = (await authenticateSession(claimed.token))!.user;
-  expect(await ownAccess(member)).toEqual({ asked: false });
-  expect(await askForMore(member)).toEqual({ asked: true }); await askForMore(member);
-  expect(await db`select title from notifications where user_id=${admin.id} and kind='access-request'`).toEqual([{ title: 'Kid asks for access' }]);
-  const [ask] = (await people(admin)).asks;
-  expect(ask).toMatchObject({ userId: id, right: 'libraries' });
-  await settleAsk(admin, ask.id, { grant: false });
+  // They were never asked about it.
+  expect(await db`select 1 from notifications where user_id=${id}`).toHaveLength(0);
+});
+
+test.skipIf(!enabled)('an owner who gives access themselves asks nobody, and what can’t be given is asked again', async () => {
+  const db = getSql(), kid = await saveHomeProfile(admin, { name: 'Wren' });
+  const [{ member_id: id }] = await db`select member_id from home_profiles where id=${kid.id}`;
+  // Without a Jellyfin account of Coast's making there is nothing to open.
+  await db`update home_profiles set libraries=${{ of: [`${crypto.randomUUID()}:${movies}`] }}::jsonb->'of' where id=${kid.id}`;
+  await expect(offerHomePromotion(admin, kid.id, true)).rejects.toMatchObject({ status: 409 });
+  await db`insert into onboarding_provisioning(user_id,authority_instance_id,account_generation,remote_id,state,folders,active_defaults) values(${id},${server},gen_random_uuid(),${ids.child},'complete','[]'::jsonb,${{ folders: [movies] }}::jsonb)`;
+  const code = await offerHomePromotion(admin, kid.id, true);
+  expect(await db`select granted,settled_by from access_asks where user_id=${id}`).toEqual([{ granted: true, settled_by: admin.id }]);
   expect(await db`select 1 from notifications where kind='access-request'`).toHaveLength(0);
-  expect(await db`select title from notifications where user_id=${id} and kind='access-answer'`).toEqual([{ title: 'Your access stays as it is' }]);
-  expect(await ownAccess(member)).toEqual({ asked: false });
-  expect(await ownAccess(theo)).toBeNull();
+  await db`delete from onboarding_provisioning where user_id=${id}`;
+  await claimHomeProfile({ code, username: 'grown-wren', password });
+  expect((await people(admin)).asks[0]).toMatchObject({ userId: id, right: 'libraries' });
+  expect(await db`select title from notifications where user_id=${admin.id} and kind='access-request'`).toHaveLength(1);
+});
+
+test.skipIf(!enabled)('without a yes an account of its own has nothing to play, and a later yes opens it within the limits', async () => {
+  const db = getSql(), theo = (await db`select id,username,email,role,settings from users where username='theo-four'`)[0] as SessionUser;
+  const kid = await saveHomeProfile(theo, { name: 'Lou' }), [{ member_id: id }] = await db`select member_id from home_profiles where id=${kid.id}`;
+  await db`delete from onboarding_provisioning where remote_id=${ids.child}`;
+  await db`insert into onboarding_provisioning(user_id,authority_instance_id,account_generation,remote_id,state,folders,active_defaults) values(${id},${server},gen_random_uuid(),${ids.child},'complete',${{ f: [movies] }}::jsonb->'f',
+    ${{ account: 'managed', folders: [movies], jellyfin: { MaxParentalRating: 9 }, access: { libraryOnly: true }, preferences: {}, membershipDays: null }}::jsonb)`;
+  await db`update home_profiles set libraries=${{ of: [`${crypto.randomUUID()}:${movies}`] }}::jsonb->'of' where id=${kid.id}`;
+  const code = await offerHomePromotion(theo, kid.id, true);
+  await claimHomeProfile({ code, username: 'grown-lou', password });
+  expect(childPolicy).toMatchObject({ EnableAllFolders: false, EnabledFolders: [], MaxParentalRating: 9 });
+  // An admin can look at them like this, and nothing else in Coast is held back.
+  expect((await person(admin, id)).now.defaults).toMatchObject({ folders: [], access: {} });
+  const ask = (await people(admin)).asks.find(({ userId }) => userId === id)!;
+  down = true;
+  await expect(settleAsk(admin, ask.id, { grant: true })).rejects.toBeDefined();
+  down = false;
+  await settleAsk(admin, ask.id, { grant: true });
+  expect(childPolicy).toMatchObject({ EnabledFolders: [movies], MaxParentalRating: 9 });
+  expect((await person(admin, id)).now.defaults).toMatchObject({ folders: [movies], access: {} });
+  expect((await people(admin)).asks.filter(({ userId }) => userId === id)).toHaveLength(0);
 });

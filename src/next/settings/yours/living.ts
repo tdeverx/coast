@@ -9,7 +9,7 @@ import type { Setting, Value } from '../kinds';
 import { same } from '../sets';
 
 /** What `GET home-profiles` gives. `profiles` is empty while someone else's profile is open on this device, or the home is not theirs to look after. */
-export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null; /** Unset unless you can ask for more than you have. */ more?: { asked: boolean } | null };
+export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null; /** You give access to this server yourself, so there is nobody to ask. */ gives?: boolean };
 export type Who = 'you' | 'linked' | 'profile';
 export const whoOf = (one: Pick<Profile, 'id' | 'linkedAccount'>): Who => (one.id === primaryProfile ? 'you' : one.linkedAccount ? 'linked' : 'profile');
 

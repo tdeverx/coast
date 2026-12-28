@@ -1,7 +1,7 @@
 <!-- One profile in your home, or in the one an admin looks at: who it is, and how much of what you can do is theirs. One with an account says what they are themselves. -->
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
-  import { Card, Cell, Cells, Field, Picker, Stack, Switch } from 'coastal';
+  import { Button, Card, Cell, Cells, Dialog, Field, Picker, Stack, Switch } from 'coastal';
   import { profileArtwork, ratings, type Profile } from '#lib/auth/home-profile.js';
   import { asker } from '../../ask.svelte';
   import Hours from '../../people/Hours.svelte';
@@ -37,8 +37,11 @@
   const rename = (name: string) => { if (name.trim() && name.trim() !== one?.name) void homes.change(id, 'Their name', (now) => ({ ...now, name: name.trim() })); };
 
   let links: string[] = $state.raw([]);
-  const promote = async () => { const link = await homes.promote(id); if (link) links = [link]; };
-  const askPromote = ({ name }: Profile) => { asker.now = { title: `An account for ${name}?`, message: `${name} gets a link to choose a username and password, which works for a day. History, ratings and lists come along. They stay in your home, with the libraries and the age they have now, and can ask an admin for more.`, yes: 'Make a link', run: () => void promote() }; };
+  // The link, and with it whether they get to play from this server. That is an admin's to say, so an owner who is one says it right here.
+  let promoting = $state(false), library = $state(false);
+  const made = $derived(!!one?.libraries.length && ['complete', 'applying'].includes(one?.jellyfinStatus ?? '')), giving = $derived(homes.gives ? 'Give library access' : 'Ask for library access');
+  const askPromote = () => { library = false; promoting = true; };
+  const promote = async () => { promoting = false; const link = await homes.promote(id, library && made); if (link) links = [link]; };
   const day = (at: string) => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at));
   const askGive = async ({ name }: Profile) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Give ${name} your home?`, message: handsOver(preview, true), yes: 'Offer it', run: () => homes.offer(id) }; };
   const askTake = async (home: string) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Take over ${home}’s home?`, message: handsOver(preview, false), yes: 'Take it over', run: () => homes.accept(id, onback) }; };
@@ -104,9 +107,14 @@
       <Cell icon="pause" label="Pause" line={access.adminSuspended && !whose ? 'An admin did this' : 'They can’t sign in'} disabled={held || (access.adminSuspended && !whose)}><Switch label="Pause" bind:on={() => access.suspended, (on) => void homes.change(id, on ? 'Pausing' : 'Letting them back in', inAccess(() => ({ suspended: on })))} /></Cell>
       <Cell icon="logout" label="Sign out everywhere" disabled={disabled || homes.doing === id} onclick={() => askOut(one)} />
       {#if waiting && !whose}<Cell icon="close" label="Take the link back" line="They stay in your home" disabled={homes.doing === id} onclick={() => void homes.keep(id)} />{/if}
-      {#if !whose}<Cell icon="userCheck" label={waiting ? 'Make a new link' : 'Give them their own account'} line={waiting ? 'The old one stops working' : 'They keep everything'} disabled={homes.doing === id || access.suspended} onclick={() => askPromote(one)} />{/if}
+      {#if !whose}<Cell icon="userCheck" label={waiting ? 'Make a new link' : 'Give them their own account'} line={waiting ? 'The old one stops working' : 'History, ratings and lists come along'} disabled={homes.doing === id || access.suspended} onclick={() => askPromote()} />{/if}
     </Cells>
   </Stack>
 {/if}
+
+<Dialog bind:open={promoting} title={`An account for ${one?.name ?? ''}?`} message={`${one?.name ?? ''} gets a link to choose a username and password, which works for a day. History, ratings and lists come along, and they stay in your home. Playing from this server doesn’t come along by itself.`} onsend={() => void promote()}>
+  <Cells material="fill"><Cell icon="library" label={giving} disabled={!made} line={!made ? one?.libraries.length ? 'Make their Jellyfin account first' : 'They have no libraries yet' : homes.gives ? 'The same libraries as now' : 'An admin says yes or no'}><Switch label={giving} bind:on={library} /></Cell></Cells>
+  {#snippet actions()}<Button label="Cancel" onclick={() => (promoting = false)} /><Button tinted submit label="Make a link" />{/snippet}
+</Dialog>
 
 <Handed {links} onclose={() => (links = [])} />

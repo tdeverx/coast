@@ -232,8 +232,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     });
     // A home changes hands only on its page, where it says what that does.
     case 'home-handover': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
-    // Someone with a new account of their own would like more than came along. What they get is chosen among what people ask for.
-    case 'access-request': return told({ ...plain(entry, 'key'), line: 'They have their own account now' }, { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
+    // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
+    case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
     case 'access-answer': return told(plain(entry, 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
