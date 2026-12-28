@@ -53,14 +53,14 @@ The same piece further down a page, for something worth stopping at. It shows pi
 <Page {hero}>
   <Section title="New to you">…</Section>
   <Hero place="across" titles={[film]} {menu} onopen={open} {actions} />
-  <Section title="Universes">
-    {#each universes as { id, name, art, many } (id)}<Card size="large" shape="wide" {name} {art} line={`${many} titles`} onclick={() => open(id)} />{/each}
+  <Section title="Worlds">
+    {#each worlds as { id, name, art, many } (id)}<Card size="large" shape="wide" {name} {art} line={`${many} titles`} onclick={() => open(id)} />{/each}
   </Section>
 </Page>
 ```
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
-- **A few of them**, or many titles as one, like a universe, are large [Card](Card.md)s in a `Section`.
+- **A few of them**, or many titles as one, like a world, are large [Card](Card.md)s in a `Section`.
 - **Pressing it** anywhere but on a button does `onopen`, like on a card. It runs off both sides and has no edge to lift by, so it stays as it is, and only its buttons answer.
 - **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. It grows by as much as the row is high. A card in it has its own menu.
 - **`menu`** opens on a right click or a long press. Give the same one to the More button in `actions`.

@@ -1,6 +1,7 @@
 // What the search knows and does. No looks in here, only what kind of cell something is.
 import { getContext, setContext, tick } from 'svelte';
 import { goto } from '$app/navigation';
+import { worldSays } from '#lib/worlds/model.js';
 import { page } from '$app/state';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
@@ -17,8 +18,8 @@ import { all, server, yours, type Found } from '../settings/list';
 import type { Sets } from '../settings/sets';
 import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
-/** What `universes` on Coast's server answers for each, with one title of it for a picture. */
-export type UniverseTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
+/** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
+export type WorldTile = { id: string; name: string; titles: number; have: number; seen: number; item: MediaView | null };
 /** What `search` on Coast's server answers. */
 type Answer = { items: ShelfItem[] };
 /** What became of asking for a title. With its `id` it can be taken back. */
@@ -95,10 +96,10 @@ export class Bar {
   readonly here = $derived(placeAt(page.url, this.places));
   /** What the title on the page is, said by the page once it knows. */
   kind = $state<string>();
-  /** The universe on the page, said by it once it knows. */
-  universe = $state.raw<{ name: string; logo?: string }>();
-  /** The universes someone has something of, those with most of it first. */
-  universes = $state.raw<UniverseTile[]>([]);
+  /** The world on the page, said by it once it knows. */
+  world = $state.raw<{ name: string; logo?: string }>();
+  /** The worlds someone has something of, those with most of it first. */
+  worlds = $state.raw<WorldTile[]>([]);
   /** The place before a title's page, which stands until that says what it is. */
   #last = $state.raw<Place>();
   /** What the menu's button says: the place this is, or where the title on it lives. */
@@ -119,8 +120,8 @@ export class Bar {
   };
 
   #charted = async () => {
-    if (!page.data.universes) return;
-    try { this.universes = (await api<{ universes: UniverseTile[] }>('universes', undefined, 'GET')).universes; } catch { /* The ones from the last time stay. */ }
+    if (!page.data.worlds) return;
+    try { this.worlds = (await api<{ worlds: WorldTile[] }>('worlds', undefined, 'GET')).worlds; } catch { /* The ones from the last time stay. */ }
   };
 
   say(text: string) {
@@ -353,12 +354,12 @@ export class Bar {
     return may ? { ...item, aside: { name: ask.name, icon: ask.icon, run: ask.run ?? (() => { this.into(item); this.into(ask); }) } } : item;
   };
   pages = (): Item[] => this.places.map(({ id, href, name, icon, also }) => ({ id: `page-${id}`, name, icon, also, kind: 'page', fit: 'half', to: href }));
-  asUniverse = ({ id, name, have, seen }: UniverseTile): Item => ({ id: `universe-${id}`, name, icon: 'orbit', also: 'universe timeline watch order', note: `${seen} of ${have} seen`, kind: 'page', fit: 'half', to: `/universes/${id}` });
+  asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
   asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
   search(text: string): Item[] {
     const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
     return arrange(text, {
-      known: [...this.pages(), ...this.universes.map(this.asUniverse), ...this.#people.map(this.asPerson), ...this.settings()],
+      known: [...this.pages(), ...this.worlds.map(this.asWorld), ...this.#people.map(this.asPerson), ...this.settings()],
       here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
       onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
     });

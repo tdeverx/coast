@@ -23,7 +23,7 @@ const itemSchema = v.object({
   importance: v.fallback(v.picklist(['essential', 'recommended', 'optional', 'skippable']), 'recommended'),
   continuityId: v.string(), season: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(1000))), section: v.optional(v.pipe(v.string(), v.maxLength(200))),
 });
-const universeSchema = v.object({
+const worldSchema = v.object({
   ...summary.entries,
   continuities: v.pipe(v.array(v.object({ id: v.string(), name, canonLevel: v.fallback(v.picklist(['main', 'semicanon', 'alternate', 'non-canon']), 'alternate'), hiddenByDefault: v.optional(v.boolean(), false) })), v.maxLength(200)),
   order: v.object({ id, items: v.pipe(v.array(itemSchema), v.maxLength(5000)) }),
@@ -37,9 +37,9 @@ const titleSchema = v.object({
   seasons: v.fallback(v.optional(v.array(v.object({ number: v.number(), episodes: v.number() })), []), []),
 });
 
-export type UniverseSummary = v.InferOutput<typeof summary>;
+export type WorldSummary = v.InferOutput<typeof summary>;
 export type WatchOrderTitle = v.InferOutput<typeof titleSchema>;
-export type WatchOrderUniverse = { id: string; name: string; description: string; url: string | null; strands: Strand[]; orders: Order[]; routes: Route[]; entries: Entry[] };
+export type WatchOrderWorld = { id: string; name: string; description: string; url: string | null; strands: Strand[]; orders: Order[]; routes: Route[]; entries: Entry[] };
 
 export const keyOf = (titleId: string, season?: number) => (season === undefined ? titleId : `${titleId}#${season}`);
 /** `phase-1` is a name to a program. People read "Phase 1". */
@@ -57,14 +57,14 @@ export class WatchOrder {
   #read: ProviderTransport;
   constructor(read: ProviderTransport) { this.#read = read; }
   #get = (path: string, signal?: AbortSignal) => this.#read(path, { signal, headers: { Accept: 'application/json', 'User-Agent': 'Coast' } });
-  async list(signal?: AbortSignal): Promise<UniverseSummary[]> { return v.parse(listSchema, await this.#get('franchises', signal)).franchises; }
+  async list(signal?: AbortSignal): Promise<WorldSummary[]> { return v.parse(listSchema, await this.#get('franchises', signal)).franchises; }
   async title(titleId: string, signal?: AbortSignal): Promise<WatchOrderTitle> { return v.parse(titleSchema, await this.#get(`titles/${encodeURIComponent(titleId)}`, signal)); }
-  /** One answer holds one order, so a universe takes as many as it has. */
-  async universe(about: UniverseSummary, signal?: AbortSignal): Promise<WatchOrderUniverse> {
+  /** One answer holds one order, so a world takes as many as it has. */
+  async world(about: WorldSummary, signal?: AbortSignal): Promise<WatchOrderWorld> {
     const orders: Order[] = [], entries = new Map<string, Entry>();
     let strands: Strand[] = [], routes: Route[] = [];
     for (const order of mainOrder(about.orders).slice(0, 12)) {
-      const answer = v.parse(universeSchema, await this.#get(`franchises/${encodeURIComponent(about.id)}?order=${encodeURIComponent(order.id)}`, signal));
+      const answer = v.parse(worldSchema, await this.#get(`franchises/${encodeURIComponent(about.id)}?order=${encodeURIComponent(order.id)}`, signal));
       if (answer.order.id !== order.id) continue;
       strands = answer.continuities.map(({ canonLevel, hiddenByDefault, ...one }) => ({ ...one, level: canonLevel, hidden: hiddenByDefault }));
       routes = answer.routes.map(({ titleIds, targetTitleId, ...one }) => ({ ...one, keys: titleIds, target: targetTitleId }));

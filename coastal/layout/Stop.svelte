@@ -18,7 +18,7 @@
     close?: boolean;
     /** Runs to both edges and has no dot: the line runs into it and out again. For the one you are at, as a `Hero`. */
     full?: boolean;
-    /** A line of its own that comes in here from the side, in this colour, like another part of the universe. What came along it stands in this stop. */
+    /** A line of its own that comes in here from the side, in this colour, like another part of the world. What came along it stands in this stop. */
     joins?: string;
     /** Where it begins on the line of a `Tracker`, for a page that goes with one. */
     from?: number;

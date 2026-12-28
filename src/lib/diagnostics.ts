@@ -86,7 +86,7 @@ export const diagnosticOperations = new Set([
   'application', 'artwork', 'auth', 'mail', 'sign-in', 'security', 'admin', 'backup', 'catalogue', 'collection', 'conflicts', 'continue', 'discover',
   'for-you', 'games', 'library', 'lists', 'media', 'music', 'notifications', 'people', 'planning',
   'playback', 'profile', 'progress', 'providers', 'queue', 'ratings', 'reading', 'requests',
-  'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'universes', 'up-next', 'webhooks', 'other',
+  'search', 'session', 'settings', 'sharing', 'social', 'synced', 'tracking', 'worlds', 'up-next', 'webhooks', 'other',
 ]);
 export const eventMessages: Record<DiagnosticEvent, string> = {
   'request.complete': 'Request completed.',

@@ -1,4 +1,4 @@
-<!-- The universe's own progress bar, the same as a player's. Play goes on where you are, and dragging the line takes you along the timeline. -->
+<!-- The world's own progress bar, the same as a player's. Play goes on where you are, and dragging the line takes you along the timeline. -->
 <script lang="ts">
   import { page } from '$app/state';
   import { Button, Cell, Cells, Divider, Dock, Tracker } from 'coastal';
@@ -18,7 +18,7 @@
 {#snippet orders()}<Cells>
   {#if many}
     <Cell label="One line" pressed={!verse.every} onclick={() => verse.lines(false)} />
-    <Cell label="Every line" line="Each part of the universe beside the others" pressed={verse.every} onclick={() => verse.lines(true)} />
+    <Cell label="Every line" line="Each part of the world beside the others" pressed={verse.every} onclick={() => verse.lines(true)} />
     <Divider />
   {/if}
   {#each verse.orders as { value, label } (value)}<Cell {label} pressed={verse.choice.value === value} onclick={() => verse.choose(value)} />{/each}

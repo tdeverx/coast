@@ -1,11 +1,11 @@
 <!-- One that is still ahead of you: its card, and why you would. -->
 <script lang="ts">
   import { Stack, Text } from 'coastal';
-  import type { UniverseTitle } from '#lib/universes/model.js';
+  import type { WorldTitle } from '#lib/worlds/model.js';
   import { long } from '../card/badges';
   import { daysTo, plural } from './lines';
   import Titled from './Titled.svelte';
-  let { title, today, words = true }: { title: UniverseTitle; today: string; words?: boolean } = $props();
+  let { title, today, words = true }: { title: WorldTitle; today: string; words?: boolean } = $props();
   const days = $derived(title.out ? daysTo(title.out, today) : 0);
   const line = $derived(days > 0 ? `In ${plural(days, 'day')}` : [long(title.minutes), title.weight === 'essential' ? 'essential' : title.weight === 'recommended' ? '' : title.weight].filter(Boolean).join(', '));
 </script>

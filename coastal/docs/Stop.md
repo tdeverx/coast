@@ -12,7 +12,7 @@ One place on the line of `Stops`: when it is on the left, a dot on the line, and
 | `by` | `'middle' \| 'top'` | `'middle'` | Where the dot stands: at the middle of what is there, or at its first line, for a name with more under it. |
 | `close` | `boolean` | `false` | The next one belongs to it and stands closer. |
 | `full` | `boolean` | `false` | Runs to both edges and has no dot: the line runs into it and out again. For the one you are at, as a `Hero`. |
-| `joins` | `string` |  | A line of its own that comes in here from the side, in this colour, like another part of the universe. What came along it stands in this stop. |
+| `joins` | `string` |  | A line of its own that comes in here from the side, in this colour, like another part of the world. What came along it stands in this stop. |
 | `from` | `number` |  | Where it begins on the line of a `Tracker`, for a page that goes with one. |
 | `to` | `number` | `from` | And where it ends. |
 | `rail` | `string` |  | The `id` of the line it stands on, of the `rails` of the `Stops`. Without one it only stands beside them, like a heading. |

@@ -25,6 +25,7 @@
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import type { SessionUser } from '#lib/server/auth/index.js';
   import { tabs as every } from './tabs';
+  import Worlds from './Worlds.svelte';
   let { path, onpath }: { /** The tab, and what is open in it. */ path: string[]; onpath: (path: string[]) => void } = $props();
   // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
   const who = $derived(page.data.user as SessionUser | undefined);
@@ -47,6 +48,7 @@
   /** What is open of joining: a form, all invites, or one of them. */
   const joins = $derived(tab === 'people' && ['invite', 'invites', 'account'].includes(path[1] ?? '') ? { page: path[1]!, id: path[1] === 'invites' ? path[2] : undefined } : undefined);
   const mails = $derived(tab === 'server' && path[1] === 'mail' && stage === 'ready');
+  const worlds = $derived(tab === 'services' && path[1] === 'worlds' && stage === 'ready');
   const people = (...to: string[]) => onpath(['people', ...to]);
   const services = () => onpath(['services']);
 </script>
@@ -62,13 +64,14 @@
 {#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
 {:else if tab === 'automations'}<Automations path={path.slice(1)} onpath={(to) => onpath(['automations', ...to])} {end} />
 {:else}
-<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : 'tabs')} what={{ at, joins, mails }}>{#snippet children({ at, joins, mails })}
+<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : worlds ? 'worlds' : 'tabs')} what={{ at, joins, mails, worlds }}>{#snippet children({ at, joins, mails, worlds })}
   <Page>
     {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} onperson={(id: string) => people('person', id)} ongroup={(id: string) => people('group', id)} />
     {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
     {:else if joins?.page === 'invite'}<Inviting {joining} ondone={() => people('invites')} />
     {:else if joins}<Account {joining} ondone={(id?: string) => (id ? people('person', id) : people())} />
     {:else if mails}<Section title="Mail server" list><Mail /></Section>
+    {:else if worlds}<Section title="Worlds" list><Worlds /></Section>
     {:else if at}
       <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
     {:else}

@@ -21,7 +21,7 @@ A place many titles belong to, as one thing to open: a world with its titles goi
 
 ## Use
 
-The `wall` is approved, for networks and studios, and the `planet` for universes. `meet` is a concept. For a universe or a network in a row, where a [Card](Card.md) is one title and a [Deck](Deck.md) a few that belong together.
+The `wall` is approved, for networks and studios, and the `planet` for worlds. `meet` is a concept. For a world or a network in a row, where a [Card](Card.md) is one title and a [Deck](Deck.md) a few that belong together.
 
 ```svelte
 <World name="Tidewater" line="9 movies, 3 shows" arts={[world.wide, ...titles.map(({ tall }) => tall)]} onclick={open} />

@@ -1,11 +1,11 @@
-<!-- A whole universe as one timeline. It opens where you are in it, and its foot is a player's bar for all of it. -->
+<!-- A whole world as one timeline. It opens where you are in it, and its foot is a player's bar for all of it. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
   import { Button, Hero, Page, Waiting, type Featured } from 'coastal';
   import { ApiError, api } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
-  import type { UniverseAnswer } from '#lib/universes/model.js';
+  import type { WorldAnswer } from '#lib/worlds/model.js';
   import { useFoot } from '../foot.svelte';
   import { useBar } from '../search/bar.svelte';
   import EveryLine from './EveryLine.svelte';
@@ -19,7 +19,7 @@
   const trip = new Trip(), revision = $derived(contentRevisionKey(page.data, ['tracking']));
   // The menu's button says which one this is.
   const bar = useBar();
-  $effect(() => () => { bar.universe = undefined; });
+  $effect(() => () => { bar.world = undefined; });
   let asking: AbortController | undefined;
   /** `quiet`: something changed, so what is shown stays until the new answer is there. */
   async function load(quiet = false) {
@@ -27,10 +27,10 @@
     const { signal } = asking = new AbortController();
     if (!quiet) { stage = 'loading'; verse = undefined; }
     try {
-      const answer = await api<UniverseAnswer>(`universes/${encodeURIComponent(id)}`, undefined, 'GET', { signal });
+      const answer = await api<WorldAnswer>(`worlds/${encodeURIComponent(id)}`, undefined, 'GET', { signal });
       if (verse) verse.u = answer; else verse = new Verse(answer);
       if (!verse.line.length) { stage = 'gone'; return; }
-      stage = 'ready'; bar.universe = { name: answer.name, logo: answer.logo ?? undefined };
+      stage = 'ready'; bar.world = { name: answer.name, logo: answer.logo ?? undefined };
       onname?.(answer.name);
     } catch (cause) { if (!signal.aborted && !quiet) stage = cause instanceof ApiError && cause.status === 404 ? 'gone' : 'failed'; }
   }
@@ -38,7 +38,7 @@
   let known: string | undefined;
   $effect(() => { const now = revision; untrack(() => { if (known !== undefined && known !== now && stage === 'ready') void load(true); known = now; }); });
   useFoot(() => (stage === 'ready' ? progress : undefined));
-  const empty = $derived<Featured>(stage === 'gone' ? { id: 'gone', name: 'This universe isn’t here', story: 'It may have been renamed, or the link is not right.', sky: 'dusk' } : { id: 'failed', name: 'This page can’t be reached', story: 'Coast did not answer. Try again in a moment.', sky: 'dusk' });
+  const empty = $derived<Featured>(stage === 'gone' ? { id: 'gone', name: 'This world isn’t here', story: 'It may have been renamed, or the link is not right.', sky: 'dusk' } : { id: 'failed', name: 'This page can’t be reached', story: 'Coast did not answer. Try again in a moment.', sky: 'dusk' });
 </script>
 
 {#snippet progress(shown: boolean)}{#if verse}<Progress {verse} {trip} {shown} />{/if}{/snippet}

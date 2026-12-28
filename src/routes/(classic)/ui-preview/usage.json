@@ -274,6 +274,7 @@
     "src/next/settings/backstage/Machine.svelte": 1,
     "src/next/settings/backstage/Mail.svelte": 1,
     "src/next/settings/backstage/Services.svelte": 1,
+    "src/next/settings/backstage/Worlds.svelte": 1,
     "src/next/settings/Lines.svelte": 21,
     "src/next/settings/Mini.svelte": 1,
     "src/next/settings/Setting.svelte": 1,
@@ -310,13 +311,13 @@
     "src/next/title/MovieLine.svelte": 1,
     "src/next/title/ShowLine.svelte": 1,
     "src/next/title/TitlePage.svelte": 2,
-    "src/next/universe/Actions.svelte": 2,
-    "src/next/universe/Ahead.svelte": 2,
-    "src/next/universe/EveryLine.svelte": 1,
-    "src/next/universe/Progress.svelte": 1,
-    "src/next/universe/Timeline.svelte": 1,
-    "src/next/universe/Titled.svelte": 4,
-    "src/next/universe/UniversePage.svelte": 1,
+    "src/next/world/Actions.svelte": 2,
+    "src/next/world/Ahead.svelte": 2,
+    "src/next/world/EveryLine.svelte": 1,
+    "src/next/world/Progress.svelte": 1,
+    "src/next/world/Timeline.svelte": 1,
+    "src/next/world/Titled.svelte": 4,
+    "src/next/world/WorldPage.svelte": 1,
     "src/routes/(classic)/[...missing=page]/+page.svelte": 1,
     "src/routes/(classic)/+error.svelte": 1,
     "src/routes/(classic)/+layout.svelte": 1,
@@ -364,7 +365,7 @@
     "src/routes/(next)/next/people/[id]/+page.svelte": 1,
     "src/routes/(next)/next/planning/+page.svelte": 1,
     "src/routes/(next)/next/studios/[name]/+page.svelte": 1,
-    "src/routes/(next)/next/universes/[id]/+page.svelte": 1
+    "src/routes/(next)/next/worlds/[id]/+page.svelte": 1
   },
   "nativeExamples": 15,
   "menus": {
@@ -756,7 +757,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 66,
+    "clear": 67,
     "glassDark": 4
   },
   "charts": {

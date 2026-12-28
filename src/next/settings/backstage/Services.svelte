@@ -19,6 +19,6 @@
   {/each}
 </Cells>
 <Stack>
-  <Lines of="facts" {settings} />
+  <Lines of="facts" {settings}>{#if settings.config?.system.worlds}<Cell icon="checklist" label="Which worlds" line="A switch for each" opens onclick={() => onopen('worlds')} />{/if}</Lines>
   <Lines of="reach" {settings} />
 </Stack>

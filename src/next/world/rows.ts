@@ -1,16 +1,16 @@
-// The rows of the page that shows every line: what of each part of the universe stands beside the one line, and where.
-import type { UniverseTitle } from '#lib/universes/model.js';
+// The rows of the page that shows every line: what of each part of the world stands beside the one line, and where.
+import type { WorldTitle } from '#lib/worlds/model.js';
 import type { Part } from './lines';
 
-export type Row = { id: string; kind: 'part' | 'row' | 'here' | 'ahead'; name?: string; list: UniverseTitle[]; strand?: string; /** It is on the one line too. */ own: boolean; passed: boolean };
-type From = { /** Everything in this order, in its order. */ list: readonly UniverseTitle[]; line: readonly UniverseTitle[]; parts: readonly Part[]; next: UniverseTitle; /** What a line is called, where that has to be said. */ name: (strand: string) => string | undefined };
+export type Row = { id: string; kind: 'part' | 'row' | 'here' | 'ahead'; name?: string; list: WorldTitle[]; strand?: string; /** It is on the one line too. */ own: boolean; passed: boolean };
+type From = { /** Everything in this order, in its order. */ list: readonly WorldTitle[]; line: readonly WorldTitle[]; parts: readonly Part[]; next: WorldTitle; /** What a line is called, where that has to be said. */ name: (strand: string) => string | undefined };
 
 export function rowsOf({ list, line, parts, next, name }: From): Row[] {
-  const rows: Row[] = [], place = new Map(list.map((title, at) => [title, at])), at = (title: UniverseTitle) => place.get(title) ?? 0;
+  const rows: Row[] = [], place = new Map(list.map((title, at) => [title, at])), at = (title: WorldTitle) => place.get(title) ?? 0;
   const on = new Set(line), beside = list.filter((title) => !on.has(title)), now = at(next);
   /** By line, in the order they begin. */
-  const sorted = (some: readonly UniverseTitle[]) => [...Map.groupBy(some, ({ strand }) => strand).values()];
-  const row = (some: UniverseTitle[], own: boolean, passed: boolean): Row => ({ id: `row ${some[0]!.key}`, kind: 'row', name: name(some[0]!.strand), list: some, strand: some[0]!.strand, own, passed });
+  const sorted = (some: readonly WorldTitle[]) => [...Map.groupBy(some, ({ strand }) => strand).values()];
+  const row = (some: WorldTitle[], own: boolean, passed: boolean): Row => ({ id: `row ${some[0]!.key}`, kind: 'row', name: name(some[0]!.strand), list: some, strand: some[0]!.strand, own, passed });
   const start = parts[0] ? at(parts[0].list[0]!) : 0, early = beside.filter((title) => at(title) < start);
   if (early.length) rows.push({ id: 'early', kind: 'part', name: `Before ${parts[0]!.name}`, list: early, own: false, passed: true }, ...sorted(early).map((some) => row(some, false, true)));
   parts.forEach((part, i) => {
