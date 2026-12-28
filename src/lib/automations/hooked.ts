@@ -12,6 +12,7 @@ export const hooked: ReadonlySet<string> = new Set([
 ]);
 /** Settings Coast keeps but can't follow yet, by block and option, with what happens instead. */
 const unheard: Record<string, Record<string, (now: unknown) => string | undefined>> = {
+  access: { what: (now) => (now === 'an-invitation' ? 'Nobody can ask for an invitation yet, so this doesn’t start.' : undefined) },
   job: { speed: (now) => (now === 'full' ? undefined : 'Coast can’t slow a task down yet, so it runs at full speed.') },
 };
 const words = (step: Step) => `“${blockOf(step.block).label}”`;

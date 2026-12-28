@@ -342,7 +342,7 @@ export async function askAccess(actor: SessionUser | null, raw: unknown) {
   const [asked] = await db<{ id: string }[]>`insert into access_asks(user_id, "right", value, why) values(${user.id}, ${input.right}, ${json(input.value)}::jsonb, ${input.why})
     on conflict (user_id, "right") where settled_at is null do update set value = excluded.value, why = excluded.why, created_at = now() returning id`;
   // An automation may answer it. It never holds up the asking.
-  if (input.right === 'bitrate') void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
+  void import('../automations/engine.server').then(({ fire }) => fire('access', { person: user.id, ask: asked.id, right: input.right, what: input.why }, `${asked.id}:${Date.now()}`)).catch(() => {});
   return { ok: true };
 }
 /** What someone asked for and what became of it, newest first. */
