@@ -6,6 +6,7 @@
   import { useMotion } from '../materials/linked.svelte';
   import { pointed } from '../materials/pointed';
   import { resized } from '../materials/resized';
+  import { turnedBy } from '../materials/turned';
   import { waits } from '../tokens/hands';
   let { label, marks, at, onto, children }: {
     /** For a screen reader. */
@@ -24,7 +25,7 @@
   const shown = $derived(held || near || moves || within);
   const watch: Attachment<HTMLElement> = (node) => {
     /** Before anyone scrolled the list begins further down, so there is that much less room. */
-    const lower = () => node.style.setProperty('--lower', `${Math.max(0, Math.round(node.getBoundingClientRect().y - parseFloat(getComputedStyle(node).top)))}px`);
+    const lower = () => node.style.setProperty('--lower', `${Math.max(0, Math.round(node.getBoundingClientRect().y - turnedBy(node) - parseFloat(getComputedStyle(node).top)))}px`);
     const still = resized(lower, node, document.documentElement);
     const past = pointed(node, (is) => { near = is; }), off = new AbortController();
     addEventListener('scroll', () => { lower(); moves = true; clearTimeout(rest); rest = setTimeout(() => { moves = false; }, waits.settles); }, { passive: true, signal: off.signal });

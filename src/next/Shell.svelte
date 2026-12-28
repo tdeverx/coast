@@ -3,7 +3,7 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Pages, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
@@ -15,7 +15,7 @@
   import { startPresence, userStatus, chooseStatus } from '#lib/social/status.svelte.js';
   import { api, refreshRouteDependencies } from '#lib/ui/client.js';
   import { falls } from './falls';
-  import { along, foot } from './foot.svelte';
+  import { along, clearFoot, foot } from './foot.svelte';
   import { keepPictures } from './kept';
   import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
@@ -71,6 +71,8 @@
   const search = new Bar();
   provideBar(search);
   $effect(() => { if (search.open) untrack(() => hub.close()); });
+  // The page before is still in sight while it makes way, but what it said to the rest of the screen is over as soon as another one is there.
+  $effect.pre(() => { void search.page; untrack(() => { search.turned(); clearFoot(); growing.leave(); }); });
   // On a phone the open search takes the whole width.
   const alone = $derived(screen.phone && search.open);
 
@@ -282,7 +284,8 @@
 <svelte:window onpagehide={() => void flushObservations()} onkeydown={(event) => { if (!picking.open) return search.shortcut(event); if (event.key === 'Escape') { event.preventDefault(); picking.leave(); } }} />
 <svelte:document onvisibilitychange={() => { if (document.hidden) void flushObservations(); }} />
 
-{#snippet content()}{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}{/snippet}
+<!-- A card that has grown belongs to its page, and leaves with it. -->
+{#snippet content()}<Pages id={search.page} turn={search.comes}>{@render children()}{#each growing.ups as up (up.key)}<Grown {up} />{/each}</Pages>{/snippet}
 
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>

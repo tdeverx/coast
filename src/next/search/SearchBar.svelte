@@ -65,7 +65,7 @@
 {#snippet tools()}<Sorts />{/snippet}
 
 <Search open={bar.open} label="Search and go" about="Places, people and results" icon="find" said={bar.said || (!bar.open && bar.where ? [bar.where, bar.set].filter(Boolean).join(', ') : undefined)} small={small || (!bar.where && 'beside')} {room}
-  before={back ? bar.before : undefined} onreturn={() => void bar.return()} aside={bar.thing && bar.thing.ways.length > 1 ? aside : undefined} tools={bar.narrow ? tools : undefined}
+  before={back ? bar.before : undefined} away={bar.came} onreturn={() => void bar.return()} aside={bar.thing && bar.thing.ways.length > 1 ? aside : undefined} tools={bar.narrow ? tools : undefined}
   query={bar.query} hint="Search" path={bar.path} list={bar.query.trim() || bar.listed ? tiles : undefined} view={`${bar.query ? 'found' : 'open'} ${bar.path.map((item) => item.id).join(' ')}`}
   active={instead || !bar.current ? undefined : `bar-${bar.current.id}`} bind:input={bar.input} bind:element={bar.button}
   onopen={bar.show} onclose={bar.hide} ontype={bar.type} onback={bar.back} onkeydown={bar.keydown}>
