@@ -1,25 +1,19 @@
-<!-- What stands at the top left: the way back, the menu with what this page can be set to at its end, and the search, put together as in `core/Bar.svelte`, which takes its place once that is settled. The hero says whose page it is, so the menu doesn't. -->
+<!-- What stands at the top left: the way back, the menu and the search, put together as in `core/Bar.svelte`, which takes its place once that is settled. The hero says whose page it is, so the menu doesn't. -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Cell, Divider, Fold, Search, Stack, Swap, Tiles, screen, type IconName, type TileContent } from '../../coastal';
+  import { Cell, Fold, Search, Stack, Tiles, screen, type IconName, type TileContent } from '../../coastal';
   import * as pool from '../row-styles/pool';
   import type { Title } from '../search/brain/library';
-  import { kinds, type Kind } from './data';
-  let { says, before, onreturn, onprofile, kind = $bindable(), filters = true, searching = $bindable(false), room }: {
+  let { says, before, onreturn, onprofile, searching = $bindable(false), room }: {
     /** Whose page it is, where no hero says so. */
     says?: string;
     /** Where the way back leads, when there is one. */
     before?: string;
     onreturn?: () => void; onprofile: () => void;
-    kind: Kind;
-    /** Whether there is anything to filter here. */
-    filters?: boolean;
     searching?: boolean;
     room?: number;
   } = $props();
-  let menu = $state(false), setting = $state(false), query = $state(''), lit = $state(0), input = $state<HTMLInputElement>();
-  $effect.pre(() => { if (menu) setting = false; });
-  const named = $derived(kind === 'all' ? undefined : kinds.find(({ value }) => value === kind)!.label);
+  let menu = $state(false), query = $state(''), lit = $state(0), input = $state<HTMLInputElement>();
   const pages: { icon: IconName; label: string }[] = [{ icon: 'home', label: 'For You' }, { icon: 'film', label: 'Library' }, { icon: 'calendar', label: 'Calendar' }, { icon: 'bookmark', label: 'Later' }];
   const tile = (title: Title): TileContent => ({ id: `found-${title.id}`, label: title.name, line: pool.factsOf(title), icon: 'film', fit: 'row', art: pool.tallOf(title), shape: 'poster' });
   const found = $derived(query.trim() ? pool.screen.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 6).map(tile) : undefined);
@@ -29,17 +23,8 @@
 </script>
 
 {#snippet pagesIn(taken: boolean, into: HTMLElement | undefined)}
-  <Fold icon={says ? 'user' : 'menu'} label="Pages" says={[says, !screen.phone && named].filter(Boolean).join(', ') || undefined} pressed={!!named} bind:open={menu} {before} {onreturn} onback={setting ? () => (setting = false) : undefined} {taken} {into}>{#snippet children(leave)}
-    <Swap id={setting ? 'kind' : 'all'} what={{ setting }}>{#snippet children({ setting: inside }: { setting: boolean })}<Stack gap="tight">
-      {#if inside}
-        <Cell icon="left" label="Kind" onclick={() => (setting = false)} />
-        {#each kinds as { value, label } (value)}<Cell {label} pressed={kind === value} onclick={() => { kind = value; setting = false; }} />{/each}
-      {:else}
-        {#each pages as page (page.label)}<Cell {...page} onclick={leave} />{/each}<Cell icon="user" label="Your profile" onclick={() => { leave(); onprofile(); }} />
-        {#if filters}<Divider /><Cell icon="layers" label="Kind" value={named ?? 'Everything'} opens onclick={() => (setting = true)} />{/if}
-        {#if filters && named}<Cell icon="refresh" label="Back to normal" onclick={() => (kind = 'all')} />{/if}
-      {/if}
-    </Stack>{/snippet}</Swap>
+  <Fold icon={says ? 'user' : 'menu'} label="Pages" {says} bind:open={menu} {before} {onreturn} {taken} {into}>{#snippet children(leave)}
+    <Stack gap="tight">{#each pages as page (page.label)}<Cell {...page} onclick={leave} />{/each}<Cell icon="user" label="Your profile" onclick={() => { leave(); onprofile(); }} /></Stack>
   {/snippet}</Fold>
 {/snippet}
 

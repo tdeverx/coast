@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
-  import { Cell, Cells, Dock, Edge, Frame, Icon, Page, Pill, Section, Segmented, Side, Stack, Swap, Text, screen, type SidePage } from '../../coastal';
+  import { Button, Cell, Cells, Dock, Edge, Empty, Frame, Group, Icon, Page, Pill, Section, Segmented, Side, Stack, Swap, Text, screen, type SidePage } from '../../coastal';
   import { inside, kinds, opens, persons, shows, type Kind, type Of, type Shares } from './data';
   import { ideas } from './ideas';
   import One from './One.svelte';
@@ -35,6 +35,9 @@
   const parts = $derived(opens.map(({ value, label, part }) => ({ value, label, disabled: !shows(part, seen) })));
   const grid = $derived(at.all && inside(who, at.all).filter((one) => kind === 'all' || one.kind === kind));
 
+  /** Nothing to filter where nothing is shared, where the foot already has the kinds, and in the stats, which aren't there yet. */
+  const filters = $derived(seen !== 'none' && (!!at.all || (at.n !== 5 && part !== 'stats'))), named = $derived(kinds.find(({ value }) => value === kind)?.label);
+
   let was = 0;
   const hear = () => {
     const next = read(), before = at;
@@ -52,7 +55,7 @@
 {#snippet content()}
   <Swap id={`${to(at).replace(/-all.*/, '')} ${at.all ? 'all' : ''}`} what={at}>{#snippet children(now)}
     {#if now.all}
-      <Page aside={choosing}><Section title={opens.find(({ value }) => value === at.all)?.label ?? ''} alone list="cards" shown={`${at.all} ${kind}`}>{#snippet children()}{#each grid ?? [] as one (one.id)}<One {one} only />{/each}{/snippet}</Section></Page>
+      <Page aside={choosing}><Section title={opens.find(({ value }) => value === at.all)?.label ?? ''} alone list="cards" shown={`${at.all} ${kind}`} instead={grid && !grid.length ? nothing : undefined}>{#snippet children()}{#each grid ?? [] as one (one.id)}<One {one} only />{/each}{/snippet}</Section></Page>
     {:else}
       <Profile n={now.n} who={persons[now.mira ? 'mira' : 'you']} {kind} shares={seen} {part} aside={choosing} {guest} all={(all) => to({ ...at, all })} onfriend={() => go({ mira: true })} onguest={() => (guest = !guest)} onkind={(to) => { kind = to; scrollTo({ top: 0, behavior: 'instant' }); }} />
     {/if}
@@ -68,13 +71,17 @@
   </Stack>
 {/snippet}
 
-{#snippet bar()}<Dock at="top" leave={clean ? 0 : room} whole={screen.phone && searching} shown={!(screen.narrow && choosing)}>{#snippet beside(room)}<Start says={at.all ? who.name : undefined} before={at.all ? who.name : at.mira ? 'Your profile' : undefined} onreturn={() => (at.all ? go({}) : go({ mira: false }))} onprofile={() => go({ mira: false })} bind:kind bind:searching {room} filters={seen !== 'none' && (at.n !== 5 || !!at.all)} />{/snippet}</Dock>{/snippet}
+{#snippet bar()}<Dock at="top" leave={clean ? 0 : room} whole={screen.phone && searching} shown={!(screen.narrow && choosing)}>{#snippet beside(room)}<Start says={at.all ? who.name : undefined} before={at.all ? who.name : at.mira ? 'Your profile' : undefined} onreturn={() => (at.all ? go({}) : go({ mira: false }))} onprofile={() => go({ mira: false })} bind:searching {room} />{/snippet}</Dock>{/snippet}
+{#snippet nothing()}<Empty caption sky="clear" title={kind === 'all' ? 'Nothing here yet' : `No ${named!.toLowerCase()} here yet`}>{#if kind !== 'all'}<Button material="clear" label="Show everything" onclick={() => (kind = 'all')} />{/if}</Empty>{/snippet}
+{#snippet choices()}{#each kinds as { value, label } (value)}<Cell {label} pressed={kind === value} one onclick={() => { kind = value; scrollTo({ top: 0, behavior: 'instant' }); }} />{/each}{/snippet}
+{#snippet filter()}{#if filters}<Button bare={kind === 'all' || screen.phone} icon="sliders" label={kind === 'all' || screen.phone ? 'Filter' : named} pressed={kind !== 'all'} menu={choices} />{/if}{/snippet}
 {#snippet toast()}
-  <Dock at="bottom" wide shown={!(screen.narrow && choosing)}>
-    <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot ? 'page' : undefined}>{#snippet children(which)}<Stack center>
+  <Dock at="bottom" wide shown={!(screen.narrow && choosing) && !(screen.phone && searching)}>
+    <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot ? 'page' : undefined}>{#snippet children(which)}<Stack center><Group>
       {#if which === 'grid'}<Segmented label="Which part" options={parts} bind:value={() => at.all ?? 'favourites', (all) => go({ all: all as Of })} />
       {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => part, choose} />{/if}
-    </Stack>{/snippet}</Swap>
+      {@render filter()}
+    </Group></Stack>{/snippet}</Swap>
   </Dock>
 {/snippet}
 {#snippet blur()}<Edge at="right" shade shown={choosing} />{/snippet}
