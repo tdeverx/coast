@@ -1,0 +1,159 @@
+import { beforeAll, expect, test } from 'bun:test';
+import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
+import { getSql } from '../src/lib/server/db';
+import { react } from '../src/lib/social/service.server';
+import { conversation, wordCards } from '../src/lib/social/words.server';
+import { writeWord } from '../src/lib/social/write.server';
+
+const run = process.env.COAST_DB_TEST === '1' ? test : test.skip;
+const author = crypto.randomUUID(), reader = crypto.randomUUID(), third = crypto.randomUUID();
+const movie = crypto.randomUUID(), other = crypto.randomUUID();
+const title = (viewer: string, workId: string = movie) => conversation(viewer, workId, { view: 'title' });
+const comments = (viewer: string, page = 1) => conversation(viewer, movie, { view: 'comments', page });
+const comment = (who: string, body: string, parentId?: string) => writeWord(who, { kind: 'comment', workId: movie, body, parentId });
+const review = (who: string, stars: number, body?: string) => writeWord(who, { kind: 'review', workId: movie, stars, body });
+const feel = (viewer: string, targetId: string, emoji: string | null) => react(viewer, { targetKind: 'word', targetId, emoji });
+
+async function position(id: string, at: number, finished = false) {
+  await getSql()`insert into tracking_state(user_id, media_id, position_seconds, watched) values (${id}, ${movie}, ${at}, ${finished})
+    on conflict(user_id, media_id) do update set position_seconds = excluded.position_seconds, watched = excluded.watched`;
+}
+
+beforeAll(async () => {
+  if (process.env.COAST_DB_TEST !== '1') return;
+  const db = getSql();
+  for (const [i, id] of [author, reader, third].entries()) {
+    await db`insert into users(id, username, settings) values (${id}, ${'critic' + i}, '{"social":{"audience":"public"}}')`;
+  }
+  for (const friend of [reader, third]) {
+    await db`insert into friendships(user_a, user_b, requested_by, state)
+      values (least(${author}::uuid, ${friend}::uuid), greatest(${author}::uuid, ${friend}::uuid), ${friend}, 'accepted')`;
+  }
+  await db`insert into media(id, kind, title) values (${movie}, 'movie', 'First film'), (${other}, 'movie', 'Another film')`;
+  await db`insert into movies(media_id) values (${movie}), (${other})`;
+});
+
+run('only reached words cross the HTTP boundary, including answers, profiles and Friends', async () => {
+  const db = getSql();
+  const { handler } = await import('../src/lib/server/api/index.server');
+  const get = async (path: string, user: string | null = reader) => {
+    const url = new URL('https://example.invalid/api/social/words?' + path);
+    return handler({ request: new Request(url), url, params: { path: 'social/words' },
+      locals: { user: user && { id: user, username: 'critic1', role: 'user', settings: {} } } } as Parameters<typeof handler>[0]);
+  };
+  await position(author, 19);
+  const first = await comment(author, 'At the beginning');
+  await position(author, 120);
+  const future = await comment(author, 'SPOILER further into the film');
+  await comment(author, 'SPOILER answer', future.id);
+  await position(reader, 119);
+  const own = await title(author);
+  expect(own.words.map(w => w.place.at)).toEqual([19, 120]);
+  for (const path of ['view=title&workId=' + movie, 'view=comments&workId=' + movie, 'view=profile&ownerId=' + author, 'view=friends']) {
+    const response = await get(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const raw = await response.text();
+    expect(raw).not.toContain('SPOILER');
+    expect(raw).not.toContain(future.id);
+    const result = JSON.parse(raw);
+    expect(result.words.map((w: { id: string }) => w.id)).toEqual([first.id]);
+    expect(result.waiting).toEqual({ [movie]: 1 });
+  }
+  expect((await get('view=comments&workId=' + movie + '&ahead=true')).status).toBe(400);
+  expect((await get('view=comments&workId=' + movie, null)).ok).toBe(false);
+  await expect(comment(reader, 'Jump ahead', future.id)).rejects.toThrow('unavailable');
+  await expect(feel(reader, future.id, '😂')).rejects.toThrow('unavailable');
+  await expect(writeWord(reader, { kind: 'comment', workId: movie, at: 1, userId: author, body: 'Forged' })).rejects.toThrow();
+  await expect(writeWord(reader, { kind: 'comment', workId: other, parentId: first.id, body: 'Wrong title' })).rejects.toThrow();
+  await position(reader, 120);
+  expect((await comments(reader)).words.map(w => w.body)).toEqual(['At the beginning', 'SPOILER further into the film', 'SPOILER answer']);
+  const answer = await comment(reader, 'An answer', first.id);
+  await feel(author, answer.id, '❤️');
+  await feel(author, answer.id, '🔥');
+  const heard = await comments(reader);
+  expect(heard.words[1]).toMatchObject({ parentId: first.id, mine: true, reactions: [{ emoji: '🔥', count: 1 }] });
+  expect(JSON.stringify(await comments(third))).not.toContain('An answer');
+  await position(third, 120);
+  expect(JSON.stringify(await comments(third))).not.toContain('An answer');
+  await db`update friendships set state = 'removed' where requested_by = ${reader}`;
+  expect((await comments(reader)).words).toEqual([]);
+  expect((await comments(reader)).waiting).toEqual({});
+  expect((await wordCards(reader, { ownerId: author })).words).toEqual([]);
+  await expect(feel(reader, first.id, '😂')).rejects.toThrow('unavailable');
+  await db`update friendships set state = 'accepted' where requested_by = ${reader}`;
+  await db`update users set settings = '{"social":{"audience":"private"}}' where id = ${author}`;
+  expect((await comments(reader)).words).toEqual([]);
+  expect((await comments(author)).words.length).toBeGreaterThan(0);
+  await db`update users set settings = '{}' where id = ${author}`;
+});
+
+run('there is one review per author and title, with the same stars and no review text or replies before completion', async () => {
+  const db = getSql();
+  await position(reader, 0);
+  await position(author, 0, true);
+  const a = await review(author, 3.5, 'AFTER THE END');
+  const b = await review(author, 4);
+  expect(a.id).toBe(b.id);
+  await comment(author, 'AFTER THE END too', a.id);
+  const read = () => conversation(reader, movie, { view: 'review', reviewId: a.id });
+  for (const result of [await read(), await title(reader), await wordCards(reader, {}), await wordCards(reader, { ownerId: author })]) {
+    expect(JSON.stringify(result)).not.toContain('AFTER THE END');
+    expect(result.words.find(word => word.id === a.id)).toMatchObject({ kind: 'review', stars: 4, body: null, sealed: true });
+  }
+  expect((await comments(reader)).words.every(w => w.id !== a.id)).toBe(true);
+  await expect(comment(reader, 'An early answer', a.id)).rejects.toThrow('unavailable');
+  await position(reader, 0, true);
+  expect((await read()).words.map(w => w.body)).toEqual(['AFTER THE END', 'AFTER THE END too']);
+  await setRewatch(reader, { mediaId: movie, startedAt: new Date().toISOString() });
+  expect((await read()).words.map(w => w.body)).toEqual(['AFTER THE END', 'AFTER THE END too']);
+  expect((await comments(reader)).words.map(w => w.body)).toContain('SPOILER further into the film');
+  await db`insert into tracking_events(user_id, media_id, action, position_seconds) values (${reader}, ${movie}, 'progress', 9)`;
+  const fresh = await comment(reader, 'Rewatching the start');
+  const again = await comments(reader);
+  expect(again.words.find(w => w.id === fresh.id)?.place).toMatchObject({ at: 9, finished: false });
+  expect(again.waiting).toEqual({});
+  expect((await read()).words[0]).toMatchObject({ canReply: true, body: 'AFTER THE END' });
+  await setRewatch(reader, { mediaId: movie, startedAt: null });
+  await db`update ratings set value = 4.5 where user_id = ${author} and media_id = ${movie}`;
+  expect((await read()).words[0].stars).toBe(4.5);
+  await expect(review(reader, 0.3, 'Invalid stars')).rejects.toThrow();
+  const saved = await Promise.all([review(reader, 4), review(reader, 3, 'A review')]);
+  expect(saved[0].id).toBe(saved[1].id);
+  expect((await title(reader)).words.filter(w => w.kind === 'review' && w.mine)).toHaveLength(1);
+  await db`alter table social_words add constraint test_rejected_body check (body <> 'Reject this text')`;
+  try {
+    await expect(review(author, 1, 'Reject this text')).rejects.toThrow();
+    expect((await read()).words[0]).toMatchObject({ stars: 4.5, body: 'AFTER THE END' });
+  } finally {
+    await db`alter table social_words drop constraint test_rejected_body`;
+  }
+});
+
+run('removing a parent also removes reactions to its answers without changing viewing history', async () => {
+  const db = getSql();
+  const word = await comment(reader, 'Another comment');
+  const reply = await comment(author, 'Another reply', word.id);
+  await feel(reader, reply.id, '😂');
+  await db`delete from social_words where id = ${word.id}`;
+  expect(await db`select from social_reactions where target_id = ${reply.id}`).toHaveLength(0);
+  expect(await db`select from social_words where id = ${reply.id}`).toHaveLength(0);
+  expect(await db`select from tracking_state where user_id = ${reader} and media_id = ${movie} and watched`).toHaveLength(1);
+});
+
+run('the next page never contributes a visible or waiting card to this one', async () => {
+  const db = getSql();
+  const speaker = crypto.randomUUID();
+  await db`insert into users(id, username) values (${speaker}, 'critic-pages')`;
+  await db`insert into friendships(user_a, user_b, requested_by, state)
+    values (least(${speaker}::uuid, ${reader}::uuid), greatest(${speaker}::uuid, ${reader}::uuid), ${reader}, 'accepted')`;
+  await db`insert into social_words(user_id, work_id, kind, body, at, created_at)
+    select ${speaker}, ${other}, 'comment', concat('Line ', i), case when i in (5, 61) then 20 end,
+      now() - i * interval '1 second' from generate_series(1, 62) i`;
+  const first = await wordCards(reader, { ownerId: speaker });
+  expect(first.words).toHaveLength(59);
+  expect(first).toMatchObject({ waiting: { [other]: 1 }, more: true });
+  const second = await wordCards(reader, { ownerId: speaker, page: 2 });
+  expect(second.words.map(w => w.body)).toEqual(['Line 62']);
+  expect(second).toMatchObject({ waiting: { [other]: 1 }, more: false });
+});

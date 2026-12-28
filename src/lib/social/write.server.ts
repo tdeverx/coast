@@ -1,0 +1,56 @@
+import { sql } from 'drizzle-orm';
+import * as v from 'valibot';
+import { ratingValueSchema } from '#lib/core/ratings/service.server.js';
+import { getDb } from '#lib/server/db/index.js';
+import { socialWords } from '#lib/server/db/schema.js';
+import { requireFeatureInTransaction } from '#lib/server/features.js';
+import { AppError } from '#lib/server/security/errors.js';
+import { rateWithExports } from '#lib/sync/changes.server.js';
+import { conversationTitle, requireReadableWord } from './word-access.server';
+import { currentPlace, wordPlaces } from './word-place.server';
+
+const id = v.pipe(v.string(), v.uuid());
+const text = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(2000));
+const inputSchema = v.variant('kind', [
+  v.strictObject({ kind: v.literal('comment'), workId: id, body: text, parentId: v.optional(id) }),
+  v.strictObject({ kind: v.literal('review'), workId: id, stars: v.nonNullable(ratingValueSchema), body: v.optional(text) }),
+]);
+
+/** Only the signed-in account and its actual progress decide who spoke and where. */
+export async function writeWord(userId: string, raw: unknown) {
+  const input = v.parse(inputSchema, raw);
+  return getDb().transaction(async (tx) => {
+    await requireFeatureInTransaction(tx, userId, 'social');
+    const { id: workId } = await conversationTitle(tx, userId, input.workId);
+    if (input.kind === 'review') {
+      // Use the same stars as the title, with its normal history and export transaction.
+      await rateWithExports(userId, { mediaId: workId, value: input.stars }, tx);
+      const [saved] = await tx.insert(socialWords).values({ userId, workId, kind: 'review', body: input.body })
+        .onConflictDoUpdate({
+          target: [socialWords.userId, socialWords.workId],
+          targetWhere: sql`kind = 'review'`,
+          set: { body: input.body, editedAt: sql`now()` },
+        }).returning({ id: socialWords.id });
+      return saved;
+    }
+
+    if (input.parentId) {
+      const parent = await requireReadableWord(tx, userId, input.parentId);
+      if (parent.workId !== workId) throw new AppError(404, 'This message is unavailable.');
+      const [saved] = await tx.insert(socialWords)
+        .values({ userId, workId, kind: 'comment', body: input.body, parentId: parent.rootId })
+        .returning({ id: socialWords.id });
+      return saved;
+    }
+
+    const titles = sql`select id, kind from works where id = ${workId}`;
+    const [saved] = await tx.execute<{ id: string }>(sql`
+      with places as materialized (${wordPlaces(userId, titles)})
+      insert into social_words (user_id, work_id, kind, body, place_id, at, finished)
+      select ${userId}, ${workId}, 'comment', ${input.body}, here.place_id, here.at, coalesce(here.finished, false)
+      from (${titles}) t left join lateral (${currentPlace(sql`t.id`)}) here on true
+      returning id`);
+    if (!saved) throw new AppError(404, 'This title is unavailable.');
+    return saved;
+  });
+}

@@ -14,6 +14,14 @@ Recorded 1 October 2026. The user subsequently authorized implementation of this
 - Send a title recommendation to a friend; receive it through the notification system. Include optional available-only recommendations, assessed using the recipient/viewer's own source access. First-pass responses are Save for later and Dismiss, with no notes. Movie-night acceptance/decline and calendar scheduling belong to the roadmap.
 - Extend existing notifications with structured types, destinations, filters, per-type preferences and supported responses for friend requests and recommendations. Responses operate on durable social records rather than treating a notification as the relationship itself. Existing administrator, request, playback and system notifications continue to work.
 
+## Conversations and reviews
+
+Only the writer and accepted friends can read a conversation, including on a public profile. Both accounts need Social and access to the medium. A private profile is owner-only. An administrator role or a shared home grants no additional access. Managed profiles cannot participate. Removing a friend or turning off a section also affects old messages. Messages respect profile details, activity and progress. Reviews respect details and ratings. Reactions have their own visibility check as well as the check on the message.
+
+The server chooses the title and the place of a comment from the writer's own progress. A rewatch moves where you write. It preserves access to comments and reviews you already reached. An episode, track or recording has its own clock. Progress in another episode, another recording or a printed edition cannot substitute. A reply stays with its parent. For an unreached comment the only information returned is a count on its title. No words, message IDs, author, reactions or replies travel with that count.
+
+One review per person and title shares the existing rating. Friends can see the stars straight away. They see any words and answers once they have finished the title. A rating alone does not create a review. Editing a review's stars keeps the words. Saving a review and changing the rating, its history and export intent are one transaction.
+
 ## Website access and profile audience
 
 Administrators can choose an entirely private website, a private website with public profiles only, or public read-only browsing. Public-profile-only access permits shared profile links and their profile sections/images; Discover, Search, media details and the rest of the app require sign-in. The existing authenticated-only behavior is the private mode; enabling public access is an administrator choice. Public read access does not open registration or add user discovery.

@@ -1,6 +1,8 @@
 import { requireFeature,lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import * as v from 'valibot';
 import {and,eq,sql} from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/bun-sql';
+import { requireReadableWord } from './word-access.server';
 import {collectionCTE,collectionRead} from '#lib/collection/query.server.js';
 import {getSql,getDb} from '#lib/server/db/index.js';
 import {socialRecommendations,friendships,notifications,works} from '#lib/server/db/schema.js';
@@ -78,11 +80,15 @@ export async function requireFriend(userId:string,otherId:string) {
  await requireFriends(userId,[otherId]);
 }
 export async function react(userId:string,raw:unknown) {
- const input=v.parse(v.object({targetKind:v.picklist(['work','activity']),targetId:uuid,emoji:v.nullable(v.picklist(emojis))}),raw);
+ const input=v.parse(v.object({targetKind:v.picklist(['work','activity','word']),targetId:uuid,emoji:v.nullable(v.picklist(emojis))}),raw);
  return getSql().begin(async db=>{
   const config=await requireFeature(userId,'social',db);
   let owner:string|undefined,workId:string;
-  if(input.targetKind==='activity') {
+  if (input.targetKind === 'word') {
+    // Use the reaction's own transaction so that the target cannot disappear during the write.
+    const target = await requireReadableWord(drizzle({ client: db }), userId, input.targetId);
+    workId = target.workId;
+  } else if(input.targetKind==='activity') {
    const [event]=await db`select a.*,w.category from social_activity a join works w on w.id=a.work_id where a.id=${input.targetId} and (a.user_id=${userId}::uuid or coast_feature_enabled(a.user_id,'social')) and social_visible(a.user_id,${userId}::uuid,a.section,w.category)`;
    if(!event||!categoryEnabled(config,event.category))throw new AppError(404,'Activity not found.');owner=event.user_id;workId=event.work_id;
   }else{
