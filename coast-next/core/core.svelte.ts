@@ -12,8 +12,8 @@ export type At = { page: PageId; title?: string };
 export type Span = 'day' | 'week' | 'month';
 /** What a library has at its foot: how it is ordered, which one it is, or all that is set as a sentence. */
 export type LibraryFoot = 'order' | 'types' | 'sentence';
-const read = (): At => { const [page, title] = decodeURIComponent(location.hash.slice(1)).split('/'); return page === 'title' && title && titleOf(title) ? { page, title } : page && page in pages && page !== 'title' ? { page: page as PageId } : { page: 'for-you' }; };
-const hashOf = ({ page, title }: At) => (title ? `title/${title}` : page);
+const read = (): At => { const page = location.hash.slice(1), title = page.startsWith('title-') ? page.slice('title-'.length) : ''; return title && titleOf(title) ? { page: 'title', title } : page in pages && page !== 'title' ? { page: page as PageId } : { page: 'for-you' }; };
+const hashOf = ({ page, title }: At) => (title ? `title-${title}` : page);
 /** A list someone made, in their order. */
 const LIST = ['practical-magic', 'lake-house', 'heartstopper', 'the-gilded-age', 'ratatouille', 'stardust', 'casper', 'two-weeks'];
 const begins: Said = { ...plain, order: 'title' };
@@ -61,10 +61,11 @@ export class Core {
     return ['for-you', 'later', 'calendar', 'progress'].includes(page) ? [{ key: 'kind', label: 'Kind', icon: 'film', value: this.kindNow, choices: kinds, set: (value) => { this.kind = { ...this.kind, [page]: value }; } }] : [];
   });
   /** What the filter has: what stands at the foot is not said twice. */
-  readonly narrow = $derived(this.isLibrary && this.foot === 'order' ? this.settings.filter(({ key }) => key !== 'order') : this.settings);
+  readonly atFoot = $derived(!this.isLibrary || this.foot === 'types' ? [] : this.foot === 'order' ? ['order'] : this.settings.map(({ key }) => key).filter((key) => key !== 'long'));
+  readonly narrow = $derived(this.settings.filter(({ key }) => !this.atFoot.includes(key)));
   readonly words = $derived(wordsOf(this.narrow));
   readonly set = $derived(changed(this.narrow).length > 0);
-  clear = () => { if (this.isGrid) this.say({ ...begins, order: this.isLibrary && this.foot === 'order' ? this.saidNow.order : begins.order }); else this.kind = { ...this.kind, [this.at.page]: '' }; };
+  clear = (all = this.narrow) => { for (const { choices, plain = choices[0]!.value, set } of changed(all)) set(plain); };
 
   /** The calendar: how much of it is there at once, and a day in that. */
   span = $state<Span>('month');
@@ -93,7 +94,9 @@ export class Core {
     this.trail = pages[next.page].menu ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
     this.at = next; this.menu = this.filter = this.searching = false; this.query = ''; this.picks.stop();
     if (matchMedia('(max-width: 816px)').matches) this.hub = false;
-    void tick().then(() => scrollTo({ top: returns ? this.#tops.get(hashOf(next)) ?? 0 : 0, behavior: 'instant' }));
+    const top = returns ? this.#tops.get(hashOf(next)) ?? 0 : 0;
+    // by hand: a grid only knows how high its lines are once they stand there, so it is brought back once more after that
+    void tick().then(() => { const there = () => scrollTo({ top, behavior: 'instant' }); there(); requestAnimationFrame(() => requestAnimationFrame(there)); });
   };
 }
 const key = Symbol('core');

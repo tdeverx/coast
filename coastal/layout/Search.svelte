@@ -46,8 +46,8 @@
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
     /** What stands after it, on its right, like a `Fold` with what a page can be set to. Open it takes that in too. */
     after?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
-    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
-    over?: boolean;
+    /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. `after`: what stands after it did, and it opens from where this begins, for a screen without room for it further on. */
+    over?: boolean | 'after';
     input?: HTMLInputElement;
     /** The button it is at rest, to hand the keys back to. */
     element?: HTMLElement;
@@ -74,6 +74,8 @@
   let lead = $state(0);
   /** And what stands after it. */
   let trail = $state(0);
+  /** How wide it is itself. What opens over it from after it begins where this does. */
+  let own = $state(0);
   /** How wide the words in it are at rest. */
   let hug = $state<number>();
   /** by hand: as many of them as there is room for */
@@ -96,7 +98,7 @@
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
-  <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
+  <div class="bar" bind:offsetWidth={own}><Surface material="glass" size="panel" shape="pill" nest holds connected={!!over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
     <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead - trail), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
@@ -115,7 +117,7 @@
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
     {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about} class:over-foot={foot} {@attach follow('--top', () => top, 'push')}>{@render draws(list, now)}</div>{/snippet}</Swap>{/if}
   </Surface></div></div>
-  {#if after}<div class="after" bind:offsetWidth={trail}><div class="trail">{@render after(open, glass)}</div></div>{/if}
+  {#if after}<div class="after" bind:offsetWidth={trail} {@attach share('--back', () => over === 'after')} {@attach follow('--own', () => own, 'push')}><div class="trail">{@render after(open, glass)}</div></div>{/if}
 </div></Group>
 </div>
 
@@ -130,6 +132,7 @@
   .row { display: flex; }
   /* The gap goes along with what is taken in. */
   .lead { padding-inline-end: calc((1 - var(--takes)) * var(--off)); }
+  .after { --back: 0; --own: 0px; margin-inline-start: calc(-1 * var(--back) * (var(--own) + var(--off))); }
   .trail { padding-inline-start: calc((1 - var(--full)) * var(--off)); }
   /* Open it is higher than what stands beside it, and keeps its middle at the same height. */
   .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
@@ -148,7 +151,7 @@
   .hint { position: absolute; inset: 0; min-width: min(var(--hug), var(--most)); display: grid; align-items: center; pointer-events: none; }
   .size { position: absolute; width: max-content; visibility: hidden; }
   .over { opacity: 0; }
-  .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+  .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; }
   .end { position: absolute; inset: 0 0 auto auto; --outer-height: var(--size-control); opacity: 0; visibility: hidden; }
   input { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; font: var(--text-body); outline: none; pointer-events: auto; }
   /* However long a name is, there is room left to type. */

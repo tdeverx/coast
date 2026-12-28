@@ -21,7 +21,7 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `foot` | `boolean` | `false` | It stands in something with a foot, like a `Side`. It is as wide as that has room for, and what is found ends over the foot. |
 | `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
 | `after` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands after it, on its right, like a `Fold` with what a page can be set to. Open it takes that in too. |
-| `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
+| `over` | `boolean \| 'after'` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. `after`: what stands after it did, and it opens from where this begins, for a screen without room for it further on. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The button it is at rest, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |

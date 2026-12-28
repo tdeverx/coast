@@ -25,5 +25,5 @@ Not approved yet, made for the calendar as the first thing on its page. The `her
 
 - Hand it whole weeks. Seven days are a week, more are a month.
 - What floats at the top and at the foot lies over its first and its last line, so those are higher by as much and no day is covered.
-- In a month a day shows the first two things on it, on a phone one, and says how many more there are. In a week it shows four.
+- In a month a day shows the first two things on it, on a phone one, and says how many more there are. In a week it shows four, on a phone two.
 - Turning to another month is a [Swap](Swap.md) around it.

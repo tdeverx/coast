@@ -1,5 +1,6 @@
 <!-- What always stands at the top left, in this order: back where there is a way back, the menu, the search and the filter. One opening takes in the others. -->
 <script lang="ts">
+  import { tick } from 'svelte';
   import { Button, Cell, Divider, Fold, Search, Stack, Swap, Tiles, screen, type TileContent } from '../../coastal';
   import { chosen, type Setting } from '../../src/next/narrow';
   import * as pool from '../row-styles/pool';
@@ -26,7 +27,7 @@
     ];
   });
   let input = $state<HTMLInputElement>(), button = $state<HTMLElement>();
-  const show = () => { core.searching = true; core.hub = false; cursor = 0; if (matchMedia('(pointer: fine)').matches) input?.focus({ preventScroll: true }); };
+  const show = async () => { core.searching = true; core.hub = false; cursor = 0; await tick(); if (matchMedia('(pointer: fine)').matches) input?.focus({ preventScroll: true }); };
   const hide = () => { core.searching = false; core.query = ''; input?.blur(); };
   const pick = (tile: Found | undefined) => { if (tile) { hide(); tile.run(); } };
   const keys = (event: KeyboardEvent) => {
@@ -37,10 +38,10 @@
   };
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === '/' && !(event.target as Element).closest?.('input')) { event.preventDefault(); show(); } }} />
+<svelte:window onkeydown={(event) => { if (event.key === '/' && !(event.target as Element).closest?.('input')) { event.preventDefault(); void show(); } }} />
 
 {#snippet menu(taken: boolean, into: HTMLElement | undefined)}
-  <Fold icon={core.at.title ? 'menu' : core.page.icon} label="Pages" says={core.here} bind:open={core.menu} before={core.before} onreturn={core.back} onback={library ? () => (library = false) : undefined} {taken} {into}>{#snippet children(leave)}
+  <Fold icon={core.at.title ? 'menu' : core.page.icon} label="Pages" says={core.here} bind:open={core.menu} before={core.before} onreturn={core.back} onback={library ? () => (library = false) : undefined} taken={taken || (screen.phone && core.filter)} {into}>{#snippet children(leave)}
     <Swap id={library ? 'library' : 'all'} what={{ library }}>{#snippet children({ library: inside }: { library: boolean })}<Stack gap="tight">
       {#if inside}
         <Cell icon="left" label="Library" onclick={() => (library = false)} />
@@ -63,13 +64,13 @@
         {#each one.choices as { value, label } (value)}<Cell {label} pressed={one.value === value} onclick={() => { one.set(value); setting = undefined; }} />{/each}
       {:else}
         {#each core.narrow as setting_ (setting_.key)}<Cell icon={setting_.icon} label={setting_.label} value={chosen(setting_).label} opens onclick={() => (setting = setting_.key)} />{/each}
-        {#if core.set}<Divider /><Cell icon="refresh" label="Back to normal" onclick={core.clear} />{/if}
+        {#if core.set}<Divider /><Cell icon="refresh" label="Back to normal" onclick={() => core.clear()} />{/if}
       {/if}
     </Stack>{/snippet}</Swap>
   {/snippet}</Fold>
 {/snippet}
 
-<Search open={core.searching} label="Search" about="Pages and titles" hint="Search" query={core.query} small={screen.phone && 'beside'} {room} over={core.menu || (screen.phone && core.filter)}
+<Search open={core.searching} label="Search" about="Pages and titles" hint="Search" query={core.query} small={screen.phone && 'beside'} {room} over={core.menu || (screen.phone && core.filter && 'after')}
   list={core.query.trim() ? found : undefined} view="found" active={found.length ? found[Math.min(cursor, found.length - 1)]!.id : undefined} bind:input bind:element={button}
   onopen={show} onclose={hide} ontype={(text) => { core.query = text; cursor = 0; }} onback={hide} onkeydown={keys} start={menu} after={filter}>
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(cursor, list.length - 1)} empty="Nothing called that" onpick={pick} onpoint={(at) => (cursor = at)} />{/snippet}

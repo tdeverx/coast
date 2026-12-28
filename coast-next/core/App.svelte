@@ -54,10 +54,11 @@
 {#snippet pill()}<Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} bind:width={wide} shown={!alone && !(screen.phone && (core.menu || core.filter))} />{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={core.hub} />{/snippet}
 {#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={() => (core.hub = false)}><Stack>
+  <Stack gap="nest"><Text role="title">Foot of Movies and Shows</Text>
+    <Segmented label="Foot of Movies and Shows" options={[{ value: 'order', label: 'Order' }, { value: 'types', label: 'Types' }, { value: 'sentence', label: 'Sentence' }]} bind:value={() => core.foot, (to) => { core.foot = to as LibraryFoot; if (!core.isLibrary) core.go({ page: 'movies' }); }} />
+  </Stack>
   <Stack gap="nest"><Text role="title">Try it another way</Text>
     <Cells>
-      <Cell icon="film" label="Foot of Movies and Shows" long />
-      <Segmented label="Foot of Movies and Shows" options={[{ value: 'order', label: 'Order' }, { value: 'types', label: 'Types' }, { value: 'sentence', label: 'Sentence' }]} bind:value={() => core.foot, (to) => { core.foot = to as LibraryFoot; if (!core.isLibrary) core.go({ page: 'movies' }); }} />
       <Cell icon="menu" label="Menu says where you are"><Switch label="Menu says where you are" bind:on={core.says} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>

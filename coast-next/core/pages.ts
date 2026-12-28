@@ -14,12 +14,12 @@ export const pages: Record<PageId, Page> = {
   list: { name: 'For rainy days', icon: 'list' }, cast: { name: 'Cast and crew', icon: 'friends' }, title: { name: 'Pages', icon: 'menu' },
 };
 
-export type Line = { name: string; icon: IconName; /** What stands at its foot. */ foot: string; to?: PageId };
+export type Line = { name: string; icon: IconName; /** What stands at its foot, when anything does. */ foot?: string; to?: PageId };
 /** All of Coast, by what it is. Without `to` it can't be opened here. */
 export const map: { name: string; shape: Shape; all: Line[] }[] = [
   { name: 'Rows', shape: 'rows', all: [
-    { name: 'For You', icon: 'home', foot: 'Nothing', to: 'for-you' }, { name: 'Later', icon: 'bookmark', foot: 'Nothing', to: 'later' }, { name: 'Calendar', icon: 'calendar', foot: 'Day, week, month', to: 'calendar' },
-    { name: 'Lists', icon: 'list', foot: 'New list', to: 'lists' }, { name: 'Genres', icon: 'layers', foot: 'Nothing', to: 'genres' }, { name: 'Your profile', icon: 'user', foot: 'Not built yet' },
+    { name: 'For You', icon: 'home', to: 'for-you' }, { name: 'Later', icon: 'bookmark', to: 'later' }, { name: 'Calendar', icon: 'calendar', foot: 'Day, week, month', to: 'calendar' },
+    { name: 'Lists', icon: 'list', foot: 'New list', to: 'lists' }, { name: 'Genres', icon: 'layers', to: 'genres' }, { name: 'Your profile', icon: 'user', foot: 'Not built yet' },
   ] },
   { name: 'Grid', shape: 'grid', all: [
     { name: 'Movies', icon: 'film', foot: 'Order, shuffle', to: 'movies' }, { name: 'Shows', icon: 'tv', foot: 'Order, shuffle', to: 'shows' }, { name: 'See all progress', icon: 'play', foot: 'Continue to Favourites', to: 'progress' },

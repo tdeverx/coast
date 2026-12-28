@@ -25,7 +25,7 @@
   const LYING = 3;
   const rows = $derived(Math.max(1, Math.ceil(days.length / WEEK))), week = $derived(rows === 1);
   /** by hand: what fits beside each other in a day of a month */
-  const most = $derived(week ? 4 : screen.phone ? 1 : 2);
+  const most = $derived(screen.phone ? (week ? 2 : 1) : week ? 4 : 2);
   const answers = new Map<string, ReturnType<typeof useAnswer>>();
   const answerOf = (id: string) => { let one = answers.get(id); if (!one) answers.set(id, (one = useAnswer(() => true, () => false))); return one; };
   /** A number for its CSS. */
@@ -38,7 +38,7 @@
 
 <div class="days" class:week class:phone={screen.phone} role="group" aria-label={label} {@attach given('--rows', () => rows)}>
   {#each days as { id, name, number, says, today, aside, on }, i (id)}
-    <div class="day" data-ink={inkOf({ off: aside })} class:first={i < WEEK} class:last={i >= days.length - WEEK} class:top={!i} class:end={i === days.length - 1}>
+    <div class="day" data-ink={inkOf(0, aside, true)} class:first={i < WEEK} class:last={i >= days.length - WEEK} class:top={!i} class:end={i === days.length - 1}>
       <div class="on">{#each aside ? [] : on.slice(0, most) as one (one.id)}<div class="one">
         {#if artOf(one, on.length)}<img data-cover="out" src={artOf(one, on.length)} alt="" draggable="false" loading="lazy" />{/if}<span class="dark"><Shade /></span>
         {#if week}{@render hit(one.id, `${one.name}, ${says}`, () => onopen(one.id))}<span class="says"><Text lines={2}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span>{/if}
@@ -76,5 +76,6 @@
   .phone.week .head { top: var(--inset); left: var(--space-edge); }
   .phone.week .top .head { top: calc(var(--over) + var(--inset)); }
   .phone.week .says { inset: auto var(--inset) var(--inset) calc(var(--size-control) + var(--space-edge)); }
+  .phone.week .one + .one .says { left: var(--inset); }
   .phone.week .end .says { bottom: calc(var(--foot) + var(--inset)); }
 </style>

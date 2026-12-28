@@ -46,6 +46,6 @@
     {:else if which === 'list'}{@render shuffle()}
     {:else if which === 'order'}<Segmented label="Order" options={ordersHere} bind:value={() => core.saidNow.order, (to) => { core.say({ order: to as 'title' }); scrollTo({ top: 0, behavior: 'instant' }); }} />{@render shuffle()}
     {:else if which === 'types'}<Segmented label="Library" options={[{ value: 'movies', label: 'Movies' }, { value: 'shows', label: 'Shows' }, { value: 'music', label: 'Music', disabled: true }, { value: 'books', label: 'Books', disabled: true }, { value: 'games', label: 'Games', disabled: true }]} bind:value={() => core.at.page, (to) => core.go({ page: to as 'movies' })} />{@render shuffle()}
-    {:else}<Surface material="glass" shape="round" fit>{#each core.settings.filter(({ key }) => key !== 'long') as setting (setting.key)}{@render word(setting)}{/each}</Surface>{@render shuffle()}{/if}
+    {:else}<Surface material="glass" shape="round" fit>{#each core.settings.filter(({ key }) => core.atFoot.includes(key)) as setting (setting.key)}{@render word(setting)}{/each}</Surface>{@render shuffle()}{/if}
   </Group></Stack>{/snippet}</Swap>
 </Dock>
