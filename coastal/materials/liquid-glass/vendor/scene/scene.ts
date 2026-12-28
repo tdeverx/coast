@@ -1018,6 +1018,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // The scene may have been destroyed, or failed, while the modules were loading.
     if (destroyed || error) return;
     telemetry.mark("liquid-glass:engine");
+    follow();
     createCapture = capturing;
     client = createRenderClient({
       pictures: isAppleTouchDevice(),
@@ -1130,6 +1131,10 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** Coast: lets go of the capture and the renderer, and leaves every surface as it was before they came. */
   const stopEngine = () => {
     if (!client) return;
+    mutations.disconnect();
+    restacked.clear();
+    ranking = null;
+    ranksDirty = true;
     cancelGeometryPoll();
     capture?.destroy();
     capture = null;
@@ -1158,7 +1163,11 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
    * What moves goes on all the same: `draw` takes its steps before it asks for a renderer.
    */
   const tend = () => {
-    if (destroyed || error || !engine) return;
+    if (destroyed || error) return;
+    if (!engine) {
+      if (load && anyDrawn()) { const fetch = load; load = null; fetch(); }
+      return;
+    }
     if (anyDrawn()) {
       window.clearTimeout(restTimer);
       restTimer = 0;
@@ -1170,6 +1179,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     else releaseDrawn();
   };
   const ready = (...modules: Parameters<typeof startEngine>) => { engine = modules; tend(); };
+  /** Coast: fetches the renderer, once something has to be drawn. Where nothing is glass, nobody waits for its code or keeps it. */
+  let load: (() => void) | null = null;
 
   let immediateScheduled = false;
   const scheduleImmediateDraw = () => {
@@ -1479,12 +1490,21 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   const mutations = new MutationObserver((records) => {
     if (note(records) && options.presentation === "direct") scheduleImmediateDraw();
   });
-  mutations.observe(root, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-    attributeOldValue: true,
-  });
+  /** Coast: follows the page only while there is an engine to tell. Without one nobody ever cleared what was noted, so pages long gone stayed in memory. */
+  const follow = () => {
+    mutations.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeOldValue: true,
+    });
+    // Whatever changed until now was not seen.
+    visibilityEpoch += 1;
+    for (const record of surfaces.values()) {
+      record.cssRadii = null;
+      record.styleDirty = true;
+    }
+  };
 
   const resizes =
     typeof ResizeObserver !== "undefined"
@@ -2951,10 +2971,13 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
 
   pacer.wake();
   if (options.presentation === "direct") {
-    Promise.all([import("../render/direct"), import("../capture")]).then(
-      ([render, capturing]) => ready(render.createDirectRenderClient, capturing.createCapture),
-      (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),
-    );
+    load = () => {
+      Promise.all([import("../render/direct"), import("../capture")]).then(
+        ([render, capturing]) => ready(render.createDirectRenderClient, capturing.createCapture),
+        (thrown: unknown) => fail(`The direct glass renderer failed to load: ${String(thrown)}`),
+      );
+    };
+    tend();
   } else if (loadedModules) {
     ready(loadedModules.createRenderClient, loadedModules.createCapture);
   } else {

@@ -1,3 +1,4 @@
+import { rootToken } from '../tokens/root';
 import { own, type Mix, type Weather } from '../tokens/sky';
 
 /** Draws one stretch of sea in any weather. What the weather is comes from `tokens/sky.ts`, this only knows how light falls. */
@@ -57,7 +58,7 @@ const parts = (hex: string) => [0, 1, 2].map((i) => parseInt(hex.length === 4 ? 
 /** A colour of the kit as the page has it, read once. */
 const read = new Map<string, number[]>();
 function colour(name: string) {
-  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()));
+  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : rootToken(`--${name}`)));
   return read.get(name)!;
 }
 /** All of a mix together. What is left over is the page colour. */

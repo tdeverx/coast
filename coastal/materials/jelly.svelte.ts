@@ -118,11 +118,19 @@ export function useJelly({ track, view, lists = () => 1, choices, colours, at, p
   const solid = (plain: NonNullable<typeof up.plain>) => resolveColor(bodyOf(plain)!, document.documentElement);
   const middle = (box: Rect) => box.x + box.width / 2;
   /** The ink of each choice while it is chosen, its tint for so many steps, and what it gives the clear glass: nothing without a colour of its own. */
-  const tones = (node: HTMLElement) => items.map((_, index) => {
-    const mine = colours?.()[index], tint = (steps: number) => resolveColor(tintOf(steps, node, mine ?? own)!, node);
-    // by hand: the same
-    return { colour: resolveColor(mine ?? 'var(--highlight)', node), tint, glass: mine ? tint(3) : up.lens ? resolveColor(up.lens, node) : CLEAR };
-  });
+  const tones = (node: HTMLElement) => {
+    // Those of one colour are the same one, read once: a bar with every letter in it asked the page for each of them in every picture.
+    const known = new Map<string | undefined, { colour: Rgba | null; tint: (steps: number) => Rgba | null; glass: Rgba | null }>();
+    return items.map((_, index) => {
+      const mine = colours?.()[index], had = known.get(mine);
+      if (had) return had;
+      const tints = new Map<number, Rgba | null>(), tint = (steps: number) => { let one = tints.get(steps); if (one === undefined) tints.set(steps, (one = resolveColor(tintOf(steps, node, mine ?? own)!, node))); return one; };
+      // by hand: the same
+      const made = { colour: resolveColor(mine ?? 'var(--highlight)', node), tint, glass: mine ? tint(3) : up.lens ? resolveColor(up.lens, node) : CLEAR };
+      known.set(mine, made);
+      return made;
+    });
+  };
   let inks: { to: number; color: Rgba }[] | undefined, known = '';
   /** Where the ink of one choice ends and that of the next begins: halfway between them. The same list as long as nothing changes. */
   function inksOf(own: ReturnType<typeof tones>) {

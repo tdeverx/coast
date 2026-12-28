@@ -46,7 +46,7 @@ export class Bar {
   social = $state.raw<() => void>();
   /** Whether how the page is sorted and what of it shows is open, and what there is to set. The page hands that over. */
   narrowed = $state(false);
-  narrow = $state.raw<() => Narrow | undefined>();
+  narrow = $state.raw<Narrow>();
   input = $state<HTMLInputElement>();
   /** The bar at rest, to hand the keys back to. */
   button = $state<HTMLElement>();

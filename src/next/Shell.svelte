@@ -1,7 +1,7 @@
 <!-- The new interface round every page: what is always there, and the work nobody sees. Pages only fill the content. -->
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
@@ -17,6 +17,7 @@
   import { falls } from './falls';
   import { along, foot } from './foot.svelte';
   import { keepPictures } from './kept';
+  import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
@@ -55,6 +56,7 @@
   import Face from './switching/Face.svelte';
   import { Switching } from './switching/switching.svelte';
 
+  afterNavigate(letGoOfLink);
   // The kit shows a smaller copy of a picture until the picture itself is in, and only Coast knows where those are.
   softer.of = softerOf;
 

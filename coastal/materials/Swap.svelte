@@ -66,7 +66,8 @@
       last = next;
       const mine = turn, on = next === undefined ? -1 : trail.indexOf(next), back = swaps && on >= 0;
       if (swaps) trail = next === undefined ? [] : back ? trail.slice(0, on + 1) : [...trail, next];
-      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back, stands: held }));
+      // The one that has left already stays as it is, or every word that changes would touch both.
+      slots = slots.map((slot, i) => (i !== mine ? (slot.here ? { ...slot, here: false, under: !back && (slot.under || next !== undefined) } : slot) : next === undefined ? { ...slot, here: false } : { what: item, here: true, back, stands: held }));
       // Whoever got here with the keyboard stays here.
       if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true }));
     });
@@ -74,7 +75,7 @@
 </script>
 
 <div class="swap" role={said ? 'status' : undefined} class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
-  {#each slots as slot, i (i)}<div class="slot" data-stands={slot.here ? stands : slot.stands} inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+  {#each slots as slot, i (i)}{@const there = slot.here}<div class="slot" data-stands={there ? stands : slot.stands} inert={!there} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>

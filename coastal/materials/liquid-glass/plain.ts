@@ -1,3 +1,4 @@
+import { rootToken } from '../../tokens/root';
 import { drawnLight } from '../../tokens/materials';
 import type { Light, Plain } from '../materials';
 import { layered } from '../theme';
@@ -31,7 +32,7 @@ export const bodyOf = ({ colour, tint, opacity }: Plain) => layered(colour, tint
 export function inkStyle(node: HTMLElement, ink: 'light' | 'dark' | undefined) {
   if (node.dataset.inked === ink) return;
   if (!ink) { delete node.dataset.inked; for (const name of ['--inked', '--inked-high']) node.style.removeProperty(name); return; }
-  const style = getComputedStyle(node.ownerDocument.documentElement), of = (name: string) => style.getPropertyValue(name).trim(), own = of(ink === 'dark' ? '--canvas' : '--ink');
+  const of = rootToken, own = of(ink === 'dark' ? '--canvas' : '--ink');
   node.dataset.inked = ink;
   node.style.setProperty('--inked', own);
   // Someone's own colour for what is chosen stays.

@@ -18,11 +18,14 @@ export function keptOn<Said extends Record<string, string>>(page: string, who: s
   return mine;
 }
 
-/** The button beside the menu has what this page can be set to, for as long as the page is there. */
+/** The page that said it last. */
+let holder: object | undefined;
+/**
+ * The button beside the menu has what this page can be set to, for as long as the page is there. The page says it, and the button never asks
+ * the page: what asks keeps hold of it, and then a whole library stayed in memory after someone had left it.
+ */
 export function narrows(what: () => Narrow | undefined) {
-  const bar = useBar();
-  $effect(() => {
-    bar.narrow = what;
-    return () => { if (bar.narrow === what) bar.narrow = undefined; };
-  });
+  const bar = useBar(), mine = {};
+  $effect(() => { holder = mine; bar.narrow = what(); });
+  $effect(() => () => { if (holder === mine) { holder = undefined; bar.narrow = undefined; } });
 }

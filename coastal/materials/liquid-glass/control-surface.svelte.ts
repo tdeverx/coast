@@ -3,6 +3,7 @@ import { untrack } from 'svelte';
 import { useMaterialScene } from './scene-context';
 import { provideSurface, rectWithin, useFallbackAppearance, useMaterialGroup } from './surface-context';
 import type { Made } from '../materials';
+import { resizedWhole } from '../resized';
 import type { DragPadHandlers, GlassScene, GlassSurfaceHandle, Radii, Rect, Shape, SurfaceOptions } from './vendor';
 import { sameSurfaceOptions } from './surface-options';
 import { sameShapes } from './vendor/motion/shape';
@@ -68,16 +69,24 @@ export function glideStyle(scene: GlassScene | undefined, node: HTMLElement, sty
   else if (style) writeInline(node, style);
 }
 
-/** What `draw` is given when there is no glass: the size of the thing, and nobody to draw its shapes. */
-function standIn(element: HTMLElement): GlassSurfaceHandle {
-  let size = { width: 0, height: 0 };
+/**
+ * What `draw` is given when there is no glass: the size of the thing, and nobody to draw its shapes. The size is told, not looked up:
+ * every body on the page is asked in every picture, and between what the others wrote each look laid the whole page out again.
+ */
+function standIn(element: HTMLElement, changed: () => void): GlassSurfaceHandle {
+  let size: { width: number; height: number } | undefined;
+  const look = () => {
+    const width = element.offsetWidth, height = element.offsetHeight;
+    if (width === size?.width && height === size.height) return false;
+    size = { width, height };
+    return true;
+  };
+  // Before the screen shows the new size, so what is drawn for it is never a picture late.
+  const stop = resizedWhole(() => { if (look()) changed(); }, element);
   return {
     id: 0, element, smoothing: 1, tone: 'dark',
-    get size() {
-      const width = element.offsetWidth, height = element.offsetHeight;
-      return width === size.width && height === size.height ? size : (size = { width, height });
-    },
-    radii: [0, 0, 0, 0], onTone: () => () => {}, setShapes() {}, update() {}, remove() {},
+    get size() { if (!size) look(); return size!; },
+    radii: [0, 0, 0, 0], onTone: () => () => {}, setShapes() {}, update() {}, remove: stop,
   };
 }
 
@@ -137,14 +146,15 @@ export function controlSurface(
     if (!element) return;
     injectStyles(element.ownerDocument);
     const initial = untrack(options);
-    const own = scene ? flat ? standIn(element) : (joinGroup && group && !group.plain ? group : scene).addSurface(element, initial) : undefined;
+    let step: ((now: number, dt: number) => boolean) | undefined;
+    const own = scene ? flat ? standIn(element, () => { if (step?.(performance.now(), 0)) wake(); }) : (joinGroup && group && !group.plain ? group : scene).addSurface(element, initial) : undefined;
     active = own;
     lastShapes = new Map();
     prepared = own ? { handle: own, options: initial } : undefined;
     untrack(wake);
     let lastSize: GlassSurfaceHandle['size'] | undefined;
     let lastRadii: GlassSurfaceHandle['radii'] | undefined;
-    const stop = scene && draw && own && scene.animate((now, dt) => {
+    step = draw && own && ((now, dt) => {
       const size = own.size;
       const radii = own.radii;
       if (!awake && lastSize === size && lastRadii === radii && !group) return false;
@@ -152,7 +162,8 @@ export function controlSurface(
       lastSize = size;
       lastRadii = radii;
       return awake;
-    }, { movesLayout: typeof movesLayout === 'function' ? movesLayout() : movesLayout });
+    });
+    const stop = scene && step && scene.animate(step, { movesLayout: typeof movesLayout === 'function' ? movesLayout() : movesLayout });
     return () => {
       cancelAnimationFrame(fallbackFrame);
       fallbackFrame = 0;

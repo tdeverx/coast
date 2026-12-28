@@ -58,10 +58,11 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round class:clears data-greys={near && !small ? 'off' : undefined} data-lg-capture-edge {@attach share('--near', () => near, 'carry')} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}>
+<span class="look" class:small class:round class:clears data-greys={near && !small ? 'off' : undefined} data-lg-capture-edge {@attach share('--near', () => near, 'carry')}>
   <span class="face">
     {@render children()}
-    <span class="over dim" data-corner={corner}></span>
+    <!-- On the dark itself, not on the whole picture: all others on a page step back at once, and each step would have everything in them worked out again. -->
+    <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}></span>
     {#if inside && !small}<span class="over" class:quiets data-corner={corner} {@attach quiets && fade(() => !hushed, 'refocus')}><Shade edge="bottom" /></span>{/if}
   </span>
   {#if made}
@@ -74,14 +75,14 @@
 </span>
 
 <style>
-  .look { --near: 0; --held: 0; --aside: 0; --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
+  .look { --near: 0; --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
   .look { --tall: var(--side); }
   .small { --side: var(--outer-height, var(--size-control)); }
   .face { position: relative; display: block; }
   .clears :global(.media > :not(img)) { --stays: color-mix(in srgb, var(--canvas) calc((1 - var(--near)) * 100%), transparent); mask-image: linear-gradient(var(--stays), var(--stays)); }
   .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
   .round .over { border-radius: var(--radius-round); }
-  .dim { background: color-mix(in srgb, var(--canvas) var(--dark), transparent); --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 5, 0%); } /* by hand: held down, the glass over it answers, so only a touch of it */
+  .dim { --held: 0; --aside: 0; background: color-mix(in srgb, var(--canvas) var(--dark), transparent); --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 5, 0%); } /* by hand: held down, the glass over it answers, so only a touch of it */
   .small .dim { --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 2, 0%); } /* half the shade */
 
   .sheet { overflow: visible; }

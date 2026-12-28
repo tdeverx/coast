@@ -1,5 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { createSubscriber } from 'svelte/reactivity';
+import { rootToken } from '../tokens/root';
 import { extras, plain, tinting } from '../tokens/materials';
 import { tints } from '../tokens/tints';
 import { over, parseColour, type Colour } from './readable';
@@ -54,7 +55,7 @@ export const useTheme = (): (() => Theme) => getContext<(() => Theme) | undefine
 export const provideTheme = (here: () => Theme) => setContext(HERE, here);
 
 /** The colour of a tint, as one the glass and a picture can read. */
-export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? getComputedStyle(document.documentElement).getPropertyValue(colour).trim() : colour; };
+export const colourOf = (tint: Tint) => { const colour = tints[tint]; return colour.startsWith('--') ? rootToken(colour) : colour; };
 /** A small picture of a tint, for a list to pick one from. */
 export function swatchOf(tint: Tint) {
   if (typeof document === 'undefined') return undefined;
