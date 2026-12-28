@@ -13,7 +13,7 @@ await Promise.all(readdirSync(from).filter((name) => name.endsWith('-wide.webp')
   return [
     ...['day', 'night'].map((way) => save(sharp(wide).resize(880, 528).composite([{ input: fade(CARD[way], 880, 528, 0.5) }]), `${id}-${way}`)),
     ...[['day', 255, 0.62], ['night', 38, 0.6]].map(async ([way, over, alpha]) => save(sharp(await sharp(wide).resize(600, 260).blur(32).modulate({ saturation: 1.8 }).png().toBuffer()).composite([cover(over, alpha)]), `${id}-ticket-${way}`)),
-    save(sharp(tall).resize(168, 252), `${id}-row`), save(sharp(tall).resize(264, 396), `${id}-poster`),
+    save(sharp(wide).resize(812, 457), `${id}-wide`), save(sharp(tall).resize(168, 252), `${id}-row`), save(sharp(tall).resize(264, 396), `${id}-poster`),
   ];
 }));
 // The posters on a leaning wall, like the walls of the networks.
