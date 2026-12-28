@@ -237,6 +237,10 @@
     "src/next/library/Parties.svelte": 1,
     "src/next/library/Upcoming.svelte": 1,
     "src/next/library/Whole.svelte": 1,
+    "src/next/listening/Audiobook.svelte": 1,
+    "src/next/listening/Chapters.svelte": 2,
+    "src/next/listening/Listen.svelte": 1,
+    "src/next/listening/Parts.svelte": 1,
     "src/next/lists/Beside.svelte": 1,
     "src/next/lists/Chapters.svelte": 1,
     "src/next/lists/List.svelte": 1,
@@ -244,7 +248,7 @@
     "src/next/lists/Putting.svelte": 1,
     "src/next/lists/Row.svelte": 2,
     "src/next/makers/CastPage.svelte": 1,
-    "src/next/makers/Lost.svelte": 5,
+    "src/next/makers/Lost.svelte": 6,
     "src/next/makers/MakerPage.svelte": 2,
     "src/next/makers/PersonPage.svelte": 1,
     "src/next/makers/PersonSide.svelte": 1,
@@ -392,6 +396,7 @@
     "src/routes/(door)/next/share/+page.svelte": 1,
     "src/routes/(next)/+layout.svelte": 1,
     "src/routes/(next)/next/[...rest]/+page.svelte": 1,
+    "src/routes/(next)/next/audiobooks/[id]/+page.svelte": 1,
     "src/routes/(next)/next/backstage/[...path]/+page.svelte": 1,
     "src/routes/(next)/next/for-you/+page.svelte": 1,
     "src/routes/(next)/next/games/[id]/+page.svelte": 1,
@@ -800,7 +805,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 84,
+    "clear": 86,
     "glassDark": 4
   },
   "charts": {

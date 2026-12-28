@@ -46,6 +46,10 @@
       "previous": "d88b1adf0b2be4814d2d701ea343e0edf09cc637e8230539771c8b2f839dd57a",
       "current": "bd9a5bb90082779bcc21310adb691443bd410376da81f39f08986f7ab53073ac"
     },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "0da85c5e9399b8165b157650463da35f7d01aebebd357f994c355f6ff699cb86",
+      "current": "a792d3590be2eb6ef2b74cbd267f54485c88354dfef394487d8112355a16efa2"
+    },
     "src/routes/(next)/next/audiobooks/[id]/+page.svelte": {
       "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "current": "97e2794de9571158c1c0784c6f6eb28931d0e256e2897958b17e35ae2ee8a1d5"
