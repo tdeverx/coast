@@ -1,9 +1,8 @@
-<!-- The page behind each line of the menu that has titles. Each type has all there is of it, and Later, lists, genres, Upcoming, the calendar and each list have one of their own. -->
+<!-- The pages that have titles and are no rows: the library's grid for each type, and Later, the lists, what is upcoming, the calendar and each list. -->
 <script lang="ts">
   import { page } from '$app/state';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { Known } from '../card/known.svelte';
-  import Genres from '../genres/Genres.svelte';
   import List from '../lists/List.svelte';
   import Overview from '../lists/Overview.svelte';
   import type { Place } from '../places';
@@ -27,7 +26,6 @@
 {#if list}<List id={list} {known} {onname} />
 {:else if !place}<!-- Nowhere. -->
 {:else if place.id === 'lists'}<Overview {known} />
-{:else if place.id === 'genres'}<Genres {known} />
 {:else if place.id === 'upcoming'}<Upcoming {known} />
 {:else if place.id === 'calendar'}<Calendar {known} />
 {:else if place.id === 'later'}<Later {known} {screen} bare={others.every(({ id }) => filled[id] === false)}>{#each others as list (list.id)}<ListOf {list} quiet {known} onfilled={told(list.id)} />{/each}</Later>

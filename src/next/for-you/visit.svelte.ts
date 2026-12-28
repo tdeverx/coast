@@ -46,7 +46,7 @@ export class Line {
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[] };
+export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 
@@ -88,8 +88,9 @@ export class Visit {
   async start() {
     if (this.about.own) return this.#own(this.about.own);
     await this.#ask();
-    const { kind, ahead } = this.about, first: Spread[] = ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
-    this.#next = kind ? first.filter((one) => !isFixed(one) && this.#fits(one, kind)) : first;
+    const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
+    // The rows that are only about movies and shows are on the page of either.
+    this.#next = kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
     this.planned = true;
     void this.more();
   }
@@ -141,7 +142,8 @@ export class Visit {
     while (lines.length < Math.min(AT_ONCE, this.#left)) {
       if (!this.#next.length) {
         // A whole round without anything to show: the next would have nothing either.
-        if (lines.length) break;
+        if (lines.length || items.length) break;
+        if (this.about.rows) { this.over = true; break; }
         if ((this.#round > 0 && !this.#found) || (this.about.ahead && this.#round >= 0)) { this.over = true; break; }
         this.#round += 1; this.#found = 0;
         if (this.#round) this.#seen.clear();
@@ -151,8 +153,8 @@ export class Visit {
       }
       // One that was there only just now waits until others were, as long as there are any.
       const one = this.#next.splice(Math.max(0, this.#next.findIndex((next) => !this.#lately.includes(keyOf(next)))), 1)[0]!;
-      if (this.about.kind && !this.#fits(one, this.about.kind)) continue;
-      if (this.#only && !this.#fits(one, this.#only)) { this.#aside.push(one); continue; }
+      if (this.about.kind && !isFixed(one) && !this.#fits(one, this.about.kind)) continue;
+      if (this.#only && !isFixed(one) && !this.#fits(one, this.#only)) { this.#aside.push(one); continue; }
       const round = Math.max(0, this.#round), key = this.#round > 0 ? `${keyOf(one)} ${round}` : keyOf(one);
       // It stands further up in other words.
       if (one.row === 'like' && had.has(keyOf({ ...one, row: 'because' })) && round === 0) continue;

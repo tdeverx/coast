@@ -33,7 +33,7 @@
   import { detailsOf, peopleOf, reviewsOf, scoresOf } from './about';
   import Episodes from './Episodes.svelte';
   import Friends from './Friends.svelte';
-  import { movieLine, reachedIn, setLine, showLine } from './lines';
+  import { movieLine, reachedIn, setLine, showLine, wholeLine } from './lines';
   import { day, episodeNote, noteOf, placeOf, screened, standsOn, type Detail } from './pages';
   import { afterOf, lookNote, momentOf, placeAt, rowsOf, setsOf, type Row, type Scene } from './scenes';
   import { allOf, counted, reached } from './seasons';
@@ -204,6 +204,8 @@
     const what = { id: item.id, name: nameOf(item), onplay: playNext };
     if (moment === 'halfway' && here && length > here) return movieLine({ ...what, scenes, here, length, look, onlook: (to) => { look = to; chosen = undefined; } });
     if (line.length > 1) return showLine({ ...what, all: line, at, look: looked, label: next && factsOf(next).left ? 'Resume' : 'Play', onlook: (to) => { watched = line[to]?.item.id; if (watched) row?.show(watched); } });
+    // A movie that is not begun, or seen: the same bar, which only says how far someone is.
+    if (item.kind === 'movie' && length) return wholeLine({ ...what, one: 'minute', at: item.watched ? length / 60 : here / 60, length: length / 60, play: item.watched ? 'Play again' : 'Play' });
     if (members.length > 1) return setLine({ ...what, onplay: playSet, off: !coming?.available, all: members, at: reach, look: inView, label: begun ? 'Resume' : 'Play', onlook: (to) => { watched = members[to]?.id; titles?.show(to); } });
     return undefined;
   });

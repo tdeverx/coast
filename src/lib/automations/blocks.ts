@@ -44,6 +44,8 @@ export type Block = {
   scope?: Scope;
   /** Cannot be undone, so somebody has to be asked before it. */
   final?: true;
+  /** Something else does this now. It stays where it is already used, and is not offered. */
+  old?: true;
 };
 
 const list = (...labels: string[]): Choice[] => labels.map((label) => ({ value: label.toLowerCase().replaceAll(' ', '-'), label }));
@@ -73,6 +75,7 @@ export const blocks: Block[] = [
   { id: 'busy', as: 'When', of: 'playback', scope: 'server', label: 'The server gets busy', icon: 'server', options: [streams('Streams, from', '4')] },
   { id: 'calm', as: 'When', of: 'playback', scope: 'server', label: 'The server goes quiet', icon: 'moon', options: [streams('Streams, at most', '0'), { id: 'for', label: 'For', icon: 'clock', kind: 'number', note: 'minutes', min: 1, max: 720, start: '15' }] },
   { id: 'person', as: 'When', of: 'people', scope: 'people', label: 'For each person, daily', icon: 'friends', gives: ['person'], options: [whose] },
+  { id: 'weekly', as: 'When', of: 'people', scope: 'people', label: 'For each person, weekly', icon: 'friends', gives: ['person'], options: [whose, { id: 'day', label: 'On', icon: 'calendar', kind: 'choice', options: list('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'), start: 'monday' }] },
   { id: 'access', as: 'When', of: 'people', scope: 'people', label: 'Someone asks for more', icon: 'key', gives: ['person'], options: [{ id: 'what', label: 'What', icon: 'sliders', alone: true, kind: 'choice', options: list('Higher bitrate', 'Managed profiles', 'An invitation', 'A library', 'Playing', 'Requests', 'Parties', 'Sharing', 'Converting', 'Other hours'), start: 'higher-bitrate' }] },
   { id: 'member', as: 'When', of: 'people', scope: 'people', label: 'A membership runs out', icon: 'userCheck', gives: ['person'], options: [days('days', 'Before', '7')] },
   { id: 'fails', as: 'When', of: 'server', scope: 'server', label: 'Something fails', icon: 'warning', options: [{ id: 'what', label: 'What', icon: 'server', alone: true, kind: 'several', options: list('Backups', 'Syncs', 'Connections', 'Emails', 'Webhooks'), start: [], empty: 'Anything' }] },
@@ -106,6 +109,8 @@ export const blocks: Block[] = [
   { id: 'habit', as: 'Only if', of: 'people', scope: 'people', label: 'How much they watched', icon: 'history', needs: 'person', ways: list('Most', 'Some', 'Few'), options: [
     { id: 'last', label: 'Looks at the last', icon: 'history', kind: 'number', note: 'requests', min: 3, max: 50, start: '10' }, days('days', 'Counts after', '30'),
     { id: 'one', label: 'One episode counts as', icon: 'film', kind: 'choice', options: list('Watched', 'Half', 'Not watched'), start: 'half' }] },
+  { id: 'lately', as: 'Only if', of: 'people', scope: 'people', label: 'What they watched lately', icon: 'history', needs: 'person', ways: list('Watched most', 'Watched some', 'Watched few', 'Nothing new'), options: [
+    days('days', 'Unwatched counts after', '30'), { id: 'one', label: 'One episode counts as', icon: 'film', kind: 'choice', options: list('Watched', 'Half', 'Not watched'), start: 'half' }] },
   { id: 'standing', as: 'Only if', of: 'people', scope: 'people', label: 'Standing is', icon: 'userCheck', needs: 'person', ways: yes, options: [{ id: 'level', label: 'At least', icon: 'star', kind: 'choice', options: list('Good', 'Reduced', 'Low'), start: 'good' }] },
   { id: 'title', as: 'Only if', of: 'titles', label: 'The title is', icon: 'film', needs: 'title', ways: yes, options: [kinds, { id: 'long', label: 'No longer than', icon: 'clock', kind: 'number', note: 'minutes', min: 10, max: 600, start: '120' }] },
   { id: 'on-list', as: 'Only if', of: 'lists', scope: 'lists', label: 'It is on a list', icon: 'list', needs: 'title', ways: yes, options: [which] },
@@ -154,7 +159,9 @@ export const blocks: Block[] = [
   { id: 'sort', as: 'Then', of: 'lists', scope: 'lists', label: 'Sort a list', icon: 'sliders', options: [which, { id: 'by', label: 'By', icon: 'sliders', kind: 'choice', options: list('Newest first', 'Shortest first', 'Best match first'), start: 'newest-first' }] },
   { id: 'plan', as: 'Then', of: 'social', scope: 'people', label: 'Plan a movie night', icon: 'party', options: [{ id: 'who', label: 'With', icon: 'friends', kind: 'choice', options: list('Friends', 'Home'), start: 'friends' }] },
   { id: 'set', as: 'Then', of: 'people', scope: 'people', label: 'Set their standing', icon: 'userCheck', needs: 'person', options: [{ id: 'level', label: 'To', icon: 'star', kind: 'choice', options: [...list('Good', 'Reduced', 'Low'), { value: 'down', label: 'One lower' }], start: 'good' }] },
-  { id: 'limit', as: 'Then', of: 'requests', scope: 'people', label: 'Set their Seerr quota', icon: 'ticket', needs: 'person', options: [{ id: 'share', label: 'To', icon: 'sliders', kind: 'choice', options: list('All of it', 'Half', 'A quarter'), start: 'all-of-it' }] },
+  { id: 'limit', as: 'Then', of: 'requests', scope: 'people', label: 'Set their Seerr quota', icon: 'ticket', old: true, needs: 'person', options: [{ id: 'share', label: 'To', icon: 'sliders', kind: 'choice', options: list('All of it', 'Half', 'A quarter'), start: 'all-of-it' }] },
+  { id: 'more-quota', as: 'Then', of: 'requests', scope: 'people', label: 'Raise their Seerr quota', icon: 'plus', needs: 'person', options: [{ id: 'by', label: 'By', icon: 'ticket', kind: 'number', min: 1, max: 20, start: '1' }, { id: 'most', label: 'Up to', icon: 'sliders', kind: 'number', min: 1, max: 100, start: '10' }] },
+  { id: 'less-quota', as: 'Then', of: 'requests', scope: 'people', label: 'Lower their Seerr quota', icon: 'minusCircle', needs: 'person', options: [{ id: 'by', label: 'By', icon: 'ticket', kind: 'number', min: 1, max: 20, start: '1' }, { id: 'least', label: 'Down to', icon: 'sliders', kind: 'number', min: 1, max: 100, start: '1' }] },
   { id: 'bitrate', as: 'Then', of: 'playback', scope: 'people', label: 'Raise their bitrate', icon: 'hd', needs: 'person', options: [{ id: 'to', label: 'To', icon: 'hd', kind: 'number', note: 'Mbps', min: 1, max: 400, start: '80' }, days('days', 'For', '3')] },
   { id: 'share', as: 'Then', of: 'playback', scope: 'server', label: 'Share the bandwidth', icon: 'broadcast', options: [
     { id: 'cap', label: 'For everyone together', icon: 'server', kind: 'number', note: 'Mbps', min: 1, max: 10000, start: '100' },

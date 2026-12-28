@@ -22,9 +22,9 @@
 </script>
 
 <Stack onsend={send}>
-  {#if !mail}<Cells title="Mail server" state={failed ? 'wrong' : undefined} message={failed || undefined}>{#if failed}<Cell icon="retry" label="Try again" onclick={() => void read()} />{:else}<Cell icon="mail" label="Looking" busy />{/if}</Cells>
+  {#if !mail}<Cells label="Mail server" state={failed ? 'wrong' : undefined} message={failed || undefined}>{#if failed}<Cell icon="retry" label="Try again" onclick={() => void read()} />{:else}<Cell icon="mail" label="Looking" busy />{/if}</Cells>
   {:else}
-    <Cells title="Mail server" disabled={sending.busy || !mail.address} state={sending.error || !mail.address ? 'wrong' : undefined} message={sending.error || (mail.address ? undefined : 'Set ORIGIN to the address people open Coast at first. Letters carry links to it.')}>
+    <Cells label="Mail server" disabled={sending.busy || !mail.address} state={sending.error || !mail.address ? 'wrong' : undefined} message={sending.error || (mail.address ? undefined : 'Set ORIGIN to the address people open Coast at first. Letters carry links to it.')}>
       <Cell icon="globe" label="Address"><Field required length={253} autocomplete="off" placeholder="smtp.example.com" bind:value={post.host} /></Cell>
       <Picker icon="shield" label="Keeps it private" options={securities} bind:value={() => post.security, (to) => { post = secured(post, to as Post['security']); }} />
       <Cell icon="lowercase" label="Port"><Field kind="number" required min={1} max={65535} bind:value={post.port} /></Cell>

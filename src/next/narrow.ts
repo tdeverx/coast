@@ -11,7 +11,7 @@ export type Setting = {
   /** Only in which order, so nothing is left out. */
   order?: boolean;
 };
-export type Narrow = { settings: Setting[]; /** All of them back at once. */ clear: () => void };
+export type Narrow = { settings: Setting[]; /** All of them back at once. */ clear: () => void; /** Opens any one of what shows. */ any?: () => void };
 
 export const chosen = ({ value, choices }: Setting) => choices.find((one) => one.value === value) ?? choices[0]!;
 export const changed = (settings: readonly Setting[]) => settings.filter(({ value, choices, plain = choices[0]?.value }) => value !== plain);

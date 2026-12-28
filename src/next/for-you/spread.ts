@@ -115,6 +115,23 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
   return rows;
 }
 
+/**
+ * For You: only what someone saved, follows or is in the middle of, and what they did. Nothing to find out about, which is what Discover is for.
+ * What is out soon, what to watch before it, the collection someone is in, the evenings with friends and what they rated.
+ */
+export function yours(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Own[] {
+  if (!plan) return [];
+  const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
+  return [
+    ...when(plan.releases, { row: 'releases' as const }),
+    ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
+    ...Array.from({ length: plan.before ?? 0 }, (_, at) => ({ row: 'before' as const, at })),
+    ...when(plan.collections, { row: 'collection' as const, day }),
+    ...when(plan.nights, { row: 'nights' as const }),
+    ...when(plan.stars.length, { row: 'stars' as const }),
+  ];
+}
+
 /** What Coast's server says further down: `yours` comes from what you like, `general` is the same for everyone. */
 export type Said = { yours: DynamicRow[]; general: DynamicRow[] };
 /** A row out of what Coast's server says, for further down. Nothing for one the page has already, or has another way. */

@@ -1,7 +1,7 @@
 <!-- The new interface round every page: what is always there, and the work nobody sees. Pages only fill the content. -->
 <script lang="ts">
   import { onMount, tick, untrack, type Snippet } from 'svelte';
-  import { goto } from '$app/navigation';
+  import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
   import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
@@ -17,8 +17,9 @@
   import { falls } from './falls';
   import { along, foot } from './foot.svelte';
   import { keepPictures } from './kept';
+  import { letGoOfLink } from './links';
   import { softerOf } from './pictures';
-  import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
+  import { levelOf, openAreas } from '#lib/auth/admin-areas.js';
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
@@ -29,6 +30,7 @@
   import { onDevice } from './settings/themes.svelte';
   import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
+  import { addressOf, isCanvas, sees } from './settings/backstage/parts';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
   import HubPill from './hub/HubPill.svelte';
@@ -57,6 +59,7 @@
   import Face from './switching/Face.svelte';
   import { Switching } from './switching/switching.svelte';
 
+  afterNavigate(letGoOfLink);
   // The kit shows a smaller copy of a picture until the picture itself is in, and only Coast knows where those are.
   softer.of = softerOf;
 
@@ -130,6 +133,8 @@
     // What an email or another app leads to.
     if (first === 'for-you' && searchParams.has('friends') && hub.may().social) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
+    // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
+    if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (!admin || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
     if (first !== 'settings') return false;
     hub.set(section === 'notifications' ? ['notifications'] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
@@ -149,8 +154,8 @@
     yours, statuses: [...statuses], status: () => userStatus.preference, choose: (to) => void chooseStatus(to as StatusPreference),
     // Backstage is found by an admin, area by area as the owner left them open.
     reaches: (path) => (path[0] === 'you' ? built(path[1]!, yours.account.managed) !== false
-      : admin && !restricted && ['people', 'services', 'server'].includes(path[1]!) && levelOf(user, user?.areas ?? openAreas, path[1] as AdminArea) !== 'hidden'),
-    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else void goto(`/backstage/${path.slice(1).join('/')}`); },
+      : admin && !restricted && sees(path.slice(1).join('/'), (area) => levelOf(user, user?.areas ?? openAreas, area))),
+    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see(path.slice(1).join('/')); },
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
@@ -296,7 +301,7 @@
   {@const away = reading.there ? undefined : reading.playing}
   {@const small = playback.small ? playback : listening.playing ? listening : undefined}
   <Player playing={playback.small ?? listening.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && (search.paged || search.narrowed)) && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
 

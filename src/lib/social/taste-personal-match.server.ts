@@ -14,76 +14,87 @@ import {selectedLowerScore} from './taste-v2';
 import {buildSelectedReference,scoreSelected,selectedWork} from './taste-selected-rules';
 import type {SelectedRule} from './taste-selected';
 import type {TasteV2Result} from './taste-v2';
+import {compactTraits,TraitNames} from './taste-compact';
+import {BoundedStore} from './taste-store';
 
 type Stored={stamp:string;model:PersonalTasteProfile;families:MatchEvidence['families'];reference:ReturnType<typeof buildSelectedReference>|null;
-  residuals?:ReadonlyMap<string,number>;storedBytes:number};
+  residuals?:ReadonlyMap<string,number>;known:boolean;bytes:number};
 type Key={medium:TasteMedium;fold:number};
-type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null;storedBytes:number};
+type StoredRow=Key&{stamp:string;model:PersonalTasteProfile|null;evidence:MatchEvidence|null};
 type Target={id:string;kind:string;root:string;medium:TasteMedium;fold:number|null;region:string;stamp:string|null};
 export type PersonalItemMatch={root:string;withheld:boolean;pending:boolean;score:number|null;confidence:number;
   native:number|null;rule:SelectedRule|null;reason:string;signals:TasteV2Result['signals'];base?:number};
 
+// A person's models are kept as numbers while that person looks at cards, and given back after
+// that. The database keeps the whole publication: names of films behind a trait come from there.
 // Each hit still verifies the owner's account, policy, model version and publication timestamp in SQL.
-const cache=new Map<string,Stored>();
-const maxCacheBytes=12*1024*1024;
-let cacheBytes=0;
-function remember(key:string,entry:Stored){
-  const old=cache.get(key);
-  if(old){cacheBytes-=old.storedBytes;cache.delete(key);}
-  if(entry.storedBytes>maxCacheBytes)return;
-  cacheBytes+=entry.storedBytes;
-  cache.set(key,entry);
-  while(cache.size>12||cacheBytes>maxCacheBytes){
-    const [first,value]=cache.entries().next().value!;
-    cache.delete(first);
-    cacheBytes-=value.storedBytes;
-  }
+const cache=new BoundedStore<Stored>(128*1024*1024,10*60_000);
+let names=new Map<TasteMedium,TraitNames>();
+/** Trait names are shared between everyone, for as long as anything is held. */
+function namesFor(medium:TasteMedium){
+  if(!cache.size)names=new Map();
+  let shared=names.get(medium);
+  if(!shared)names.set(medium,shared=new TraitNames());
+  return shared;
+}
+// A published model is megabytes of text and many times that as objects, so they are read one after another, for
+// everyone together. Whoever waited looks again first: the one before may have read the same model.
+let turn:Promise<unknown>=Promise.resolve();
+function inTurn<T>(work:()=>Promise<T>):Promise<T>{
+  const result=turn.then(work);
+  turn=result.catch(()=>{});
+  return result;
 }
 const cacheKey=(owner:string,k:Key)=>[owner,k.medium,k.fold].join('/');
 const referenceKey=(k:Key)=>k.medium+'/'+k.fold;
-async function references(owner:string,keys:Key[]){
-  const unique=new Map(keys.flatMap(k=>[k,{medium:k.medium,fold:-1}]).map(k=>[referenceKey(k),k]));
+const BYTES={signed:110,fitted:24,donor:1000,name:130};
+function keep({model,evidence,stamp,fold,medium}:StoredRow,whole:boolean):Stored{
+  const {affinities}=model!,compact=whole?undefined:compactTraits(affinities,namesFor(medium));
+  // Measured per entry. The names are counted in as well, because they are only given back with the last model.
+  const signed=Object.values(model!.signed?.dimensions??{}).reduce((sum,entries)=>sum+Object.keys(entries).length,0);
+  const bytes=(compact?.bytes??0)+signed*BYTES.signed+Object.keys(model!.ordinal?.coefficients??{}).length*BYTES.fitted
+    +evidence!.donors.length*BYTES.donor+(fold===-1?affinities.length*BYTES.name:0);
+  return {stamp,known:affinities.length>0,bytes,
+    model:compact?{...model!,affinities:[],traits:compact}:model!,families:evidence!.families,
+    // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
+    reference:fold===-1?buildSelectedReference(evidence!.donors.map(readDonor)):null,
+    residuals:evidence!.residuals?new Map(Object.entries(evidence!.residuals)):undefined};
+}
+/** `whole` reads the publication with its examples and keeps nothing of it. */
+async function references(owner:string,keys:Key[],whole=false){
+  const unique=new Map(keys.flatMap(k=>[{medium:k.medium,fold:-1},k]).map(k=>[referenceKey(k),k]));
   const result=new Map<string,Stored>();
   if(!unique.size)return result;
-  const held=new Map<string,Stored>();
-  const requested=[...unique.values()].map(k=>{
-    const key=cacheKey(owner,k),entry=cache.get(key);
-    if(entry)held.set(key,entry);
-    return {...k,stamp:entry?.stamp??''};
-  });
-  const rows=await getDb().execute<StoredRow>(sql`
+  const read=(wanted:Key[],full:boolean)=>getDb().execute<StoredRow>(sql`
     select m.medium,m.fold,m.published_at::text as stamp,
-      pg_column_size(m.model)+pg_column_size(m.evidence) as "storedBytes",
-      case when k.stamp<>m.published_at::text then m.model end as model,
-      case when k.stamp<>m.published_at::text then m.evidence end as evidence
-    from jsonb_to_recordset(${JSON.stringify(requested)}::text::jsonb) k(medium text,fold smallint,stamp text)
+      case when ${full} then m.model end as model,case when ${full} then m.evidence end as evidence
+    from jsonb_to_recordset(${JSON.stringify(wanted)}::text::jsonb) k(medium text,fold smallint)
     join user_taste_match_models m using(medium,fold) join users u on u.id=m.user_id
     where u.id=${owner}::uuid and not u.disabled and coast_feature_enabled(u.id,'personalisation')
     and coast_category_enabled(u.id,case when m.medium in ('movie','show') then 'screen' else m.medium end)
     and split_part(m.revision,':',1)=split_part(${tasteRevisionSql},':',1)
     and right(m.revision,length(${personalMatchVersion}::text)+1)=':'||${personalMatchVersion}::text
-    order by m.fold`) as StoredRow[];
-  for(const row of rows){
-    const key=cacheKey(owner,row);
-    // Use the cache state captured at issue time; concurrent requests may evict or replace its entry.
-    const prior=held.get(key);
-    let entry=prior?.stamp===row.stamp?prior:null;
-    if(row.model&&row.evidence){
-      // Shares the full peer index across folds. Per-fold entries hold only independent predictions.
-      entry={stamp:row.stamp,model:row.model,families:row.evidence.families,
-        reference:row.fold===-1?buildSelectedReference(row.evidence.donors.map(readDonor)):null,
-        residuals:row.evidence.residuals?new Map(Object.entries(row.evidence.residuals)):undefined,storedBytes:row.storedBytes};
-    }
-    if(!entry)continue;
-    remember(key,entry);
-    result.set(referenceKey(row),entry);
+    order by m.fold`);
+  for(const {medium,fold,stamp} of Array.from(await read([...unique.values()],false))){
+    const k={medium,fold},key=cacheKey(owner,k);
+    const held=()=>{const entry=whole?undefined:cache.get(key);return entry?.stamp===stamp?entry:undefined;};
+    const entry=held()??await inTurn(async()=>{
+      const waited=held();
+      if(waited)return waited;
+      const [row]=Array.from(await read([k],true),found=>found as StoredRow);
+      if(!row?.model||!row.evidence)return;
+      const fresh=keep(row,whole);
+      if(!whole)cache.set(key,fresh);
+      return fresh;
+    });
+    if(entry)result.set(referenceKey(k),entry);
   }
   return result;
 }
 
 /** Returns the owner's full model. Sharing needs a separate visibility-filtered projection. */
 export async function personalModel(userId:string,medium:TasteMedium){
-  return (await references(userId,[{medium,fold:-1}])).get(referenceKey({medium,fold:-1}))?.model??null;
+  return (await references(userId,[{medium,fold:-1}],true)).get(referenceKey({medium,fold:-1}))?.model??null;
 }
 
 export async function selectedItemMatches(userId:string,workIds:readonly string[],inspect=false,verified?:FeatureConfig){
@@ -103,12 +114,12 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     where w.id=any(${db.array(ids,'UUID')}::uuid[]) and w.kind in ('movie','show','episode','season','album','track','artist','game','book','comic')
     and coast_category_enabled(u.id,w.category)`);
   if(!targets.length)return result;
-  const primary=await references(userId,targets.map(t=>({medium:t.medium,fold:t.fold??-1})));
+  const primary=await references(userId,targets.map(t=>({medium:t.medium,fold:t.fold??-1})),inspect);
   const active=targets.filter(t=>{
     const full=primary.get(referenceKey({medium:t.medium,fold:-1}));
     const entry=t.fold===null?full:primary.get(referenceKey({medium:t.medium,fold:t.fold}));
     const pending=!entry||entry.stamp!==full?.stamp||full?.stamp!==t.stamp;
-    if(!pending&&entry.model.works&&entry.model.affinities.length)return true;
+    if(!pending&&entry.model.works&&entry.known)return true;
     result.set(t.id,{root:t.root,withheld:t.fold!==null,pending,score:null,confidence:0,native:null,rule:null,signals:[],
       reason:pending?'Taste profile is being prepared':'Insufficient shared evidence'});
     return false;
@@ -132,7 +143,7 @@ export async function selectedItemMatches(userId:string,workIds:readonly string[
     const key={medium:t.medium,fold:evidenceFold};
     return ['movie','show'].includes(t.medium)&&!primary.has(referenceKey(key))?[key]:[];
   });
-  const related=await references(userId,missing);
+  const related=await references(userId,missing,inspect);
   for(const {target:t,full,family,ambiguous,evidenceFold} of contexts){
     const withheld=t.fold!==null;
     const entry=withheld?primary.get(referenceKey({medium:t.medium,fold:t.fold!})):full;

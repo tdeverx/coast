@@ -47,14 +47,16 @@
   let slots = $state.raw<{ what?: T; here: boolean; under?: boolean; back?: boolean; stands?: typeof stands }[]>([{ here: false }, { here: false }]);
   /** The pages on the way to this one. Another one goes further in, one of these goes back. */
   let trail: string[] = [];
+  /** Which of the two has begun to come. One that was replaced before that has nothing to go out of, so nothing would clear it. */
+  const shown = [false, false];
   let turn = 0, last: string | undefined, element = $state<HTMLDivElement>();
 
   /** Out of sight there is nothing left of it, so it takes no room and does no work. */
-  const clear = (i: number) => untrack(() => { if (!slots[i].here) slots = slots.with(i, { here: false }); });
+  const clear = (i: number) => untrack(() => { if (!slots[i].here) { shown[i] = false; slots = slots.with(i, { here: false }); } });
 
   const comes = (i: number) => {
-    const here = () => slots[i].here, gone = () => clear(i);
-    if (by === 'push') return motion.page(() => (slots[i].here ? 0 : slots[i].under ? -1 : 1), gone, () => !!slots[i].back);
+    const here = () => { const now = slots[i].here; if (now) shown[i] = true; return now; }, gone = () => clear(i);
+    if (by === 'push') return motion.page(() => (here() ? 0 : slots[i].under ? -1 : 1), gone, () => !!slots[i].back);
     return by === 'fade' ? motion.fade(here, 'refocus', { gone }) : motion.focus(here, room ? 'push' : 'refocus', { gone });
   };
 
@@ -66,7 +68,8 @@
       last = next;
       const mine = turn, on = next === undefined ? -1 : trail.indexOf(next), back = swaps && on >= 0;
       if (swaps) trail = next === undefined ? [] : back ? trail.slice(0, on + 1) : [...trail, next];
-      slots = slots.map((slot, i) => (i !== mine ? { ...slot, here: false, under: slot.here && back ? false : slot.under || (slot.here && next !== undefined) } : next === undefined ? { ...slot, here: false } : { what: item, here: true, back, stands: held }));
+      // The one that has left already stays as it is, or every word that changes would touch both.
+      slots = slots.map((slot, i) => (i !== mine ? (slot.here && !shown[i] ? { here: false } : slot.here ? { ...slot, here: false, under: !back && (slot.under || next !== undefined) } : slot) : next === undefined ? { ...slot, here: false } : { what: item, here: true, back, stands: held }));
       // Whoever got here with the keyboard stays here.
       if (had && next !== undefined) void tick().then(() => element?.children[mine].querySelector<HTMLElement>('button, a')?.focus({ preventScroll: true }));
     });
@@ -74,7 +77,7 @@
 </script>
 
 <div class="swap" role={said ? 'status' : undefined} class:fit={fits} class:tall bind:this={element} {@attach motion.size(() => size)}>
-  {#each slots as slot, i (i)}<div class="slot" data-stands={slot.here ? stands : slot.stands} inert={!slot.here} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
+  {#each slots as slot, i (i)}{@const there = slot.here}<div class="slot" data-stands={there ? stands : slot.stands} inert={!there} {@attach measure(() => slot.here)} {@attach comes(i)}>{#if slot.what !== undefined}{@render children(slot.what, slot.here)}{/if}</div>{/each}
 </div>
 
 <style>

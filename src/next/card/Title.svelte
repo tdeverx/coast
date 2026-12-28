@@ -68,8 +68,10 @@
   $effect(() => { if (mine.has('playing')) playing.look(); });
   $effect(() => (mine.has('join') ? parties.show() : undefined));
   const party = $derived(mine.has('join') ? parties.of(work) : undefined);
+  // Each on its own: the answers for a whole page come in one, and a card nothing changed for is not made anew.
+  const met = $derived(known?.social[title.id]), faces = $derived(facesOf(met)), score = $derived(known?.matches[title.id]);
   // What its menu changed since comes over what the row said.
-  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: facesOf(known?.social[title.id]), match: known?.matches[title.id], playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
+  const now = $derived<Facts>({ ...title.facts, ...changed.of(title.id), friends: faces, match: score, playing: mine.has('playing') && playing.on(work), party: party?.host, told: asks ? told.of(work) : undefined });
   /** What a large one has room for. */
   const hero = $derived(large && title.item ? heroOf(title.item) : undefined);
   const line = $derived(!large ? title.line : kind === 'collection' ? ['Collection', title.line].filter(Boolean).join(', ') : kind === 'episode' || kind === 'season' ? title.line : hero?.facts?.join(', ') || title.line);

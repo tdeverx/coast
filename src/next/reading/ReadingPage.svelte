@@ -18,6 +18,7 @@
   import WorkMarks from '../card/menu/WorkMarks.svelte';
   import Title from '../card/Title.svelte';
   import { useAlong } from '../foot.svelte';
+  import { wholeLine } from '../title/lines';
   import { Asked } from '../makers/asked.svelte';
   import { told } from '../notes/told';
   import { picturesOf } from '../pictures';
@@ -62,7 +63,8 @@
 
   const facts = $derived([...(credits.answer?.length && kind === 'comic' ? [...Map.groupBy(credits.answer, ({ role }) => role)].map(([role, all]) => ({ label: role.charAt(0).toUpperCase() + role.slice(1), value: all.map(({ name }) => name).join(', ') })) : []), ...readingFacts(detail.item).filter(({ label }) => !(label === 'Subjects' || label === 'Series' || label === 'Issue'))]);
   useAlong(() => {
-    if (!run) return undefined;
+    // A single book has the same bar: how far someone is in it.
+    if (!run) { const { trackingProgress: far } = card, whole = far?.unit === 'percent' ? 100 : far?.total ?? own.pages ?? 0; return whole ? wholeLine({ id, name: detail.item.title, one: far?.unit === 'percent' ? 'percent' : 'page', at: card.watched ? whole : far?.value ?? 0, length: whole, play: reads ? label : undefined, onplay: reads ? () => plays.read({ workId: card.workId ?? top.id }) : undefined }) : undefined; }
     const look = issues.findIndex((one) => one.id === looked);
     return runLine({ id, name: run.name, kind, issues, look: look < 0 || look === Math.floor(reachedIn(issues)) ? undefined : look, onlook: (to) => { looked = issues[to]?.id; row?.show(to); } });
   });

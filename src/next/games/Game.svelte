@@ -8,7 +8,9 @@
   import { canOf } from '../card/menu/can';
   import WorkMarks from '../card/menu/WorkMarks.svelte';
   import Title from '../card/Title.svelte';
+  import { useAlong } from '../foot.svelte';
   import { picturesOf } from '../pictures';
+  import { wholeLine } from '../title/lines';
   import Friends from '../title/Friends.svelte';
   import { shownOf } from '../titles';
   import { gameHero, gotOf, timeIn, wonAt } from './words';
@@ -16,6 +18,8 @@
   const thing = $derived(shownOf(game.card).thing), can = $derived(canOf(page.data)), art = $derived(picturesOf(game.card, true)), all = $derived(`/games/${game.id}/achievements`), got = $derived(gotOf(game.prizes));
   const mine = $derived(timeIn(game)), last = $derived(game.prizes.filter(({ done }) => done).slice(0, 6)); // by hand: two lines of three
   $effect(() => known.show([game.id, ...game.alike.map(({ id }) => id)]));
+  // The same bar as every page has: how far someone is, in hours, of how long it takes most people. Coast starts no games, so it has no button.
+  useAlong(() => wholeLine({ id: game.id, name: game.name, one: 'hour', at: game.finished ? Math.max(game.takes ?? 0, game.minutes) / 60 : game.minutes / 60, length: Math.max(game.takes ?? 0, game.minutes) / 60 }));
 </script>
 
 {#snippet actions()}

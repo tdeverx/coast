@@ -1,0 +1,20 @@
+{
+  "epoch": "core-layout-2026-12-28",
+  "baseline": "97f524e1215a977907be07b3178a0f8a390e4dae",
+  "blanketAcceptance": false,
+  "review": [
+    "The new UI is laid out anew: For You and Upcoming are Home, and every type, genre, studio, network and person is Discover, which is rows, or Library, which is the one grid. The menu is gone and the search finds those places. Only pages of the new UI change.",
+    "The answer that counts the library's types also gives six covers per type. It reads what the person may already see and nothing else answers differently.",
+    "The counts of where the old UI's pieces are used move with the pages. The register itself only gains this record."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "ccede879bc2c3f913cb7eced0260f5707e2b73a6e94b2d78e7dab52259d01f4f",
+      "current": "9112f1aef68002910708d0fa9fb6819d9792fedb9c1188009e280d83e53858d9"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "44aa24b0c2f7da026b6a86fe385510dd14022539c73c76404165a73773b63a57",
+      "current": "4ef79e5641cac8f649dd83b757186872f2f67dadfaa05049df882cf2144ef190"
+    }
+  }
+}

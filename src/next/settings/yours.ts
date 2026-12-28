@@ -50,7 +50,7 @@ export const yours: Tab[] = [
     { id: 'where', name: 'In Coast', settings: [
       onOff('player', 'Play movies, shows and music', 'play', true, { keeps: 'features.playback', also: 'playback player stream' }),
       // New: Coast's controls have one place, and it has no chat yet.
-      one('pill-side', 'Controls and chat stand', 'sliders', choices({ middle: 'In the middle', right: 'On the right', left: 'On the left' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
+      one('pill-side', 'Controls and chat stand', 'sliders', choices({ left: 'On the left', middle: 'In the middle', right: 'On the right' }), { keeps: 'playerPillSide', own, also: 'player pill party chat messages reactions position corner side centre center' }),
       onOff('reader', 'Read books and comics', 'book', true, { keeps: 'features.reader', own, also: 'reader file open' }),
     ] },
     { id: 'counts', name: 'Music and comics', settings: [
