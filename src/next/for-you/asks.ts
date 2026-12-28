@@ -1,6 +1,6 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
@@ -49,10 +49,6 @@ export class Asks {
       case 'top': {
         const items = (await this.#items('discover/browse', { category: 'screen', variant: 'provider-popular', kind: own.kind })).slice(0, 10);
         return items.length < 10 ? undefined : { cards: items.map((item, at) => card(item, [item.genres?.[0], item.year].filter(Boolean).join(', '), { place: at + 1 })) };
-      }
-      case 'left-off': {
-        const { show, items, at } = await this.#get<LeftOffAnswer>('for-you/left-off');
-        return show ? { show, at, cards: items.map((item) => ({ title: { ...shownOf(item), line: `Season ${item.seasonNumber}, episode ${item.episodeNumber}` } })) } : undefined;
       }
       case 'because': {
         const lists = await Promise.all(own.seeds.map((seed) => this.#like(seed)));

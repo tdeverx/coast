@@ -48,7 +48,6 @@
   const name = $derived.by(() => {
     switch (own.row) {
       case 'top': return own.kind === 'movie' ? 'Top 10 movies' : 'Top 10 shows';
-      case 'left-off': return all?.show ? nameOf(all.show) : 'Where you left off';
       case 'because': return 'Because of what you liked';
       case 'like': return `More like ${nameOf(own.seed.item)}`;
       case 'meets': return all?.meet ? all.meet.map(nameOf).join(' meets ') : 'Between two you know';
@@ -72,12 +71,11 @@
       case 'collection': case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const says = $derived(own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
 </script>
 
 {#snippet named(item: MediaView)}<Cutout text={nameOf(item)} art={wideOf(item)} onclick={() => open(item.id)} />{/snippet}
-{#snippet leftSays()}{#if all?.show}{@render named(all.show)}{/if}{/snippet}
 {#snippet lovedSays()}<Swap id={over?.title.id ?? ''} what={over?.faces ? { faces: over.faces, says: `${and(over.faces.map(({ name }) => name))} loved this` } : { faces: everyone, says: name }} fit>{#snippet children({ faces, says })}<Stack across gap="nest"><Heads faces={faces.slice(0, FACES)} /><Text role="title">{says}</Text></Stack>{/snippet}</Swap>{/snippet}
 {#snippet likeSays()}<Text role="title">More like</Text>{#if own.row === 'like'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
@@ -88,7 +86,7 @@
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
@@ -118,8 +116,6 @@
       {@const next = shownOf(all.next)}
       {#each cards as it (it.title.id)}{#if it.title.kind === 'episode'}<Title guide wide caption title={it.title} {known} />{:else}{@render one(it)}{/if}{/each}
       <Rank place={all.on.getDate()} label={all.on.toLocaleDateString('en-GB', { month: 'long' })} art={next.wide}><Title title={{ ...next, line: all.next.kind === 'show' ? 'New season' : 'Comes out' }} caption {known} /></Rank>
-    {:else if own.row === 'left-off'}
-      {#each cards as it (it.title.id)}<Title guide wide caption title={it.title} {known} />{/each}
     {:else}
       {#each cards as it (it.title.id)}{#if it.place !== undefined}<Rank place={it.place} label={it.label} art={it.title.wide}>{@render one(it)}</Rank>{:else}{@render one(it)}{/if}{/each}
     {/if}

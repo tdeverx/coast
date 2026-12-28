@@ -5,7 +5,7 @@ import type { RowPlan, RowSeed } from '#lib/recommendations/your-rows.js';
 export type Kind = 'movie' | 'show';
 
 export type Own =
-  | { row: 'collection'; day: number } | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'collection'; day: number } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
   | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
@@ -29,7 +29,7 @@ const WALLS = 3;
 const EVENING = [17, 23] as const;
 
 /**
- * `Progress` always stands above all of them. What is yours comes first, then what is new, what friends do, and what there is
+ * `Progress` always stands above all of them. What is new comes first, then what friends do, and what there is
  * to wander through. A row with a look of its own has a plain one before and after it. None is held back: the day says which come
  * first of those about titles you know and of those about the library, so it is not the same page every evening.
  */
@@ -48,7 +48,6 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
   const [knownOne, knownTwo, knownThree] = from(known, start(known.length), 3), [one, two, ...others] = from(library, start(library.length), library.length);
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   return [
-    { row: 'left-off' },
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     { row: 'new' },
     { row: 'across' },

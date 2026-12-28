@@ -92,7 +92,7 @@ These rows are approved as they stand here. What stands under a card is its name
 </Section>
 <Section title="Collections" foot steps>{#each collections as one}<Deck {...one} />{/each}</Section>
 <Section title="Played a lot lately" foot steps>{#each albums as one}<Deck as="record" {...one} />{/each}</Section>
-<!-- Where you left off: it opens at the next episode, and its title is cut out of the artwork of the show. -->
+<!-- A row that opens further along, with its title cut out of the artwork of the show. -->
 <Section title={show.name} at={next} steps>{#snippet says()}<Cutout text={show.name} art={show.wide} onclick={open} />{/snippet}…</Section>
 <!-- A top ten with large numbers, days that are coming up, and decades. The number stands before the first card of its own. -->
 <Section title="Top 10 this week" steps>{#each titles as one}<Rank place={one.place} art={one.wide}><Card caption name={one.name} art={one.tall} line="31 plays" /></Rank>{/each}</Section>

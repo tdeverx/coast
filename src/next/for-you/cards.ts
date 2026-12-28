@@ -23,7 +23,7 @@ export type Pile = { id: string; name: string; line: string; arts: string[]; hre
   /** Others of it, for one that goes on showing something else. */
   more?: () => Promise<string[]>;
 };
-export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number;
+export type Filled = { cards: One[]; piles?: Pile[]; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number;
   /** What all of it leads to, the day that comes, and how long what is left of it takes, in minutes. */
   next?: MediaView; on?: Date; minutes?: number;
   /** You have seen all of it. */

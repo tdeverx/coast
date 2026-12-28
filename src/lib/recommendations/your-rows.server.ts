@@ -11,13 +11,11 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
-import { progressExperimentData } from '#lib/server/queries/progress-experiment.js';
-import { showNext } from '#lib/server/queries/show-next.js';
 import { titlesOf, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
@@ -40,7 +38,6 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
   return withReadCancellation(signal, async () => {
     switch (row) {
       case 'plan': return rowPlan(userId, signal);
-      case 'left-off': return leftOff(userId, signal);
       case 'years': return throughTheYears(userId, v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'rated': return ratedTitles(userId, v.parse(starsSchema, Number(url.searchParams.get('stars'))));
       case 'albums': return playedAlbums(userId);
@@ -173,20 +170,6 @@ async function collectionCovers(userId: string, signal: AbortSignal): Promise<Co
     covers: Object.fromEntries(rows.map(row => [row.id, row.ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; })])),
     counts: Object.fromEntries(rows.map(row => [row.id, row.count])),
   };
-}
-
-/** The show you watched last that has another episode ready for you, from around that episode. */
-async function leftOff(userId: string, signal: AbortSignal): Promise<LeftOffAnswer> {
-  for (const view of ['continue', 'next'] as const) {
-    const { items } = await progressExperimentData(userId, { category: 'screen', view, kind: 'show', scope: 'available' }, { preview: true, signal });
-    const first = items.find(item => !('href' in item) && (item.kind === 'show' || item.showId));
-    if (!first || 'href' in first) continue;
-    const showId = first.kind === 'show' ? first.id : first.showId!;
-    const [episodes, [show]] = await Promise.all([showNext(userId, showId, undefined, true), mediaViewsForIds(userId, [showId])]);
-    const at = episodes.items.findIndex(item => item.id === episodes.focusId);
-    if (show?.backdrop && at >= 0 && episodes.items.length >= ENOUGH) return { show, items: episodes.items, at };
-  }
-  return { show: null, items: [], at: 0 };
 }
 
 /** A show counts as followed once you kept, collected, started or saw any of it, until you drop it. `t` is what is known of the show itself. */
