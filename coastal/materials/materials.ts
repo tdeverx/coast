@@ -156,7 +156,7 @@ export const ramp = (at: number) => progressiveRamp(Math.min(1, Math.max(0, at))
 
 export { onPicture };
 /** The page colour, as much of it at each place as the pairs say. For what lies over a picture, see `onPicture`. */
-export const letting = (way: 'to top' | 'to right', pairs: readonly (readonly [at: number, amount: number])[]) =>
+export const letting = (way: 'to top' | 'to right' | 'to bottom' | 'to left', pairs: readonly (readonly [at: number, amount: number])[]) =>
   `linear-gradient(${way}, ${pairs.map(([at, amount]) => `color-mix(in srgb, var(--canvas) ${(amount * 100).toFixed(2)}%, transparent) ${(at * 100).toFixed(2)}%`).join(', ')})`;
 
 /** A colour that is all there in the middle and runs out to both sides, on that same curve. */

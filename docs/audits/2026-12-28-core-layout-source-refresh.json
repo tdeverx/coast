@@ -17,6 +17,10 @@
       "previous": "ccede879bc2c3f913cb7eced0260f5707e2b73a6e94b2d78e7dab52259d01f4f",
       "current": "9112f1aef68002910708d0fa9fb6819d9792fedb9c1188009e280d83e53858d9"
     },
+    "tests/automation-settings-db.test.ts": {
+      "previous": "97bda0771d7eae64f0e8ed964be27cfc6e8ddb2f3362d20319e024926aaf6f8b",
+      "current": "6a93064ad21726223da8400326fc9d6cc29de97815dda8e5af4681655775ad52"
+    },
     "tests/invites-experiments-db.test.ts": {
       "previous": "5150134626da3947ae6bd1faf5372e5eee759c710b944fa7cab1a8da70e8933b",
       "current": "18f305aa81406ff100a5d8389f6713d06e4f6209b020e9043a0e1e1f1c35c5c9"

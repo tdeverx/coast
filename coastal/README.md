@@ -114,7 +114,7 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | --- | --- |
 | `data-tone` | The colour of what is said, as `var(--tone)`. A tinted `Surface` has it too |
 | `data-grey` | What draws a picture that is in black and white while `grey` is on, for whatever is no `<img>`. An `<img>` needs nothing: its address says so, see [Media](docs/Media.md) |
-| `data-greys` | Whether such pictures in it are in black and white. `off` gives them their colours back, like on what is pointed at. The nearest one counts. For a part of the screen there is [Greys](docs/Greys.md) |
+| `data-greys` | Whether such pictures in it are in black and white. `off` gives them their colours back. The nearest one counts. For a part of the screen there is [Greys](docs/Greys.md) |
 | `data-cover` | A picture that fills its box and is cut off where that ends. `data-cover="out"` takes it out of the flow |
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |

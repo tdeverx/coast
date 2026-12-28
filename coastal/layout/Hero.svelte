@@ -181,6 +181,12 @@
   const focus = (at?: string): Attachment<HTMLImageElement> => (node) => { if (at) node.style.objectPosition = at; };
 </script>
 
+{#snippet wide(up: 'to top' | 'to bottom', along: 'to right' | 'to left')}
+  <div class="dark" class:over={up === 'to bottom'} style:background={letting(up, dark.wide.start)}></div>
+  <div class="dark" class:over={up === 'to bottom'} style:background={letting(up, dark.wide.middle)} style:mask-image={letting(along, dark.across.middle)}></div>
+  <div class="dark" class:over={up === 'to bottom'} style:background={letting(up, dark.wide.end)} style:mask-image={letting(along, dark.across.end)}></div>
+{/snippet}
+
 {#snippet veil()}
   {#if made}
   <!-- The blur and the dark the words stand on, as in Everyday Coast's hero. Under the words the picture keeps its light, loses its detail and ends in a sharp edge. On the other side it runs into the page. -->
@@ -191,9 +197,9 @@
       {#if !scenic}<div class="dark" style:background={letting('to top', dark.none)}></div>
       {:else if narrow}<div class="dark" style:background={letting('to top', dark.foot)}></div>
       {:else}
-        <div class="dark" style:background={letting('to top', dark.wide.start)}></div>
-        <div class="dark" style:background={letting('to top', dark.wide.middle)} style:mask-image={letting('to right', dark.across.middle)}></div>
-        <div class="dark" style:background={letting('to top', dark.wide.end)} style:mask-image={letting('to right', dark.across.end)}></div>
+        {@render wide('to top', 'to right')}
+        <!-- Between the rows the page goes on over it too: the same dark, turned around. -->
+        {#if !top}{@render wide('to bottom', 'to left')}{/if}
       {/if}
     </Plane>
   </div>
@@ -305,4 +311,5 @@
   .haze > :global(.coastal-veil) { width: 100%; height: 100%; }
   /* It goes on a little under the picture, or a blur over both picks up a line of light where they end together. */
   .dark { position: absolute; inset: 0 0 calc(-1 * var(--space-nest)) var(--space-section); }
+  .dark.over { inset-block: calc(-1 * var(--space-nest)) 0; }
 </style>

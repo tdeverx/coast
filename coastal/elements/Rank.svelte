@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { useColours } from '../materials/colours.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Cutout from './Cutout.svelte';
   import Heads from './Heads.svelte';
@@ -28,10 +29,10 @@
     /** The `Card`. */
     children: Snippet;
   } = $props();
-  const { follow, share } = useMotion(), here = useNearby(undefined, true);
+  const { follow, share } = useMotion(), here = useNearby(undefined, true), colours = useColours(() => here.near);
 </script>
 
-<div class="rank" data-as={as} data-greys={here.near ? 'off' : undefined} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
+<div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach colours} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
   {#if as === 'window' && place !== undefined}<span class="number">{#if label}<Text>{label}</Text>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
