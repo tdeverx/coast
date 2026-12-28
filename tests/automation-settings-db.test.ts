@@ -5,6 +5,7 @@ import { getSql } from '../src/lib/server/db';
 import { ingestMetadata } from '../src/lib/catalogue/service.server';
 import { fire, round } from '../src/lib/server/automations/engine.server';
 import { fresh, makeAutomation, saveAutomation } from '../src/lib/server/automations/store.server';
+import { notificationInbox } from '../src/lib/server/notifications/inbox';
 import { requestMemberInvite } from '../src/lib/server/auth/invites.server';
 import { askAccess } from '../src/lib/server/auth/people.server';
 import { made as step } from '../src/lib/automations/steps';
@@ -92,6 +93,37 @@ run('a connection that failed starts the automation for connections, and only on
   expect((await lines(connections)).length).toBe(1);
   expect((await lines(both)).length).toBe(2);
   await sql`delete from outbox_actions where id = any(${[lost, other]}::uuid[])`;
+});
+
+run('the same task failing again and again is said once a day, by its name, however many jobs it took', async () => {
+  await sql`delete from outbox_actions where connection_id = ${connection}`;
+  const id = await own('again', [step('fails'), note()]), jobs: string[] = [];
+  // As pages of changes come in: each its own job, each failing the same way.
+  for (let at = 0; at < 12; at++) { jobs.push(await failed('trakt.import', 'retry')); if (at % 4 === 3) await round(sql); }
+  const said = await lines(id);
+  expect(said.map(({ about }) => about.what)).toEqual([`A task failed: ${tag} · Tracking imports`]);
+  // Many of one cause don't keep another from being said.
+  jobs.push(await failed('trakt.lists-import', 'retry'));
+  await round(sql);
+  expect((await lines(id)).length).toBe(2);
+  // Still failing the day after, so it is said again.
+  await sql`update outbox_actions set created_at = created_at + interval '1 day', updated_at = updated_at + interval '1 day' where id = any(${jobs}::uuid[])`;
+  await round(sql, new Date(Date.now() + 24 * 3_600_000));
+  expect((await lines(id)).length).toBe(4);
+  await sql`delete from outbox_actions where id = any(${jobs}::uuid[])`;
+});
+
+run('a note knows which automation said it, and whether it is about the server', async () => {
+  const asked = async (steps: unknown[], trigger: string) => {
+    const id = await own('says', steps);
+    await fire(trigger, { person: ann.id, what: 'x' }, tag, { db: sql, only: id });
+    const [{ run }] = await sql<{ run: string }[]>`select id as run from automation_runs where automation_id = ${id}`;
+    return { id, note: (await notificationInbox(owner)).items.find(({ subjectId }) => subjectId === run) };
+  };
+  const fails = await asked([step('fails'), note()], 'fails'), admins = await asked([step('every'), step('note', { set: { who: 'admins' } })], 'every'), mine = await asked([step('every'), note()], 'every');
+  expect(fails.note?.automation).toEqual({ id: fails.id, server: true });
+  expect(admins.note?.automation).toEqual({ id: admins.id, server: true });
+  expect(mine.note?.automation).toEqual({ id: mine.id, server: false });
 });
 
 run('a round-up tells each one what their own friends watched, as far as those share it', async () => {
