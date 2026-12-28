@@ -14,29 +14,27 @@
   import Collection from './Collection.svelte';
   import Game from './Game.svelte';
   import Grid from './Grid.svelte';
-  import { going, type Kind } from './media';
+  import { idOf, lists as made } from './library';
+  import { going } from './media';
   import Medium from './Medium.svelte';
   import More from './More.svelte';
   import Music from './Music.svelte';
   import Reads from './Reads.svelte';
   import type { Any } from './rows';
   import Work from './Work.svelte';
+  import Automation from '../automations/One.svelte';
   import { dateOf, outOn, say, titleOf, today } from './data';
   let { at }: { at: At } = $props();
   const core = useCore(), { page } = $derived(at), title = $derived(at.page === 'title' && at.id ? titleOf(at.id) : undefined);
-  const all = $derived(core.whole[page] === 'all');
   const topOf = $derived<PlaceId | undefined>(page === 'for-you' || page === 'later' || page === 'studio' || page === 'person' ? page : undefined);
   /** What all of this page is about. What is read, played or heard has rows of its own under it. */
-  const set = $derived(page === 'for-you' || page === 'discover' || page === 'later' || page === 'progress' ? core.kindNow : ''), other = $derived(['album', 'book', 'comic', 'game'].includes(set)), kind = $derived((other ? 'all' : set || 'all') as Of);
-  const medium = $derived(({ music: 'album', books: 'book', comics: 'comic', games: 'game' } as Record<string, Kind>)[page]);
+  const set = $derived(page === 'for-you' || page === 'discover' || page === 'later' ? core.kindNow : ''), other = $derived(['album', 'book', 'comic', 'game'].includes(set)), kind = $derived((other ? 'all' : set || 'all') as Of);
   /** What you follow in the next weeks, by its day. */
   const follows = $derived(Array.from({ length: 21 }, (_, i) => outOn(today + i, kind === 'all' ? '' : kind)).flat().slice(0, 18));
   const near = (day: number) => (day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : say(day, day < today + 7 ? { weekday: 'long' } : { month: 'long' }));
   const about = $derived(at.id ?? 'Fantasy');
   const genres = ['Fantasy', 'Animation', 'Comedy', 'Drama', 'Adventure', 'Family'].map((name, i) => ({ name, titles: pool.ofGenre(name, i * 3, 10) }));
-  const lists = [{ name: 'For rainy days', titles: pool.pick(['practical-magic', 'lake-house', 'heartstopper', 'the-gilded-age', 'ratatouille', 'stardust', 'casper', 'two-weeks']) }, { name: 'With the whole family', titles: pool.ofGenre('Family', 4, 9) }, { name: 'One more episode', titles: pool.shows.slice(8, 18) }];
   const people = $derived([...pool.castOf('avengers-age-of-ultron')]);
-  const crew = $derived(core.crew === 'crew');
 </script>
 
 {#snippet segments()}<Segmented label="Progress" options={core.parts} bind:value={() => core.partNow, (to) => { core.part = to as typeof core.part; }} />{/snippet}
@@ -44,7 +42,7 @@
 {#snippet fresh()}{@const title = pool.one('stardust', 7)}<Hero titles={[{ ...heroOf({ ...title, large: title.large ?? pool.wideOf(title) }), note: 'New to you' }]}>{#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => core.open(title.id)} />{/snippet}</Hero>{/snippet}
 {#snippet own()}{#if title}<Hero titles={[heroOf({ ...title, large: title.large ?? pool.wideOf(title) })]}>{#snippet actions()}<Button material="clear" icon="bookmark" label="Later" onclick={() => {}} />{/snippet}</Hero>{/if}{/snippet}
 {#snippet wholes(these: typeof genres, to: 'genre' | 'list')}{#each these as { name, titles } (name)}
-  {#snippet says()}<Cutout large text={name} art={pool.wideOf(titles.find(({ wide }) => wide) ?? titles[0]!)} onclick={() => core.go(to === 'genre' ? { page: to, id: name } : { page: to })} />{/snippet}{#snippet end()}<Text quiet>{titles.length} titles</Text>{/snippet}
+  {#snippet says()}<Cutout large text={name} art={pool.wideOf(titles.find(({ wide }) => wide) ?? titles[0]!)} onclick={() => to === 'genre' ? core.go({ page: to, id: name }) : core.library({ from: `list:${name}` })} />{/snippet}{#snippet end()}<Text quiet>{titles.length} titles</Text>{/snippet}
   <Section title={name} {says} {end} steps>{#each titles as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} caption />{/each}</Section>
 {/each}{/snippet}
 
@@ -55,18 +53,19 @@
 {:else if page === 'book' || page === 'comic'}<Reads as={page} id={at.id} />
 {:else if page === 'game' || page === 'prizes'}<Game as={page} id={at.id} />
 {:else if page === 'collection'}<Collection id={at.id} />
-{:else if medium && !all}<Medium kind={medium} {segments} />
+{:else if page === 'automation'}{@const { hub } = core.backstage}{@const one = hub.running.automations.one(at.id!)}{#if one}<Automation {hub} {one} drawn automations={hub.running.automations} onback={core.back} onopen={(id) => core.go({ page, id })} />{/if}
+{:else if page === 'for-you' && at.id}<Medium kind={at.id as 'movie'} {segments} />
 {:else if page === 'title' && title}
   <Page hero={own}>
     {#if title.kind === 'show'}<Row of="episodes" look="middle" on="show" />{/if}
-    <Section title="Cast and crew" href="#cast">{#each people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => core.go({ page: 'person' })} />{/each}</Section>
+    <Section title="Cast and crew" href={`#library-${idOf({ part: 'person', from: `cast:${title.id}` })}`}>{#each people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => core.go({ page: 'person' })} />{/each}</Section>
     {#if title.kind === 'movie'}<Row of="collections" look="decks" on="collection" />{/if}
     <Row of="trailers" look="wide" on="movie" />
     <Row of="cutout" look="like" on="for-you" />
   </Page>
 {:else if page === 'for-you'}
   <Page hero={top}>
-    {#if set !== 'album'}<Section title="Progress" href={set ? `#progress-${set}` : '#progress'} end={segments} shown={`${core.partNow} ${set}`}>{@render goes(12)}</Section>{/if}
+    {#if set !== 'album'}<Section title="Progress" href={`#library-${idOf({ from: core.partNow })}`} end={segments} shown={`${core.partNow} ${set}`}>{@render goes(12)}</Section>{/if}
     {#if !other}<Section title="Coming up" steps shown={kind}>{#each follows as { id, title, line, day }, i (id)}
       {#snippet it()}<Title title={pool.card(title, line)} caption />{/snippet}
       {#if follows[i - 1]?.day === day}{@render it()}{:else}<Rank place={dateOf(day).getUTCDate()} label={near(day)} art={pool.wideOf(title)}>{@render it()}</Rank>{/if}
@@ -87,13 +86,11 @@
     <More kind={set as Any} focus="later" />
   </Page>
 {:else if page === 'genres'}<Page>{@render wholes(genres, 'genre')}</Page>
-{:else if page === 'lists'}<Page>{@render wholes(lists, 'list')}</Page>
-{:else if page === 'progress'}<Page><Section title="Progress" alone list="cards" shown={`${core.partNow} ${set}`}>{@render goes()}</Section></Page>
-{:else if page === 'cast'}<Page><Section title="Cast and crew" alone list="cards" shown={core.crew}>{#each crew ? pool.some(4, 6) : people as one (one.name)}<Card shape="circle" caption name={one.name} line={crew ? 'Crew' : (one as (typeof people)[number]).as} art={one.art} onclick={() => core.go({ page: 'person' })} />{/each}</Section></Page>
-{:else if (page === 'genre' || page === 'studio' || page === 'person') && !all}
+{:else if page === 'lists'}<Page>{@render wholes(made, 'list')}</Page>
+{:else if page === 'genre' || page === 'studio' || page === 'person'}
   <Page hero={topOf ? top : undefined}>
     {#if page === 'genre'}
-      {@const mine = pool.ofGenre(about, 0, 60)}
+      {@const mine = pool.ofGenre(about, 0, 60).filter(({ kind }) => !core.kindNow || kind === core.kindNow)}{@const shows = mine.filter(({ kind }) => kind === 'show')}
       <Section title="Worth a look" size="large" steps>{#each mine.filter(({ wide }) => wide).slice(0, 5) as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} large />{/each}</Section>
       <Section title="New to you" steps>{#each mine.slice(5, 17) as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} caption />{/each}</Section>
       <Section title="Shows" steps>{#each mine.filter(({ kind }) => kind === 'show').slice(0, 12) as one (one.id)}<Title title={pool.card(one, String(one.year ?? ''))} kind="series" caption />{/each}</Section>

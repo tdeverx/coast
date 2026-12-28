@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, screen, type ChatLine, type Held } from '../../coastal';
+  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
   import type { MediaView } from '../../src/lib/ui/types';
   import Among from '../player/Among.svelte';
   import { movieLine, showLine } from '../../src/next/title/lines';
@@ -15,14 +15,18 @@
   import { people } from '../hub/people';
   import * as pool from '../row-styles/pool';
   import Bar from './Bar.svelte';
-  import { provideCore, type LibraryFoot } from './core.svelte';
+  import Asking from '../settings/Asking.svelte';
+  import Detail from './backstage/Detail.svelte';
+  import { rooms } from './backstage/things.svelte';
+  import { provideCore } from './core.svelte';
   import Foot from './Foot.svelte';
   import { albums, alongOf, collectionOf, games, issuesOf, nextIn, read, runOf, runs, seenIn, seriesOf, bookOf, books } from './media';
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
   import { providePlays } from './plays.svelte';
 
-  const core = provideCore(), plays = providePlays(), { playback } = plays;
+  const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
+  $effect(() => () => server.stop());
   opens.title = core.open; opens.place = core.place;
   let wide = $state(0), over = $state(false);
   const alone = $derived(screen.phone && core.searching), covered = $derived(screen.narrow && core.hub);
@@ -57,36 +61,38 @@
   const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
   /** In a party the chat steps aside for what belongs to the page: to the side, or on a phone over it. */
-  const footed = $derived(!line && !['genres', 'album', 'artist', 'game', 'prizes', 'book'].includes(core.at.page));
+  const footed = $derived(!line && !['genres', 'album', 'artist', 'game', 'prizes', 'book', 'automation', 'studio', 'person'].includes(core.at.page));
   /** One of each, for the list of every page. */
-  const some: Partial<Record<PageId, string>> = { title: pool.one('zootopia').id, album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name };
+  const some: Partial<Record<PageId, string>> = { title: pool.one('zootopia').id, album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name, automation: 'queue' };
+  /** What a step on the canvas can be set to, and Backstage. */
+  const step = $derived(core.hub && !server.place && !backstage.trail.length ? server.beside : undefined), last = $derived(core.hub ? backstage.trail.at(-1) : undefined);
+  const deeper = $derived<SidePage | undefined>(last ? { id: last, title: backstage.titleOf(last), named: last.startsWith('whole/'), art: backstage.thing(last)?.shape === 'wide' ? backstage.thing(last)!.art : undefined, content: detail } : undefined);
   const room = 60; // by hand: one control and what stands between two
 </script>
 
-<svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key === 'Escape' && core.hub) core.hub = false; }} />
+<svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
-{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
+{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot bar={!!line} />{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
 {#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
 {#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone && !(screen.phone && core.menu)} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
   <Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} shown={!alone && !(screen.phone && core.menu) && (!playback.whole || plays.controls || core.hub)} />
 </Player>{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={core.hub} />{/snippet}
-{#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={() => (core.hub = false)}><Stack>
-  <Stack gap="nest"><Text role="title">Foot of Movies and Shows</Text>
-    <Segmented label="Foot of Movies and Shows" options={[{ value: 'order', label: 'Order' }, { value: 'types', label: 'Types' }, { value: 'sentence', label: 'Sentence' }]} bind:value={() => core.foot, (to) => { core.foot = to as LibraryFoot; if (!core.isLibrary) core.go({ page: 'movies' }); }} />
-  </Stack>
+{#snippet blur()}<Edge at="right" shade shown={core.hub && !server.canvas} />{/snippet}
+{#snippet detail(_: boolean, page: SidePage)}<Detail id={page.id} stage={backstage} />{/snippet}
+{#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={step && !screen.narrow ? undefined : () => (core.hub = false)} page={step} preview={screen.narrow ? step?.preview : undefined} {deeper} back={deeper ? backstage.back : undefined}><Stack>
+  <Cells label="The server"><Cell icon="server" label="Backstage" line={rooms.map(({ name }) => name).join(', ')} value={backstage.needs.length ? String(backstage.needs.length) : undefined} opens onclick={() => backstage.enter()} /></Cells>
   <Stack gap="nest"><Text role="title">Try it another way</Text>
     <Cells>
       <Cell icon="menu" label="Menu says where you are"><Switch label="Menu says where you are" bind:on={core.says} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>
   </Stack>
-  {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to } (name)}
-    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to} disabled={!to} onclick={to ? () => core.go({ page: to, id: some[to] }) : undefined} />
+  {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to, id, side } (name)}
+    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'for-you' || to === 'library' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
   {/each}</Cells></Stack>{/each}
-</Stack></Side>{/snippet}
+</Stack></Side><Asking />{/snippet}
 {#snippet player()}<Chat {lines} player={held ?? line} alone={!core.party} at={footed && !screen.phone ? 'right' : 'middle'} above={footed && screen.phone ? room : 0} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
 {#snippet toast()}<Picking picks={core.picks} />{/snippet}
 
