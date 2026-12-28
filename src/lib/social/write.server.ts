@@ -45,7 +45,7 @@ export async function writeWord(userId: string, raw: unknown) {
 
     const titles = sql`select id, kind from works where id = ${workId}`;
     const [saved] = await tx.execute<{ id: string }>(sql`
-      with places as materialized (${wordPlaces(userId, titles)})
+      with ${wordPlaces(userId, titles)}
       insert into social_words (user_id, work_id, kind, body, place_id, at, finished)
       select ${userId}, ${workId}, 'comment', ${input.body}, here.place_id, here.at, coalesce(here.finished, false)
       from (${titles}) t left join lateral (${currentPlace(sql`t.id`)}) here on true

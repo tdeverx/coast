@@ -20,6 +20,8 @@ Only the writer and accepted friends can read a conversation, including on a pub
 
 The server chooses the title and the place of a comment from the writer's own progress. A rewatch moves where you write. It preserves access to comments and reviews you already reached. An episode, track or recording has its own clock. Progress in another episode, another recording or a printed edition cannot substitute. A reply stays with its parent. For an unreached comment the only information returned is a count on its title. No words, message IDs, author, reactions or replies travel with that count.
 
+The two audio players replace the seek position as they go. Migration 0142 keeps the furthest point and completion with that progress row when listening moves back. It starts with the position already on file. Earlier positions that were overwritten before the migration cannot be recovered. Removing the progress row removes its saved limits. For an album the selected release determines which tracks count.
+
 One review per person and title shares the existing rating. Friends can see the stars straight away. They see any words and answers once they have finished the title. A rating alone does not create a review. Editing a review's stars keeps the words. Saving a review and changing the rating, its history and export intent are one transaction.
 
 ## Website access and profile audience

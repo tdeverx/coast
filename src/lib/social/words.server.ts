@@ -26,8 +26,7 @@ function label(place: SQL, kind: SQL) {
 
 const part = (place: SQL, work: SQL) => sql`
   left join episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
-  left join media_relationships track on track.child_id = ${place}.place_id and track.parent_id = ${work}
-    and track.kind = 'contains' and episode.media_id is null`;
+  left join tracks track on track.part = ${place}.place_id and track.work_id = ${work}`;
 
 function here(viewer: string, title: Title) {
   return sql`select ${label(sql`p`, sql`${title.kind}::text`)} as here,

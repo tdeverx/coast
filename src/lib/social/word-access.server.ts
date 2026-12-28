@@ -48,7 +48,7 @@ export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: 
     ${page ? sql`${newest} limit ${PAGE_SIZE + 1} offset ${(page - 1) * PAGE_SIZE}` : sql``}
   ), roots as (
     select * from scoped ${page ? sql`${newest} limit ${PAGE_SIZE}` : sql``}
-  ), places as materialized (${wordPlaces(viewer, titles)}),
+  ), ${wordPlaces(viewer, titles)},
   allowed as materialized (
     select w.*, ${reachedPlace(sql`w`)} as reached
     from roots w

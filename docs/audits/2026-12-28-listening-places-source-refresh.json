@@ -1,0 +1,28 @@
+{
+  "epoch": "listening-places-2026-12-28",
+  "baseline": "4126fb3c5a033ab89d12118804eb98ce59903dc9",
+  "blanketAcceptance": false,
+  "review": [
+    "Rewinding from second 130 to 3 in a recording, or 72 to 4 in a song, previously closed the comments already reached. Both regression tests now pass.",
+    "Migration 0142 only adds columns and triggers to progress rows. It retains the previous maximum and completion on a rewind without writing events, changing counts or moving the current seek position.",
+    "The selected album release determines the tracks that count. Its other editions do not unlock comments. The migration cannot reconstruct overwritten progress from before installation."
+  ],
+  "files": {
+    "docs/social.md": {
+      "previous": "03b762ffcfab65ca964ef4cb5c49a487ca8b1553da5fe0698422fd08c0e09a48",
+      "current": "794da2fabe800d9a68568b71fa28a88225f8d483f66cdf258a3581a794cd115d"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "9052f3f6689a029a45c7c9f0013a9e6f64fc0b004aa90747c7a44a84a802c856",
+      "current": "c2c87ca409490d1d585e1cbec2bef714445b04542b88e4de32ae03e0167bac85"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "e51634d27acdc33f512959d03f4c946460b166c4e2e9a48164782fc42e304e5b",
+      "current": "ad7f37b2c1770fba0f582e7863841bc8315326e172f77e44393d3a83cb1b3f37"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "75402664384db6e8046662aa35df037f20426ce9e24f5087c2bce968d7421f37",
+      "current": "32612d670fe8494da6a43252f5083cadf03e15ac612c457c7fcefbf2547e3671"
+    }
+  }
+}

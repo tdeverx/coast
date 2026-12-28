@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { rewatchBoundary, rewatchFields } from '#lib/core/tracking/rewatch.server.js';
+import { musicAlbumMembersSql } from '#lib/music/editions.server.js';
 
 /**
  * A rewatch moves the pen, never the reader's limit. Only current places have a timestamp
@@ -7,7 +8,7 @@ import { rewatchBoundary, rewatchFields } from '#lib/core/tracking/rewatch.serve
  */
 export function wordPlaces(reader: string, titles: SQL) {
   const screen = rewatchFields(reader, sql`s.media_id`, sql`s`, sql`again.since`);
-  return sql`with titles as materialized (${titles}),
+  return sql`titles as materialized (${titles}),
     screens as (
       select id as work_id, id as part from titles where kind in ('movie','show')
       union all
@@ -25,13 +26,26 @@ export function wordPlaces(reader: string, titles: SQL) {
         )) as finished
       from screens m join tracking_state s on s.media_id = m.part and s.user_id = ${reader}
       cross join lateral (select ${rewatchBoundary(reader, sql`s.media_id`)} as since offset 0) again
-    ), tracks as (
-      select t.id as work_id, child.id as part, p.position_seconds, p.play_count, p.updated_at
-      from titles t join media_relationships r on r.parent_id = t.id and r.kind = 'contains'
-      join music_works child on child.id = r.child_id and child.kind = 'track'
+    ), tracks as materialized (
+      select title.id as work_id, child.id as part, p.position_seconds, p.play_count, p.updated_at,
+        p.furthest_seconds, p.heard_through, child.position
+      from titles title cross join lateral (
+        select id, min(ordinal)::int as position from (
+          select id, row_number() over (order by position, "entryId") as ordinal
+          from (${musicAlbumMembersSql(sql`title.id`)}) members
+        ) ordered group by id
+      ) child
       left join music_progress p on p.track_id = child.id and p.user_id = ${reader}
-      where t.kind = 'album'
-    )
+      where title.kind = 'album'
+      union all
+      select t.id, null, p.position_seconds, p.play_count, p.updated_at, p.furthest_seconds, p.heard_through, null
+      from titles t join music_progress p on p.track_id = t.id and p.user_id = ${reader}
+      where t.kind = 'track'
+    ), recordings as (
+      select t.id as work_id, b.id as part, a.seconds, a.finished_at, a.updated_at, a.furthest_seconds, a.heard_through
+      from titles t join audiobooks b on b.work_id = t.id
+      join audiobook_progress a on a.audiobook_id = b.id and a.user_id = ${reader}
+    ), places as materialized (
     select work_id, place_id, mark, finished, updated_at as touched from viewing
     union all
     select s.work_id, s.place_id, floor(greatest(s.position_seconds,
@@ -49,31 +63,33 @@ export function wordPlaces(reader: string, titles: SQL) {
     from titles t join reading_history h on h.work_id = t.id and h.user_id = ${reader}
     group by t.id
     union all
-    select t.id, b.id, floor(a.seconds)::int, a.finished_at is not null, a.updated_at
-    from titles t join audiobooks b on b.work_id = t.id
-    join audiobook_progress a on a.audiobook_id = b.id and a.user_id = ${reader}
+    select work_id, part, floor(seconds)::int, finished_at is not null, updated_at from recordings
+    union all
+    select work_id, part, floor(furthest_seconds)::int, heard_through, null from recordings
+    where heard_through or furthest_seconds > seconds
     union all
     select t.id, null, coalesce(sum(s.minutes_played), 0)::int, bool_or(p.status = 'completed'), max(p.updated_at)
     from titles t join games g on g.id = t.id or g.group_root_id = t.id
     join game_playthroughs p on p.game_id = g.id and p.user_id = ${reader}
     left join game_sessions s on s.playthrough_id = p.id group by t.id
     union all
-    select work_id, part, floor(position_seconds)::int, play_count > 0, updated_at
+    select work_id, part, floor(position_seconds)::int, play_count > 0 and position_seconds = 0, updated_at
     from tracks where updated_at is not null
     union all
-    select work_id, null, 0, bool_and(coalesce(play_count, 0) > 0), max(updated_at)
-    from tracks group by work_id
+    select work_id, part, floor(furthest_seconds)::int, heard_through or play_count > 0, null from tracks
+    where heard_through or furthest_seconds > position_seconds or play_count > 0 and position_seconds > 0
     union all
-    select t.id, null, floor(p.position_seconds)::int, p.play_count > 0, p.updated_at
-    from titles t join music_progress p on p.track_id = t.id and p.user_id = ${reader}
-    where t.kind = 'track'`;
+    select work_id, null, 0, bool_and(coalesce(heard_through or play_count > 0, false)),
+      case when bool_and(play_count > 0 and position_seconds = 0) then max(updated_at) end
+    from tracks where part is not null group by work_id
+  )`;
 }
 
-/** From the materialized places of one reader. The whole title takes precedence after completion. */
+/** Write at the most recent place. A complete title wins a tie with its final part. */
 export const currentPlace = (work: SQL) => sql`
   select p.place_id, case when not p.finished then p.mark end as at, p.finished
   from places p where p.work_id = ${work} and p.touched is not null and (p.finished or p.mark > 0)
-  order by (p.place_id is null and p.finished) desc, p.touched desc nulls last, p.place_id limit 1`;
+  order by p.touched desc, (p.place_id is null and p.finished) desc, p.place_id limit 1`;
 
 /** For a root word. Answers are admitted only through this same root. */
 export function reachedPlace(word: SQL) {

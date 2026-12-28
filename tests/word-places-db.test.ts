@@ -58,7 +58,7 @@ run('the author and current friends still need both Social permissions and the s
 
 async function position(work: string, at: number | null, part: string | null = null) {
   const [row] = await getDb().execute(sql`
-    with places as materialized (${wordPlaces(reader, sql`select id, kind from works where id = ${work}`)})
+    with ${wordPlaces(reader, sql`select id, kind from works where id = ${work}`)}
     select ${reachedPlace(sql`w`)} as reached, here.place_id as part, here.at, here.finished
     from (values (${work}::uuid, ${part}::uuid, ${at}::int, ${at === null}::boolean, 'comment'))
       w(work_id, place_id, at, finished, kind)
@@ -108,6 +108,12 @@ run('seconds in a recording never unlock pages or a different recording', async 
   expect((await position(book, 9)).reached).toBe(false);
   expect((await position(book, 130, audio)).reached).toBe(true);
   expect((await position(book, 1, crypto.randomUUID())).reached).toBe(false);
+  await db`update audiobook_progress set seconds = 3 where audiobook_id = ${audio}`;
+  expect((await position(book, 130, audio)).reached).toBe(true);
+  expect((await position(book, 131, audio)).reached).toBe(false);
+  await db`update audiobook_progress set seconds = 500, finished_at = now() where audiobook_id = ${audio}`;
+  await db`update audiobook_progress set seconds = 23, finished_at = null, updated_at = now() where audiobook_id = ${audio}`;
+  expect(await position(book, null, audio)).toMatchObject({ reached: true, at: 23, part: audio });
   await db`insert into reading_history(user_id, work_id, state, page) values (${reader}, ${book}, 'reading', 15)`;
   expect((await position(book, 15)).reached).toBe(true);
   expect((await position(book, 16)).reached).toBe(false);
@@ -133,5 +139,25 @@ run('games count played minutes, and a whole album needs every track', async () 
   expect((await position(album, null, first)).reached).toBe(true);
   expect((await position(album, null)).reached).toBe(false);
   await db`insert into music_progress(user_id, track_id, play_count) values (${reader}, ${second}, 1)`;
+  expect((await position(album, null)).reached).toBe(true);
+  const last = crypto.randomUUID();
+  await db`insert into works(id, category, kind) values (${last}, 'music', 'track')`;
+  await db`insert into music_works(id, title, kind) values (${last}, 'Single', 'track')`;
+  await db`insert into music_progress(user_id, track_id, position_seconds) values (${reader}, ${last}, 72)`;
+  await db`update music_progress set position_seconds = 4 where track_id = ${last}`;
+  expect(await position(last, 72)).toMatchObject({ reached: true, at: 4 });
+  expect((await position(last, 73)).reached).toBe(false);
+  const source = crypto.randomUUID(), release = crypto.randomUUID();
+  await db`insert into provider_instances(id, provider, name, base_url)
+    values (${source}, 'jellyfin', 'Recordings', 'https://example.invalid')`;
+  await db`insert into work_editions(id, work_id, instance_id, external_id, metadata) values
+    (${release}, ${album}, ${source}, 'selected', '{}'),
+    (gen_random_uuid(), ${first}, ${source}, 'track-one', '{"albumExternalId":"selected","position":1}'),
+    (gen_random_uuid(), ${last}, ${source}, 'track-three', '{"albumExternalId":"selected","position":2}')`;
+  await db`update music_works set selected_edition_id = ${release} where id = ${album}`;
+  expect((await position(album, null)).reached).toBe(false);
+  expect((await position(album, 72, last)).reached).toBe(true);
+  expect((await position(album, 1, second)).reached).toBe(false);
+  await db`update music_progress set play_count = 1, position_seconds = 0 where track_id = ${last}`;
   expect((await position(album, null)).reached).toBe(true);
 });

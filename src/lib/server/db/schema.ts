@@ -1514,12 +1514,18 @@ export const audiobookAccess = pgTable('audiobook_access', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.connectionId, t.audiobookId] }), index('audiobook_access_user_idx').on(t.userId, t.audiobookId), index('audiobook_access_book_idx').on(t.audiobookId)]);
+/** A seek back must keep the furthest place heard without moving the resume position. */
+const heardBefore = () => ({
+  furthestSeconds: doublePrecision('furthest_seconds').notNull().default(0),
+  heardThrough: boolean('heard_through').notNull().default(false),
+});
 /** The one place someone is in it, in seconds from its very beginning. */
 export const audiobookProgress = pgTable('audiobook_progress', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
   seconds: doublePrecision('seconds').notNull().default(0),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.audiobookId] }), index('audiobook_progress_book_idx').on(t.audiobookId), check('audiobook_progress_seconds_check', sql`${t.seconds}>=0`)]);
 /** Verified reader sessions never grant another participant access to the underlying file. */
@@ -1585,6 +1591,7 @@ export const musicProgress = pgTable('music_progress', {
   playCount: integer('play_count').notNull().default(0),
   positionSeconds: real('position_seconds').notNull().default(0),
   durationSeconds: real('duration_seconds'),
+  ...heardBefore(),
   updatedAt: updatedAt(),
 }, (t) => [primaryKey({ columns: [t.userId, t.trackId] })]);
 /** Intent survives unavailable mappings; only confirmed successful delivery clears it. */
