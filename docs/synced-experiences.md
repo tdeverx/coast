@@ -46,7 +46,7 @@ A play, pause or seek may say which item it was meant for with `expected: {media
 - `POST /api/v1/synced/{id}/messages` takes `{text}` (up to 500 characters) or `{emoji, target?}`, five in five seconds per person. It neither raises the revision nor locks the room.
 - `GET /api/v1/synced/{id}/messages?after=N` answers up to 100 newer ones, oldest first; without `after`, the latest 100. Numbers rise within a party but have gaps.
 - `POST /api/v1/synced/{id}/messages/{messageId}/hide` lets the host take a message out of the live chat. It stays stored.
-- `DELETE /api/v1/admin/party-messages/{number}` is the only way a stored message is deleted.
+- `DELETE /api/v1/admin/party-messages/{number}` is the only way a stored message is deleted. Someone who may change People finds it in the party's chat, behind a press on a message that is stored: the bin after the reactions. It asks first.
 
 Messages are kept in `synced_messages` for good, with the title and the second in the film. They have no reference to the room, which is deleted a week after it ended. They stay without a name when the sender's account is removed. Someone who sets `social.keepPartyMessages` to false is still heard live, but their messages and reactions are not stored, so a browser whose line was down misses them. The host turns chat off, reactions included, with `chat: false` in the party's settings.
 

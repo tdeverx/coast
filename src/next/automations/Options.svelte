@@ -1,4 +1,4 @@
-<!-- Everything one step can be set to, for over the canvas: which block it is, its options, and taking it out. -->
+<!-- Everything one step can be set to, for in the sidebar beside the canvas: which block it is, its options, and taking it out. -->
 <script lang="ts">
   import { Cell, Cells, Stack } from 'coastal';
   import { blockOf, type Block, type Option, type Value } from '#lib/automations/blocks.js';
@@ -26,9 +26,9 @@
 {#snippet menu()}{#each others as other (other.id)}<Cell icon={iconOf(other)} label={other.label} pressed={other.id === block.id} onclick={() => onswap(other.id)} />{/each}{/snippet}
 
 <Stack>
-  <Cells material="fill" label="Step" state={trouble ? 'wrong' : undefined} message={trouble}>
+  <Cells label="Step" state={trouble ? 'wrong' : undefined} message={trouble}>
     <Cell icon={iconOf(block)} label={block.label} danger={block.final} menu={still || others.length < 2 ? undefined : menu} />
   </Cells>
-  {#if block.options?.length}<Cells material="fill" label="Options">{#each block.options as option (option.id)}<OptionLine {step} {option} still={still || fixed(option)} onset={(value) => onset(option.id, value)} />{/each}</Cells>{/if}
-  {#if onremove && !still}<Cells material="fill" label="Take it out"><Cell icon="minusCircle" label="Take this step out" danger onclick={onremove} /></Cells>{/if}
+  {#if block.options?.length}<Cells label="Options">{#each block.options as option (option.id)}<OptionLine {step} {option} still={still || fixed(option)} onset={(value) => onset(option.id, value)} />{/each}</Cells>{/if}
+  {#if onremove && !still}<Cells label="Take it out"><Cell icon="minusCircle" label="Take this step out" danger onclick={onremove} /></Cells>{/if}
 </Stack>

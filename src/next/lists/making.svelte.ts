@@ -42,13 +42,13 @@ class Making {
   /** The pictures of what was in it before. */
   cards = $state.raw(new Cards<ShelfItem>('lists/cards', ({ entryId }) => entryId));
   #last: Promise<unknown> = Promise.resolve();
-  /** What someone just put in has an id of its own until the server gave it one. */
+  /** What someone just put in has an id of its own until the server gave it one. What still waits to be sent keeps the ones it was made with. */
   #ids = new Map<string, string>();
   #turn = 0;
 
   readonly parts = $derived(chaptersOf(this.layout === 'chapters' ? this.chapters : [], this.entries));
   has = (work: string) => this.entries.some((one) => one.work === work);
-  #clear() { this.#turn += 1; this.cards.stop(); this.cards = new Cards<ShelfItem>('lists/cards', ({ entryId }) => entryId); this.id = this.into = undefined; this.name = ''; this.layout = 'letters'; this.playlist = this.loading = this.failed = this.busy = false; this.chapters = []; this.entries = []; this.#ids.clear(); }
+  #clear() { this.#turn += 1; this.cards.stop(); this.cards = new Cards<ShelfItem>('lists/cards', ({ entryId }) => entryId); this.id = this.into = undefined; this.name = ''; this.layout = 'letters'; this.playlist = this.loading = this.failed = this.busy = false; this.chapters = []; this.entries = []; this.#ids = new Map(); }
   /** A new one. Whatever was in one that is not made yet stays, and this comes to it. */
   begin = (entries: Entry[] = []) => {
     if (!this.on || this.id) this.#clear();
@@ -84,26 +84,25 @@ class Making {
     const turn = this.#turn;
     this.#last = this.#last.then(send).catch((cause) => { told.failed('Your list', cause); if (turn === this.#turn) void this.read(); });
   }
-  #real = (id: string) => this.#ids.get(id) ?? id;
   #arranged() {
-    const { id, chapters } = this, entries = this.entries.map(({ id, chapter }) => ({ id, chapter }));
-    if (id) this.#keep(() => change(`lists/${id}/arrange`, { chapters, entries: entries.map((one) => ({ ...one, id: this.#real(one.id) })) }));
+    const { id, chapters } = this, ids = this.#ids, entries = this.entries.map(({ id, chapter }) => ({ id, chapter }));
+    if (id) this.#keep(() => change(`lists/${id}/arrange`, { chapters, entries: entries.map((one) => ({ ...one, id: ids.get(one.id) ?? one.id })) }));
   }
   /** Its order as it stands: chapter by chapter, and what is in none at the end. */
   #set(entries: Entry[]) { this.entries = chaptersOf(this.chapters, entries).flatMap(({ entries }) => entries); }
 
   flip = (work: string, title: Shown) => { const had = this.entries.findLast((one) => one.work === work); if (had) this.take(had.id); else this.put(entryOf(work, title)); };
   put(one: Entry) {
-    const { id, into } = this;
+    const { id, into } = this, ids = this.#ids;
     this.#set([...this.entries, { ...one, chapter: into }]);
     if (!id) return;
-    this.#keep(async () => { const { entryId } = await change<{ entryId: string }>(`lists/${id}/items`, { mediaId: one.work }); this.#ids.set(one.id, entryId); });
+    this.#keep(async () => { const { entryId } = await change<{ entryId: string }>(`lists/${id}/items`, { mediaId: one.work }); ids.set(one.id, entryId); });
     if (into) this.#arranged();
   }
   take(entry: string) {
-    const { id } = this;
+    const { id } = this, ids = this.#ids;
     this.entries = this.entries.filter((one) => one.id !== entry);
-    if (id) this.#keep(() => change(`lists/${id}/items`, { entryId: this.#real(entry) }, 'DELETE'));
+    if (id) this.#keep(() => change(`lists/${id}/items`, { entryId: ids.get(entry) ?? entry }, 'DELETE'));
   }
   /** Where it stands among those it is with: the whole list, or its chapter. */
   among = (entry: Entry) => { const all = this.parts.find(({ entries }) => entries.some(({ id }) => id === entry.id))?.entries ?? []; return { at: all.findIndex(({ id }) => id === entry.id), of: all.length, first: all[0], all }; };

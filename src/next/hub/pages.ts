@@ -20,8 +20,9 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'list': return { id: 'list', title: making.id ? making.name : 'New list', href: making.id && `/lists?view=${making.id}`, named: !!making.id };
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!) };
+    case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
-    case 'backstage': return { id: 'backstage', title: 'Backstage', href: '/backstage' };
+    case 'backstage': return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : { id: 'backstage', title: 'Backstage', href: '/backstage' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };
   }
 }

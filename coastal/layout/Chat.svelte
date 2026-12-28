@@ -34,7 +34,7 @@
   import { lasts, waits } from '../tokens/hands';
   import { Drop, pass, type Held } from './hands.svelte';
 
-  let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, ongone }: {
+  let { lines, player, alone = false, you, felt = [], open = $bindable(false), shown = true, at = 'right', aside = false, above = 0, keys = false, hint = 'Say something', reactions = usual, onsend, onreact, onremove, ongone }: {
     /** Everything said, the newest last. What someone is still writing stands after that, with `writing`. */
     lines: ChatLine[];
     /** What has the whole screen, so the pill holds its controls too. Its `hands` go to the `FullPlayer` as well. Leave it out and it is only a chat. */
@@ -64,6 +64,8 @@
     onsend: (text: string) => void;
     /** Someone presses a reaction, to what is on the screen or to something said. */
     onreact: (sign: string, line?: ChatLine) => void;
+    /** Someone wants a line gone for good. It is offered on a line that `removes`, after the reactions to it. The app asks whether they are sure, and takes it out of `lines`. */
+    onremove?: (line: ChatLine) => void;
     /** This one has risen out of sight. Take it out of `felt`. */
     ongone: (felt: Felt) => void;
   } = $props();
@@ -273,7 +275,7 @@
           {@const id = line.id}
           <!-- A share is only for one that is partly in the pill. Glass that has stood by itself takes any share, also none, for being in it, and then no press. -->
           <div class="row" class:still {@attach follow('--high', () => (up ? feed.highs[id] ?? 0 : 0), 'push', 'px', { there: () => feed.stands(id) })}>
-            <div class="line" inert={rises} {@attach touched(id)} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && id !== holds && (feed.sight.lowest || (!still && 0)))} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
+            <div class="line" inert={rises} {@attach touched(id)} {@attach feed.measure(id)} {@attach follow('--rise', () => Number(rises), 'refocus', '', { there: () => feed.risen(id) })}><Bubble {line} {you} at={edge} connected={!out || (i === feed.rows.length - 1 && id !== holds && (feed.sight.lowest || (!still && 0)))} reactions={about === id ? reactions : undefined} onreact={(sign) => feelAbout(line, sign)} onremove={onremove && (() => { about = undefined; onremove(line); })} onjoin={() => feed.joined(id)} onclick={() => answer(line)} /></div>
           </div>
         {/each}
       </div>

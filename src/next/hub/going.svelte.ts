@@ -177,11 +177,15 @@ export class Going {
   }
   /** What always stands first: the party you are in, any you are asked to, and the way Backstage for whoever looks after the server. `needs` is what cannot wait there, and `news` how much else came. */
   pinned = (news = 0, needs?: NoteContent): NoteContent[] => [...this.rooms.toSorted((one, other) => Number(other.joined) - Number(one.joined)).map((room) => this.#party(room)), ...(this.can().admin ? [this.#server(news, needs)] : [])];
+  readonly #open = $derived(this.asked.items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)));
+  /** Requests that wait for whoever looks after the server, as many as are known here, and how many there are. */
+  readonly wanted = $derived(this.#open.map((item) => this.#wanted(item)));
+  readonly total = $derived(Math.max(this.#open.length, this.asked.total - this.asked.items.length + this.#open.length));
   /** Whoever looks after the server answers requests, everyone else sees what became of their own. Both get the way to the rest. */
   notes = (): NoteContent[] => {
-    const { requests, admin } = this.can(), { total, items } = this.asked;
+    const { requests, admin } = this.can(), { total } = this.asked;
     if (!requests) return [];
-    const shown = items.filter(({ entryId }) => entryId && !this.#answered.includes(entryId)).slice(0, few), rest = total - shown.length;
+    const shown = this.#open.slice(0, few), rest = total - shown.length;
     return [...shown.map((item) => (admin ? this.#wanted(item) : this.#own(item))), { id: 'requests', icon: 'ticket', title: admin ? 'Requests' : 'Your requests', line: admin ? (total ? (rest > 0 ? `${rest} more waiting` : undefined) : 'Nothing waits') : total ? (rest > 0 ? `${rest} more` : undefined) : 'Nothing asked for', open: () => this.leads.requests() }];
   };
 }

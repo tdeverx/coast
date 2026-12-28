@@ -25,17 +25,19 @@
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
   import type { SessionUser } from '#lib/server/auth/index.js';
   import { tabs as every } from './tabs';
+  import Webhook from './Webhook.svelte';
+  import { Webhooks } from './webhooks.svelte';
   import Worlds from './Worlds.svelte';
   let { path, onpath }: { /** The tab, and what is open in it. */ path: string[]; onpath: (path: string[]) => void } = $props();
   // The areas the owner closed for admins are not shown. What an admin may only look at, the server refuses to change and says so.
   const who = $derived(page.data.user as SessionUser | undefined);
   const tabs = $derived(every.filter(({ value }) => levelOf(who, who?.areas ?? openAreas, value as AdminArea) !== 'hidden'));
-  const settings = new Server(), connections = new Connections(), joining = new Joining();
+  const settings = new Server(), connections = new Connections(), webhooks = new Webhooks(), joining = new Joining();
   const tab = $derived(tabs.some(({ value }) => value === path[0]) ? path[0]! : tabs[0]?.value ?? 'people');
   $effect(() => untrack(() => void settings.load()));
   // What is connected is asked for once someone looks.
   let asked = false;
-  $effect(() => { if (tab === 'services' && !asked) { asked = true; untrack(() => void connections.load()); } });
+  $effect(() => { if (tab === 'services' && !asked) { asked = true; untrack(() => { void connections.load(); void webhooks.load(); }); } });
 
   const stage = $derived(tab !== 'services' || settings.stage === 'failed' ? settings.stage : connections.stage === 'ready' ? settings.stage : connections.stage);
   const again = () => { if (settings.stage === 'failed') void settings.load(); if (connections.stage === 'failed') void connections.load(); };
@@ -49,6 +51,12 @@
   const joins = $derived(tab === 'people' && ['invite', 'invites', 'account'].includes(path[1] ?? '') ? { page: path[1]!, id: path[1] === 'invites' ? path[2] : undefined } : undefined);
   const mails = $derived(tab === 'server' && path[1] === 'mail' && stage === 'ready');
   const worlds = $derived(tab === 'services' && path[1] === 'worlds' && stage === 'ready');
+  /** A new webhook, or one of them. One that is gone is the list again. */
+  const hook = $derived.by(() => {
+    if (tab !== 'services' || stage !== 'ready' || webhooks.stage !== 'ready' || !path[1]?.startsWith('webhook')) return undefined;
+    const one = webhooks.one(path[1].slice('webhook-'.length));
+    return one || path[1] === 'webhook' ? { one } : undefined;
+  });
   const people = (...to: string[]) => onpath(['people', ...to]);
   const services = () => onpath(['services']);
 </script>
@@ -64,7 +72,7 @@
 {#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
 {:else if tab === 'automations'}<Automations path={path.slice(1)} onpath={(to) => onpath(['automations', ...to])} {end} />
 {:else}
-<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : worlds ? 'worlds' : 'tabs')} what={{ at, joins, mails, worlds }}>{#snippet children({ at, joins, mails, worlds })}
+<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : worlds ? 'worlds' : hook ? path[1]! : 'tabs')} what={{ at, joins, mails, worlds, hook }}>{#snippet children({ at, joins, mails, worlds, hook })}
   <Page>
     {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} onperson={(id: string) => people('person', id)} ongroup={(id: string) => people('group', id)} />
     {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
@@ -72,11 +80,12 @@
     {:else if joins}<Account {joining} ondone={(id?: string) => (id ? people('person', id) : people())} />
     {:else if mails}<Section title="Mail server" list><Mail /></Section>
     {:else if worlds}<Section title="Worlds" list><Worlds /></Section>
+    {:else if hook}<Section title={hook.one?.name ?? 'A new webhook'} list><Webhook {...hook} {webhooks} onopen={(id) => onpath(['services', `webhook-${id}`])} onback={services} /></Section>
     {:else if at}
       <Section title={at.one?.name ?? at.service.name} list><Connection {...at} {connections} onopen={(id) => onpath(['services', id])} onback={services} /></Section>
     {:else}
       <Section title="Backstage" list alone {end} shown={tab} instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>{#snippet children(tab)}
-        {#if tab === 'services'}<Services {connections} {settings} onopen={(id) => onpath(['services', id])} />
+        {#if tab === 'services'}<Services {connections} {webhooks} {settings} onopen={(id) => onpath(['services', id])} />
         {:else}<Machine {settings} onopen={(id) => onpath(['server', id])} />{/if}
       {/snippet}</Section>
     {/if}

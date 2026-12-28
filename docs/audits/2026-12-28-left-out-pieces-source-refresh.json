@@ -1,0 +1,23 @@
+{
+  "epoch": "left-out-pieces-2026-12-28",
+  "baseline": "38c0688042f8f22cff052728ddb3ce7a0d83ff94",
+  "blanketAcceptance": false,
+  "review": [
+    "Six approved pieces that had not reached the new interface: Backstage in the sidebar with the first things that wait, the large caption for what is about right now on every page, automations as a full screen canvas with their options in the sidebar, an example card while card looks are set up, a show's episodes under its feature on For You, and a button for admins to delete a kept party message.",
+    "No table, address or right changed. Deleting uses the address that was there, which only answers to someone who may change People, and it asks first. The files below only count what the new interface uses and say where that button is."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "4ba86ea3790b67fe4941c5a0483488c34eecf8d1454be6d6a4678b845c9b05a4",
+      "current": "b9baf72ea0cabc1eeeed234e9e159a8a5a520a3302a2c35aa6d384729149e0d3"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "22a607a0d980ead3707bf4e9083d72983a851ff0b5b516fdeeb2fc9eb0dbf682",
+      "current": "5b451fb0f5791fd41545f27fb3e97e5f631afd74701712308e703b09c787053c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "022427dd023986e20c900e1457b483b58ec0c2adf97744ccc970496da9e2a924",
+      "current": "e35ab51948f093579576e0cbd3968b8f9e2948dce1cb71ce13faf7c9a721042f"
+    }
+  }
+}

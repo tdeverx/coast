@@ -1,4 +1,4 @@
-<!-- Upcoming: all that comes, a guide for every week that has something, for as far as anyone knows. Between the weeks stands what there is to watch before something is out or back. -->
+<!-- Upcoming: the parties someone goes to, then all that comes, a guide for every week that has something, for as far as anyone knows. Between the weeks stands what there is to watch before something is out or back. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
@@ -12,7 +12,9 @@
   import { aheadOf } from './ahead.svelte';
   import { Befores } from './befores.svelte';
   import { guideOf, weekName } from './dates';
+  import { planning } from '../planning/opening';
   import Nothing from './Nothing.svelte';
+  import Parties from './Parties.svelte';
   let { known }: { known?: Known } = $props();
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), ahead = $derived.by(() => { const of = revision; return untrack(() => aheadOf(of)); });
   $effect(() => { const mine = ahead; untrack(() => { if (!mine.known) void mine.more(); }); });
@@ -25,7 +27,8 @@
     return [...weeks.flatMap((week, i): Part[] => [{ key: `week ${week}`, week }, ...(lines[i] ? [{ key: lines[i].key, line: lines[i] }] : [])]), ...(ahead.over ? lines.slice(weeks.length).map((line) => ({ key: line.key, line })) : [])];
   });
   $effect(() => known?.show(ahead.weeks.flatMap((week) => guideOf(ahead.days, week, ahead.first).cards.map(({ id }) => id))));
-  const none = $derived(ahead.over && befores.known && !parts.length);
+  const parties = $derived(planning.going());
+  const none = $derived(ahead.over && befores.known && !parts.length && !parties.length);
 </script>
 
 {#snippet nothing()}<Nothing id="upcoming" name="Nothing coming up" story="What you follow shows here before it comes out." />{/snippet}
@@ -34,6 +37,7 @@
 
 <Page hero={none ? nothing : undefined}>
   {#if !none}
+    {#if parties.length}<Parties {parties} />{/if}
     {#key ahead}<Lazy label="Weeks" gap="section" items={parts} key={({ key }) => key} kind={({ line }) => (line ? 'before' : 'week')} heights={ahead.heights.weeks} onend={() => void ahead.more()}>{#snippet children(part)}
       {#if part.line}<Own line={part.line} {known} onretry={() => void part.line.load()} />
       {:else}

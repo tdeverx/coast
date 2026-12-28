@@ -32,13 +32,12 @@
 {#snippet gone()}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Button material="clear" icon="sparkle" label="All automations" onclick={() => onpath([])} /></Empty>{/snippet}
 
 <Swap by="push" id={at.id} what={at}>{#snippet children(at)}
-  <Page>
+  {#if at.one}<One one={at.one} {kept} onopen={open} onback={() => onpath([])} />{:else}<Page>
     {#if at.id === 'loading' || at.id === 'closed' || at.id === 'failed'}<Section title="Automations" list {end} alone={!!end} instead={at.id === 'loading' ? waiting : at.id === 'closed' ? closed : failed}>{''}</Section>
     {:else if at.gone}<Section title="Automations" list instead={gone}>{''}</Section>
-    {:else if at.one}<One one={at.one} {kept} onopen={open} onback={() => onpath([])} />
     {:else}
       <Section title="Automations" list {end} alone={!!end}><Overview {kept} onopen={open} /></Section>
       <Standing {kept} />
     {/if}
-  </Page>
+  </Page>{/if}
 {/snippet}</Swap>

@@ -4,6 +4,7 @@ import type { NotificationEntry } from '#lib/notifications/model.js';
 import type { NoticeKind } from '#lib/notifications/calm.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import { largeOf } from '../pictures';
+import { says } from '../planning/moments';
 
 /** Yours and your friends', or for whoever runs the server. */
 export type Side = 'activity' | 'backstage';
@@ -109,16 +110,49 @@ function request(entry: NotificationEntry, can: Can): Told {
 const play = ({ media }: NotificationEntry, title: string, { plays }: Can): Answer[] | undefined =>
   (plays && media ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: media.id }, then: { art: largeOf(media.artwork), title: `Playing ${title}` } }] : undefined);
 
-/** `25 Dec 2026, 20:00 UTC`, on the clock of whoever reads it. */
-function planned(body: string | null, title: string) {
+/** `25 Dec 2026, 20:00 UTC` as a moment. */
+function momentIn(body: string | null) {
   const [, date, time] = /^(\d{1,2} \w+ \d{4}), (\d{2}:\d{2}) UTC/.exec(body ?? '') ?? [];
   // The server writes Sept, which not every browser reads back.
   const at = date ? new Date(`${date.replace('Sept', 'Sep')} ${time} UTC`) : undefined;
-  if (!at || Number.isNaN(at.getTime())) return title || undefined;
+  return at && !Number.isNaN(at.getTime()) ? at : undefined;
+}
+/** On the clock of whoever reads it. */
+function planned(body: string | null, title: string) {
+  const at = momentIn(body);
+  if (!at) return title || undefined;
   const when = `${new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(at)} at ${new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at)}`;
   return [title, when].filter(Boolean).join(', ');
 }
+/** What happens to a party that is planned: the words the server says it with, how it reads here, and whether it is about when. */
+const parties: [says: RegExp, reads: (who: string) => string, when?: boolean][] = [
+  [/^(.+) asks you along$/, (who) => `${who} asks you along`, true], [/^(.+) moved the party$/, (who) => `${who} moved the party`, true], [/^(.+) picked the time$/, (who) => `${who} picked the time`, true],
+  [/^(.+) keeps the time$/, (who) => `${who} keeps the time`, true], [/^(.+) changed what’s on$/, (who) => `${who} changed what’s on`], [/^(.+) called off the party$/, (who) => `${who} called off the party`],
+  [/^(.+) is coming$/, (who) => `${who} is coming`], [/^(.+) chose when$/, (who) => `${who} says when`], [/^(.+) can’t come$/, (who) => `${who} can’t come`], [/^(.+) asks for another time$/, (who) => `${who} asks for another time`, true],
+  [/^(.+)’s party is coming up$/, (who) => `${who}’s party is coming up`, true], [/^(.+) suggests something$/, (who) => `${who} suggests something`], [/^(.+) brings .+$/, (who) => `${who} brings someone`],
+];
+function party(entry: NotificationEntry): Told | undefined {
+  const { title, art, who, faces } = knownOf({ ...entry, body: null }), { subjectId: id } = entry;
+  const soon = first(/^(.+)’s party is about to start$/, entry.title), open = entry.destination ?? undefined;
+  if (soon) return { side: 'activity', caption: true, passes: true, open, words: { art, icon: 'party', title: `${soon}’s party is about to start`, line: title || undefined } };
+  // Your own has nobody else's name in front.
+  if (entry.title === 'Your party is coming up') { const at = momentIn(entry.body); return { side: 'activity', open, words: { art, icon: 'party', title: entry.title, line: [title, at && says(at.toISOString())].filter(Boolean).join(', ') || undefined } }; }
+  for (const [pattern, reads, when] of parties) {
+    const name = first(pattern, entry.title), at = when && momentIn(entry.body);
+    if (!name) continue;
+    const asks = entry.title.endsWith('asks you along'), choose = asks && !at, own = first(/ brings (.+)$/, entry.title) ?? (entry.title.endsWith('suggests something') ? entry.body : undefined), line = own || [title, at ? says(at.toISOString()) : choose && 'say when you can'].filter(Boolean).join(', ') || undefined;
+    return {
+      side: 'activity', from: fromOf(entry, 'plans'), waits: asks || undefined, open, words: { faces: who === name ? faces : [{ name }], art, icon: 'party', title: reads(name), line },
+      answers: !asks || !id ? undefined : choose ? (open ? [{ text: 'When?', does: { go: open } }] : undefined) : [
+        { text: 'I’m in', tone: 'success', does: { send: `planning/parties/${id}`, body: { action: 'answer', answer: 'yes' } }, then: { faces: [{ name }], art, title: 'You’re in', line } },
+        { text: 'Can’t go', icon: 'close', tone: 'danger', does: { send: `planning/parties/${id}`, body: { action: 'answer', answer: 'no' } }, then: { faces: [{ name }], art, title: `${name} knows you can’t`, line: title || undefined } },
+      ],
+    };
+  }
+}
 function plan(entry: NotificationEntry, { starts }: Can): Told {
+  const known = party(entry);
+  if (known) return known;
   const { title, art } = knownOf({ ...entry, body: null }), host = first(/^(.+) planned a party$/, entry.title);
   if (host) return { side: 'activity', from: fromOf(entry, 'plans'), open: entry.destination ?? undefined, words: { faces: [{ name: host }], art, title: `${host} planned a party`, line: planned(entry.body, title) } };
   if (entry.title !== 'Your plan is coming up') return { side: 'activity', open: entry.destination ?? undefined, words: plain(entry, 'calendar') };
@@ -162,6 +196,8 @@ function trouble(entry: NotificationEntry, { runs }: Can): Told {
     const many = Number(first(/skipped (\d+)/, body) ?? 0);
     return { side: 'backstage', open, words: { icon: 'gamepad', title: many ? `${count(many, 'game')} ${many === 1 ? 'needs' : 'need'} a match` : 'Some games need a match', line: 'Steam and IGDB disagree' } };
   }
+  const deaf = first(/^(.+) doesn’t get its news$/, title);
+  if (deaf) return { side: 'backstage', waits: true, open, words: { icon: 'broadcast', title: `${deaf} doesn’t get its news`, line: body ?? undefined }, answers: open ? [{ text: 'Look', does: { go: open } }] : undefined };
   const took = first(/^(.+) could not confirm a subtitle download$/, title);
   if (took) return { side: 'backstage', open, words: { icon: 'subtitles', title: 'Subtitles never arrived', line: `${took} took them, then nothing` } };
   const [, service, job] = /^(.+?) · (.+) needs review$/.exec(title) ?? [];
@@ -232,6 +268,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     });
     // A home changes hands only on its page, where it says what that does.
     case 'home-handover': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
+    // Someone wants them in their home. Its page says what that means, and there they answer.
+    case 'home-invitation': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
     // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
     case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
     case 'access-answer': return told(plain(entry, 'library'));

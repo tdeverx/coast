@@ -273,7 +273,8 @@ export class Playback {
   }
 
   // Starting something, from a card, a menu or a page.
-  media = async (id: string, how: How = {}) => { try { await this.#film(id, how); } catch (cause) { told.failed('Playing', cause); } };
+  /** Says whether it plays. */
+  media = async (id: string, how: How = {}) => { try { await this.#film(id, how); return true; } catch (cause) { told.failed('Playing', cause); return false; } };
   /** Someone asked for it. What has a picture gets the whole screen, what is only heard starts small. */
   #film = async (id: string, how: Parameters<typeof playMedia>[1]) => { await playMedia(id, how); this.#seen(); };
   #due = false;
