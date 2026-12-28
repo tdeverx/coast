@@ -6,6 +6,7 @@
   import { badgesOf, hereOf, type Kind, type Made } from './badges';
   import type { Can } from './can';
   import type { Picks } from './picks.svelte';
+  import { opens } from './opens';
   import { places } from './places.svelte';
   import TitleMenu from './TitleMenu.svelte';
   import type { Shown } from './titles';
@@ -65,6 +66,6 @@
     {@const action = !menu || kind === 'game' || kind === 'volume' ? undefined : here ? { icon: paged(kind) ? 'book' as const : 'play' as const, label: `${paged(kind) ? 'Read' : 'Play'} ${title.name}`, onclick: () => onplay() } : request && !now.request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     <Card name={title.name} size={large ? 'large' : 'card'} logo={title.logo} art={wide ? title.wide : title.tall} {shape} caption={as && !lies ? places.caption(as, caption) : caption} line={title.line} leads={large ? { icon: 'info', label: 'Learn more' } : undefined}
       badges={badges.map((badge) => ({ ...badge, menu: picking || badge.id === 'here' || badge.id === 'picked' ? undefined : behind[badge.id] }))} {corners} action={picking ? undefined : action} menu={picking ? undefined : menu}
-      onclick={() => (picking ? picks!.flip(title.id, kind) : onopen?.())} {...more} />
+      onclick={() => (picking ? picks!.flip(title.id, kind) : (onopen ?? (() => opens.title?.(title.id)))())} {...more} />
   {/snippet}
 </TitleMenu>
