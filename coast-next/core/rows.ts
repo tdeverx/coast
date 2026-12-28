@@ -18,7 +18,7 @@ export type Line = { label: string; icon?: IconName; number?: number; plays?: 'n
 export type Slice = { id: string; name: string; line: string; short: string; art: string; seen: boolean; left: number | undefined; sealed: boolean; season?: { place: number; art: string } };
 /** One row of any page. What it holds says how it is drawn, and every page draws it the same. */
 export type Spec = {
-  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'ranked' | 'lines' | 'slices' | 'clips' | 'mosaic' | 'progress' | 'places' | 'approved' | 'talk';
+  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'ranked' | 'lines' | 'slices' | 'clips' | 'mosaic' | 'progress' | 'places' | 'approved' | 'talk' | 'reviews';
   /** What stands in front of the words that lead on, and what those open. */
   before?: string; to?: { page: string; about: string }; art?: string;
   cards?: Card[]; decks?: Deck[]; faces?: { name: string; art?: string }[];
@@ -41,7 +41,7 @@ export type Spec = {
   here?: string;
   /** A press brings it up there. */
   onpick?: (id: string) => void;
-  /** `talk`: what friends said about it, by which thing. */
+  /** `talk` and `reviews`: what friends said in it and think of it, by which thing. */
   talk?: string;
   /** One of the approved rows that has its own titles. */
   row?: { of: string; look: string; on: PlaceId };

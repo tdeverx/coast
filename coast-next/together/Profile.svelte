@@ -1,48 +1,51 @@
 <!--
   Someone's page, yours or a friend's. It is the one page of rows, and everything of this person is on it: nothing has to be chosen, and only the progress keeps its parts.
-  At the top they take turns with what they said lately, in their own words. What someone doesn't share is a row that isn't there.
+  The top is theirs: they pick what stands behind their name and what it says, and it stays that way. What they think and what they said are rows of their own. What someone doesn't share is a row that isn't there.
 -->
 <script lang="ts">
   import { Button, Deck, Hero, Page, Rank, Section, type Featured } from '../../coastal';
   import { useCore } from '../core/core.svelte';
   import * as pool from '../row-styles/pool';
   import Best from './Best.svelte';
-  import { artOf, between, dateOf, near, nameOf, nights, saidBy, seen, shown, someone, top, when, yours, type Said, type Thing } from './data';
+  import { behindOf, between, dateOf, near, names, nights, pictureOf, reviewsBy, saidBy, seen, someone, top, wallOf, yours, type Thing } from './data';
   import Going from './Going.svelte';
+  import Line from './Line.svelte';
   import Night from './Night.svelte';
   import Now from './Now.svelte';
   import One from './One.svelte';
   import People from './People.svelte';
-  import { keyOf, useCompany } from './state.svelte';
+  import Review from './Review.svelte';
+  import { useCompany, type Look } from './state.svelte';
   let { name }: { name?: string } = $props();
   const core = useCore(), company = useCompany(), one = $derived(someone(name)), both = $derived(one.you ? undefined : between(one.name));
-  const joined = $derived(company.joined(one.name)), whose = $derived(one.you ? 'You' : one.name);
+  const joined = $derived(company.joined(one.name));
   /** by hand: who keeps everything to themselves, to see what that looks like */
   const closed = $derived(one.name === 'Elio');
-  const said = $derived(one.you ? [...company.said, ...yours] : saidBy(one.name));
-  const quote = (it: Said) => ({ it, top: { ...(it.title ? shown(it.title, { logo: undefined }) : { art: artOf(it) }), id: `said ${it.key}`, name: `“${it.says}”`, face: one.face, facts: [whose, nameOf(it), it.where, when(it)] } as Featured });
-  const quoted = $derived(closed ? [] : said.slice(0, 3).map(quote));
-  const own = $derived(top(one, closed ? { story: `${one.name} keeps this page closed for now.`, facts: [`Friends since ${one.since}`] } : { note: one.now && !one.you ? `Watching ${one.now.thing.title!.name}` : undefined }));
-  const read = (it: Said) => { company.close(); company.talk = it; core.hub = true; };
-  const open = (thing: Thing) => { if (thing.title) core.open(thing.title.id); else core.openWork(thing.work!.kind, thing.work!.id); };
+  const said = $derived(one.you ? [...company.said, ...yours] : saidBy(one.name)), thought = $derived(one.you ? [...company.reviewed.filter(({ says, stars }) => says || stars), ...reviewsBy(one.name)] : reviewsBy(one.name));
+  /** by hand: how each friend set theirs, so that no two look alike */
+  const theirs = (i: number): Look => ({ as: (['picture', 'wall', 'picture', 'glow'] as const)[i % 4]!, art: i % 4, story: '', since: i % 3 !== 1, friends: true, now: true });
+  const look = $derived(one.you ? company.look : theirs(names.indexOf(one.name)));
+  const own = $derived.by((): Featured => {
+    if (closed) return top(one, { story: `${one.name} keeps this page closed for now.`, facts: [`Friends since ${one.since}`] });
+    const all = behindOf(one), behind = all[look.art % all.length]!, facts = one.you ? [...(look.since ? [`Here since ${one.since}`] : []), ...(look.friends ? [`${names.length} friends`] : [])] : [`${one.match}% alike`, ...(look.since ? [`Friends since ${one.since}`] : [])];
+    return top(one, { facts, story: look.story.trim() || one.story, tint: behind.tint ?? undefined, art: look.as === 'picture' ? pictureOf(behind) : undefined, wall: look.as === 'wall' ? wallOf(one) : undefined, note: look.now && one.now && !one.you ? `Watching ${one.now.thing.title!.name}` : undefined });
+  });
+  const edit = () => { company.editing = true; core.hub = true; };
 </script>
 
-{#snippet actions({ id }: Featured)}
-  {@const it = quoted.find(({ top }) => top.id === id)?.it}
-  {#if it}{@const many = company.answers(it).length}{@const loved = company.signs(it)?.some(({ sign, by }) => sign === '❤️' && by?.includes(undefined))}
-    <Button material="clear" icon="chat" label={many ? `${many} ${many === 1 ? 'answer' : 'answers'}` : one.you ? 'Add to it' : 'Answer'} onclick={() => read(it)} />
-    {#if !one.you}<Button bare material="none" icon="heart" label="Love" pressed={!!loved} whenOn={{ label: 'Loved' }} onclick={() => company.feel(keyOf(it), '❤️')} />{/if}
-    <Button bare material="none" icon="info" label="Learn more" onclick={() => open(it)} />
-  {:else if closed}<Button material="clear" icon="eye" label={joined ? 'Asked' : 'Ask to see it'} onclick={() => company.join(one.name)} />
-  {:else if one.you}<Button material="clear" icon="settings" label="Edit" onclick={() => {}} /><Button bare material="none" icon="eye" label="See it as a friend does" onclick={() => {}} />
+{#snippet actions()}
+  {#if closed}<Button material="clear" icon="eye" label={joined ? 'Asked' : 'Ask to see it'} onclick={() => company.join(one.name)} />
+  {:else if one.you}<Button material="clear" icon="settings" label="Make it yours" onclick={edit} />
   {:else if one.now}<Button material="clear" icon={joined ? 'check' : 'party'} label={joined ? (one.now.open ? 'You’re in' : 'You asked') : one.now.open ? 'Join' : 'Ask to join'} onclick={() => company.join(one.name)} /><Button bare material="none" icon="pin" label="Pin to the top" onclick={() => {}} />
-  {:else}<Button material="clear" icon="party" label="Watch together" onclick={() => {}} /><Button bare material="none" icon="pin" label="Pin to the top" onclick={() => {}} />{/if}
+  {:else}<Button material="clear" icon="party" label={joined ? 'Asked' : 'Watch together'} onclick={() => company.join(one.name)} /><Button bare material="none" icon="pin" label="Pin to the top" onclick={() => {}} />{/if}
 {/snippet}
-{#snippet hero()}<Hero titles={[own, ...quoted.map(({ top }) => top)]} {actions} />{/snippet}
+{#snippet hero()}<Hero titles={[own]} {actions} />{/snippet}
 {#snippet row(title: string, things: Thing[])}<Section {title} steps>{#each things as thing (thing.id)}<One one={thing} />{/each}</Section>{/snippet}
 
 {#key one.name}<Page {hero}>{#if !closed}
-  <Section title={one.you ? 'You said' : `${one.name} said`} steps>{#if one.now && !one.you}<Now who={one} />{/if}{#each said as it (it.key)}<One one={it} line={`${it.where}: ${it.line}`} stars={it.stars} wide />{/each}</Section>
+  {#if one.now && !one.you}<Section title="Watching now" steps><Now who={one} /></Section>{/if}
+  <Section title="Reviews" list>{#each thought as it (it.key)}<Review one={it} on="person" />{/each}</Section>
+  <Section title="Comments" foot steps>{#each said as it (it.key)}<Line one={it} />{/each}</Section>
   <Going who={one} />
   <Best title="Movies" things={one.movies} />
   <Best title="Shows" things={one.shows} />

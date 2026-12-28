@@ -5,12 +5,12 @@
   import Title from '../card/Title.svelte';
   import { useCore } from '../core/core.svelte';
   import * as pool from '../row-styles/pool';
-  import { and, facesOf, type Did, type Thing } from './data';
+  import { and, facesOf, type Did, type Said, type Thing } from './data';
   import { useCompany } from './state.svelte';
   let { one, line = one.line, who = [], stars, large = false, wide = false, side = false }: { one: Thing | Did; line?: string; /** Whose it is, where the page doesn't say. */ who?: string[]; stars?: number; large?: boolean; wide?: boolean; /** As a line. */ side?: boolean } = $props();
   const core = useCore(), company = useCompany();
   const says = $derived('says' in one && !!one.says);
-  const open = () => { if (says) { company.talk = one as Did; core.hub = true; } else if (one.title) core.open(one.title.id); else core.openWork(one.work!.kind, one.work!.id); };
+  const open = () => { if (says && 'key' in one) company.answerTo(one as Said); else if (one.title) core.open(one.title.id); else core.openWork(one.work!.kind, one.work!.id); };
   const badges = $derived([...(who.length ? [{ id: 'who', faces: facesOf(who), label: and(who) }] : []), ...(stars ? [{ id: 'stars', icon: 'star' as const, on: true, label: String(stars) }] : [])]);
   const more = $derived<Partial<ComponentProps<typeof Card>>>({ ...(side && { place: 'side' as const }), ...(badges.length && { badges, corners: { 'top-left': ['who'], 'top-right': ['stars'] } }) });
 </script>

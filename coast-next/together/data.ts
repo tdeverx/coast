@@ -123,6 +123,9 @@ export const back = (name: string): Stretch[] => {
     ...Array.from({ length: year - one.since }, (_, n) => year - 1 - n).map((then, n) => stretch(String(then), then === one.since ? 'Where it began' : n ? `${n + 1} years ago` : 'Last year', String(then), then === one.since ? 'The first ones' : 'Loved most', mix(n * 2 + 5, then === one.since ? 'One of the first' : 'Loved it')))];
 };
 
+/** What someone can have behind their name: their favourites that have a picture without words on it, the one they have now first. */
+export const behindOf = (one: Someone) => once([one.behind, ...[...one.movies, ...one.shows].map(({ title }) => title!).filter((title) => backOf(title))]).slice(0, 8);
+export const pictureOf = (title: Title) => backOf(title) ?? pool.wideOf(title);
 /** Someone, as the top of their page. */
 export const top = (one: Someone, more: Partial<Featured> = {}): Featured => ({ id: `top ${one.name}`, name: one.name, face: one.face, art: backOf(one.behind) ?? pool.wideOf(one.behind), tint: one.behind.tint ?? undefined, facts: one.you ? [`Here since ${one.since}`, `${names.length} friends`] : [`${one.match}% alike`, `Friends since ${one.since}`], story: one.story, ...more });
 export const wallOf = (one: Someone) => { const arts = [...one.movies, ...one.shows].map(({ title }) => pool.tallOf(title!)).concat([...one.albums, ...one.books].map(({ work }) => work!.art)); return Array.from({ length: 18 }, (_, i) => arts[(i * 5) % arts.length]!); };
@@ -132,6 +135,8 @@ export const shown = (title: Title, more: Partial<Featured>): Featured => ({ id:
 // What was said. Everything someone says is said at a place in something: an episode, a minute, a page, an hour. Whoever hasn't got that far doesn't read it yet.
 /** `where`: the place it was said at. `ahead`: you aren't there yet. `answers`: what others said to it. `to`: it was sent to you. */
 export type Said = Did & { key: string; where: string; clock: string; ahead?: boolean; answers?: [who: string, text: string][]; felt?: [sign: string, who: string[]][]; to?: boolean };
+/** What someone thinks of the whole of it: stars, and words if they had any. One for each of them. `sealed`: you haven't finished it, so the stars are there and the words wait. */
+export type Review = Said & { review: true; stars: number; sealed?: boolean };
 /** All that was said about one thing, in the order it happens in it. */
 export type Talk = { key: string; thing: Thing; who: string[]; /** Where you are in it, and where they are. */ where: string; lines: Said[]; /** How many wait further on, and from where. */ hidden: number; till?: string; /** What one of those says, for whoever wants it anyway. */ ahead?: Said };
 
@@ -149,7 +154,7 @@ export const talks: Talk[] = [
     say('Devi', finished, 'Episode 2', 'I paused it to text all of you and then just sat there.', { clock: '22:05', days: 1 }),
   ], 4, 'from episode 3', say('Mira', finished, 'Episode 5', 'The clock was in the first episode the whole time.', { ahead: true })),
   round(film, 'You have all seen it', [
-    say('Devi', film, 'The last ten minutes', 'Nobody warned me about the last ten minutes.', { stars: 5, days: 1, clock: '23:10', felt: [['😢', ['Ana', 'Theo']], ['👏', ['Joss']]], answers: [['Theo', 'Fourth time. It still wins.']] }),
+    say('Devi', film, 'The last ten minutes', 'Nobody warned me about the last ten minutes.', { days: 1, clock: '23:10', felt: [['😢', ['Ana', 'Theo']], ['👏', ['Joss']]], answers: [['Theo', 'Fourth time. It still wins.']] }),
     say('Ana', film, '1 hr 12 min in', 'We paused it to clap.', { days: 1, clock: '22:31' }),
   ]),
   round(novel, 'Noor is 90 pages ahead of you', [
@@ -176,9 +181,35 @@ export const waiting = [
 ];
 /** What all of you watched most this week. */
 export const week = at([...plain, ...clear], 9, 8).map((title, i) => ({ thing: seen(title, `${Math.max(2, 6 - i)} of you`), who: at(names, i, Math.max(2, 4 - Math.floor(i / 2))) }));
-/** What someone said lately, on their own page. */
-export const saidBy = (name: string): Said[] => { const own = heard.filter(({ who }) => who[0] === name), one = someone(name), i = names.indexOf(name) + 1; return [...own, ...did[name]!.filter(({ says }) => says).map((one, n) => say(name, one, one.title?.kind === 'show' ? `Episode ${2 + ((i + n) % 6)}` : 'The end', one.says!, { days: one.days + 1, stars: one.stars })), ...(own.length ? [] : [say(name, one.shows[0]!, 'Episode 1', SAID[(i * 7) % SAID.length]!, { days: 5 })])]; };
+/** Where you are in it, which is where what you say about it is kept. */
+export const placeOf = (thing: Thing) => { const kind = thing.work?.kind; return thing.id === finished.id ? `Episode ${REACHED}` : thing.title?.kind === 'show' ? 'Episode 4' : kind === 'book' || kind === 'comic' ? 'Chapter 9' : kind === 'game' ? 'Hour 12' : kind === 'album' ? 'The whole record' : 'The end'; };
+/** What someone said at places in things, on their own page. */
+export const saidBy = (name: string): Said[] => { const own = heard.filter(({ who }) => who[0] === name), one = someone(name), i = names.indexOf(name) + 1; return [...own, ...[one.shows[1]!, one.books[0]!, one.shows[3]!].map((thing, n) => say(name, thing, thing.title ? `Episode ${2 + ((i + n) % 6)}` : `Chapter ${3 + i + n}`, SAID[(i * 7 + n * 3) % SAID.length]!, { days: 2 + n * 2 }))]; };
 /** What you said yourself, before today. */
-export const yours: Said[] = [say(YOU, seen(plain[5 % plain.length]!), 'The end', 'I am moving in with these people.', { days: 2, stars: 5, felt: [['❤️', ['Mira', 'Ana', 'Theo']]], answers: [['Mira', 'There is a spare room. I checked.']] }), say(YOU, second, 'Episode 4', 'Snacks were the best decision I made today.', { days: 4 })];
+export const yours: Said[] = [say(YOU, second, 'Episode 4', 'Snacks were the best decision I made today.', { days: 4 })];
+
+/** by hand: fits whatever it lands on, and is longer than something said in passing */
+const THOUGHT = ['Slow for an hour, and then it is all I can think about. The ending earns every minute before it.', 'I went in for the cast and stayed for the music. Not one scene is wasted, and the last one made the whole room go quiet.', 'It does not all work, but when it does there is nothing like it. I would rather have this than ten that play it safe.', 'Exactly as long as it should be. I laughed more than I expected to and I am still annoyed about the dog.', 'The first half is the best thing I saw this year. The second half is a different thing, and I liked that one less.'];
+const reviewOf = (name: string, one: Did, n: number): Review => { const i = names.indexOf(name) + 1, words = (i + n) % 4 === 3 ? undefined : THOUGHT[(i * 2 + n) % THOUGHT.length]!; return { ...one, key: `review ${name} ${one.id}`, who: [name], where: 'All of it', clock: `${19 + ((i + n) % 5)}:${10 + i * 4}`, did: `gave it ${one.stars} stars`, says: words, line: words ? `“${words}”` : `${one.stars} stars`, review: true, stars: one.stars!, sealed: !!words && (i + n) % 3 === 2, felt: (i + n) % 2 ? [['❤️', at(names.filter((other) => other !== name), i, 1 + (n % 2))]] : undefined }; };
+/** What someone thinks of the things they finished, the newest first. */
+export const reviewsBy = (name: string): Review[] => (name === YOU ? [{ ...reviewOf(names[0]!, { ...seen(plain[5 % plain.length]!), who: [YOU], days: 2, stars: 5, did: 'gave it 5 stars' }, 0), key: `review ${YOU}`, who: [YOU], says: 'I am moving in with these people. I mean it. Two hours with them and my own flat felt too quiet.', sealed: false, felt: [['❤️', ['Mira', 'Ana', 'Theo']]], answers: [['Mira', 'There is a spare room. I checked.']] }] : did[name]!.filter(({ stars }) => stars).map((one, n) => reviewOf(name, one, n)));
+/** What all friends think, the newest first. */
+export const reviews = names.slice(0, 7).flatMap(reviewsBy).sort((a, b) => a.days - b.days);
+/** What friends think of one thing. A show you are in the middle of keeps their words for the end. */
+export const reviewsOf = (thing: Thing): Review[] => { const had = reviews.filter(({ id }) => id === thing.id), from = thing.id.length; return [...had, ...at(names.filter((name) => !had.some(({ who }) => who[0] === name)), from, 3 - Math.min(3, had.length)).map((name, n) => ({ ...reviewOf(name, { ...thing, who: [name], days: 3 + n * 4, stars: [5, 4, 3][(from + n) % 3]!, did: '' }, n + 1), sealed: thing.title?.kind === 'show' }))]; };
+/** What you finished and haven't said anything about. */
+export const unsaid = seen(plain[9 % plain.length]!, 'You watched it last night');
+
+/** Further back, for as long as someone scrolls: what they did, what they thought, and what was said, a week at a time. */
+export const older = (n: number) => {
+  const label = ['Earlier this week', 'Last week'][n] ?? `${n} weeks ago`, days = 4 + n * 7, who = at(names, n * 2 + 1, 4), thing = seen(clear[(n + 3) % clear.length]!), a = who[0]!, b = who[1]!;
+  return {
+    label, days,
+    did: who.flatMap((name, i) => did[name]!.filter(({ stars }) => !stars).slice((i + n) % 3, ((i + n) % 3) + 2)).map((one) => ({ ...one, says: undefined, line: large(one.did), days: one.days + days })),
+    reviews: at(reviews, n * 3 + 2, 3).map((one) => ({ ...one, key: `${one.key} ${n}`, days: one.days + days })),
+    talk: { ...round(thing, 'You have all finished it', [say(a, thing, 'Episode 3', SAID[(n * 3) % SAID.length]!, { days, answers: [[b, SAID[(n * 3 + 4) % SAID.length]!]] }), say(b, thing, 'The last episode', SAID[(n * 3 + 7) % SAID.length]!, { days: days + 1, felt: [['❤️', [a]]] })]), key: `${thing.id} ${n}` },
+    quiet: at(names, n * 3 + 2, 2),
+  };
+};
 /** When it was said, in a few words. */
 export const when = ({ days, clock }: Said) => (days ? nearly(-days) : clock);
