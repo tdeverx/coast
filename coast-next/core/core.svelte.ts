@@ -157,7 +157,7 @@ export class Core {
   away = $state(false);
   toNow = () => {};
   /** Where someone is, for what can say so. A title says its own name, large. */
-  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : this.day === Infinity ? 'Upcoming' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
+  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : this.day === Infinity ? 'Coming up' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };
