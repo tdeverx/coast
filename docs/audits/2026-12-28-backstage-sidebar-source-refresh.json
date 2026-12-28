@@ -1,0 +1,20 @@
+{
+  "epoch": "backstage-sidebar-2026-12-28",
+  "baseline": "c4cfe7af3f98317f07908c57696a8b165446e671",
+  "blanketAcceptance": false,
+  "review": [
+    "Backstage has no page any more. It opens in the sidebar in six parts, and only the canvas of an automation still has an address of its own. The inventory of components changed with the pages that are gone and new.",
+    "No server read or write changed. The page of Backstage no longer turns away an admin whose only open area is requests or automations; every read behind it checks the area by itself, as before.",
+    "Looked at in the built app with made-up data at desktop and phone size, as the owner and as an admin with three areas closed. Not in Safari or Firefox, and not on live."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "a792d3590be2eb6ef2b74cbd267f54485c88354dfef394487d8112355a16efa2",
+      "current": "c7d107283a56266af77e06e6ae2b790c20fb6fd88ca4c4bfa4dbd99c0f7c1189"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "12b95cc36c388c2d4bd6aaa4f8f314877d387f0fdc4314790cfe03bd56928df9",
+      "current": "7af9af14bebf26f001bd13165c9a5edac15583adf55d433d99c4fe7fb7da0553"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "epoch": "party-shared-default-2026-12-28",
+  "baseline": "fc40c1a900e7124ab0901b50f0603642ec5e2106",
+  "blanketAcceptance": false,
+  "review": [
+    "Taylor asked on 28 December for shared streams in parties. People in a party whose video is converted the same way now read one Jellyfin transcode by default. COAST_PARTY_TRANSCODES=own in the server's environment and a restart turn that off again, without another version. How it decides is unchanged.",
+    "The faults that kept it off are fixed in earlier versions: the frozen next episode (the rest of a segment came from another transcode) and everyone going back to their own transcode after two slow segments. The first held on a Mac mini in 12 cuts, and seven next episodes with three people in Chrome played on in a cloud container. The second, waiting up to 12 seconds for a slow segment, was only tested in unit tests. Not checked: a slow Jellyfin with four people, and hardware encoding with sharing on beyond the runs on that Mac mini."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "aebdef4cb715770b4788956687cf67410eeca22605f3642269f02a67ec58901e",
+      "current": "be48e68ea374ac812eb68733a037b73d0a3bf29f667d4a1f4ff1ab6a95808080"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "039b6e9542edb811526618855644f60de5e03fa608fdeeaed495947072fa622d",
+      "current": "9d3b5386534df2c0173d42b184a3e9817e63b901ca0eeaedb168751f55d002b1"
+    }
+  }
+}

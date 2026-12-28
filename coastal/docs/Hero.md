@@ -39,7 +39,7 @@ The first thing on a page, for one title or for a few that take turns. Hand it w
 - **Waits**: while less than a third of it is in sight, while the window is in the back, while a menu or a dialog is open, while the keyboard is on it, and while `covered` says that something lies over it. For someone who asked for less movement nothing starts until they press play.
 - **Going on elsewhere**: `onplace` says where a trailer is. Hand that to the next `Hero` as `trailer.from`.
 - **Cropped**: a picture and a trailer always fill it, whatever their shape. There are never bars, also not those that are in the video itself.
-- **Height**: always `--size-hero`, unless it is `full`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The note takes two lines at most, so the buttons stay where they are.
+- **Height**: always `--size-hero`, unless it is `full`, whatever it shows, so nothing under it moves. The words stand on the buttons and a longer name grows upwards. The story takes two lines at most, as wide as other text to read, and ends in dots. A page that has more of it puts all of it in its About section at the foot, on every screen. The note takes two lines at most too, so the buttons stay where they are.
 - **Blur and dark**: its own, measured from Everyday Coast's hero as the page draws it. How much and where is `onPicture` in `tokens/materials.ts`, the one place that does not follow the kit's curve. The blur goes on past the left of the picture by `--space-section`, and so does the picture. Under the words the picture keeps its light and loses its detail. It adds no dark for a light picture, so pick one that white words can be read on.
 - **No picture**: then a glow in its `tint`. Without a tint it glows in blue.
 - **Nothing to show**: a page that is empty, did not load or does not exist is one `full` hero, on a `Page` without sections, with a `sky`, a name, a story and the button that helps. Its story is there on a phone too. See [Sky](Sky.md).
@@ -60,6 +60,7 @@ The same piece further down a page, for something worth stopping at. It shows pi
 ```
 
 - **`across`** runs to both edges of the page, for one title. It stands between two `Section`s and needs no heading, its name is one.
+- **Its top** runs into the page like its foot does: the same dark from `onPicture`, turned around, so it is sharp at the right and gone towards the left. On a narrow screen the dark goes over the whole picture already, and nothing is added.
 - **A few of them**, or many titles as one, like a world, are large [Card](Card.md)s in a `Section`.
 - **Pressing it** anywhere but on a button does `onopen`, like on a card. It runs off both sides and has no edge to lift by, so it stays as it is, and only its buttons answer.
 - **`row`** gives one `across` a row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. It grows by as much as the row is high. A card in it has its own menu.
@@ -70,4 +71,5 @@ While there is a [Rail](Rail.md), its words and buttons keep clear of it, and it
 ### Someone, or a place
 
 - **`face`** in a title stands over its name as a circle, `--size-dial` high, with how they are as a dot. For a person and for a profile.
+- **`cover`** in a title is for what has only a cover: a [Cover](Cover.md) stands on the side away from the words, over its own colours. For an album or a book.
 - **`wall`** in a title are posters in place of a picture, as a leaning [Wall](Wall.md). For a network or a studio.

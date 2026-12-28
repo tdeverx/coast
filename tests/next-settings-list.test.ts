@@ -12,6 +12,7 @@ import { says } from '../src/next/settings/says';
 import { needs } from '../src/next/settings/sets';
 import { defaultSeasonalPreferences } from '../src/lib/seasonal/preferences';
 import type { UserSettings } from '../src/lib/server/db/schema';
+import { greyAreaAt, greyAreas, isGreyIn } from '../src/lib/media/grey-areas';
 
 const keeps = new Set(all.flatMap(({ keeps }) => keeps));
 const has = (key: string) => [...keeps].some((one) => one === key || one.startsWith(`${key}.`));
@@ -87,6 +88,14 @@ test('every setting of your own reads what it just saved, and starts as Coast st
     expect([setting.id, read(setting, account(kept))]).toEqual([setting.id, next]);
   }
 });
+test('there is no progressive blur for anybody until they pick one from here on', () => {
+  const blur = one('progressive'), on = (device: Record<string, string>) => read(blur, account({}, { device }));
+  expect([start(blur, account()), blur.start]).toEqual(['none', 'none']);
+  // What a device kept before that counts once no more, whatever it was.
+  for (const before of ['auto', 'on', 'off', 'none']) expect(on({ progressive: before })).toBe('none');
+  for (const { value } of options(blur, account()) ?? (blur as { options: { value: string }[] }).options)
+    expect(on({ progressive: 'on', ...write(blur, value, account()).device })).toBe(value);
+});
 test('settings that Coast keeps in another shape save the shape the classic interface saves', () => {
   expect(write(one('subtitles'), 'ask', account()).patch).toEqual({ subtitlePrompt: true });
   expect(write(one('subtitles'), 'always', account()).patch).toEqual({ subtitlePrompt: false, subtitlesAlways: true });
@@ -148,4 +157,21 @@ test('what falls follows the season and the themes someone left on', async () =>
   // Their own mix says it whatever the month.
   expect(falls({ ...season, mode: 'custom', mix: { ...season.mix, rain: 'hail' } }, 7)).toBe('snow');
   expect(falls({ ...season, mode: 'custom', mix: { ...season.mix, rain: 'off' } }, 11)).toBeUndefined();
+});
+
+test('every part that can be in black and white has its own switch, on until someone says otherwise', () => {
+  expect(all.filter(({ id }) => id.startsWith('grey-')).map(({ id }) => id.slice(5))).toEqual([...greyAreas]);
+  const less = after('grey-search', false, after('grey-upcoming', false));
+  expect(less.monochromeExcept).toEqual(['upcoming', 'search']);
+  expect(greyAreas.filter((area) => isGreyIn(area, less))).toEqual(['for-you', 'library', 'titles', 'side']);
+  expect(after('grey-upcoming', true, less).monochromeExcept).toEqual(['search']);
+  expect(greyAreas.some((area) => isGreyIn(area, after('missing', false)))).toBe(false); expect(greyAreas.every((area) => isGreyIn(area, {}))).toBe(true);
+  // Switched off as a whole, there is nothing to say part by part.
+  expect(needs({ value: (setting: Setting) => read(setting, account(after('missing', false))) }, all.filter(({ path }) => path[0] === 'you'), one('grey-search'))).toBe(true);
+});
+test('a page belongs to one part, and what is opened from it is a title', () => {
+  expect(['/for-you', '/planning', '/lists', '/library', '/genres/Drama', '/media/1', '/worlds/1', '/people/1'].map(greyAreaAt)).toEqual(['for-you', 'upcoming', 'library', 'library', 'library', 'titles', 'titles', 'titles']);
+});
+test('what is a page of its own over a tab is found by that name, and led to', () => {
+  expect(one('missing')).toMatchObject({ in: 'Black and white', path: ['you', 'appearance', 'grey'] }); expect(one('grey-side').path).toEqual(['you', 'appearance', 'grey']);
 });

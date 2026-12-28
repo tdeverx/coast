@@ -35,7 +35,7 @@ export function personalDimensionsFor(medium:TasteMedium):readonly Family[] {
 }
 const descriptive = new Set<Family>(['genres', 'tags', 'themes']);
 const specific = new Set<Family>(['studios', 'networks', 'creators', 'directors', 'writers', 'franchises', 'cast','artists','developers','illustrators','publishers','mechanics','perspectives']);
-const fingerprint = (dimension: string, id: string) => JSON.stringify([dimension, id]);
+export const fingerprint = (dimension: string, id: string) => JSON.stringify([dimension, id]);
 const pairKey = (left: string, right: string) => JSON.stringify([left, right]);
 const clamp = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n));
 export type TasteV2Catalogue = {size:number; counts:Record<string,number>; known:Partial<Record<Family,number>>};
@@ -71,7 +71,10 @@ export type TasteV2Profile<M extends TasteMedium = TasteV2Medium> = {
   affinities:TasteV2Affinity[]; pairs:Pair[]; dimensions:Family[];
   personalDimensions?:Family[]; retainedViewing?:TasteReference; signed?:TasteReference; display?:TasteV2Display;
   ordinal?:OrderedModel; contrast?:OrderedModel;
+  /** Stands in for `affinities` on a server that keeps many profiles at hand. Never published. */
+  traits?:TasteV2Traits;
 };
+export type TasteV2Traits = {has(key:string):boolean; get(key:string):TasteV2Affinity|undefined};
 export type TasteV2Result = {score:number|null; confidence:number; signals:TasteV2Signal[]; reason:string; base?:number};
 
 function tokens(features:TasteV2Features, dimensions:readonly Family[]):Trait[] {
@@ -391,12 +394,12 @@ export function trainTasteV2<M extends TasteMedium>(medium:M, observations:reado
   return result;
 }
 
-type Index = {traits:Map<string,TasteV2Affinity>;pairs:Map<string,Pair>};
+type Index = {traits:TasteV2Traits;pairs:Map<string,Pair>};
 const indices = new WeakMap<TasteV2Profile<TasteMedium>,Index>();
 function index(profile:TasteV2Profile<TasteMedium>) {
   let saved=indices.get(profile);
   if(!saved) {
-    saved={traits:new Map(profile.affinities.map(t=>[fingerprint(t.dimension,t.id),t])),pairs:new Map(profile.pairs.map(p=>[pairKey(p.left,p.right),p]))};
+    saved={traits:profile.traits??new Map(profile.affinities.map(t=>[fingerprint(t.dimension,t.id),t])),pairs:new Map(profile.pairs.map(p=>[pairKey(p.left,p.right),p]))};
     indices.set(profile,saved);
   }
   return saved;
@@ -500,16 +503,26 @@ export function scoreTasteV2(profile:TasteV2Profile<TasteMedium>, features:Taste
 
 type PersonalScorers = {rated:TasteV2Profile<TasteMedium>; centered?:TasteV2Profile<TasteMedium>; actions:TasteV2Profile<TasteMedium>; retained?:ReturnType<typeof scorerFromReference>; signed?:ReturnType<typeof scorerFromReference>; signedDetail?:ReturnType<typeof scorerFromReference>};
 const personalScorers = new WeakMap<TasteV2Profile<TasteMedium>,PersonalScorers>();
+function projected(source:TasteV2Traits,project:(trait:TasteV2Affinity)=>TasteV2Affinity|undefined):TasteV2Traits {
+  const get=(key:string)=>{const trait=source.get(key);return trait && project(trait);};
+  return {get,has:key=>get(key)!==undefined};
+}
 function personalModels(profile:TasteV2Profile<TasteMedium>):PersonalScorers {
   let models=personalScorers.get(profile);
   if(!models) {
     // Projections reuse evidence and examples from the one private publication.
     const core=profile.personalDimensions??profile.dimensions;
+    const rating=(t:TasteV2Affinity)=>core.includes(t.dimension) && t.ratingFit!==undefined ? {...t,works:t.rated,affinity:t.ratingFit,confidence:t.ratingConfidence!} : undefined;
+    const action=(t:TasteV2Affinity)=>t.actionFit!==undefined ? {...t,rated:0,affinity:t.actionFit,confidence:t.actionConfidence!} : undefined;
     const rated:TasteV2Profile<TasteMedium>={...profile,stage:'metadata',dimensions:core,affinities:[],pairs:[]};
     const actions:TasteV2Profile<TasteMedium>={...profile,stage:'actions',affinities:[],ratings:0,pairs:[],ordinal:undefined};
-    for(const t of profile.affinities) {
-      if(core.includes(t.dimension) && t.ratingFit!==undefined) rated.affinities.push({...t,works:t.rated,affinity:t.ratingFit,confidence:t.ratingConfidence!});
-      if(t.actionFit!==undefined) actions.affinities.push({...t,rated:0,affinity:t.actionFit,confidence:t.actionConfidence!});
+    if(profile.traits) {
+      rated.traits=projected(profile.traits,rating);
+      actions.traits=projected(profile.traits,action);
+    } else for(const t of profile.affinities) {
+      const opinion=rating(t), choice=action(t);
+      if(opinion) rated.affinities.push(opinion);
+      if(choice) actions.affinities.push(choice);
     }
     models={rated,actions,retained:profile.retainedViewing?scorerFromReference(profile.retainedViewing):undefined,
       signed:profile.signed?scorerFromReference(profile.signed):undefined,

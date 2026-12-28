@@ -34,7 +34,7 @@ export async function keptUp(ownerId: string, viewerId: string, signal: AbortSig
     return {
       kept: found.flatMap(({ from, ...one }) => {
         const all = from.flatMap((id) => cards.get(id) ?? []), card = all.find(({ backdrop }) => backdrop) ?? all[0];
-        return card ? [{ ...one, art: { id: card.id, poster: card.poster, backdrop: card.backdrop, artwork: card.artwork, artworkSources: card.artworkSources } }] : [];
+        return card ? [{ ...one, art: { id: card.id, poster: card.poster, backdrop: card.backdrop, artwork: card.artwork, artworkSources: card.artworkSources, available: card.available, canOpen: card.canOpen } }] : [];
       }),
     };
   });

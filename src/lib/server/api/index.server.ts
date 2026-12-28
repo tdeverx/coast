@@ -14,7 +14,7 @@ import { activeShareExpiry, copySharePath, listActiveShares } from '#lib/sharing
 import { stopSharedLinkPlayback } from '#lib/sharing/leases.server.js';
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
-import { recommendationRows } from '#lib/recommendations/query.server.js';
+import { likeRows, recommendationRows } from '#lib/recommendations/query.server.js';
 import { cardFacts, cardParents } from '#lib/card-facts.server.js';
 import { makerData } from '#lib/catalogue/makers.server.js';
 import { yourRows } from '#lib/recommendations/your-rows.server.js';
@@ -75,6 +75,7 @@ import { trailerCrop, trailerPicture } from '#lib/playback/trailers.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
 import { handleGames } from './games.server';
+import { handleAudiobooks } from './audiobooks.server';
 import { handleReading } from './reading.server';
 import { handleGamePlaythroughs } from './game-playthroughs.server';
 import { handleSession } from './session.server';
@@ -123,8 +124,8 @@ export const handler: RequestHandler = async (event) => {
         return Response.json(await withReadCancellation(request.signal,()=>genericRecommendationRows(viewer,feature,url,request.signal)));
     }
     if(!locals.user && method==='GET' && isPublicReadPath(url.pathname,'public-read-only') && isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) {
-      if(path[0]==='artwork'&&path[1]==='tmdb')return streamTmdbArtwork(path[2],path[3],request);
-      if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo')return streamGameLogo(request);
+      if(path[0]==='artwork'&&path[1]==='tmdb')return await streamTmdbArtwork(path[2],path[3],request);
+      if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo')return await streamGameLogo(request);
       if(path[0]==='profile' && ['section','activity'].includes(path[1]) && url.searchParams.has('username')) {
         const owner=await profileUser(url.searchParams.get('username')!);
         const section=path[1]==='activity'?'activity':v.parse(v.picklist(['favourites','insights']),url.searchParams.get('section'));
@@ -186,6 +187,7 @@ export const handler: RequestHandler = async (event) => {
     if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
+      if (path[1]==='rows') return Response.json(await likeRows(uid,url));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
     }
     if(path[0]==='cards'&&method==='GET'){
@@ -251,7 +253,7 @@ export const handler: RequestHandler = async (event) => {
         if(action==='checkins'){
           const live=await (await import('#lib/social/presence.server.js')).presence(uid);
           const cards=await workCardsById(uid,uid,live.map((item:{workId:string})=>item.workId));
-          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster};}));
+          return Response.json(live.map((item:{workId:string;category:string})=>{const card=cards.get(item.workId);return {...item,artwork:card?.backdrop||card?.poster,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,collected:card?.collected};}));
         }
       } else if(method==='POST') {
         const input=await readBody(request);
@@ -271,6 +273,12 @@ export const handler: RequestHandler = async (event) => {
     if(subjectId!==uid && !['collection','progress'].includes(path[0]) && !(path[0]==='profile'&&path[1]==='section'&&url.searchParams.get('section')==='favourites'))
       await requireVisible(subjectId,uid,path[1]==='activity'?'activity':'insights','screen');
     if(path[0]==='profile'&&path[1]==='kept'&&path.length===2&&method==='GET')return Response.json(await keptUp(subjectId,uid,request.signal));
+    // The pages of the new interface for an album or an artist, and the rows above all there is.
+    if (path[0] === 'music' && method === 'GET' && (path[1] === 'rows' && path.length === 2 || path[2] === 'page' && path.length === 3)) {
+      const pages = await import('#lib/music/pages.server.js');
+      return Response.json(await (path.length === 2 ? pages.musicRows(uid, request.signal) : pages.musicPage(uid, uuid(path[1]), request.signal)));
+    }
+    if (path[0] === 'music' && path[2] === 'lyrics' && path.length === 3 && method === 'GET') return Response.json(await (await import('#lib/music/pages.server.js')).songLines(uid, uuid(path[1]), request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
     if(path[0]==='music' && path[2]==='history' && path.length===4 && method==='DELETE')return Response.json(await removeMusicListen(uid,uuid(path[1]),uuid(path[3])));
@@ -319,6 +327,11 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await libraryContent(uid, url,request.signal));
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
+    // The same for albums, books, comics and games.
+    if (path[0] === 'library' && ['works', 'work-cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
+      const pages = await import('#lib/server/queries/work-shelves.server.js');
+      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
+    }
     if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
       return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
@@ -360,14 +373,14 @@ export const handler: RequestHandler = async (event) => {
         : path[2] === 'crop' ? await trailerCrop(uid, uuid(path[1]), request)
         : await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
-      return streamTmdbArtwork(text(path[2]), text(path[3]), request);
-    if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return streamGameLogo(request);
+      return await streamTmdbArtwork(text(path[2]), text(path[3]), request);
+    if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return await streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');
-      return fallbackArtwork(uuid(path[2]), text(path[3]), artworkSize(url.searchParams.get('size')));
+      return await fallbackArtwork(uuid(path[2]), text(path[3]), artworkSize(url.searchParams.get('size')));
     }
     if (path[0] === 'artwork' && method === 'GET')
-      return streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);
+      return await streamArtwork(uid, uuid(path[1]), text(path[2]), text(path[3]), request, user.access?.libraryOnly);
     const body = ['POST', 'PATCH', 'PUT', 'DELETE'].includes(method) ? await readBody(request, path[0]==='profile'&&path.length===1&&method==='POST'?avatarRequestLimit:1_048_576) : {};
     const relationshipWork=path[0]==='collection'&&path.length===2?path[1]:['tracking','ratings','up-next','lists'].includes(path[0])?body.mediaId:undefined;
     if(relationshipWork){const [work]=await getDb().select().from(works).where(eq(works.id,uuid(relationshipWork)));if(!work)throw new AppError(404,'This work was not found.');requireEnabledCategory(await getFeatureConfig(uid),work.category);}
@@ -387,7 +400,7 @@ export const handler: RequestHandler = async (event) => {
     }
 
     const context = { path, method, url, user, uid, subjectId, body, request, locals };
-    for (const dispatch of [handleUpNext, handleGames, handleReading, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
+    for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
       const response = await dispatch(context);
       if (response) return response;
     }

@@ -10,6 +10,7 @@ export class Ahead {
   /** How high each part was, for whoever comes back. */
   readonly heights = { weeks: new Map<string, number>(), days: new Map<string, number>() };
   #coming = $state.raw<Coming[]>([]);
+  get coming() { return this.#coming; }
   days = $derived(byDay(this.#coming, this.first));
   /** Up to which week it is known. What nobody has a date for ends it. */
   known = $state(0);

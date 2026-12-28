@@ -33,6 +33,25 @@ softer.of = (src) => [`${src}?size=card`, `${src}?size=tiny`];
 
 That counts for every picture in the kit, the ones in a `Hero`, a `Stage` or a `Surface` too.
 
+## In black and white
+
+A picture of something that is not there can be in black and white. The app marks the picture, and says once whether the mark is seen:
+
+```ts
+import { grey, greyed } from 'coastal';
+
+grey.on = settings.greyIfMissing;
+const art = title.here ? title.art : greyed(title.art);
+```
+
+The mark is the end of its address, `#grey`, so it goes wherever the picture goes and the picture is still loaded once. That is why it counts for every picture in the kit and no piece has an option for it: a card, each poster of a `Deck`, a `Strip`, a `Wall` or a `World` by itself, a name cut out in a `Cutout`, a `Hero` and a `Stage`. What lies under glass is grey in the glass too. `unmarked` gives the address back without it, to read or change it. A trailer has its colours, since it can be watched.
+
+Pointed at or reached by keyboard, a picture shows its colours: a `Card`, a `Deck`, a `World`, a `Rank` or a `Tile` does that by itself. They come and go with the glass, on refocus, and from where they are when someone turns round halfway. Something new that is pointed at uses `useColours` in `materials/colours.svelte.ts` for it. A part of the screen where it is otherwise stands in a [Greys](Greys.md).
+
+A piece that draws its pictures in another way than with an `<img>` puts `data-grey` on what it draws them in, or asks `greysAt` in `materials/grey.ts` when it draws on a canvas. A switch that is thrown fades on `--motion`, also in what is drawn. The rule itself stands once, in `tokens/parts.css`.
+
+## Small, and on its way
+
 `size="control"` is the same picture small, in a row or a pill. A person is always a `circle`.
 
 `clear` is for something that is still on its way, like a title someone asked for: only its colours at first, and sharper with each step until it is there. It moves from one to the next by itself.

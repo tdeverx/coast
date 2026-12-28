@@ -1,0 +1,24 @@
+{
+  "epoch": "black-and-white-places-2026-12-28",
+  "baseline": "fb12d00d4fe7c012fcd751be8ed3a9c8093dff13",
+  "blanketAcceptance": false,
+  "review": [
+    "Someone can now say in which parts of the new interface a missing title is in black and white. The account keeps the parts where it is not, as a list of known names that is checked before it is saved; without it nothing changes. No migration, no new query, and the classic interface does not read it.",
+    "A missing title shows its colours while it is pointed at, as in the classic interface.",
+    "Checked with the built application, PostgreSQL 16 and made-up titles: every switch on desktop and phone, and the pointer over cards, episodes, a wall and a search result."
+  ],
+  "files": {
+    "src/lib/server/auth/index.ts": {
+      "previous": "595469729f1b5ddaf614e0679c755879b77660106700d4ed58de47d539183ca6",
+      "current": "cb18593067a95e45a4f564601af3762b4768d934be4e563e748c6984fe3df571"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "4f5333881047ea257a1c2e2e428f6aeb53cfdd9922bbe744e7ef14d037e0f334",
+      "current": "db2814bf7f61c35ac3be85ba46ee194fee0ef2643f5695d6675bead513cf83fd"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a3182c77dcfa8e63fd57c3c1c394ba0e4ea88402868ffae696367307709a5cc5",
+      "current": "a4573657792b8084aead45c49aea1a97d01f86575d0ba6cd8c961d4f25a38a91"
+    }
+  }
+}

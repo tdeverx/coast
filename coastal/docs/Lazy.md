@@ -17,6 +17,7 @@ A list that can get long. Only what is on and near the screen exists, so a thous
 | `onmove` | `() => void` |  | Something glides to another place right now. For what stands next to one of them. |
 | `onlaid` | `() => void` |  | Everything has its place, before the screen shows it. The moment to scroll somewhere, like to where someone was. |
 | `onend` | `() => void` |  | Less than a screen and a half is left of it, so what is still to come can be asked for. Said again whenever it changed and that is still so. |
+| `onat` | `(key: string) => void` |  | Another one stands at the top now: where someone scrolled to, or where `show` went, also when the end of the page keeps it lower. |
 | `children` | `Snippet<[item: T]>` | required | Draws one. |
 
 <!-- /options -->

@@ -4,6 +4,7 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { useColours } from '../materials/colours.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Cutout from './Cutout.svelte';
   import Heads from './Heads.svelte';
@@ -28,10 +29,10 @@
     /** The `Card`. */
     children: Snippet;
   } = $props();
-  const { follow, share } = useMotion(), here = useNearby(undefined, true);
+  const { follow, share } = useMotion(), here = useNearby(undefined, true), colours = useColours(() => here.near);
 </script>
 
-<div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
+<div class="rank" data-as={as} data-spans={spans ? '' : undefined} {@attach here.watch} {@attach colours} {@attach as === 'tuck' && share('--near', () => here.near, 'push')} {@attach (as === 'step' || as === 'votes') && follow('--much', () => size, 'push', '')}>
   {#if as === 'window' && place !== undefined}<span class="number">{#if label}<Text>{label}</Text>{/if}<span class="cut"><Cutout as="number" text={String(place)} {art} aside={here.aside} /></span></span>{/if}
   {#if as === 'line' && place !== undefined}<span class="first"><Text role="title" counts>{place}</Text></span>{/if}
   {#if as === 'votes' && faces.length}<span class="votes"><Heads {faces} upright /></span>{/if}
@@ -61,9 +62,9 @@
   /* A thread runs from one card to the next, through whoever joins them. It takes the place of the gap after it. */
   [data-as='joined'] { display: flex; margin-inline-end: calc(-1 * var(--space-gap)); }
   .between { position: relative; display: grid; align-content: center; justify-items: center; height: var(--tall); width: var(--width-least); }
-  .thread { position: absolute; inset: calc((100% - var(--size-line)) / 2) 0 auto; height: var(--size-line); background: linear-gradient(to right, var(--ink), var(--fill-quiet) calc(100% * 0.25), var(--fill-quiet) calc(100% * 0.75), var(--ink)); } /* by hand: brightest where it leaves a card */
+  .thread { position: absolute; inset: calc((100% - var(--size-thread)) / 2) 0 auto; height: var(--size-thread); background: linear-gradient(to right, var(--ink), var(--fill-ahead) calc(100% * 0.25), var(--fill-ahead) calc(100% * 0.75), var(--ink)); } /* by hand: brightest where it leaves a card */
   .who { position: absolute; top: calc((100% + var(--size-control)) / 2 + var(--space-nest)); inset-inline: var(--space-tight); text-align: center; }
-  [data-as='line'] { display: flex; align-items: center; gap: var(--space-nest); width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
+  [data-as='line'] { display: flex; align-items: center; gap: var(--space-nest); width: min(var(--size-panel), var(--width-page)); }
   [data-as='line'] > .card { flex: 1; }
   .first { flex: none; min-width: var(--size-icon-large); text-align: end; }
 </style>

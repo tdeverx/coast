@@ -1,6 +1,6 @@
 // What stands next to each other in Activity and is of one kind is one row, until someone opens it. The order stays by time.
 import type { Face, Moment } from 'coastal';
-import { count, names, reacted, type Kin, type Told, type Words } from './kinds';
+import { count, kinOf, names, reacted, type Kin, type Told, type Words } from './kinds';
 
 /** One thing that happened, as it stands in Activity. */
 export type One = { id: string; told: Told; moment: Moment; /** What is in it, for one notice about several. */ parts?: Moment[] };
@@ -26,6 +26,8 @@ export function headOf(kin: Kin, all: One[]): Words {
     case 'here': return { faces: covers, art: newest.art, title: `${count(covers.length, 'title')} ${covers.length === 1 ? 'is' : 'are'} here`, line, news };
     case 'sync': return { icon: 'refresh', title: `${all.length} things from Trakt`, line: newest.title, news };
     case 'jobs': return { icon: 'warning', tone: 'danger', title: `${count(all.length, 'job')} failed`, line, news };
+    // What it said last stands for all of it.
+    case 'automation': return { ...newest, line: all.every(({ told }) => told.words.title === newest.title) ? `${all.length} times` : `And ${all.length - 1} more`, news };
   }
 }
 /** What came meanwhile, the newest first: its words, and how many more. */
@@ -42,7 +44,7 @@ export function gather(all: One[], spans: Span[], open: ReadonlySet<string>, fli
     if (one.moment.waits) continue;
     const { told, moment } = one, last = runs.at(-1);
     const span = told.caption ? undefined : spans.find(({ ids }) => ids.has(one.id)), kin = told.caption || span ? undefined : told.kin;
-    if (last && (span ? last.span === span : kin && last.kin === kin && day(last.of[0]!.moment.at) === day(moment.at))) last.of.push(one);
+    if (last && (span ? last.span === span : kin && kinOf(last.of[0]!.told) === kinOf(told) && day(last.of[0]!.moment.at) === day(moment.at))) last.of.push(one);
     else runs.push({ kin, span, of: [one] });
   }
   return [...all.filter(({ moment }) => moment.waits).map(({ moment }) => moment), ...runs.flatMap(({ kin, span, of }): Moment[] => {

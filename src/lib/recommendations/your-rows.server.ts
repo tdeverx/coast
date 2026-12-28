@@ -16,11 +16,15 @@ import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowMedium, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
+/** By hand: for so many days it says all that is on. A longer time says no more than that. */
+const FORTNIGHT = 14;
 /** Titles that others can be like. A visit shows a few of them. */
 const SEEDS = 40;
+/** Everything that is not watched. */
+const OTHERS = ['music', 'reading', 'game'] as const;
 /** A row about fewer than this many is not worth its place. */
 const ENOUGH = 3;
 const PER_DECADE = 4, COLLECTIONS = 24, COVERS = 3, ALBUMS = 20, MAKERS = 12, WALL = 6, OF_MAKER = 40, IN_TIME = 24, AIRING = 60, NIGHTS = 20, LOVED = 20, LOVES = 4, BEFORE = 20, BEFORES = 3, COMING = 400, WORLDS = 12;
@@ -35,7 +39,8 @@ const seedSchema = v.pipe(v.string(), v.minLength(1), v.maxLength(64), v.regex(/
 type Id = ReturnType<typeof sql>;
 /** The rows of For You that are about one person: which there are, and what is in each. */
 export async function yourRows(userId: string, row: string, url: URL, signal: AbortSignal) {
-  await requireFeature(userId, 'screen');
+  // The plan is about every medium, the rows below it only about movies and shows.
+  if (row !== 'plan') await requireFeature(userId, 'screen');
   return withReadCancellation(signal, async () => {
     switch (row) {
       case 'plan': return rowPlan(userId, signal);
@@ -61,41 +66,52 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
 
 async function rowPlan(userId: string, signal: AbortSignal): Promise<RowPlan> {
   const config = await getFeatureConfig(userId), db = getDb();
-  const personal = config.features.personalisation;
-  const [interests, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
-    personal ? interestWorks(userId, 'screen') : [],
+  const personal = config.features.personalisation, screen = config.features.screen;
+  const [all, sources, given, decades, albums, collections, releases, before, networks, studios, nights, loved, worlds] = await Promise.all([
+    personal ? interestWorks(userId) : [],
     browseSources('screen', config.enableTrakt),
-    db.execute<{ value: number }>(sql`
+    screen ? db.execute<{ value: number }>(sql`
       select r.value from ratings r join media m on m.id=r.media_id and m.kind in ('movie','show') and not m.catalogue_excluded
-      where r.user_id=${userId} group by r.value having count(*)>=${ENOUGH} order by r.value desc`),
-    yearsOf(userId, userId),
+      where r.user_id=${userId} group by r.value having count(*)>=${ENOUGH} order by r.value desc`) : [],
+    screen ? yearsOf(userId, userId) : [],
     categoryEnabled(config, 'music') ? listenedAlbums(userId) : [],
-    libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal),
-    config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
-    beforeOf(userId),
-    makersOf(userId, 'networks'),
-    makersOf(userId, 'studios'),
-    config.features.parties ? nightsOf(userId) : [],
-    config.features.social ? lovedOf(userId) : [],
-    worldsFor(userId),
+    screen ? libraryData(userId, { kind: 'collection', scope: 'all' }, undefined, signal) : undefined,
+    screen && config.features.planning ? planningData(userId, new URL('coast:/?view=releases&category=screen')) : undefined,
+    screen ? beforeOf(userId) : [],
+    screen ? makersOf(userId, 'networks') : [],
+    screen ? makersOf(userId, 'studios') : [],
+    screen && config.features.parties ? nightsOf(userId) : [],
+    screen && config.features.social ? lovedOf(userId) : [],
+    screen ? worldsFor(userId) : [],
   ]);
   signal.throwIfAborted();
+  const interests = all.filter(({ category }) => category === 'screen');
   const strength = (work: (typeof interests)[number]) => work.weight * (Date.now() - new Date(work.updated).getTime() < MONTH ? 1.3 : 1);
   const liked = interests.filter(work => work.weight > 0 && work.genres.length && (work.kind === 'movie' || work.kind === 'show'))
     .sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
+  const others = OTHERS.filter(medium => categoryEnabled(config, medium)).map(medium => ({ medium, works: all.filter(work => work.category === medium && work.weight > 0 && work.kind !== 'track' && (medium !== 'reading' || categoryEnabled(config, work.kind))).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id)) }));
   const genres = new Map<string, number>();
   for (const work of interests) for (const genre of new Set(work.genres)) if (genre.trim()) genres.set(genre, (genres.get(genre) ?? 0) + strength(work));
   const chosen = new Map(liked.slice(0, SEEDS).map(work => [work.id, work]));
   const cards = await mediaViewsForIds(userId, [...chosen.keys()]);
+  const theirs = await workCardsById(userId, userId, others.flatMap(({ works }) => works.slice(0, SEEDS).map(({ id }) => id)));
+  signal.throwIfAborted();
+  const media: RowMedium[] = [
+    ...(screen ? [{ medium: 'screen' as const, much: liked.length, seeds: [] }] : []),
+    // One without a picture cannot have its name cut out of it.
+    ...others.map(({ medium, works }) => ({ medium, much: works.length, seeds: works.slice(0, SEEDS).flatMap(({ id, positive }) => { const item = theirs.get(id); return item && (item.poster || item.backdrop) ? [{ item, liked: positive }] : []; }) })),
+  ];
   return {
+    media: media.sort((a, b) => b.much - a.much),
+    social: config.features.social,
     // Its name is cut out of its wide picture, so one without that cannot stand in a title.
     seeds: cards.filter(item => item.backdrop).map(item => ({ item, liked: chosen.get(item.id)!.positive })),
     genres: [...genres].filter(([, score]) => score >= ENOUGH).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 5).map(([genre]) => genre),
-    popular: sources.screen,
+    popular: screen && sources.screen,
     stars: Array.from(given, row => Number(row.value)),
     years: decades.length >= ENOUGH,
     albums: albums.length >= ENOUGH,
-    collections: collections.items.length >= ENOUGH,
+    collections: (collections?.items.length ?? 0) >= ENOUGH,
     releases: (releases?.items.length ?? 0) >= ENOUGH,
     before: before.length,
     networks: Array.from(networks, row => row.name),
@@ -252,7 +268,7 @@ async function makersOf(userId: string, of: Makers) {
     ), ordered as (select id,name,row_number() over(partition by name order by md5(name||id::text),id) as place from owned where name is not null)
     select name,count(*)::int as many,array_agg(id order by place) filter(where place<=${WALL}) as ids from ordered group by name having count(*)>=${ENOUGH} order by count(*) desc,name limit ${MAKERS}`);
 }
-export const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
+export const coverOf = ({ id, poster, backdrop, artwork, artworkSources, available, canOpen }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources, available, canOpen });
 async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
   const rows = Array.from(await makersOf(userId, of));
   const [views, logos] = await Promise.all([mediaViewsForIds(userId, rows.flatMap(row => row.ids)), makerLogos(of, rows.map(({ name, ids }) => ({ name, covers: ids })))]);
@@ -296,7 +312,7 @@ export async function tonight(userId: string, from: string, to: string, network?
     ), named as (
       select airing.id,airing.at,${networkOf(sql`e.show_id`)} as network from airing join episodes e on e.media_id=airing.id join media m on m.id=e.show_id and not m.catalogue_excluded
       where airing.at>=${from}::timestamptz and airing.at<${to}::timestamptz
-    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING}`));
+    ) select * from named where network is not null and (${network ?? null}::text is null or network=${network ?? null}) order by at,network,id limit ${AIRING * Math.min(FORTNIGHT, Math.max(1, Math.ceil((Date.parse(to) - Date.parse(from)) / DAY)))}`));
   const cards = new Map((await mediaViewsForIds(userId, rows.map(row => row.id))).map(item => [item.id, item]));
   return { airing: rows.flatMap(({ id, at, network }) => { const item = cards.get(id); return item ? [{ network, at: new Date(at).toISOString(), item }] : []; }) };
 }
@@ -309,7 +325,7 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
   const start = Date.parse(from), end = Date.parse(to), day = (at: number) => new Date(at).toISOString().slice(0, 10);
   if (end <= start || end - start > LONGEST * DAY) throw new AppError(400, 'Choose at most a month.');
   const config = await requireFeature(userId, 'planning');
-  type Found = { id: string; at: string | null; on: string | null };
+  type Found = { id: string; at: string | null; on: string | null; network: string | null };
   const [found] = await getDb().execute<{ next: Date | string | null; all: Found[] }>(sql`
     with aired as materialized (
       select snapshot.media_id as id,min((snapshot.raw->>'firstAiredAt')::timestamptz) as at from metadata_snapshots snapshot
@@ -320,16 +336,16 @@ async function coming(userId: string, from: string, to: string): Promise<ComingA
       where w.kind in ('movie','show','episode','game','album','book','comic') and not coalesce(m.catalogue_excluded,false) and ${enabledCategories(sql`w.category`, config)}
         and (aired.at>=${from}::timestamptz or aired.at is null and coalesce(m.release_date,g.release_date,a.release_date,b.release_date)>=${day(start - DAY)}::date)
     ), mine as materialized (
-      select dated.*,coalesce(dated.at,dated.on::timestamptz) as when_out from dated left join episodes e on e.media_id=dated.id left join media show on show.id=e.show_id left join tracking_state t on t.media_id=coalesce(e.show_id,dated.id) and t.user_id=${userId}
+      select dated.*,coalesce(dated.at,dated.on::timestamptz) as when_out,coalesce(e.show_id,case when dated.kind='show' then dated.id end) as show_id from dated left join episodes e on e.media_id=dated.id left join media show on show.id=e.show_id left join tracking_state t on t.media_id=coalesce(e.show_id,dated.id) and t.user_id=${userId}
       where case when e.show_id is not null then not show.catalogue_excluded and ${follows(userId, sql`e.show_id`)}
         else coalesce(t.watchlist and not t.dropped,false) or exists(select 1 from reading_progress kept where kept.user_id=${userId} and kept.work_id=dated.id and kept.state='planned') end
         and (dated.kind<>'show' or not exists(select 1 from episodes other where other.show_id=dated.id))
     )
     select (select min(when_out) from mine where when_out>=${to}::timestamptz) as next,
-      coalesce((select jsonb_agg(jsonb_build_object('id',id,'at',at,'on',"on") order by when_out,id) from (select * from mine where at<${to}::timestamptz or at is null and "on"<=${day(end + DAY)}::date order by when_out,id limit ${COMING}) near),'[]'::jsonb) as all`);
+      coalesce((select jsonb_agg(jsonb_build_object('id',id,'at',at,'on',"on",'network',case when show_id is not null then ${networkOf(sql`near.show_id`)} end) order by when_out,id) from (select * from mine where at<${to}::timestamptz or at is null and "on"<=${day(end + DAY)}::date order by when_out,id limit ${COMING}) near),'[]'::jsonb) as all`);
   const all: Found[] = found!.all;
   const cards = await workCardsById(userId, userId, all.map(({ id }) => id));
-  return { next: found!.next ? new Date(found!.next).toISOString() : null, coming: all.flatMap(({ id, at, on }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), item }] : []; }) };
+  return { next: found!.next ? new Date(found!.next).toISOString() : null, coming: all.flatMap(({ id, at, on, network }) => { const item = cards.get(id); return item ? [{ ...(at ? { at: new Date(at).toISOString() } : { on: on! }), ...(network && { network }), item }] : []; }) };
 }
 
 /** Parties you were at with someone else, whether their room is still there or only what was kept of it. */

@@ -1,0 +1,19 @@
+{
+  "epoch": "automation-settings-2026-12-28",
+  "baseline": "824ddca3f01740066592b4d0470572a97ef1a307",
+  "blanketAcceptance": false,
+  "review": [
+    "Asking an admin for an invitation can start an automation that is set to it, the same way asking for a higher bitrate does. It happens after the ask is saved, nothing waits for it, and a failure there never reaches whoever asked. The automation gets the person and their note, and what an admin sees and decides is unchanged. Checked with tests/automation-settings-db.test.ts and tests/user-invites-db.test.ts.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "src/lib/server/auth/invites.server.ts": {
+      "previous": "3add1efdd85b34f4951d9b436a40f7c4be37f6318a8a8d865d2d48efe26244f2",
+      "current": "4b87d453165aec93b8161b51ba53179da644ad7a4f6ba9e2f2233212a4d411c2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1b8785820e858384bdbb885c598a531b9bbb63c3d75c224f9dd8bdb88a627b21",
+      "current": "a9f26f8096c70fe96345096ba12a2db358fa72a99a63f40bf6055ac18021e392"
+    }
+  }
+}

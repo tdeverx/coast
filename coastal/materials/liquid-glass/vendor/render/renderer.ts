@@ -2468,6 +2468,8 @@ const isHidden = (plan: Plan): boolean => plan.surface.opacity <= 0;
  * frost reaches, and one more for what stands on it.
  */
 const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, SurfaceFrame>): boolean => {
+  // Two pages of which one covers the other: what the lower one's glass shows is under a picture that is drawn before it.
+  if (isOther(a, b)) return true;
   // What each stands on, from itself outwards.
   const chain: SurfaceFrame[] = [];
   for (let at: SurfaceFrame | undefined = a; at && chain.length < 16; at = at.within === undefined ? undefined : all.get(at.within)) chain.push(at);
@@ -2488,9 +2490,12 @@ const isBeside = (a: SurfaceFrame, b: SurfaceFrame, all: ReadonlyMap<number, Sur
   return false;
 };
 
+/** Coast: whether they are on two pages of which one covers the other (`sheet`). */
+const isOther = (a: SurfaceFrame, b: SurfaceFrame): boolean => !!a.sheet && !!b.sheet && a.sheet !== b.sheet;
+
 /** Whether `lower` can show in what `plan` reads: only what is a level below is in there. */
 const isUnder = (lower: Plan, plan: Plan): boolean =>
-  !isHidden(lower) && lower.surface.rank < plan.surface.rank && lower.level < plan.level && intersects(lower.ink, plan.paint);
+  !isHidden(lower) && !isOther(lower.surface, plan.surface) && lower.surface.rank < plan.surface.rank && lower.level < plan.level && intersects(lower.ink, plan.paint);
 
 const shapesOnScreen = ({ surface, scale, facts }: Plan): Box =>
   toScreen(surface, scale, facts.shapes.inside);

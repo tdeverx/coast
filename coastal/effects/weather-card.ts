@@ -1,3 +1,4 @@
+import { closeCard, openCard } from '../materials/liquid-glass/vendor/scene/cards';
 import { SPAN, type Marks } from './marks';
 
 const vertex = `#version 300 es
@@ -69,6 +70,7 @@ type Ink = readonly [number, number, number];
 export function weatherCard(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return;
+  openCard(gl);
   const make = () => {
     const program = gl.createProgram()!;
     for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
@@ -107,6 +109,7 @@ export function weatherCard(canvas: HTMLCanvasElement) {
     },
     stop() {
       canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back);
+      closeCard(gl);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };

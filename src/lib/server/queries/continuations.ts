@@ -129,7 +129,8 @@ export async function continuationIds(userId: string, startedIds: string[], avai
           or e.position_seconds>0 or e.started_at is not null
         offset 0
       ) e
-      join media item on item.id=e.media_id and not item.catalogue_excluded
+      -- One lookup per episode: a plain join reads every title on the server, because the number of episodes is unknown in advance.
+      cross join lateral (select release_date from media where id=e.media_id and not catalogue_excluded offset 0) item
       where ${episodeDate}
       order by e.season_number,e.episode_number`),
     db

@@ -27,7 +27,8 @@
   --size-card: clamp(180px, 20vw, 260px);    /* height of every card, its shape sets the width */
   --size-panel: 360px;                       /* the hub, a dialog, a menu, the search */
   --size-hero: clamp(500px, 72svh, 700px);    /* as high as Everyday Coast's, never so high that the page under it is out of sight */
-  --size-line: 2px;                          /* the focus ring */
+  --size-line: 2px;                          /* the focus ring, and the rim of a dot */
+  --size-thread: 3px;                        /* a line that leads from one thing to the next */
 
   /* Card shapes */
   --shape-poster: 2 / 3;
@@ -55,7 +56,6 @@
   --danger: #ff626e;         /* went wrong, is busy, cannot be undone */
 
   /* Opacity */
-  --opacity-quiet: 8%;    /* a surface that is only just there */
   --opacity-hover: 5%;    /* one step of an answer: pointed at or on is one, both is two, held down is three */
   --opacity-shade: 60%;   /* darkening what is behind, and how much there is of quiet text and of what is held down */
   --opacity-rest: 70%;    /* text and icons in anything you can press */
@@ -87,19 +87,21 @@
 
 /* Worked out from the values above, never chosen. */
 :root {
-  --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent);
+  --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent);   /* a surface that is only just there: two steps */
+  --fill-ahead: color-mix(in srgb, var(--ink) calc(3 * var(--opacity-hover)), transparent);   /* a line where nobody has been yet: three steps */
   --fill-shade: color-mix(in srgb, var(--canvas) var(--opacity-shade), transparent);
   /* How far a blur reaches in from the edge of the screen: past one control. What scrolls under it rests where it ends. */
   --reach-blur: calc(2 * var(--space-edge) + var(--size-control) + var(--space-gap));
   --width-side: calc(var(--size-panel) + 2 * var(--space-edge));
   --reach-side: calc(var(--width-side) + var(--reach-blur));
+  --size-control-small: calc(var(--size-control) - 2 * var(--space-nest)); /* a small button, and what fits inside a control */
+  --width-page: calc(100vw - 2 * var(--space-edge));  /* the screen without its edges, the widest anything on a page gets */
   --height-row: calc(var(--size-control) + 2 * var(--space-nest));
   --height-rows: calc(2 * var(--height-row));   /* what is as high as two rows: a tile as a banner, a big note, a song */
   --size-dial: calc(3 * var(--size-control));   /* a large face in the middle, or a button with words that are not there yet */
   --width-least: calc(2 * var(--size-control)); /* less than this and what is in it can no longer be read or moved */
   --width-half: calc(var(--size-panel) / 2);    /* what stands at the end of a line, and the narrowest menu */
   --width-name: calc(1.25 * var(--size-panel)); /* the name of a title, as a picture */
-  --width-read: calc(1.5 * var(--size-panel));  /* sentences, as long as is easy to read */
-  --width-copy: calc(1.75 * var(--size-panel)); /* all the words on a hero */
+  --width-read: calc(1.5 * var(--size-panel));  /* sentences, as long as is easy to read, and all the words on a hero */
   --width-wide: calc(2 * var(--size-panel));    /* a wide dialog, the open chat, all the controls */
 }

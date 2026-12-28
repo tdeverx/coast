@@ -14,12 +14,14 @@
   import { resized } from '../materials/resized';
   import { useAside } from './aside.svelte';
   import { blurs, drawn, fade as fading } from '../materials/materials';
-  let { at, shown = true, rail, by = 'slide', shade = false, above = false, within = false, stands = 0, art, falloff }: {
+  let { at, shown = true, rail, sliver: slight = false, by = 'slide', shade = false, above = false, within = false, stands = 0, art, falloff }: {
     at: 'top' | 'right' | 'bottom' | 'left';
     /** Brings it in, and out again. */
     shown?: boolean;
     /** For a side that has a `Rail`: while it is closed a sliver stays, and the rest comes to that. Says whether the rail is there. */
     rail?: boolean;
+    /** Along the top or the foot: the very sliver a side with a `Rail` leaves while it is closed, turned to that edge. Its blur comes up over half of itself, and what scrolls away under it runs out into the page on the same curve, as in that `Rail`, whatever blur there is. */
+    sliver?: boolean;
     /** Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. */
     by?: 'slide' | 'focus';
     /** Darkens along with the blur, for text to stand on. */
@@ -43,8 +45,8 @@
   /** The dark carries these itself: glass reads what stands in it anew when that is written to, not when something around it is. */
   const whole = () => part('--whole', () => here, 'push');
   /** How far it goes on past the screen, in px. */
-  let over = $state(0), deep = $state(0), beside = $state(0);
-  const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
+  let over = $state(0), deep = $state(0), high = $state(0), beside = $state(0);
+  const measure = (node: HTMLElement) => resized(() => { over = parseFloat(getComputedStyle(node).getPropertyValue('--space-section')) || 0; deep = sliver?.clientWidth ?? 0; high = node.offsetHeight - over; beside = within && falloff ? parseFloat(getComputedStyle(node).paddingInlineStart) || 0 : 0; }, node);
   let sliver = $state<HTMLElement>();
   /** Closed, it is no wider than the sliver, so no more than that is drawn. */
   const closed = $derived(rail !== undefined && !share && !here);
@@ -59,7 +61,7 @@
   {#snippet dark()}
     {#if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
-    {:else if shade}<div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div>{/if}
+    {:else if shade || slight}<div class="dark"><Shade edge={at} solid={slight} /></div><div class="dark past"><Shade solid={slight} /></div>{/if}
   {/snippet}
   {#if blurs.none}
     <!-- Nothing here for the glass to draw. A sliver has no dark of its own to fall back on, so it gets one, and hands over to that of the side. -->
@@ -72,7 +74,7 @@
       {#if share > 0}<div class="ground" class:strip={side}><Soft edge={at} /></div>{/if}
     {/if}
     {@render dark()}
-  {:else}<Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, share, { over, sliver: rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>{@render dark()}</Material>{/if}
+  {:else}<Material class="coastal-edge" options={drawn('blur', at, falloff, undefined, slight ? 0 : share, { over, sliver: slight ? [high, share] : rail === undefined ? undefined : [deep, railed], fall: beside ? beside / (stands + over) : 1 })}>{@render dark()}</Material>{/if}
   {#if rail !== undefined}<div class="deep" bind:this={sliver}></div>{/if}
 </div>
 

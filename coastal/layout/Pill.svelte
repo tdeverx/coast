@@ -227,9 +227,9 @@
   }
   /* What holds it says where its foot is. */
   .low { inset: auto 0 0; padding: 0; }
-  .small { --most: min(var(--size-panel) - 2 * var(--space-nest), 100vw - 2 * var(--space-edge) - 2 * var(--space-nest)); }
+  .small { --most: min(var(--size-panel) - 2 * var(--space-nest), var(--width-page) - 2 * var(--space-nest)); }
   /* What holds it takes some of the width for itself. by hand: the pill and the player round it, two sides each */
-  .full { --most: min(var(--size-panel) - 4 * var(--space-nest), 100vw - 2 * var(--space-edge) - 4 * var(--space-nest)); }
+  .full { --most: min(var(--size-panel) - 4 * var(--space-nest), var(--width-page) - 4 * var(--space-nest)); }
   /* What holds it says where it stands. What is beside it takes no room there, it only comes out when nothing holds it. */
   .full { --past: var(--space-nest); }
   .held { position: relative; inset: auto; padding: 0; margin-inline-start: calc(-1 * var(--beside)); }
@@ -273,10 +273,10 @@
     display: flex;
     align-items: center;
     gap: var(--space-nest);
-    height: calc(var(--size-control) - 2 * var(--space-nest));
+    height: var(--size-control-small);
   }
   /* On its end: one control wide, and as high as what is in it. With one icon in it that is a circle. */
-  .upright { flex-direction: column; justify-content: center; width: calc(var(--size-control) - 2 * var(--space-nest)); height: max-content; min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .upright { flex-direction: column; justify-content: center; width: var(--size-control-small); height: max-content; min-height: var(--size-control-small); }
   .upright > .you { margin: calc(var(--space-tight) - var(--space-nest)); margin-block-end: 0; }
   .upright > .you:last-child { margin-block-end: calc(var(--space-tight) - var(--space-nest)); }
   .upright > :global(:last-child:has([data-body]) .stack > :last-child:is([data-body], :has([data-body]))) { margin-inline-end: 0; margin-block-end: calc(var(--space-tight) - var(--space-nest)); }

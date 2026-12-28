@@ -146,6 +146,8 @@ export interface BitmapItem extends ItemBase {
   readonly bitmap: number;
   /** The part of the bitmap to draw, in bitmap pixels. */
   readonly source: Rect;
+  /** Coast: how much of its colour is taken off, from 0 to 1. */
+  readonly grey?: number;
 }
 
 export type Item = BoxItem | BitmapItem;
@@ -330,6 +332,8 @@ export interface SurfaceFrame {
   readonly rank: number;
   /** Coast: the surface it stands on, if any. */
   readonly within?: number;
+  /** Coast: which of two whole pages it is on while one covers the other. Glass on one never shows in glass on the other. */
+  readonly sheet?: string;
   /** Where the surface's border box is on screen now (after CSS transforms). */
   readonly screen: Rect;
   /** The surface's border box size before transforms; shapes are in these units. */

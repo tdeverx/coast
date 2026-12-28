@@ -9,6 +9,8 @@ One line in `Cells`: what it is on the left, what it says or does on the right. 
 | `label` | `string` | required |  |
 | `icon` | `IconName` |  |  |
 | `art` | `string` |  | A small picture in front, in place of the icon. |
+| `number` | `number` |  | Which one it is, in place of the icon, like a song on its record. While it is pointed at, or has the keyboard, it makes way for a sign that says a press plays it. |
+| `plays` | `'now' \| 'held'` |  | With a `number`: this one is what plays, or it is on hold. Then its sign stays, and says what a press does. |
 | `line` | `string` |  | One line under the label. |
 | `long` | `boolean` | `false` | The line under it may take as many lines as it needs, for a few words of help. |
 | `value` | `string` |  | What it is set to, quietly on the right. |
@@ -52,4 +54,5 @@ Goes in [Cells](Cells.md).
 - With a control of its own at the end it has no `onclick`, because a button cannot hold a button. The control takes its name from the cell, and a press anywhere on the line goes to it: [Switch](Switch.md), [Slider](Slider.md), [Field](Field.md), [Rating](Rating.md) or a small `Button`.
 - `href` makes it a link, `menu` brings up more next to it, and `details` opens more lines under it, in the same glass.
 - In a [Menu](Menu.md) it is a line of that menu by itself. `keeps` leaves the menu open.
+- `number` is for the songs of an album, which are known by it. Pointed at, the number makes way for a play button, and so it does for the keyboard. The line itself is what is pressed, so on a phone a press plays it too. The one that `plays` keeps its sign.
 - `only` leaves the icon and the label out and gives the whole line to what is at its end, each with the same share from one end to the other: a row of stars, of reactions, or of things to keep. What stands in it is as large as in the lines round it, so its buttons are the normal size, not `small`. The label is still what a screen reader says. Use it for a few things everyone knows by their sign, not to save room.

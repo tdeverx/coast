@@ -2,11 +2,11 @@
   What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while.
   Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while.
   Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player.
-  A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
+  A song has nothing to hide, so there it stays, with the cover, or the `record` it is on, over a blur and a dark that come up out of the edge, as the side has.
 -->
 <script lang="ts">
   import { unbroken } from '../materials/unbroken';
-  import { onMount, tick, untrack } from 'svelte';
+  import { onMount, tick, untrack, type ComponentProps } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import { hops, type Playing } from '../elements/playing';
@@ -16,7 +16,12 @@
   import Plane from '../materials/Plane.svelte';
   import { resized } from '../materials/resized';
   import Mirror from '../elements/Mirror.svelte';
+  import Verse from '../elements/Verse.svelte';
+  import Vinyl from '../elements/Vinyl.svelte';
+  import type { Line } from '../elements/verse';
   import Swap from '../materials/Swap.svelte';
+  import Blurred from '../materials/Blurred.svelte';
+  import { screen as screenOf } from '../tokens/screen';
   import { lasts } from '../tokens/hands';
   import Edge from './Edge.svelte';
   import Hero from './Hero.svelte';
@@ -26,7 +31,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -48,6 +53,10 @@
     host?: string;
     /** What is being said right now, for subtitles that are not in the picture. */
     words?: string;
+    /** For a song: all of its words and when each line comes. They stand beside the record and go along by themselves, and a press on one goes there. Without them the record has the middle. */
+    lines?: Line[];
+    /** The record a song is on, in place of its cover: it turns while it plays, and a press on a ring plays that song. */
+    record?: Pick<ComponentProps<typeof Vinyl>, 'name' | 'art' | 'tracks' | 'on' | 'onpick'>;
     /** What those look like, as someone set it. See `Words`. */
     look?: Partial<Wording>;
     /** From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. */
@@ -61,7 +70,7 @@
     covered?: boolean;
     /** Someone is busy with something else over it, like writing to friends. The controls stay away whatever the pointer does, and come back when it is asked for again. Its keys still work. */
     quiet?: boolean;
-    /** It was just started, or is being stopped: it comes into focus where it stands, and goes out of it there. Without it, it grows out of the small player and goes back into it. */
+    /** It was just started, or is being stopped: it comes up over the page, and goes down again. Without it, it grows out of the small player and goes back into it. */
     fresh?: boolean;
     /** The film itself, from a `Reel`. It then moves here, over its still, and says what shape it has. */
     reel?: HTMLVideoElement;
@@ -76,8 +85,13 @@
     /** How high the controls are, in px, or 0 while they are away. Out by itself, for the way past an intro, the pill counts too. For what stands above them, like a `Caption`. */
     stands?: number;
   } = $props();
-  const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
+  const { fade, focus, follow, share, slide, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
+
+  /** The words that stand beside a record. They stay while they leave. */
+  let sung = $state.raw<{ id: string; title: string; lines: Line[] }>();
+  const sings = $derived(!!record && song && !!lines?.length);
+  $effect.pre(() => { if (sings) sung = { id: playing.id, title: playing.title, lines: lines! }; });
 
   /** What comes next has the screen, and what plays goes on in the small player. */
   const aside = $derived(open && !!next && !song);
@@ -180,11 +194,12 @@
   <!-- On a sheet of its own, or its blur would show the words of the page that lies under all of this. -->
   {#if lead}<div class="next" inert={!aside} {@attach fade(() => open, 'push', { gone: () => { lead = undefined; gone(); } })}><Plane past><div class="under"></div><div class="lead"><Hero full titles={[lead]} covered={covered || !aside}>{#snippet actions()}<Button material="clear" icon="play" label="Play now" onclick={onnext} />{/snippet}</Hero></div></Plane></div>{/if}
   <Plane past>
-    <div class="screen" {@attach focus(() => !still || up)}>
-      <div class="behind" {@attach fade(() => up && 1 - pulled, 'push')}></div>
+    <div class="screen" {@attach slide(() => !still || up, 'push')}>
+      <div class="behind" {@attach fade(() => (still || up) && 1 - pulled, 'push')}></div>
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
-      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
+      <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => still || up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
+        {#if song && record}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
@@ -195,9 +210,14 @@
     {#each [false, true] as top (top)}
       <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
-    <div class="all" inert={!there} {@attach focus(() => there)}>
+    <div class="all" class:small={screenOf.phone} inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div>
-      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img data-cover {@attach unbroken} src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
+      {#if song && record}
+        <div class="record" {@attach share('--sung', () => sings, 'push')}>
+          <div class="turns"><Vinyl {...record} at={playing.at} turns={open && !playing.paused && !playing.loading} /></div>
+          {#if sung}<div class="sung" {@attach fade(() => sings, 'refocus', { gone: () => { sung = undefined; } })}><Swap id={sung.id} what={sung}>{#snippet children(sung, here)}<Verse label={sung.title} lines={sung.lines} at={here ? playing.at : 0} onseek={host ? undefined : onseek} />{/snippet}</Swap></div>{/if}
+        </div>
+      {:else if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}<div class="square" data-corner><img data-cover {@attach unbroken} src={art} alt="" draggable="false" /></div>{/snippet}</Swap></div>{/if}
       <div class="pill" {@attach follow('--clear', () => foot, 'push')}></div>
     </div>
   </Plane>
@@ -213,7 +233,13 @@
   .away { cursor: none; }
   /* The sheet goes on past the screen. What is on it keeps to the screen. */
   .hand { position: absolute; inset: 0; touch-action: none; }
-  .screen { position: absolute; inset: var(--space-section); }
+  .screen {
+    position: absolute;
+    inset: var(--space-section);
+    /* by hand: from where nothing of it shows yet, not the ground that goes on past it either */
+    translate: 0 calc(100% * 1.2);
+    visibility: hidden;
+  }
   .behind { position: absolute; inset: calc(-1 * (var(--space-section) + var(--reach-blur))); background: var(--canvas); opacity: 0; visibility: hidden; }
   .picture {
     /* From the small player to the whole screen, and how far a finger has pulled it down. */
@@ -251,8 +277,18 @@
   .picture.still { --at: 1; }
   .picture > :global(*) { height: 100%; }
   .moving { position: absolute; inset: 0; }
+  .ground { position: absolute; inset: 0; opacity: 0; visibility: hidden; }
+  .shade { position: absolute; inset: 0; background: var(--fill-shade); }
   .all { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); opacity: 0; visibility: hidden; }
   .corner { position: absolute; top: var(--space-edge); left: var(--space-edge); }
+  /* A record with its words beside it, or under it on a phone. It glides to the middle when there are none. by hand: how much of the room the words have */
+  .record { --sung: 0; position: relative; margin: var(--space-section) var(--space-edge) var(--space-edge); }
+  .turns, .sung { position: absolute; inset: 0; }
+  .turns { right: calc(100% * 0.52 * var(--sung)); } /* by hand: as said above */
+  .sung { left: calc(100% * 0.52); padding-right: var(--space-section); opacity: 0; visibility: hidden; } /* by hand: as said above */
+  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
+  .small > .record > .turns { right: 0; bottom: calc(100% * 0.46 * var(--sung)); } /* by hand: as said above */
+  .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .pill { --clear: 0px; grid-row: 2; height: var(--clear); }
   /* How high the controls stand that it makes way for. */
   .said { --rise: 0px; position: absolute; inset: auto var(--space-edge) calc(max(var(--rise), var(--space-edge)) + var(--space-gap)); text-align: center; pointer-events: none; opacity: 0; visibility: hidden; }

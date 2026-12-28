@@ -44,6 +44,16 @@ Notifications are persistent per-user inbox records with silent, normal or persi
 
 Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. Browse requests from the Requests row on For You.
 
+### A quota people earn
+
+The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.
+
+- A request counts once: as soon as it was watched, or as left unwatched 30 days after it became available. A show with at least one watched episode counts half. A week in which nothing new counts changes nothing.
+- A number or a standing set by hand wins until an admin gives it back. Coast keeps the limits from before its first change and can put them back.
+- Someone without a limit in Seerr stays without one, and the floor is never below one, because Seerr reads zero as no limit.
+- A managed profile never gets more than the owner of its home.
+- One run moves a person at most once. When Seerr doesn't answer, the run tries again every hour for a day and then fails without counting anything. A week that was missed is caught up later in that week.
+
 ### Your profile
 
 The account menu opens your profile in the shared details panel. Overview shows Favourites, the actor-scoped Activity row, and progress for enabled media. Expanded rows keep the profile tint and open without a hero. Statistics, Taste and owner-only Lists each have their own segment. Lists contains the watchlist, favourites and custom lists, with Create list below the rows.

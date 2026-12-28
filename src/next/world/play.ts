@@ -3,7 +3,10 @@ import { api } from '#lib/ui/client.js';
 import { told } from '../notes/told';
 import { plays } from '../plays.svelte';
 import type { Detail } from '../title/pages';
+import { factsOf } from '../titles';
 
+/** In the middle of it: of a movie, or somewhere in a season. */
+export const begunIn = ({ item, seen }: WorldTitle) => !!item && (!!factsOf(item).left || (item.kind === 'season' && !seen && !!item.completedEpisodes));
 /** Plays it from where you are in it. Which episode that is, only the show knows, so it is asked right then. */
 export async function playTitle({ item }: WorldTitle) {
   if (!item) return;

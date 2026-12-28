@@ -18,8 +18,9 @@
   import { keptOn, narrows } from '../narrows.svelte';
   import { told } from '../notes/told';
   import { plays } from '../plays.svelte';
-  import Marks from '../title/Marks.svelte';
+  import Top from '../page/Top.svelte';
   import { heroOf, shownOf } from '../titles';
+  import { changed } from '../card/menu/changed.svelte';
   import { Befores } from './befores.svelte';
   import { Cards } from './cards.svelte';
   import { laterOf, type Kept } from './later';
@@ -89,11 +90,8 @@
 </script>
 
 {#snippet actions(it: Featured)}
-  {#if can.play}<Button material="clear" icon="play" label="Play" onclick={() => void plays.media(it.id)} />{/if}
-  {#if fit.length > 1}<Button bare={device.narrow} material="clear" icon="shuffle" label="Another one" onclick={another} />{/if}
-  <!-- A small screen has no room for this one too. There the picture itself opens it. -->
-  {#if !device.narrow}<Button bare material="none" icon="info" label="Learn more" onclick={() => void goto(`/media/${it.id}`)} />{/if}
-  {#if pick}<Marks item={pick} />{/if}
+  <!-- A small screen has no room to say that it opens too. There the picture itself does it. -->
+  {#if pick}{@const title = shownOf(pick)}<Top acts={{ title, facts: { ...title.facts, ...changed.of(title.id) }, main: [...(can.play ? [{ icon: 'play' as const, label: 'Play', onclick: () => void plays.media(it.id) }] : []), ...(fit.length > 1 ? [{ icon: 'shuffle' as const, label: 'Another one', bare: true, onclick: another }] : [])], more: device.narrow ? [] : [{ icon: 'info', label: 'Learn more', onclick: () => void goto(title.href) }] }} />{/if}
 {/snippet}
 {#snippet hero()}
   {#if none}<Nothing id="later" name="Nothing kept yet" story="Keep something for later and it waits here." />

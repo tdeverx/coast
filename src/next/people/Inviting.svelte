@@ -1,10 +1,11 @@
 <!-- The form for an invite. It starts as the group has it, and what is changed here only counts for this one. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Cells, Empty, Field, Picker, Section, Stack, Swap, Waiting } from 'coastal';
+  import { Button, Cell, Cells, Field, Picker, Stack, Swap } from 'coastal';
   import { message } from '#lib/ui/client.js';
   import { told } from '../notes/told';
   import { blank, bodyOf, good, kinds, lastDay, limited, limits, mailed, memberFor, takes, usable, why, within, type Account, type Form, type Library } from './joining';
+  import Until from '../settings/backstage/Until.svelte';
   import type { Joining } from './joined.svelte';
   import Links from './Links.svelte';
   let { joining, ondone }: { joining: Joining; /** It is made, and its links were seen. */ ondone: () => void } = $props();
@@ -53,13 +54,11 @@
   };
 </script>
 
-{#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="This can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={load} /></Empty>{/snippet}
 {#snippet stays()}<Cell icon="calendar" label="Another"><Field kind="number" min={1} max={limits.memberDays} note="days" ondone={(text) => { if (within(text, limits.memberDays)) form.member = String(Number(text)); }} /></Cell>{/snippet}
 {#snippet ends()}<Cell icon="calendar" label="Another"><Field kind="number" min={1} max={limits.days} note="days" ondone={(text) => { if (within(text, limits.days)) form.days = String(Number(text)); }} /></Cell>{/snippet}
 {#snippet all()}<Cell label="All, and new ones" keeps pressed={form.every} disabled={held} onclick={() => { form.every = !form.every; form.libraries = []; }} />{/snippet}
 
-<Section title="Invite someone" list instead={stage === 'loading' ? waiting : stage === 'failed' ? failed : undefined}>
+<Until {stage} what="This" again={load}>
   <Stack onsend={send}>
     <Cells label="Invite someone" disabled={busy} message={wrong || undefined} state={wrong ? 'wrong' : undefined}>
       <Cell icon="uppercase" label="For"><Field required length={limits.label} autocomplete="off" bind:value={form.name} /></Cell>
@@ -80,6 +79,6 @@
     </Cells>
     <Button tinted submit wide label={mailed(form) ? 'Send it' : form.links === '1' || !within(form.links, limits.links) ? 'Invite' : `Make ${form.links} links`} {busy} disabled={!ready} />
   </Stack>
-</Section>
+</Until>
 
 <Links {links} onclose={() => { links = []; ondone(); }} />

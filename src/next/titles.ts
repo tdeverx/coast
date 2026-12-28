@@ -1,12 +1,13 @@
 // A title as Coast's server gives it, turned into what a card and the hero show. No looks in here.
 import type { Face, Featured } from 'coastal';
-import { picturesOf } from './pictures';
+import { isWide, picturesOf } from './pictures';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Thing } from './card/menu/catalogue-offers';
 import { thingOf } from './card/menu/catalogue-shape';
-import type { MediaView } from '#lib/ui/types.js';
+import type { MediaCardPresentation, MediaView } from '#lib/ui/types.js';
 import type { WorkSocial } from '#lib/ui/social-enrichment.js';
 import { long, type Facts, type Made } from './card/badges';
+import { passed } from './page/kept';
 import { seasonName } from './title/pages';
 
 export type Shown = {
@@ -60,13 +61,16 @@ export function shownOf(item: ShelfItem, episode = false): Shown {
   const series = episode && view?.kind === 'episode' ? view.showTitle : undefined;
   const talls = picturesOf(item, false), wides = picturesOf(item, true);
   const at = view?.seasonNumber !== undefined && view.episodeNumber !== undefined ? `Season ${view.seasonNumber}, episode ${view.episodeNumber}` : undefined;
-  return {
+  const shown: Shown = {
     id: item.id, name: series ?? item.captionTitle ?? nameOf(item),
     tall: talls[0] ?? '', wide: wides[0] ?? '', talls, wides,
     line: series ? at ?? item.title : item.captionSubtitle ?? (view?.kind === 'episode' ? at : undefined) ?? (item.year ? String(item.year) : undefined),
     kind: madeOf(item.kind), href: whole(item) ? `/media/${item.id}` : item.href,
     facts: factsOf(item), away: view ? !view.available : false, item: view, thing: thingOf(item),
   };
+  // Whoever presses it finds this at the top of its page at once.
+  passed(shown);
+  return shown;
 }
 
 const kinds: Record<string, string> = { movie: 'Movie', show: 'Show', collection: 'Collection' };
@@ -76,6 +80,17 @@ export const heroOf = (item: MediaView, more: Pick<Featured, 'note' | 'trailer'>
   facts: [kinds[item.kind] ?? '', item.year ? String(item.year) : '', item.runtimeMinutes ? long(item.runtimeMinutes) : '', item.certification ?? '', ...(item.genres ?? [])].filter(Boolean),
   ...more,
 });
+
+/** The same of a book, a comic or a game, by its card. What has only a cover shows that. */
+export function workHero(item: MediaCardPresentation, more: Partial<Featured> = {}): Featured {
+  const reads = item.kind === 'book' || item.kind === 'comic', art = picturesOf(item, !reads, 'whole'), wide = !reads && isWide(item);
+  const at = item.trackingProgress, left = at?.unit === 'pages' && at.value && at.total && !item.watched ? Math.max(0, at.total - at.value) : undefined;
+  return {
+    id: item.id, name: item.title, logo: wide ? item.logo ?? undefined : undefined, path: item.captionSubtitle, facts: item.year ? [String(item.year)] : undefined,
+    ...(wide ? { art } : art[0] ? { cover: { art: art[0], as: item.kind === 'comic' ? 'comic' as const : 'book' as const } } : {}),
+    note: item.watched ? (reads ? 'You read this one' : 'You finished it') : left ? `Page ${at!.value}, ${left} to go` : at?.unit === 'pages' && at.value ? `Page ${at.value}` : undefined, ...more,
+  };
+}
 
 /** What the whole screen says of the one that comes next. `left` is how long until it starts by itself, in seconds. */
 export const upNextOf = (next: MediaView, left?: number): Featured => ({

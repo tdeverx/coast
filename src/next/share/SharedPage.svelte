@@ -21,7 +21,10 @@
   import { Reading } from '../reading/reading.svelte';
   import { onDevice } from '../settings/themes.svelte';
   import type { Source } from '../title/source';
-  import TitlePage from '../title/TitlePage.svelte';
+  import type { Act } from '../page/sheet';
+  import Sheet from '../page/Sheet.svelte';
+  import Top from '../page/Top.svelte';
+  import { titled } from '../title/sheet.svelte';
   import LinkEnd from './LinkEnd.svelte';
   import LinkSide from './LinkSide.svelte';
   import { SharedLink } from './link.svelte';
@@ -84,12 +87,15 @@
   const does = $derived(link.reads ? { icon: 'book', label: 'Read' } as const : { icon: 'play', label: party ? 'Play together' : 'Play' } as const);
   const note = $derived(!card ? undefined : link.done ? 'Just finished' : party ? (link.runs && !link.host ? `${sender?.name ?? 'The host'} has started` : link.here ? 'Everyone is ready' : link.when ? `${link.when.day} at ${link.when.at}` : undefined) : `Open until ${untilOf(card.expiresAt, new Date(link.now))}`);
   const play = () => { if (link.starts) void link.play(); };
+  /** What this link is for. */
+  const main = $derived<Act>(party && !link.starts ? { icon: 'ticket', label: 'I’ll be there', pressed: link.coming, whenOn: { icon: 'check', label: 'You’re in' }, busy: link.busy, onclick: () => void link.come() }
+    : { icon: link.done ? 'replay' : does.icon, label: !link.done ? does.label : link.reads ? 'Read again' : 'Watch again', busy: link.busy, whenBusy: { label: 'Opening' }, onclick: play });
   const sign = () => location.assign(`/login?next=${encodeURIComponent(location.pathname + location.search)}`);
 
   const ask = async <T,>(path: string, signal?: AbortSignal) => { const answer = await fetch(`/api/share/${path}`, { signal }); if (!answer.ok) throw new Error('No answer'); return await answer.json() as T; };
   /** Where the page of the title gets what it says: only what the link gives away. */
   const yours: Source = {
-    visits: true, get note() { return note; },
+    visits: true, get note() { return note; }, get main() { return [main]; },
     read: async () => detailOf(link.card!, link.cast), episodes: async () => [], scenes: async () => [],
     insights: async (id, source, signal) => named(await ask<MediaInsights | null>(`insights/${id}?source=${source}&page=1`, signal)),
     clips: async (id) => {
@@ -111,12 +117,6 @@
   let saying = $state.raw<NoteContent>(), stands = $state(0);
 </script>
 
-{#snippet main(back?: () => void)}
-  {#if party && !link.starts}<Button material="clear" icon="ticket" label="I’ll be there" pressed={link.coming} whenOn={{ icon: 'check', label: 'You’re in' }} busy={link.busy} onclick={() => void link.come()} />
-  {:else}<Button material="clear" icon={link.done ? 'replay' : does.icon} label={!link.done ? does.label : link.reads ? 'Read again' : 'Watch again'} busy={link.busy} whenBusy={{ label: 'Opening' }} onclick={play} />{/if}
-  {#if back}<Button bare material="none" icon="close" label={`Back to ${card?.title}`} onclick={back} />{/if}
-{/snippet}
-{#snippet buttons(_: unknown, back?: () => void)}{@render main(back)}{/snippet}
 {#snippet hero()}
   {#if link.trouble}<Hero full titles={[skyOf(link.trouble)]}>
     {#snippet actions()}
@@ -124,10 +124,10 @@
       {:else}<Button material="clear" icon={me ? 'home' : 'arrow'} label={me ? 'For You' : 'Sign in'} onclick={() => location.assign(me ? '/for-you' : '/login')} />{/if}
     {/snippet}
   </Hero>
-  {:else if card && link.ready}<Hero full titles={[shownOf(card, note)]} covered={over || link.asks}>{#snippet actions(_: Featured)}{@render main()}{/snippet}</Hero>
+  {:else if card && link.ready}<Hero full titles={[shownOf(card, note)]} covered={over || link.asks}>{#snippet actions(_: Featured)}<Top acts={{ main: [main] }} />{/snippet}</Hero>
   {:else}<Hero full titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}
 {/snippet}
-{#snippet content()}{#if link.ready && card?.kind === 'movie'}<TitlePage id={card.id} from={yours} does={buttons} />{:else}<Page {hero} />{/if}{/snippet}
+{#snippet content()}{#if link.ready && card?.kind === 'movie'}<Sheet fill={titled(card.id, yours)} />{:else}<Page {hero} />{/if}{/snippet}
 
 {#snippet film()}<Whole {playback} {talk} part="stage" under={saying ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} />{/snippet}

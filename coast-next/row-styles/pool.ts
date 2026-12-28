@@ -46,6 +46,8 @@ export const worlds = kept?.worlds ?? [{ name: 'Saltglass', ids: [] }, { name: '
 export const person = kept?.person ?? { name: 'June Alder', born: 'Born 4 May 1979', from: 'Harbour Town', story: 'On stage first, then in nearly everything by the sea.', face: friends[0]!.art! };
 export const roles: { id: string; as: string; note?: string }[] = kept?.roles ?? movies.map(({ id }, i) => ({ id, as: ['The keeper', 'Ada', 'Captain Finch'][i % 3]! }));
 export const set = kept?.set ?? { name: 'The Harbour Trilogy', story: 'One town, three winters.', ids: movies.slice(0, 5).map(({ id }) => id) };
+/** What a collection has in it, in order. */
+export const collections: { name: string; story?: string; ids: string[] }[] = [set, ...[['Toy boxes', 'toy-story,cars,bugs-life'], ['Pandora’s garage', 'wall-e,up,ratatouille'], ['Monster nights', 'monsters-inc,hotel-transylvania,casper'], ['Undercover', 'congeniality,heat,oceans-8'], ['Long roads', 'speed,lost-city,bullet-train'], ['Marvel, in order', 'agatha-all-along,visionquest,loki']].map(([name, ids]) => ({ name: name!, ids: ids!.split(',') }))];
 export const castOf = (id: string): Named[] => kept?.cast[id] ?? faces.map(({ name, art }, i) => ({ name, art, as: ['The keeper', 'Ada', 'Captain Finch'][i % 3] }));
 export const scenes = kept?.scenes ?? wides(0, 6).map((title) => ({ name: title.name, art: wideOf(title) }));
 export const logoOf = (name: string) => kept?.logos?.[name];

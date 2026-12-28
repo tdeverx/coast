@@ -1,0 +1,28 @@
+{
+  "epoch": "black-and-white-2026-12-28",
+  "baseline": "b888449ef31467c8d013e074d8a011cb187a971b",
+  "blanketAcceptance": false,
+  "review": [
+    "The setting for black and white pictures of what is missing did nothing in the new interface. It now counts for every picture there, through one mark on the picture's address and one rule in the kit.",
+    "The server adds whether a title can be played where its answers left that out: covers in piles and walls, what someone keeps up, what friends are watching, and the episodes of a week's notice. Each comes from the card that was already read for its picture, so there is no new query and nothing anyone could not see before.",
+    "Checked with the built application, PostgreSQL 16 and made-up titles, with the setting on, off and on again."
+  ],
+  "files": {
+    "src/lib/notifications/model.ts": {
+      "previous": "88db925806800a23db229f5641bdbd05d816b105c81f132291ba6f20d1f63019",
+      "current": "16099339ebf749d6e6366e2f87605b8d1a836b0c20d5321ec94026d3056b4a1d"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "297f5f4a69f9b890528fe9307092f3f483fc15351442ca29c02e1ebd120a74d0",
+      "current": "9b32772cb1b569368c7d101725fd790f3edd2cc5533f902bebc1eb593cf789dd"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "c75e458acd5565816cc698920129a81129da2a24f1efc3b50bc0ea0998fbf05e",
+      "current": "fefd0adf22e78c367d44f837b92abf4da75f49c652f0a86fefbc9ae4a72e6d0d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a9f26f8096c70fe96345096ba12a2db358fa72a99a63f40bf6055ac18021e392",
+      "current": "919cc1f3aa8324ec019c160f7262d70bc2f01b44db42b24106a1cf72fe263c9f"
+    }
+  }
+}

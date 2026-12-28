@@ -113,11 +113,13 @@ What several pieces draw in the same way is written once, in `tokens/parts.css`,
 | Attribute | What it is |
 | --- | --- |
 | `data-tone` | The colour of what is said, as `var(--tone)`. A tinted `Surface` has it too |
+| `data-grey` | What draws a picture that is in black and white while `grey` is on, for whatever is no `<img>`. An `<img>` needs nothing: its address says so, see [Media](docs/Media.md) |
+| `data-greys` | Whether such pictures in it are in black and white. `off` gives them their colours back. The nearest one counts. For a part of the screen there is [Greys](docs/Greys.md) |
 | `data-cover` | A picture that fills its box and is cut off where that ends. `data-cover="out"` takes it out of the flow |
 | `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
 | `data-beside` | Words over or under glass, which start where the words in it do |
 
-A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What steps back does so by `--opacity-shade`.
+A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What fits inside a control is `--size-control-small`, and the screen without its edges is `--width-page`. A line that leads from one thing to the next is `--size-thread` thick, `--ink` as far as someone has come and `--fill-ahead` after that. What steps back does so by `--opacity-shade`.
 
 ## Corners
 
@@ -163,8 +165,9 @@ A piece only ever says `clear` or `glass`. Those are the primary and the seconda
 - `border`, `gradient` and `shadow` are the line of light round the edge with the thin dark one outside it, the light that runs in from there, and the shadow. Each is in percent of what the glass has by itself, and a plain body has the same ones, drawn by the page (`drawnLight` in `tokens/materials.ts`).
 - Shapes, corners, spaces, tints, presses, splits and joins are the same in both. What is plain doesn't bend anything, so two of them touch without flowing into one and there is no thread between them. What is plain and travels in a `Segmented` lies under the words, where glass lies over them.
 - The sliders start and end at the numbers of `plainFinish`, `tinting` and `extras`. Words on a colour take the ink that can be read there, light or dark (`inkFor` in `materials/readable.ts`), and so does what stands on it. A button with a `tone` on a light plain body turns that round: it is in the colour, with dark words. A plain body that lets a lot through asks for more of the ink (`--least`), so what is quiet gets less quiet on it. Where neither ink is sure to be read, what is behind decides.
+- `onGlassStop` says each time glass stops why it did, how long it had been there, and how much the page held on the graphics card. It comes back by itself. For a log.
 - The engine rests a second after the last thing it drew has gone. A progressive blur is drawn by it too, so it only rests where there is none in sight.
-- Inside a list that fades at its ends the browser cannot blur what is behind a piece, so a plain one is only see-through there.
+- The browser does not blur through something that is masked, filtered or see-through itself. So what fades as a whole lets each part in it fade by itself while a plain body in it blurs: `partly` in `materials/liquid-glass/plain.ts` for what comes and goes, `runOut` in `materials/run-out.ts` for what scrolls away in a `Fade`. A new piece that holds others never puts a mask, a filter or an opacity on all of them for longer than a movement.
 
 `Surface` is one piece of glass. `Group` lets neighbours flow together, `connected` on a surface makes it one with its neighbour or lets it pull away, `interactive` turns the touch on or off.
 
@@ -180,6 +183,6 @@ A device that cannot keep up is noticed once, for everything: `watchDevice()` in
 
 `ahead.on` is an experiment and off: a finger moves the page before any script hears of it, so glass that stands still over the page shows it a picture late. On, the page is drawn for that glass where its speed says it will be one picture on. Not for an app until it has been judged on a phone.
 
-Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. A plain body is the exception: the renderer is told what it is made of (`seenAs` in `materials/liquid-glass/seen.ts`) and draws its blur, colour, border, gradient and shadow into what the glass over it sees, and nowhere else. And it needs WebGL 2; without it, surfaces fall back to a plain fill.
+Two things to know about it. It sees the page by reading it, so it cannot see CSS blurs or filters, and only simple pseudo-elements, which is why the progressive blur is one of its materials. A plain body is the exception: the renderer is told what it is made of (`seenAs` in `materials/liquid-glass/seen.ts`) and draws its blur, colour, border, gradient and shadow into what the glass over it sees, and nowhere else. And it needs WebGL 2; without it, surfaces fall back to a plain fill. A browser can take that away from a page at any moment, and then the plain fill stands in for it too: the glass starts over by itself and fades back in as soon as it may. Never keep a canvas with WebGL that nothing is drawn on any more, since the browser takes the oldest one of a page away once there are more than sixteen.
 
 Inter is in `fonts/`, under the SIL Open Font License.

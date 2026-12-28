@@ -3,6 +3,7 @@
   It answers like a `Card`, and the rest of its row steps back. Its name stands under it, since it is the name of none of the pictures.
 -->
 <script lang="ts">
+  import { useColours } from '../materials/colours.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { useAnswer } from '../materials/answer.svelte';
   import Look from './Look.svelte';
@@ -23,13 +24,13 @@
     onpoint?: (is: boolean) => void;
   } = $props();
   const { share } = useMotion(), answer = useAnswer(() => true, () => false), here = useNearby(() => onpoint);
-  const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2);
+  const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2), colours = useColours(() => near);
   /** Those under the front one, the lowest first. by hand: as many as still fit over a card */
   const under = $derived(Array.from({ length: Math.min(12, many) - 1 }, (_, i, all = Math.min(12, many) - 1) => all - i));
   const put = (name: '--deep' | '--thick', much: number) => (node: HTMLElement) => { node.style.setProperty(name, String(much)); };
 </script>
 
-<div class="deck" data-as={as} {@attach put('--thick', as === 'stack' ? under.length : 0)} {@attach here.watch} {@attach share('--near', () => near, 'push')}>
+<div class="deck" data-as={as} {@attach put('--thick', as === 'stack' ? under.length : 0)} {@attach here.watch} {@attach colours} {@attach share('--near', () => near, 'push')}>
   <div class="body">
     {#if as === 'pile'}
       {#if arts[2]}<span class="behind right"><Look {aside}><Media art={arts[2]} name="" /></Look></span>{/if}

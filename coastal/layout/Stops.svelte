@@ -6,6 +6,7 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { useLink } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
+  import { turnedBy } from '../materials/turned';
   import { lay } from './lay';
   import { columnsOf, drawnOf, type Drawn, type Halt, type StopLine } from './rails';
   import { resized } from '../materials/resized';
@@ -17,7 +18,7 @@
     at: string;
     /** Which way that is once it is out of sight, for a button that leads back. */
     away?: 'up' | 'down';
-    /** What is on the screen, by the `from` and `to` of each `Stop`, for the dot of a `Tracker`. */
+    /** What is on the screen, by the `from` and `to` of each `Stop`, for the bar at the foot, see `Controls`. */
     look?: number;
     /** Several stories in place of one, each with a line of its own down the side, in its colour. The first is the main one. Which is whose is said by the `rail` of each `Stop`, and where one runs into another by its `meets`. */
     rails?: StopLine[];
@@ -30,7 +31,7 @@
   const page = () => document.scrollingElement as HTMLElement;
   const here = () => element?.querySelector<HTMLElement>(`[data-stop="${CSS.escape(at)}"]`);
   /** Under the strip along the top, with a last look at what came before it. */
-  const place = () => { const node = here(); return node ? page().scrollTop + node.getBoundingClientRect().top - parseFloat(getComputedStyle(node).scrollMarginTop) : 0; };
+  const place = () => { const node = here(); return node ? page().scrollTop + node.getBoundingClientRect().top - turnedBy(node) - parseFloat(getComputedStyle(node).scrollMarginTop) : 0; };
   /** Goes back to where you are. */
   export function back() { free(); stop = link.glideTo(page(), place); }
 
@@ -61,9 +62,9 @@
   let home = { top: 0, eye: 0 };
   const measure = () => {
     draw();
-    const box = here()?.getBoundingClientRect(), top = Math.min(Math.max(0, place()), Math.max(0, page().scrollHeight - innerHeight));
-    if (box) home = { top, eye: Math.min(innerHeight, page().scrollTop + box.top + box.height / 2 - top) };
-    map = [...(element?.querySelectorAll<HTMLElement>('[data-from]') ?? [])].map((node) => { const box = node.getBoundingClientRect(); return { top: box.top + page().scrollTop, bottom: box.bottom + page().scrollTop, from: Number(node.dataset.from), to: Number(node.dataset.to) }; });
+    const by = element ? turnedBy(element) : 0, box = here()?.getBoundingClientRect(), top = Math.min(Math.max(0, place()), Math.max(0, page().scrollHeight - innerHeight));
+    if (box) home = { top, eye: Math.min(innerHeight, page().scrollTop + box.top - by + box.height / 2 - top) };
+    map = [...(element?.querySelectorAll<HTMLElement>('[data-from]') ?? [])].map((node) => { const box = node.getBoundingClientRect(); return { top: box.top - by + page().scrollTop, bottom: box.bottom - by + page().scrollTop, from: Number(node.dataset.from), to: Number(node.dataset.to) }; });
     see();
   };
   /** Which height of the page counts as looked at: where the one you are at stands when the page opens, and towards either end of the page more and more its very end. So opened, the page is right there on the line. */
@@ -118,11 +119,12 @@
   .rails { --rails: 1; --outer-rail: calc(var(--rails) * var(--space-gap)); position: relative; }
   .rails.phone { --outer-rail: calc(var(--rails) * var(--space-nest)); }
   .drawn { position: absolute; top: 0; left: calc(var(--space-edge) + var(--size-control) + var(--space-nest)); pointer-events: none; }
-  .drawn > * { --x: 0px; --y: 0px; --wide: 0px; --high: 0px; --colour: var(--ink); --line: var(--colour); position: absolute; left: calc(var(--x) - var(--size-line) / 2); top: var(--y); box-sizing: border-box; }
-  .drawn > .ahead { --line: color-mix(in srgb, var(--colour) var(--opacity-off), var(--canvas)); }
-  .line { width: var(--size-line); height: var(--high); background: var(--line); }
-  .bend { width: calc(var(--wide) + var(--size-line)); height: calc(var(--high) + var(--size-line) / 2); border: 0 solid var(--line); border-width: 0 0 var(--size-line) var(--size-line); border-end-start-radius: var(--space-gap); }
-  .bend.left { border-width: 0 var(--size-line) var(--size-line) 0; border-end-start-radius: 0; border-end-end-radius: var(--space-gap); }
+  .drawn > * { --x: 0px; --y: 0px; --wide: 0px; --high: 0px; --colour: var(--ink); --line: var(--colour); position: absolute; left: calc(var(--x) - var(--size-thread) / 2); top: var(--y); box-sizing: border-box; }
+  /* by hand: as strong as --fill-ahead, in the colour of the line, and solid because lines cross */
+  .drawn > .ahead { --line: color-mix(in srgb, var(--colour) calc(3 * var(--opacity-hover)), var(--canvas)); }
+  .line { width: var(--size-thread); height: var(--high); background: var(--line); }
+  .bend { width: calc(var(--wide) + var(--size-thread)); height: calc(var(--high) + var(--size-thread) / 2); border: 0 solid var(--line); border-width: 0 0 var(--size-thread) var(--size-thread); border-end-start-radius: var(--space-gap); }
+  .bend.left { border-width: 0 var(--size-thread) var(--size-thread) 0; border-end-start-radius: 0; border-end-end-radius: var(--space-gap); }
   .drawn > .dot { left: calc(var(--x) - var(--space-nest) / 2); top: calc(var(--y) - var(--space-nest) / 2); width: var(--space-nest); height: var(--space-nest); border: var(--size-line) solid var(--line); border-radius: var(--radius-round); background: var(--colour); }
-  .drawn > .dot.ahead { background: var(--canvas); }
+  .drawn > .dot.ahead { --line: color-mix(in srgb, var(--colour) var(--opacity-off), var(--canvas)); background: var(--canvas); }
 </style>

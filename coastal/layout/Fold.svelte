@@ -87,7 +87,7 @@
   .stands { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .icon { display: grid; place-items: center; width: calc(var(--size-control) - 2 * var(--space-tight)); height: calc(var(--size-control) - 2 * var(--space-tight)); }
   .says { display: flex; align-items: center; gap: var(--space-nest); width: max-content; height: calc(var(--size-control) - 2 * var(--space-tight)); padding-inline: calc(var(--space-gap) - var(--space-tight)); }
-  .logo { display: block; height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .logo { display: block; height: var(--size-control-small); }
   /* Never past the end of the screen. What is longer goes on inside. */
   nav { width: calc(var(--width-half) + var(--size-control)); max-height: calc(100svh - 2 * var(--space-edge) - 2 * var(--space-tight)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 </style>

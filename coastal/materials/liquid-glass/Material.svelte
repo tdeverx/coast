@@ -12,6 +12,7 @@
   import { sameSurfaceOptions } from './surface-options';
   import { inkStyle, plainStyle, sizedShadow } from './plain';
   import { seenAs } from './seen';
+  import { fitted } from '../fitted';
 
   type Optics = Pick<SurfaceOptions, 'appearance' | 'material' | 'tint' | 'radius' | 'smoothing' | 'labelsInGlass' | 'bleed' | 'floating' | 'adaptive' | 'specular'>;
   type SurfaceAttributes = HTMLAttributes<HTMLElement> & { href?: string; type?: string; form?: string; disabled?: boolean };
@@ -107,6 +108,8 @@
     };
   });
 
+  // Glass in glass: the outer one may get lower as it splits or merges, and this goes along.
+  $effect(() => { if (element && !group) return fitted(element); });
   $effect(() => { if (flat && element) return sizedShadow(element); });
   $effect(() => { if (flat && surface && element) surface.update(seenAs(plain!, element)); });
 
@@ -168,9 +171,12 @@
 
 <style>
   /* Something with an ink of its own, like what deletes, keeps that. */
-  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) var(--opacity-quiet), transparent); }
+  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent); --fill-ahead: color-mix(in srgb, var(--ink) calc(3 * var(--opacity-hover)), transparent); }
   :global([data-inked][data-inked][data-inked]) { color: var(--ink); }
 
+  /* Only for the body itself: handed down, everything in it would be looked at anew while it scrolls. */
+  @property --plain-mask { syntax: '*'; inherits: false; }
+  @property --plain-mask-at { syntax: '*'; inherits: false; }
   /* A body that is no glass. It lies under what is inside, not round it: what blurs behind itself hides that from everything in it. */
   :global([data-plain]), :global([data-plain-bar]) { isolation: isolate; }
   :global([data-plain])::before {
@@ -183,6 +189,11 @@
     background-color: var(--plain-body);
     box-shadow: var(--plain-light, none);
     opacity: calc(var(--plain-here, 1) * var(--plain-part, 1));
+    --plain-mask: inherit;
+    --plain-mask-at: inherit;
+    mask: var(--plain-mask, none);
+    mask-position: var(--plain-mask-at, 0 0);
+    mask-composite: intersect;
     pointer-events: none;
   }
   :global([data-plain='blur'])::before { -webkit-backdrop-filter: blur(var(--plain-blur)); backdrop-filter: blur(var(--plain-blur)); }

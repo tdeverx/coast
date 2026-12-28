@@ -17,7 +17,9 @@
   import Text from './Text.svelte';
   import Changing from './Changing.svelte';
   type Says = { icon?: IconName; label?: string };
-  let { label, icon, sign, logo, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled: mine, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, changes = false, connected, from, onjoin, href, submit, form, menu, opens, open, controls, onclick }: {
+  /** by hand: from where the arrow to the left points */
+  const degrees = { left: 0, down: -90, right: -180, up: 90 };
+  let { label, icon, sign, logo, bare = false, news = false, count = 0, wide = false, size = 'normal', material = 'glass', pressed, passed = false, whenOn, disabled: mine, busy, whenBusy, danger, tinted = false, tone, hint, lit = false, ends, colour, changes = false, connected, from, onjoin, href, submit, form, menu, opens, open, points, controls, onclick }: {
     /** What it says. With `bare`, only a screen reader says it. */
     label: string;
     icon?: IconName;
@@ -82,6 +84,8 @@
     opens?: 'menu' | 'dialog';
     /** Whether what it opens is open. An arrow as its icon turns along. */
     open?: boolean;
+    /** The way its arrow points, with `left` as its icon. It turns there when that changes, like the way back that says where the page will go. */
+    points?: 'left' | 'down' | 'right' | 'up';
     /** The id of what it opens, when that is on the page. */
     controls?: string;
     /** Without this, `href`, `submit` or `menu` it is a badge: it says something and cannot be pressed. */
@@ -107,7 +111,7 @@
   {#if ends}<Ring {ends} />{/if}
   <span class="middle"><Shimmer on={lit || undefined} colour={colour ?? (tinted && (danger || tone) ? 'var(--highlight)' : undefined)}><Stack across gap={size === 'small' ? 'tight' : 'nest'}>
     {#if sign}<span class="sign" class:own={!disabled && !passed}><Text role={bare ? 'title' : 'body'}>{sign}</Text></span>{/if}
-    {#if picture && (bare || !logo)}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
+    {#if picture && (bare || !logo)}<Swap what={picture}>{#snippet children(name)}{#if count}<Badge icon={name} {count} />{:else}<Icon {name} {size} {tone} on={pressed} turned={points && name === 'left' ? degrees[points] : isOpen !== undefined && name === 'right' ? isOpen : undefined} />{/if}{/snippet}</Swap>{/if}
     {#if !bare && changes && !logo}<Changing text={says} role={size === 'small' ? 'small' : 'body'} />{:else if !bare}<Swap id={logo ?? says} what={{ logo, says }}>{#snippet children({ logo, says })}{#if logo}<img class="logo" src={logo} alt={says} draggable="false" />{:else}<Text role={size === 'small' ? 'small' : 'body'}>{says}</Text>{/if}{/snippet}</Swap>{/if}
   </Stack></Shimmer>{#if news}<span class="news"><Dot full /></span>{/if}</span>
 </Surface>
@@ -116,7 +120,7 @@
   /* It has colours of its own, like a picture, so it is not ink that steps back, unless it cannot be used or another one is picked. */
   .sign.own { --share: 100%; }
   /* As high as the button lets it, so a small word in it can be read. */
-  .logo { display: block; height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .logo { display: block; height: var(--size-control-small); }
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
   .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>

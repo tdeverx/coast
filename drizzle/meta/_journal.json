@@ -960,6 +960,27 @@
       "when": 1798424941346,
       "tag": "0137_chosen_emails",
       "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798466479237,
+      "tag": "0138_audiobooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798469428606,
+      "tag": "0139_metadata_refresh_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798487240756,
+      "tag": "0140_earned_quota",
+      "breakpoints": true
     }
   ]
 }

@@ -1,3 +1,5 @@
+import { closeCard, openCard } from '../materials/liquid-glass/vendor/scene/cards';
+import { rootToken } from '../tokens/root';
 import { own, type Mix, type Weather } from '../tokens/sky';
 
 /** Draws one stretch of sea in any weather. What the weather is comes from `tokens/sky.ts`, this only knows how light falls. */
@@ -57,7 +59,7 @@ const parts = (hex: string) => [0, 1, 2].map((i) => parseInt(hex.length === 4 ? 
 /** A colour of the kit as the page has it, read once. */
 const read = new Map<string, number[]>();
 function colour(name: string) {
-  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()));
+  if (!read.has(name)) read.set(name, parts(name in own ? own[name as keyof typeof own] : rootToken(`--${name}`)));
   return read.get(name)!;
 }
 /** All of a mix together. What is left over is the page colour. */
@@ -88,6 +90,7 @@ export type Painter = NonNullable<ReturnType<typeof painter>>;
 export function painter(canvas: HTMLCanvasElement) {
   const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true });
   if (!gl) return undefined;
+  openCard(gl);
   const program = gl.createProgram()!;
   for (const [kind, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
     const part = gl.createShader(kind)!;
@@ -112,7 +115,7 @@ export function painter(canvas: HTMLCanvasElement) {
       for (const name of triple) gl.uniform3fv(at[name]!, now[name] as number[]);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
-    drop: () => gl.getExtension('WEBGL_lose_context')?.loseContext(),
+    drop: () => { closeCard(gl); gl.getExtension('WEBGL_lose_context')?.loseContext(); },
   };
 }
 

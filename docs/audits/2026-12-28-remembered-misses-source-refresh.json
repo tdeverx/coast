@@ -1,0 +1,25 @@
+{
+  "epoch": "remembered-misses-2026-12-28",
+  "baseline": "c4cfe7af3f98317f07908c57696a8b165446e671",
+  "blanketAcceptance": false,
+  "review": [
+    "What TMDB cannot match is meant to be kept for a day. Changed items skipped that memory and wrote over it, so each small library update asked TMDB about every unmatched episode again, once for the library and once for each account, and the next full scan had to start over. Scans also forgot the episodes whose show stood on the same page.",
+    "Both now read the same memory. It stays tied to the identities of the item, its place and the guide from TMDB, so a corrected item is tried at once. A show on the same page only counts when it is linked by the identity it still has.",
+    "With 600 unmatched episodes a round of changes asked TMDB 1,200 questions before and none after, and full scans kept all 600 misses.",
+    "Measured on made-up data, not on live. How many episodes live cannot match is not known."
+  ],
+  "files": {
+    "src/lib/sync/jellyfin-catalogue.server.ts": {
+      "previous": "8d55842d4f4fd8eb217412a2703abecc2b187e1d052ec26fbd9d1c804dd8f241",
+      "current": "6277020c33198f0e6745e4b7c42c77a2c6ff75ca24eb1b9b00c788d75e050676"
+    },
+    "src/lib/sync/jellyfin.server.ts": {
+      "previous": "ceb71151f276c36aafaa7330f3326f59ce602caecacd33ffa27a26e751726475",
+      "current": "ba23a1e3bce392b72f9606a39dce88d29d23d061d55167e580f95f15b3e76aca"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7af9af14bebf26f001bd13165c9a5edac15583adf55d433d99c4fe7fb7da0553",
+      "current": "7769da86216a468407bd285b6b70f16bbede87135d14c432bda8576c4749d759"
+    }
+  }
+}

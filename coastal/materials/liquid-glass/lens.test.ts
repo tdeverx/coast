@@ -56,3 +56,22 @@ test('held in the middle, the glass stays there and takes the width of what flow
   expect(frame.pill.width).toBeCloseTo(60, 0);
   expect(frame.moving).toBe(false);
 });
+test('held in steps it stands on one and goes on to the next, and what only slides there stays flat', () => {
+  const machine = createLensMachine(layout, 0, { profile: 'tabBar', calm: true, steps: true });
+  let now = 1000;
+  const rest = () => { let frame = machine.advance(0, now); for (let i = 0; i < 240; i += 1) { now += 1000 / 120; frame = machine.advance(1 / 120, now); } return frame; };
+  const middle = ({ lens }: ReturnType<typeof rest>) => lens.x + lens.width / 2;
+  machine.press(0, { x: 54, y: 22 }, now);
+  machine.move({ x: 190, y: 22 });
+  const held = rest();
+  expect(held.lensAlpha).toBe(1);
+  const on = middle(held);
+  machine.move({ x: 120, y: 22 });
+  expect(Math.abs(middle(rest()) - on)).toBeLessThan(5);
+  expect(machine.release(true, now)).toBe(1);
+  rest();
+  machine.select(2, true, now, false);
+  now += 1000 / 120;
+  expect(machine.advance(1 / 120, now).lensAlpha).toBe(0);
+  expect(Math.round(middle(rest()))).toBe(254);
+});

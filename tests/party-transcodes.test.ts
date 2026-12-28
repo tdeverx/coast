@@ -56,7 +56,7 @@ async function pair() {
   expect(await server.shares('ann', 101)).toBe(true);
   return server;
 }
-beforeEach(() => { process.env.COAST_PARTY_TRANSCODES = 'shared'; });
+beforeEach(() => { delete process.env.COAST_PARTY_TRANSCODES; });
 afterEach(() => { forgetRoom('room'); delete process.env.COAST_PARTY_TRANSCODES; setSystemTime(); });
 
 test('what decides how a piece is converted is in its key, and who asks is not', () => {
@@ -95,14 +95,14 @@ test('someone who joins goes straight to the shared transcode, and gets the begi
   expect(server.asked.at(-1)!.session).toBe('session-cat');
 });
 
-test('nobody shares alone, outside a party, or unless it is switched on', async () => {
+test('nobody shares alone, outside a party, or once it is switched off', async () => {
   at(start);
   const server = jellyfin();
   expect(await server.shares('ann', 100)).toBe(false);
   seenInParty('ann', place(300));
   expect(await server.shares('ann', 100)).toBe(false);
   forgetRoom('room');
-  delete process.env.COAST_PARTY_TRANSCODES;
+  process.env.COAST_PARTY_TRANSCODES = 'own';
   const party = place(300);
   seenInParty('ann', party); seenInParty('ben', party);
   expect(await server.shares('ann', 100)).toBe(false);

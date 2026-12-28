@@ -28,7 +28,7 @@ export const planet = (): Drawing<Round> => {
         const near = nearness(one), art = picture(one.of + 1);
         if (!art || (near >= 0.5) !== (part === 'before')) continue;
         const high = height * TITLE * (FAR + (1 - FAR) * near), along = Math.cos(one.angle) * height * OUT, off = Math.sin(one.angle) * height * flat;
-        pin(pen, { x: along * cos - off * sin - (high * POSTER) / 2, y: along * sin + off * cos - high / 2, width: high * POSTER, height: high }, (look.corner / 1.6) * (FAR + (1 - FAR) * near), art, (1 - near) * 0.6); // by hand: smaller posters have smaller corners
+        pin(pen, { x: along * cos - off * sin - (high * POSTER) / 2, y: along * sin + off * cos - high / 2, width: high * POSTER, height: high }, (look.corner / 1.6) * (FAR + (1 - FAR) * near), art, (1 - near) * 0.6, look.greys); // by hand: smaller posters have smaller corners
       }
     },
   };

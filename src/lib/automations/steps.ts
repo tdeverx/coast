@@ -70,7 +70,7 @@ export function take(steps: Step[], id: string) {
 }
 /** What a step is set to, in a few words for the canvas. What limits nothing is left out. */
 export function short(step: Step): string {
-  const lower = (words: string) => (/^(Friday|Seerr|Trakt)/.test(words) ? words : words.replace(/^./, (first) => first.toLowerCase()));
+  const lower = (words: string) => (/^([A-Z]\w+day|Seerr|Trakt)/.test(words) ? words : words.replace(/^./, (first) => first.toLowerCase()));
   const said = (blockOf(step.block).options ?? []).flatMap((option) => {
     const now = step.set[option.id];
     if (option.kind === 'switch') return now ? [option.label] : [];

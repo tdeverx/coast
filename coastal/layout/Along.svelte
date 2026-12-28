@@ -1,4 +1,4 @@
-<!-- The middle of a bar that goes along something: what it is and where, over the line. One piece, so the controls of a player and a `Tracker` are the same. -->
+<!-- The middle of a bar that goes along something: what it is and where, over the line. One piece, so every bar is the same. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import Text from '../elements/Text.svelte';

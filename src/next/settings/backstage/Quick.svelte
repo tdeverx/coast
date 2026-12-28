@@ -1,25 +1,28 @@
-<!-- Backstage in the sidebar: the first few things that wait for an answer, the way to what happened and to every page, and what is done in passing. -->
+<!-- Backstage in the sidebar, the first page: the first few things that wait for an answer, the six parts, and what is done in passing. -->
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Badge, Cell, Cells, Rows, Stack, Switch } from 'coastal';
   import { levelOf, openAreas, type AdminArea } from '#lib/auth/admin-areas.js';
-  import { Kept } from '../../automations/kept.svelte';
   import { forAdmins } from '../../automations/words';
   import type { Hub } from '../../hub/hub.svelte';
   import { lines } from './backups';
-  import { Server } from './installation.svelte';
-  import { tabs } from './tabs';
+  import { bring } from './bring.svelte';
+  import { addressOf, lines as every, parts, partOf, sees } from './parts';
+  import { runningOf } from './running.svelte';
   import { capped, most } from './waits';
   let { hub }: { hub: Hub } = $props();
   const me = $derived(hub.user()), told = $derived(hub.told()), may = (area: AdminArea) => levelOf(me, me?.areas ?? openAreas, area);
-  const kept = new Kept(), server = new Server();
+  const running = untrack(() => runningOf(hub)), { kept, settings: server } = running;
   // Each is only asked for by whoever may see it.
-  $effect(() => untrack(() => { if (may('automations') !== 'hidden') void kept.load(); if (may('server') !== 'hidden') void server.load(); if (hub.may().requests) void hub.going.read(); }));
+  $effect(() => untrack(() => { if (may('automations') !== 'hidden') running.look(kept); if (may('server') !== 'hidden') running.look(server); if (hub.may().requests) void hub.going.read(); bring(running); }));
   $effect(() => { if (!server.backingUp) return; const timer = setInterval(() => { if (!document.hidden) void server.look(); }, 3000); return () => clearInterval(timer); });
 
   const trouble = $derived(told?.waiting ?? []), asks = $derived(hub.may().requests && may('requests') === 'change'), wanted = $derived(asks ? hub.going.total : 0);
-  /** What each page has waiting. */
-  const waiting = (tab: string) => trouble.filter(({ where }) => where?.startsWith(`/backstage/${tab}`)).length + (tab === 'automations' ? kept.view.held.length + kept.view.asked.filter((one) => forAdmins(one, kept.all)).length : 0);
+  /** What each part has waiting. */
+  const waiting = (part: string) => trouble.filter(({ where }) => where?.startsWith('/backstage') && partOf(addressOf(where.split('/').slice(2)), running.about) === part).length + (part === 'library' ? kept.view.held.length + kept.view.asked.filter((one) => forAdmins(one, kept.all)).length : part === 'now' ? wanted : 0);
+  /** The first few things in it. People and services come with the server, so those are said here. */
+  const first: Record<string, [string, AdminArea?][]> = { now: [['Who watches', 'server'], ['Activity'], ['Requests', 'requests']], library: [['Services', 'services']], messages: [['Webhooks', 'services']], upkeep: [['Tasks', 'automations']] };
+  const holds = (part: string) => [...(first[part] ?? []).filter(([, area]) => !area || may(area) !== 'hidden').map(([label]) => label), ...every.filter((one) => one.part === part && part !== 'now' && sees(one.id, may)).map(({ label }) => label)].slice(0, 3).join(', ') || 'What runs by itself';
   let all = $state(false);
   // What more there is of requests stands on their own page, so only the rest of the others opens here.
   const waits = $derived(capped([...trouble.map(({ note }) => note), ...(asks ? hub.going.wanted : [])], trouble.length + wanted, all, () => { if (!all && trouble.length > most) all = true; else hub.ask('people'); }));
@@ -32,10 +35,8 @@
     <Rows label="What needs an answer" notes={waits} />
     {#if !waits.length}<Cells label="What needs an answer"><Cell icon="check" label="Nothing waits" /></Cells>{/if}
   </Stack>
-  <Cells label="Pages">
-    <Cell icon="bell" label="Activity" opens onclick={() => (hub.at = ['activity'])}>{#if told?.news.backstage}<Badge count={told.news.backstage} />{/if}</Cell>
-    {#if hub.may().requests && may('requests') !== 'hidden'}<Cell icon="ticket" label="Requests" value={wanted ? `${wanted} waiting` : undefined} opens onclick={() => hub.ask('people')} />{/if}
-    {#each tabs.filter(({ value }) => may(value as AdminArea) !== 'hidden') as { value, label, icon } (value)}{@const many = waiting(value)}<Cell {icon} {label} value={many ? `${many} waiting` : undefined} opens href={`/backstage/${value}`} />{/each}
+  <Cells label="Parts">
+    {#each parts.filter(({ id }) => sees(id, may)) as { id, label, icon } (id)}{@const many = waiting(id)}<Cell {icon} {label} line={holds(id)} value={many ? `${many} waiting` : undefined} opens onclick={() => (hub.at = [id])}>{#if id === 'now' && !many && told?.news.backstage}<Badge count={told.news.backstage} />{/if}</Cell>{/each}
   </Cells>
   {#if may('automations') !== 'hidden' || may('server') !== 'hidden'}<Cells title="Quick actions">
     {#if may('automations') !== 'hidden'}<Cell icon="pause" label={view.you.owner ? 'Pause automations' : 'Pause all but the locked'} line={view.developer ? 'Everything stands still in developer mode' : theirs ? 'The owner paused everything' : undefined} disabled={kept.stage !== 'ready' || theirs || !view.may.change}><Switch bind:on={() => !!view.paused, (on) => void kept.pause(on)} /></Cell>{/if}

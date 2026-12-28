@@ -3,7 +3,7 @@ import type { Face, IconName, NoteAction, NoteContent } from 'coastal';
 import type { NotificationEntry } from '#lib/notifications/model.js';
 import type { NoticeKind } from '#lib/notifications/calm.js';
 import type { FriendEntry } from '#lib/social/model.js';
-import { largeOf } from '../pictures';
+import { largeOf, picturedAs, type Standing } from '../pictures';
 import { says } from '../planning/moments';
 
 /** Yours and your friends', or for whoever runs the server. */
@@ -32,6 +32,8 @@ export type Told = {
   party?: string;
   /** Next to others of its kind it is one of several, and those are one row. */
   kin?: Kin;
+  /** Whose they are, where only those of the same one are one row: an automation. */
+  by?: string;
   /** What it is about, by name: a title, or a job. */
   about?: string;
   /** Said also while someone watches or is Busy: it is about right now. */
@@ -45,7 +47,9 @@ export type Told = {
   /** What is in it, for one notice about several. */
   holds?: { id: string; words: Words; open: string; answers?: Answer[] }[];
 };
-export type Kin = 'loved' | 'tips' | 'friends' | 'ready' | 'here' | 'sync' | 'jobs';
+export type Kin = 'loved' | 'tips' | 'friends' | 'ready' | 'here' | 'sync' | 'jobs' | 'automation';
+/** What makes two of them neighbours of a kind. */
+export const kinOf = ({ kin, by }: Told) => kin && (by ? `${kin} ${by}` : kin);
 /** What this person, and this version of the interface, can do. An answer nobody can carry out is not offered. */
 export type Can = { runs?: boolean; plays?: boolean; starts?: boolean; joins?: boolean };
 
@@ -58,11 +62,14 @@ export function names(all: string[]): string {
 export const count = (many: number, one: string, more = `${one}s`) => `${many} ${many === 1 ? one : more}`;
 const first = (pattern: RegExp, text: string | null | undefined) => pattern.exec(text ?? '')?.[1];
 
+/** A picture of what it is about, as that stands in the library. */
+const artOf = (art: string | null | undefined, item: Standing) => largeOf(picturedAs(art, item)[0]);
+
 type Known = { title: string; art?: string; faces?: Face[]; who: string };
 function knownOf({ media, actor, body }: NotificationEntry): Known {
   // Without its title in the library, the server's own words start with it.
   const title = media?.title ?? body?.split(' · ')[0] ?? '';
-  return { title, art: largeOf(media?.artwork), who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
+  return { title, art: media ? artOf(media.artwork, media.card) : undefined, who: actor?.username ?? 'Someone', faces: actor ? [{ name: actor.username, art: actor.avatar ?? undefined }] : undefined };
 }
 /** The server's words as they are, for what has no note of its own. */
 const plain = ({ title, body }: NotificationEntry, icon: IconName = 'bell'): Words => ({ icon, title: title || 'Something happened', line: body || undefined });
@@ -108,7 +115,7 @@ function request(entry: NotificationEntry, can: Can): Told {
   }
 }
 const play = ({ media }: NotificationEntry, title: string, { plays }: Can): Answer[] | undefined =>
-  (plays && media ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: media.id }, then: { art: largeOf(media.artwork), title: `Playing ${title}` } }] : undefined);
+  (plays && media ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: media.id }, then: { art: artOf(media.artwork, media.card), title: `Playing ${title}` } }] : undefined);
 
 /** `25 Dec 2026, 20:00 UTC` as a moment. */
 function momentIn(body: string | null) {
@@ -247,8 +254,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     }
     case 'new-week': {
       const all = entry.episodes ?? [], shows = [...new Map(all.map((one) => [one.title, one])).values()];
-      const holds: NonNullable<Told['holds']> = all.map(({ id, title: name, line, href, artwork }) => ({ id, open: href, words: { art: largeOf(artwork), icon: 'tv', title: name, line }, answers: can.plays ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: id }, then: { art: largeOf(artwork), title: `Playing ${name}`, line } }] : undefined }));
-      return told({ faces: shows.map(({ title: name, artwork }) => ({ name, art: largeOf(artwork) })), art: largeOf(shows[0]?.artwork), icon: 'tv', big: all.length > 1 || undefined, title: all.length === 1 ? '1 new episode this week' : all.length ? `${all.length} new episodes this week` : entry.title, line: names(shows.map(({ title: name }) => name)) }, {
+      const holds: NonNullable<Told['holds']> = all.map(({ id, title: name, line, href, artwork, available, canOpen }) => ({ id, open: href, words: { art: artOf(artwork, { available, canOpen }), icon: 'tv', title: name, line }, answers: can.plays ? [{ text: 'Play', icon: 'play', tone: 'success', does: { play: id }, then: { art: artOf(artwork, { available, canOpen }), title: `Playing ${name}`, line } }] : undefined }));
+      return told({ faces: shows.map(({ title: name, artwork, available, canOpen }) => ({ name, art: artOf(artwork, { available, canOpen }) })), art: artOf(shows[0]?.artwork, shows[0] ?? {}), icon: 'tv', big: all.length > 1 || undefined, title: all.length === 1 ? '1 new episode this week' : all.length ? `${all.length} new episodes this week` : entry.title, line: names(shows.map(({ title: name }) => name)) }, {
         once: true, from: { kind: 'episodes' }, ...(all.length === 1 ? { open: holds[0]!.open, answers: holds[0]!.answers } : { holds }),
       });
     }
@@ -275,8 +282,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'access-answer': return told(plain(entry, 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });
-    // What an automation says. A question of one keeps its answers until it is answered.
-    case 'automation': return told(plain(entry, 'sparkle'));
+    // What an automation says. About the server it is for whoever runs it. A question of one keeps its answers until it is answered.
+    case 'automation': return told(plain(entry, 'sparkle'), { side: entry.automation?.server && can.runs ? 'backstage' : 'activity', ...(entry.automation && { kin: 'automation', by: entry.automation.id }) });
     case 'automation-keep': return told(plain(entry, 'eyeOff'), { answers: asks(entry, [['Keep it', 'keep-it', 'It stays'], ['Let it go', 'let-it-go', 'Thanks for saying']]) });
     case 'automation-still': return told(plain(entry, 'eye'), { passes: true, answers: asks(entry, [['Still here', 'accept', 'Enjoy']]) });
     case 'automation-admin': return told(plain(entry, 'shield'), { answers: asks(entry, [['Approve', 'accept', 'Approved'], ['Decline', 'decline', 'Declined']]) });

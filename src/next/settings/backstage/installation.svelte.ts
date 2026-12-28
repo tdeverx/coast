@@ -21,13 +21,18 @@ export class Server implements Sets {
   #last: Promise<unknown> = Promise.resolve();
   readonly config = $derived(this.#config && this.#waits.reduce((config, make) => merged(config, make(config)), this.#config));
 
-  async load() {
-    this.stage = 'loading';
+  /** How often something was saved, so an answer from before that isn't taken. */
+  #saves = 0;
+  /** `quiet`: what is shown stays until the new answer is there. */
+  async load(quiet = false) {
+    if (!quiet) this.stage = 'loading';
+    const saves = this.#saves;
     try {
       const [system, analytics, backups] = await Promise.all([api<Config['system']>(kept.system.path, undefined, 'GET'), api<Config['analytics']>(kept.analytics.path, undefined, 'GET'), api<BackupStatus>(kept.backups.path, undefined, 'GET')]);
+      if (this.#config && saves !== this.#saves) return;
       this.#config = { system, analytics, backups };
       this.stage = 'ready';
-    } catch { this.stage = 'failed'; }
+    } catch { if (!quiet) this.stage = 'failed'; }
   }
 
   value = (setting: Setting) => (this.config ? read(setting, this.config) : start(setting));
@@ -40,6 +45,7 @@ export class Server implements Sets {
 
   /** Saves it after what came before it, and throws when Coast says no. */
   #save(make: Change): Promise<void> {
+    this.#saves += 1;
     this.#waits = [...this.#waits, make];
     const saving = this.#last.then(async () => {
       try {
@@ -48,7 +54,7 @@ export class Server implements Sets {
         const answer = await (saved.to === 'system' ? change : api)<Config[Saved['to']]>(path, saved.patch, method);
         this.#config = { ...this.#config!, [saved.to]: answer };
         if (saved.to === 'analytics') { try { localStorage.setItem('coast-analytics-policy-update', String(Date.now())); } catch { /* Other windows then hear of it later. */ } void invalidate('coast:session'); }
-      } finally { this.#waits = this.#waits.filter((one) => one !== make); }
+      } finally { this.#saves += 1; this.#waits = this.#waits.filter((one) => one !== make); }
     });
     this.#last = saving.catch(() => {});
     return saving;

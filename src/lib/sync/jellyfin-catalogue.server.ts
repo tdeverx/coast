@@ -48,12 +48,14 @@ export async function loadPageAncestors(instanceId: string, sources: string[]) {
 }
 
 /** Scoped to one authenticated page. Defer the read until an unverified
- * child actually needs it. A parent on this page can itself be remapped. */
-export function pageParentLookup(instanceId: string, items: AvailableItem[], known?: ReadonlyMap<string,PageParent|undefined>) {
+ * child actually needs it. A parent on this page can itself be remapped,
+ * unless it is `settled`: linked, with the identity it was linked by. */
+export function pageParentLookup(instanceId: string, items: AvailableItem[], known?: ReadonlyMap<string,PageParent|undefined>,
+  settled?: ReadonlySet<string>) {
   const listed = new Set(items.map(item => item.id));
   const sources = new Set<string>();
   for (const item of items) {
-    if ((item.kind === 'episode' || item.kind === 'season') && item.showId && !listed.has(item.showId))
+    if ((item.kind === 'episode' || item.kind === 'season') && item.showId && (!listed.has(item.showId) || settled?.has(item.showId)))
       sources.add(item.showId);
   }
   let parents: Map<string, PageParent|undefined> | undefined;

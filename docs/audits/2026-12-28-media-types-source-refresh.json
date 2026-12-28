@@ -1,0 +1,61 @@
+{
+  "epoch": "media-types-2026-12-28",
+  "baseline": "b8a31676fd55d332625244a53a60d5394acca52f",
+  "blanketAcceptance": false,
+  "review": [
+    "Music, books, comics and games get pages in the new UI, and music its own player. The API gains read-only answers for them, each behind the feature it belongs to, and nothing that was there answers differently.",
+    "The Jellyfin adapter gains one read, for the words of a song. A server without them says 404, which counts as none.",
+    "The queue can begin at a song in the middle, with the ones before it kept to go back to. Left out, it begins where it did.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "src/lib/games/insights.server.ts": {
+      "previous": "d2929c2a7e770a144289d46752d7f37fcf46e4a2f6137c7c4c8d5a59fdf8ee22",
+      "current": "9a75c59a20cd0d03840e9835a2948d8b354a8a3cee6e0fff0d790da6ceeca1ee"
+    },
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "bcefbab74cd84ac135c809258cf613d796e1950902d1ecf8c03a2f696c11ad79",
+      "current": "f006526f30b8915ab7619371953d570b12d6dca50a50ecbd364da3459a6706aa"
+    },
+    "src/lib/providers/jellyfin/adapter.server.ts": {
+      "previous": "712b342e525d3f75bda24664cda1aef4d2b098018dae3c98e28c64d23ed89ca2",
+      "current": "493b3eb68e2b4c4d7786bc7083fc988744804f44998b66321fc2e4cfe7b0d151"
+    },
+    "src/lib/providers/jellyfin/music.server.ts": {
+      "previous": "dafd1ac1ef7ff82606e3e811058c7af3e707399453fc3194dc647b8240413306",
+      "current": "c79e40d96c82263523b205e4579f10d0e313da2ae653cf823077e0e03a64f9af"
+    },
+    "src/lib/server/api/games.server.ts": {
+      "previous": "55637079b99c011581cc60f0262eb44f54a99ccc01a75443e4d235a15823876b",
+      "current": "002460a0de211384ce426658af112ac082e665833e41e9592c442e5c1aecc92e"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "9b32772cb1b569368c7d101725fd790f3edd2cc5533f902bebc1eb593cf789dd",
+      "current": "a5c8c1acb83d40a87c296a5c912151e82fdb0c6721a4646637aab6096f4fe16d"
+    },
+    "src/lib/server/api/reading.server.ts": {
+      "previous": "780362ddf9383e4b984c0beecb7a47a1b071b1c9c17f61dda2735144d35b21b2",
+      "current": "0b8787525fbfd4f4c8dc49710580794e87702983ffb1a47b1da66672bda80e9e"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "d95af7013c3b65faa4e314955d98db7ae6f9d6a0afb04a52c6dbd39d11caa907",
+      "current": "e2dd78c4e1091a941cd3c4f5fa0e4cca1b2a8bf8d851695e4837309de290a594"
+    },
+    "src/routes/(next)/next/games/[id]/+page.svelte": {
+      "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "current": "2fbe5749b0eeb262cf80395fb4ef92f53586272d00609dbb37a2f1c583d21194"
+    },
+    "src/routes/(next)/next/games/[id]/achievements/+page.svelte": {
+      "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "current": "b53b3be6abb6bc623465874f0c56d8fba2d4df9fa96f1db520f374a0de8e3d5b"
+    },
+    "src/routes/(next)/next/music/work/[id]/+page.svelte": {
+      "previous": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "current": "fb63b6152ce704724d428b902610f8431330862c1ea4a997d28d3f15357975c1"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "bc5eb2f3b59d9bebdf463f8f8280cdee4f122cde19c985009bfa1d0eb3c6d530",
+      "current": "9500a6c8430d8962216ed053fe1cdf49d4f9d2ded55e5329589895428e2b03a2"
+    }
+  }
+}

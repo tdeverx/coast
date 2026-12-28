@@ -12,6 +12,7 @@ import {
   boolean,
   date,
   real,
+  doublePrecision,
   customType,
   primaryKey,
   uniqueIndex,
@@ -76,6 +77,8 @@ export type UserSettings = {
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;
   monochromeMissing?: boolean;
+  /** Where the new interface keeps its colours all the same. */
+  monochromeExcept?: import('../../media/grey-areas').GreyArea[];
   sanitizeOddReadingPages?: boolean;
   region?: string;
   theme?: 'dark' | 'light' | 'system';
@@ -611,6 +614,8 @@ export const metadataSnapshots = pgTable(
   },
   (t) => [
     index('metadata_snapshots_media_idx').on(t.mediaId),
+    index('metadata_snapshots_loaded_idx').on(t.mediaId, t.region, t.updatedAt).where(sql`${t.provider}='tmdb' and ${t.raw}->>'detailLoaded'='true'`),
+    index('metadata_snapshots_retry_idx').on(t.mediaId, t.region).where(sql`${t.provider}='tmdb' and ${t.raw}->>'maintenanceRetryAt' is not null`),
     index('metadata_snapshots_search_document_idx').using('gin', sql`coast_search_document(${t.title},${t.originalTitle})`),
     uniqueIndex('metadata_snapshot_source_unique').on(
       t.mediaId,
@@ -1198,6 +1203,8 @@ export const mediaRequests = pgTable(
     answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
     answeredAt: timestamp('answered_at', { withTimezone: true }),
     declineReason: text('decline_reason'),
+    // When it was counted towards how much its person may ask for. Each request counts once.
+    countedAt: timestamp('counted_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1463,6 +1470,58 @@ export const readingProgress = pgTable('reading_progress', {
   check('reading_progress_pages_check', sql`${t.page} between 0 and 1000000 and (${t.totalPages} is null or (${t.totalPages} between 1 and 1000000 and ${t.page}<=${t.totalPages}))`),
   check('reading_progress_completion_check', sql`(${t.state}='completed')=(${t.completedAt} is not null)`),
 ]);
+/** What someone listens to: one book, however many files Jellyfin has for it. It joins a book Coast knows by `workId`, and is there without one too. */
+export const audiobooks = pgTable('audiobooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+  /** Its folder and album on that server, hashed: the path itself is nobody's business. */
+  key: text('key').notNull(),
+  title: text('title').notNull(),
+  authors: text('authors').array().notNull().default([]),
+  year: integer('year'),
+  seconds: doublePrecision('seconds').notNull(),
+  /** What Jellyfin says it is, when it says so: an Open Library id or an ISBN. */
+  identifier: text('identifier'),
+  /** The item whose picture is the cover. */
+  coverItem: text('cover_item'),
+  workId: uuid('work_id').references(() => readingWorks.id, { onDelete: 'set null' }),
+  /** Someone said which book it is, or that it is none, so Coast no longer looks. */
+  byHand: boolean('by_hand').notNull().default(false),
+  /** When Coast last looked for its book. */
+  lookedAt: timestamp('looked_at', { withTimezone: true }),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, (t) => [
+  uniqueIndex('audiobooks_key_unique').on(t.instanceId, t.key),
+  index('audiobooks_work_idx').on(t.workId),
+  check('audiobooks_bounds_check', sql`length(${t.title}) between 1 and 500 and ${t.seconds}>0`),
+]);
+/** Its files, in the order to hear them. */
+export const audiobookFiles = pgTable('audiobook_files', {
+  audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
+  position: integer('position').notNull(),
+  externalId: text('external_id').notNull(),
+  title: text('title').notNull(),
+  container: text('container'),
+  seconds: doublePrecision('seconds').notNull(),
+  /** Where chapters begin inside this file, in seconds, for a book that is one file. */
+  chapters: jsonb('chapters').$type<{ at: number; title: string }[]>().notNull().default([]),
+}, (t) => [primaryKey({ columns: [t.audiobookId, t.position] })]);
+/** Who may hear it, as Jellyfin last said for their own account. */
+export const audiobookAccess = pgTable('audiobook_access', {
+  connectionId: uuid('connection_id').notNull().references(() => providerConnections.id, { onDelete: 'cascade' }),
+  audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.connectionId, t.audiobookId] }), index('audiobook_access_user_idx').on(t.userId, t.audiobookId), index('audiobook_access_book_idx').on(t.audiobookId)]);
+/** The one place someone is in it, in seconds from its very beginning. */
+export const audiobookProgress = pgTable('audiobook_progress', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  audiobookId: uuid('audiobook_id').notNull().references(() => audiobooks.id, { onDelete: 'cascade' }),
+  seconds: doublePrecision('seconds').notNull().default(0),
+  finishedAt: timestamp('finished_at', { withTimezone: true }),
+  updatedAt: updatedAt(),
+}, (t) => [primaryKey({ columns: [t.userId, t.audiobookId] }), index('audiobook_progress_book_idx').on(t.audiobookId), check('audiobook_progress_seconds_check', sql`${t.seconds}>=0`)]);
 /** Verified reader sessions never grant another participant access to the underlying file. */
 export const readingSessions = pgTable('reading_sessions', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -2248,6 +2307,17 @@ export const accountStanding = pgTable('account_standing', {
   byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
   workedAt: timestamp('worked_at', { withTimezone: true }),
 });
+/** What Coast changed about how much someone may ask for in Seerr. No row: nothing. */
+export const requestQuotas = pgTable('request_quotas', {
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+  /** How it was before, to go back to. */
+  usual: jsonb('usual').$type<Record<string, unknown>>(),
+  byHand: boolean('by_hand').notNull().default(false),
+  /** The last step an automation took, and why. */
+  moved: jsonb('moved').$type<Record<string, unknown>>(),
+  updatedAt: updatedAt(),
+}, t => [primaryKey({ columns: [t.userId, t.instanceId] })]);
 /** A world as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. Its tables are from before it was called a world. */
 export const worlds = pgTable('universes', {
   id: text('id').primaryKey(),

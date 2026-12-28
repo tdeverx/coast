@@ -9,6 +9,7 @@ A strip of material along one edge of the screen, clear on the inside and strong
 | `at` | `'top' \| 'right' \| 'bottom' \| 'left'` | required |  |
 | `shown` | `boolean` | `true` | Brings it in, and out again. |
 | `rail` | `boolean` |  | For a side that has a `Rail`: while it is closed a sliver stays, and the rest comes to that. Says whether the rail is there. |
+| `sliver` | `boolean` |  | Along the top or the foot: the very sliver a side with a `Rail` leaves while it is closed, turned to that edge. Its blur comes up over half of itself, and what scrolls away under it runs out into the page on the same curve, as in that `Rail`, whatever blur there is. |
 | `by` | `'slide' \| 'focus'` | `'slide'` | Along the top or the foot: slides in, or deepens where it is, for words that come into focus on it. The two are then one movement. |
 | `shade` | `boolean` | `false` | Darkens along with the blur, for text to stand on. |
 | `above` | `boolean` | `false` | For what stands above the player, along the bottom. |
@@ -32,6 +33,8 @@ Where a strip ends in the middle of the screen, `falloff` names that side, so it
 `within` is for the ends of something smaller than the screen, like a strip or a panel that scrolls. There it is as high as `stands` says and no wider than what it stands in, which also cuts it off at its corners. Together with `falloff` it runs out inside that, over the room beside one control.
 
 It goes on past the screen by `--space-section`, as do the side, the stage and the dimming, and the glass draws the page further out still. So a blur has something real to blur right up to the edge, and nothing has to be set for it. Its curve is complete at the edge of the screen and stays full past it, so a sliver and a whole side both follow all of the same curve in sight.
+
+For a header that something scrolls under, like the hours of a `Guide`, `sliver` turns that same sliver to the top or the foot. What goes under it runs out into the page on the curve of the blur, as in the list of a `Rail`, so words can stand on it whichever blur someone chose.
 
 To make something with its own shape out of the same blur, use `<Surface material="blur">`.
 

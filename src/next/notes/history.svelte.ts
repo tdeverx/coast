@@ -8,7 +8,7 @@ import type { Busy } from '#lib/social/status.js';
 import { Sent, wordsFor, type From } from './fewer';
 import { gather, headOf, meanwhile, type One, type Span } from './gather';
 import { takeSent } from '../share/sent';
-import { askOf, noteOf, together, type Answer, type Side, type Told, type Words } from './kinds';
+import { askOf, kinOf, noteOf, together, type Answer, type Side, type Told, type Words } from './kinds';
 
 export type { Side } from './kinds';
 /** What the history cannot know or do by itself. */
@@ -116,7 +116,7 @@ export class History {
   /** The same, with all that each is about. Another one of a kind joins the note that is still up. */
   readonly #spoken = $derived.by((): { note: NoteContent; ids: string[]; side: Side }[] => {
     const taken = new Set<string>(), all = new Map(this.#shown.map((one) => [one.id, one]));
-    const joins = (one?: One) => (one && !one.moment.waits && !one.told.caption && !this.#done[one.id] ? one.told.kin : undefined);
+    const joins = (one?: One) => (one && !one.moment.waits && !one.told.caption && !this.#done[one.id] ? kinOf(one.told) : undefined);
     return this.#saying.flatMap((id) => {
       if (taken.has(id)) return [];
       const local = this.#local.find((note) => note.id === id), kept = all.get(id);
@@ -126,7 +126,7 @@ export class History {
       if (of.length === 1) { const { note } = kept.moment, { holds, side } = kept.told; return [{ ids: [id], side, note: { ...note, open: () => { this.leave(note); if (holds && holds.length > 1) this.#see([id], side); else note.open?.(); } } }]; }
       const ids = of.map((one) => one.id), last = ids.at(-1)!;
       for (const one of ids) taken.add(one);
-      return [{ ids, side: kept.told.side, note: { ...headOf(kin!, of), id: last, stays: lasts.read, open: () => { this.leave({ id: last }); this.#see(ids, kept.told.side); } } }];
+      return [{ ids, side: kept.told.side, note: { ...headOf(kept.told.kin!, of), id: last, stays: lasts.read, open: () => { this.leave({ id: last }); this.#see(ids, kept.told.side); } } }];
     });
   });
   /** What cannot wait, so Caption says it. */
@@ -384,8 +384,8 @@ export class History {
 
   #announce(id: string) {
     const one = this.#shown.find((shown) => shown.id === id);
-    // What Backstage can do without anyone only counts.
-    if (!one || (one.told.side === 'backstage' && (!this.ways.runs() || !one.told.waits))) return;
+    // What Backstage can do without anyone only counts. What an automation says there was asked for.
+    if (!one || (one.told.side === 'backstage' && (!this.ways.runs() || !(one.told.waits || one.told.kin === 'automation')))) return;
     if (this.#holding && !one.told.passes) { this.#held = [...this.#held.filter((other) => other !== id), id]; return; }
     if (this.answered === id) this.answered = undefined;
     this.#saying = [id, ...this.#saying.filter((other) => other !== id)];

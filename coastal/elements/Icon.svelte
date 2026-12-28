@@ -38,6 +38,7 @@
     Cancel01Icon,
     CancelCircleIcon,
     CaseLowerIcon,
+    GridViewIcon,
     CaseUpperIcon,
     CheckmarkCircle02Icon,
     Clock01Icon,
@@ -93,6 +94,7 @@
     RulerIcon,
     SaveIcon,
     Search01Icon,
+    SearchList01Icon,
     ServerStack01Icon,
     Settings01Icon,
     Settings05Icon,
@@ -132,6 +134,7 @@
     collection: FolderLibraryIcon,
     discover: DiscoverCircleIcon,
     search: Search01Icon,
+    find: SearchList01Icon,
     play: PlayIcon,
     party: TvMinimalPlayIcon,
     pause: PauseIcon,
@@ -196,6 +199,7 @@
     history: HistoryIcon,
     replay: ReplayIcon,
     calendar: Calendar03Icon,
+    grid: GridViewIcon,
     userCheck: UserCheck01Icon,
 
     headphones: HeadphonesIcon,
@@ -242,9 +246,13 @@
   /** Every one there is, for something that shows them all. */
   export const iconNames = Object.keys(icons) as IconName[];
 
+  /** By how much one is drawn larger round its middle, where the library leaves so much room round it that it looks small beside the others. by hand: from 14 across to 20, as large as a compass */
+  const larger: Partial<Record<IconName, number>> = { sparkle: 20 / 14 };
+  /** All that is in such a path counts from the corner, so each number in it can go away from the middle by itself. by hand: 12, half of the 24 it is drawn in */
+  const grow = (path: string, by: number) => path.replace(/-?[\d.]+/g, (at) => String(+(12 + (Number(at) - 12) * by).toFixed(3)));
   /** The library sets its own stroke on every shape. Only the shape is taken, the weight is ours. */
   const shapes = Object.fromEntries(Object.entries(icons).map(([name, icon]) => [name,
-    icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => ({ tag, shape }))]));
+    icon.map(([tag, { key, stroke, strokeWidth, strokeLinecap, strokeLinejoin, ...shape }]) => { const by = larger[name as IconName]; return { tag, shape: by && 'd' in shape ? { ...shape, d: grow(String(shape.d), by) } : shape }; })]));
   /** Solid, as on any player. */
   const solid = new Set<IconName>(['play', 'pause', 'stop']);
   /** One closed shape, so it can be filled when it is on. */
@@ -263,15 +271,15 @@
     tone?: 'success' | 'warning' | 'info' | 'danger';
     /** Filled in, where the picture is one closed shape, like a heart or what someone says. The others stay as they are. */
     on?: boolean;
-    /** Turns a quarter round and back, like the arrow of something that opens in place. */
-    turned?: boolean;
+    /** Turns a quarter round and back, like the arrow of something that opens in place. Or as many degrees as said. */
+    turned?: boolean | number;
   } = $props();
   const { follow } = useMotion();
   const [across, down] = $derived(centre[name] ?? [0, 0]);
 </script>
 
 <!-- by hand: a quarter of a turn -->
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : typeof turned === 'number' ? turned : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
 
 <style>
   /* Alone in a circle, or in the round end of a badge, it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */

@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { requireUser,type SessionUser } from '#lib/server/auth/index.js';
 import { AppError } from '#lib/server/security/errors.js';
+import { find } from '#lib/automations/steps.js';
 import { serviceTasks } from '#lib/providers/tasks.js';
 import { workCardsById,workAssessments } from '#lib/collection/query.server.js';
 import { activityFeed } from '#lib/social/queries.server.js';
@@ -103,7 +104,22 @@ async function episodesOf(userId:string,rows:any[]){
  const db=getSql(),found=await db<{id:string;show_id:string;title:string;season:number;episode:number;at:string|null}[]>`select e.media_id as id,e.show_id,m.title,e.season_number as season,e.episode_number as episode,to_char(own.release_date,'YYYY-MM-DD') as at
  from episodes e join media own on own.id=e.media_id join media m on m.id=e.show_id where e.media_id in ${db(ids)}`;
  const cards=await workCardsById(userId,userId,[...new Set(found.map(row=>row.show_id))]);
- return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,at:row.at}];}));
+ return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,at:row.at}];}));
+}
+const runId=v.pipe(v.string(),v.uuid());
+/** Which automation said each, and whether that is about the server: it started because something failed, or it is for the admins. */
+async function automationsOf(rows:any[]){
+ const ids=[...new Set(rows.flatMap(row=>String(row.kind).startsWith('automation')&&v.is(runId,row.data?.subjectId)?[row.data.subjectId]:[]))];
+ if(!ids.length)return ()=>null;
+ const db=getSql(),{automations}=await import('#lib/server/automations/store.server.js');
+ const [runs,all]=await Promise.all([db<{id:string;automation:string}[]>`select id::text as id,automation_id as automation from automation_runs where id in ${db(ids)}`,automations(db)]);
+ const by=new Map(runs.map(run=>[run.id,run.automation]));
+ return (row:any)=>{
+  const id=by.get(String(row.data?.subjectId));
+  if(!id||!String(row.kind).startsWith('automation'))return null;
+  const steps=all.find(one=>one.id===id)?.steps??[],said=find(steps,String(row.source_key??'').split(':')[2]??'');
+  return {id,server:steps[0]?.block==='fails'||said?.list[said.at].set.who==='admins'};
+ };
 }
 async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>{
  const userId=user.id;
@@ -117,7 +133,7 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
  const friendCards=friendIds.length?await friends(userId,1,'accepted',friendIds):[];
  const artworkIds=[...new Set([...rows.flatMap(row=>row.kind==='friend-near'&&row.data?.subjectId?[String(row.data.subjectId)]:[]),...ids,...friendCards.flatMap(friend=>friend.backgroundWorkId?[friend.backgroundWorkId]:[]),...parents.flatMap(parent=>parent.root_id?[String(parent.root_id)]:[])])];
  const [cards,assessments,actors,statuses,activity,reactions]=await Promise.all([workCardsById(userId,userId,artworkIds),workAssessments(userId,userId,ids),notificationActors(userId,actorIds),statusesForUsers(userId,actorIds),activityIds.length?activityFeed(userId,{},activityIds):{items:[]},activityIds.length?db`select target_id,user_id,emoji from social_reactions where target_kind='activity' and target_id in ${db(activityIds)}`:[]]);
- const [open,episodes]=await Promise.all([joinable(userId,rows),episodesOf(userId,rows)]);
+ const [open,episodes,automation]=await Promise.all([joinable(userId,rows),episodesOf(userId,rows),automationsOf(rows)]);
  return rows.map(row=>{
   const card=cards.get(row.work_id),assessment=assessments.find(a=>a.id===row.work_id),actor=socialKinds.includes(row.kind)?actors.find(actor=>actor.id===row.data?.actorId):null;
   const parent=parents.find(parent=>parent.id===row.work_id);
@@ -137,7 +153,8 @@ async function hydrate(user:SessionUser,rows:any[]):Promise<NotificationEntry[]>
    destination:jobDestination??notificationDestination(row.kind,destination)??(row.kind==='availability'?href:null),requestState:row.request_state??null,sessionState:row.session_state??null,
    actions:row.kind==='friend-request'?['accept','decline']:row.kind==='recommendation'?['save','dismiss']:row.kind==='synced-invite'?['decline']:[],subjectId:row.data?.subjectId??null,
    near:row.kind==='friend-near'?{step:row.data?.step==='behind'?'behind':'same',open:open.has(`${row.data?.actorId} ${row.work_id}`),show:cards.get(row.data?.subjectId)?.title??''}:null,
-   episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null};
+   episodes:row.kind==='new-week'?(row.data?.workIds??[]).flatMap((id:string)=>episodes.get(id)??[]):null,
+   automation:automation(row)};
  });
 }
 export async function notificationInbox(actor:SessionUser|null,input:unknown={}){

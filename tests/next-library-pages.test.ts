@@ -4,8 +4,9 @@ import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
 import { laterOf } from '../src/next/library/later';
+import { outlookOf } from '../src/next/upcoming/outlook';
 import { changed, isOf, wordsOf } from '../src/next/narrow';
-import { answer, lotsOf, plain, settingsOf } from '../src/next/library/sentence';
+import { answer, lotsOf, marksOf, plain, settingsOf } from '../src/next/library/sentence';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, kind: 'movie', title: id, ...more }) as MediaView, first = new Date(2026, 0, 10);
 test('a day begins in the morning, so whoever is still up is on the evening before', () => {
@@ -70,4 +71,22 @@ test('the title says what is set, and an order is no reason to', () => {
 });
 test('a movie and a show are told apart by whatever they are called', () => {
   expect([['episode', 'show'], ['series', 'show'], ['film', 'movie'], ['movie', 'show'], ['album', 'movie'], ['album', '']].map(([kind, of]) => isOf(kind!, of!))).toEqual([true, true, true, false, false, true]);
+});
+test('along the side every letter is in its place, also one with nothing under it', () => {
+  const lots = lotsOf([title('Lantern'), title('1917')], 'title', 'movie'), marks = marksOf(lots, 'title');
+  expect(marks.map(({ says }) => says).join('')).toBe('ABCDEFGHIJKLMNOPQRSTUVWXYZ#');
+  expect(marks.filter(({ none }) => !none)).toEqual([{ id: 'L', says: 'L' }, { id: '#', says: '#' }]);
+  expect(marksOf(lotsOf([title('Солярис')], 'title', 'movie'), 'title')).toHaveLength(1);
+  expect(marksOf(lotsOf([title('a', { stars: 4 })], 'stars', 'movie'), 'stars')).toMatchObject([{ says: '4' }]);
+});
+test('after the hours each show stands once by its next day, and what has no hour is never left out', () => {
+  const at = (day: number, hour: number) => new Date(2026, 0, day, hour).toISOString(), part = (id: string, showId: string) => item(id, { kind: 'episode', showId, showTitle: showId, seasonNumber: 2, episodeNumber: Number(id.slice(1)) } as Partial<MediaView>), ends = 2 * 1440;
+  const airing = [{ network: 'HBO', at: at(12, 21), item: part('a3', 'a') }, { network: 'HBO', at: at(13, 21), item: part('a4', 'a') }, { network: 'HBO', at: at(14, 21), item: part('b1', 'b') }];
+  const coming: Coming[] = [{ at: at(11, 21), network: 'AMC', item: part('c5', 'c') }, { at: at(12, 21), network: 'HBO', item: part('a3', 'a') }, { on: '2026-01-10', network: 'AMC', item: part('d2', 'd') }, { on: '2026-01-11', item: part('e2', 'e') }, { on: '2026-01-25', item: item('Low Sun') }];
+  const lines = outlookOf(airing as Parameters<typeof outlookOf>[0], coming, first, 0, ends, () => 'art');
+  expect(Object.fromEntries(lines.map(({ name, network, later }) => [`${name} ${network}`, later.map(({ id, line }) => [id, line])]))).toEqual({
+    'AMC true': [['later d2', 'Today, season 2, episode 2']], 'Other networks false': [['later e2', 'Tomorrow, season 2, episode 2']],
+    'HBO true': [['later a3', 'Monday, season 2, episode 3'], ['later b1', 'Wednesday, season 2 starts']], 'Events false': [['later Low Sun', '25 January, comes out']] });
+  const late = outlookOf([{ network: 'HBO', at: at(13, 2), item: part('a3', 'a') }] as Parameters<typeof outlookOf>[0], coming.slice(2, 3), first, 1, 1440, () => 'art');
+  expect(late.flatMap(({ later }) => later.map(({ line }) => line))).toEqual(['Tuesday, season 2, episode 3']);
 });

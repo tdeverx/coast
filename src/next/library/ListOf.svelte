@@ -9,11 +9,13 @@
   import Title from '../card/Title.svelte';
   import { shownOf, type Shown } from '../titles';
   import type { List } from './lists';
-  import { pagesOf } from './pages.svelte';
-  let { list, whole = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onfilled }: {
+  import { showing } from './pages.svelte';
+  let { list, whole = false, alone = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onnear, onfilled }: {
     list: List;
     /** All of it in view, instead of a row. */
     whole?: boolean;
+    /** Nothing stands over it, and each card says its name, as on the library's grid. */
+    alone?: boolean;
     /** Not there until it has something, since most of the time it has not. */
     quiet?: boolean;
     known?: Known;
@@ -27,15 +29,14 @@
     none?: string;
     /** Draws one in another way, like with what stands before it. It hears the card, which it is and the one before. */
     one?: Snippet<[card: Snippet, item: ShelfItem, before: ShelfItem | undefined]>;
+    /** It is about to be on the screen, see `Section`. */
+    onnear?: () => void;
     /** Hears whether there is anything in it, once that is known, and what. */
     onfilled?: (filled: boolean, items: ShelfItem[]) => void;
   } = $props();
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
-  const pages = $derived.by(() => { const which = list; return untrack(() => pagesOf(which, revision)); });
-  $effect(() => { const mine = pages; if (!untrack(() => mine.known)) void mine.first(); return () => mine.stop(); });
-  let seen = untrack(() => revision);
-  $effect(() => { const now = revision; untrack(() => { if (now !== seen && pages.known && pages.short) void pages.first(); seen = now; }); });
-  $effect(() => { if (pages.known) { const { items } = pages; untrack(() => onfilled?.(items.length > 0, items)); } });
+  const all = showing(() => list, () => revision), pages = $derived(all.pages);
+  $effect(() => { if (pages.known || pages.failed) { const { items } = pages; untrack(() => onfilled?.(items.length > 0, items)); } });
   $effect(() => known?.show(pages.items.map(({ id }) => id)));
   /** An album is square, and so is what waits for one. */
   const shape = $derived(/^(?:later )?music/.test(list.id) ? 'square' as const : 'poster' as const);
@@ -47,7 +48,7 @@
 {#snippet nothing()}<Empty sky="clear" title={none!} />{/snippet}
 
 {#if pages.items.length || (!quiet && (pages.failed || !pages.known || none))}
-  <Section title={list.name} list={whole ? 'cards' : false} {end} {says} {steps} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
-    {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
+  <Section title={list.name} {alone} list={whole ? 'cards' : false} {end} {says} {steps} {onnear} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
+    {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} caption={alone || undefined} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
   </Section>
 {/if}

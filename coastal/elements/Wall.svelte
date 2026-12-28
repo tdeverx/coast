@@ -1,6 +1,7 @@
 <!-- A wall of posters, leaning, as large as what it stands in: what a network or a studio has made, behind its name. It scrolls while `moves` is on, and stays where it came to. -->
 <script lang="ts">
   import type { Attachment } from 'svelte/attachments';
+  import { grey } from '../materials/grey';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { nearScreen } from '../materials/near';
   import { resized } from '../materials/resized';
@@ -12,9 +13,9 @@
     moves?: boolean;
   } = $props();
   const link = useLink(), { share } = useMotion();
-  let pace = 0, moving: { on: (dt: number, share: number) => void } | undefined, runs = false, rest = () => {};
+  let pace = 0, moving: { on: (dt: number, share: number) => void; draw: () => void } | undefined, runs = false, rest = () => {};
   const drawn: Attachment<HTMLCanvasElement> = (canvas) => {
-    const all = arts, style = getComputedStyle(canvas), one = drawnOn([canvas], { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, page);
+    const all = arts, style = getComputedStyle(canvas), one = drawnOn(link, [canvas], { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, page);
     let there = true, size = () => {};
     one.begin(all.length);
     const sight = nearScreen(canvas, (is) => {
@@ -24,7 +25,7 @@
       size = resized(one.draw, canvas);
     });
     moving = one;
-    return () => { there = false; moving = undefined; sight(); size(); };
+    return () => { there = false; one.end(); moving = undefined; sight(); size(); };
   };
   $effect(() => {
     if (!moves || link.still || runs) return;
@@ -32,6 +33,7 @@
     rest = link.glide((dt) => { if (pace) moving?.on(Math.min(dt, 0.1), pace); return (runs = moves || pace > 0); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
+  $effect(() => { void grey.on; moving?.draw(); });
 </script>
 
 <canvas aria-hidden="true" {@attach drawn} {@attach share('--slid', () => moves, 'push', { hear: (now) => { pace = Math.max(0, now); } })}></canvas>

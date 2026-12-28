@@ -2,6 +2,7 @@
 import { api } from '#lib/ui/client.js';
 import type { Part } from 'coastal';
 import type { VideoCrop } from '#lib/playback/crop.js';
+import { empty } from '../page/kept';
 import { partOf, type Film } from './film';
 
 /** An address is good for a day. */
@@ -20,7 +21,7 @@ export function trailerOf(id: string): Promise<Film | undefined> {
 /** One that did not play is looked up anew. */
 export const forget = (id: string) => void known.delete(id);
 /** Someone else is here now, and may be allowed something else. */
-export const forgetAll = () => { known.clear(); rows.clear(); crops.clear(); };
+export const forgetAll = () => { known.clear(); rows.clear(); crops.clear(); empty(); };
 
 /** One of the trailers that lie beside a title. */
 export type Clip = { id: string; name: string; url: string; picture: string; crop: string };

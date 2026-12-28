@@ -4,7 +4,6 @@ import { libraryTypeQuery } from '#lib/library-types.js';
 import { types, type Place } from '../places';
 
 export type Sort = 'added' | 'title';
-export const sorts: { value: Sort; label: string }[] = [{ value: 'added', label: 'Newest first' }, { value: 'title', label: 'A to Z' }];
 /** One list of the server, page by page. */
 export type List = { id: string; name: string; path: (page: number) => string };
 
@@ -14,3 +13,6 @@ const kept: Record<LibraryType, string> = { movie: 'movie', show: 'show', music:
 /** What was kept for later besides movies and shows, by type, so what stands together has one shape. */
 export const laterOf = (places: readonly Place[]): List[] => types.filter(({ id, type }) => type !== 'movie' && type !== 'show' && places.some((place) => place.id === id))
   .map(({ type, name }) => ({ id: `later ${type}`, name, path: (page) => `lists/content?${new URLSearchParams({ view: 'watchlist', kind: kept[type], page: String(page) })}` }));
+/** The same for every type someone has, movies and shows too, as rows of a page that has more than them. */
+export const keptFor = (places: readonly Place[]): List[] => types.filter(({ id }) => places.some((place) => place.id === id))
+  .map(({ type, name }) => ({ id: `later ${type}`, name: `${name} for later`, path: (page) => `lists/content?${new URLSearchParams({ view: 'watchlist', kind: kept[type], page: String(page) })}` }));

@@ -1,0 +1,19 @@
+{
+  "epoch": "automation-subjects-2026-12-28",
+  "baseline": "72d1104c73463d592b7bbbca401839bedaacc293",
+  "blanketAcceptance": false,
+  "review": [
+    "Automations in the new UI are sorted by what they are about, and offer more to choose from. The preview's list of uses gains the new file with the kit pieces it takes, and nothing in the classic UI changes.",
+    "The register itself only gains this record."
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "40349f278ac3a25f0ffbd9112acebc7d7d2bcf579922cedb5e2fb04be93133ef",
+      "current": "b52d4d59e4c637edec2ed8fd4a48cec138bda5243161dd5636df38447bc1dc1d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "a4573657792b8084aead45c49aea1a97d01f86575d0ba6cd8c961d4f25a38a91",
+      "current": "de2db0788dd5f395ee59e6f13273c2b24e59bd5202aebd5635da6e6c1198c6e7"
+    }
+  }
+}

@@ -57,6 +57,19 @@ export const tasks = [
   { id: 'catalogue', name: 'New titles and airtimes', icon: 'calendar', which: 'new-titles-and-airtimes', locked: false },
   { id: 'backup', name: 'Backup', icon: 'save', which: 'backup', locked: true },
 ] as const;
+/** What else Coast does by itself, on a timing nobody can set yet. */
+export const alone = [
+  { id: 'taste', name: 'Your taste', icon: 'sparkle' }, { id: 'copies', name: 'Artwork copies', icon: 'image' }, { id: 'worlds', name: 'Worlds', icon: 'globe' }, { id: 'games', name: 'Game details', icon: 'gamepad' },
+  { id: 'letters', name: 'Emails and newsletters', icon: 'mail' }, { id: 'hooks', name: 'Webhooks', icon: 'link' }, { id: 'access', name: 'Memberships and access', icon: 'key' }, { id: 'stats', name: 'Old statistics', icon: 'history' },
+] as const;
+/** The tasks by what they look after. */
+export const taskGroups: { id: string; name: string; icon: string; has: string[] }[] = [
+  { id: 'library', name: 'Library and history', icon: 'library', has: ['library', 'updates', 'history', 'trakt'] },
+  { id: 'titles', name: 'Titles', icon: 'film', has: ['catalogue', 'details', 'copies', 'picks', 'taste', 'worlds'] },
+  { id: 'games', name: 'Games', icon: 'gamepad', has: ['steam', 'achievements', 'games'] },
+  { id: 'messages', name: 'Requests and messages', icon: 'ticket', has: ['requests', 'letters', 'hooks'] },
+  { id: 'server', name: 'Server', icon: 'server', has: ['live', 'streams', 'backup', 'access', 'stats'] },
+];
 export type TaskId = (typeof tasks)[number]['id'];
 /** When a task runs today, read from the service it belongs to. */
 export type Timing = { on: boolean; minutes?: number; at?: string };
@@ -75,9 +88,14 @@ export const ready = (): Automation[] => [
     no: [made('note', { set: { words: 'Start one of your last requests first' } }), made('until-watched'), made('approve')],
   } })], { about: 'requests', how: 'try' }),
   one('fair', 'Fair use', 'userCheck', [made('person'), made('habit', { plain: { last: 'Requests to look at', days: 'A request counts after', one: 'One episode counts as' }, ways: {
-    most: [made('set', { set: { level: 'good' } }), made('limit')],
-    some: [made('set', { set: { level: 'reduced' } }), made('limit', { set: { share: 'half' }, plain: { share: 'Quota at Reduced' } })],
-    few: [made('set', { set: { level: 'low' } }), made('limit', { set: { share: 'a-quarter' }, plain: { share: 'Quota at Low' } })],
+    most: [made('set', { set: { level: 'good' } })],
+    some: [made('set', { set: { level: 'reduced' } })],
+    few: [made('set', { set: { level: 'low' } })],
+  } })], { about: 'requests', how: 'try' }),
+  // Managed profiles follow the home they are in.
+  one('earned', 'Quota they earn', 'ticket', [made('weekly', { set: { whose: 'members' }, plain: { day: 'Every week on' } }), made('lately', { plain: { days: 'Unwatched counts after', one: 'One episode counts as' }, ways: {
+    'watched-most': [made('more-quota', { plain: { by: 'Goes up by', most: 'Up to' } })],
+    'watched-few': [made('less-quota', { plain: { by: 'Goes down by', least: 'Down to' } })],
   } })], { about: 'requests', how: 'try' }),
   one('unwatched', 'Unwatched titles', 'eyeOff', [made('quiet', { plain: { days: 'Ask after' } }), made('keep', { plain: { days: 'Time to answer', last: 'Last reminder before' }, ways: {
     'keep-it': [made('save', { plain: { days: 'Ask again after' } })],

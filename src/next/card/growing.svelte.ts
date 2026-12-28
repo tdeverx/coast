@@ -34,6 +34,8 @@ class Growing {
   sendBack = () => { this.#past = this.up?.key; this.shut(); };
   left = (key: object) => { if (this.#past === key) this.#past = undefined; };
   shut = () => { if (this.up) this.ups = this.ups.map((one) => (one.open ? { ...one, open: false } : one)); };
+  /** Another page is there. The one that was out goes with its own. */
+  leave = () => { this.ups = []; this.inPlace = undefined; };
   gone = (key: object) => { if (this.is(key)) this.ups = this.ups.filter((one) => one.key !== key); };
   is = (key: object) => this.ups.some((one) => one.key === key);
 }

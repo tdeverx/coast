@@ -61,6 +61,9 @@ const quotaSchema = v.object({
 });
 const quotasSchema = v.object({movie:quotaSchema, tv:quotaSchema});
 export type SeerrQuotas = v.InferOutput<typeof quotasSchema>;
+/** The limits that stand on an account itself. Null follows Seerr's own default, 0 is no limit. */
+export type SeerrLimits = { movie: number | null; tv: number | null };
+const limitsSchema = v.object({ movieQuotaLimit: v.nullish(count), tvQuotaLimit: v.nullish(count) });
 
 export function quotaRemaining(quota: SeerrQuotas['movie']) {
   return quota.restricted ? 0 : quota.limit ? quota.remaining ?? 0 : Infinity;
@@ -279,6 +282,16 @@ export class SeerrAdapter {
   }
   async quota(id: number) {
     return v.parse(quotasSchema, await this.call(`/user/${id}/quota`));
+  }
+  async limits(id: number): Promise<SeerrLimits> {
+    const now = v.parse(limitsSchema, await this.call(`/user/${id}/settings/main`));
+    return { movie: now.movieQuotaLimit ?? null, tv: now.tvQuotaLimit ?? null };
+  }
+  /** Sets how many, and leaves the days and everything else on the account as it is. Seerr takes the whole page at once, so all of it goes back. */
+  async setLimits(id: number, to: Partial<SeerrLimits>) {
+    const path = `/user/${id}/settings/main`, existing = v.parse(v.looseObject({}), await this.call(path));
+    await this.call(path, { method: 'POST', body: JSON.stringify({ ...existing,
+      ...(to.movie !== undefined ? { movieQuotaLimit: to.movie } : {}), ...(to.tv !== undefined ? { tvQuotaLimit: to.tv } : {}) }) });
   }
   async capHomeUser(owner: SeerrUser, member: SeerrUser) {
     if (member.id === 1 || member.id === owner.id || seerrAllows(member.permissions, SeerrPermission.ADMIN))

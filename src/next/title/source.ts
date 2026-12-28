@@ -5,6 +5,8 @@ import type { MediaInsights } from '#lib/media/details.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Part } from 'coastal';
 import { clipsOf, cropOf, type Clip } from '../card/trailers';
+import { keep, kept } from '../page/kept';
+import type { Act } from '../page/sheet';
 import type { Detail } from './pages';
 import type { Scene } from './scenes';
 
@@ -13,6 +15,8 @@ export type Source = {
   visits?: boolean;
   /** A few words beside its buttons, in place of where you are in it. */
   readonly note?: string;
+  /** What can be done with it, for someone who came by a link. */
+  readonly main?: Act[];
   /** `reading`: it is not something to watch. */
   read: (id: string, signal: AbortSignal) => Promise<Detail | { reading: { kind: string } }>;
   episodes: (id: string, signal: AbortSignal) => Promise<MediaView[]>;
@@ -25,6 +29,13 @@ export const coast: Source = {
   read: (id, signal) => api(`media/${id}`, undefined, 'GET', { signal }),
   episodes: (id, signal) => api<{ episodes: MediaView[] }>(`media/${id}/episodes`, undefined, 'GET', { signal }).then(({ episodes }) => episodes),
   scenes: (id, signal) => api<{ scenes: Scene[] }>(`media/${id}/scenes`, undefined, 'GET', { signal }).then(({ scenes }) => scenes),
-  insights: (id, source, signal) => api(`media/${id}/insights?source=${source}`, undefined, 'GET', { signal }),
+  // What others made of it does not change while someone goes in and out, so it is asked for once.
+  insights: async (id, source, signal) => {
+    const path = `media/${id}/insights?source=${source}`, had = kept<MediaInsights | null>(path);
+    if (had !== undefined) return had;
+    const answer = await api<MediaInsights | null>(path, undefined, 'GET', { signal });
+    keep(path, answer);
+    return answer;
+  },
   clips: clipsOf, crop: cropOf,
 };

@@ -1,7 +1,7 @@
 <!-- One person: who they are here, what they can do and why. An admin gets everything, so for them there is only the account. -->
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Field, Picker, Section, Stack, Switch, Waiting } from 'coastal';
+  import { Button, Cell, Cells, Dialog, Field, Picker, Stack, Switch, Waiting } from 'coastal';
   import type { Hours, Right, RightValue } from '#lib/auth/rights.js';
   import { rightOf, says } from '#lib/auth/rights.js';
   import { message } from '#lib/ui/client.js';
@@ -13,12 +13,14 @@
   import Password from './Password.svelte';
   import RightLine from './RightLine.svelte';
   import Speed from './Speed.svelte';
-  let { who, people, busy, hours, onmove, onpath }: {
+  let { who, people, busy, hours, onmove, onpath, ongone }: {
     who: Someone; people: People; busy: boolean;
     /** Draws the hours someone can play in, for whoever has a way to change them. */
     hours?: Snippet<[value: Hours, disabled: boolean, onchange: (value: Hours) => void]>;
     onmove: (who: Someone[], to: string | null) => void;
     onpath: (path: string[]) => void;
+    /** Their account was deleted. */
+    ongone: () => void;
   } = $props();
   $effect(() => { const { id } = who; untrack(() => void people.read(id)); });
 
@@ -52,7 +54,7 @@
     asker.now = to === 'admin' ? { title: `Make ${name} an admin?`, message: `They get everything there is to watch and do, and these parts of the server: ${reach(people.areas!)}. They sign in again.`, yes: 'Make admin', run: () => void people.role(who, 'admin') }
       : { title: `Make ${name} a member again?`, message: 'They no longer get to any part of the server. They sign in again.', yes: 'Make member', run: () => void people.role(who, 'user') };
   };
-  const remove = () => { asker.now = { title: `Delete ${name}?`, message: `Their history, lists and ratings go too. ${who.managed ? 'Their account in Jellyfin stays. ' : ''}This can’t be undone.`, yes: 'Delete', danger: true, run: () => void people.remove(who).then((gone) => { if (gone) onpath(['everyone']); }) }; };
+  const remove = () => { asker.now = { title: `Delete ${name}?`, message: `Their history, lists and ratings go too. ${who.managed ? 'Their account in Jellyfin stays. ' : ''}This can’t be undone.`, yes: 'Delete', danger: true, run: () => void people.remove(who).then((gone) => { if (gone) ongone(); }) }; };
   const once = () => { asker.now = { title: `Turn off the second step of ${name}?`, message: 'For someone who lost their app and their recovery codes. Make sure it is really them: after this their password is enough.', yes: 'Turn off', danger: true, run: () => void people.once(who) }; };
   const signOut = () => { asker.now = { title: `Sign ${name} out everywhere?`, message: 'They sign in again on every device, and every app they let in loses its key.', yes: 'Sign out', run: () => void people.signOut(who) }; };
 
@@ -73,66 +75,60 @@
   {#if details?.homeProfileCount && !me}<Household homes={people.home(who.id)} onopen={(id) => onpath(['person', who.id, 'home', id])} />{/if}
 {/if}{/snippet}
 
-<Section title={name} list>
-  <Stack>
-    <Cells label={name} message={said(who, people)}>
-      {#if name !== who.username}<Cell icon="atSign" label="Username" value={who.username} />{/if}
-      {#if home}<Cell icon="home" label="Profile in" value={`${nameOf(home)}’s home`} opens onclick={() => onpath(['person', home.id])} />
-      {:else}<Picker icon="shield" label="Role" disabled={off || (isMember && !people.may.makeAdmins)} options={who.owner ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => (who.owner ? 'owner' : isMember ? 'member' : 'admin'), (to) => role(to as string)} />{/if}
-      {#if isMember}
-        <Picker icon="friends" label="Group" disabled={off} {busy} options={[{ value: 'none', label: 'No group' }, ...people.groups.map(({ id, name }) => ({ value: id, label: name }))]} bind:value={() => who.groupId ?? 'none', (to) => { const next = to === 'none' ? null : (to as string); if (next !== who.groupId) onmove([who], next); }} />
-        <Picker icon="calendar" label="Member" disabled={off} options={ends} empty="No end" bind:value={() => (who.expiresAt ? 'now' : ''), (to) => { if (to !== 'now' && (to || who.expiresAt)) void people.lasts(who, endOf(to as string)); }} />
-      {:else}<Cell icon="shield" label={who.owner ? 'Gets to' : 'What admins get to'} value={who.owner ? 'Everything' : people.areas && reachCount(people.areas)} opens={!who.owner} onclick={who.owner ? undefined : () => onpath(['admins'])} />{/if}
-      <Cell icon="clock" label="Last here" value={seen(who.seenAt)} />
+<Stack>
+  <Cells label={name} message={said(who, people)}>
+    {#if name !== who.username}<Cell icon="atSign" label="Username" value={who.username} />{/if}
+    {#if home}<Cell icon="home" label="Profile in" value={`${nameOf(home)}’s home`} opens onclick={() => onpath(['person', home.id])} />
+    {:else}<Picker icon="shield" label="Role" disabled={off || (isMember && !people.may.makeAdmins)} options={who.owner ? [{ value: 'owner', label: 'Owner' }] : [{ value: 'member', label: 'Member' }, { value: 'admin', label: 'Admin' }]} bind:value={() => (who.owner ? 'owner' : isMember ? 'member' : 'admin'), (to) => role(to as string)} />{/if}
+    {#if isMember}
+      <Picker icon="friends" label="Group" disabled={off} {busy} options={[{ value: 'none', label: 'No group' }, ...people.groups.map(({ id, name }) => ({ value: id, label: name }))]} bind:value={() => who.groupId ?? 'none', (to) => { const next = to === 'none' ? null : (to as string); if (next !== who.groupId) onmove([who], next); }} />
+      <Picker icon="calendar" label="Member" disabled={off} options={ends} empty="No end" bind:value={() => (who.expiresAt ? 'now' : ''), (to) => { if (to !== 'now' && (to || who.expiresAt)) void people.lasts(who, endOf(to as string)); }} />
+    {:else}<Cell icon="shield" label={who.owner ? 'Gets to' : 'What admins get to'} value={who.owner ? 'Everything' : people.areas && reachCount(people.areas)} opens={!who.owner} onclick={who.owner ? undefined : () => onpath(['admins'])} />{/if}
+    <Cell icon="clock" label="Last here" value={seen(who.seenAt)} />
+  </Cells>
+  {#if isMember && has}
+    <Cells title={`Only for ${name}`} message={own.length || off ? undefined : `Change a line and it counts for ${name} alone.`}>
+      {#if !own.length}<Cell icon="check" label={group ? `Same as ${group.name}` : 'Nothing of their own'} />{/if}
+      {#each own as one (one.right)}{@const right = rightOf(one.right)}
+        {#snippet menu()}
+          {#if right}{#each lengths as length (length.value)}<Cell label={length.label} pressed={!length.value && !one.until} onclick={() => set(one.right, one.value, endOf(length.value))} />{/each}{/if}
+          <Cell icon="undo" label={`Back to ${usual}`} onclick={() => void people.back(who, one.right)} />
+        {/snippet}
+        <Cell icon={right ? iconOf(right) : 'info'} label={labelOf(one.right)} line={until(one.until)} value={right && says(right, one.value, people.names)} disabled={off} {menu} />
+      {/each}
     </Cells>
-    {#if isMember && has}
-      <Cells title={`Only for ${name}`} message={own.length || off ? undefined : `Change a line and it counts for ${name} alone.`}>
-        {#if !own.length}<Cell icon="check" label={group ? `Same as ${group.name}` : 'Nothing of their own'} />{/if}
-        {#each own as one (one.right)}{@const right = rightOf(one.right)}
-          {#snippet menu()}
-            {#if right}{#each lengths as length (length.value)}<Cell label={length.label} pressed={!length.value && !one.until} onclick={() => set(one.right, one.value, endOf(length.value))} />{/each}{/if}
-            <Cell icon="undo" label={`Back to ${usual}`} onclick={() => void people.back(who, one.right)} />
-          {/snippet}
-          <Cell icon={right ? iconOf(right) : 'info'} label={labelOf(one.right)} line={until(one.until)} value={right && says(right, one.value, people.names)} disabled={off} {menu} />
-        {/each}
-      </Cells>
+  {/if}
+  <Cells title="Account">
+    <Cell icon="calendar" label="Here since" value={new Date(who.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} />
+    {#if details}<Cell icon="mail" label="Came by" value={details.source === 'Invitation' ? (details.inviter ? `Invite from ${details.inviter}` : 'Invite') : details.source === 'Registration' ? 'Signing up' : 'Made by hand'} />{/if}
+    {#each details?.connections ?? [] as one, i (i)}<Cell icon="link" label={one.name} line={one.username ?? undefined} value={one.status === 'connected' ? 'Connected' : 'Not connected'} />{/each}
+    {#if behind && !home}
+      <Cell icon="mail" label="Email" disabled={off && !me}><Field kind="email" length={254} autocomplete="off" placeholder="None" value={behind.email ?? ''} ondone={mail} /></Cell>
+      <Cell icon="key" label="Password" value={behind.password ? undefined : 'None'} disabled={off} opens open={secret} onclick={() => (secret = true)} />
+      {#if behind.twice}<Cell icon="shield" label="Second step" value="On" disabled={off || me} opens onclick={once} />{/if}
     {/if}
-    <Cells title="Account">
-      <Cell icon="calendar" label="Here since" value={new Date(who.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} />
-      {#if details}<Cell icon="mail" label="Came by" value={details.source === 'Invitation' ? (details.inviter ? `Invite from ${details.inviter}` : 'Invite') : details.source === 'Registration' ? 'Signing up' : 'Made by hand'} />{/if}
-      {#each details?.connections ?? [] as one, i (i)}<Cell icon="link" label={one.name} line={one.username ?? undefined} value={one.status === 'connected' ? 'Connected' : 'Not connected'} />{/each}
-      {#if behind && !home}
-        <Cell icon="mail" label="Email" disabled={off && !me}><Field kind="email" length={254} autocomplete="off" placeholder="None" value={behind.email ?? ''} ondone={mail} /></Cell>
-        <Cell icon="key" label="Password" value={behind.password ? undefined : 'None'} disabled={off} opens open={secret} onclick={() => (secret = true)} />
-        {#if behind.twice}<Cell icon="shield" label="Second step" value="On" disabled={off || me} opens onclick={once} />{/if}
-      {/if}
-      {#if people.you.owner && !isMember && !who.owner}<Cell icon="key" label="Make the server’s owner" line={who.disabled ? 'Not while suspended' : undefined} disabled={who.disabled} opens onclick={() => { word = wrong = ''; handing = true; }} />{/if}
-      <Cell icon="logout" label="Sign out everywhere" disabled={off} onclick={signOut} />
-      <Cell icon="pause" label="Suspend" disabled={off}><Switch bind:on={() => who.disabled, (on) => void people.suspend(who, on)} /></Cell>
-      {#if shut}<Cell icon="server" label="Suspend in Jellyfin" line={shut.line} disabled={off}><Switch bind:on={() => shut.on, (on) => void people.shut(who, on)} /></Cell>{/if}
-      <Cell icon="trash" label="Delete" danger disabled={off} onclick={remove} />
-    </Cells>
-    {#if changed.length}<Cells title="What changed">{#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={words.label} line={words.line} long value={seen(one.createdAt)} />{/each}</Cells>{/if}
-  </Stack>
-  {#if !isMember}<Stack><Cells title="What they can do"><Cell icon="check" label="Everything" line="Groups are for members" /></Cells>{@render more()}</Stack>
+    {#if people.you.owner && !isMember && !who.owner}<Cell icon="key" label="Make the server’s owner" line={who.disabled ? 'Not while suspended' : undefined} disabled={who.disabled} opens onclick={() => { word = wrong = ''; handing = true; }} />{/if}
+    <Cell icon="logout" label="Sign out everywhere" disabled={off} onclick={signOut} />
+    <Cell icon="pause" label="Suspend" disabled={off}><Switch bind:on={() => who.disabled, (on) => void people.suspend(who, on)} /></Cell>
+    {#if shut}<Cell icon="server" label="Suspend in Jellyfin" line={shut.line} disabled={off}><Switch bind:on={() => shut.on, (on) => void people.shut(who, on)} /></Cell>{/if}
+    <Cell icon="trash" label="Delete" danger disabled={off} onclick={remove} />
+  </Cells>
+  {#if !isMember}<Cells title="What they can do"><Cell icon="check" label="Everything" line="Groups are for members" /></Cells>{@render more()}
   {:else if has}
-    {#each [parts.slice(0, 1), parts.slice(1)] as column, i (i)}{#if column.length || (i && !home)}
-      <Stack>
-        {#each column as { name: section, rights } (section)}
-          {#if section === 'Hours' && hours}{@render hours(people.value(who.id, 'hours') as Hours, off, (value) => set('hours', value))}
-          {:else}<Cells title={section} message={i !== 0 ? undefined : held(has.now) ? heldLine : newLine}>
-            {#if i === 0 && group}<Cell icon="sliders" label="What the group can do" value={group.name} opens onclick={() => onpath(['group', group.id])} />{/if}
-            {#each rights as right (right.id)}{@const one = of(right.id)}
-              <RightLine {right} value={people.value(who.id, right.id)} server={server(right)} libraries={people.libraries(details?.authority)} names={people.names} line={why(right, one)} disabled={off} onreset={!off && one ? () => void people.back(who, right.id) : undefined} onchange={(value) => set(right.id, value)} />
-            {/each}
-          </Cells>{/if}
-        {/each}
-        {#if i}{@render more()}{/if}
-      </Stack>
-    {/if}{/each}
+    {#each parts as { name: section, rights }, i (section)}
+      {#if section === 'Hours' && hours}{@render hours(people.value(who.id, 'hours') as Hours, off, (value) => set('hours', value))}
+      {:else}<Cells title={section} message={i !== 0 ? undefined : held(has.now) ? heldLine : newLine}>
+          {#if i === 0 && group}<Cell icon="sliders" label="What the group can do" value={group.name} opens onclick={() => onpath(['group', group.id])} />{/if}
+          {#each rights as right (right.id)}{@const one = of(right.id)}
+            <RightLine {right} value={people.value(who.id, right.id)} server={server(right)} libraries={people.libraries(details?.authority)} names={people.names} line={why(right, one)} disabled={off} onreset={!off && one ? () => void people.back(who, right.id) : undefined} onchange={(value) => set(right.id, value)} />
+          {/each}
+        </Cells>{/if}
+    {/each}
+    {@render more()}
   {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void people.read(who.id)} /></Cells>
   {:else}{@render waiting()}{/if}
-</Section>
+  {#if changed.length}<Cells title="What changed">{#each changed as one (one.id)}{@const words = didWords(one, people.names)!}<Cell icon="history" label={words.label} line={words.line} long value={seen(one.createdAt)} />{/each}</Cells>{/if}
+</Stack>
 
 <Dialog bind:open={handing} busy={sending} title={`Make ${name} the owner of this server?`} message={`${name} can then change everything, also what you can do. You become an admin, and only ${name} can give it back.`} onsend={hand} onclose={() => { word = wrong = ''; }}>
   <Cells material="fill" disabled={sending} state={wrong ? 'wrong' : undefined} message={wrong || undefined}>

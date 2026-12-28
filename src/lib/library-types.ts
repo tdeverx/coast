@@ -31,4 +31,5 @@ export function libraryTypeOf(parameters: Pick<URLSearchParams, 'get'>): Library
 }
 
 /** How many there are of one type, and one of them for its picture. Without `total` its source did not answer. */
-export type LibraryTypeSummary = { type: LibraryType; total?: number; item?: LibraryContent['items'][number] };
+/** `covers`: a few of it that have a poster, for a wall of them. */
+export type LibraryTypeSummary = { type: LibraryType; total?: number; item?: LibraryContent['items'][number]; covers?: LibraryContent['items'] };

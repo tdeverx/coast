@@ -1,7 +1,7 @@
 // What Coast says after something was done from a title's menu. The words follow the list of everything Coast tells
 // (told.md in the drawing): short, about the title, and the same wherever it was done from.
 import type { Words } from '../../notes/kinds';
-import { largeOf } from '../../pictures';
+import { largeOf, picturedAs, type Standing } from '../../pictures';
 
 const did = {
   saved: { icon: 'bookmark', title: 'Saved for later' },
@@ -32,9 +32,9 @@ const did = {
 export type Did = keyof typeof did;
 
 /** With the title it is about, and its picture. A line of its own stays. */
-export const saidOf = (what: Did, about: { title: string; backdrop?: string | null; poster?: string | null }): Words => {
+export const saidOf = (what: Did, about: { title: string; backdrop?: string | null; poster?: string | null } & Standing): Words => {
   const words: Words = did[what];
-  return { ...words, line: words.line ?? about.title, art: largeOf(about.backdrop ?? about.poster) };
+  return { ...words, line: words.line ?? about.title, art: largeOf(picturedAs(about.backdrop ?? about.poster, about)[0]) };
 };
 
 /** What it is called to have it behind you, and to do it again. */

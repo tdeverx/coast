@@ -5,7 +5,7 @@ import { ready, taskOf, tasks, type Automation } from '../src/lib/automations/re
 import { find, flat, lacks, made, put, take } from '../src/lib/automations/steps';
 import type Automations from '../src/next/automations/Automations.svelte';
 import type Mine from '../src/next/automations/Mine.svelte';
-import { changed, choicesOf, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, was, watchedLine, when, why, type One } from '../src/next/automations/words';
+import { changed, choicesOf, days, earned, few, fits, fixed, forAdmins, goes, halfway, halted, laid, lineOf, others, said, standsAt, stateOf, takes, type One, was, watchedLine, when, why } from '../src/next/automations/words';
 
 // What whoever mounts them hands over. Checked with the types.
 const mounted: [ComponentProps<typeof Automations>, ComponentProps<typeof Mine>] = [{ path: ['queue'], onpath: () => {} }, {}];
@@ -55,6 +55,19 @@ test('standing by hand goes before what was worked out', () => {
   expect(standsAt({ byHand: null, level: null })).toBe('good');
   expect(watchedLine({ watched: 2.5, of: 10 })).toBe('Watched 2.5 of the last 10');
   expect(watchedLine({ watched: null, of: null })).toBe('Nothing to go by yet');
+});
+test('what someone may ask for, and why it changed', () => {
+  const moved = { run: '', way: 'more' as const, from: { movie: 5, tv: 0 }, to: { movie: 6, tv: 0 }, watched: 4, of: 5, at: '', done: true };
+  expect(earned({ moved })).toBe('You watched 4 of the last 5 you asked for, so you got one more.');
+  expect(earned({ moved: { ...moved, way: 'less', to: { movie: 3, tv: 0 }, watched: 0 } })).toBe('You watched 0 of the last 5 you asked for, so you got 2 less. Watch what you ask for and it goes up again.');
+  expect(earned({ moved: null })).toBeUndefined();
+  expect([days(7), days(1), days(0)]).toEqual(['every 7 days', 'every day', 'in all']);
+});
+test('a block that something else does now is not offered, only kept', () => {
+  const one = { steps: [made('person', { id: 'p' }), made('limit', { id: 'l' })], about: undefined };
+  expect(fits(one, { after: 'p' }, all).map(({ id }) => id)).not.toContain('limit');
+  expect(fits(one, { after: 'p' }, all).map(({ id }) => id)).toContain('more-quota');
+  expect(others(one, one.steps[1]!, all).map(({ id }) => id)).toContain('limit');
 });
 test('steps that do nothing wait until they do, and only while it is on', () => {
   const queue = came('queue'), steps = queue.steps.slice(0, 1), next = laid(queue, { steps });

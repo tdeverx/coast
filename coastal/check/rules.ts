@@ -70,6 +70,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // A strip only shows more or less of its picture, a week shows one picture through many holes, and a blurred one goes on past its box.
     if (prop === 'object-fit' && value === 'cover' && !/(elements\/(Strip|Weeks)|materials\/Blurred)\.svelte$/.test(file)) return add(line, 'a picture that fills its box has data-cover');
     if (!file.endsWith('layout/Chat.svelte') && /\b(16 ?\/ ?9|9 ?\/ ?16|2 ?\/ ?3)\b/.test(value)) return add(line, `${prop} works out a shape by hand, take var(--shape-wide) or var(--shape-poster): ${value}`);
+    if (/var\(--size-control\) - 2 \* var\(--space-nest\)/.test(value) && !file.startsWith('tokens/tokens')) return add(line, `${prop} works out a small control by hand, take var(--size-control-small): ${value}`);
+    if (/100vw - 2 \* var\(--space-edge\)/.test(value) && !file.startsWith('tokens/tokens')) return add(line, `${prop} works out the page without its edges by hand, take var(--width-page): ${value}`);
     if (/var\(--aside\) \* (0?\.6|60)\b/.test(value)) return add(line, `${prop} steps back by hand, by var(--opacity-shade): ${value}`);
     // Text ends in dots in one way, and what is pointed at is tinted in one way.
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
@@ -77,8 +79,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'user-select' && !decl.parent!.some((one) => one.type === 'decl' && one.prop === '-webkit-user-select')) return add(line, 'Safari only knows -webkit-user-select, write both');
     // The one blur the browser draws.
     if (/^(-webkit-)?backdrop-filter$/.test(prop) && value === 'blur(var(--soft))' && file.endsWith('materials/Soft.svelte')) return;
-    // And the one picture it blurs, as strong as that.
-    if (value === 'blur(var(--soft))' && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
+    // And the one picture it blurs, as strong as that, and in black and white where it is of something that is not there.
+    if (/^blur\(var\(--soft\)\) var\(--grey,\s*\)$/.test(value) && prop === 'filter' && file.endsWith('materials/Blurred.svelte')) return;
     // A picture that comes into focus is that same blur of the browser's, as strong as it is far.
     if (prop === 'filter' && file.endsWith('materials/Clearing.svelte')) return;
     // How large subtitles are, their font and what they stand on is up to who reads them.
@@ -87,6 +89,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (prop === 'z-index' && value === 'calc(var(--near, 0) * 100)' && file.endsWith('layout/Section.svelte')) return;
     // The one in the hand lies over those it goes past. That stays inside the list.
     if (prop === 'z-index' && value === '1' && file.endsWith('elements/Lineup.svelte')) return;
+    // Two pages in one layer, of which one lies over the other until it has made way.
+    if (prop === 'z-index' && value === '1' && file.endsWith('layout/Pages.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
@@ -125,7 +129,7 @@ const isNode = (value: unknown): value is Node => typeof (value as Node | null)?
 /** Nothing but an `<img>`, a `Shade` or a `Sky` in what a `Swap` draws: neither has anything to come into focus on. */
 const onlyPicture = (swap: Node) => {
   const drawn = JSON.stringify(swap.fragment);
-  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky|Wall))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky|Wall)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
+  return /"type":"(RegularElement"[^{}]*"name":"img|Component"[^{}]*"name":"(Shade|Sky|Wall|Blurred))"/.test(drawn) && !/"type":"(Component|RenderTag|RegularElement)"[^{}]*"name":"(?!(img|Shade|Sky|Wall|Blurred)")/.test(drawn) && !/"type":"RenderTag"/.test(drawn);
 };
 
 /** Nothing but a `Swap` or `Changing`: which of the two is a choice someone made, and each changes what it holds by itself. */
@@ -312,8 +316,9 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   if (!/elements\/(Text|Icon|Sign)\.svelte$/.test(file)) for (const match of markup.matchAll(/\sdata-share\b/g)) add(match.index, 'only Text, Icon and Sign let their ink through');
   // Icons come from one library, through one piece.
   for (const match of markup.matchAll(/<path\b/g)) add(match.index, 'no drawn icons, use Icon and take the picture from its library');
+  // `Pages` has Svelte keep the page that leaves. It moves nothing with that.
   // Anything else that runs on its own is something the glass has to chase.
-  if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
+  if (where === 'page' || !/^tools\/|materials\/linked\.svelte\.ts$/.test(file)) for (const match of markup.matchAll(/\brequestAnimationFrame\b|\.animate\(|['"]svelte\/(?:transition|animate|motion)['"]|\s(?:transition|in|out|animate):\w+|\.style\.transition\b/g)) if (!(file.endsWith('layout/Pages.svelte') && match[0] === ' out:stays')) add(match.index, `${match[0].trim()} moves on its own, use materials/linked.svelte.ts so it stays with the glass`);
   // Where a phone begins is said once.
   for (const match of markup.matchAll(/\b(?:innerWidth|screen)(?:\.current)?\s*[<>]=?\s*[\d(]/g)) add(match.index, 'the size of a screen is in tokens/screen.ts, use screen.phone or screen.narrow');
   // Every watcher answers on its own, and the glass is drawn again for each.
@@ -337,8 +342,8 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   return problems;
 }
 
-/** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
-const shared = ['tone', 'share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high'];
+/** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. The pill of a `Chat` hands its bar how `broad` it may be. */
+const shared = ['tone', 'share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high', 'broad'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

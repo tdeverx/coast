@@ -11,10 +11,10 @@ export type { Scene };
 export type Moment = 'new' | 'halfway' | 'seen';
 export const momentOf = ({ watched, left }: Pick<Facts, 'watched' | 'left'>): Moment => (watched ? 'seen' : left ? 'halfway' : 'new');
 
-export type Row = 'story' | 'friends' | 'cast' | 'trailers' | 'set' | 'about';
+export type Row = 'friends' | 'cast' | 'trailers' | 'set' | 'about';
 /** What stands under each other. First what helps you choose, then who that was again, and at last what others made of it. */
 export const rowsOf: Record<Moment, Row[]> = {
-  new: ['story', 'trailers', 'cast', 'friends', 'set', 'about'],
+  new: ['trailers', 'cast', 'friends', 'set', 'about'],
   halfway: ['cast', 'friends', 'set', 'trailers', 'about'],
   seen: ['friends', 'cast', 'trailers', 'set', 'about'],
 };
@@ -29,7 +29,7 @@ export function placeAt(name: string, scenes: Scene[], at: number, here: number,
   const soft = picture && sizedArtwork(picture, 'tiny');
   return {
     id: `${which} ${ahead}`, ahead, name: scene ? (!ahead && scene.name) || `Scene ${which + 1}` : name, line: ahead ? 'Still ahead of you' : undefined,
-    at: clock(at), rest: `${spoken(length - at)} left`, art: ahead ? soft : picture && cardOf(picture), whole: ahead ? soft : picture,
+    at: clock(at), rest: `−${clock(length - at)}`, art: ahead ? soft : picture && cardOf(picture), whole: ahead ? soft : picture,
   };
 }
 /** The line beside the buttons while someone looks at another place in it. */

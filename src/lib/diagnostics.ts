@@ -19,6 +19,7 @@ export const diagnosticEvents = [
   'job.item-skipped',
   'job.failed',
   'browser.error',
+  'browser.glass-stopped',
   'browser.image-failed',
   'browser.rejection',
   'browser.request-failed',
@@ -40,6 +41,7 @@ export const diagnosticEvents = [
 export type DiagnosticEvent = (typeof diagnosticEvents)[number];
 export const browserDiagnosticLevels = {
   'browser.error': 'error',
+  'browser.glass-stopped': 'warn',
   'browser.image-failed': 'warn',
   'browser.rejection': 'error',
   'browser.request-failed': 'warn',
@@ -104,6 +106,7 @@ export const eventMessages: Record<DiagnosticEvent, string> = {
   'job.item-skipped': 'Background job skipped one item.',
   'job.failed': 'Background job failed.',
   'browser.error': 'Browser error detected.',
+  'browser.glass-stopped': 'Glass stopped and comes back by itself.',
   'browser.image-failed': 'An image could not be displayed.',
   'browser.rejection': 'Unhandled browser rejection detected.',
   'browser.request-failed': 'Browser request failed.',
@@ -160,6 +163,7 @@ export function safeFields(input: Record<string, unknown> = {}) {
     'bufferedSeconds',
     'count',
     'expired',
+    'graphicsCards', 'graphicsBytes',
     'pid', 'uptimeMs', 'rssBytes', 'heapUsedBytes', 'externalBytes', 'cpuUserMs', 'cpuSystemMs',
     'cgroupBytes', 'cgroupLimitBytes', 'cgroupOom', 'cgroupOomKills', 'cgroupAnonBytes', 'cgroupFileBytes',
     'connectionsOpened', 'connectionsClosed', 'connectionFailures', 'operationFailures',
@@ -181,6 +185,9 @@ export function safeFields(input: Record<string, unknown> = {}) {
     result.browserSource = String(input.browserSource);
   if (['AbortError','TimeoutError','NetworkError','NotAllowedError','TypeError','SyntaxError','RangeError','ReferenceError','SecurityError'].includes(String(input.browserError)))
     result.browserError = String(input.browserError);
+  if (['taken', 'refused', 'broken'].includes(String(input.glassStop))) result.glassStop = String(input.glassStop);
+  // A built file of Coast with its line and column.
+  if (typeof input.codePlace === 'string' && /^[a-z]{1,20}\/[\w.-]{1,80}\.js:\d{1,7}:\d{1,7}$/.test(input.codePlace)) result.codePlace = input.codePlace;
   if (input.mediaType === 'video' || input.mediaType === 'audio') result.mediaType = input.mediaType;
   if (['direct', 'hls'].includes(String(input.delivery))) result.delivery = String(input.delivery);
   if (['start', 'reconfigure', 'fallback', 'shared'].includes(String(input.playbackChange))) result.playbackChange = String(input.playbackChange);
