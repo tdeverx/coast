@@ -7,7 +7,7 @@
   import { untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
+  import { Button, Card, Cell, Cells, Deck, Hero, Page, Rank, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
   import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { MediaInsights } from '#lib/media/details.js';
@@ -278,7 +278,8 @@
     {#if stage === 'ready' && item}
       {#if show}<Episodes bind:this={row} all={episodes === 'failed' ? 'failed' : episodes && list} from={begins} {chosen} bind:opened onlook={(one) => (watched = one)} onchoose={choose} />
       {:else if detail?.members.length && !from.visits}
-        <Section title="In this collection" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one (one.id)}<Title title={shownOf(one)} onpoint={(is) => { if (is) watched = one.id; }} />{/each}</Section>
+        <!-- In the order it is seen, each with its number, and what you have seen has its tick whichever badges you picked. -->
+        <Section title="In order" bind:this={titles} at={Math.min(members.length - 1, Math.floor(reach))} steps>{#each members as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still guide onpoint={(is) => { if (is) watched = one.id; }} /></Rank>{/each}</Section>
       {/if}
       {#if after.length}<Section title="What comes next" size="large" steps>{#each after as one (one.id)}<Title large title={shownOf(one)} />{/each}</Section>{/if}
       {#each rows as which (which)}{@render part(which)}{/each}
