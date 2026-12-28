@@ -5,7 +5,7 @@ import type {ProgressExperimentContent} from '../src/lib/progress-experiment';
 // Exercise the real mixed query builder and hydrator boundary with an authored
 // candidate set. Native SQL/metadata equivalence is checked separately on dev data.
 const moduleUrl=(source:string)=>`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const state={allEnabled:false,planners:[] as string[],count:95,queries:[] as {sql:string;params:unknown[]}[],hydrated:[] as string[][],viewers:[] as string[],mediums:[] as string[],comic:false,abortAtCount:undefined as AbortController|undefined,featureReads:0,historyReads:0,sharedLater:false,savedPresence:[] as {viewer:string;includeFavourites:boolean}[]};
+const state={allEnabled:false,planners:[] as string[],count:95,queries:[] as {sql:string;params:unknown[]}[],hydrated:[] as string[][],sources:[] as string[][],viewers:[] as string[],mediums:[] as string[],comic:false,abortAtCount:undefined as AbortController|undefined,featureReads:0,historyReads:0,sharedLater:false,savedPresence:[] as {viewer:string;includeFavourites:boolean}[]};
 const id=(n:number)=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const ids=()=>Array.from({length:state.count},(_,index)=>id(index+1));
 const database=drizzle(async(query,params)=>{
@@ -46,6 +46,10 @@ const fixture=await import(fixtureUrl);fixture.install({database,state,ids});
 let code=new Bun.Transpiler({loader:'ts'}).transformSync(await Bun.file(new URL('../src/lib/server/queries/progress-experiment.ts',import.meta.url)).text());
 const progressFixtureUrl=moduleUrl(`export * from ${JSON.stringify(fixtureUrl)};
   export {gameProgressRecency,readingProgressRecency} from ${JSON.stringify(progressQuery)};`);
+// Which of the visible titles can be played is asked once per page, for that page only.
+const mediaFixtureUrl=moduleUrl(`export * from ${JSON.stringify(import.meta.resolve('../src/lib/server/queries/media'))};
+  import {fixture} from ${JSON.stringify(fixtureUrl)};
+  export const permittedWorkSources=async(_viewer,ids)=>{fixture.state.sources.push(ids);return new Set(ids);};`);
 code=code.replaceAll('from "./progress"',`from ${JSON.stringify(progressFixtureUrl)}`);
 for(const path of ['#lib/collection/query.server.js','../features','../db','./lists','./paused-progress','./profile'])code=code.replaceAll(`from "${path}"`,`from ${JSON.stringify(fixtureUrl)}`);
 const resolve:Record<string,string>={
@@ -57,7 +61,7 @@ const resolve:Record<string,string>={
   '../db/schema':import.meta.resolve('../src/lib/server/db/schema'),
   '../db/read-cancellation':import.meta.resolve('../src/lib/server/db/read-cancellation'),
   '../experimental':import.meta.resolve('../src/lib/server/experimental'),
-  './media':import.meta.resolve('../src/lib/server/queries/media'),
+  './media':mediaFixtureUrl,
   './viewing-recency':import.meta.resolve('../src/lib/server/queries/viewing-recency'),
   '#lib/core/tracking/rewatch.server.js':import.meta.resolve('../src/lib/core/tracking/rewatch.server'),
   './pagination':import.meta.resolve('../src/lib/server/queries/pagination'),
@@ -65,7 +69,7 @@ const resolve:Record<string,string>={
 };
 for(const [path,resolved]of Object.entries(resolve))code=code.replaceAll(`from "${path}"`,`from ${JSON.stringify(resolved)}`);
 const {progressExperimentData}:typeof import('../src/lib/server/queries/progress-experiment')=await import(moduleUrl(code));
-const reset=()=>{state.allEnabled=false;state.planners=[];state.count=95;state.queries=[];state.hydrated=[];state.viewers=[];state.mediums=[];state.comic=false;state.abortAtCount=undefined;state.featureReads=0;state.historyReads=0;state.sharedLater=false;state.savedPresence=[];};
+const reset=()=>{state.allEnabled=false;state.planners=[];state.count=95;state.queries=[];state.hydrated=[];state.sources=[];state.viewers=[];state.mediums=[];state.comic=false;state.abortAtCount=undefined;state.featureReads=0;state.historyReads=0;state.sharedLater=false;state.savedPresence=[];};
 
 test('row demand hydrates twenty cards while expanded pages preserve exact totals and the sixty-card boundary',async()=>{
   reset();
@@ -92,6 +96,7 @@ test('candidate volume does not grow SQL parameter shape and availability is pro
   await progressExperimentData(id(999),{},{preview:true});
   expect(state.queries.map(query=>({sql:query.sql,parameters:query.params.length}))).toEqual(first);
   expect(state.hydrated.map(batch=>batch.length)).toEqual([20,20]);
+  expect(state.sources).toEqual(state.hydrated);
 });
 
 test('aborted requests do not begin planning or subsequent card hydration',async()=>{

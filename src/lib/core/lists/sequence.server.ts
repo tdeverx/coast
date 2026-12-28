@@ -26,6 +26,8 @@ export type SequenceSummary = {
 };
 type SequenceDatabase = Pick<Database, 'select' | 'execute'>;
 const BATCH_SIZE = 60;
+/** Only the next entry of each comes back, so more go at once: every batch is planned anew, which costs more than running it. */
+const NEXT_BATCH_SIZE = 300;
 const uuidSchema = v.pipe(v.string(), v.uuid());
 const sourceKey = (source: SequenceSource) => `${source.kind}:${source.id}`;
 const sequenceEventScope = () => sql`and (n.source_kind<>'playlist' or (ev.sequence->>'kind'='playlist'
@@ -163,8 +165,8 @@ export async function sequenceSummaries(userId: string, raw: SequenceSource[], d
 export async function nextSequenceEntries(userId: string, raw: SequenceSource[], db: SequenceDatabase = getDb(), airedEpisodes?: CoastConfig['metadataSource']) {
   const sources = [...new Map(v.parse(v.array(sequenceSourceSchema),raw).map(source => [sourceKey(source),source])).values()];
   const result = new Map<string,SequenceEntry>();
-  for (let offset=0;offset<sources.length;offset+=BATCH_SIZE) {
-    const batch=sources.slice(offset,offset+BATCH_SIZE);
+  for (let offset=0;offset<sources.length;offset+=NEXT_BATCH_SIZE) {
+    const batch=sources.slice(offset,offset+NEXT_BATCH_SIZE);
     await validateSources(userId,batch,db);
     const rows = await db.execute<SequenceEntry & {kind:SequenceSource['kind'];id:string}>(sql`${sequenceRows(userId,batch,undefined,undefined,airedEpisodes)}
       select distinct on(source_kind,source_id) source_kind as kind,source_id as id,entry_id as "entryId",
