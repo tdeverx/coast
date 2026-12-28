@@ -5,9 +5,14 @@
   "review": [
     "The new UI is laid out anew: For You and Upcoming are Home, and every type, genre, studio, network and person is Discover, which is rows, or Library, which is the one grid. The menu is gone and the search finds those places. Only pages of the new UI change.",
     "The answer that counts the library's types also gives six covers per type. It reads what the person may already see and nothing else answers differently.",
+    "Rows of what is like a title can be asked for up to eight titles in one request. Each answer is what the single request gives for that title, read with the same rights, so a page that brings several such rows near asks once instead of once per row.",
     "The counts of where the old UI's pieces are used move with the pages. The register itself only gains this record."
   ],
   "files": {
+    "src/lib/server/api/index.server.ts": {
+      "previous": "6bf8d648e71c59ee7c96e52abb2e35ae23032c9435e447236e51426fa4463543",
+      "current": "2e3e70a781d2e7392b9ae2667ab6d3cbaf9ce2268663214355b0872fa6e5f531"
+    },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "c7d107283a56266af77e06e6ae2b790c20fb6fd88ca4c4bfa4dbd99c0f7c1189",
       "current": "e66574d3b7bfce1158858b31943c8551b90eb01796d491bfe2fb43393c552898"
