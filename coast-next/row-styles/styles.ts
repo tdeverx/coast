@@ -16,13 +16,13 @@ export type Style = { n: number; part: Part; id: string; name: string; looks: Lo
 const style = (id: string, name: string, looks: Look[], when?: string): Omit<Style, 'n' | 'part'> => ({ id, name, looks, when });
 const look = (id: string, name: string, on: PlaceId[], when?: string): Look => ({ id, name, on, when });
 const titles = [
-  style('name', 'A plain name', [look('plain', 'Only the name', ['for-you']), look('leads', 'Leads to all of it', ['for-you', 'movie', 'show'], 'When there is more than fits in the row.')], 'What a row has when nothing says it better.'),
+  style('name', 'A plain name', [look('plain', 'Only the name', ['for-you'])], 'What a row has when it leads nowhere. One that does has its name cut out.'),
   style('cutout', 'Name cut out of artwork', [
     look('like', 'More like one', ['for-you']), look('because', 'Because you liked', ['for-you']), look('meets', 'One meets another', ['for-you']),
-    look('genre', 'A genre', ['for-you'], 'The picture in the name follows the card you point at.'), look('from', 'From a network or studio', ['for-you']),
+    look('genre', 'A genre', ['for-you'], 'Leads to all of it. The picture in the name follows the card you point at.'), look('from', 'From a network or studio', ['for-you']),
+    look('before', 'Before a movie', ['for-you', 'later', 'upcoming'], 'While something you follow is coming, with what to watch before it.'), look('season', 'Before a new season', ['for-you', 'later', 'upcoming'], 'While something you follow is coming, with what to watch before it.'),
     look('whole', 'A whole list or genre', ['lists', 'genres']), look('chapter', 'A chapter', ['list']),
   ], 'A long name goes on to the next line, word by word. Press it to open what it names.'),
-  style('before', 'Before the next one', [look('movies', 'With movies', ['for-you', 'later', 'upcoming']), look('episodes', 'With episodes', ['for-you', 'later', 'upcoming'])], 'While something you follow is coming, with what to watch before it.'),
   style('in-time', 'Over by a time', [look('clock', 'With a clock', ['for-you'])], 'Between 17:00 and 23:00. Press the time for half an hour later.'),
   style('stars', 'What you gave stars', [look('stars', 'With your stars', ['for-you'])], 'Once you have rated a few. Press a star for another rating.'),
   style('loved', 'Friends love these', [look('faces', 'With their faces', ['for-you'])], 'When friends share their ratings. Point at a card to see who loved it.'),
