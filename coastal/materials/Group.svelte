@@ -28,7 +28,7 @@
 {:else}{@const made = drawn(material, undefined, undefined, undefined, 1, { of: here() })}<GlassGroup class="coastal-group" data-gap={gap} data-at={at} data-down={down ? '' : undefined} options={light.on ? { ...made, adaptive: false } : made}>{@render children()}</GlassGroup>{/if}
 
 <style>
-  :global(.coastal-group) { display: flex; align-items: center; width: max-content; }
+  :global(.coastal-group) { display: flex; align-items: center; width: max-content; max-width: 100%; }
   :global(.coastal-group[data-at='top']) { align-items: start; }
   :global(.coastal-group[data-at='bottom']) { align-items: end; }
   :global(.coastal-group[data-down]) { flex-direction: column; align-items: stretch; width: auto; }
