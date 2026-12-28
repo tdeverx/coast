@@ -25,7 +25,7 @@
   const alone = $derived(screen.phone && search.open);
   $effect(() => { if (search.open) hub.open = false; });
   $effect(() => hub.stop);
-  let wide = $state(0), over = $state(false), controls = $state(false), stands = $state(0), volume = $state(70), look = $state<number>(), stops = $state('Off');
+  let wide = $state(0), over = $state(false), controls = $state(false), stands = $state(0), volume = $state(70), look = $state<number>(), stops = $state('Off'), sings = $state(true);
 
   const read = heard.chapters.map(({ title, number, minutes }): Item => ({ id: number === 1 ? heard.id : `${heard.id} ${number}`, kind: 'song', as: 'book', title: heard.name, line: `${number}. ${title}`, art: heard.art, at: number === 1 ? heard.at : 0, length: number === 1 ? heard.length : minutes * 60, chapters: [{ at: 0, title }], short: { name: `${number}. ${title}`, line: `${minutes} min` } }));
   const sung: Item = { id: song.id, kind: 'song', as: 'record', title: song.name, line: song.by, art: song.art, at: song.at, length: song.length };
@@ -49,14 +49,16 @@
   untrack(() => begins(number));
   $effect(() => { const hears = () => go(numberIn()); addEventListener('hashchange', hears); return () => removeEventListener('hashchange', hears); });
   const does: Does = { go, hear };
-  const lines = $derived(playback.last.id === heard.id ? heard.lines : playback.last.id === song.id ? song.lines : undefined);
+  /** What it says. The words of a song can be turned off, and then the record has the room. */
+  const said = $derived(playback.last.id === heard.id ? heard.lines : playback.last.id === song.id ? song.lines : undefined);
+  const lines = $derived(sings || playback.last.id !== song.id ? said : undefined);
   const turning = $derived({ ...record, on: Math.max(0, pressed.findIndex(({ id }) => id === playback.last.id)), onpick: (track: number) => playback.pick(pressed[track]!.id) });
   const now = $derived(playback.playing && { id: playback.playing.id, at: playback.playing.at, paused: playback.playing.paused });
   const player = $derived.by((): Held | undefined => {
     if (!playback.whole) return;
     const { last: playing, flip, stop, seek, back, skip } = playback, reads = playing.title === heard.name;
     return { hands, playing, volume: screen.phone ? undefined : volume, muted: playback.muted, onplay: flip, onstop: stop, onseek: seek, onback: back, onskip: skip, onvolume: (to) => { volume = to; playback.muted = false; }, onmute: () => { playback.muted = !playback.muted; },
-      pages: [...(reads ? [{ id: 'sleep', icon: 'moon' as const, label: 'Stop by itself', menu: sleep }] : []), { id: 'list', icon: 'list' as const, label: reads ? 'Chapters' : 'Up next', content: list }] };
+      pages: [...(reads ? [{ id: 'sleep', icon: 'moon' as const, label: 'Stop by itself', menu: sleep }] : []), ...(said && !reads ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: sings, onclick: () => (sings = !sings) }] : []), { id: 'list', icon: 'list' as const, label: reads ? 'Chapters' : 'Up next', content: list }] };
   });
   const at = $derived(look ?? book.page), what = (page: number) => { const one = chapterAt(page); return { id: one.title, name: one.title, line: book.name, at: `Page ${Math.max(1, Math.round(page))}`, rest: `${book.pages - Math.round(page)} to go` }; };
   const none = () => {};
