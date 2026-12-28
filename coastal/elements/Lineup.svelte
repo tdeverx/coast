@@ -77,7 +77,7 @@
       if (event.pointerType === 'touch') wait = setTimeout(take, waits.holds);
     }, { signal });
     // On the window, so a fast hand never loses it.
-    addEventListener('pointermove', (event) => {
+    addEventListener('pointermove', (event: PointerEvent) => {
       if (event.pointerId !== pointer) return;
       at = event.clientY;
       if (held === id) return put();
@@ -85,7 +85,7 @@
       const touch = event.pointerType === 'touch';
       if (Math.hypot(event.clientX - from.x, event.clientY - from.y) > (touch ? moves.swipes : moves.drags)) (touch ? drop : take)();
     }, { signal });
-    for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, (event) => { if (event.pointerId === pointer) drop(); }, { signal });
+    for (const end of ['pointerup', 'pointercancel'] as const) addEventListener(end, (event: PointerEvent) => { if (event.pointerId === pointer) drop(); }, { signal });
     // What scrolls under a hand that holds still moves the list, not the piece.
     addEventListener('scroll', () => { if (held === id) put(); }, { signal, capture: true, passive: true });
     node.addEventListener('touchmove', (event) => { if (held === id) event.preventDefault(); }, { signal, passive: false });
