@@ -8,7 +8,7 @@ export type Own =
   | { row: 'collection'; day: number } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
-  | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
+  | { row: 'because'; seed: RowSeed } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
   | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean }
   | { row: 'by'; of: 'network' | 'studio'; name: string } | { row: 'here'; kind: Kind }
   | { row: 'found'; kind: Kind; variant: BrowseVariant; genre?: string };
@@ -36,8 +36,9 @@ const EVENING = [17, 23] as const;
 export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Spread[] {
   if (!plan) return [{ row: 'new' }, { row: 'across' }, { row: 'friends' }, { row: 'worth' }];
   const { seeds, genres } = plan, liked = seeds.filter((seed) => seed.liked), start = (many: number) => (many ? day % many : 0);
+  const like = from(seeds, start(seeds.length) + 3, 1)[0], because = liked.filter((seed) => seed !== like);
   const known: Own[] = [
-    ...(seeds.length ? [{ row: 'like' as const, seed: from(seeds, start(seeds.length) + 3, 1)[0]! }] : []),
+    ...(like ? [{ row: 'like' as const, seed: like }] : []),
     ...(genres.length ? [{ row: 'genre' as const, genre: from(genres, start(genres.length), 1)[0]! }] : []),
     ...(seeds.length > 2 ? [{ row: 'meets' as const, seeds: from(seeds, start(seeds.length), 4) }] : []),
   ];
@@ -52,7 +53,7 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
     { row: 'new' },
     { row: 'across' },
     ...when(plan.popular, { row: 'top' as const, kind: 'movie' as const }),
-    ...when(liked.length > 1, { row: 'because' as const, seeds: from(liked, start(liked.length), 3) }),
+    ...from(because, start(because.length), 1).map((seed) => ({ row: 'because' as const, seed })),
     { row: 'friends' },
     ...when(plan.nights, { row: 'nights' as const }),
     { row: 'worth' },

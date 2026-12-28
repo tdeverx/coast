@@ -8,7 +8,7 @@ import type { MediaView } from '#lib/ui/types.js';
 import { isWide, picturesOf } from '../pictures';
 import type { Detail } from '../title/pages';
 import { heroOf, nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, featuredOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, featuredOf, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import type { Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
@@ -50,11 +50,7 @@ export class Asks {
         const items = (await this.#items('discover/browse', { category: 'screen', variant: 'provider-popular', kind: own.kind })).slice(0, 10);
         return items.length < 10 ? undefined : { cards: items.map((item, at) => card(item, [item.genres?.[0], item.year].filter(Boolean).join(', '), { place: at + 1 })) };
       }
-      case 'because': {
-        const lists = await Promise.all(own.seeds.map((seed) => this.#like(seed)));
-        return { cards: inTurns(lists, MANY).map(({ item, from }) => card(item, `Like ${nameOf(own.seeds[from]!.item)}`, { seed: own.seeds[from]!.item })) };
-      }
-      case 'like': return { cards: (await this.#like(own.seed)).slice(0, MANY).map((item) => card(item, shares(item, own.seed.item))) };
+      case 'because': case 'like': return { cards: (await this.#like(own.seed)).slice(0, MANY).map((item) => card(item, shares(item, own.seed.item))) };
       case 'meets': {
         // The first two that have enough between them.
         const lists = await Promise.all(own.seeds.map((seed) => this.#like(seed)));

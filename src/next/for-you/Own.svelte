@@ -40,16 +40,17 @@
     const of = genre ? `${(getProviderGenre(genre)?.label ?? genre).toLowerCase()} ${kinds[kind]}` : kinds[kind];
     return variant.endsWith('upcoming') ? `${upper(of)} coming soon` : variant.endsWith('rated') ? `Top rated ${of}` : variant.endsWith('popular') ? `Popular ${of}` : variant === 'library' ? `${upper(of)} to play now` : `Discover ${of}`;
   };
-  const genre = $derived(own.row === 'genre' ? [upper(own.genre), own.kind && kinds[own.kind], own.here && 'to play now'].filter(Boolean).join(' ') : own.row === 'by' ? own.name : ''), lead = $derived(own.row === 'because' ? over?.seed ?? own.seeds[0]!.item : undefined);
+  const genre = $derived(own.row === 'genre' ? [upper(own.genre), own.kind && kinds[own.kind], own.here && 'to play now'].filter(Boolean).join(' ') : own.row === 'by' ? own.name : '');
   const shown = $derived(over ?? cards[0]);
+  /** The same row in other words, for one they said they like. */
+  const alike = $derived(own.row === 'because' ? 'Because you liked' : 'More like');
   /** by hand: as many faces as fit a title */
   const FACES = 5;
   const everyone = $derived([...new Map(cards.flatMap(({ faces = [] }) => faces).map((face) => [face.name, face])).values()]);
   const name = $derived.by(() => {
     switch (own.row) {
       case 'top': return own.kind === 'movie' ? 'Top 10 movies' : 'Top 10 shows';
-      case 'because': return 'Because of what you liked';
-      case 'like': return `More like ${nameOf(own.seed.item)}`;
+      case 'because': case 'like': return `${alike} ${nameOf(own.seed.item)}`;
       case 'meets': return all?.meet ? all.meet.map(nameOf).join(' meets ') : 'Between two you know';
       case 'genre': return genre;
       case 'by': return `From ${own.name}`;
@@ -71,14 +72,13 @@
       case 'collection': case 'collections': return 'Collections';
     }
   });
-  const says = $derived(own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
+  const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   const later = () => line.choose(ends.all[(ends.all.indexOf(Number(choice)) + 1) % ends.all.length]!);
 </script>
 
 {#snippet named(item: MediaView)}<Cutout text={nameOf(item)} art={wideOf(item)} onclick={() => open(item.id)} />{/snippet}
 {#snippet lovedSays()}<Swap id={over?.title.id ?? ''} what={over?.faces ? { faces: over.faces, says: `${and(over.faces.map(({ name }) => name))} loved this` } : { faces: everyone, says: name }} fit>{#snippet children({ faces, says })}<Stack across gap="nest"><Heads faces={faces.slice(0, FACES)} /><Text role="title">{says}</Text></Stack>{/snippet}</Swap>{/snippet}
-{#snippet likeSays()}<Text role="title">More like</Text>{#if own.row === 'like'}{@render named(own.seed.item)}{/if}{/snippet}
-{#snippet becauseSays()}<Text role="title">Because you liked</Text>{#if lead}<Swap id={lead.id} what={lead} fit>{#snippet children(item)}{@render named(item)}{/snippet}</Swap>{/if}{/snippet}
+{#snippet likeSays()}<Text role="title">{alike}</Text>{#if own.row === 'like' || own.row === 'because'}{@render named(own.seed.item)}{/if}{/snippet}
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
 {#snippet beforeEnd()}{#if all?.on}{@const when = untilOf(all.on)}{@const first = all.ready ? 'You’re ready' : all.minutes ? `${long(all.minutes)} to go` : ''}<Text quiet>{first ? `${first}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when}</Text>{/if}{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}

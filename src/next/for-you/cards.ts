@@ -9,8 +9,6 @@ import { nameOf, shownOf, type Shown } from '../titles';
 
 export type One = {
   title: Shown;
-  /** The one it is like, for a title that goes along. */
-  seed?: MediaView;
   /** What stands before it: a place, a day or a decade, with a few words over it. */
   place?: number | string; label?: string;
   /** For a ticket: which evening, when, and who else was there. `faces` is also who loves it. */
@@ -111,9 +109,3 @@ export const watchedIn = (when: string | undefined, now = new Date()) => {
   const date = new Date(when);
   return `Watched in ${date.toLocaleDateString('en-GB', date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}`;
 };
-/** In turns from each, and nothing twice. */
-export function inTurns<Item extends { id: string }>(lists: Item[][], many: number): { item: Item; from: number }[] {
-  const seen = new Set<string>(), all: { item: Item; from: number }[] = [];
-  for (let at = 0; all.length < many && lists.some((list) => at < list.length); at++) lists.forEach((list, from) => { const item = list[at]; if (item && !seen.has(item.id) && all.length < many) { seen.add(item.id); all.push({ item, from }); } });
-  return all;
-}
