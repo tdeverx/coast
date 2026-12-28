@@ -62,9 +62,9 @@
   const between = $derived.by(() => {
     if (!screen.narrow || !sizes.width) return sizes.gap;
     const round = Number(plays) + 2 * Number(social) + Number(leaves) + Number(over.out), signs = Number(backs) + Number(ons) + Number(skips) + pages.length + Number(player.volume !== undefined) + Number(flips);
-    // Where a sign stands at an end and no glass, half of what is between two is left beside it, so it stays clear of the round corner.
-    const bare = Number(!plays) + Number(!(social || leaves));
-    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare / 2);
+    // Where a sign stands at an end and no glass it stays clear of the round corner: all of what is between two before the first one, half of it after the last.
+    const bare = Number(!plays) + Number(!(social || leaves)) / 2;
+    return (sizes.width - round * sizes.control - signs * sizes.icon) / Math.max(1, round + signs - 1 + bare);
   });
   $effect(() => { if (between) hands.between = between; });
   // How far the volume comes out at the side of the end buttons, where it stops short of the first of them, and at the side of the line, which makes the room that lacks there.
