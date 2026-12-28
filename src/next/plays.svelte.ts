@@ -3,6 +3,8 @@
 import type { SequenceContext, SequenceSource } from '#lib/media/sequence.js';
 import { openReading } from '#lib/reading/client.svelte.js';
 import type { MediaView } from '#lib/ui/types.js';
+import type { AudiobookAnswer } from '#lib/audiobooks/model.js';
+import type { Listening } from './listening/listening.svelte';
 import { told } from './notes/told';
 
 export type How = { edition?: string; fromStart?: boolean; /** Where it begins, in seconds, when that is not where someone left off. */ startSeconds?: number; sequence?: SequenceContext; /** What goes on after it: the series or the collection. */ continuationId?: string };
@@ -25,6 +27,10 @@ class Plays {
   /** A book or a comic, in the reader, where you left it. */
   read = (thing: { workId?: string }) => (thing.workId ? void openReading(thing.workId).catch((cause) => told.failed('Opening', cause))
     : told.say({ icon: 'book', title: 'This can’t open yet', line: 'Coast is still finding it in your library' }));
+  /** What someone listens to, set by the shell. */
+  ears = $state.raw<Listening>();
+  /** An audiobook, where you left it or from a second on. */
+  listen = (book: AudiobookAnswer, from?: number) => (this.ears ? void this.ears.open(book, from).catch((cause) => told.failed('Listening', cause)) : this.other());
   other = () => told.say({ icon: 'play', title: 'Playing isn’t here yet', line: 'It comes with the player' });
 }
 export const plays = new Plays();

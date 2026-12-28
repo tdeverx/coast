@@ -40,6 +40,8 @@
   import { player, stopPlayback } from '#lib/playback/client.svelte.js';
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { leaveSynced, pollSynced, restoreSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+  import Listen from './listening/Listen.svelte';
+  import { Listening } from './listening/listening.svelte';
   import { Playback } from './player/playback.svelte';
   import { Talk } from './player/talk.svelte';
   import { closeReading, reader } from '#lib/reading/client.svelte.js';
@@ -175,10 +177,12 @@
 
   // What plays, for every page. Cards, menus and pages start it through `plays`.
   const playback = new Playback();
+  /** The audiobook someone listens to. It stops for whatever else plays. */
+  const listening = new Listening(playback);
   /** What someone reads: a book, a comic or a document. */
   const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
   /** Something has the whole screen. */
-  const full = $derived(playback.whole || reading.open || picking.open);
+  const full = $derived(playback.whole || listening.whole || reading.open || picking.open);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
@@ -190,10 +194,10 @@
   /** The foot of the page is there for what the page has there. */
   const free = $derived(!full && !alone && !picks.on && !(making.on && !listing) && !(screen.narrow && hub.open)), goes = $derived(free ? along.is : undefined);
   // What is said stands over the bar of a page, as over the controls of a film.
-  const lifted = $derived(!playback.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
+  const lifted = $derived(!playback.whole && !listening.whole && !goes && said && (screen.phone || side() === 'middle') ? stands : 0);
   /** The chat of the party you are in. */
   const talk = new Talk(() => user?.id, () => levelOf(user, user?.areas ?? openAreas, 'people') === 'change');
-  $effect(() => { plays.with = playback; return () => { plays.with = undefined; }; });
+  $effect(() => { plays.with = playback; plays.ears = listening; return () => { plays.with = plays.ears = undefined; }; });
   let wide = $state(0), over = $state(false);
   // What the shared workings have to say, like progress that could not be saved, is said here as a note, once each.
   let heard = '';
@@ -209,6 +213,7 @@
   $effect(() => {
     const can = data.capabilities, kind = (audio: boolean) => (audio ? can.music : can.screen);
     if ((player.session || player.loading) && (!can.playback || (player.session && !kind(player.session.mediaType === 'audio')) || (player.loading && !kind(player.preparationMediaType === 'audio')))) void stopPlayback();
+    if (listening.book && (!can.playback || !can.book)) listening.stop();
     if ((reader.session || reader.loading) && (!can.reader || (reader.session && !can[reader.session.kind]))) void closeReading(true, false);
     if (syncedPlayer.room && !can.parties) void leaveSynced(true);
   });
@@ -285,29 +290,31 @@
   {#if foot.is}{@render foot.is(free && !said)}{/if}
 {/snippet}
 
-{#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
+{#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls && !listening.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
 {#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} /></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
-  <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && (search.paged || search.narrowed)) && (!full || picking.open || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
+  {@const small = playback.small ? playback : listening.playing ? listening : undefined}
+  <Player playing={playback.small ?? listening.playing ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={small === listening ? undefined : away ? reading.host : playback.host} onplay={(small ?? playback).flip} onskip={(small ?? playback).skip} onstop={small?.stop ?? (away ? reading.stop : playback.stop)} onseek={small?.seek ?? (away ? reading.toPage : playback.seek)} onfull={small?.full ?? (away ? reading.again : playback.full)}>
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && (search.paged || search.narrowed)) && (!full || picking.open || !!playback.upNext || playback.controls || listening.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
 
 {#snippet who()}<Stage art={switching.art} open={picking.open} ongone={picking.gone} who={picking.person?.name}>{#if picking.person}<Face {picking} />{/if}</Stage>{/snippet}
 {#snippet stage()}<Whole {playback} {talk} part="stage" covered={hub.open} under={said || (loud.length && playback.hands.shows) ? stands : 0} />{/snippet}
+{#snippet ears()}<Listen {listening} {playback} covered={hub.open} under={said ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet card()}<Stage open={dressing} ongone={() => (dressed = undefined)} over={dressing ? example : undefined} />{/snippet}
 {#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={() => dressed!, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
-{#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
+{#snippet held()}<Whole {playback} {reading} {listening} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
-{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
+{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
-<Frame {content} stage={picking.there ? who : playback.there ? stage : reading.there ? book : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

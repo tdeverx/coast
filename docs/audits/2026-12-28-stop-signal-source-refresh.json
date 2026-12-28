@@ -1,0 +1,19 @@
+{
+  "epoch": "stop-signal-2026-12-28",
+  "baseline": "f6b8554b08e651f3b36118bb259976d4690abb01",
+  "blanketAcceptance": false,
+  "review": [
+    "The process that starts the application listened for a stop only after starting it. A stop in between ended that process alone. It now listens first.",
+    "Reproduced with tests/container-application.test.ts on a busy machine: 18 of 96 runs failed before, none of 200 after."
+  ],
+  "files": {
+    "scripts/container-application.ts": {
+      "previous": "2219b68edc649811308e5ef6205f55fb4e105a20e0804816a02314a69650c6b7",
+      "current": "ff853f80a701108d45c36aabe9a758635c33e20e3b02b88242c91740161ed804"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "75fc58dbe237ba7c441d4a3aae22c08eaf75599ec1000ab37a73206072695606",
+      "current": "fd4a1755472f89cc950eba99086e2e36e5f3fb63e5abbea2e4c99ea34e99ce94"
+    }
+  }
+}

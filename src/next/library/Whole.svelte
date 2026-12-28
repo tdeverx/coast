@@ -35,7 +35,7 @@
 
 <Page hero={none ? nothing : going ? lead : undefined}>
   {#if !none}
-    {#if going}<Progress {known} {revision} filter={{ type: going, here: false }} />{:else if rows?.items.length}<Rows visit={rows} {known} name="Music" />{/if}
+    {#if going}<Progress who={page.data.user?.id ?? ''} {known} {revision} filter={{ type: going, here: false }} />{:else if rows?.items.length}<Rows visit={rows} {known} name="Music" />{/if}
     <Grid {shelf} name={kind === 'music' ? 'Albums' : place.name} settings={settingsOf(shelf, { genres: shelf.all?.genres })} {known} />
   {/if}
 </Page>

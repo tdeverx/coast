@@ -75,6 +75,7 @@ import { trailerCrop, trailerPicture } from '#lib/playback/trailers.server.js';
 import { streamArtwork } from '#lib/providers/artwork.server.js';
 import { handleUpNext } from './up-next.server';
 import { handleGames } from './games.server';
+import { handleAudiobooks } from './audiobooks.server';
 import { handleReading } from './reading.server';
 import { handleGamePlaythroughs } from './game-playthroughs.server';
 import { handleSession } from './session.server';
@@ -398,7 +399,7 @@ export const handler: RequestHandler = async (event) => {
     }
 
     const context = { path, method, url, user, uid, subjectId, body, request, locals };
-    for (const dispatch of [handleUpNext, handleGames, handleReading, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
+    for (const dispatch of [handleUpNext, handleGames, handleReading, handleAudiobooks, handleGamePlaythroughs, handleSession, handleProfile, handleContinue, handleRewatch, handleTracking, handleRatings, handleMedia, handleLists, handleProviders, handleRequests, handlePlayback, handleNotifications, handleConflicts, handleQueue, handleSettings, handleAdmin]) {
       const response = await dispatch(context);
       if (response) return response;
     }

@@ -7,6 +7,7 @@ import {saveJellyfinAddedDates} from '#lib/providers/jellyfin/added-date.server.
 import { COMIC_VINE_BASE_URL } from '#lib/providers/comic-vine/adapter.server.js';
 import { idlePacingUntil, tmdbReadConcurrency } from '#lib/server/security/request-priority.js';
 import {importJellyfinReading} from './jellyfin-reading.server';
+import { audiobooksOf } from './jellyfin-audiobooks.server';
 import { persistMusic, observeMusicPageAccess } from '#lib/music/persistence.server.js';
 import { applyImportedMusicCount } from '#lib/music/sync-count.server.js';
 import { reconcileJellyfinBatch } from './jellyfin-finalization.server';
@@ -968,6 +969,7 @@ async function runJellyfinScan(
       access={...access,offset:page.nextOffset??start+page.items.length,total:page.total,done:page.nextOffset===null};
       await jobCheckpoint(access);
     }
+    if (featureConfig.experimentalBooks) await audiobooksOf({ adapter, connection, instance }, { access: scope === 'user', fence: tx => tx ? ensureConnected(tx, true) : ensureConnected() });
   }
   onStage?.('reconcile');
   if(seed&&!featureConfig.features.screen){

@@ -7,6 +7,7 @@ import { enabledCategories, selectedCategory } from '../experimental';
 import { getFeatureConfig } from '../features';
 import { hasPermittedWorkSource } from './media';
 import { pagination, PAGE_SIZE } from './pagination';
+import { progressOrder } from './progress-order';
 
 const pausedCandidates=(userId:string,category?:string)=>sql`
   select media_id as id, updated_at from tracking_state where ${!category || category === 'screen'} and user_id = ${userId} and paused
@@ -30,7 +31,7 @@ export async function pausedProgressPresent(userId:string,viewerId:string,catego
 export async function pausedProgressPage(
   userId: string,
   viewerId: string,
-  options: Pick<ProgressExperimentOptions, 'kind' | 'scope' | 'page'> & { category?: string },
+  options: Pick<ProgressExperimentOptions, 'kind' | 'scope' | 'page' | 'order'> & { category?: string },
   preview = false,
   signal?: AbortSignal,
 ) {
@@ -50,7 +51,7 @@ export async function pausedProgressPage(
       ${scope === 'available' ? sql`left join media on media.id = works.id` : sql``}
       where ${conditions}
     ), counts as (select count(*)::int as total from eligible)
-    select total, array(select id from eligible order by updated_at desc, id limit ${size}
+    select total, array(select id from eligible order by ${progressOrder(options.order, userId, sql`eligible.id`) ?? sql`updated_at desc`}, id limit ${size}
       offset (least(${options.page}, greatest(1, ceil(counts.total::numeric / ${size})::int)) - 1) * ${size}) as ids from counts`);
   signal?.throwIfAborted();
   const items = result.ids.length ? await workCards(userId, viewerId, result.ids, true, 'paused') : [];

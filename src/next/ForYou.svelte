@@ -18,9 +18,10 @@
   import { trailerOf } from './card/trailers';
   import { categoryEnabled, type MediumFeatures } from '#lib/experimental.js';
   import { isOf, kinds, type Any, type Choice } from './narrow';
-  import { keptOn, narrows } from './narrows.svelte';
+  import { narrows } from './narrows.svelte';
   import { useBar } from './search/bar.svelte';
   import Marks from './title/Marks.svelte';
+  import { filterOf, settingsOf, watching } from './progress/parts.svelte';
   import Progress from './progress/Progress.svelte';
   import { heroOf, shownOf, type Shown } from './titles';
 
@@ -36,17 +37,14 @@
   let lead = $state(0);
 
   /** What of it shows. A row with too little that fits is not there. */
-  const bar = useBar(), set = untrack(() => keptOn<{ kind: Any; here: '' | 'here' }>('for-you', me, { kind: '', here: '' })), kind = $derived(set.said.kind), here = $derived(set.said.here === 'here'), some = $derived(!!kind || here);
+  const bar = useBar(), set = untrack(() => watching(me)), kind = $derived(set.said.kind), here = $derived(set.said.here === 'here'), some = $derived(!!kind || here);
   /** Everything that is switched on here, so nothing can be picked that is not. */
   const on = $derived({ ...(page.data as unknown as MediumFeatures), features: may as MediumFeatures['features'] });
   const elsewhere: Choice<Any>[] = [{ value: 'album', label: 'Music' }, { value: 'book', label: 'Books' }, { value: 'comic', label: 'Comics' }, { value: 'game', label: 'Games' }];
   const others = $derived(elsewhere.filter(({ value }) => categoryEnabled(on, value === 'album' ? 'music' : value))), all = $derived([...(data.screen ? kinds : kinds.slice(0, 1)), ...others]);
   /** What is watched, or something else that has no part in the rows about that. */
   const watched = $derived(data.screen && (!kind || kind === 'movie' || kind === 'show'));
-  narrows(() => ((data.screen || others.length) && !bare ? { settings: [
-    { key: 'kind', label: 'Kind', icon: 'film', value: kind, choices: all, set: set.set('kind') },
-    { key: 'here', label: 'Ready to play', icon: 'play', value: set.said.here, choices: [{ value: '', label: 'All of it' }, { value: 'here', label: 'Only what can play now' }], set: set.set('here') },
-  ], clear: set.clear } : undefined));
+  narrows(() => ((data.screen || others.length) && !bare ? { settings: settingsOf(set, all), clear: set.clear } : undefined));
   const keeps = $derived((title: Shown) => isOf(title.kind, kind) && !(here && title.away)), fits = (item: ShelfItem) => !some || keeps(shownOf(item));
   const tops = $derived.by(() => { const fit = picked.filter(fits); return fit.length ? fit : picked; });
   /** Where each trailer is, once it was asked for. `null`: it has none. */
@@ -116,7 +114,7 @@
 {#key me}
   <Page hero={bare || leads.length ? hero : undefined}>
     {#if !bare && (data.screen || others.length)}
-      {#if watched}<Progress {known} {revision} filter={{ type: kind === 'movie' ? 'film' : kind === 'show' ? 'series' : 'all', here }} onclear={set.clear} onfilled={(filled) => (going = filled)} />{/if}
+      {#if watched}<Progress who={me} {known} {revision} filter={filterOf(set)} onclear={set.clear} onfilled={(filled) => (going = filled)} />{/if}
       <!-- What is watched always has the hero and what you are in the middle of, so there it is never empty. -->
       <Rows {visit} {known} {has} {first} name={all.find(({ value }) => value === kind)?.label} set={some ? { kind, keeps, clear: watched ? undefined : set.clear } : undefined} />
     {/if}
