@@ -25,11 +25,21 @@
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
   import { providePlays } from './plays.svelte';
+  import { REACHED, finished, nameOf, seen } from '../together/data';
+  import { social } from '../together/hooks';
+  import Saying from '../together/Saying.svelte';
+  import { provideCompany } from '../together/state.svelte';
+  import Story from '../together/Story.svelte';
+  import Thread from '../together/Thread.svelte';
 
-  const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
+  const core = provideCore(), company = provideCompany(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
   $effect(() => () => server.stop());
   $effect(() => { grey.on = core.greys; });
   opens.title = core.open; opens.place = core.place;
+  social.say = (thing) => { company.close(); company.saying = thing; core.hub = true; };
+  // What stands open beside a page belongs to where it was opened, so nothing of it is left for the next time.
+  $effect(() => { if (!core.hub) company.close(); });
+  $effect(() => { void core.at; untrack(() => { if (company.beside) { company.close(); core.hub = false; } }); });
   let wide = $state(0), over = $state(false);
   const alone = $derived(screen.phone && core.searching), covered = $derived(screen.narrow && core.hub);
 
@@ -60,16 +70,17 @@
       pages: [...(book ? [{ id: 'read', icon: 'book' as const, label: 'Read from here', onclick: () => { playback.leave(); core.openWork('book', book.id); } }] : []), ...(plays.said && !book ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: plays.sings, onclick: () => { plays.sings = !plays.sings; } }] : []), ...(playback.among ? [{ id: 'list', icon: 'list' as const, label: book ? 'Chapters' : 'Up next', content: among }] : [])] };
   });
   let lines = $state.raw<ChatLine[]>([]), number = 0;
-  const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
+  /** In a party it is said to whoever is in it. Otherwise it is said about what the page is of, at the place you are in it, and kept. */
+  const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; if (!core.party && core.title) company.say(seen(core.title), core.title.id === finished.id ? `Episode ${REACHED}` : core.title.kind === 'show' ? 'Episode 4' : 'The end', text); };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
   /** One of each, for the list of every page. */
   const some: Partial<Record<PageId, string>> = { title: 'loki', album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name, automation: 'queue' };
   /** What a step on the canvas can be set to, and Backstage. */
   const step = $derived(core.hub && !server.place && !backstage.trail.length ? server.beside : undefined), last = $derived(core.hub ? backstage.trail.at(-1) : undefined);
-  const deeper = $derived<SidePage | undefined>(last ? { id: last, title: backstage.titleOf(last), named: last.startsWith('whole/'), art: backstage.thing(last)?.shape === 'wide' ? backstage.thing(last)!.art : undefined, content: detail } : undefined);
+  const deeper = $derived<SidePage | undefined>(core.hub && company.talk ? { id: `talk ${company.talk.id}`, title: company.talk.who[0] === people[0]!.name ? 'You said' : `${company.talk.who[0]} said`, content: talk } : core.hub && company.saying ? { id: `say ${company.saying.id}`, title: 'Say something', content: saying } : last ? { id: last, title: backstage.titleOf(last), named: last.startsWith('whole/'), art: backstage.thing(last)?.shape === 'wide' ? backstage.thing(last)!.art : undefined, content: detail } : undefined);
 </script>
 
-<svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
+<svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (company.beside) company.close(); else if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
 {#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
@@ -80,7 +91,10 @@
 </Player>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={core.hub && !server.canvas} />{/snippet}
 {#snippet detail(_: boolean, page: SidePage)}<Detail id={page.id} stage={backstage} />{/snippet}
-{#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={step && !screen.narrow ? undefined : () => (core.hub = false)} page={step} preview={screen.narrow ? step?.preview : undefined} {deeper} back={deeper ? backstage.back : undefined}><Stack>
+{#snippet talk()}{#if company.talk}<Thread one={company.talk} />{/if}{/snippet}
+{#snippet saying()}{#if company.saying}<Saying thing={company.saying} />{/if}{/snippet}
+{#snippet hub()}<Side label="Every page, and what can be set" open={core.hub} onclose={step && !screen.narrow ? undefined : () => (core.hub = false)} page={step} preview={screen.narrow ? step?.preview : undefined} {deeper} back={company.beside ? company.close : deeper ? backstage.back : undefined}><Stack>
+  <Story />
   <Cells label="The server"><Cell icon="server" label="Backstage" line={rooms.map(({ name }) => name).join(', ')} value={backstage.needs.length ? String(backstage.needs.length) : undefined} opens onclick={() => backstage.enter()} /></Cells>
   <Stack gap="nest"><Text role="title">Try it another way</Text>
     <Cells>
@@ -96,7 +110,7 @@
     <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'library' || to === 'title' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
   {/each}</Cells></Stack>{/each}
 </Stack></Side><Asking />{/snippet}
-{#snippet player()}<Chat at="left" {lines} player={held ?? line} alone={!core.party} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
+{#snippet player()}<Chat at="left" {lines} player={held ?? line} alone={!core.party && !core.title} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
 {#snippet toast()}<Picking picks={core.picks} />{/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} {hub} {pill} {player} {toast} />

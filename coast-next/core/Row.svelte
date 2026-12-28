@@ -16,6 +16,8 @@
   import type { Card as Held, Line, Slice, Spec } from './rows';
   import Screen from './Screen.svelte';
   import Work from './Work.svelte';
+  import { talks } from '../together/data';
+  import Round from '../together/Round.svelte';
   let { one }: { one: Spec } = $props();
   const core = useCore();
   let row = $state<ReturnType<typeof Section>>(), near = $state<number>();
@@ -44,6 +46,7 @@
 
 {#if one.as === 'approved'}<Approved of={one.row!.of as 'cards'} look={one.row!.look} on={one.row!.on} />
 {:else if one.as === 'places'}<Places />
+{:else if one.as === 'talk'}{@const talk = talks.find(({ key }) => key === one.talk)}{#if talk}<Round {talk} bare />{/if}
 {:else if one.as === 'progress'}<Section title={one.name} href={`#library-${idOf({ part: core.kindNow, from: core.partNow })}`} end={segments} shown={core.partNow}>{#if watched}{#each inPart(core.partNow, (core.kindNow || 'all') as Of).slice(0, 12) as it (it.title.id)}<One one={it} />{/each}{:else}{#each going[core.kindNow as Exclude<Kind, 'album'>][part] as work (work.id)}<Work {work} />{/each}{/if}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list>
