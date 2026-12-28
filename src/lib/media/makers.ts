@@ -4,7 +4,7 @@ import type { MediaView } from '#lib/ui/types.js';
 /** Networks make shows, studios make movies. */
 export type MakerKind = 'networks' | 'studios';
 /** What is known of one apart from its titles. */
-export type MakerFacts = { /** Where it is. */ from?: string; story?: string; links: { label: string; href: string }[] };
+export type MakerFacts = { /** Where it is. */ from?: string; story?: string; logo?: string; links: { label: string; href: string }[] };
 /** The top of its page and the rows that do not go on. `here`: how many you can play. `total`: how many there are, when somebody knows. */
 export type MakerAnswer = MakerFacts & { name: string; kind: MakerKind; here: number; total?: number; wall: Cover[]; newest: MediaView[]; best: MediaView[]; decades: { from: number; items: MediaView[] }[] };
 /** Everything, what you can play, or what you can not. */

@@ -285,6 +285,11 @@ export function frameOnCard(source: HTMLVideoElement | HTMLCanvasElement, width:
   return canvas;
 }
 
+/** Coast: how often each canvas was drawn, for those that say so. */
+export const drawings = new WeakMap<Element, number>();
+/** Coast: a canvas that says this after every drawing is read again only then, and not with every capture of what is round it. */
+export const drew = (canvas: HTMLCanvasElement): void => { drawings.set(canvas, (drawings.get(canvas) ?? 0) + 1); };
+
 /** Decode an element into a premultiplied bitmap of the given size. */
 export async function bitmapOf(
   source: HTMLImageElement | HTMLVideoElement | HTMLCanvasElement,

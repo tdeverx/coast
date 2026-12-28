@@ -35,12 +35,15 @@ import {
   bitmapOf,
   bitmapSize,
   canvasReadable,
+  drawings,
   fitObject,
   imageReadable,
   loadImage,
   naturalSize,
+  type Placement,
   videoReadable,
 } from "./media";
+import { blurOf, gridOf, soften } from "./soft";
 import { rasteriseSvg, svgMarkup } from "./svg";
 import {
   drawRun,
@@ -191,6 +194,7 @@ function sameWalk(a: Walk, b: Walk): boolean {
     a.fixed.clip === b.fixed.clip &&
     Math.abs(a.opacity - b.opacity) < 1e-4 &&
     Math.abs(a.zoom - b.zoom) < 1e-4 &&
+    a.blur === b.blur &&
     a.flexItem === b.flexItem &&
     a.decorations.length === b.decorations.length &&
     a.decorations.every((d, i) => {
@@ -232,6 +236,7 @@ export function rootWalk(root: Element): Walk {
     fixed: { scroller: FIXED, clip: 0 },
     opacity: 1,
     zoom: scaleAround(root),
+    blur: 0,
     decorations: [],
     ellipsis: null,
     flexItem: false,
@@ -729,6 +734,7 @@ export class Walker {
     const set = (value: string | undefined) => !!value && value !== "none";
     const transformed = transform !== "none" || set(scale) || set(rotate) || set(translate);
     const filter = style.filter;
+    const blur = blurOf(filter, zoom, input.blur);
     const contain = style.contain;
     const paintContained = contain !== "none" && /paint|strict|content|layout/.test(contain);
     record.context =
@@ -781,7 +787,7 @@ export class Walker {
     // A surface that draws its own glass body must not paint its CSS fallback fill into the
     // page backdrop behind itself.
     if (!surface?.body) {
-      this.box(record, style, rect, borders, base, display, zoom, radiiNow, root);
+      this.box(record, style, rect, borders, base, display, zoom, radiiNow, root, blur);
       const image = style.backgroundImage;
       if (image !== "none" && !root)
         this.background(record, style, image, rect, borders, base, zoom, radiiNow);
@@ -790,7 +796,7 @@ export class Walker {
     if (surface) this.ledger.stands(surface.id, rect.x, rect.y);
     if (display === "list-item")
       this.marker(record, style, rect, borders, { ...base, owner: childOwner }, zoom);
-    const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow);
+    const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow, blur);
     if (replaced) return;
 
     // What the children inherit.
@@ -872,6 +878,7 @@ export class Walker {
         ownShape ? { ...input.fixed, clip: ownShape } : input.fixed,
       opacity: alpha,
       zoom,
+      blur,
       decorations,
       ellipsis,
       flexItem: /flex|grid/.test(display),
@@ -946,7 +953,7 @@ export class Walker {
       if (!node) continue;
       if (isText(node)) {
         if (!hasVisibleText(node.data)) continue;
-        if (textStyle === undefined) textStyle = textStyleOf(style, input.decorations);
+        if (textStyle === undefined) textStyle = textStyleOf(style, input.decorations, input.blur / input.zoom);
         if (!textStyle) continue;
         record.children.push(this.text(node, textStyle, input));
         continue;
@@ -982,6 +989,7 @@ export class Walker {
     zoom: number,
     radii: () => Radii,
     root: boolean,
+    blur = 0,
   ): void {
     const fill = parseColor(style.backgroundColor) ?? TRANSPARENT;
     let borderColor: Rgba = TRANSPARENT;
@@ -1001,7 +1009,12 @@ export class Walker {
     const bordered = borderColor[3] > 0;
     const shadows: BoxShadow[] = root ? [] : shadowsOf(style.boxShadow, zoom);
     if (fill[3] <= 0 && !bordered && !shadows.length) return;
-    const make = (key: number, r: Rect, rr: Radii): Draft => ({
+    // Coast: a box out of focus is its own shadow, and the shader cuts a shadow out where its box is: so that stands beside it.
+    const away = blur && !root ? rect.width + 4 * blur : 0;
+    const make = (key: number, r: Rect, rr: Radii): Draft => away ? {
+      kind: "box", key, ...base, order: Number.NaN, rect: { ...r, x: r.x - away }, radii: rr, fill: TRANSPARENT, border: [0, 0, 0, 0], borderColor: TRANSPARENT,
+      shadows: [...(fill[3] > 0 ? [{ x: away, y: 0, blur: 2 * blur, spread: 0, color: fill }] : []), ...shadows.map((one) => ({ ...one, x: one.x + away, blur: Math.hypot(one.blur, 2 * blur) }))],
+    } : ({
       kind: "box",
       key,
       ...base,
@@ -1371,6 +1384,7 @@ export class Walker {
     base: { owner: number; scroller: number; clip: number; opacity: number },
     zoom: number,
     radii: () => Radii,
+    blur: number,
   ): boolean {
     const el = record.el;
     const contentBox = () =>
@@ -1390,15 +1404,15 @@ export class Walker {
         box.x - rect.x,
       );
     if (el instanceof HTMLImageElement) {
-      this.image(record, el, style, contentBox(), base, zoom, contentRadii);
+      this.image(record, el, style, contentBox(), base, zoom, contentRadii, blur);
       return true;
     }
     if (el instanceof SVGSVGElement) {
-      this.svg(record, el, style, rect, base, zoom);
+      this.svg(record, el, style, rect, base, zoom, blur);
       return true;
     }
     if (el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) {
-      this.media(record, el, style, contentBox(), base, zoom, contentRadii);
+      this.media(record, el, style, contentBox(), base, zoom, contentRadii, blur);
       return true;
     }
     if (
@@ -1493,6 +1507,7 @@ export class Walker {
     base: { owner: number; scroller: number; clip: number; opacity: number },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
+    blur: number,
   ): void {
     const src = img.currentSrc || img.src;
     if (!src || !img.complete) return;
@@ -1510,6 +1525,7 @@ export class Walker {
       this.placeholder(record, place.dest, radii, base);
       return;
     }
+    if (blur && this.softly(record, this.key(img, partContent(0)), readable, `img|${src}`, natural, place, base, blur)) return;
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, natural.vector);
     const resource = this.copyOf(img, src, readable, size);
     const k = (resource.state === "ready" ? resource.width : size.width) / natural.width;
@@ -1525,6 +1541,29 @@ export class Walker {
     );
   }
 
+  /** Coast: a picture out of focus. False where that cannot be drawn, and then it is drawn as it is. */
+  private softly(
+    record: ElementRecord,
+    key: number,
+    picture: CanvasImageSource,
+    name: string,
+    natural: { width: number; height: number },
+    place: Placement,
+    base: { owner: number; scroller: number; clip: number; opacity: number },
+    blur: number,
+  ): boolean {
+    const grid = gridOf(place.dest, blur), { x, y, width, height } = place.source;
+    const known = `soft|${grid.columns}x${grid.rows}|${[x, y, width, height].map((one) => (one / natural.width).toFixed(4)).join(" ")}|${name}`;
+    let resource = this.store.get(known);
+    if (!resource) {
+      const made = soften(picture, place.source, grid);
+      if (!made) return false;
+      resource = this.store.putSync(known, made);
+    }
+    this.adopt(this.bitmap(key, base, grid.rect, ZERO_RADII, resource), record);
+    return true;
+  }
+
   private svg(
     record: ElementRecord,
     svg: SVGSVGElement,
@@ -1532,6 +1571,7 @@ export class Walker {
     rect: Rect,
     base: { owner: number; scroller: number; clip: number; opacity: number },
     zoom: number,
+    blur: number,
   ): void {
     const wide = rect.width / zoom;
     const high = rect.height / zoom;
@@ -1552,10 +1592,32 @@ export class Walker {
       this.store.get(key) ??
       this.store.putAsync(key, () => rasteriseSvg(markup, pixelWidth, pixelHeight));
     const source = { x: 0, y: 0, width: pixelWidth, height: pixelHeight };
+    if (blur) {
+      const grid = gridOf(rect, blur), name = `soft|${grid.columns}x${grid.rows}|${key}`;
+      const soft = this.store.get(name) ?? this.store.putAsync(name, async () => {
+        const sharp = await rasteriseSvg(markup, pixelWidth, pixelHeight), made = sharp && soften(sharp, source, grid);
+        sharp?.close();
+        return made;
+      });
+      // Until it is there the sharp one stands in, so an icon is never gone for a moment.
+      if (soft.state === "ready" || resource.state !== "ready") {
+        this.adopt(this.bitmap(this.key(svg, partContent(0)), base, grid.rect, ZERO_RADII, soft, { x: 0, y: 0, width: grid.width, height: grid.height }), record);
+        return;
+      }
+    }
     this.adopt(
       this.bitmap(this.key(svg, partContent(0)), base, rect, ZERO_RADII, resource, source),
       record,
     );
+  }
+
+  /** Coast: which picture of a canvas or a film this is. One that says when it is drawn (`drew`) is the same until then, any other may be a new one each time. */
+  private versionOf(el: HTMLVideoElement | HTMLCanvasElement): string {
+    const drawn = drawings.get(el);
+    if (drawn !== undefined) return `drawn ${drawn}`;
+    const version = (this.snapshots.get(el) ?? 0) + 1;
+    this.snapshots.set(el, version);
+    return String(version);
   }
 
   private media(
@@ -1566,6 +1628,7 @@ export class Walker {
     base: { owner: number; scroller: number; clip: number; opacity: number },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
+    blur: number,
   ): void {
     const video = el instanceof HTMLVideoElement ? el : null;
     const natural = video
@@ -1582,6 +1645,10 @@ export class Walker {
     // Coast: a film is copied many times a second, and what glass shows of it is bent and frosted. One pixel for
     // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
+    if (blur && !video && canvasReadable(el as HTMLCanvasElement)) {
+      const version = this.versionOf(el);
+      if (this.softly(record, key, el, `still|${key}|${version}`, natural, place, base, blur)) return;
+    }
     const live = this.host.sourceOf(el, size);
     if (live) {
       const k = live.state === "ready" ? live.width / natural.width : 0;
@@ -1603,11 +1670,8 @@ export class Walker {
       else if (video) this.placeholder(record, place.dest, radii, base);
       return;
     }
-    const version = (this.snapshots.get(el) ?? 0) + 1;
-    this.snapshots.set(el, version);
-    const resource = this.store.putAsync(`still|${key}|${version}`, () =>
-      bitmapOf(el, size.width, size.height),
-    );
+    const name = `still|${key}|${this.versionOf(el)}|${size.width}x${size.height}`;
+    const resource = this.store.get(name) ?? this.store.putAsync(name, () => bitmapOf(el, size.width, size.height));
     const k = size.width / natural.width;
     const source = {
       x: place.source.x * k,

@@ -5,10 +5,10 @@ import type { RowPlan, RowSeed } from '#lib/recommendations/your-rows.js';
 export type Kind = 'movie' | 'show';
 
 export type Own =
-  | { row: 'collection'; day: number } | { row: 'left-off' } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
+  | { row: 'collection'; day: number } | { row: 'miss' } | { row: 'releases' } | { row: 'before'; at: number } | { row: 'collections' } | { row: 'albums' } | { row: 'years' } | { row: 'stars' }
   | { row: 'in-time' } | { row: 'tonight' } | { row: 'networks' } | { row: 'studios' } | { row: 'nights' } | { row: 'worlds' } | { row: 'loved' }
   | { row: 'top'; kind: 'movie' | 'show' }
-  | { row: 'because'; seeds: RowSeed[] } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
+  | { row: 'because'; seed: RowSeed } | { row: 'like'; seed: RowSeed } | { row: 'meets'; seeds: RowSeed[] }
   | { row: 'genre'; genre: string; kind?: Kind; reason?: string; here?: boolean }
   | { row: 'by'; of: 'network' | 'studio'; name: string } | { row: 'here'; kind: Kind }
   | { row: 'found'; kind: Kind; variant: BrowseVariant; genre?: string };
@@ -29,15 +29,16 @@ const WALLS = 3;
 const EVENING = [17, 23] as const;
 
 /**
- * `Progress` always stands above all of them. What is yours comes first, then what is new, what friends do, and what there is
+ * `Progress` always stands above all of them. What is new comes first, then what friends do, and what there is
  * to wander through. A row with a look of its own has a plain one before and after it. None is held back: the day says which come
  * first of those about titles you know and of those about the library, so it is not the same page every evening.
  */
 export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date().getHours()): Spread[] {
   if (!plan) return [{ row: 'new' }, { row: 'across' }, { row: 'friends' }, { row: 'worth' }];
   const { seeds, genres } = plan, liked = seeds.filter((seed) => seed.liked), start = (many: number) => (many ? day % many : 0);
+  const like = from(seeds, start(seeds.length) + 3, 1)[0], because = liked.filter((seed) => seed !== like);
   const known: Own[] = [
-    ...(seeds.length ? [{ row: 'like' as const, seed: from(seeds, start(seeds.length) + 3, 1)[0]! }] : []),
+    ...(like ? [{ row: 'like' as const, seed: like }] : []),
     ...(genres.length ? [{ row: 'genre' as const, genre: from(genres, start(genres.length), 1)[0]! }] : []),
     ...(seeds.length > 2 ? [{ row: 'meets' as const, seeds: from(seeds, start(seeds.length), 4) }] : []),
   ];
@@ -48,12 +49,11 @@ export function spread(plan: RowPlan | undefined, day = dayOf(), hour = new Date
   const [knownOne, knownTwo, knownThree] = from(known, start(known.length), 3), [one, two, ...others] = from(library, start(library.length), library.length);
   const when = <Item>(is: unknown, item: Item): Item[] => (is ? [item] : []);
   return [
-    { row: 'left-off' },
     ...when(hour >= EVENING[0] && hour < EVENING[1], { row: 'in-time' as const }),
     { row: 'new' },
     { row: 'across' },
     ...when(plan.popular, { row: 'top' as const, kind: 'movie' as const }),
-    ...when(liked.length > 1, { row: 'because' as const, seeds: from(liked, start(liked.length), 3) }),
+    ...from(because, start(because.length), 1).map((seed) => ({ row: 'because' as const, seed })),
     { row: 'friends' },
     ...when(plan.nights, { row: 'nights' as const }),
     { row: 'worth' },

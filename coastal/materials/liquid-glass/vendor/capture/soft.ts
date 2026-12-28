@@ -1,0 +1,83 @@
+/**
+ * Coast: `filter: blur()`, which upstream leaves out. Glass over something blurred showed it sharp.
+ *
+ * A picture is drawn small and blurred there by hand, so it is the same in every browser (a 2D canvas in Safari has no
+ * `filter`), costs next to nothing for a wide blur, and the card stretches it back. Words are drawn as a shadow of
+ * themselves, and so is a box. Everything is blurred on its own: under a blurred parent that is what the page shows too,
+ * but for where two of its children touch.
+ */
+import type { Rect } from "../protocol";
+import { snapshot } from "./snapshot";
+
+/** Less than this, in px, is not told apart through glass. */
+const LEAST = 1;
+/** Cells of nothing round a blurred picture, where it runs out. Three times the blur is all of it. */
+const ROOM = 3;
+
+/**
+ * How far something is blurred, in px on the page, with what its parents add. In steps, so that a blur on its way needs a
+ * few pictures and not one for each frame: coarse for a small one, and fine for a large one, which tends to stay.
+ */
+export function blurOf(filter: string, zoom: number, around = 0): number {
+  let sum = around * around;
+  if (filter !== "none") for (const [, px] of filter.matchAll(/blur\(([\d.e+-]+)px\)/g)) sum += (Number(px) * zoom) ** 2;
+  const blur = Math.sqrt(sum);
+  if (!(blur >= LEAST)) return 0;
+  const steps = blur < 8 ? 2 : 8;
+  return 2 ** (Math.round(Math.log2(blur) * steps) / steps);
+}
+
+/** The grid a blurred picture is drawn on: how many cells it fills, and where the whole of it goes, with the room it runs out into. */
+export function gridOf(rect: Rect, blur: number): { columns: number; rows: number; width: number; height: number; rect: Rect } {
+  const columns = Math.max(1, Math.ceil(rect.width / blur)), rows = Math.max(1, Math.ceil(rect.height / blur));
+  const across = rect.width / columns, down = rect.height / rows;
+  return {
+    columns, rows, width: columns + 2 * ROOM, height: rows + 2 * ROOM,
+    rect: { x: rect.x - ROOM * across, y: rect.y - ROOM * down, width: rect.width + 2 * ROOM * across, height: rect.height + 2 * ROOM * down },
+  };
+}
+
+/** One blur over straight pixels, a cell wide in all with what drawing it small and stretching it back adds. Weighed by how much there is of each, so what is empty has no colour. */
+export function spread(pixels: Uint8ClampedArray, width: number, height: number): void {
+  // Drawing small and stretching back is a quarter of it already.
+  const weights = [0, 1, 2, 3].map((far) => Math.exp((-far * far) / (2 * 0.75))), whole = weights.reduce((sum, one, far) => sum + (far ? 2 : 1) * one, 0);
+  let from = new Float32Array(pixels.length), to = new Float32Array(pixels.length);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const much = pixels[i + 3]! / 255;
+    for (let part = 0; part < 3; part += 1) from[i + part] = pixels[i + part]! * much;
+    from[i + 3] = pixels[i + 3]!;
+  }
+  for (const [step, along, lines, line] of [[4, width, height, width * 4], [width * 4, height, width, 4]] as const) {
+    to.fill(0);
+    for (let l = 0; l < lines; l += 1) for (let at = 0; at < along; at += 1) for (let far = -3; far <= 3; far += 1) {
+      if (at + far < 0 || at + far >= along) continue;
+      const weight = weights[Math.abs(far)]! / whole, here = l * line + at * step, there = here + far * step;
+      for (let part = 0; part < 4; part += 1) to[here + part]! += from[there + part]! * weight;
+    }
+    [from, to] = [to, from];
+  }
+  for (let i = 0; i < pixels.length; i += 4) {
+    const much = from[i + 3]! / 255;
+    for (let part = 0; part < 3; part += 1) pixels[i + part] = much ? from[i + part]! / much : 0;
+    pixels[i + 3] = from[i + 3]!;
+  }
+}
+
+/** The part `source` of a picture on its grid, blurred. Null where its pixels may not be read. */
+export function soften(picture: CanvasImageSource, source: Rect, grid: { columns: number; rows: number; width: number; height: number }): ImageBitmap | null {
+  try {
+    // By way of one four times as fine, as not every browser looks at all of a picture it draws this much smaller.
+    const fine = new OffscreenCanvas(grid.columns * 4, grid.rows * 4), first = fine.getContext("2d");
+    const canvas = new OffscreenCanvas(grid.width, grid.height), context = canvas.getContext("2d");
+    if (!first || !context) return null;
+    first.imageSmoothingQuality = context.imageSmoothingQuality = "high";
+    first.drawImage(picture, source.x, source.y, source.width, source.height, 0, 0, fine.width, fine.height);
+    context.drawImage(fine, ROOM, ROOM, grid.columns, grid.rows);
+    const image = context.getImageData(0, 0, grid.width, grid.height);
+    spread(image.data, grid.width, grid.height);
+    context.putImageData(image, 0, 0);
+    return snapshot(canvas);
+  } catch {
+    return null;
+  }
+}

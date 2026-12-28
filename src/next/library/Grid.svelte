@@ -29,7 +29,7 @@
   const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work ?? one.id); };
 </script>
 
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} /></Empty>{/snippet}
 {#snippet end()}<Stack across><Text quiet counts>{shelf.found.length}</Text>{#if can.play && able.length}<Button bare icon="shuffle" label="Play any of these" onclick={any} />{/if}</Stack>{/snippet}
 {#snippet nothing()}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, order: shelf.said.order })} />{/snippet}

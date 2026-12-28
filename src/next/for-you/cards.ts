@@ -9,8 +9,6 @@ import { nameOf, shownOf, type Shown } from '../titles';
 
 export type One = {
   title: Shown;
-  /** The one it is like, for a title that goes along. */
-  seed?: MediaView;
   /** What stands before it: a place, a day or a decade, with a few words over it. */
   place?: number | string; label?: string;
   /** For a ticket: which evening, when, and who else was there. `faces` is also who loves it. */
@@ -18,12 +16,14 @@ export type One = {
 };
 /** Something on television. `at` in minutes since midnight. */
 export type Slot = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
-export type Channel = { name: string; all: Slot[] };
+export type Channel = { name: string; art?: string; href?: string; all: Slot[] };
 export type Pile = { id: string; name: string; line: string; arts: string[]; href: string;
+  /** Its name as a picture. */
+  logo?: string;
   /** Others of it, for one that goes on showing something else. */
   more?: () => Promise<string[]>;
 };
-export type Filled = { cards: One[]; piles?: Pile[]; show?: MediaView; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number;
+export type Filled = { cards: One[]; piles?: Pile[]; meet?: [MediaView, MediaView]; at?: number; channels?: Channel[]; start?: number;
   /** What all of it leads to, the day that comes, and how long what is left of it takes, in minutes. */
   next?: MediaView; on?: Date; minutes?: number;
   /** You have seen all of it. */
@@ -111,9 +111,3 @@ export const watchedIn = (when: string | undefined, now = new Date()) => {
   const date = new Date(when);
   return `Watched in ${date.toLocaleDateString('en-GB', date.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' })}`;
 };
-/** In turns from each, and nothing twice. */
-export function inTurns<Item extends { id: string }>(lists: Item[][], many: number): { item: Item; from: number }[] {
-  const seen = new Set<string>(), all: { item: Item; from: number }[] = [];
-  for (let at = 0; all.length < many && lists.some((list) => at < list.length); at++) lists.forEach((list, from) => { const item = list[at]; if (item && !seen.has(item.id) && all.length < many) { seen.add(item.id); all.push({ item, from }); } });
-  return all;
-}

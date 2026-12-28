@@ -1,4 +1,6 @@
 // A wall of posters that leans: where each one stands, and the drawing of it. The glass sets straight whatever leans in the page, so the wall is one drawn picture.
+import { drew } from '../materials/liquid-glass/vendor/capture/media';
+
 export type Spot = { slot: string; column: number; x: number; y: number; width: number; height: number; of: number };
 
 /** by hand: how far it leans, in turns, and how much larger than what it stands in it is, to fill the corners */
@@ -63,8 +65,8 @@ export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 
   pen.restore();
 }
 
-/** A drawing on its canvases. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
-export function drawnOn<One extends { slot: string; column: number; of: number }>(canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>) {
+/** A drawing on its canvases. `over` draws what stands on all of it, like a name. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
+export function drawnOn<One extends { slot: string; column: number; of: number }>(canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>, over?: (frame: Frame) => void) {
   const main = canvases[0]!, deal = dealt<One>(), pictures: (HTMLImageElement | undefined)[] = [];
   let went = 0, many = 0;
   const draw = () => {
@@ -79,7 +81,10 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
       pen.scale(w / width, h / height); pen.translate(width / 2, height / 2);
       pen.imageSmoothingQuality = 'high';
-      paint({ pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] }, now);
+      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] };
+      pen.save(); paint(frame, now); pen.restore();
+      over?.(frame);
+      drew(canvas);
     }
   };
   return {
@@ -88,7 +93,7 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
     begin: (all: number) => { many = Math.max(0, all - first); },
     /** One has loaded. Beyond those it began with, it waits for its turn to come in. */
     has: (at: number, picture: HTMLImageElement) => { pictures[at] = picture; if (at < many + first) draw(); },
-    /** A moment further, at a share of its pace. */
+    /** A moment further, at a share of its pace, and drawn. */
     on: (dt: number, share: number) => { went += dt * share * pace(main.clientHeight); draw(); },
   };
 }
@@ -96,12 +101,24 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
 /** by hand: each poster about as wide as a card this many times over the height of the wall */
 const PAGE = 0.36;
 
+/** A poster as it is on a wall, cut out and as large as it is drawn. A wall that scrolls draws a dozen of them with every picture, and making each small and round again every time is most of that work. */
+const cut = new WeakMap<HTMLImageElement, { as: string; canvas: HTMLCanvasElement }>();
+function ready(picture: HTMLImageElement, { width, height }: Pick<Spot, 'width' | 'height'>, { corner, sharp }: Look, dark: number) {
+  const as = [width, height, corner, sharp, dark].join(' '), had = cut.get(picture);
+  if (had?.as === as) return had.canvas;
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(width * sharp), height: Math.ceil(height * sharp) }), pen = canvas.getContext('2d')!;
+  pen.scale(canvas.width / width, canvas.height / height); pen.imageSmoothingQuality = 'high';
+  pin(pen, { x: 0, y: 0, width, height }, corner, picture, dark);
+  cut.set(picture, { as, canvas });
+  return canvas;
+}
+
 const walls = (columns: (width: number, height: number) => number, dark = 0): Drawing<Spot> => ({
   pace: (height) => PACE * height, first: 0,
   spots: (width, height, went, many, { gap }) => spotsOf(width, height, gap, many, went, columns(width, height)),
   paint: ({ pen, look, picture }, spots) => {
     pen.rotate(LEAN * 2 * Math.PI);
-    for (const spot of spots) { const one = picture(spot.of); if (one) pin(pen, spot, look.corner, one, dark); }
+    for (const spot of spots) { const one = picture(spot.of); if (one) pen.drawImage(ready(one, spot, look, dark), spot.x, spot.y, spot.width, spot.height); }
   },
 });
 /** As a card. */

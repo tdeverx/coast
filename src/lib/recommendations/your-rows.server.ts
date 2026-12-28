@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { makerLogos } from '#lib/catalogue/maker-facts.server.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards, workCardsById } from '#lib/collection/query.server.js';
 import { planningData } from '#lib/planning/service.server.js';
@@ -11,13 +12,11 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
-import { progressExperimentData } from '#lib/server/queries/progress-experiment.js';
-import { showNext } from '#lib/server/queries/show-next.js';
-import { titlesOf, worldsFor } from '#lib/server/queries/worlds.js';
+import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, ComingAnswer, Cover, DecadesAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowPlan, TonightAnswer, WorldsAnswer } from './your-rows';
 
 const DAY = 86400000, MONTH = 30 * DAY;
 /** Titles that others can be like. A visit shows a few of them. */
@@ -40,7 +39,6 @@ export async function yourRows(userId: string, row: string, url: URL, signal: Ab
   return withReadCancellation(signal, async () => {
     switch (row) {
       case 'plan': return rowPlan(userId, signal);
-      case 'left-off': return leftOff(userId, signal);
       case 'years': return throughTheYears(userId, v.parse(seedSchema, url.searchParams.get('seed') ?? userId));
       case 'rated': return ratedTitles(userId, v.parse(starsSchema, Number(url.searchParams.get('stars'))));
       case 'albums': return playedAlbums(userId);
@@ -175,20 +173,6 @@ async function collectionCovers(userId: string, signal: AbortSignal): Promise<Co
   };
 }
 
-/** The show you watched last that has another episode ready for you, from around that episode. */
-async function leftOff(userId: string, signal: AbortSignal): Promise<LeftOffAnswer> {
-  for (const view of ['continue', 'next'] as const) {
-    const { items } = await progressExperimentData(userId, { category: 'screen', view, kind: 'show', scope: 'available' }, { preview: true, signal });
-    const first = items.find(item => !('href' in item) && (item.kind === 'show' || item.showId));
-    if (!first || 'href' in first) continue;
-    const showId = first.kind === 'show' ? first.id : first.showId!;
-    const [episodes, [show]] = await Promise.all([showNext(userId, showId, undefined, true), mediaViewsForIds(userId, [showId])]);
-    const at = episodes.items.findIndex(item => item.id === episodes.focusId);
-    if (show?.backdrop && at >= 0 && episodes.items.length >= ENOUGH) return { show, items: episodes.items, at };
-  }
-  return { show: null, items: [], at: 0 };
-}
-
 /** A show counts as followed once you kept, collected, started or saw any of it, until you drop it. `t` is what is known of the show itself. */
 const follows = (userId: string, show: Id) => sql`not coalesce(t.dropped,false) and (t.watchlist or t.collected or t.watched or t.position_seconds>0 or t.completed_episodes>0
   or exists(select 1 from episodes other join tracking_state mine on mine.media_id=other.media_id and mine.user_id=${userId} where other.show_id=${show} and (mine.watched or mine.position_seconds>0)))`;
@@ -271,8 +255,9 @@ async function makersOf(userId: string, of: Makers) {
 export const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
 async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
   const rows = Array.from(await makersOf(userId, of));
-  const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
-  return { makers: rows.map(({ name, many, ids }) => ({ name, many, covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
+  const [views, logos] = await Promise.all([mediaViewsForIds(userId, rows.flatMap(row => row.ids)), makerLogos(of, rows.map(({ name, ids }) => ({ name, covers: ids })))]);
+  const cards = new Map(views.map(item => [item.id, item]));
+  return { makers: rows.map(({ name, many, ids }) => ({ name, many, logo: logos.get(name), covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
 }
 async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsAnswer> {
   const rows = await getDb().execute<{ id: string }>(sql`
@@ -283,8 +268,9 @@ async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsA
 
 async function planetWorlds(userId: string): Promise<WorldsAnswer> {
   const all = (await worldsFor(userId)).filter(({ have }) => have).slice(0, WORLDS);
-  const cards = new Map((await mediaViewsForIds(userId, all.flatMap(({ ids }) => ids))).map(item => [item.id, item]));
-  return { worlds: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
+  const [views, logos] = await Promise.all([mediaViewsForIds(userId, all.flatMap(({ ids }) => ids)), worldLogos(userId, all)]);
+  const cards = new Map(views.map(item => [item.id, item]));
+  return { worlds: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, logo: logos.get(id), picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
 }
 async function ofWorld(userId: string, id: string): Promise<ItemsAnswer> {
   return { items: await mediaViewsForIds(userId, (await titlesOf(userId, id, OF_MAKER)).ids) };

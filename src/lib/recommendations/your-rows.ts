@@ -44,7 +44,6 @@ export type Cover = Pick<MediaView, 'id' | 'poster' | 'backdrop' | 'artwork' | '
 /** `covers`: the first three of each, `counts`: how many it holds. */
 export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cover[]>; counts: Record<string, number> };
 /** `at`: which of them comes next, counted from 0. */
-export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: number };
 
 /**
  * What there is to watch before `next`, in its order: the movies that came before a movie, or the episodes of a show you have not seen.
@@ -53,12 +52,12 @@ export type LeftOffAnswer = { show: MediaView | null; items: MediaView[]; at: nu
 export type Before = { next: MediaView; on: string; minutes: number; items: MediaView[]; watched: Record<string, string | null> };
 /** What comes first stands first. */
 export type BeforeAnswer = { all: Before[] };
-/** `covers`: up to six posters. */
-export type Maker = { name: string; many: number; covers: Cover[] };
+/** `logo`: when TMDB has one. `covers`: up to six posters. */
+export type Maker = { name: string; many: number; logo?: string; covers: Cover[] };
 /** Networks or studios, the one with most first. */
 export type MakersAnswer = { makers: Maker[] };
 /** `have`: how many of its titles you can play. `covers`: a few of those, in its own order. */
-export type World = { id: string; name: string; have: number; picture?: string; covers: Cover[] };
+export type World = { id: string; name: string; have: number; /** From its collection or a title of that name, or its studio. */ logo?: string; picture?: string; covers: Cover[] };
 export type WorldsAnswer = { worlds: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */

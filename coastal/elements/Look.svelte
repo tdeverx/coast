@@ -13,7 +13,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, children }: {
+  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, onclear, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
@@ -40,6 +40,8 @@
     hushed?: boolean;
     /** How much of a large one is free above what is in its foot, in px. */
     onroom?: (px: number) => void;
+    /** The glass over it has gone, the last of it too. */
+    onclear?: () => void;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
@@ -51,7 +53,7 @@
   /** Seen at nothing once, so there is something to come from. Set at the same time as it is made, all of it would be there at once. */
   let ready = false;
   $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
-  const still = () => untrack(() => { ready = here = wants; made = wants; });
+  const still = () => untrack(() => { ready = here = wants; made = wants; if (!wants) onclear?.(); });
   const measure: Attachment<HTMLElement> = (node) => resized(() => onroom?.(node.offsetTop), node);
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>

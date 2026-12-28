@@ -19,7 +19,7 @@
   const none = $derived(!!shelf.all && !all.length), away = $derived(shelf.failed && !shelf.all);
 </script>
 
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet hero()}{#if away}<Hero full titles={[{ id: 'genres-away', name: 'This didn’t load', story: 'Coast did not answer.', sky: 'fog' }]}>{#snippet actions()}<Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} />{/snippet}</Hero>{:else}<Nothing id="genres" name="No genres yet" story="They show here once your library has some." />{/if}{/snippet}
 
 <Page hero={none || away ? hero : undefined}>

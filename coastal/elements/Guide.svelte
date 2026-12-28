@@ -2,20 +2,24 @@
 <script module lang="ts">
   /** Things on at the same time need a line each, and those may have the same name. `at` and `minutes` in minutes, `at` since midnight. */
   export type Shown = { id: string; name: string; line?: string; art: string; at: number; minutes: number };
-  export type Channel = { name: string; all: Shown[] };
+  /** With `art` its name is cut out of that, and with `href` it leads there. */
+  export type Channel = { name: string; art?: string; href?: string; all: Shown[] };
 </script>
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import Cutout from './Cutout.svelte';
   import { gone } from './gone';
   import Text from './Text.svelte';
-  let { channels, start, now, says, children }: {
+  let { channels, start, now, says, onopen, children }: {
     channels: Channel[];
     /** When it begins, in minutes since midnight. */
     start: number;
     now?: number;
     /** The time as the app writes it. */
     says: (minutes: number) => string;
+    /** Goes where the name of a line leads, in place of the browser. */
+    onopen?: (href: string) => void;
     /** The `Card` for one of them. It takes this as its `picture`. */
     children: Snippet<[one: Shown, picture: Snippet]>;
   } = $props();
@@ -27,8 +31,8 @@
 
 <div class="guide" {@attach put({ '--long': long })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
   <div class="hours">{#each hours as hour (hour)}<span class="hour" {@attach put({ '--begins': since(hour) })}><Text role="small" quiet counts>{says(hour)}</Text></span>{/each}{#if now !== undefined}<span class="hour now"><Text role="small" counts>{says(now)}</Text></span>{/if}</div>
-  {#each channels as { name, all }, line (line)}
-    <div class="channel"><span class="name"><Text role="title" lines={2}>{name}</Text></span>{#each all as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}<span class="picture" data-corner><img src={one.art} alt="" draggable="false" onerror={gone} /></span>{/snippet}{@render children(one, picture)}<span class="words"><Text lines={1}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span></div>{/each}{#if now !== undefined}<span class="line"></span>{/if}</div>
+  {#each channels as { name, art, href, all }, line (line)}
+    <div class="channel"><span class="name">{#if art}<span><Cutout text={name} {art} {href} onclick={onopen && href ? (event) => { if (event.metaKey || event.ctrlKey) return; event.preventDefault(); onopen(href); } : undefined} /></span>{:else}<Text role="title" lines={2}>{name}</Text>{/if}</span>{#each all as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}<span class="picture" data-corner><img src={one.art} alt="" draggable="false" onerror={gone} /></span>{/snippet}{@render children(one, picture)}<span class="words"><Text lines={1}>{one.name}</Text>{#if one.line}<Text role="small" quiet lines={1}>{one.line}</Text>{/if}</span></div>{/each}{#if now !== undefined}<span class="line"></span>{/if}</div>
   {/each}
 </div>
 

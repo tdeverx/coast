@@ -249,10 +249,12 @@ export async function tmdbPerson(
 const web = (value: string | null | undefined) => { try { const url = new URL(value ?? ''); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; } catch { return undefined; } };
 export async function tmdbMaker(request: ProviderTransport, kind: DiscoverKind, id: number, signal?: AbortSignal): Promise<MakerFacts> {
   const at = kind === 'movie' ? 'company' : 'network';
-  const data = v.parse(v.object({ headquarters: text, homepage: text, description: text }), await request(`/3/${at}/${id}`, { signal }));
+  const data = v.parse(v.object({ headquarters: text, homepage: text, description: text, logo_path: text }), await request(`/3/${at}/${id}`, { signal }));
   const site = web(data.homepage);
   return {
     from: data.headquarters?.trim() || undefined, story: data.description?.trim() || undefined,
+    // One that is drawn in lines is there as dots too, and only those can be cut to their edges.
+    logo: data.logo_path ? `https://image.tmdb.org/t/p/w342${data.logo_path.replace(/\.svg$/, '.png')}` : undefined,
     links: [...(site ? [{ label: 'Website', href: site }] : []), { label: 'TMDB', href: `https://www.themoviedb.org/${at}/${id}` }],
   };
 }

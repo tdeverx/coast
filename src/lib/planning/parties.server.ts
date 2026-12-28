@@ -10,7 +10,7 @@ import * as s from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireFriends } from '#lib/social/service.server.js';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { lets, most, reminders, tones, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
+import { lets, most, reminders, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
 
 type Tx = ReturnType<typeof getSql>;
 const YEAR = 365 * 86400000, LISTED = 24;
@@ -25,7 +25,7 @@ const plan = {
   friends: v.pipe(v.array(uuid), v.minLength(1), v.maxLength(most.asked), v.transform(once)),
   pause: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(most.pause)), 15),
   note: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(most.note), v.transform((note) => note || null))), null),
-  look: v.optional(v.nullable(v.union([v.picklist(tones), uuid])), null),
+  look: v.optional(v.nullable(uuid), null),
   lets: v.optional(v.strictObject({ bring: v.boolean(), suggest: v.boolean(), control: v.boolean() }), lets),
   remind: v.optional(v.picklist(reminders), 15),
 };
@@ -116,7 +116,7 @@ export async function plannedParties(userId: string, one?: string): Promise<Plan
   const card = (id: string) => (cards.get(id) as PlannedParty['titles'][number] | undefined) ?? [];
   return rows.map((row) => ({
     id: row.id, name: row.name, host: { id: row.userId, name: row.host, avatar: row.avatar }, pause: row.pause, slots: row.slots, startsAt: row.slots.length ? null : new Date(row.startsAt).toISOString(),
-    titles: row.titles.flatMap(card), look: row.look, note: row.note, lets: row.lets, remind: row.remind,
+    titles: row.titles.flatMap(card), look: row.look && row.titles.includes(row.look) ? row.look : null, note: row.note, lets: row.lets, remind: row.remind,
     ideas: Object.entries(row.ideas).filter(([id]) => !row.titles.includes(id)).toSorted(([, one], [, other]) => other.length - one.length).flatMap(([id, likes]) => [card(id)].flat().map((title) => ({ title, likes }))),
     // Why someone would rather have another time is between them and the host.
     asked: guests.filter(({ planId }) => planId === row.id).map(({ planId: _, wish, ...guest }) => ({ ...guest, wish: wish && (row.userId === userId || guest.id === userId) ? new Date(wish).toISOString() : null })),

@@ -28,7 +28,7 @@
  *   only the scale of a transform is applied to borders, radii and text.
  * - Not drawn: outlines and focus rings, inset shadows, border styles other than solid (dashed,
  *   dotted and double draw solid), per-side border colors (the first visible side's color is
- *   used), elliptical corners (the smaller radius is used), filters, backdrop filters, blend
+ *   used), elliptical corners (the smaller radius is used), filters other than `blur()` (Coast: see soft.ts), backdrop filters, blend
  *   modes, masks other than a single supported alpha linear gradient, complex clip paths,
  *   background-clip: text (such text is invisible), native scrollbars,
  *   iframes, native form control chrome (checkboxes, radios, ranges, select arrows), the

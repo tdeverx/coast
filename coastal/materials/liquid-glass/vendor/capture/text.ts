@@ -33,6 +33,8 @@ export interface TextStyle {
   readonly shadows: readonly [number, number, number, string][];
   readonly decorations: readonly Decoration[];
   readonly tabSize: number;
+  /** Coast: only its shadows are drawn, which are the words out of focus. */
+  readonly soft: boolean;
   /** Everything above in one string, for cache keys. */
   readonly key: string;
 }
@@ -53,6 +55,7 @@ const STRETCH: Record<string, string> = {
 export function textStyleOf(
   style: CSSStyleDeclaration,
   decorations: readonly Decoration[],
+  blur = 0,
 ): TextStyle | null {
   const fill = style.webkitTextFillColor || style.color;
   const parsed = parseColor(fill);
@@ -75,7 +78,9 @@ export function textStyleOf(
   const transform = style.textTransform;
   const direction: CanvasDirection = style.direction === "rtl" ? "rtl" : "ltr";
   const kerning = style.fontKerning || "auto";
-  const shadows = textShadowsOf(style.textShadow);
+  const shadows: [number, number, number, string][] = textShadowsOf(style.textShadow).map(([x, y, far, color]) => [x, y, Math.hypot(far, 2 * blur), color]);
+  // Coast: a shadow is blurred by half of what it says.
+  if (blur) shadows.unshift([0, 0, 2 * blur, fill]);
   const tabSize = Number.parseFloat(style.tabSize) || 8;
   const decorationKey = decorations
     .map(
@@ -94,6 +99,7 @@ export function textStyleOf(
     kerning,
     shadows.map((s) => s.join(" ")).join(","),
     decorationKey,
+    ...(blur ? ["soft"] : []),
   ].join("|");
   return {
     font,
@@ -110,8 +116,9 @@ export function textStyleOf(
     caps,
     kerning,
     shadows,
-    decorations,
+    decorations: blur ? [] : decorations,
     tabSize,
+    soft: blur > 0,
     key,
   };
 }
@@ -615,7 +622,7 @@ function paintRun(
     context.textAlign = "start";
     activeStyle = style.key;
   }
-  context.fillStyle = style.color;
+  context.fillStyle = style.soft ? "#000" : style.color;
 
   const originX = layout.meta.left;
   const baselineY = baseline / scale;
@@ -661,7 +668,7 @@ function paintRun(
     context.shadowOffsetX = 0;
     context.shadowOffsetY = 0;
   }
-  paint(0);
+  if (!style.soft) paint(0);
   if (wordGap > 0 && spacing()) context.wordSpacing = `${style.wordSpacing}px`;
 
   if (style.decorations.length) {

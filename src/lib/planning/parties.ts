@@ -17,7 +17,7 @@ export type PlannedParty = {
   /** The moments they choose from, the first one first. */
   slots: string[];
   asked: Asked[];
-  /** What the ticket is made of: the picture of one of its titles, by its id, or a color. Nothing is the first one's. */
+  /** What the ticket is made of: the picture of one of its titles, by its id. Nothing is the first one's. */
   look: string | null;
   /** Goes with the invite. */
   note: string | null;
@@ -31,7 +31,6 @@ export type PlannedParty = {
 export type PartyLets = { /** Ask someone who is a friend of the host too. */ bring: boolean; /** Say what else could be on. */ suggest: boolean; /** Pause and skip, once it plays. */ control: boolean };
 export const lets: PartyLets = { bring: false, suggest: true, control: false };
 /** What a ticket can be in place of a picture. */
-export const tones = ['info', 'success', 'warning', 'danger'] as const;
 export const reminders = [5, 15, 30, 60, 1440] as const;
 /** Who can be asked, and what there is to watch: what most of those who are picked have on their lists comes first. */
 export type PartyChoices = { friends: { id: string; name: string; avatar: string | null }[]; titles: MediaView[]; /** By title, who has it on their list. */ wants: Record<string, string[]> };
