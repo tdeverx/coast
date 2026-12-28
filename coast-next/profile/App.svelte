@@ -21,13 +21,14 @@
   const go = (next: Partial<At>) => { location.hash = to({ ...at, all: undefined, ...next }); };
   const step = (by: number) => go({ n: ideas[(ideas.indexOf(idea) + by + ideas.length) % ideas.length]!.n });
 
+  const byKind = $derived(kinds.map(({ value, label }) => ({ value: value as string, label: value === 'screen' && screen.phone ? 'Watch' : label })));
   /** What is chosen at the foot, for the ways that have something there. Each keeps its own. */
   let chosen = $state<Record<string, string>>({});
   const foots: Record<string, { value: string; label: string }[]> = $derived({
     4: [{ value: 'now', label: 'Now' }, { value: 'loves', label: 'Loves' }, { value: 'lists', label: 'Lists' }, { value: 'together', label: 'Together' }, { value: 'stats', label: 'Stats' }],
-    5: kinds.map(({ value, label }) => ({ value, label: value === 'screen' && screen.phone ? 'Watch' : label })),
+    5: byKind,
     6: at.mira ? [{ value: 'both', label: 'Both of you' }, { value: 'them', label: who.name }] : [{ value: 'you', label: 'You' }, { value: 'friends', label: 'With friends' }],
-    7: [{ value: 'page', label: at.mira ? who.name : 'You' }, { value: 'loves', label: 'Loves' }, at.mira ? { value: 'together', label: 'Both of you' } : { value: 'friends', label: 'With friends' }, ...(shows('insights', seen) ? [{ value: 'stats', label: 'Stats' }] : [])],
+    7: byKind,
   });
   const foot = $derived(seen === 'none' ? undefined : foots[at.n]), key = $derived(`${at.n}${at.n >= 6 && at.mira ? 'm' : ''}`), part = $derived(foot?.find(({ value }) => value === chosen[key])?.value ?? foot?.[0]!.value ?? '');
   const choose = (value: string) => { chosen = { ...chosen, [key]: value }; scrollTo({ top: 0, behavior: 'instant' }); };
@@ -35,8 +36,8 @@
   const parts = $derived(opens.map(({ value, label, part }) => ({ value, label, disabled: !shows(part, seen) })));
   const grid = $derived(at.all && inside(who, at.all).filter((one) => kind === 'all' || one.kind === kind));
 
-  /** Nothing to filter where nothing is shared, where the foot already has the kinds, and in the stats, which aren't there yet. */
-  const filters = $derived(seen !== 'none' && (!!at.all || (at.n !== 5 && part !== 'stats'))), named = $derived(kinds.find(({ value }) => value === kind)?.label);
+  /** Nothing to filter where nothing is shared, or where the foot already has the kinds. */
+  const filters = $derived(seen !== 'none' && (!!at.all || (at.n < 5 || at.n === 6))), named = $derived(kinds.find(({ value }) => value === kind)!.label);
 
   let was = 0;
   const hear = () => {
@@ -72,14 +73,14 @@
 {/snippet}
 
 {#snippet bar()}<Dock at="top" leave={clean ? 0 : room} whole={screen.phone && searching} shown={!(screen.narrow && choosing)}>{#snippet beside(room)}<Start says={at.all ? who.name : undefined} before={at.all ? who.name : at.mira ? 'Your profile' : undefined} onreturn={() => (at.all ? go({}) : go({ mira: false }))} onprofile={() => go({ mira: false })} bind:searching {room} />{/snippet}</Dock>{/snippet}
-{#snippet nothing()}<Empty caption sky="clear" title={kind === 'all' ? 'Nothing here yet' : `No ${named!.toLowerCase()} here yet`}>{#if kind !== 'all'}<Button material="clear" label="Show everything" onclick={() => (kind = 'all')} />{/if}</Empty>{/snippet}
+{#snippet nothing()}<Empty caption sky="clear" title={kind === 'all' ? 'Nothing here yet' : `No ${named.toLowerCase()} here yet`}>{#if kind !== 'all'}<Button material="clear" label="Show everything" onclick={() => (kind = 'all')} />{/if}</Empty>{/snippet}
 {#snippet choices()}{#each kinds as { value, label } (value)}<Cell {label} pressed={kind === value} one onclick={() => { kind = value; scrollTo({ top: 0, behavior: 'instant' }); }} />{/each}{/snippet}
 {#snippet filter()}{#if filters}<Button bare={kind === 'all' || screen.phone} icon="sliders" label={kind === 'all' || screen.phone ? 'Filter' : named} pressed={kind !== 'all'} menu={choices} />{/if}{/snippet}
 {#snippet toast()}
   <Dock at="bottom" wide shown={!(screen.narrow && choosing) && !(screen.phone && searching)}>
     <Swap id={at.all ? 'grid' : key} what={at.all ? 'grid' : foot ? 'page' : undefined}>{#snippet children(which)}<Stack center><Group>
       {#if which === 'grid'}<Segmented label="Which part" options={parts} bind:value={() => at.all ?? 'favourites', (all) => go({ all: all as Of })} />
-      {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => part, choose} />{/if}
+      {:else if foot}<Segmented label="Part of the page" options={foot} bind:value={() => (at.n === 7 ? kind : part), (to) => { if (at.n === 7) kind = to as Kind; choose(to); }} />{/if}
       {@render filter()}
     </Group></Stack>{/snippet}</Swap>
   </Dock>
