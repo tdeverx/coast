@@ -27,6 +27,8 @@ export class Hub {
   /** The room the pill takes at rest, and with its buttons, for what stands left of it in other layers. */
   rest = $state(0);
   room = $state(0);
+  /** The strip beside the closed hub can be used, so what is about the server comes out of its pill there. */
+  strip = $state(false);
   /** The pill takes the whole width for a moment. */
   over = $state(false);
   /** What the account keeps, and what was changed here since. */
@@ -88,8 +90,10 @@ export class Hub {
   go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
-  /** What Coast told them, or whoever runs it, in the open hub. */
-  hear = (side: 'activity' | 'backstage') => { this.open = true; this.who = false; this.place = side; this.at = []; };
+  /** Backstage's own activity beside the strip, read again. */
+  serve = () => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); };
+  /** What Coast told them, in the open hub. What it told whoever runs it stands beside the strip, next to its own pill, while that is there. */
+  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side) this.serve(); return; } this.open = true; this.who = false; this.place = side; this.at = []; };
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */
