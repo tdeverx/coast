@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from 'bun:test';
+import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from 'bun:test';
 import { laterPiece, leadAfter, pieceTiming } from '#lib/playback/timing.js';
 import { forgetRoom, leftParty, partyPiece, seenInParty, streamPiece, type PartyReader } from '#lib/playback/synced/transcodes.server.js';
 
@@ -151,6 +151,17 @@ test('a failing transcode gives everyone their own, and rests after the second t
   const later = place(425);
   seenInParty('ann', later); seenInParty('ben', later);
   expect(await server.shares('ann', 142)).toBe(true);
+});
+
+test('a slow transcode stays the party\'s one', async () => {
+  const server = await pair(), clock = performance.now.bind(performance);
+  let late = 0;
+  const slow = spyOn(performance, 'now').mockImplementation(() => clock() + late);
+  server.answers(async number => { late += 7000; return new Response(film(number)); });
+  try { for (const user of ['ann', 'ben', 'ann', 'ben']) expect(await server.shares(user, 101)).toBe(true); }
+  finally { slow.mockRestore(); }
+  expect(server.sessions()).toHaveLength(1);
+  expect(await server.shares('ann', 102)).toBe(true);
 });
 
 test('someone who jumps away does not cancel the piece for the transcode', async () => {

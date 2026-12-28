@@ -54,9 +54,8 @@ const presentMs = 75_000;
 const pingEveryMs = 20_000, goneMs = 50_000;
 /** How long a person who just jumped waits for their party to say it jumped as well. */
 const settleMs = 300;
-const firstMs = 12_000, nextMs = 8_000;
-/** A piece that was there before comes at once. A slow one had to be made again, which moves the transcode for the others. */
-const madeAgainMs = 2_000;
+/** A slow piece is waited for: a transcode for each person instead makes a busy server slower still. */
+const pieceMs = 12_000;
 const restMs = 120_000;
 /** Pieces past the furthest one that may still be asked for. Jellyfin starts again when a request is 24 seconds ahead. */
 const ahead = 2;
@@ -236,18 +235,16 @@ async function fromParty(reader: PartyReader, room: Room, piece: Piece): Promise
       first: new Promise(resolve => { opening = resolve; }),
     };
   } else if (!await run.first) return own();
-  const known = piece.number <= run.done, started = performance.now();
   try {
     // Not the request's own signal: someone who jumps away must not take the transcode from the others.
-    const inReach = AbortSignal.timeout(opening ? firstMs : nextMs);
+    const inReach = AbortSignal.timeout(pieceMs);
     const response = await inTime({ ...reader, number: piece.number }, sharedResourcePath(reader.path, {
       providerSessionId: run.playSessionId, providerDeviceId: run.deviceId, maxBitrate: 0, mediaType: 'video',
     }), inReach, true);
     if (response.status >= 400) { await response.body?.cancel(); throw new Error('The shared transcode has no such piece.'); }
     run.aliveAt = Date.now();
     if (piece.number > run.done) { run.done = piece.number; run.doneEnd = piece.start + piece.length; }
-    if (known && performance.now() - started > madeAgainMs) strike(group, run);
-    else group.strikes = 0;
+    group.strikes = 0;
     opening?.(true);
     if (++viewer.inARow >= 2 && viewer.own) {
       viewer.own = false;
