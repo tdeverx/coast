@@ -162,6 +162,8 @@ function trouble(entry: NotificationEntry, { runs }: Can): Told {
     const many = Number(first(/skipped (\d+)/, body) ?? 0);
     return { side: 'backstage', open, words: { icon: 'gamepad', title: many ? `${count(many, 'game')} ${many === 1 ? 'needs' : 'need'} a match` : 'Some games need a match', line: 'Steam and IGDB disagree' } };
   }
+  const deaf = first(/^(.+) doesn’t get its news$/, title);
+  if (deaf) return { side: 'backstage', waits: true, open, words: { icon: 'broadcast', title: `${deaf} doesn’t get its news`, line: body ?? undefined }, answers: open ? [{ text: 'Look', does: { go: open } }] : undefined };
   const took = first(/^(.+) could not confirm a subtitle download$/, title);
   if (took) return { side: 'backstage', open, words: { icon: 'subtitles', title: 'Subtitles never arrived', line: `${took} took them, then nothing` } };
   const [, service, job] = /^(.+?) · (.+) needs review$/.exec(title) ?? [];

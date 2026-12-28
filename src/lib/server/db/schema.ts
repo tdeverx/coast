@@ -524,8 +524,12 @@ export const providerItems = pgTable(
     kind: text('kind').$type<WorkKind>().notNull(),
     snapshot: jsonb('snapshot').$type<JsonObject>().notNull().default({}),
     lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+    // When a movie or an episode could first be played here. Empty until a round has seen that it can.
+    arrivedAt: timestamp('arrived_at', { withTimezone: true }),
   },
   (t) => [
+    index('provider_items_arriving_idx').on(t.id).where(sql`${t.arrivedAt} is null and ${t.kind} in ('movie','episode')`),
+    index('provider_items_arrived_idx').on(t.arrivedAt).where(sql`${t.arrivedAt} is not null`),
     uniqueIndex('provider_items_identity_unique').on(t.instanceId, t.externalId),
     index('provider_items_instance_guid_idx').on(t.instanceId,sql`replace(lower(${t.externalId}),'-','')`),
     index('provider_items_media_idx').on(t.mediaId),
@@ -1820,6 +1824,35 @@ export const apiWebhooks = pgTable('api_webhooks', {
  url:text('url').notNull(),secret:text('secret').notNull(),events:jsonb('events').$type<string[]>().notNull(),
  enabled:boolean('enabled').notNull().default(true),createdAt:createdAt(),
 },t=>[index('api_webhooks_user_idx').on(t.userId)]);
+
+/** Where an admin has the news of the server sent. `api_webhooks` are something else: what one person does, for an app of theirs. */
+export const serverWebhooks = pgTable('server_webhooks', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  name: text('name').notNull(),
+  format: text('format').$type<import('#lib/webhooks/model.js').Format>().notNull(),
+  // Both encrypted: with some of them the address alone lets anyone write there. `host` is what may be shown.
+  address: text('address').notNull(),
+  secret: text('secret'),
+  host: text('host').notNull(),
+  home: boolean('home').notNull().default(false),
+  on: boolean('on').notNull().default(true),
+  // Each kind that is sent, with the time from which on.
+  kinds: jsonb('kinds').$type<Partial<Record<import('#lib/webhooks/model.js').NewsKind, string>>>().notNull(),
+  wrong: text('wrong'),
+  sentAt: timestamp('sent_at', { withTimezone: true }),
+  createdAt: createdAt(),
+});
+/** News on its way. What went out stays a few days, so nothing is said twice. */
+export const serverWebhookSends = pgTable('server_webhook_sends', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  webhookId: uuid('webhook_id').notNull().references(() => serverWebhooks.id, { onDelete: 'cascade' }),
+  keys: text('keys').array().notNull().default([]),
+  news: jsonb('news').$type<import('#lib/webhooks/model.js').News>().notNull(),
+  state: text('state').$type<'waiting' | 'sent' | 'dropped'>().notNull().default('waiting'),
+  attempts: integer('attempts').notNull().default(0),
+  nextAt: timestamp('next_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+}, (t) => [index('server_webhook_sends_idx').on(t.webhookId, t.state, t.createdAt)]);
 
 export const onboardingProvisioning = pgTable('onboarding_provisioning',{
  userId:uuid('user_id').primaryKey().references(()=>users.id,{onDelete:'cascade'}),
