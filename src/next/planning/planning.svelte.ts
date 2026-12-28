@@ -133,6 +133,13 @@ export class Planning {
     try { await change(`planning/${party.id}/complete`, {}); } catch { /* It goes away by itself later. */ }
     void this.read();
   };
+  /** The same from the note that says it is about to begin. An older plan has no page here, so it opens on its own. */
+  begun = async (id: string, invite: (friend: string) => Promise<unknown>, inside: (friend: string) => boolean) => {
+    if (!this.of(id)) await this.read();
+    const party = this.of(id);
+    if (!party || !this.mine(party)) return false;
+    await this.start(party, 0, invite, inside);
+  };
 
   /** Which of its pages the hub is on: one of the steps of a new one, or `party:` with its id. */
   pageOf = (at: string[]) => `planning/${at.at(-1)}`;
