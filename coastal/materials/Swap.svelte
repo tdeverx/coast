@@ -82,13 +82,13 @@
 
 <style>
   .swap { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; height: 100%; }
-  .fit { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
+  .fit { --own-wide: 0px; --own-high: 0px; position: relative; display: block; width: var(--own-wide); height: var(--own-high); }
   .fit > .slot { position: absolute; inset: 0 auto auto 0; width: max-content; }
   .fit > .slot[data-stands] { inset: auto auto 0 0; transform-origin: 0 100%; }
   .fit > .slot[data-stands='right'] { inset: auto 0 0 auto; transform-origin: 100% 100%; }
   .fit > .slot[data-stands='middle'] { left: calc(100% / 2); translate: calc(-100% / 2); transform-origin: bottom; }
   .fit > .slot[data-stands='beside'] { inset: calc(100% / 2) 0 auto auto; translate: 0 calc(-100% / 2); transform-origin: right; }
-  .tall { --high: 0px; position: relative; display: block; height: var(--high); }
+  .tall { --own-high: 0px; position: relative; display: block; height: var(--own-high); }
   .tall > .slot { position: absolute; inset: 0 0 auto; }
   /* It stretches with its glass, from the corner it is held at. */
   .slot { grid-area: 1 / 1; min-width: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; }

@@ -19,14 +19,20 @@
 
   let root = $state<HTMLElement>(), near = $state(false), alone = $state(false), shown = $state(false);
   let control = $state.raw<Held>({ over: false, held: false });
-  const lit = $derived(near && !still.current && (on ?? (control.held || control.over)));
+  const wants = $derived(!still.current && (on ?? (control.held || control.over)));
+  const lit = $derived(near && wants);
 
   $effect(() => {
     if (!root) return;
     alone = !root.parentElement!.closest('[data-ink]');
     const box = root.closest('button, a, [role="button"]');
-    const stops = [onScreen(root, (is) => (near = is)), box && follow(box, (state) => (control = state))];
-    return () => stops.forEach((stop) => stop?.());
+    return box ? follow(box, (state) => (control = state)) : undefined;
+  });
+  // Only while it would shine: a browser looks at everything that is watched with every picture, and most of a page never shines.
+  $effect(() => {
+    if (!root || !wants) return;
+    const stop = onScreen(root, (is) => (near = is));
+    return () => { stop(); near = false; };
   });
 
   let light = $state<HTMLElement>(), box = $state<HTMLElement>();

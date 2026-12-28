@@ -249,20 +249,20 @@
 </script>
 
 <!-- The room is set together with what stands in it. A moment without, and the browser would scroll to where the list seemed to end. -->
-<ol class:grows style:--after="{after}px" style:--whole="{whole}px" aria-label={label} data-gap={gap} bind:this={list} {@attach stand}>
+<ol class:grows style:--own-after="{after}px" style:--own-whole="{whole}px" aria-label={label} data-gap={gap} bind:this={list} {@attach stand}>
   {#each rows as { item, id, i, tall, before } (id)}
-    <li data-arrives data-key={id} style:--before="{before}px" style:--tall="{tall}px" aria-setsize={items.length} aria-posinset={i + 1} class:late={late.has(id)} {@attach row}>{@render children(item)}</li>
+    <li data-arrives data-key={id} style:--own-before="{before}px" style:--own-tall="{tall}px" aria-setsize={items.length} aria-posinset={i + 1} class:late={late.has(id)} {@attach row}>{@render children(item)}</li>
   {/each}
 </ol>
 
 <style>
-  ol { --after: 0px; --whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--whole); margin: 0; padding: 0; padding-block-end: var(--after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
+  ol { --own-after: 0px; --own-whole: 0px; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; min-height: var(--own-whole); margin: 0; padding: 0; padding-block-end: var(--own-after); list-style: none; overflow-anchor: none; scroll-margin-top: var(--height-row); }
   /* As high as what is in it, never stretched: its height is what the list goes by. */
-  li { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --before: 0px; align-self: start; min-width: 0; margin-block-start: var(--before); }
+  li { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --own-before: 0px; align-self: start; min-width: 0; margin-block-start: var(--own-before); }
   .grows { position: relative; }
   .grows > :global(.gone) { --top: 0px; position: absolute; inset: var(--top) 0 auto; margin: 0; }
   /* Its room opens from nothing, the gap that comes with it too. */
-  .late { --room: 0; --tall: 0px; margin-block-end: calc((var(--room) - 1) * (var(--tall) + var(--between))); }
+  .late { --room: 0; --own-tall: 0px; margin-block-end: calc((var(--room) - 1) * (var(--own-tall) + var(--between))); }
   [data-gap='tight'] { --between: var(--space-tight); gap: var(--space-tight); }
   [data-gap='nest'] { --between: var(--space-nest); gap: var(--space-nest); }
   [data-gap='gap'] { --between: var(--space-gap); gap: var(--space-gap); }

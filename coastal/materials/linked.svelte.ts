@@ -493,7 +493,7 @@ function along(glass: Element | null | undefined) {
 }
 
 /**
- * Hands its size to its CSS (`--wide`, `--high`) and moves there like glass that splits and joins: on push, and the glass round it
+ * Hands its size to its CSS (`--own-wide`, `--own-high`, which nothing in it sees: see `tokens/base.css`) and moves there like glass that splits and joins: on push, and the glass round it
  * bounces by it (`rebound`). Grown, it goes on a little the way it grew, and shrunk it is hit the way it
  * came back. That way is what its middle does, so nobody has to say where it is held.
  * Glass that moves as one with it and is moved along the way bounces with it, the way it travels and on the same spring, whatever its own size is.
@@ -503,7 +503,7 @@ function resize(link: Link, read: () => Size | undefined): Attachment<HTMLElemen
     const feel = springOf('push'), wide = createSpring(), high = createSpring();
     /** The glass it stands in, if that answers a hand: a field does not bounce with every letter that changes the list under it. */
     const own = () => node.closest<HTMLElement>('[data-coast-liquid-material]')?.closest<HTMLElement>('[data-lg-flex]');
-    const write = (size = { wide: wide.value, high: high.value }) => { node.style.setProperty('--wide', `${size.wide.toFixed(2)}px`); node.style.setProperty('--high', `${size.high.toFixed(2)}px`); };
+    const write = (size = { wide: wide.value, high: high.value }) => { node.style.setProperty('--own-wide', `${size.wide.toFixed(2)}px`); node.style.setProperty('--own-high', `${size.high.toFixed(2)}px`); };
     let fresh = true, ways: (readonly [Element, Way])[] = [];
     /** What stands in it is held at the same corner as the glass, and stretches with it as it does under a hand. What is held `beside` something keeps its place next to that. */
     const hold = (parts: readonly { node: HTMLElement; own: Size }[], on: boolean) => {

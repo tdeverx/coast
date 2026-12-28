@@ -297,7 +297,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
       if (/^(--soft|mask-image)$/.test(match[2]) && file.endsWith('materials/Soft.svelte')) continue;
       if (match[2] === '--soft' && file.endsWith('materials/Blurred.svelte')) continue;
       // Only the list knows how much room it keeps for what is not there.
-      if (/^--(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
+      if (/^--own-(before|after|whole|tall)$/.test(match[2]) && file.endsWith('layout/Lazy.svelte')) continue;
       // Every icon has its own place in a circle, from `elements/centre.ts`.
       if (/^--(across|down)$/.test(match[2]) && file.endsWith('elements/Icon.svelte')) continue;
       add(match.index, 'no inline styles, use a token in the style block');

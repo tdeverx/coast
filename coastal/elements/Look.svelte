@@ -59,8 +59,9 @@
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
 
-<span class="look" class:small class:round class:clears data-lg-capture-edge {@attach share('--near', () => near, 'carry')}>
-  <span class="face" {@attach colours}>
+<span class="look" class:small class:round class:clears data-lg-capture-edge>
+  <!-- Only on what uses it, not on the whole of it: the glass and the words in it would be worked out again with every step. -->
+  <span class="face" {@attach colours} {@attach clears && share('--near', () => near, 'carry')}>
     {@render children()}
     <!-- On the dark itself, not on the whole picture: all others on a page step back at once, and each step would have everything in them worked out again. -->
     <span class="over dim" data-corner={corner} {@attach share('--held', () => held, 'carry')} {@attach share('--aside', () => aside || picked === false, 'refocus')}></span>
@@ -70,15 +71,16 @@
     <span class="over sheet" {@attach share('--frosts', () => !!picked, 'refocus', { hear: (now) => { frosts = now; } })} {@attach share('--gives', () => held, 'carry', { hear: (now) => { gives = now; } })} {@attach share('--here', () => here, 'refocus', { hear: (now) => { much = now; }, gone: still })}><Surface material="clear" {frosts} {gives} lit shape={round ? 'round' : 'corner'} size="panel" {much}><span class="high"></span></Surface></span>
   {/if}
   {#if inside && !small}
-    <Plane><span class="foot" class:large class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more"><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
+    <Plane><span class="foot" class:large class:raised class:quiets {@attach quiets && focus(() => !hushed)} {@attach large && onroom ? measure : undefined}>{#if large}<Title name={name ?? ''} {logo} as="h3" />{:else}<Text lines={1}>{name}</Text>{/if}{#if line && large}<Text quiet lines={1}>{line}</Text>{:else if line}<span class="more" {@attach share('--near', () => near, 'carry')}><Text role="small" quiet lines={1}>{line}</Text></span>{/if}</span></Plane>
   {/if}
   {#if !small}<span class="over tick" {@attach focus(() => !!picked, 'refocus')}><Icon name="check" size="large" /></span>{/if}
 </span>
 
 <style>
-  .look { --near: 0; --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
+  .look { --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: relative; display: block; width: max-content; flex: none; }
   .look { --tall: var(--side); }
   .small { --side: var(--outer-height, var(--size-control)); }
+  .face, .more { --near: 0; }
   .face { position: relative; display: block; }
   .clears :global(.media > :not(img)) { --stays: color-mix(in srgb, var(--canvas) calc((1 - var(--near)) * 100%), transparent); mask-image: linear-gradient(var(--stays), var(--stays)); }
   .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }

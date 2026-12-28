@@ -8,3 +8,12 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 :focus-visible { outline: var(--size-line) solid var(--accent); outline-offset: var(--size-line); }
+/* What is written with every step of a movement and only counts for the element it is written on. Handed down like any other name, everything in it would be worked out again each time. A new one goes here too. */
+@property --own-wide { syntax: '*'; inherits: false; }
+@property --own-high { syntax: '*'; inherits: false; }
+@property --own-after { syntax: '*'; inherits: false; }
+@property --own-whole { syntax: '*'; inherits: false; }
+@property --own-before { syntax: '*'; inherits: false; }
+@property --own-tall { syntax: '*'; inherits: false; }
+@property --own-grown { syntax: '*'; inherits: false; }
+@property --own-out-over { syntax: '*'; inherits: false; }
