@@ -51,7 +51,6 @@
 
   // The menu's button says where this lives.
   const bar: ReturnType<typeof useBar> | undefined = useBar(), lives = (kind?: string) => { if (bar) bar.kind = kind; };
-  $effect(() => () => lives());
 
   /** `other`: Coast knows it, and it is not something to watch. `gone`: there is no such title. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'other' | 'gone' | 'failed'>('loading');

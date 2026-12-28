@@ -3,6 +3,7 @@ import { getContext, setContext, tick } from 'svelte';
 import { goto } from '$app/navigation';
 import { worldSays } from '#lib/worlds/model.js';
 import { page } from '$app/state';
+import type { Turned } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
@@ -21,6 +22,7 @@ import type { Value } from '../settings/kinds';
 import { all, yours, type Found } from '../settings/list';
 import { lines, parts } from '../settings/backstage/parts';
 import type { Sets } from '../settings/sets';
+import { pageOf, turnOf } from './turns';
 import { about, arrange, iconOf, linesOf, lookOf, matches, noteOf, pathOf, personOf, sourceOf, titleOf, trailed, wayOf, type Control, type Item, type Person, type Step, type Title, type Way } from './found';
 
 /** What `worlds` on Coast's server answers for each, with one title of it for a picture. */
@@ -169,6 +171,17 @@ export class Bar {
   /** Whatever way someone came, it ends at home, and only there is nothing before it. */
   readonly before = $derived(this.thing?.home ? undefined : this.trail.at(-1)?.name ?? this.places.find(({ id }) => id === 'for-you')?.name);
   #from?: Step;
+  /** Where this page came in from, and so where it goes when someone goes back. */
+  came = $state<Turned['side']>('down');
+  /** Which page this is. */
+  readonly page = $derived(pageOf(page.url.pathname + page.url.search, this.thing, this.here?.id));
+  /** How this page comes, asked while it takes the place of the one before. */
+  comes = (): Turned => {
+    const from = this.#from, was = from && thingAt(new URL(from.href, page.url.origin), this.places);
+    return turnOf({ was, now: this.thing, to: page.url.pathname + page.url.search, trail: this.trail, came: this.came });
+  };
+  /** Another page is there. What the one before said of itself is over, though that one is still in sight for a moment. */
+  turned = () => { this.kind = this.person = this.world = this.now = this.narrow = undefined; this.away = false; };
   /** The other way to see the same. It is no step on the way, so back still leads where it did. */
   see = (value: string) => { const to = this.thing?.ways.find((way) => way.value === value); if (to && value !== this.thing?.way) void goto(to.href, { replaceState: true }); };
   /** Back to now in what is upcoming, handed over by that page, and whether now is out of sight. */
@@ -185,18 +198,20 @@ export class Bar {
   /** Just before another page comes: what this one is called and how far down it is. */
   leaving = () => {
     const { pathname, search } = page.url;
-    this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY };
+    this.#from = { href: pathname + search, name: this.here?.name ?? document.title.replace(/ · Coast$/, ''), top: window.scrollY, came: this.came };
   };
   arrived = () => {
     const from = this.#from, to = page.url.pathname + page.url.search;
+    const was = from && thingAt(new URL(from.href, page.url.origin), this.places), turn = this.comes();
     this.#from = undefined;
     if (this.here) this.#last = this.here;
     this.person = undefined;
+    if (!from) return;
+    if (pageOf(from.href, was, placeAt(new URL(from.href, page.url.origin), this.places)?.id) !== this.page) this.came = turn.back ? this.trail.at(-1)?.came ?? 'down' : turn.side;
     // Home is where every way back ends.
     if (this.thing?.home) this.trail = [];
-    if (!from || pathOf(from.href) === pathOf(to)) return;
+    if (pathOf(from.href) === pathOf(to)) return;
     // The other way to see the same is no step.
-    const was = thingAt(new URL(from.href, page.url.origin), this.places);
     if (!(was && was.key === this.thing?.key)) this.trail = this.thing?.home ? [] : trailed(this.trail, from, to, []);
     if (this.open) this.hide();
   };

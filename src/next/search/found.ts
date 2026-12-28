@@ -1,6 +1,6 @@
 // What the search can find and in which order it stands. No looks and no asking in here, so all of it can be tested.
 import type { ComponentProps } from 'svelte';
-import type { IconName, Segmented } from 'coastal';
+import type { IconName, Segmented, Turned } from 'coastal';
 import { rankSearch } from '#lib/search.js';
 import { searchSurface, type SearchSurface } from '#lib/search-selection.js';
 import { canRequestSeason, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
@@ -175,8 +175,8 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
   return places.some(({ variants }) => variants.standard?.requested || variants.fourK?.requested) ? 'asked' : 'closed';
 }
 
-/** A page someone was on, and how far down. */
-export type Step = { href: string; name: string; top: number };
+/** A page someone was on, how far down, and where it came in from. */
+export type Step = { href: string; name: string; top: number; came?: Turned['side'] };
 /** What tells one page from another. Lists have one address, and each is a page of its own. */
 export const pathOf = (href: string) => { const { pathname, searchParams } = new URL(href, 'http://coast'); return pathname === '/lists' ? `${pathname} ${searchParams.get('view') ?? 'watchlist'}` : pathname; };
 /** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */

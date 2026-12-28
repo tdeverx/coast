@@ -271,15 +271,15 @@
     tone?: 'success' | 'warning' | 'info' | 'danger';
     /** Filled in, where the picture is one closed shape, like a heart or what someone says. The others stay as they are. */
     on?: boolean;
-    /** Turns a quarter round and back, like the arrow of something that opens in place. */
-    turned?: boolean;
+    /** Turns a quarter round and back, like the arrow of something that opens in place. Or as many degrees as said. */
+    turned?: boolean | number;
   } = $props();
   const { follow } = useMotion();
   const [across, down] = $derived(centre[name] ?? [0, 0]);
 </script>
 
 <!-- by hand: a quarter of a turn -->
-<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" data-share data-tone={tone} data-size={size} class:solid={solid.has(name) || (on && fillable.has(name))} class:turns={turned !== undefined} {@attach follow('--turn', () => (turned === undefined ? undefined : typeof turned === 'number' ? turned : turned ? 90 : 0), 'push', 'deg')}><g style:--across="{across}px" style:--down="{down}px">{#each parts(name, on) as { tag, shape }, part (part)}<svelte:element this={tag} {...shape} />{/each}</g></svg>
 
 <style>
   /* Alone in a circle, or in the round end of a badge, it stands where it looks centred. Anywhere else its edges line up with the text and the icons round it. */

@@ -9,6 +9,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
+  import { turnedBy } from '../materials/turned';
   import { waits } from '../tokens/hands';
   import { holds } from './holds';
   import { around, guesses, lay, under, type Laid, type Window } from './lazy';
@@ -94,7 +95,7 @@
     if (by) link.shift(scroller, by);
   }
   /** How far the list has gone past the top of what it scrolls in. */
-  const above = () => (scroller === document.scrollingElement ? 0 : scroller!.getBoundingClientRect().top) - list!.getBoundingClientRect().top;
+  const above = () => (scroller === document.scrollingElement ? 0 : scroller!.getBoundingClientRect().top) - list!.getBoundingClientRect().top + turnedBy(list!);
 
   /** Which one it last said is at the top. */
   let topmost: string | undefined;
