@@ -16,13 +16,12 @@
   import AskTaste from '../asks/AskTaste.svelte';
   import type { Subtitles } from '../asks/subtitles.svelte';
   import type { Facts } from '../badges';
-  import type { Can } from './can';
   import type { Screen } from './screen.svelte';
-  let { it, ask, can, now, subs, onclose }: {
+  let { it, ask, now, subs, onclose }: {
     it: Screen;
     /** What is asked, and what the menu already knows about it: the language of subtitles. */
     ask: { what: Ask; tongue?: string };
-    can: Can; now: Facts; subs?: Subtitles;
+    now: Facts; subs?: Subtitles;
     onclose: () => void;
   } = $props();
   let open = $state(true);
@@ -65,7 +64,7 @@
     {#snippet actions()}{@render back()}<Button tinted submit label="Create" busy={saving} disabled={!called.trim()} />{/snippet}
   </Dialog>
 {:else if ask.what === 'recommend'}<AskRecommend {...rest} />
-{:else if ask.what === 'plan'}<AskPlan {...rest} party={can.parties} />
+{:else if ask.what === 'plan'}<AskPlan {...rest} />
 {:else if ask.what === 'link' || ask.what === 'vrchat'}<AskLink {...rest} target={ask.what === 'vrchat' ? 'vrchat' : 'website'} onsaid={said} />
 {:else if ask.what === 'past'}<AskHistory {...rest} onsaid={(text) => { said(text); void it.load(); }} />
 {:else if ask.what === 'metadata'}<AskMetadata {...rest} />

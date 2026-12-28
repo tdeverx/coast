@@ -47,14 +47,22 @@ run('the shared list is of exactly those who are picked, what most of them want 
   await expect(choices(stranger)).rejects.toMatchObject({ status: 403 });
 });
 
+run('a search looks through everything that can be watched here', async () => {
+  const look = (q: string) => partyChoices(host, new URL(`http://coast/?friend=${ana}&q=${encodeURIComponent(q)}`));
+  expect((await look('th')).titles.map(({ title }) => title)).toEqual(['Theo', 'Both']);
+  expect((await look('th')).wants).toEqual({ [movies[0]!]: [ana], [movies[2]!]: [] });
+  expect((await look('%')).titles).toEqual([]);
+  expect((await look('Away')).titles).toEqual([]);
+});
+
 run('a list someone keeps to themselves stays out of it', async () => {
   await getSql()`update users set settings=${{ ...on, social: { sections: { collection: 'private' } } }}::jsonb where id=${ana}`;
   try { expect((await choices(ana)).titles).toEqual([]); } finally { await getSql()`update users set settings=${on}::jsonb where id=${ana}`; }
 });
 
 run('friends hear at once, answer, and ask for another time', async () => {
-  const party = await planParty(host, { titles: [movies[0]!, movies[1]!], friends: [ana, theo], pause: 20, startsAt: at(5) });
-  expect(party).toMatchObject({ pause: 20, startsAt: at(5), slots: [] });
+  const party = await planParty(host, { name: '  Movie night ', titles: [movies[0]!, movies[1]!], friends: [ana, theo], pause: 20, startsAt: at(5) });
+  expect(party).toMatchObject({ name: 'Movie night', pause: 20, startsAt: at(5), slots: [] });
   expect(party.titles.map(({ title }) => title)).toEqual(['Both', 'Ana']);
   expect((await told(ana)).at(-1)).toMatchObject({ title: expect.stringContaining('asks you along'), body: expect.stringContaining('UTC'), open: true });
   expect((await plannedParties(ana)).map(({ id }) => id)).toContain(party.id);
@@ -83,6 +91,9 @@ run('friends hear at once, answer, and ask for another time', async () => {
   await partyCommand(theo, party.id, { action: 'answer', answer: 'no' });
   expect((await plannedParties(theo)).map(({ id }) => id)).not.toContain(party.id);
   await remindPlan(host, party.id);
+  expect((await told(ana)).at(-1)).toMatchObject({ title: expect.stringContaining('is coming up'), body: expect.stringContaining('UTC') });
+  await getSql()`update media_plans set starts_at=now()+interval '10 minutes' where id=${party.id}`;
+  await remindPlan(host, party.id);
   expect((await told(ana)).at(-1)!.title).toContain('is about to start');
   expect((await told(theo)).some(({ title }) => title.includes('about to start'))).toBe(false);
 
@@ -96,7 +107,7 @@ run('friends hear at once, answer, and ask for another time', async () => {
 run('they choose out of several times, and the one that is settled counts as their yes', async () => {
   const slots = [at(30), at(5), at(29)], party = await planParty(host, { titles: [movies[0]!], friends: [ana, theo], slots });
   expect(party).toMatchObject({ startsAt: null, slots: slots.toSorted() });
-  expect(await jobs(party.id)).toEqual([]);
+  expect(await jobs(party.id)).toHaveLength(0);
   await expect(partyCommand(ana, party.id, { action: 'answer', answer: 'yes' })).rejects.toMatchObject({ status: 400 });
   await expect(partyCommand(ana, party.id, { action: 'answer', answer: 'yes', slots: [at(7)] })).rejects.toMatchObject({ status: 400 });
   await expect(partyCommand(ana, party.id, { action: 'wish', at: at(7) })).rejects.toMatchObject({ status: 409 });
@@ -132,4 +143,45 @@ run('only friends who can be in a party are asked, to something that is in Coast
   await befriend(host, without);
   await expect(planParty(host, { ...party, friends: [without] })).rejects.toMatchObject({ status: 409 });
   expect((await choices()).friends.map(({ id }) => id)).not.toContain(without);
+});
+
+run('whoever comes suggests, others would like that too, and the host puts it on', async () => {
+  type Party = Awaited<ReturnType<typeof plannedParty>>;
+  const lets = { bring: false, suggest: true, control: true };
+  const party = await planParty(host, { titles: [movies[0]!], friends: [ana, theo], startsAt: at(5), note: ' Bring snacks ', look: 'info', lets, remind: 60 });
+  expect(party).toMatchObject({ note: 'Bring snacks', look: 'info', lets, remind: 60, ideas: [] });
+  expect(new Date((await jobs(party.id))[0]!.at).toISOString()).toBe(new Date(Date.parse(at(5)) - hour).toISOString());
+  const like = (who: string, titleId: string, on = true) => partyCommand(who, party.id, { action: 'like', titleId, on }) as Promise<Party>;
+  await like(ana, movies[1]!); await like(ana, movies[2]!); await like(theo, movies[2]!);
+  expect((await plannedParty(host, party.id)).ideas.map(({ title, likes }) => [title.title, likes])).toEqual([['Theo', [ana, theo]], ['Ana', [ana]]]);
+  // One note for each that is new, none for who else would like it.
+  expect((await told(host)).filter(({ title }) => title.includes('suggests something')).slice(-2).map(({ body }) => body)).toEqual(['Ana', 'Theo']);
+  await expect(like(ana, crypto.randomUUID())).rejects.toMatchObject({ status: 404 });
+  await expect(partyCommand(ana, party.id, { action: 'take', titleId: movies[2] })).rejects.toMatchObject({ status: 403 });
+  await expect(partyCommand(host, party.id, { action: 'take', titleId: movies[0] })).resolves.toMatchObject({ ideas: { length: 2 } });
+  const taken = await partyCommand(host, party.id, { action: 'take', titleId: movies[2] }) as Party;
+  expect(taken.titles.map(({ title }) => title)).toEqual(['Both', 'Theo']);
+  expect(taken.ideas.map(({ title }) => title.title)).toEqual(['Ana']);
+  expect((await told(theo)).at(-1)!.title).toContain('changed what’s on');
+  expect((await like(ana, movies[1]!, false)).ideas).toEqual([]);
+  // What someone would like goes with them.
+  await like(theo, movies[1]!); await partyCommand(theo, party.id, { action: 'answer', answer: 'no' });
+  expect((await plannedParty(host, party.id)).ideas).toEqual([]);
+  const quiet = await planParty(host, { titles: [movies[0]!], friends: [ana], startsAt: at(5), lets: { ...lets, suggest: false } });
+  await expect(partyCommand(ana, quiet.id, { action: 'like', titleId: movies[1], on: true })).rejects.toMatchObject({ status: 403 });
+});
+
+run('someone who comes brings a friend of the host, only where that is allowed', async () => {
+  const lets = { bring: true, suggest: false, control: false }, party = await planParty(host, { titles: [movies[0]!], friends: [ana], startsAt: at(5), lets });
+  const bring = (friendId: string, id = party.id) => partyCommand(ana, id, { action: 'bring', friendId });
+  await expect(bring(theo)).rejects.toMatchObject({ status: 403 });
+  await befriend(ana, theo); await befriend(ana, stranger);
+  const around = (await partyChoices(ana, new URL(`http://coast/?party=${party.id}`))).friends.map(({ id }) => id);
+  expect(around).toContain(theo); expect(around).not.toContain(stranger);
+  await expect(bring(stranger)).rejects.toMatchObject({ status: 403 });
+  expect((await bring(theo) as Awaited<ReturnType<typeof plannedParty>>).asked.map(({ id }) => id)).toEqual([ana, theo]);
+  expect((await told(theo)).at(-1)).toMatchObject({ title: expect.stringContaining('asks you along'), open: true });
+  expect((await told(host)).at(-1)!.title).toMatch(/brings theo/);
+  const closed = await planParty(host, { titles: [movies[0]!], friends: [ana], startsAt: at(5) });
+  await expect(bring(theo, closed.id)).rejects.toMatchObject({ status: 403 });
 });

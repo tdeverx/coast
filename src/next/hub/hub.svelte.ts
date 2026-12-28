@@ -2,6 +2,7 @@
 import { api } from '#lib/ui/client.js';
 import { Friends } from './friends.svelte';
 import { Going } from './going.svelte';
+import { Planning } from '../planning/planning.svelte';
 import { Requests } from '../requests/requests.svelte';
 import type { History } from '../notes/history.svelte';
 import type { SessionUser } from '#lib/server/auth/index.js';
@@ -10,9 +11,9 @@ import type { Themes } from '../settings/themes.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 
-export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests';
+export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning';
 /** What whoever looks may see and do. */
-export type May = { social: boolean; parties: boolean; requests: boolean; admin: boolean };
+export type May = { social: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
 
 export class Hub {
@@ -38,6 +39,7 @@ export class Hub {
   friends: Friends;
   going: Going;
   requests: Requests;
+  planning: Planning;
   /** Got to a friend by way of the page with everyone, so that is where back leads. */
   #through = false;
 
@@ -49,6 +51,7 @@ export class Hub {
     readonly themes: Themes) {
     this.may = may; this.told = told;
     this.requests = new Requests(may, () => void this.going.read());
+    this.planning = new Planning(may, me, (...at) => this.plan(...at), (id) => { if (this.place === 'planning' && this.at[0] === `party:${id}`) this.home(); });
     this.going = new Going(may, me, { ...leads, requests: (at) => this.ask(...(at ?? [may().admin ? 'people' : 'list'])) });
     this.going.see = this.party; this.going.ongone = (id) => { if (this.place === 'party' && this.at[0] === id) this.home(); };
     this.friends = new Friends(me, () => this.pins, (pins) => this.#keep({ pinnedFriends: pins }), (id) => this.meet(id),
@@ -102,21 +105,23 @@ export class Hub {
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
   ask = (...at: string[]) => { this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  /** A party for later: the questions it asks, or the page of one everyone is asked to. */
+  plan = (...at: string[]) => { this.open = true; this.who = false; this.place = 'planning'; this.at = at; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'planning' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */
   fresh() {
     if (Date.now() - this.#looked < 5000) return;
     this.#looked = Date.now();
-    void this.going.read();
+    void this.going.read(); void this.planning.read();
     if (this.may().social) void this.friends.read();
   }
   watch = (strip: () => boolean) => {
     this.#looked = Date.now();
     const seen = () => this.open || strip(), { social } = this.may();
-    const stops = [this.going.watch(seen, () => this.open), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(social ? [this.friends.watch(seen)] : [])];
+    const stops = [this.going.watch(seen, () => this.open), this.planning.watch(seen, () => this.open && this.place === 'planning'), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(social ? [this.friends.watch(seen)] : [])];
     return () => stops.forEach((stop) => stop());
   };
 }

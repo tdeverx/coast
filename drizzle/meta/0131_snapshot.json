@@ -1,5 +1,5 @@
 {
-  "id": "80c8199c-85fc-4dcd-9a11-411cad727116",
+  "id": "da4f46fa-07af-44b6-a46f-43388fb88a50",
   "prevId": "09026b6b-600f-4f3c-bbab-8bb2c9cfd9d8",
   "version": "7",
   "dialect": "postgresql",
@@ -6587,6 +6587,12 @@
           "notNull": true,
           "default": "now()"
         },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "titles": {
           "name": "titles",
           "type": "jsonb",
@@ -6607,6 +6613,39 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'[]'::jsonb"
+        },
+        "look": {
+          "name": "look",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "lets": {
+          "name": "lets",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"bring\":false,\"suggest\":false,\"control\":false}'::jsonb"
+        },
+        "remind": {
+          "name": "remind",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 15
+        },
+        "ideas": {
+          "name": "ideas",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
         }
       },
       "indexes": {

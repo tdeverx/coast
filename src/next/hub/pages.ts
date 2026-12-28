@@ -18,6 +18,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'person': return hub.someone && { id: `person/${hub.someone.id}`, title: hub.someone.name, href: personHref(hub.someone.id), named: true };
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!) };
+    case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'backstage': return { id: 'backstage', title: 'Backstage', href: '/backstage' };
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };

@@ -8,6 +8,7 @@
   import { page } from '$app/state';
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
+  import type { MediaView } from '#lib/ui/types.js';
   import { emojis, reactionLabels } from '#lib/social/model.js';
   import { asker } from '../../ask.svelte';
   import { Subtitles } from '../asks/subtitles.svelte';
@@ -15,6 +16,7 @@
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import { nameOf, type Shown } from '../../titles';
+  import { planning } from '../../planning/opening';
   import { asking } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
@@ -63,6 +65,8 @@
   let ask = $state.raw<{ what: Ask; tongue?: string }>();
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
   const day = (date?: string | Date | null) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : undefined);
+  /** What everyone would watch: this, or for a show and a collection whatever is next in it. */
+  const shared = $derived(it && can.parties ? [it.group || it.active.kind === 'collection' ? it.playable : it.active].filter((one) => !!one && ['movie', 'episode'].includes(one.kind) && one.available) as MediaView[] : []);
   /** How much of it, on the page in the sidebar. A season begins with its own poster picked. */
   const wants = () => asking.open(it!.active.id, it!.active.kind === 'season' && it!.active.seasonNumber ? { seasons: [it!.active.seasonNumber] } : undefined);
   const sure = (title: string, message: string, yes: string, run: () => unknown, danger = false) => { asker.now = { title, message, yes, danger, run: () => void run() }; };
@@ -220,10 +224,14 @@
     <Cell icon="broadcast" label="For VRChat" opens onclick={() => open('vrchat')} />
   {/snippet}
   {@const linked = can.links && ['movie', 'episode'].includes(active.kind) && active.available}
+  {#snippet plan()}
+    {#if shared.length}<Cell icon="party" label="Plan a party" opens onclick={() => planning.open({ titles: shared })} />{/if}
+    {#if can.plan}<Cell icon="calendar" label="Plan to watch" opens onclick={() => open('plan')} />{/if}
+  {/snippet}
   {#snippet share()}
     {#if linked}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{#if can.social || can.plan}<Divider />{/if}{/if}
     {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
-    {#if can.plan}<Cell icon="calendar" label="Plan to watch" opens onclick={() => open('plan')} />{/if}
+    {@render plan()}
   {/snippet}
   {#snippet admin()}
     {#if it.features}<Cell icon="star" label="Feature on For You" pressed={it.featured} disabled={it.busy} onclick={() => it.feature()} />{/if}
@@ -241,7 +249,7 @@
     {#each now.friends ?? [] as { name: friend, art } (friend)}<Cell {art} label={friend} />{/each}
     {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
-  {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{#if can.plan}<Cell icon="calendar" label="Plan to watch" opens onclick={() => open('plan')} />{/if}{@render keeps()}{/snippet}
+  {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}
     <Opens onopen={it.open} onclose={it.close} />
     <Cell icon="clock" label="View history" opens onclick={() => open('past')} />
@@ -291,5 +299,5 @@
   {@render children(can.use ? menu : undefined,
     can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
     can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined)}
-  {#if ask}<TitleAsk {it} {ask} {can} {now} {subs} onclose={() => (ask = undefined)} />{/if}
+  {#if ask}<TitleAsk {it} {ask} {now} {subs} onclose={() => (ask = undefined)} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined)}{/if}

@@ -6,6 +6,8 @@
   import Asking from '../Asking.svelte';
   import Proving from '../settings/yours/Proving.svelte';
   import type { Hub, HubPlace } from './hub.svelte';
+  import PlanFoot from '../planning/Foot.svelte';
+  import PlanTop from '../planning/Top.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
   import { statuses } from './statuses';
@@ -51,8 +53,9 @@
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
-<Side label="Your hub" open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={(hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
-  {#snippet foot()}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/snippet}
+{#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
+<Side label="Your hub" preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : undefined} open={hub.open} onclose={hub.close} covered={hub.who} page={inPlace} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : undefined} footed={hub.place === 'planning' || (hub.place === 'activity' || hub.place === 'backstage') && ahead !== undefined}>
+  {#snippet foot()}{#if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}
     <Switcher as="fan" {people} bind:value={() => switching?.value(you) ?? you.id, (id) => switching?.to(id)} bind:open={hub.who} unlock={async (id, pin) => !!switching && switching.unlock(id, pin)} statuses={may.social ? statuses : undefined} bind:status={() => userStatus.preference, (to) => void chooseStatus(to as StatusPreference)} leave={hub.room}>
@@ -68,7 +71,7 @@
       </Cells>
     </Switcher>
   {/snippet}
-  <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.rows]} />{#if may.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
+  <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.planning.rows, ...hub.rows]} />{#if may.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
 </Side>
 <Asking />
 <Proving />

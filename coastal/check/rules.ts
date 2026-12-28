@@ -75,6 +75,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (file.endsWith('elements/Words.svelte') && /^(font-family|font-size|text-shadow)$/.test(prop)) return;
     // In a row the one that opens lies over its neighbours. That stays inside the row, and is worked out in this one place.
     if (prop === 'z-index' && value === 'calc(var(--near, 0) * 100)' && file.endsWith('layout/Section.svelte')) return;
+    // The one in the hand lies over those it goes past. That stays inside the list.
+    if (prop === 'z-index' && value === '1' && file.endsWith('elements/Lineup.svelte')) return;
     if (never.test(prop) && value !== 'none') return add(line, `${prop} is not for a piece to set`);
     if (tokenOnly[prop] && !tokenOnly[prop].test(value)) return add(line, `${prop} has to come from the system: ${value}`);
     for (const [found] of value.matchAll(px)) if (!plain.has(found)) add(line, `raw value ${found} in ${prop}`);
