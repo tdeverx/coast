@@ -37,13 +37,14 @@
 </div>
 
 <style>
-  .ticket { --near: 0; --aside: 0; width: max-content; }
+  .ticket { --near: 0; --aside: 0; width: max-content; text-align: start; }
   /* The card is as high as its shape is at that width. */
   .wide { --outer-card: calc((var(--size-panel) - 2 * var(--space-nest)) / (var(--shape-wide))); width: auto; }
   .part { position: relative; }
   /* The card has the nested gap round it, so the corner of the paper runs along with its own. */
   .main { padding: var(--space-nest) 0; }
-  .card { margin-inline: var(--space-nest); }
+  /* The paper is the room round it, so a card that brings its own leaves that out. */
+  .card { --outer-room: 0; margin-inline: var(--space-nest); }
   .paper { --hole: var(--space-nest); --hair: calc(var(--hole) + var(--size-line) / 4); position: absolute; inset: 0; overflow: hidden; } /* by hand: a soft edge as thin as a hair, so it does not look torn */
   /* Round on every side, and longer than the part it is on: what is past the tear is cut off with it. The holes are not its own, because Zen draws the corners of a box that cuts itself off and has a mask as plain circles. */
   .sheet { --corner: calc(var(--radius) + var(--space-nest)); --side: var(--outer-card, var(--size-card)); --past: calc(-2 * var(--corner)); --share: calc(1 - var(--aside) * 0.6); position: absolute; inset: 0 0 var(--past); overflow: hidden; background: color-mix(in srgb, var(--ink) calc(var(--share) * 0.14 * 100%), var(--canvas)); } /* by hand: paper has to stand out from a black page, and steps back as far as a card */

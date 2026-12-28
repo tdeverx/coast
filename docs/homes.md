@@ -21,13 +21,19 @@ The new owner must be allowed home profiles by an admin. Jellyfin is told after 
 
 The owner makes a link on the profile's page. It works once, for 24 hours, and opens `/home-profiles/claim`, where the person chooses a username, a password and, if they like, an address and a PIN. They stay in the home as a linked profile, with their history, lists and picture.
 
-- They keep watching what they could, with the same Jellyfin user, libraries and age limit, now as the account's own access, which an admin can change. If that can't be carried over they start without libraries, and the page says so. If Jellyfin doesn't answer, nothing changes and the link still works.
+- What they could play through the home ends. Coast is theirs to track with, and playing from the server is an admin's to give. Their Jellyfin account stays, with every library closed and the limits they had, the age limit included, so an admin's yes opens libraries within those. If Jellyfin doesn't answer, nothing changes and the link still works.
 - What the home owner had set stops counting: their PIN, the hours and what was switched off. The new interface stays if they had it.
 - A profile an admin suspended cannot get an account.
 
-## Asking for more
+## Library access for them
 
-The last step of the page, and the person's own profile page after it, has **Ask for access**. Admins get a note that opens the person's page, where they say yes or no as with any other ask. It asks for all libraries, so it is only there for someone who came from a managed profile and doesn't have them all. One ask is open at a time.
+The person who gets the account is never asked about it and has no button for it. The home's owner decides when making the link: **Ask for library access**, off unless they turn it on. It asks for the libraries the profile has now, so it needs those and a Jellyfin account Coast made for the profile.
+
+- Every admin who looks after people gets a note that says who asks and for whom, and answers under People, with those libraries or others. They can do that before the account exists: it is given the moment the person makes it. The owner hears the answer, not the person.
+- An owner who is such an admin sees **Give library access** instead, and nobody is asked.
+- Taking the link back takes the ask back too. A new link in place of one that still works keeps what was asked or answered, unless the switch is off.
+- What is given stays within the limits they had, and the account stays a full one, not held to those libraries. If an admin later changes their access on their own page, an age limit makes it a library-only account, as it does for everyone.
+- If an answer can't be carried out when the account is made, the account is there all the same and the ask is open again.
 
 ## Pictures
 

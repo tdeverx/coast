@@ -29,7 +29,7 @@ export type RowPlan = {
   /** Parties you were at with someone else. */
   nights: boolean;
   /** Worlds with something of them you can play. */
-  universes: boolean;
+  worlds: boolean;
   /** Friends love something you have not seen. */
   loved: boolean;
 };
@@ -59,14 +59,15 @@ export type Maker = { name: string; many: number; covers: Cover[] };
 export type MakersAnswer = { makers: Maker[] };
 /** `have`: how many of its titles you can play. `covers`: a few of those, in its own order. */
 export type World = { id: string; name: string; have: number; picture?: string; covers: Cover[] };
-export type UniversesAnswer = { universes: World[] };
+export type WorldsAnswer = { worlds: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };
 export type TonightAnswer = { airing: Airing[] };
-/** An episode of a show you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. */
-export type Coming = { at?: string; on?: string; item: MediaView };
-export type WeekAnswer = { coming: Coming[] };
+/** Something you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. */
+export type Coming = { at?: string; on?: string; item: ShelfItem };
+/** `next`: when the first of what comes after it is out, or nothing when that is all there is. */
+export type ComingAnswer = { coming: Coming[]; next: string | null };
 /** An evening with friends that is over. `with`: who else was there. */
 export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
 export type NightsAnswer = { nights: Night[] };

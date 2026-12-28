@@ -94,8 +94,8 @@ import { handleQueue } from './queue.server';
 import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHandover, handleHomeProfiles } from './home-profiles.server';
-import { handleUniverses } from './universes.server';
 import { handlePlanning } from './planning.server';
+import { handleWorlds } from './worlds.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -191,7 +191,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===1)return Response.json(await cardFacts(uid,url,request.signal));
       if(path.length===3&&path[2]==='parents')return Response.json(await cardParents(uuid(path[1])));
     }
-    if(path[0]==='universes'&&path.length<=2&&method==='GET')return Response.json(await handleUniverses(uid,path[1],request.signal));
+    if(path[0]==='worlds'&&path.length<=2&&method==='GET')return Response.json(await handleWorlds(uid,path[1],request.signal));
     if(path[0]==='for-you'&&path.length===2&&method==='GET')return Response.json(await yourRows(uid,path[1],url,request.signal));
     if(path[0]==='makers'&&method==='GET')return Response.json(await makerData(uid,path.slice(1),url,request.signal));
     if(path[0]==='synced') {
@@ -317,6 +317,17 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await libraryContent(uid, url,request.signal));
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
+    if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
+      const pages = await import('#lib/server/queries/screen-pages.server.js');
+      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
+    }
+    // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
+    if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {
+      const pages = await import('#lib/server/queries/list-pages.server.js');
+      return Response.json(await (path[1] === 'rows' ? pages.listRows(uid, request.signal) : path[1] === 'cards' ? pages.listCards(uid, url.searchParams.get('ids'), request.signal) : pages.wholeList(uid, uuid(path[1]), request.signal)));
+    }
+    if (path[0] === 'lists' && path[1] === 'later' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/screen-pages.server.js')).laterTitles(uid, request.signal));
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {

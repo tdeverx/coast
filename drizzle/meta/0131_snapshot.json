@@ -1,5 +1,5 @@
 {
-  "id": "da4f46fa-07af-44b6-a46f-43388fb88a50",
+  "id": "04a01caf-5f95-4e52-8f7c-6e505ea9ae88",
   "prevId": "09026b6b-600f-4f3c-bbab-8bb2c9cfd9d8",
   "version": "7",
   "dialect": "postgresql",
@@ -6420,116 +6420,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.media_plan_guests": {
-      "name": "media_plan_guests",
-      "schema": "",
-      "columns": {
-        "plan_id": {
-          "name": "plan_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "answer": {
-          "name": "answer",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'asked'"
-        },
-        "slots": {
-          "name": "slots",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "wish": {
-          "name": "wish",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "media_plan_guests_user_idx": {
-          "name": "media_plan_guests_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "media_plan_guests_plan_id_media_plans_id_fk": {
-          "name": "media_plan_guests_plan_id_media_plans_id_fk",
-          "tableFrom": "media_plan_guests",
-          "tableTo": "media_plans",
-          "columnsFrom": [
-            "plan_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "media_plan_guests_user_id_users_id_fk": {
-          "name": "media_plan_guests_user_id_users_id_fk",
-          "tableFrom": "media_plan_guests",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "media_plan_guests_plan_id_user_id_pk": {
-          "name": "media_plan_guests_plan_id_user_id_pk",
-          "columns": [
-            "plan_id",
-            "user_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.media_plans": {
       "name": "media_plans",
       "schema": "",
@@ -6586,66 +6476,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "titles": {
-          "name": "titles",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "pause": {
-          "name": "pause",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 15
-        },
-        "slots": {
-          "name": "slots",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "look": {
-          "name": "look",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lets": {
-          "name": "lets",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{\"bring\":false,\"suggest\":false,\"control\":false}'::jsonb"
-        },
-        "remind": {
-          "name": "remind",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 15
-        },
-        "ideas": {
-          "name": "ideas",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
         }
       },
       "indexes": {
@@ -9725,6 +9555,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "page": {
+          "name": "page",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'classic'"
+        },
+        "signed": {
+          "name": "signed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "starts_at": {
+          "name": "starts_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "claimed_at": {
           "name": "claimed_at",
           "type": "timestamp with time zone",
@@ -9859,6 +9709,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "playback_shares_page_check": {
+          "name": "playback_shares_page_check",
+          "value": "\"playback_shares\".\"page\" in ('classic','next')"
+        },
         "playback_shares_target_check": {
           "name": "playback_shares_target_check",
           "value": "\"playback_shares\".\"target\" in ('website','vrchat')"
@@ -13202,6 +13056,60 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "picture": {
+          "name": "picture",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "coming_at": {
+          "name": "coming_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "here_at": {
+          "name": "here_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stars": {
+          "name": "stars",
+          "type": "real",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "felt": {
+          "name": "felt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "words": {
+          "name": "words",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -13275,6 +13183,19 @@
           "tableTo": "playback_sessions",
           "columnsFrom": [
             "playback_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "share_viewers_user_id_users_id_fk": {
+          "name": "share_viewers_user_id_users_id_fk",
+          "tableFrom": "share_viewers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
           ],
           "columnsTo": [
             "id"

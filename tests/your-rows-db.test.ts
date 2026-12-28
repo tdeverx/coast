@@ -3,7 +3,7 @@ import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import { yourRows } from '../src/lib/recommendations/your-rows.server';
-import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, UniversesAnswer, WeekAnswer } from '../src/lib/recommendations/your-rows';
+import type { Before, BeforeAnswer, ItemsAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RowPlan, TonightAnswer, WorldsAnswer, ComingAnswer } from '../src/lib/recommendations/your-rows';
 import { pruneTransientRecords } from '../src/lib/server/storage/retention.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -34,9 +34,9 @@ run('an empty account gets an answer to every row, and no row is planned', async
   const nobody = crypto.randomUUID();
   await getDb().insert(s.users).values({ id: nobody, username: `rows-${nobody}` });
   const plan = await ask<RowPlan>('plan', {}, nobody);
-  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, universes: false });
+  expect(plan).toMatchObject({ seeds: [], genres: [], stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false });
   expect(await ask<BeforeAnswer>('before', {}, nobody)).toEqual({ all: [] });
-  expect(await ask<WeekAnswer>('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' }, nobody)).toEqual({ coming: [] });
+  expect(await ask<ComingAnswer>('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' }, nobody)).toEqual({ coming: [], next: null });
   expect(await ask<MakersAnswer>('networks', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<MakersAnswer>('studios', {}, nobody)).toEqual({ makers: [] });
   expect(await ask<NightsAnswer>('nights', {}, nobody)).toEqual({ nights: [] });
@@ -118,13 +118,18 @@ run('before a show is back there are the episodes of it you have not seen, for a
   await db.insert(s.trackingState).values({ userId: me, mediaId: back.show, dropped: true });
   expect(await of()).toBeUndefined();
 });
-run('the week has what you follow, by its hour or else its day, and nothing you dropped', async () => {
+run('what comes is what you follow, by its hour or else its day, and nothing you dropped', async () => {
   const one = await series('Weekly', [[1, 1, '2026-03-01', '2026-03-02T04:59:00.000Z'], [1, 2, '2026-03-03', '2026-03-04T02:00:00.000Z'], [1, 3, '2026-03-05'], [1, 4, '2026-03-20'], [1, 5, null, '2026-03-06T20:00:00.000Z']]), other = await series('Not mine', [[1, 1, '2026-03-04']]), gone = await series('Dropped', [[1, 1, '2026-03-04']]);
   await getDb().insert(s.trackingState).values([{ userId: me, mediaId: one.show, watchlist: true }, { userId: me, mediaId: gone.show, watchlist: true, dropped: true }]);
-  const { coming } = await ask<WeekAnswer>('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' });
-  expect(coming.map(({ at, on, item }) => [at ?? on, item.id])).toEqual([['2026-03-04T02:00:00.000Z', one.ids[1]!], ['2026-03-05', one.ids[2]!], ['2026-03-06T20:00:00.000Z', one.ids[4]!]]);
+  const [film, unknown, known] = [await add('movie', 'Out then', { releaseDate: '2026-03-07' }, false), await add('show', 'No episodes yet', { releaseDate: '2026-03-08' }, false), one.show];
+  await add('movie', 'Nobody waits for it', { releaseDate: '2026-03-07' }, false); await getSql()`update media set release_date='2026-03-06' where id=${known}`;
+  await getDb().insert(s.trackingState).values([film, unknown].map((mediaId) => ({ userId: me, mediaId, watchlist: true })));
+  const { coming, next } = await ask<ComingAnswer>('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-03-09T05:00:00.000Z' });
+  expect(next?.slice(0, 10)).toBe('2026-03-20');
+  expect((await ask<ComingAnswer>('coming', { from: '2026-03-10T05:00:00.000Z', to: '2026-03-17T05:00:00.000Z' })).coming).toEqual([]);
+  expect(coming.map(({ at, on, item }) => [at ?? on, item.id])).toEqual([['2026-03-04T02:00:00.000Z', one.ids[1]!], ['2026-03-05', one.ids[2]!], ['2026-03-06T20:00:00.000Z', one.ids[4]!], ['2026-03-07', film], ['2026-03-08', unknown]]);
   expect(coming.some(({ item }) => other.ids.includes(item.id))).toBe(false);
-  expect(ask('week', { from: '2026-03-02T05:00:00.000Z', to: '2026-04-09T05:00:00.000Z' })).rejects.toThrow();
+  expect(ask('coming', { from: '2026-03-02T05:00:00.000Z', to: '2026-04-09T05:00:00.000Z' })).rejects.toThrow();
 });
 run('a party stays a night with friends once its room is gone, without whoever was only invited', async () => {
   const film = await add('movie', 'Together', {}, false), sql = getSql(), room = crypto.randomUUID();
@@ -152,8 +157,8 @@ run('friends love these has what they show you, liked best first, and nothing yo
   await getSql()`update users set settings=jsonb_set(coalesce(settings,'{}'::jsonb),'{social}','{"sections":{"ratings":"private"}}'::jsonb) where id=${friend}`;
   expect(await loved()).toEqual(expect.arrayContaining([[film, 1], [hearted, 1]]));
 });
-run('universes have what someone can play of them, each show once, and are only planned once there are enough', async () => {
-  const sql = getSql(), db = getDb(), setting = async (universes: boolean) => { const value = { ...await getConfig(), universes }; await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };
+run('worlds have what someone can play of them, each show once, and are only planned once there are enough', async () => {
+  const sql = getSql(), db = getDb(), setting = async (worlds: boolean) => { const value = { ...await getConfig(), worlds }; await db.insert(s.systemSettings).values({ key: 'coast', value }).onConflictDoUpdate({ target: s.systemSettings.key, set: { value } }); };
   for (const [u, name] of ['Tide', 'Ember', 'North'].entries()) {
     const id = name.toLowerCase();
     await sql`insert into universes(id,name,position) values(${id},${name},${u})`;
@@ -165,11 +170,11 @@ run('universes have what someone can play of them, each show once, and are only 
     }
   }
   await setting(false);
-  expect(await ask<UniversesAnswer>('universes')).toEqual({ universes: [] }); expect((await ask<RowPlan>('plan')).universes).toBe(false);
+  expect(await ask<WorldsAnswer>('worlds')).toEqual({ worlds: [] }); expect((await ask<RowPlan>('plan')).worlds).toBe(false);
   await setting(true);
-  const { universes } = await ask<UniversesAnswer>('universes');
-  expect(universes.map(({ id, have, covers }) => [id, have, covers.length])).toEqual([['tide', 4, 4], ['ember', 3, 3], ['north', 2, 2]]);
-  expect((await ask<RowPlan>('plan')).universes).toBe(true);
-  expect((await ask<ItemsAnswer>('universe', { id: 'ember' })).items.map(({ title }) => title)).toEqual(['Ember 0', 'Ember 1', 'Ember 2']);
-  expect(await ask<UniversesAnswer>('universes', {}, friend)).toEqual({ universes: [] });
+  const { worlds } = await ask<WorldsAnswer>('worlds');
+  expect(worlds.map(({ id, have, covers }) => [id, have, covers.length])).toEqual([['tide', 4, 4], ['ember', 3, 3], ['north', 2, 2]]);
+  expect((await ask<RowPlan>('plan')).worlds).toBe(true);
+  expect((await ask<ItemsAnswer>('world', { id: 'ember' })).items.map(({ title }) => title)).toEqual(['Ember 0', 'Ember 1', 'Ember 2']);
+  expect(await ask<WorldsAnswer>('worlds', {}, friend)).toEqual({ worlds: [] });
 });

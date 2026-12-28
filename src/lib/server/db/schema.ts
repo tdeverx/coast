@@ -839,6 +839,10 @@ export const lists = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     playlist: boolean('playlist').notNull().default(false),
+    /** How its page shows it: by letter, as places, or in chapters its owner made. */
+    layout: text('layout').$type<import('#lib/list-pages.js').ListLayout>().notNull().default('letters'),
+    /** In their order. An entry says which one it stands in; one that is not here any more counts as none. */
+    chapters: jsonb('chapters').$type<import('#lib/list-pages.js').Chapter[]>().notNull().default([]),
     playbackStartedAt: timestamp('playback_started_at', { withTimezone: true }),
     source: text('source').notNull().default('coast'),
     externalId: text('external_id'),
@@ -851,6 +855,7 @@ export const lists = pgTable(
   },
   (t) => [
     index('lists_user_idx').on(t.userId),
+    check('lists_layout_check', sql`${t.layout} in ('letters','ranked','chapters')`),
     uniqueIndex('lists_source_identity_unique').on(t.userId, t.source, t.externalId, t.sourceAccountId),
   ]
 );
@@ -865,6 +870,7 @@ export const listItems = pgTable(
       .notNull()
       .references(() => works.id, { onDelete: 'cascade' }),
     position: integer('position').notNull(),
+    chapter: uuid('chapter'),
     addedAt: timestamp('added_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('list_items_position_idx').on(t.listId, t.position)]
@@ -1622,6 +1628,8 @@ export const registrationInvites = pgTable('registration_invites', {
   /** Where it was sent, and the code only that letter holds. Joining with it shows that the address is theirs. */
   email: text('email'),
   emailTokenHash: text('email_token_hash').unique(),
+  /** The short code on the ticket in that letter, kept with Coast's own key. */
+  emailCodeHash: text('email_code_hash').unique(),
   provisionConnectionId:uuid('provision_connection_id').references(()=>providerConnections.id,{onDelete:'set null'}),
   provisionInstanceId:uuid('provision_instance_id').references(()=>providerInstances.id,{onDelete:'set null'}),
   provisionGeneration:uuid('provision_generation'),
@@ -1869,10 +1877,13 @@ export const playbackShares = pgTable('playback_shares',{
  together:boolean('together').notNull().default(false),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
  autoRevoke:boolean('auto_revoke').notNull().default(false),trackProgress:boolean('track_progress').notNull().default(false),
  completedAt:timestamp('completed_at',{withTimezone:true}),
+ /** Which page it opens, whether that says who sent it, and when everyone watches together. */
+ page:text('page').$type<'classic'|'next'>().notNull().default('classic'),signed:boolean('signed').notNull().default(false),startsAt:timestamp('starts_at',{withTimezone:true}),
  claimedAt:timestamp('claimed_at',{withTimezone:true}),revokedAt:timestamp('revoked_at',{withTimezone:true}),
  positionSeconds:real('position_seconds').notNull().default(0),durationSeconds:real('duration_seconds').notNull().default(0),paused:boolean('paused').notNull().default(true),updatedAt:updatedAt(),createdAt:createdAt(),
 },t=>[index('playback_shares_owner_idx').on(t.ownerId),
  index('playback_shares_auto_revoke_idx').on(t.expiresAt).where(sql`${t.autoRevoke} and ${t.revokedAt} is null`),
+ check('playback_shares_page_check',sql`${t.page} in ('classic','next')`),
  check('playback_shares_target_check',sql`${t.target} in ('website','vrchat')`),
  check('playback_shares_codec_check',sql`${t.videoCodec} in ('h264','hevc') and (${t.target}='vrchat' or ${t.videoCodec}='h264')`),
 ]);
@@ -1888,6 +1899,11 @@ export const shareViewers = pgTable('share_viewers',{
   client:text('client').notNull().default('Browser'),
   endedAt:timestamp('ended_at',{withTimezone:true}),
  playbackId:uuid('playback_id').references(()=>playbackSessions.id,{onDelete:'set null'}),createdAt:createdAt(),
+ /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
+ userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
+ comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** What they thought of it, sent once. */
+ stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);
 
 /** Temporary dispatch leases fence encoder changes without serializing HLS resources. */
@@ -2169,21 +2185,21 @@ export const accountStanding = pgTable('account_standing', {
   byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
   workedAt: timestamp('worked_at', { withTimezone: true }),
 });
-/** A universe as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. */
-export const universes = pgTable('universes', {
+/** A world as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. Its tables are from before it was called a world. */
+export const worlds = pgTable('universes', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   description: text('description').notNull().default(''),
   url: text('url'),
   position: integer('position').notNull().default(0),
-  strands: jsonb('strands').$type<import('#lib/universes/model.js').Strand[]>().notNull().default([]),
-  orders: jsonb('orders').$type<import('#lib/universes/model.js').Order[]>().notNull().default([]),
-  routes: jsonb('routes').$type<import('#lib/universes/model.js').Route[]>().notNull().default([]),
+  strands: jsonb('strands').$type<import('#lib/worlds/model.js').Strand[]>().notNull().default([]),
+  orders: jsonb('orders').$type<import('#lib/worlds/model.js').Order[]>().notNull().default([]),
+  routes: jsonb('routes').$type<import('#lib/worlds/model.js').Route[]>().notNull().default([]),
   fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
 });
-/** What is in a universe: a title, or one season of a show. */
-export const universeEntries = pgTable('universe_entries', {
-  universeId: text('universe_id').notNull().references(() => universes.id, { onDelete: 'cascade' }),
+/** What is in a world: a title, or one season of a show. */
+export const worldEntries = pgTable('universe_entries', {
+  worldId: text('universe_id').notNull().references(() => worlds.id, { onDelete: 'cascade' }),
   key: text('key').notNull(),
   titleId: text('title_id').notNull(),
   season: integer('season'),
@@ -2191,14 +2207,14 @@ export const universeEntries = pgTable('universe_entries', {
   name: text('name').notNull(),
   kind: text('kind').notNull(),
   out: date('out'),
-  weight: text('weight').$type<import('#lib/universes/model.js').Entry['weight']>().notNull(),
+  weight: text('weight').$type<import('#lib/worlds/model.js').Entry['weight']>().notNull(),
   strand: text('strand').notNull(),
 }, t => [
-  primaryKey({ columns: [t.universeId, t.key] }),
+  primaryKey({ columns: [t.worldId, t.key] }),
   index('universe_entries_title_idx').on(t.titleId),
 ]);
 /** Which title of ours one of Watch Order is. Without a number at TMDB or IMDb it is none. */
-export const universeTitles = pgTable('universe_titles', {
+export const worldTitles = pgTable('universe_titles', {
   id: text('id').primaryKey(),
   mediaKind: text('media_kind').$type<'movie' | 'show'>(),
   tmdbId: text('tmdb_id'),

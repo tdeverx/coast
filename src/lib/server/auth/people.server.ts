@@ -49,7 +49,10 @@ const exceptionsOf = (db: Sql, ids: string[]) => db<Exception[]>`select user_id 
 
 /** What someone has right now. */
 function sheetNow(target: Target): Sheet {
-  const defaults = target.managed && target.active ? { ...v.parse(inviteDefaultsSchema, target.active), access: target.access } : { ...emptyInviteDefaults, access: target.access };
+  if (!target.managed || !target.active) return { defaults: { ...emptyInviteDefaults, access: target.access }, features: target.permissions };
+  // An account that came out of a home may have no libraries yet, or all of them within an age, which no invite can give.
+  const known = v.safeParse(inviteDefaultsSchema, target.active);
+  const defaults = { ...(known.success ? known.output : { ...emptyInviteDefaults, ...target.active }), access: target.access };
   return { defaults, features: target.permissions };
 }
 /** What a group gives one person. A right the group says nothing about is the server's choice again, whatever they had: only then does
@@ -126,7 +129,9 @@ export async function people(actor: SessionUser | null) {
       order by u.created_at, u.id limit 500`,
     groupRows(db),
     db<{ id: string; userId: string; right: string; value: RightValue; why: string; createdAt: Date }[]>`select id, user_id as "userId", "right", value, why, created_at as "createdAt"
-      from access_asks where settled_at is null order by created_at, id limit 100`,
+      from access_asks where settled_at is null
+        and not exists(select 1 from home_profiles h join users m on m.id = h.member_id where m.id = access_asks.user_id and m.password_hash is null and h.claim_expires_at > now() is not true)
+      order by created_at, id limit 100`,
   ]);
   if (!everyone.some(({ owner }) => owner)) {
     await ensureOwner(db);
@@ -346,26 +351,53 @@ export async function ownAsks(actor: SessionUser | null) {
   return getSql()<{ id: string; right: string; value: RightValue; why: string; createdAt: Date; settledAt: Date | null; granted: boolean | null }[]>`
     select id, "right", value, why, created_at as "createdAt", settled_at as "settledAt", granted from access_asks where user_id = ${user.id} order by created_at desc, id limit 30`;
 }
-/** Whether a profile that became an account of its own can still ask for more than came along, and whether it did. */
-export async function ownAccess(user: SessionUser): Promise<{ asked: boolean } | null> {
-  if (user.role !== 'user' || user.access?.libraryOnly) return null;
-  const [row] = await getSql()<{ asked: boolean }[]>`select exists(select 1 from access_asks a where a.user_id = u.id and a."right" = 'libraries' and a.settled_at is null) as asked
-    from users u left join onboarding_provisioning p on p.user_id = u.id and p.state = 'complete'
-    where u.id = ${user.id} and exists(select 1 from account_audit where subject_id = u.id and event = 'account.promoted')
-      and p.active_defaults#>>'{jellyfin,EnableAllFolders}' is distinct from 'true'`;
-  return row ?? null;
+const accessNote = (userId: string) => `access-request:${userId}`;
+const nameIn = (db: Sql, alias: string) => db`coalesce(nullif(${db(alias)}.settings#>>'{profile,displayName}', ''), ${db(alias)}.username)`;
+/** An owner of a home who looks after everyone's access needs to ask nobody. */
+export async function givesAccess(user: SessionUser) { return user.role === 'admin' && (!!user.owner || levelOf(user, (await getConfig()).adminAreas, 'people') === 'change'); }
+/** Takes back what was asked, or already said, for a profile that was going to have an account of its own. */
+export async function forgetAccess(memberId: string) {
+  const db = getSql();
+  await db`delete from access_asks where user_id = ${memberId} and "right" = 'libraries'`;
+  await db`delete from notifications where source_key = ${accessNote(memberId)}`;
 }
-const moreNotice = (userId: string) => `access-request:${userId}`;
-/** One press: they would like more than they have now. Every admin who looks after people hears it, and one answer is enough. */
-export async function askForMore(actor: SessionUser | null) {
-  const user = requireUser(actor), now = await ownAccess(user);
-  if (!now) throw new AppError(409, 'There is nothing to ask for here.');
-  if (now.asked) return { asked: true };
-  await askAccess(user, { right: 'libraries', value: 'all' });
-  const { adminAreas } = await getConfig(), admins = await getSql()<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
-  await notifyMany(admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => ({ userId: id, kind: 'access-request', level: 'persistent' as const, sourceKey: moreNotice(user.id),
-    title: `${user.settings.profile?.displayName || user.username} asks for access`, body: 'They have their own account now, and would like more libraries.', data: { destination: `/backstage/people/person/${user.id}` } })));
-  return { asked: true };
+/** Every admin who looks after people hears it, and one answer is enough. */
+async function tellAdmins(memberId: string) {
+  const db = getSql(), [about] = await db<{ name: string; owner: string }[]>`select ${nameIn(db, 'm')} as name, ${nameIn(db, 'o')} as owner
+    from home_profiles h join users m on m.id = h.member_id join users o on o.id = h.owner_id where h.member_id = ${memberId}`;
+  if (!about) return;
+  const { adminAreas } = await getConfig(), admins = await db<{ id: string; owner: boolean }[]>`select id, owner from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true)`;
+  await notifyMany(admins.filter((one) => levelOf({ role: 'admin', owner: one.owner }, adminAreas, 'people') === 'change').map(({ id }) => ({ userId: id, kind: 'access-request', level: 'persistent' as const, sourceKey: accessNote(memberId),
+    title: `${about.owner} asks for library access`, body: `For ${about.name}, who gets their own account.`, data: { destination: '/backstage/people' } })));
+}
+/**
+ * The owner of a home asks that a profile which gets an account of its own has its libraries there too. An admin can say yes before there
+ * is one: `claimAccess` gives it then. An owner who gives access themselves has said yes with this. What was asked or said for this link stays.
+ */
+export async function askForMember(actor: SessionUser, memberId: string, libraries: string[]) {
+  const db = getSql(), gives = await givesAccess(actor), name = actor.settings.profile?.displayName || actor.username;
+  const [asked] = await db`insert into access_asks(user_id, "right", value, why, settled_at, settled_by, granted)
+    select ${memberId}::uuid, 'libraries', ${json(libraries)}::jsonb, ${`${name} asks for them`}::text, ${gives ? db`now()` : null}::timestamptz, ${gives ? actor.id : null}::uuid, ${gives ? true : null}::boolean
+    where not exists (select 1 from access_asks where user_id = ${memberId} and "right" = 'libraries' and coalesce(granted, true)) returning id`;
+  if (asked && !gives) await tellAdmins(memberId);
+}
+/** Libraries for someone whose account came out of a home, within the limits they had there. */
+async function giveLibraries(admin: string | null, memberId: string, value: RightValue) {
+  await (await import('./home-profiles.server')).openLibraries(memberId, value === 'all' ? 'all' : value as string[]);
+  await audit(getSql(), 'account.exception', admin, memberId, { right: 'libraries', value, until: null });
+}
+/** They have their account. What an admin said yes to before that is theirs now. Whatever stands in the way, the account is there, and an admin is asked again. */
+export async function claimAccess(memberId: string) {
+  const db = getSql(), [yes] = await db<{ id: string; value: RightValue; by: string | null }[]>`select id, value, settled_by as by from access_asks
+    where user_id = ${memberId} and "right" = 'libraries' and granted order by settled_at desc limit 1`;
+  if (!yes) return;
+  try {
+    await giveLibraries(yes.by, memberId, yes.value);
+  } catch (cause) {
+    void logDiagnostic('warn', 'application.failed', { operation: 'settings', failure: classifyFailure(cause) });
+    await db`update access_asks set settled_at = null, settled_by = null, granted = null where id = ${yes.id}`;
+    await tellAdmins(memberId);
+  }
 }
 /** Yes, with what and until when, or no. A yes is an exception for that person. */
 export async function settleAsk(actor: SessionUser | null, id: string, raw: unknown) {
@@ -374,14 +406,29 @@ export async function settleAsk(actor: SessionUser | null, id: string, raw: unkn
   const db = getSql();
   const [ask] = await db<{ userId: string; right: string; value: RightValue }[]>`select user_id as "userId", "right", value from access_asks where id = ${v.parse(uuid, id)} and settled_at is null`;
   if (!ask) throw new AppError(404, 'This was answered already.');
-  const result = input.grant ? await setException(admin, ask.userId, { right: ask.right, value: input.value ?? ask.value, until: input.until }) : { missed: [] };
-  if (result.missed.length) throw new AppError(409, result.missed[0].message);
-  await db`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant} where id = ${id} and settled_at is null`;
+  const value = input.value ?? ask.value;
+  // Someone who came out of a home, or is about to. Without an account yet they get it with that. Locked, so that a claim at the same
+  // moment comes before or after this as a whole.
+  const home = ask.right !== 'libraries' ? undefined : await db.begin(async (tx) => {
+    const [one] = await tx<{ owner: string; name: string; waits: boolean }[]>`select h.owner_id as owner, ${nameIn(db, 'm')} as name, m.password_hash is null as waits from users m join home_profiles h on h.member_id = m.id
+      where m.id = ${ask.userId} and (m.password_hash is null or exists(select 1 from account_audit where subject_id = m.id and event = 'account.promoted')) for update of m`;
+    if (one && input.grant && input.until) throw new AppError(409, 'This is given without an end. You can set one on their own page.');
+    if (one?.waits) await tx`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant}, value = ${json(value)}::jsonb where id = ${id} and settled_at is null`;
+    return one;
+  });
+  if (!home?.waits) {
+    if (input.grant && home) await giveLibraries(admin.id, ask.userId, value);
+    else if (input.grant) {
+      const { missed } = await setException(admin, ask.userId, { right: ask.right, value, until: input.until });
+      if (missed.length) throw new AppError(409, missed[0].message);
+    }
+    await db`update access_asks set settled_at = now(), settled_by = ${admin.id}, granted = ${input.grant} where id = ${id} and settled_at is null`;
+  }
   if (ask.right === 'libraries') {
-    await db`delete from notifications where source_key = ${moreNotice(ask.userId)}`;
-    const [{ promoted }] = await db<{ promoted: boolean }[]>`select exists(select 1 from account_audit where subject_id = ${ask.userId} and event = 'account.promoted') as promoted`;
-    if (promoted) await notify({ userId: ask.userId, kind: 'access-answer', sourceKey: `access-answer:${id}`, title: input.grant ? 'You have more to watch now' : 'Your access stays as it is',
-      body: input.grant ? 'New libraries show up as soon as Jellyfin has them.' : 'An admin looked at what you asked for.', data: { destination: '/for-you' } });
+    await db`delete from notifications where source_key = ${accessNote(ask.userId)}`;
+    // Whoever looks after the home asked, so they hear it.
+    if (home && home.owner !== admin.id) await notify({ userId: home.owner, kind: 'access-answer', sourceKey: `access-answer:${id}`, title: input.grant ? `${home.name} gets library access` : `No library access for ${home.name} for now`,
+      body: !input.grant ? 'Everything else in Coast is theirs to use.' : home.waits ? 'It starts with their own account.' : 'It shows up as soon as Jellyfin has opened it.', data: { destination: '/settings/account?view=profile' } });
   }
   return { ok: true };
 }

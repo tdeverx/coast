@@ -226,6 +226,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
       open: media?.href, kin: 'tips', about: title || undefined, from: fromOf(entry, 'tips'),
       answers: subjectId ? [{ text: 'Save', icon: 'bookmark', tone: 'success', does: { send: `social/recommendations/${subjectId}`, body: { action: 'save' } }, then: { faces, art, title: 'Saved for later', line: `${title ? `${title}, ` : ''}from ${who}` } }] : undefined,
     });
+    // Someone who opened a link you shared. They may have no account, so the server says who it was in its own words.
+    case 'shared-link': return told({ faces, icon: 'link', art, title: entry.title, line: entry.body || title || undefined });
     case 'reaction': return reaction(entry);
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);
@@ -264,8 +266,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     });
     // A home changes hands only on its page, where it says what that does.
     case 'home-handover': return told(plain(entry, 'home'), subjectId ? { waits: true, answers: entry.destination ? [{ text: 'Look', icon: 'home', does: { go: entry.destination } }] : undefined } : {});
-    // Someone with a new account of their own would like more than came along. What they get is chosen among what people ask for.
-    case 'access-request': return told({ ...plain(entry, 'key'), line: 'They have their own account now' }, { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
+    // The owner of a home asks for someone in it who gets an account of their own. What they get is chosen among what people ask for.
+    case 'access-request': return told(plain(entry, 'key'), { side: 'backstage', waits: true, answers: [{ text: 'Look', icon: 'key', does: { go: '/backstage/people' } }] });
     case 'access-answer': return told(plain(entry, 'library'));
     // Something that failed once, kept by the classic interface. It was said when it happened.
     case 'action-feedback': return told(plain(entry, 'warning'), { out: true });

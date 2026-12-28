@@ -14,8 +14,6 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       const people = await import('#lib/server/auth/people.server.js');
       result = method === 'POST' ? await people.askAccess(user, body) : method === 'GET' ? await people.ownAsks(user) : undefined;
       if (result === undefined) throw new AppError(404, 'Action not found.');
- } else if (path[0] === 'access' && path[1] === 'more' && path.length === 2 && method === 'POST') {
-      result = await (await import('#lib/server/auth/people.server.js')).askForMore(user);
  } else if (path[0] === 'automations' && path.length <= 3) {
       const view = await import('#lib/server/automations/view.server.js'), [, at, id] = path;
       if (at === 'standing' && path.length === 2 && method === 'GET') result = await view.ownStanding(user);
@@ -71,6 +69,10 @@ export async function handleAdmin(context: ApiContext): Promise<Response | undef
       else if (path[1] === 'mail' && path.length === 2 && ['GET', 'POST', 'DELETE'].includes(method)) {
         const mail = await import('#lib/server/mail/index.server.js');
         result = method === 'GET' ? await mail.mailSettings(user) : method === 'POST' ? await mail.saveMailSettings(user, body) : await mail.removeMailSettings(user);
+      }
+      else if (path[1] === 'worlds' && ((path.length === 2 && method === 'GET') || (path.length === 3 && method === 'PATCH'))) {
+        const shown = await import('#lib/worlds/shown.server.js');
+        result = method === 'GET' ? { worlds: await shown.everyWorld(user) } : await shown.showWorld(user, path[2]!, body);
       }
       else if (path[1] === 'users' && path.length === 3 && method === 'DELETE')
         result = await deleteUser(user, uuid(path[2]));

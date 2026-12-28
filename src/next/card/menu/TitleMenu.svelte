@@ -15,8 +15,9 @@
   import Tongues from '../asks/Tongues.svelte';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
-  import { nameOf, type Shown } from '../../titles';
   import { planning } from '../../planning/opening';
+  import { nameOf, shownOf, type Shown } from '../../titles';
+  import { entryOf, making } from '../../lists/making.svelte';
   import { asking } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
@@ -202,7 +203,7 @@
   {/snippet}
   {#snippet lists()}
     <Opens onopen={() => void it.lookLists()} />
-    <Cell icon="plus" label="New list" opens onclick={() => open('list')} />
+    <Cell icon="plus" label="New list" opens onclick={() => making.begin([entryOf(active.id, shownOf(active))])} />
     <Divider />
     {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : list.count > 0} keeps={!list.playlist} disabled={it.busy || it.listsBusy} onclick={() => it.list(list)} />{/each}
     {#if it.listsBusy}<Cell label="Looking for your lists" busy disabled onclick={() => {}} />

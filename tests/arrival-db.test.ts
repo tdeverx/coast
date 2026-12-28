@@ -96,8 +96,7 @@ run('a profile gets an account through its link, is in at once, and stays in the
   expect(await at.ask('claim/look', { code })).toMatchObject({ name: 'Juno', home: 'arrival-owner' });
   await expect(at.ask('claim/look', { code: 'x'.repeat(43) })).rejects.toMatchObject({ status: 404 });
   await expect(at.ask('claim', { code, username: 'arrival-owner', password })).rejects.toMatchObject({ code: 'username_taken' });
-  // Nothing was there to come along, so they can ask.
-  expect(await at.ask('claim', { code, username: 'juno', password, passwordConfirmation: password, pin: '' })).toMatchObject({ went: { to: '/for-you', choosing: false, fresh: true }, kept: false, more: { asked: false } });
+  expect(await at.ask('claim', { code, username: 'juno', password, passwordConfirmation: password, pin: '' })).toMatchObject({ went: { to: '/for-you', choosing: false, fresh: true } });
   expect((await authenticateSession(at.jar.get('coast_session')))?.user.username).toBe('juno');
   await expect(at.ask('claim/look', { code })).rejects.toMatchObject({ status: 404 });
   expect((await homeProfilePicker(owner.id, true)).find(({ id }) => id === kid.id)).toMatchObject({ name: 'Juno', linkedAccount: { username: 'juno' }, locked: false });

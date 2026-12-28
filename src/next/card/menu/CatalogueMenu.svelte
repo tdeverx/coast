@@ -9,6 +9,7 @@
   import { Button, Cell, Divider, Rating } from 'coastal';
   import { emojis, reactionLabels } from '#lib/social/model.js';
   import { asker } from '../../ask.svelte';
+  import { entryOf, making } from '../../lists/making.svelte';
   import { told } from '../../notes/told';
   import { plays } from '../../plays.svelte';
   import type { BadgeId } from '../badges';
@@ -133,7 +134,7 @@
 {/snippet}
 {#snippet lists()}
   <Opens onopen={() => void it.loadLists(true)} />
-  <Cell icon="plus" label="New list" opens onclick={() => open('list')} />
+  <Cell icon="plus" label="New list" opens onclick={() => { if (thing.workId) making.begin([entryOf(thing.workId, { name })]); }} />
   <Divider />
   {#each it.lists.items as list (list.id)}<Cell icon={list.playlist ? 'plus' : undefined} label={list.playlist ? `Add to ${list.name}` : list.name} pressed={list.playlist ? undefined : it.inList(list)} keeps={!list.playlist} disabled={it.busy} onclick={() => run(it.list(list))} />{/each}
   {#if it.lists.more}<Cell icon="right" label="More lists" keeps onclick={() => void it.loadLists()} />{/if}

@@ -29,12 +29,12 @@ export function peopleOf({ cast = [], credits = [] }: Pick<Detail, 'cast' | 'cre
 /** Each on the scale its own site uses. */
 export function scoresOf(tmdb?: MediaInsights | null, trakt?: MediaInsights | null) {
   return [
-    ...(tmdb?.rating ? [{ from: 'TMDB', value: tmdb.rating.toFixed(1), href: tmdb.url }] : []),
-    ...(trakt?.rating ? [{ from: 'Trakt', value: `${Math.round(trakt.rating * 10)}%`, href: trakt.url }] : []),
+    ...(tmdb?.rating ? [{ from: 'TMDB', value: tmdb.rating.toFixed(1), href: tmdb.url || undefined }] : []),
+    ...(trakt?.rating ? [{ from: 'Trakt', value: `${Math.round(trakt.rating * 10)}%`, href: trakt.url || undefined }] : []),
   ];
 }
 
-export type Said = { id: string; by: string; says: string; value?: string; href: string };
+export type Said = { id: string; by: string; says: string; value?: string; /** Not for someone who came by a link. */ href?: string };
 /** by hand: a few lines of each, the rest is where it was written */
 const long = 280;
 /** Some of what people wrote. What gives something away says only that. */
@@ -46,7 +46,7 @@ function said({ id, author, text, rating, spoiler, url }: Review, source: MediaI
   const plain = text.replace(/<[^>]*>/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_#>`]+/g, '').replace(/\s+/g, ' ').trim();
   const cut = plain.length > long ? `${plain.slice(0, long).replace(/\s+\S*$/, '')}…` : plain;
   // TMDB does not know which of its reviews give something away, so there the mark says nothing.
-  return { id: `${source}-${id}`, by: author, says: spoiler && source === 'Trakt' ? 'Gives something away. Read it on Trakt.' : cut, value: rating ? String(rating / 2) : undefined, href: url };
+  return { id: `${source}-${id}`, by: author, says: spoiler && source === 'Trakt' ? 'Gives something away. Read it on Trakt.' : cut, value: rating ? String(rating / 2) : undefined, href: url || undefined };
 }
 
 export type Fact = { icon: IconName; label: string; value: string };

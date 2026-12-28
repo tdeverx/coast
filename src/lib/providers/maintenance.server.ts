@@ -109,7 +109,7 @@ export function stopProviderMaintenance() {
   }
   void stopAvatarSweep();
   void import('#lib/media/artwork-copies.server.js').then(({ stopArtworkRound }) => stopArtworkRound()).catch(() => {});
-  void import('#lib/universes/round.server.js').then(({ stopUniverseRound }) => stopUniverseRound()).catch(() => {});
+  void import('#lib/worlds/round.server.js').then(({ stopWorldRound }) => stopWorldRound()).catch(() => {});
   process.off('SIGTERM',stopProviderMaintenance);
   process.off('SIGINT',stopProviderMaintenance);
 }
@@ -332,10 +332,10 @@ function runArtworkCopies() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'artwork-copies',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { copying = null; });
 }
-/** Coast's own copy of the universes. It takes its time, so as not to ask too much of a small service. */
+/** Coast's own copy of the worlds. It takes its time, so as not to ask too much of a small service. */
 let charting: Promise<void> | null = null;
-function runUniverses() {
-  charting ??= import('#lib/universes/round.server.js').then(({ universeRound }) => universeRound()).then(count => {
+function runWorlds() {
+  charting ??= import('#lib/worlds/round.server.js').then(({ worldRound }) => worldRound()).then(count => {
     if (count) void logDiagnostic('info', 'job.complete', {stage:'watch-order',count});
   }).catch(cause => {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {stage:'watch-order',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -351,7 +351,7 @@ async function maintenanceTick() {
   if((await getConfig()).developerMode)return;
   runAvatarCleanup();
   runArtworkCopies();
-  runUniverses();
+  runWorlds();
   await expireMemberships();
   await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});

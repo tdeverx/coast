@@ -1,6 +1,6 @@
-<!-- What the menu of a title has to ask first: a day, a name for a list. The longer questions stand in files of their own. -->
+<!-- What the menu of a title has to ask first: a day. The longer questions stand in files of their own. -->
 <script module lang="ts">
-  export type Ask = 'watched' | 'again' | 'list' | 'link' | 'vrchat' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste' | 'match' | 'subtitles';
+  export type Ask = 'watched' | 'again' | 'link' | 'vrchat' | 'recommend' | 'plan' | 'past' | 'metadata' | 'taste' | 'match' | 'subtitles';
 </script>
 <script lang="ts">
   import { untrack } from 'svelte';
@@ -37,7 +37,7 @@
   const at = () => new Date(`${date}T${time}`);
   const parts = active.kind === 'collection' ? 'Every title in it' : active.kind === 'season' ? 'Every episode of this season' : 'Every regular episode';
 
-  let called = $state(''), saving = $state(false);
+  let saving = $state(false);
   const send = async (run: () => unknown) => { saving = true; try { if (await run()) close(); } finally { saving = false; } };
 </script>
 
@@ -57,11 +57,6 @@
       {#if !again && group && active.kind !== 'season' && !active.sequence}<Cell icon="layers" label="Include specials"><Switch bind:on={specials} /></Cell>{/if}
     </Cells>
     {#snippet actions()}{@render back()}<Button tinted submit label={again ? 'Start' : 'Mark as watched'} busy={saving} />{/snippet}
-  </Dialog>
-{:else if ask.what === 'list'}
-  <Dialog bind:open title="Create a list" {onclose} onsend={() => send(() => it.newList(called.trim()))}>
-    <Cells material="fill"><Cell icon="list" label="Name"><Field bind:value={called} required length={120} /></Cell></Cells>
-    {#snippet actions()}{@render back()}<Button tinted submit label="Create" busy={saving} disabled={!called.trim()} />{/snippet}
   </Dialog>
 {:else if ask.what === 'recommend'}<AskRecommend {...rest} />
 {:else if ask.what === 'plan'}<AskPlan {...rest} />

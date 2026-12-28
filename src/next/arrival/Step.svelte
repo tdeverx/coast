@@ -78,10 +78,6 @@
     {#if wrong}<Cells label="This link" state="wrong" message={wrong}><Cell icon="refresh" label="Try again" busy={arrival.busy} onclick={arrival.claims} /></Cells>
     {:else}<Button wide tinted icon="arrow" label="Continue" busy={arrival.busy} disabled={!arrival.claim} onclick={() => arrival.go('you')} />{/if}
   {:else if step === 'claimed'}
-    {@const more = arrival.became?.more}
-    {#if more}<Cells label="What you can watch" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong ?? (more.asked ? 'An admin looks at it. You hear what they say.' : undefined)}>
-      <Cell icon="key" label="Ask for access" line="An admin can give you more libraries" value={more.asked ? 'Asked' : undefined} busy={arrival.busy} disabled={more.asked} onclick={arrival.ask} />
-    </Cells>{/if}
     <Button wide tinted icon="arrow" label="Open Coast" onclick={arrival.open} />
   {:else if step === 'safe'}<Cells label="Ways to sign in" disabled={arrival.busy} state={wrong ? 'wrong' : undefined} message={wrong ?? 'You can add the others later, in Security.'}>{@render passkey()}{#if arrival.address}{@render mail()}{/if}<Cell icon="key" label="Password" opens onclick={() => arrival.go('choose')} /></Cells>
   {:else if step === 'waits'}

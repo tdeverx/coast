@@ -2,6 +2,7 @@
 import type { SidePage } from 'coastal';
 import { titleOf } from '../settings/yours/tabs';
 import { personHref } from '../makers/makers';
+import { making } from '../lists/making.svelte';
 import type { Hub } from './hub.svelte';
 
 /** What a page about requests is called. */
@@ -16,6 +17,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
   switch (hub.place) {
     case 'party': { const party = hub.going.page(hub.at[0]!); return party && { id: `party/${party.room.id}`, title: 'Party', named: true, art: party.art, ...hub.going.rowOf(party.room.id) }; }
     case 'person': return hub.someone && { id: `person/${hub.someone.id}`, title: hub.someone.name, href: personHref(hub.someone.id), named: true };
+    case 'list': return { id: 'list', title: making.id ? making.name : 'New list', href: making.id && `/lists?view=${making.id}`, named: !!making.id };
     case 'friends': return { id: 'friends', title: 'Friends' };
     case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!) };
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };

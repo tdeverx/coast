@@ -1,13 +1,13 @@
 // What is in each row, asked for when the row comes near and once a visit. No looks in here.
 import { api } from '#lib/ui/client.js';
-import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, UniversesAnswer, WeekAnswer } from '#lib/recommendations/your-rows.js';
+import type { AlbumsAnswer, BeforeAnswer, CollectionsAnswer, Cover, DecadesAnswer, ItemsAnswer, LeftOffAnswer, LovedAnswer, MakersAnswer, NightsAnswer, RatedAnswer, RowSeed, TonightAnswer, WorldsAnswer } from '#lib/recommendations/your-rows.js';
 import { makerHref } from '#lib/media/makers.js';
 import type { DynamicRow } from '#lib/recommendations/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { isWide, picturesOf } from '../pictures';
 import { nameOf, shownOf } from '../titles';
-import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, eveningsOf, inTurns, known, made, minuteOf, shares, some, watchedIn, weekOf, type Choice, type Filled, type Pile } from './cards';
+import { ENOUGH, MANY, MORE, and, card, channelsOf, clock, dateOf, daysOf, inTurns, known, made, minuteOf, shares, some, watchedIn, type Choice, type Filled, type Pile } from './cards';
 import type { Own } from './spread';
 
 /** One for a visit: rows about the same title share its answer. */
@@ -82,10 +82,6 @@ export class Asks {
         const now = minuteOf(new Date()), { items } = await this.#get<ItemsAnswer>('for-you/in-time', { minutes: String(Number(choice) - now), seed: this.seed });
         return { cards: items.map((item) => card(item, `Over at ${clock(now + (item.runtimeMinutes ?? 0))}`)) };
       }
-      case 'week': {
-        const now = new Date(), { from, to } = weekOf(now), week = eveningsOf((await this.#get<WeekAnswer>('for-you/week', { from: from.toISOString(), to: to.toISOString() })).coming, now);
-        return week.channels.length ? week : undefined;
-      }
       case 'tonight': {
         const today = new Date(), at = (hour: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), hour);
         const { airing } = await this.#get<TonightAnswer>('for-you/tonight', { from: at(18).toISOString(), to: at(24).toISOString() }), channels = channelsOf(airing);
@@ -97,12 +93,12 @@ export class Asks {
         const { makers } = await this.#get<MakersAnswer>(`for-you/${own.row}`);
         return { cards: [], piles: makers.map(({ name, many, covers }) => ({ id: name, name, line: `${many} ${studios ? 'movies' : 'shows'}`, arts: covers.flatMap((cover) => picturesOf(cover, false).slice(0, 1)), href: makerHref(own.row, name), more: () => of(name).then((items) => some(items.flatMap((item) => picturesOf(item, false).slice(0, 1)), MORE)) })).filter(({ arts }) => arts.length > 1) };
       }
-      case 'universes': {
-        const { universes } = await this.#get<UniversesAnswer>('for-you/universes'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
-        return { cards: [], piles: universes.flatMap(({ id, name, have, picture, covers }): Pile[] => {
+      case 'worlds': {
+        const { worlds } = await this.#get<WorldsAnswer>('for-you/worlds'), tall = (cover: Cover) => picturesOf(cover, false).slice(0, 1);
+        return { cards: [], piles: worlds.flatMap(({ id, name, have, picture, covers }): Pile[] => {
           // The world is one wide picture, the first of its titles that has one, and only its titles go round it.
           const wide = picture ?? covers.filter(isWide).flatMap((cover) => picturesOf(cover, true, 'large').slice(0, 1))[0];
-          return wide ? [{ id, name, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/universes/${id}`, more: () => this.#get<ItemsAnswer>('for-you/universe', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
+          return wide ? [{ id, name, line: `${have} titles`, arts: [wide, ...covers.flatMap(tall)], href: `/worlds/${id}`, more: () => this.#get<ItemsAnswer>('for-you/world', { id }).then(({ items }) => some(items.flatMap(tall), MORE)) }] : [];
         }) };
       }
       case 'nights': return { cards: (await this.#get<NightsAnswer>('for-you/nights')).nights.map(({ id, at, item, with: people }) => {

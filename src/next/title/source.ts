@@ -11,6 +11,8 @@ import type { Scene } from './scenes';
 export type Source = {
   /** Someone who came by a link. The title stays the one it is, nothing leads to another page, and there is no menu, no friend and no star. */
   visits?: boolean;
+  /** A few words beside its buttons, in place of where you are in it. */
+  readonly note?: string;
   /** `reading`: it is not something to watch. */
   read: (id: string, signal: AbortSignal) => Promise<Detail | { reading: { kind: string } }>;
   episodes: (id: string, signal: AbortSignal) => Promise<MediaView[]>;

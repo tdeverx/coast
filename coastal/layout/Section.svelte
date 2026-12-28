@@ -24,6 +24,7 @@
   import { nearScreen } from '../materials/near';
   import { resized } from '../materials/resized';
   import { onward, restsOf } from '../materials/rests';
+  import { fit } from './fit';
   import { together } from '../materials/together';
   const side = useAside(), { share, scroll } = useMotion();
   const sided = useSided();
@@ -60,7 +61,7 @@
     instead?: Snippet;
     /** It is about to be on the screen, said once. The moment to ask for what is in it, with a `Waiting` in its place until then. */
     onnear?: () => void;
-    /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. */
+    /** Its end comes near, so what is still to come can be asked for. Without it while that is on its way, and it is asked again after. A row says so before its last card is in sight. */
     onend?: () => void;
     children: Snippet<[shown: string]>;
   } = $props();
@@ -110,27 +111,6 @@
     if (!row || !one || !box) return;
     if (one.left < box.left || one.right > box.right) move(onward(restsOf(row), row.scrollLeft, row.scrollLeft + one.left - box.left));
   };
-  /** Cards of one shape fill the width: as many as come closest to their usual size, all a little smaller or larger. */
-  const fit = (cards: boolean): Attachment<HTMLElement> => (node) => {
-    if (!cards) return;
-    // by hand: large ones are never small to fit one more in
-    const fewer = size === 'large' ? 0.4 : 0;
-    let times = 1;
-    // Their usual size where this stands: smaller in a `Side`, unless they are what it is there for.
-    const base = (size !== 'large' && node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
-    const fill = () => {
-      // As it is laid out, not as it is drawn: a card may still be growing into place.
-      const first = node.firstElementChild, one = first ? parseFloat(getComputedStyle(first).width) : 0;
-      if (!one) return;
-      const { paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap), usual = one / times;
-      const room = node.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
-      const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap) - fewer)) - gap)) / usual) / 1000;
-      if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * ${base})`);
-    };
-    // Right away, not only once it is watched: whoever comes back to a place further down needs all of its height at once.
-    fill();
-    return resized(fill, node);
-  };
   const first: Attachment<HTMLElement> = (node) => {
     if (!untrack(() => onnear)) return;
     const stop = nearScreen(node, (near) => { if (near) { stop(); onnear?.(); } });
@@ -143,14 +123,14 @@
 {#snippet marked()}{#if mark}<Text role="small" quiet counts>{mark}</Text>{/if}{/snippet}
 {#snippet across(shown: string)}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the row scrolls, so the keyboard has to reach it) -->
-  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i {@attach last(onend)}></i>{/if}</div>
+  <div class="row" class:foot data-tall={size} data-high={high} role="group" aria-label={title} tabindex="0" onscroll={(event) => { if (sided) gone = event.currentTarget.scrollLeft > 0; }} {@attach start} {@attach ends}>{@render content(shown)}{#if onend}<i class="last" {@attach last(onend)}></i>{/if}</div>
 {/snippet}
 
 <section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
-  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
+  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards', '', size === 'large')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
   {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render across(now.shown)}</Fade></div>{:else}{@render across(now.shown)}{/if}
   {/if}{/snippet}</Swap>
 </section>
@@ -165,7 +145,7 @@
   .over { position: relative; pointer-events: none; }
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
   /* As high as a control whatever is in it, so the title of every row stands on the same line. A cover in it is small, so its corner is too. */
-  .says { --outer-corner: var(--space-nest); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
+  .says { pointer-events: auto; --outer-corner: var(--space-nest); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
   .steps { min-height: var(--size-control); margin-inline-start: auto; pointer-events: auto; }
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
@@ -189,6 +169,7 @@
     overscroll-behavior-x: contain;
     scrollbar-width: none;
   }
+  .last { align-self: stretch; margin-inline-start: calc(-1 * var(--space-gap)); }
   .foot { align-items: end; }
   [data-tall='large'] { --outer-card: var(--size-panel); }
   [data-high='2'], [data-high='4'] { display: grid; grid-auto-flow: column; grid-auto-columns: max-content; justify-content: start; }

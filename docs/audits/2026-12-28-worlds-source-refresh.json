@@ -1,0 +1,59 @@
+{
+  "epoch": "worlds-2026-12-28",
+  "baseline": "39bad8b5602ce9a30f72cba98f86df13877aa753",
+  "blanketAcceptance": false,
+  "review": [
+    "The universe pages are called worlds wherever people or addresses show them: the pages, the menu, search, the row on For You, the setting `worlds` and the API. The tables keep their names, so no migration comes with it, and nothing was released under the old name.",
+    "An administrator who gets into the services says for each world whether it is shown, with `GET admin/worlds` and `PATCH admin/worlds/{id}`. The answer is kept in the system setting `worlds.shown`, changed for one world at a time in one statement. A world nobody said anything about is shown once the library has a title of it that anyone can play. One that is off is not in any list, its page is not found and nothing is asked about it. What someone has of a world still comes from their own permissions. Verified against PostgreSQL with made-up answers: tests/worlds-db.test.ts. Not checked: answers of the real service, Safari, Firefox and a real phone."
+  ],
+  "files": {
+    "docs/providers.md": {
+      "previous": "0685e293be02d9414f792d9fcbcb089475b010a56fc32ac759be54187c864735",
+      "current": "d8479458c14f67da96966611cbfb428f123cb761a1e05445f1b64b972050f9d3"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "8f59967fd5a76b568de4d0a75aaca3500aa43b03e76b2b3541a95fea2a82934e",
+      "current": "ebbeeffa4b8e44ac8242a36e72e25c27a3ce87fdcd9c5fda9089e28a39e0b8ad"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "e776e44e81edcb313845405239e8a9c9191afee6b271c4803236962974e603e9",
+      "current": "eb359cf8b330994243072875c3f9a586ce451e0f61678839d7acab40c9d190b7"
+    },
+    "src/lib/server/api/admin.server.ts": {
+      "previous": "dd41bf1067729ad74ba30bf660635f9d27e1bdf6be7003ff3f3e5e585f5af811",
+      "current": "5cc3841389cae20a59a2ec7f6ce066836f8e1beee3f5571516657c999eb6c143"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "8cf13bfe6cf1c56a145f7546510e2bb9cfaa1620b1d1b13949ce7e4f7bd55db6",
+      "current": "042e164fb5a61bcb34c708ce39591f2462b9fadaf0ac5ba0e8f49749478200d8"
+    },
+    "src/lib/server/config.ts": {
+      "previous": "066b25f8eb7bdd2a4d7b5e11226f887ab250ebc793af458b642171875562db80",
+      "current": "344d40f6498b244718216a3d882e5366db6903984d5709d6dc5f1ae8305652a5"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "b95174941490f6a93d9f574a085eaa111eb01c6d8f06648a64634b9eda161cb4",
+      "current": "e9c9bb485811308b58df121e7ccd38872fbc2a5972aaf77c90413e213d4aaac4"
+    },
+    "src/lib/settings/sections.ts": {
+      "previous": "9da652bee4527f3f3a60a0a8b19435f259c6525707dc075e64da4c3c0ce2263c",
+      "current": "0447e2bfc8c623cc0e7555033f0f4a52ca71c4ecfc3c7b94cac44cde68031180"
+    },
+    "src/routes/(classic)/ui-preview/demo/settings.ts": {
+      "previous": "889d6e0b60bdb7ce15d7de4554d00c5d7c63b998af16ec6ec37bb00f0378cdf5",
+      "current": "d7e0f56034790a93a97b6a428483490993f967b6052130b16177f298a1f07ffc"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "738ff462ffdadc40ae1685a1540dd97a8532c21f39663d8f1e40582375d72d09",
+      "current": "1540b722b213804504a0277a3c13c11b272bf65ca408c621bd9ca64fd2aab66e"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "24e0baab475b09a061d0ccbe91444ff409598742b95361b480a98c94e2226635",
+      "current": "1b367f843c584c5fec04eacb8b55b4a6abe4bee088be30136e10d91d29a9b3e2"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "6eb800465561a0ea3552ab57c5c2ce8808a2dc7c1642eb2ba0235979182148a7",
+      "current": "cfd39a7e91d303599f517d9842b1a48b519e4ce8667a4cb3162250c2706e81f7"
+    }
+  }
+}
