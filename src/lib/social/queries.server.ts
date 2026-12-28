@@ -81,7 +81,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  ), admitted_activity as materialized (
   select a.* from social_activity a where (a.user_id,a.work_id) in (select user_id,work_id from newest_titles)
  ), `;
- const read=(size?:number)=>getDb().execute<FeedRow>(sql`
+ const read=async(size?:number):Promise<FeedRow[]>=>Array.from(await getDb().execute(sql`
  with recursive ${admitted}${activityRelationships(userId,o)} activity_policy_keys as materialized (
   ${size?sql`select a.user_id,a.section,c.category from (select distinct a.user_id,a.section from social_activity a where ${audienceScope(sql`a.user_id`)}) a
   cross join unnest(array['screen','music','game','book','comic','reading']) c(category)`
@@ -155,7 +155,7 @@ export async function activityFeed(userId:string,raw:unknown={},activityIds?:str
  and ${o.mediaKind==='all'?sql`true`:sql`exists(select 1 from works filter_work where filter_work.id=${mediaKindWork} and (filter_work.kind=${o.mediaKind} or ${o.mediaKind}='show' and filter_work.kind in ('episode','season')))`}
  and (is_relationship or ${o.period}='all' or occurred_at>=now()-case when ${o.period}='year' then interval '1 year' else interval '30 days' end) and (${o.before??null}::timestamptz is null or
  (not is_relationship,date_known,occurred_at,id)<(not coalesce(${o.beforeRelationship??null}::boolean,false),coalesce(${o.beforeKnown??null}::boolean,true),${o.before??null}::timestamptz,coalesce(${o.beforeId??null}::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)))
- order by is_relationship,date_known desc,occurred_at desc,id desc limit 61`);
+ order by is_relationship,date_known desc,occurred_at desc,id desc limit 61`),row=>row as FeedRow);
  let rows:FeedRow[]=[];
  // Events without a date come after all others: only the whole feed knows them.
  if(!scoped&&o.relationship===undefined&&o.beforeKnown!=='false')for(const size of [400,4000]){

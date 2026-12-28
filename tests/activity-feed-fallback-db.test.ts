@@ -49,13 +49,13 @@ run('activity roots retain episode/season precedence and fresh scoped parent fal
 
 run('a long run of episodes and an earlier listen stay whole when only the newest events are read',async()=>{
  const db=getDb(),count=460,name=`activity-newest-${crypto.randomUUID()}`;
- const show=crypto.randomUUID(),track=crypto.randomUUID(),old=crypto.randomUUID();
- const parts=Array.from({length:count},()=>crypto.randomUUID()),films=Array.from({length:130},()=>crypto.randomUUID());
- const ids=[show,old,...parts,...films];let owner:string|undefined;
+ const [show,track,old]=Array.from({length:3},():string=>crypto.randomUUID());
+ const parts=Array.from({length:count},():string=>crypto.randomUUID()),films=Array.from({length:130},():string=>crypto.randomUUID());
+ const ids:string[]=[show,old,...parts,...films];let owner:string|undefined;
  try{
   const [user]=await db.insert(users).values({username:name,settings:{featurePermissions:{music:true}}}).returning();owner=user.id;
   await db.insert(media).values(ids.map(id=>({id,kind:id===show?'show' as const:parts.includes(id)?'episode' as const:'movie' as const,title:id})));
-  await db.insert(works).values({id:track,category:'music',kind:'track',title:track}).onConflictDoNothing();
+  await db.insert(works).values({id:track,category:'music',kind:'track'}).onConflictDoNothing();
   await db.insert(shows).values({mediaId:show});
   await db.insert(episodes).values(parts.map((mediaId,index)=>({mediaId,showId:show,seasonNumber:1,episodeNumber:index+1})));
   const start=Date.parse('2026-10-01T00:00:00Z'),hour=3600000;
