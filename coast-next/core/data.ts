@@ -22,9 +22,6 @@ export const dateOf = (day: number) => new Date(day * DAY);
 const say = (day: number, how: Intl.DateTimeFormatOptions) => dateOf(day).toLocaleDateString('en-GB', { ...how, timeZone: 'UTC' });
 export { say };
 
-/** A time of the day. What is on after midnight goes on counting. */
-export const clock = (minutes: number) => { const at = minutes % (24 * 60); return `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`; };
-
 export type Out = { id: string; title: Title; line: string; /** Minutes since midnight. */ at: number; day: number };
 const lying = pool.screen.filter(({ wide }) => wide);
 /** What the guide shows: only what has background art, or a wide picture where a library was handed none. */
@@ -45,18 +42,18 @@ const names = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV', 'Netflix', 'P
 /** What starts on a channel that day. */
 const airingOn = (day: number) => outOn(day).map((one, i) => ({ ...one, title: airing[some(day * 7 + i, airing.length)]! }));
 /** The same is never on twice at about the same time, on this channel or another. */
-const laid: { id: string; at: number; line: number }[] = [];
-const fresh = (of: Title[], seed: number, at: number, line: number) => { const near = (id: string, hours: number, on?: number) => laid.some((one) => one.id === id && (on === undefined || one.line === on) && Math.abs(one.at - at) < hours * 60), free = of.filter(({ id }) => !near(id, 4)), here = of.filter(({ id }) => !near(id, 1) && !near(id, 8, line)), from = free.length ? free : here.length ? here : of; return from[some(seed, from.length)]!; }; // by hand: four hours
+const laid: { id: string; at: number }[] = [];
+const fresh = (of: Title[], seed: number, at: number) => { const free = of.filter(({ id }) => !laid.some((one) => one.id === id && Math.abs(one.at - at) < 4 * 60)), from = free.length ? free : of; return from[some(seed, from.length)]!; }; // by hand: four hours
 /** Everything on every channel for a week, without a gap. What comes out that day is on at its own time. */
 export const channels = names.map((name, line) => ({ name, all: Array.from({ length: GUIDE }, (_, on) => {
   const day = today + on, mine = airingOn(day)[line], all: (Out & { minutes: number })[] = [];
-  if (mine) laid.push({ id: mine.title.id, at: mine.at + on * DAY_LONG, line });
+  if (mine) laid.push({ id: mine.title.id, at: mine.at + on * DAY_LONG });
   for (let at = 0, i = 0; at < DAY_LONG; i++) {
     const seed = day * 31 + line * 101 + i;
     if (mine && at === mine.at) { all.push({ ...mine, line: mine.title.kind === 'show' ? 'Season premiere' : mine.line, at: at + on * DAY_LONG, minutes: mine.title.kind === 'movie' ? 120 : 60 }); at += mine.title.kind === 'movie' ? 120 : 60; continue; }
     const room = (mine && at < mine.at ? mine.at : DAY_LONG) - at, movie = room >= 120 && some(seed, 4) === 0, on60 = room >= 60;
-    const of = airing.filter((one) => (one.kind === 'movie') === movie && (movie || on60 || episode(one) === 30)), title = fresh(of.length ? of : airing, seed + 7, at + on * DAY_LONG, line);
-    laid.push({ id: title.id, at: at + on * DAY_LONG, line });
+    const of = airing.filter((one) => (one.kind === 'movie') === movie && (movie || on60 || episode(one) === 30)), title = fresh(of.length ? of : airing, seed + 7, at + on * DAY_LONG);
+    laid.push({ id: title.id, at: at + on * DAY_LONG });
     const minutes = Math.min(movie ? 120 : episode(title), room);
     all.push({ id: `${day} ${line} ${at} ${title.id}`, title, day, at: at + on * DAY_LONG, minutes, line: movie ? 'Movie' : `Season ${1 + some(seed + 1, 4)}, episode ${1 + some(seed + 2, 9)}` });
     at += minutes;

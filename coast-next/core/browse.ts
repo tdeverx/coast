@@ -13,7 +13,6 @@ import { bookOf, gameOf, going, runOf, type Kind } from './media';
 import type { Plays } from './plays.svelte';
 import { freshOf, type Card, type Spec } from './rows';
 import type { Sheet } from './sheet';
-import { upcoming } from './upcoming';
 
 const large = (title: Title) => ({ ...title, large: title.large ?? pool.wideOf(title) });
 const row = (key: string, name: string, titles: Title[], more: Partial<Spec> = {}): Spec => ({ key, name, as: 'cards', cards: titles.map((title) => ({ title })), ...more });
@@ -32,7 +31,7 @@ function forYou(core: Core, plays: Plays): Sheet {
     top: [heroOf(large(first), { note: 'One for tonight' })], acts: () => ({ main: [{ icon: 'play', label: 'Play', onclick: () => plays.watch(first) }] }),
     rows: [
       progress, { key: 'places', name: 'Library', as: 'places' },
-      { key: 'coming', name: 'Coming up', as: 'cards', href: `#guide-${core.take}`, cards: follows.map(({ title, line, day }, i): Card => ({ title, line, ...(follows[i - 1]?.day !== day && { place: dateOf(day).getUTCDate(), when: near(day) }) })) },
+      { key: 'coming', name: 'Coming up', as: 'cards', href: '#guide', cards: follows.map(({ title, line, day }, i): Card => ({ title, line, ...(follows[i - 1]?.day !== day && { place: dateOf(day).getUTCDate(), when: near(day) }) })) },
       { key: 'reading', name: 'Reading', as: 'cards', cards: [...going.book.continue, ...going.comic.continue].map((work) => ({ work })) },
       { key: 'playing', name: 'Playing', as: 'cards', cards: going.game.continue.map((work) => ({ work })) },
       approved('numbers', 'lengths', 'later'), approved('cutout', 'season', 'upcoming'), approved('cutout', 'before', 'later'), approved('tickets', 'planned', 'upcoming'),
@@ -81,4 +80,4 @@ const person = (): Sheet => ({
 });
 
 /** The page there is to look round on, if it is one of those. */
-export const browseOf = ({ page, id }: At, core: Core, plays: Plays): Sheet | undefined => (page === 'for-you' ? forYou(core, plays) : page === 'guide' ? upcoming(id, core, plays) : page === 'discover' ? discover(core, plays) : page === 'genre' ? genre(core, id) : page === 'studio' ? studio(id) : page === 'person' ? person() : undefined);
+export const browseOf = ({ page, id }: At, core: Core, plays: Plays): Sheet | undefined => (page === 'for-you' ? forYou(core, plays) : page === 'discover' ? discover(core, plays) : page === 'genre' ? genre(core, id) : page === 'studio' ? studio(id) : page === 'person' ? person() : undefined);

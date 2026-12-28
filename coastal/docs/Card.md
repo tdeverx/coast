@@ -14,7 +14,6 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `size` | `'small' \| 'card' \| 'large' \| 'alone'` | `'card'` | `large` is for the few worth stopping at, wide and in a `Section` of their own: as high as a panel, never wider than the page has room for. It always has its name `inside`. `alone` is for the one at the top of what is about it, like someone's picture: in the middle, half as wide as the side wherever it stands, with room round it. `small` is for where very many stand together. |
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
-| `tells` | `boolean` | `false` | That line is always there, also `inside`, where it otherwise comes up when it is pointed at. For what nobody can choose without it, like when it is on. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `does` | `Snippet` |  | `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. |

@@ -1,7 +1,5 @@
 // The rows that go on for as long as someone scrolls, for everything or for one kind. Most are about one kind, and now and then one genre goes through all of them. No looks in here.
 import type { IconName } from '../../coastal';
-import type { ComponentProps } from 'svelte';
-import type { Guide } from '../../coastal';
 import type { PlaceId } from '../row-styles/styles';
 import * as pool from '../row-styles/pool';
 import { inPart } from '../see-all/data';
@@ -18,10 +16,9 @@ export type Deck = { id: string; name: string; line?: string; arts: (string | un
 export type Line = { label: string; icon?: IconName; number?: number; plays?: 'now' | 'held'; line?: string; long?: boolean; value?: string; opens?: boolean; pressed?: boolean; onclick?: () => void };
 /** A part of it that is seen on its own. `sealed`: its picture would give something away. */
 export type Slice = { id: string; name: string; line: string; short: string; art: string; seen: boolean; left: number | undefined; sealed: boolean; season?: { place: number; art: string } };
-export type Channel = ComponentProps<typeof Guide>['channels'][number];
 /** One row of any page. What it holds says how it is drawn, and every page draws it the same. */
 export type Spec = {
-  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'ranked' | 'lines' | 'slices' | 'clips' | 'mosaic' | 'progress' | 'places' | 'approved' | 'guide';
+  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'ranked' | 'lines' | 'slices' | 'clips' | 'mosaic' | 'progress' | 'places' | 'approved';
   /** What stands in front of the words that lead on, and what those open. */
   before?: string; to?: { page: string; about: string }; art?: string;
   cards?: Card[]; decks?: Deck[]; faces?: { name: string; art?: string }[];
@@ -40,10 +37,6 @@ export type Spec = {
   slices?: Slice[]; clips?: { id: string; name: string; art: string }[];
   /** `says`: under the picture stands what the piece that is pointed at is for. */
   mosaic?: { art: string; pieces: { id: string; name: string; line: string; done: boolean }[]; says?: string };
-  /** It is on television or comes out, so it has its background art, and in colour, whether the library has it or not. */
-  aired?: boolean;
-  /** Every channel at once, from a minute of the day on. `now` only for the day it is. */
-  guide?: { channels: Channel[]; start: number; now?: number };
   /** What is at the top now, out of this row. */
   here?: string;
   /** A press brings it up there. */

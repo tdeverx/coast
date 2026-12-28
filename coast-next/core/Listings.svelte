@@ -14,7 +14,6 @@
   let guideAt = $state<ReturnType<typeof Guide>>();
   core.toNow = () => guideAt?.show(now - 15); // by hand: a quarter of an hour of what has just been
   let now = $state(clockNow());
-  $effect(() => () => { core.away = false; core.day = today; });
   $effect(() => { const timer = setInterval(() => (now = clockNow()), 10_000); return () => clearInterval(timer); });
 </script>
 
