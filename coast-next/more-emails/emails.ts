@@ -2,7 +2,7 @@ import june from '../../coastal/reference/faces/june.svg?inline';
 import rowan from '../../coastal/reference/faces/rowan.svg?inline';
 import { as, both, button, ends, facts, kit, letterParts, safe, space, stub, table, type, whole, words } from '../../src/lib/server/mail/letter';
 
-/** Picked by Taylor, or our view of the rest: worth having, or worth it for some. 14, 17, 18, 20 and 34 were scrapped by Taylor, 35 to 42 went into 45 and 46. */
+/** Picked by Taylor, or our view of the rest: worth having, or worth it for some. 14, 17, 18, 20 and 34 were scrapped by Taylor, 35 to 42 went into 45 and 46, 43 into 30. */
 export type Verdict = 'picked' | 'yes' | 'maybe';
 export type Email = {
   number: number; group: string; name: string;
@@ -19,7 +19,7 @@ const line = (i: number, last: number) => as('line', `padding:${i ? GAP : 0}px 0
 /** Titles under each other, each with its poster. */
 const list = (all: Title[]) => table(all.map(([id, name, says, more], i) => `<tr><td ${line(i, all.length - 1)}>${table(`<tr><td width="56" style="padding:0 ${GAP}px 0 0"><img src="cid:${id}-row" alt="" width="56" style="display:block;border:0;width:56px;height:84px;border-radius:${RADIUS - NEST}px"></td><td align="left" valign="middle">${words('body', 'ink', safe(name))}${words('read', 'soft', safe(says))}</td>${more ? `<td align="right" valign="middle" style="padding:0 0 0 ${NEST}px;white-space:nowrap">${words('small', 'ink', safe(more))}</td>` : ''}</tr>`)}</td></tr>`).join(''));
 /** Posters, three beside each other. by hand: the gap is shared so all three are equally wide. */
-const posters = (all: [id: string, name: string][]) => table(Array.from({ length: Math.ceil(all.length / 3) }, (_, at) => `<tr>${all.slice(at * 3, at * 3 + 3).map(([id, name], i) => `<td width="33.33%" valign="top" align="left" style="padding:${at ? GAP : 0}px ${[6, 3, 0][i]}px 0 ${[0, 3, 6][i]}px"><img src="cid:${id}-poster" alt="" width="100%" style="display:block;border:0;width:100%;height:auto;border-radius:${RADIUS}px">${space(NEST)}${words('small', 'ink', safe(name))}</td>`).join('')}</tr>`).join(''), 'width="100%" style="table-layout:fixed"');
+const posters = (all: [id: string, name: string, says?: string][]) => table(Array.from({ length: Math.ceil(all.length / 3) }, (_, at) => `<tr>${all.slice(at * 3, at * 3 + 3).map(([id, name, says], i) => `<td width="33.33%" valign="top" align="left" style="padding:${at ? GAP : 0}px ${[6, 3, 0][i]}px 0 ${[0, 3, 6][i]}px"><img src="cid:${id}-poster" alt="" width="100%" style="display:block;border:0;width:100%;height:auto;border-radius:${RADIUS}px">${space(NEST)}${words('small', 'ink', safe(name))}${says ? words('small', 'soft', safe(says)) : ''}</td>`).join('')}</tr>`).join(''), 'width="100%" style="table-layout:fixed"');
 /** The one that leads, across the whole card. */
 const large = (id: string, name: string, says: string) => `<img src="cid:${id}-wide" alt="" width="100%" style="display:block;border:0;width:100%;height:auto;border-radius:${RADIUS}px">${space(NEST)}${words('body', 'ink', safe(name))}${words('read', 'soft', safe(says))}${space(GAP)}`;
 /** A heading over what follows, in an email with several things in it. */
@@ -32,8 +32,10 @@ const said = (text: string) => left(words('read', 'ink', safe(text)));
 const numbers = (all: [string, string][]) => table(`<tr>${all.map(([much, of]) => `<td width="${(100 / all.length).toFixed(2)}%" align="center">${words('hero', 'ink', much)}${space(NEST)}${words('small', 'soft', of)}</td>`).join('')}</tr>`, 'width="100%" style="table-layout:fixed"');
 /** Out of ten, most to least, as lines as long as they are much. */
 const bars = (all: [string, number, string][]) => table(all.map(([name, share, says], i) => `<tr><td style="padding:${i ? GAP : 0}px 0 0">${ends(words('body', 'ink', name), words('body', 'soft', says))}${space(NEST)}<div ${as('ticket', `height:${NEST}px;border-radius:999px;font-size:0;line-height:0;`)}><div ${as('fill', `width:${share}%;height:${NEST}px;border-radius:999px;`)}></div></div></td></tr>`).join(''));
-/** One of many things in a long email: more room above it, and at the end of its heading the way to the rest. */
-const chapter = (title: string, more: string, inside: string) => `${space(GAP)}${left(`${ends(words('title', 'ink', safe(title), '', 'h2'), `<a href="https://watch.example/" ${as('ink', `${type('small')}text-decoration:underline;white-space:nowrap;`)}>${safe(more)}</a>`)}${space(GAP)}${inside}`)}`;
+/** What has no picture anymore in a full month, by name in two columns, so nothing is left out. */
+const others = (all: [string, string][]) => space(GAP) + table(Array.from({ length: Math.ceil(all.length / 2) }, (_, at) => `<tr>${all.slice(at * 2, at * 2 + 2).map(([name, says], i) => `<td width="50%" valign="top" align="left" style="padding:${at ? NEST : 0}px ${i ? 0 : NEST}px 0 ${i ? NEST : 0}px">${words('small', 'ink', safe(name))}${words('small', 'soft', safe(says))}</td>`).join('')}</tr>`).join(''), 'width="100%" style="table-layout:fixed"');
+/** One of many things in a long email: more room above it. All of it is in the email, nothing sends you elsewhere for the rest. */
+const chapter = (title: string, inside: string) => space(GAP) + part(title, inside);
 const FRIENDS = 'From friends', TITLES = 'About a title', YOU = 'Needs you', ADMIN = 'For admins', NEWS = 'Newsletters';
 
 export const emails: Email[] = [
@@ -73,8 +75,8 @@ export const emails: Email[] = [
     subject: 'You can play on Coast now', title: 'You can play now', line: 'Rowan said yes.', top: 'dawn', parts: [facts([['Movies and shows', 'Yes'], ['Requests', '3 a week']])], button: 'Open Coast' },
   { number: 29, group: YOU, name: 'Keep it?', when: '7 days before an automation takes something away.', verdict: 'yes', why: 'The last chance to keep it.',
     subject: 'Keep Understory?', title: 'Keep Understory?', line: 'Nobody has watched it for a year, so it goes on 4 January.', top: 'understory', button: 'Keep it', after: 'Do nothing and it goes.' },
-  { number: 30, group: YOU, name: 'A word from the admin', when: 'Only when an admin chooses to email it too.', verdict: 'picked', why: 'The way to reach everybody when Coast is off.',
-    subject: 'Coast is off on Saturday', title: 'Coast is off on Saturday', line: 'From Rowan, who runs it.', top: 'night', parts: [said('I’m putting in a new drive, so nothing plays from 10:00 to 12:00. After that there’s room for everything you asked for.')] },
+  { number: 30, group: YOU, name: 'From whoever runs it', when: 'Only when an admin emails it. Titles are up to them.', verdict: 'picked', why: '43 is in here now: news and tips in one.',
+    subject: 'Coast is off on Saturday', title: 'Coast is off on Saturday', line: 'From Rowan, who runs it.', top: 'night', face: rowan, parts: [said('I’m putting in a new drive, so nothing plays from 10:00 to 12:00. After that there’s room again, so ask for whatever you’ve been waiting for.'), part('Rowan’s picks', posters([['low-sun', 'Low Sun'], ['kestrel-station', 'Kestrel Station'], ['night-ferry', 'Night Ferry']]))], button: 'Open Coast' },
   { number: 31, group: YOU, name: 'Your own automation', when: 'When you make an automation that emails you.', verdict: 'maybe', why: 'Only for whoever builds automations.',
     subject: 'Movie night', title: 'Movie night', line: 'From your automation “Every Friday”.', top: 'low-sun', parts: [list([['low-sun', 'Low Sun', 'Kept for later the longest', '1 h 36 min']])], button: 'Watch Low Sun' },
 
@@ -85,25 +87,22 @@ export const emails: Email[] = [
 
 
   { number: 45, group: NEWS, name: 'Your week', when: 'Fridays at 16:00. Empty parts stay out.', verdict: 'picked', why: '35 to 42 in one.',
-    subject: 'Your week on Coast: Saltglass and 14 more', title: 'Your week on Coast', line: '26 December to 1 January', top: 'wall',
+    subject: 'Your week on Coast: Saltglass and 9 more', title: 'Your week on Coast', line: '26 December to 1 January', top: 'wall',
     parts: [numbers([['9', 'hours'], ['2', 'movies'], ['7', 'episodes']]),
-      chapter('New this week', 'See all 15', large('saltglass', 'Saltglass', 'Movie, 1 h 58 min') + posters([['emberline', 'Emberline'], ['glasshouse-nine', 'Glasshouse Nine'], ['paper-astronomers', 'Paper Astronomers']])),
-      chapter('Your shows', 'See what’s next', list([['kestrel-station', 'Kestrel Station', 'The Long Shift', 'S2 E6'], ['parallax-motel', 'Parallax Motel', '2 new episodes', 'S2 E1, E2']])),
-      chapter('Loved by friends', 'See friends', list([['low-sun', 'Low Sun', 'Ana, Theo and Pip', '5 out of 5'], ['understory', 'Understory', 'Sol and June', '4.5 out of 5']])),
-      chapter('For the weekend', 'Open Later', list([['amber-route', 'The Amber Route', 'You’re halfway', '48 min left'], ['hollow-tide', 'Hollow Tide', 'Sol told you about it', '1 h 41 min']])),
-      chapter('Coming up', 'Open calendar', days([['Fri', '1', [['Night Ferry', 'Party with Rowan, 20:00']]], ['Wed', '6', [['Kestrel Station', 'S2 E7'], ['Winterkeep', 'S1 E9']]]]))], button: 'Open Coast' },
+      chapter('New this week', large('saltglass', 'Saltglass', 'Movie, 1 h 58 min') + posters([['emberline', 'Emberline', '2 h 11 min'], ['glasshouse-nine', 'Glasshouse Nine', '1 h 47 min'], ['paper-astronomers', 'Paper Astronomers', '1 season'], ['hollow-tide', 'Hollow Tide', '1 h 41 min'], ['understory', 'Understory', '1 h 33 min'], ['winterkeep', 'Winterkeep', '1 season'], ['low-sun', 'Low Sun', '1 h 36 min'], ['amber-route', 'The Amber Route', '2 h 4 min'], ['night-ferry', 'Night Ferry', '1 h 52 min']])),
+      chapter('Your shows', list([['kestrel-station', 'Kestrel Station', 'The Long Shift', 'S2 E6'], ['parallax-motel', 'Parallax Motel', 'Vacancy', 'S2 E1'], ['parallax-motel', 'Parallax Motel', 'Room 9', 'S2 E2'], ['winterkeep', 'Winterkeep', 'First Snow', 'S1 E8']])),
+      chapter('Loved by friends', list([['low-sun', 'Low Sun', 'Ana, Theo and Pip', '5 out of 5'], ['understory', 'Understory', 'Sol and June', '4.5 out of 5'], ['night-ferry', 'Night Ferry', 'Rowan', '4.5 out of 5']])),
+      chapter('For the weekend', list([['amber-route', 'The Amber Route', 'You’re halfway', '48 min left'], ['hollow-tide', 'Hollow Tide', 'Sol told you about it', '1 h 41 min']])),
+      chapter('Coming up', days([['Fri', '1', [['Night Ferry', 'Party with Rowan, 20:00']]], ['Wed', '6', [['Kestrel Station', 'S2 E7'], ['Winterkeep', 'S1 E9']]], ['Thu', '7', [['Parallax Motel', 'S2 E3']]]]))], button: 'Open Coast' },
   { number: 46, group: NEWS, name: 'Your month', when: 'On the 1st, if you choose monthly instead.', verdict: 'picked', why: '45, with more to look back on.',
     subject: 'Your December on Coast', title: 'Your December', line: 'You watched the most on Sundays.', top: 'winterkeep',
     parts: [numbers([['42', 'hours'], ['9', 'movies'], ['31', 'episodes']]),
-      chapter('Most watched', 'See your stats', bars([['Kestrel Station', 100, '11 h'], ['Winterkeep', 64, '7 h'], ['Night Ferry', 36, '4 h']])),
-      chapter('New this month', 'See all 48', large('saltglass', 'Saltglass', 'Movie, 1 h 58 min') + posters([['emberline', 'Emberline'], ['glasshouse-nine', 'Glasshouse Nine'], ['paper-astronomers', 'Paper Astronomers']])),
-      chapter('Your shows', 'See what’s next', list([['kestrel-station', 'Kestrel Station', '4 new episodes', 'Season 2'], ['parallax-motel', 'Parallax Motel', 'A new season', 'Season 2']])),
-      chapter('Loved by friends', 'See friends', list([['low-sun', 'Low Sun', 'Ana, Theo and Pip', '5 out of 5'], ['understory', 'Understory', 'Sol and June', '4.5 out of 5']])),
-      chapter('For a night in', 'Open Later', list([['amber-route', 'The Amber Route', 'You’re halfway', '48 min left'], ['hollow-tide', 'Hollow Tide', 'Sol told you about it', '1 h 41 min']])),
-      chapter('Coming in January', 'Open calendar', days([['Fri', '1', [['Night Ferry', 'Party with Rowan, 20:00']]], ['Sat', '9', [['Winterkeep', 'Season 2']]], ['Fri', '22', [['Glasshouse Nine', 'Part 2']]]]))], button: 'Open Coast' },
-  { number: 43, group: NEWS, name: 'From whoever runs it', when: 'When an admin sends it. Coast fills in the rest.', verdict: 'maybe', why: 'Personal, but somebody has to write it.',
-    subject: 'What’s new on Coast, from Rowan', title: 'From Rowan', line: 'December on watch.example', top: 'wall', face: rowan,
-    parts: [said('The new drive is in, so there’s room again. Ask for whatever you’ve been waiting for. And watch Low Sun, please, so I have someone to talk to about it.'), part('Most watched here', posters([['low-sun', 'Low Sun'], ['kestrel-station', 'Kestrel Station'], ['night-ferry', 'Night Ferry']]))], button: 'Open Coast' },
+      chapter('Most watched', bars([['Kestrel Station', 100, '11 h'], ['Winterkeep', 64, '7 h'], ['Night Ferry', 36, '4 h'], ['Low Sun', 27, '3 h'], ['The Amber Route', 18, '2 h']])),
+      chapter('New this month', large('saltglass', 'Saltglass', 'Movie, 1 h 58 min') + posters([['emberline', 'Emberline', '2 h 11 min'], ['glasshouse-nine', 'Glasshouse Nine', '1 h 47 min'], ['paper-astronomers', 'Paper Astronomers', '1 season'], ['hollow-tide', 'Hollow Tide', '1 h 41 min'], ['understory', 'Understory', '1 h 33 min'], ['winterkeep', 'Winterkeep', '1 season'], ['low-sun', 'Low Sun', '1 h 36 min'], ['amber-route', 'The Amber Route', '2 h 4 min'], ['night-ferry', 'Night Ferry', '1 h 52 min']]) + others([['Copper Weather', '1 h 44 min'], ['The Ninth Ferry', '2 h 6 min'], ['Small Hours', '1 season'], ['Marrow Lane', '1 h 38 min'], ['Orchard Row', '3 seasons'], ['Blue Meridian', '1 h 59 min'], ['A Quiet Engine', '1 h 29 min'], ['The Salt Road', '2 seasons'], ['Tin Harbour', '1 h 51 min'], ['Northlight', '1 season'], ['Paper Tigers Club', '1 h 35 min'], ['Halfway House', '4 seasons']])),
+      chapter('Your shows', list([['kestrel-station', 'Kestrel Station', '4 new episodes', 'S2 E3 to E6'], ['parallax-motel', 'Parallax Motel', '2 new episodes', 'S2 E1, E2'], ['winterkeep', 'Winterkeep', '8 new episodes', 'S1 E1 to E8']])),
+      chapter('Loved by friends', list([['low-sun', 'Low Sun', 'Ana, Theo and Pip', '5 out of 5'], ['understory', 'Understory', 'Sol and June', '4.5 out of 5'], ['night-ferry', 'Night Ferry', 'Rowan', '4.5 out of 5']])),
+      chapter('For a night in', list([['amber-route', 'The Amber Route', 'You’re halfway', '48 min left'], ['hollow-tide', 'Hollow Tide', 'Sol told you about it', '1 h 41 min']])),
+      chapter('Coming in January', days([['Fri', '1', [['Night Ferry', 'Party with Rowan, 20:00']]], ['Sat', '9', [['Winterkeep', 'Last episode']]], ['Fri', '22', [['Glasshouse Nine', 'Part 2']]]]))], button: 'Open Coast' },
 ];
 
 const cut = (files: Record<string, unknown>) => Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').at(-1)!.replace('.jpg', ''), String(url)]));
