@@ -83,7 +83,15 @@ run('an episode has its own clock, including when episodes are watched out of or
   expect((await position(show, null, next)).reached).toBe(true);
   expect((await position(show, null)).reached).toBe(false);
   await db`insert into rewatches(user_id, media_id, started_at) values (${reader}, ${show}, now())`;
-  expect((await position(show, 1, next)).reached).toBe(false);
+  expect(await position(show, null, next)).toMatchObject({ reached: true, part: null, at: null });
+  expect((await position(show, 1, first)).reached).toBe(false);
+  await db`insert into tracking_events(user_id, media_id, action, position_seconds, occurred_at, applied) values
+    (${reader}, ${first}, 'progress', 64, now() - interval '2 days', true),
+    (${reader}, ${first}, 'progress', 120, now() - interval '1 day', false),
+    (${reader}, ${first}, 'progress', 12, now(), true)`;
+  await db`insert into tracking_state(user_id, media_id, position_seconds) values (${reader}, ${first}, 12)`;
+  expect(await position(show, 64, first)).toMatchObject({ reached: true, part: first, at: 12 });
+  expect((await position(show, 65, first)).reached).toBe(false);
 });
 
 run('seconds in a recording never unlock pages or a different recording', async () => {
@@ -100,6 +108,9 @@ run('seconds in a recording never unlock pages or a different recording', async 
   expect((await position(book, 9)).reached).toBe(false);
   expect((await position(book, 130, audio)).reached).toBe(true);
   expect((await position(book, 1, crypto.randomUUID())).reached).toBe(false);
+  await db`insert into reading_history(user_id, work_id, state, page) values (${reader}, ${book}, 'reading', 15)`;
+  expect((await position(book, 15)).reached).toBe(true);
+  expect((await position(book, 16)).reached).toBe(false);
 });
 
 run('games count played minutes, and a whole album needs every track', async () => {
