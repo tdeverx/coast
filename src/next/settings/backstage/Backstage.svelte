@@ -19,6 +19,7 @@
   import { Connections } from './connections.svelte';
   import Machine from './Machine.svelte';
   import Mail from './Mail.svelte';
+  import Writing from './Writing.svelte';
   import { Server } from './installation.svelte';
   import Services from './Services.svelte';
   import { page } from '$app/state';
@@ -50,6 +51,7 @@
   /** What is open of joining: a form, all invites, or one of them. */
   const joins = $derived(tab === 'people' && ['invite', 'invites', 'account'].includes(path[1] ?? '') ? { page: path[1]!, id: path[1] === 'invites' ? path[2] : undefined } : undefined);
   const mails = $derived(tab === 'server' && path[1] === 'mail' && stage === 'ready');
+  const writes = $derived(tab === 'server' && path[1] === 'write' && stage === 'ready');
   const worlds = $derived(tab === 'services' && path[1] === 'worlds' && stage === 'ready');
   /** A new webhook, or one of them. One that is gone is the list again. */
   const hook = $derived.by(() => {
@@ -72,13 +74,14 @@
 {#if tab === 'people' && !joins && stage === 'ready'}<People path={path.slice(1)} onpath={(to) => people(...to)} {end} {hours}>{@render joined()}</People>
 {:else if tab === 'automations'}<Automations path={path.slice(1)} onpath={(to) => onpath(['automations', ...to])} {end} />
 {:else}
-<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : worlds ? 'worlds' : hook ? path[1]! : 'tabs')} what={{ at, joins, mails, worlds, hook }}>{#snippet children({ at, joins, mails, worlds, hook })}
+<Swap by="push" id={at?.id ?? (joins ? path.join('/') : mails ? 'mail' : writes ? 'write' : worlds ? 'worlds' : hook ? path[1]! : 'tabs')} what={{ at, joins, mails, writes, worlds, hook }}>{#snippet children({ at, joins, mails, writes, worlds, hook })}
   <Page>
     {#if joins?.id}<Invite id={joins.id} onrenewed={(id: string) => people('invites', id)} onperson={(id: string) => people('person', id)} ongroup={(id: string) => people('group', id)} />
     {:else if joins?.page === 'invites'}<Invites {joining} onopen={(id) => people('invites', id)} oninvite={() => people('invite')} />
     {:else if joins?.page === 'invite'}<Inviting {joining} ondone={() => people('invites')} />
     {:else if joins}<Account {joining} ondone={(id?: string) => (id ? people('person', id) : people())} />
     {:else if mails}<Section title="Mail server" list><Mail /></Section>
+    {:else if writes}<Section title="Write to everyone" list><Writing ondone={() => onpath(['server'])} /></Section>
     {:else if worlds}<Section title="Worlds" list><Worlds /></Section>
     {:else if hook}<Section title={hook.one?.name ?? 'A new webhook'} list><Webhook {...hook} {webhooks} onopen={(id) => onpath(['services', `webhook-${id}`])} onback={services} /></Section>
     {:else if at}

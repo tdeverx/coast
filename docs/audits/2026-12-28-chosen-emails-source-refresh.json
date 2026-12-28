@@ -1,0 +1,51 @@
+{
+  "epoch": "chosen-emails-2026-12-28",
+  "baseline": "983241812ba10de73c1a5bbbb9c010d88de6c4bf",
+  "blanketAcceptance": false,
+  "review": [
+    "People can choose emails about thirteen kinds of things and a newsletter. All of them are off until someone turns them on. A round once a minute after the webhooks reads what is kept anyway and writes to `email_sends` whom it told what; the wording is made when it goes out, from what that account may see then. It only runs with a mail server, `ORIGIN` and a confirmed address.",
+    "The settings schema takes the choices and stamps since when each is on, so nothing older is told. `broadcast` can go out by email to those who chose that, with titles from the library. No link in an email changes anything, pictures are attached, and nothing is loaded from Coast. Migration 0137 only adds a table. Checked against PostgreSQL and a mail server in the test; not in a real mail app."
+  ],
+  "files": {
+    "docs/README.md": {
+      "previous": "56744000f7421a98ce7080e4b0c63a23d357d5890c7e9dbe75369bba890920d0",
+      "current": "6b47b2941c6e594e64c8e872be777bcbf6bc7b029b29152649ba63db3785a6ad"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "b76d3828b985712b9be4ac8438084d91ee6bee56f491f977d1206ac2e2f403e6",
+      "current": "d1d1bcea409355796feaf296fb02ee6af17a76104762b1c77afb06a28fafdbb8"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "42c85e71a70344f766d0d610c5c922e0dbd70a48d64543b55786d7c5f1672cf9",
+      "current": "818c1810661b613535513de879fe30856a3e9a9c0d063120e7517f913f5c8197"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "8f10bd89c58952ed176eaa7b28039811b96e37d3a93d4354ee3281a7601a0416",
+      "current": "54fed4ef69d07f4c8b5bef141ff723d81f913eb7abb26835b23eb8cdb991bfa9"
+    },
+    "src/lib/server/api/notifications.server.ts": {
+      "previous": "7be36543092103329083f2fd9a1b5f5c11c6d8846ed07e61f7ac32c2b486acdc",
+      "current": "d72e14ca29861b23fdd92574db4aaabf5acebe7a4fab460cf2604b7618f389a3"
+    },
+    "src/lib/server/auth/index.ts": {
+      "previous": "e70da0c59b1d93500bc567c7372a8155d4ad8b375b6eb2acbb20555869356d41",
+      "current": "595469729f1b5ddaf614e0679c755879b77660106700d4ed58de47d539183ca6"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "f27feac86410828f780b1694d60a6de9d56169c0d26524299dbdcbd59e934737",
+      "current": "4f5333881047ea257a1c2e2e428f6aeb53cfdd9922bbe744e7ef14d037e0f334"
+    },
+    "src/lib/server/notifications/index.ts": {
+      "previous": "8cd708547fbf80741c2dfbcf76da72c29f6d4274ad580084b83e330914bbded9",
+      "current": "7a3ca308682070a8cb93bea796bd2e423de56658f5e4d8c0e30f379c4b4b424d"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "04b7148edd45b96d5b8c29e8e380eb7a09c5151360bf9ce3cc81cee3a43ac7e0",
+      "current": "4ea1a95697dad10633af638fde9034259afe38af9a55c232987d76ed91126cc7"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "42f24d84900805a6e4272f3d0acffde658e1142ceaf4443e8552c47589c2bf0b",
+      "current": "3f84e12e0233a2558df32f6e3e6490b394b513992a396bedac3de670ed0ae7c4"
+    }
+  }
+}

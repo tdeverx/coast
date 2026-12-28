@@ -9,6 +9,7 @@ import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
 import { letterParts, type Letter } from './letter';
 import { testLetter } from './letters';
+import { messageParts, type Message } from './pieces';
 
 /** `none` is for a mail server on the same machine or network, which often has no certificate. */
 export const mailSecurity = ['tls', 'starttls', 'none'] as const;
@@ -56,13 +57,29 @@ export function refusal(cause: unknown, port: number): string {
     default: return said ? `The mail server said no: ${said}` : `The mail server didn’t answer on port ${port}.`;
   }
 }
-async function post(settings: Kept, letter: Letter & { to: string }) {
+const post = (settings: Kept, letter: Letter & { to: string }) => hand(settings, letter, letterParts(letter, siteOrigin()?.host));
+async function hand(settings: Kept, { to, subject }: { to: string; subject: string }, parts: ReturnType<typeof letterParts>, headers: Record<string, string> = {}) {
   const password = settings.password ? await decryptCredential(settings.password) : undefined, mail = transport(settings, password);
   try {
-    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: letter.to }, subject: letter.subject, ...letterParts(letter, siteOrigin()?.host),
-      headers: { 'Auto-Submitted': 'auto-generated' } });
+    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: to }, subject, ...parts,
+      headers: { 'Auto-Submitted': 'auto-generated', ...headers } });
   } finally { mail.close(); }
 }
+
+/** Where someone chooses which emails they get. */
+const chooses = (origin: URL) => new URL('/settings/notifications', origin).href;
+/**
+ * Sends one of the emails someone chose. It throws what the mail server said, for the round that tries again.
+ */
+export async function mailMessage(to: string, message: Message): Promise<void> {
+  const settings = await kept(), origin = siteOrigin();
+  if (!settings || !origin) throw new AppError(409, 'This server can’t send email.', 'mail_unavailable');
+  const choose = chooses(origin);
+  // Mail apps put their own way out beside the sender. It leads to the same page, because a link alone must not change anything.
+  await hand(settings, { to, subject: message.subject }, messageParts(message, { host: origin.host, choose }), { 'List-Unsubscribe': `<${choose}>` });
+}
+/** Whether the mail server is there and only wouldn't have this one, so the others still go. A number from 400 on says it is too much right now. */
+export const onlyThisOne = (cause: unknown) => { const { code = '', responseCode = 0 } = (cause ?? {}) as Failed; return ['EENVELOPE', 'EMESSAGE'].includes(code) && responseCode >= 500; };
 
 /** Sends a letter and says whether the mail server took it. For someone who waits for the answer. */
 export async function sendMail(letter: Letter & { to: string }): Promise<void> {

@@ -42,7 +42,7 @@ const uses = {
   ground: (w) => `background-color:${w.ground};`, card: (w) => `background-color:${w.card};border-color:${w.line};`, ring: (w) => `background-color:${w.card};border-color:${w.card};`, hole: (w) => `background-color:${w.card};`,
   ink: (w) => `color:${w.ink};`, soft: (w) => `color:${w.soft};`, less: (w) => `color:${w.less};`, stub: (w) => `color:${w.stub};`,
   fill: (w) => `background-color:${w.ink};`,
-  line: (w) => `border-top-color:${w.line};`, tear: (w) => `border-top-color:${w.card};`, ticket: (w) => `background-color:${w.ticket};`,
+  line: (w) => `border-top-color:${w.line};`, tear: (w) => `border-top-color:${w.card};`, ticket: (w) => `background-color:${w.ticket};`, track: (w) => `background-color:${w.ticket};`,
   piece: (w) => `background-color:${w.piece};border-color:${w.line};color:${w.ink};`, button: (w) => `background-color:${w.button};border-color:${w.rim};`, press: (w) => `color:${w.press};`,
 } satisfies Record<string, (w: typeof day) => string>;
 type Use = keyof typeof uses;
@@ -95,6 +95,8 @@ export function whole({ subject, parts, picture, face, ticket = false, link, aft
   ].join(''), `width="100%" ${as('ground')}`)}</body></html>`;
 }
 
+/** One of Coast's own pictures, under the name an email shows it by. */
+export const shown = (cid: string, name: keyof typeof pictures): Attachment => ({ cid, filename: `${cid}.${name.startsWith('mark') ? 'png' : 'jpg'}`, contentType: name.startsWith('mark') ? 'image/png' : 'image/jpeg', contentDisposition: 'inline', content: pictures[name], encoding: 'base64' });
 /** As plain words and as a page, with the pictures it shows. Nothing is loaded from anywhere. `host` is the server it came from. */
 export function letterParts(letter: Letter, host = ''): { text: string; html: string; attachments: Attachment[] } {
   const { title, line, code, link, after, face } = letter, rows = letter.facts, card = letter.ticket;
@@ -103,7 +105,6 @@ export function letterParts(letter: Letter, host = ''): { text: string; html: st
     `${words('long', 'ink', safe(title).replace(' to Coast', ' to&nbsp;Coast'), 'text-wrap:balance;', 'h1')}${space(NEST)}${words('read', 'soft', safe(line), 'text-wrap:balance;')}`,
     card && stub({ above: 'Invite code', big: card.code, left: card.once, right: card.until }), code && pieces(code), rows && facts(rows), link && button(link)];
   const html = whole({ subject: letter.subject, parts, picture: 'sky', face: !!face, ticket: !!card, link: !!link, after, host });
-  const shown = (cid: string, name: keyof typeof pictures): Attachment => ({ cid, filename: `${cid}.${name.startsWith('mark') ? 'png' : 'jpg'}`, contentType: name.startsWith('mark') ? 'image/png' : 'image/jpeg', contentDisposition: 'inline', content: pictures[name], encoding: 'base64' });
   const attachments = (['day', 'night'] as const).flatMap((way) => [shown(`sky-${way}`, `${letter.sky}-${way}`), shown(`mark-${way}`, `mark-${way}`), ...(card ? [shown(`ticket-${way}`, `ticket-${way}`)] : [])]);
   if (face) attachments.push({ cid: 'face', filename: 'face.png', contentType: 'image/png', contentDisposition: 'inline', content: face, encoding: 'base64' });
   return { text, html, attachments };

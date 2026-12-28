@@ -254,16 +254,20 @@ export async function markNotification(
 }
 
 export async function broadcast(actor: SessionUser | null, input: unknown) {
-  requireAdmin(actor, 'server');
-  const message = v.parse(
+  const admin = requireAdmin(actor, 'server');
+  const said = v.parse(
     v.object({
       title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(160)),
       body: v.pipe(v.string(), v.maxLength(2000)),
       level: v.picklist(['silent', 'normal', 'persistent']),
       locked: v.boolean(),
+      // For whoever gets these by email, with titles from the library under it.
+      email: v.optional(v.boolean(), false),
+      picks: v.optional(v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(9)), []),
     }),
     input
   );
+  const { email, picks, ...message } = said;
   const database = getSql(), config = await getConfig(database);
   let cursor: string | null = null, delivered = 0;
   while (true) {
@@ -276,7 +280,14 @@ export async function broadcast(actor: SessionUser | null, input: unknown) {
     cursor = users[users.length - 1].id;
     if (users.length < notificationBatchSize) break;
   }
-  return { delivered };
+  // Someone who closed the note, or hears nothing of these, may still want the email.
+  const mailed = email ? await (await import('../emails/round.server.js')).mailNotice(admin.id, { title: message.title, body: message.body, picks }, `broadcast:${crypto.randomUUID()}`) : 0;
+  return { delivered, mailed };
+}
+/** How many get what an admin writes by email. Nothing when this server sends none. */
+export async function broadcastEmails(actor: SessionUser | null) {
+  const admin = requireAdmin(actor, 'server');
+  return { mailed: (await (await import('../emails/round.server.js')).wantsNotices(admin.id)) ?? null };
 }
 
 export async function listDiagnostics(actor: SessionUser | null, limit = 100) {
