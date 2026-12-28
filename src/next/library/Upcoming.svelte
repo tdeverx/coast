@@ -4,7 +4,7 @@
   Only the days someone looks at are asked for.
 -->
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Card, Guide, Page } from 'coastal';
@@ -49,9 +49,13 @@
   /** What is in view, so the days there and the one after are asked for, and what you follow as far as that. */
   const seen = (from: number, to: number) => {
     bar.away = now < from || now > to;
+    if (!bar.away) placed = true;
     for (let day = Math.max(0, Math.floor(from / DAY)); day <= Math.floor(to / DAY) + 1; day++) void days.load(day);
     if (!ahead.over && Math.floor(to / DAY / 7) + 1 >= ahead.known) void ahead.more();
   };
+  /** Whether now was in view once. The guide is only as long as what is loaded, so with the first day alone it may not reach as far as now. */
+  let placed = false;
+  $effect(() => { void channels; if (!placed) void tick().then(() => { if (!placed) untrack(() => guide?.show(now - 15, false)); }); });
   // by hand: a quarter of an hour of what has just been
   $effect(() => { bar.now = () => guide?.show(now - 15); });
   const none = $derived(!channels.length && days.known > 0 && ahead.over && days.over);
