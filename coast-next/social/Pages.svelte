@@ -4,6 +4,7 @@
   import Acts from './Acts.svelte';
   import Channels from './Channels.svelte';
   import Club from './Club.svelte';
+  import ClubBeside from './ClubBeside.svelte';
   import Days from './Days.svelte';
   import Edges from './Edges.svelte';
   import { faces, posts, talks } from './feed';
@@ -14,6 +15,7 @@
   import { lengthOf, one, pick, tallOf, wideOf } from './pool';
   import Room from './Room.svelte';
   import Round from './Round.svelte';
+  import Social from './Social.svelte';
   import { featured, type Told } from './told.svelte';
   import Together from './Together.svelte';
   import WeekBetween from './WeekBetween.svelte';
@@ -31,13 +33,14 @@
   {:else if number === 3}<Moments {told} {does} {covered} posts={fresh} full />
   {:else if number === 7}<Hero {covered} titles={[tomorrow]}>{#snippet actions()}<Button material="clear" icon="check" label={coming ? 'You’re coming' : 'I’m coming'} pressed={coming} onclick={() => (coming = !coming)} /><Button bare material="none" icon="calendar" label="Another evening" onclick={() => {}} /><Button bare material="none" icon="chat" label="Ask something" onclick={() => does.meet('Mira')} />{/snippet}</Hero>
   {:else if number === 8}<Hero {covered} titles={[{ ...featured(posts[0]!), facts: ['Said best this week', 'Mira', posts[0]!.title.name] }]}>{#snippet actions()}<Acts post={posts[0]!} {does} {told} />{/snippet}</Hero>
-  {:else if number === 9}<Hero {covered} titles={[club]}>{#snippet actions()}<Button material="clear" icon="chat" label="Say something" onclick={() => does.say(one('lanterns', 1))} /><Button bare material="none" icon="plus" label="Ask someone in" onclick={() => {}} />{/snippet}</Hero>
+  {:else if number === 9 || number === 13}<Hero {covered} titles={[club]}>{#snippet actions()}<Button material="clear" icon="chat" label="Say something" onclick={() => does.say(one('lanterns', 1))} /><Button bare material="none" icon="plus" label="Ask someone in" onclick={() => {}} />{/snippet}</Hero>
   {:else if number === 10}<Hero {covered} titles={[seen]}>{#snippet actions()}<Button material="clear" icon="chat" label="Say something" onclick={() => does.say(one('lanterns', 1))} /><Button bare material="none" icon="skip" label="Next episode" onclick={() => does.play(one('lanterns', 1))} />{/snippet}</Hero>
   {:else if number === 11}<Moments {told} {does} {covered} posts={fresh} />{/if}
 {/snippet}
 
-{#if number === 3}<Page hero={lead} />
-{:else}<Page hero={number === 2 || (number > 6 && (number < 11 || fresh.length)) ? lead : undefined}>
+{#if number === 12}<Social {told} {does} {covered} />
+{:else if number === 3}<Page hero={lead} />
+{:else}<Page hero={number === 2 || (number > 6 && (number !== 11 || fresh.length)) ? lead : undefined}>
   {#if number === 1}<Days {told} {does} />
   {:else if number === 2}<Edges {told} {does} {covered} posts={said.slice(1)} />
   {:else if number === 4}{#each talks as talk (talk.title.id)}<Round {talk} {does} {told} />{/each}
@@ -47,5 +50,6 @@
   {:else if number === 8}<WeekBetween {does} />
   {:else if number === 9}<Club {does} {told} />
   {:else if number === 10}<Round talk={talks[0]!} {does} {told} />
+  {:else if number === 13}<ClubBeside {told} {does} />
   {:else if number === 11}<Now {does} /><Round talk={talks[0]!} {does} {told} /><Plans {does} /><Days {told} {does} />{/if}
 </Page>{/if}

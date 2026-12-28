@@ -6,8 +6,8 @@
   import type { Does } from './ideas';
   import { wideOf } from './pool';
   import type { Told } from './told.svelte';
-  let { told, does, from = 0 }: { told: Told; does: Does; /** How many days are told in another way already. */ from?: number } = $props();
-  const days = $derived(told.days.slice(from));
+  let { told, does, from = 0, many }: { /** This many days and no more. */ many?: number; told: Told; does: Does; /** How many days are told in another way already. */ from?: number } = $props();
+  const days = $derived(told.days.slice(from, many && from + many));
 </script>
 
 {#snippet one(post: Post)}
