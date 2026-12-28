@@ -49,6 +49,8 @@ export interface Walk {
   readonly opacity: number;
   /** Product of every ancestor's scale (transform, `scale`, `zoom`). */
   readonly zoom: number;
+  /** Coast: how far its ancestors blur it, px on the page. */
+  readonly blur: number;
   /** Text decorations propagated from ancestors. */
   readonly decorations: readonly Decoration[];
   readonly ellipsis: Ellipsis | null;
