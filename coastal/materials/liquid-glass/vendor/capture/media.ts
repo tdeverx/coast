@@ -326,7 +326,7 @@ export async function bitmapOf(
     }
     bitmap.close();
     if (source instanceof HTMLImageElement) {
-      const copy = await entryOf(src).done;
+      const copy = await entryOf(src, true).done;
       // Only now, so that whoever draws it next finds the copy there.
       remember(`|${src}`, false);
       return copy && bitmapOf(copy, width, height);
@@ -392,7 +392,8 @@ async function openAgain(src: string): Promise<HTMLImageElement> {
 }
 const AGAIN_MS = 15000;
 
-function entryOf(url: string): Loaded {
+/** Coast: `shown` when the page itself shows this picture without CORS, so what the browser keeps of it will be refused. */
+function entryOf(url: string, shown = false): Loaded {
   const known = loaded.get(url);
   if (known) return known;
   if (loaded.size >= LOADED_LIMIT) {
@@ -414,7 +415,7 @@ function entryOf(url: string): Loaded {
   };
   const created: Loaded = {
     image: null, state: "loading", waiting: new Map(),
-    done: open(url).catch((refused) => { if (inPlace(url)) throw refused; return openAgain(url); }).catch(() => null).then((image) => settle(image)),
+    done: (shown ? openAgain(url) : open(url).catch((refused) => { if (inPlace(url)) throw refused; return openAgain(url); })).catch(() => null).then((image) => settle(image)),
   };
   loaded.set(url, created);
   return created;

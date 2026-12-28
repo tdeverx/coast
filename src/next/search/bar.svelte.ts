@@ -181,18 +181,20 @@ export class Bar {
     return turnOf({ was, now: this.thing, to: page.url.pathname + page.url.search, trail: this.trail, came: this.came });
   };
   /** Another page is there. What the one before said of itself is over, though that one is still in sight for a moment. */
-  turned = () => { this.kind = this.person = this.world = this.now = this.narrow = undefined; this.away = false; };
+  turned = () => { this.kind = this.person = this.world = this.now = this.spot = this.narrow = undefined; this.away = false; };
   /** The other way to see the same. It is no step on the way, so back still leads where it did. */
   see = (value: string) => { const to = this.thing?.ways.find((way) => way.value === value); if (to && value !== this.thing?.way) void goto(to.href, { replaceState: true }); };
   /** Back to now in what is upcoming, handed over by that page, and whether now is out of sight. */
   now = $state.raw<() => void>();
   away = $state(false);
+  /** How far along what is upcoming someone is, said by that page: a day, or that the hours are over. */
+  spot = $state<string>();
   /** A place was picked whose list shows before anything is typed. */
   readonly listed = $derived(this.path.length > 0 && !this.path.at(-1)!.bare);
   /** Someone on the page, said by it once it knows who. */
   person = $state<string>();
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */

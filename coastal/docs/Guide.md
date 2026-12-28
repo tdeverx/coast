@@ -9,7 +9,6 @@ What is on tonight, as a guide: a line for each network, everything as long as i
 | `channels` | `Channel[]` | required |  |
 | `start` | `number` | required | When it begins, in minutes since midnight. A day before that one is below nothing. |
 | `ends` | `number` |  | When it ends, on the same clock. Without it that is when the last thing does. |
-| `after` | `string` |  | With `whole`: what stands at the top in place of the hours once those are over, over what each line has for `later`. |
 | `now` | `number` |  |  |
 | `says` | `(minutes: number) => string` | required | The time as the app writes it. |
 | `step` | `number` | `60` | How many minutes are between the times it writes. Each step is as wide, so a shorter one gives everything more room. |
@@ -38,4 +37,4 @@ Approved. The one thing in a [Section](Section.md), which scrolls it.
 - It goes back as well: a `start` below nothing is a day before today, and `ends` says how far on it goes, so it is as long from the first as it will be and nothing moves while days come in.
 - Under the header it runs out as in the mini sidebar, with an [Edge](Edge.md) that is a `sliver`, in every kind of blur someone can choose.
 - Where a line has nothing for half an hour or more, `waits` says when the next one begins, or nothing while a day before it is still on its way. An evening without anything is then no empty page.
-- Once the hours are over, each line can go on with `later`: whole pictures one after the other, as far apart as an hour, with the day in the `line` of each. `after` is what stands at the top there in place of the hours. So a page can go by the hour for a day or two and still say what comes next week, also where nobody knows the hour. `waits` then gets the first of those where nothing else is on.
+- Once the hours are over, each line can go on with `later`: whole pictures one after the other, as far apart as an hour, with the day in the `line` of each. Nothing stands at the top there, since each picture says its day. So a page can go by the hour for a day or two and still say what comes next week, also where nobody knows the hour. `waits` then gets the first of those where nothing else is on.
