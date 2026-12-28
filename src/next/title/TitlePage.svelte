@@ -1,5 +1,5 @@
 <!--
-  The page of a movie, a show or a collection. The top is the only place that tells you something: choose an episode or a trailer
+  The page of a movie, a show or a collection, and the way to that of a book or a comic. The top is the only place that tells you something: choose an episode or a trailer
   further down and it comes up there, with what you can do. What comes later than the rest, or not at all, leaves no gap.
   A movie's page is another one before you see it, in the middle of it and after. A show is one row and one line, however many seasons it has.
 -->
@@ -10,6 +10,7 @@
   import { Button, Card, Cell, Cells, Deck, Hero, Page, Rating, Section, Swap, Text, Waiting, clock, screen, type Featured, type Part } from 'coastal';
   import { ApiError } from '#lib/ui/client.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+  import type { ReadingDetailData } from '#lib/reading/presentation.js';
   import type { MediaInsights } from '#lib/media/details.js';
   import type { MediaView } from '#lib/ui/types.js';
   import { long } from '../card/badges';
@@ -24,6 +25,7 @@
   import { meets } from '../makers/leads.svelte';
   import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
+  import Reading from '../reading/Reading.svelte';
   import { cardOf, picturedAs, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import { useBar } from '../search/bar.svelte';
@@ -53,6 +55,8 @@
 
   /** `other`: Coast knows it, and it is not something to watch. `gone`: there is no such title. */
   let detail = $state.raw<Detail>(), stage = $state<'loading' | 'ready' | 'other' | 'gone' | 'failed'>('loading');
+  /** A book or a comic, which has a page of its own kind. */
+  let reading = $state.raw<ReadingDetailData>();
   let chosen: string | undefined = $state(), whole = $state<Page>();
   /** Which season someone came here for. */
   let asked: number | undefined;
@@ -68,11 +72,13 @@
   async function load(quiet = false) {
     asking?.abort();
     const mine = asking = new AbortController(), { signal } = mine;
-    if (!quiet) { stage = 'loading'; detail = undefined; episodes = undefined; opened = watched = chosen = look = undefined; }
+    if (!quiet) { stage = 'loading'; detail = undefined; reading = undefined; episodes = undefined; opened = watched = chosen = look = undefined; }
     try {
       let answer = await from.read(id, signal);
       lives('item' in answer ? answer.item.kind : answer.reading.kind);
-      if ('reading' in answer || !screened(answer.item.kind)) { stage = 'other'; return; }
+      if ('reading' in answer) { stage = 'other'; if (!from.visits) { reading = answer.reading as ReadingDetailData; onname?.(reading.item.title); } return; }
+      // What has a page elsewhere is shown there, also for who came by an old address.
+      if (!screened(answer.item.kind)) { const to = shownOf(answer.item).href; if (!from.visits && !to.startsWith('/media/')) await goto(to, { replaceState: true }); else stage = 'other'; return; }
       const at = from.visits ? { id: answer.item.id } : standsOn(answer);
       if (at.id !== answer.item.id) answer = await from.read(at.id, signal);
       if ('reading' in answer) { stage = 'other'; return; }
@@ -86,7 +92,7 @@
   }
   $effect(() => { void id; untrack(() => void load()); return () => asking?.abort(); });
   let seen: string | undefined;
-  $effect(() => { const now = revision; untrack(() => { if (seen !== undefined && seen !== now && stage === 'ready') void load(true); seen = now; }); });
+  $effect(() => { const now = revision; untrack(() => { if (seen !== undefined && seen !== now && (stage === 'ready' || reading)) void load(true); seen = now; }); });
   // The episodes come right after the page itself, and all at once: they are one row.
   const show = $derived(detail?.item.kind === 'show' && detail.seasons.length ? detail.item.id : undefined);
   $effect(() => {
@@ -272,7 +278,8 @@
   {/if}
 {/snippet}
 
-{#if stage === 'other'}<NotYet />
+{#if reading}<Reading detail={reading} known={others} />
+{:else if stage === 'other'}<NotYet />
 {:else}
   <Page {hero} bind:this={whole}>
     {#if stage === 'ready' && item}
