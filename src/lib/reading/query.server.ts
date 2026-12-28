@@ -1,4 +1,4 @@
-import { heardBy } from '#lib/audiobooks/query.server.js';
+import { heardBy } from '#lib/audiobooks/access.server.js';
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from '#lib/server/queries/library-order.js';

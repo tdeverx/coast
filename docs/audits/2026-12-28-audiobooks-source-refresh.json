@@ -24,7 +24,7 @@
     },
     "src/lib/reading/query.server.ts": {
       "previous": "2921ab8709890ec633979de4cc5d7ba6a712bd808728cc1ffefc41e55825161c",
-      "current": "e8ff054a509b8d332070b3357e21b752f43de85e2da9ed57901f96101f99f1a0"
+      "current": "63c4ffe00d818f56e71c76913d0435287497d42dac676bfc42ce0950d8fee796"
     },
     "src/lib/server/api/index.server.ts": {
       "previous": "a5c8c1acb83d40a87c296a5c912151e82fdb0c6721a4646637aab6096f4fe16d",
@@ -33,6 +33,10 @@
     "src/lib/server/db/schema.ts": {
       "previous": "db2814bf7f61c35ac3be85ba46ee194fee0ef2643f5695d6675bead513cf83fd",
       "current": "f37d801e6676124627e396c70c7b1fcfa935fd07d246805b59c2223291fd8e9a"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "6ee3c2a5eda7b75589335ed10f52481226fbbfce61ac4b90f71e940dadc276c5",
+      "current": "e5a7c86794f0886d4a4dd599080b975bc11b234ebae37488076e7acc8e4285bf"
     },
     "src/lib/sync/jellyfin.server.ts": {
       "previous": "aee259610b308892aba0671752bb35dbef8f0c73ee7c65c7479048a2b9355fa1",
