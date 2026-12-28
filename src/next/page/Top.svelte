@@ -22,7 +22,8 @@
 
 {#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={bare && screen.narrow} />{/each}{/snippet}
 {#snippet beside()}{#each more as { bare: _, ...one } (one.icon)}<Button bare material="none" {...one} />{/each}{/snippet}
-{#snippet returns()}{#if back}{@const { bare: _, ...one } = back}<Button bare material="none" {...one} />{/if}{/snippet}
+<!-- In a list of its own, so it still knows what it was while it goes: pressing it takes it away. -->
+{#snippet returns()}{#each back ? [back] : [] as { bare: _, ...one } (one.label)}<Button bare material="none" {...one} />{/each}{/snippet}
 {#snippet away()}{#each links as { label, href } (href)}<Cell icon="link" {label} {href} away />{/each}{/snippet}
 
 {#if title?.item}
