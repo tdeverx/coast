@@ -103,6 +103,11 @@ const admins = async (db: Sql, level: AdminLevel = 'view') => {
   const others = reaches((await getConfig()).adminAreas.automations, level);
   return (await db<{ id: string }[]>`select id from users where role = 'admin' and not disabled and coalesce(membership_expires_at > now(), true) and (owner or ${others})`).map(({ id }) => id);
 };
+/** Everyone with an account of their own that is open. */
+const everyone = async (db: Sql) => (await db<{ id: string }[]>`select id from users where not disabled and coalesce(membership_expires_at > now(), true) and password_hash is not null`).map(({ id }) => id);
+/** The friends of whoever the automation belongs to, which is the owner. */
+const friendsOf = async (db: Sql, id: string) => (await db<{ id: string }[]>`select u.id from friendships f join users u on u.id = case when f.user_a = ${id} then f.user_b else f.user_a end
+  where f.state = 'accepted' and ${id}::uuid in (f.user_a, f.user_b) and not u.disabled and coalesce(u.membership_expires_at > now(), true) and coast_feature_enabled(u.id, 'social') and coast_feature_enabled(${id}::uuid, 'social')`).map((one) => one.id);
 const clock = (at: string, from: Date) => { const [h, m] = at.split(':').map(Number), next = new Date(from); next.setHours(h, m, 0, 0); if (next <= from) next.setDate(next.getDate() + 1); return next; };
 
 /** What each block does when a run reaches it. `again` says the run was put down here before. What isn't here Coast can't do yet. */
@@ -194,10 +199,11 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     c.said.push(`Declined for ${await who(c)}`);
   },
   note: async (c, step) => {
-    const to = step.set.who === 'admins' ? await admins(c.db) : step.set.who === 'me' ? [(await ownerOf(c)).id] : c.run.about.person ? [c.run.about.person] : [];
+    const to = step.set.who === 'admins' ? await admins(c.db) : step.set.who === 'me' ? [(await ownerOf(c)).id] : step.set.who === 'everyone' ? await everyone(c.db)
+      : step.set.who === 'friends' ? await friendsOf(c.db, (await ownerOf(c)).id) : c.run.about.person ? [c.run.about.person] : [];
     const said = `${step.set.words}`.trim(), { title, what: about } = c.run.about;
     await tell(c, step, to, 'automation', said || about || (title ? `${await what(c)} is ready` : c.auto.name), said && title ? await what(c) : said && about ? about : undefined);
-    c.said.push(step.set.who === 'admins' ? 'Told the admins' : step.set.who === 'me' ? 'Told the owner' : `Told ${await who(c)}`);
+    c.said.push(step.set.who === 'admins' ? 'Told the admins' : step.set.who === 'me' ? 'Told the owner' : step.set.who === 'everyone' || step.set.who === 'friends' ? `Told ${to.length === 1 ? 'one person' : `${to.length} people`}` : `Told ${await who(c)}`);
   },
   set: async (c, step) => {
     const person = c.run.about.person!, now = await standingOf(c.db, person);
@@ -224,7 +230,7 @@ const does: Record<string, (c: Walk, step: Step, again: boolean) => Promise<Out>
     const [news] = await c.db<{ titles: number; requests: number }[]>`select (select count(*)::int from media where kind in ('movie', 'show') and created_at > now() - interval '7 days') as titles,
       (select count(*)::int from media_requests where state = 'available' and ready_at > now() - interval '7 days') as requests`;
     const parts = [of.includes('new-titles') && news.titles ? `${news.titles} new ${news.titles === 1 ? 'title' : 'titles'}` : '', of.includes('requests') && news.requests ? `${news.requests} ${news.requests === 1 ? 'request is' : 'requests are'} ready` : ''].filter(Boolean);
-    const to = step.set.who === 'everyone' ? (await c.db<{ id: string }[]>`select id from users where not disabled and coalesce(membership_expires_at > now(), true) and password_hash is not null`).map(({ id }) => id) : [(await ownerOf(c)).id];
+    const to = step.set.who === 'everyone' ? await everyone(c.db) : [(await ownerOf(c)).id];
     const friends = of.includes('what-friends-watched') ? await friendsWatched(c.db, to) : new Map<string, number>();
     // Everyone has friends of their own, so whoever is told the same hears it together.
     const told = Map.groupBy(to, (id) => { const many = friends.get(id), said = [...parts, ...(many ? [`friends watched ${many} ${many === 1 ? 'title' : 'titles'}`] : [])].join(', '); return said.replace(/^./, (first) => first.toUpperCase()); });
@@ -357,9 +363,10 @@ async function go(db: Sql, auto: Automation, run: Run, now: Date, quiet = false,
 const same = async (db: Sql, run: Run) => (await db<{ line: string }[]>`select line from automation_runs where automation_id = ${run.automationId} and about->>'person' is not distinct from ${run.about.person ?? null}
   order by created_at desc limit 1`)[0]?.line === run.line;
 
-const kindOf = (kind: string) => ({ movie: 'films', artist: 'music', album: 'music', track: 'music', book: 'books', audiobook: 'books', comic: 'books', game: 'games' }[kind] ?? 'series');
+const kindOf = (kind: string) => ({ movie: 'films', artist: 'music', album: 'music', track: 'music', book: 'books', audiobook: 'books', comic: 'comics', game: 'games' }[kind] ?? 'series');
 /** The right behind each thing someone can ask for. Without a choice it is a higher bitrate. */
-const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles', 'an-invitation': 'invitation' };
+const askedFor: Record<string, string> = { 'higher-bitrate': 'bitrate', 'managed-profiles': 'homeProfiles', 'an-invitation': 'invitation',
+  'a-library': 'libraries', requests: 'requests', parties: 'parties', sharing: 'sharing', converting: 'convert', 'other-hours': 'hours' };
 /** Whether what set it off is something this automation is for. */
 async function meant(db: Sql, auto: Automation, about: About): Promise<boolean> {
   const { set } = auto.steps[0], { person, title } = about;
@@ -470,11 +477,12 @@ async function retry(db: Sql, now: Date) {
 
 const periods: Record<string, number> = { minute, '5-minutes': 5 * minute, '10-minutes': 10 * minute, '30-minutes': 30 * minute, hour, '6-hours': 6 * hour, day, week: 7 * day };
 const dayOf = (now: Date) => `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+const weekdays = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 /** Whether "at a set time" is now: the right day, and the time has come. The key says which day, so that it starts once. */
 function setTime(step: Step, now: Date): string | undefined {
   const [h, m] = `${step.set.at ?? '00:00'}`.split(':').map(Number), on = now.getDay(), often = `${step.set.often}`;
   if (now.getHours() * 60 + now.getMinutes() < h * 60 + m) return undefined;
-  const fits = often === 'day' || (often === 'friday' && on === 5) || (often === 'weekend' && (on === 6 || on === 0)) || (often === 'month' && now.getDate() === 1);
+  const rest = on === 6 || on === 0, fits = often === 'day' || often === weekdays[on] || (often === 'weekend' && rest) || (often === 'weekday' && !rest) || (often === 'month' && now.getDate() === 1);
   return fits ? dayOf(now) : undefined;
 }
 /** Does something once for a day and an automation, also across restarts: the mark is kept before the work begins. */

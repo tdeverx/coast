@@ -379,7 +379,9 @@ export async function askForMember(actor: SessionUser, memberId: string, librari
   const [asked] = await db`insert into access_asks(user_id, "right", value, why, settled_at, settled_by, granted)
     select ${memberId}::uuid, 'libraries', ${json(libraries)}::jsonb, ${`${name} asks for them`}::text, ${gives ? db`now()` : null}::timestamptz, ${gives ? actor.id : null}::uuid, ${gives ? true : null}::boolean
     where not exists (select 1 from access_asks where user_id = ${memberId} and "right" = 'libraries' and coalesce(granted, true)) returning id`;
-  if (asked && !gives) await tellAdmins(memberId);
+  if (!asked || gives) return;
+  await tellAdmins(memberId);
+  void import('../automations/engine.server').then(({ fire }) => fire('access', { person: memberId, ask: asked.id, right: 'libraries', what: `${name} asks for them` }, `${asked.id}:${Date.now()}`)).catch(() => {});
 }
 /** Libraries for someone whose account came out of a home, within the limits they had there. */
 async function giveLibraries(admin: string | null, memberId: string, value: RightValue) {
