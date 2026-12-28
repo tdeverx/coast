@@ -67,6 +67,8 @@ export { default as Rows } from './elements/Rows.svelte';
 export { default as Avatar } from './elements/Avatar.svelte';
 export { default as Profile } from './elements/Profile.svelte';
 export { default as Crowd } from './elements/Crowd.svelte';
+export { default as Mosaic } from './elements/Mosaic.svelte';
+export { default as MosaicPiece } from './elements/MosaicPiece.svelte';
 export { default as Kept } from './elements/Kept.svelte';
 export { default as Heads } from './elements/Heads.svelte';
 export { default as Badge } from './elements/Badge.svelte';
