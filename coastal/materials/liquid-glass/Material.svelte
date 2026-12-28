@@ -168,7 +168,7 @@
 
 <style>
   /* Something with an ink of its own, like what deletes, keeps that. */
-  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent); }
+  :global(:where([data-inked])) { --ink: var(--inked); --highlight: var(--inked-high); --fill-quiet: color-mix(in srgb, var(--ink) calc(2 * var(--opacity-hover)), transparent); --fill-ahead: color-mix(in srgb, var(--ink) calc(3 * var(--opacity-hover)), transparent); }
   :global([data-inked][data-inked][data-inked]) { color: var(--ink); }
 
   /* A body that is no glass. It lies under what is inside, not round it: what blurs behind itself hides that from everything in it. */

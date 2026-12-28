@@ -31,7 +31,7 @@
   /* How much of the line after it is filled, and whether it was reached. by hand: as high as two controls, so there is a line to fill between the words */
   li { --full: 0; --here: 0; position: relative; display: flex; gap: var(--space-gap); min-height: calc(2 * var(--size-control)); }
   li:last-child { min-height: 0; }
-  li:not(:last-child)::before { content: ''; position: absolute; left: calc(var(--size-control) / 2 - var(--space-tight) / 2); top: calc(var(--size-control) + var(--space-tight)); bottom: var(--space-tight); width: var(--space-tight); border-radius: var(--radius-round); background: linear-gradient(var(--ink), var(--ink)) no-repeat top / 100% calc(var(--full) * 100%), var(--fill-quiet); }
+  li:not(:last-child)::before { content: ''; position: absolute; left: calc((var(--size-control) - var(--size-thread)) / 2); top: calc(var(--size-control) + var(--space-tight)); bottom: var(--space-tight); width: var(--size-thread); border-radius: var(--radius-round); background: linear-gradient(var(--ink), var(--ink)) no-repeat top / 100% calc(var(--full) * 100%), var(--fill-ahead); }
   .dot { flex: none; display: grid; place-items: center; width: var(--size-control); height: var(--size-control); border-radius: var(--radius-round); background: color-mix(in srgb, var(--ink) calc(var(--here) * 100%), var(--fill-quiet)); color: color-mix(in srgb, var(--canvas) calc(var(--here) * 100%), var(--ink)); }
   /* The first line of the words stands level with the icon. */
   .words { display: grid; align-content: start; gap: var(--space-tight); min-width: 0; padding-top: calc((var(--size-control) - 1lh) / 2); font: var(--text-body); }
