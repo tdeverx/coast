@@ -20,6 +20,8 @@ import {
   type PendingProgram,
   uniforms,
 } from "./gl";
+import { around } from "../core/turn";
+import type { Rect } from "../protocol";
 import type { Box } from "./rect";
 import itemsFragment from "./shaders/items.frag.glsl?raw";
 import itemsVertex from "./shaders/items.vert.glsl?raw";
@@ -73,6 +75,12 @@ const VAO_LIMIT = 1024;
 /** How far past the region an item must be to be left out, device px: safe from rounding. */
 const CULL_SLACK = 1;
 
+/** Coast: the box an instance is drawn in before it scrolls, with the upright one round it when it is turned (see items.vert.glsl). */
+function boxAt(data: Float32Array, o: number, grow = 0): Rect {
+  const rect = { x: data[o]! - grow, y: data[o + 1]! - grow, width: data[o + 2]! + 2 * grow, height: data[o + 3]! + 2 * grow };
+  return data[o + 29] ? around(rect, { angle: data[o + 29]!, x: data[o + 30]!, y: data[o + 31]! }) : rect;
+}
+
 /**
  * The draws that paint the page's items of `runs` that reach into `region`, in order.
  *
@@ -107,20 +115,21 @@ export function visibleRuns(
       const kind = data[o + 20]!;
       // As far as the vertex shader grows the quad (see items.vert.glsl).
       let grow = 0;
-      if (kind === KIND_BOX || kind === KIND_OVERLAY) grow = 1 / scale;
-      else if (kind === KIND_SHADOW)
+      if (kind === KIND_BOX || kind === KIND_OVERLAY || data[o + 29]) grow = 1 / scale;
+      if (kind === KIND_SHADOW)
         grow =
           data[o + 13]! +
           3 * data[o + 12]! +
           Math.max(Math.abs(data[o + 14]!), Math.abs(data[o + 15]!)) +
           1 / scale;
-      const left = data[o]! + (scroll[scroller] ?? 0) - grow;
-      const top = data[o + 1]! + (scroll[scroller + 1] ?? 0) - grow;
+      const box = boxAt(data, o, grow);
+      const left = box.x + (scroll[scroller] ?? 0);
+      const top = box.y + (scroll[scroller + 1] ?? 0);
       if (
         left >= x1 ||
         top >= y1 ||
-        left + data[o + 2]! + 2 * grow <= x0 ||
-        top + data[o + 3]! + 2 * grow <= y0
+        left + box.width <= x0 ||
+        top + box.height <= y0
       )
         continue;
       if (run.overlay) {
@@ -192,7 +201,7 @@ export class ItemPainter {
     this.scroll = new DataTexture(gl, 1024, UNIT_SCROLL);
     this.scrollOnly = new DataTexture(gl, 1024, UNIT_SCROLL);
     this.owners = new DataTexture(gl, 2, UNIT_OWNERS);
-    this.clips = new DataTexture(gl, 768, UNIT_CLIPS);
+    this.clips = new DataTexture(gl, 1024, UNIT_CLIPS);
     this.empty = gl.createTexture();
     drawState(gl).texture(0, this.empty);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
@@ -350,12 +359,13 @@ export class ItemPainter {
       const o = run.start * INSTANCE_FLOATS;
       const scroller = data[o + 22]! * 4;
       const offsets = options.only ?? this.frameScroll;
-      const ox = (data[o]! + (offsets[scroller] ?? 0)) * options.scale;
-      const oy = (data[o + 1]! + (offsets[scroller + 1] ?? 0)) * options.scale;
+      const box = boxAt(data, o);
+      const ox = (box.x + (offsets[scroller] ?? 0)) * options.scale;
+      const oy = (box.y + (offsets[scroller + 1] ?? 0)) * options.scale;
       x = Math.max(left, Math.floor(ox) - 2);
       y = Math.max(top, Math.floor(oy) - 2);
-      endX = Math.min(right, Math.ceil(ox + data[o + 2]! * options.scale) + 2);
-      endY = Math.min(bottom, Math.ceil(oy + data[o + 3]! * options.scale) + 2);
+      endX = Math.min(right, Math.ceil(ox + box.width * options.scale) + 2);
+      endY = Math.min(bottom, Math.ceil(oy + box.height * options.scale) + 2);
     }
     const width = endX - x, height = endY - y;
     if (width <= 0 || height <= 0) return false;
