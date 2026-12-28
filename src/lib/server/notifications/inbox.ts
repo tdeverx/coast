@@ -106,12 +106,13 @@ async function episodesOf(userId:string,rows:any[]){
  const cards=await workCardsById(userId,userId,[...new Set(found.map(row=>row.show_id))]);
  return new Map(found.map(row=>{const card=cards.get(row.show_id);return [row.id,{id:row.id,title:row.title,line:`S${row.season} E${row.episode}`,href:`/media/${row.id}`,artwork:card?.artwork?.thumb??card?.backdrop??card?.poster??null,available:card?.available,canOpen:card&&'canOpen' in card?card.canOpen:undefined,at:row.at}];}));
 }
+const runId=v.pipe(v.string(),v.uuid());
 /** Which automation said each, and whether that is about the server: it started because something failed, or it is for the admins. */
 async function automationsOf(rows:any[]){
- const ids=[...new Set(rows.flatMap(row=>String(row.kind).startsWith('automation')&&row.data?.subjectId?[String(row.data.subjectId)]:[]))];
+ const ids=[...new Set(rows.flatMap(row=>String(row.kind).startsWith('automation')&&v.is(runId,row.data?.subjectId)?[row.data.subjectId]:[]))];
  if(!ids.length)return ()=>null;
  const db=getSql(),{automations}=await import('#lib/server/automations/store.server.js');
- const [runs,all]=await Promise.all([db<{id:string;automation:string}[]>`select id::text as id,automation_id as automation from automation_runs where id::text in ${db(ids)}`,automations(db)]);
+ const [runs,all]=await Promise.all([db<{id:string;automation:string}[]>`select id::text as id,automation_id as automation from automation_runs where id in ${db(ids)}`,automations(db)]);
  const by=new Map(runs.map(run=>[run.id,run.automation]));
  return (row:any)=>{
   const id=by.get(String(row.data?.subjectId));
