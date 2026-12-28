@@ -1,3 +1,4 @@
+import { compressed } from '#lib/server/compression.js';
 import { redirect, error, isRedirect, isHttpError } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getFeatureConfig } from '#lib/server/features.js';
@@ -241,7 +242,7 @@ export const handle: Handle = async ({ event, resolve }) => {
       response.headers.set('x-coast-diagnostic-level', diagnosticStore.level);
       // Ingestion and level polling must not log their own traffic.
       complete(response.status);
-      return response;
+      return compressed(event.request, response);
     } catch (error) {
       if (isRedirect(error) || isHttpError(error)) {
         complete(error.status);

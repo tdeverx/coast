@@ -73,7 +73,7 @@ run('grouped episode activity uses the show and a concise count with a privacy-s
 });
 
 run('repeated dated Jellyfin snapshots appear once as ordinary watches without deleting history',async()=>{
- const db=getDb(),raw=getSql(),ids=Array.from({length:21},()=>crypto.randomUUID());
+ const db=getDb(),raw=getSql(),ids:string[]=Array.from({length:21},()=>crypto.randomUUID());
  await db.insert(s.media).values(ids.map(id=>({id,kind:'movie' as const,title:'Imported movie'})));
  for(const batch of ['first','repeat'])for(const id of ids)await raw`insert into social_activity(user_id,work_id,source_key,event_kind,section,source,batch_key,occurred_at,date_known) values(${friend},${id},${'repeat:'+batch+':'+id},'watch','activity','jellyfin',${'repeat:'+batch},'2020-01-01T00:00:00Z',true)`;
  const watches=(await activityFeed(user,{friendId:friend})).events.filter(event=>ids.includes(event.workId));
@@ -478,7 +478,7 @@ run('activity details use the actor rating, session duration and repeat listens 
 });
 
 run('episode groups allow three-hour gaps but split beyond that',async()=>{
- const db=getSql(),events=[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()];
+ const db=getSql(),events:string[]=[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()];
  const dates=['2018-01-01T00:00:00Z','2018-01-01T03:00:00Z','2018-01-01T06:01:00Z'];
  for(let i=0;i<events.length;i++)await db`insert into social_activity(id,user_id,work_id,source_key,event_kind,section,source,occurred_at) values(${events[i]},${friend},${episodes[i%episodes.length]},${'group-gap:'+events[i]},'watch','activity','coast',${dates[i]})`;
  const feed=await activityFeed(user,{friendId:friend}),groups=feed.events.filter(e=>events.includes(e.id));

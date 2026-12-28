@@ -114,7 +114,9 @@ const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.s
 /** It is in the library: it is out, and not something that still has to come. */
 export const hereOf = ({ request, comes }: Facts, now = new Date()) => (!request || request === 'ready') && !(comes && comes > now);
 
-const time = (date: Date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** Made once: `toLocaleTimeString` makes one anew for each card. */
+const clock = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const time = (date: Date) => clock.format(date);
 const hour = (date: Date) => date.getHours() + date.getMinutes() / 60;
 /** Midnights in between. */
 const nights = (from: Date, to: Date) => Math.round((new Date(to).setHours(0, 0, 0, 0) - new Date(from).setHours(0, 0, 0, 0)) / DAY);

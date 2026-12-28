@@ -8,7 +8,7 @@
     taken?: boolean;
     into?: HTMLElement;
   } = $props();
-  const bar = useBar(), narrow = $derived(bar.narrow?.()), settings = $derived(narrow?.settings ?? []), words = $derived(wordsOf(settings));
+  const bar = useBar(), narrow = $derived(bar.narrow), settings = $derived(narrow?.settings ?? []), words = $derived(wordsOf(settings));
   let at = $state<string>();
   const one = $derived(settings.find(({ key }) => key === at));
   $effect.pre(() => { if (bar.narrowed) at = undefined; });

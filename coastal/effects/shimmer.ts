@@ -26,9 +26,11 @@ export function sweep(light: HTMLElement, box: HTMLElement, now: boolean) {
 
 const seen = new WeakMap<Element, (near: boolean) => void>();
 let observer: IntersectionObserver | undefined;
+// On its own, so it does not keep the first one that asks: see `materials/near.ts`.
+const watching = () => new IntersectionObserver((entries) => { for (const entry of entries) seen.get(entry.target)?.(entry.isIntersecting); });
 /** Whether something is on the screen. One observer for all of them. */
 export function onScreen(node: Element, tell: (near: boolean) => void) {
-  observer ??= new IntersectionObserver((entries) => { for (const entry of entries) seen.get(entry.target)?.(entry.isIntersecting); });
+  observer ??= watching();
   seen.set(node, tell);
   observer.observe(node);
   return () => { seen.delete(node); observer!.unobserve(node); };

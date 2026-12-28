@@ -1,6 +1,6 @@
 <!-- Everyone by group, and moving several at once. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Section, Stack } from 'coastal';
+  import { Button, Cell, Cells, Stack } from 'coastal';
   import { about, nameOf, roleOf, runners, seen, type Someone } from './access';
   import type { People } from './roster.svelte';
   let { people, busy, onmove, onpath }: {
@@ -30,7 +30,8 @@
     onclick={() => (choosing ? pick(one.id) : onpath(['person', one.id]))} />
 {/snippet}
 
-<Section title="Everyone" list end={people.may.change ? choose : undefined}>
+<Stack>
+  {#if people.may.change}{@render choose()}{/if}
   {#each people.groups as group (group.id)}
     <Cells title={group.name}>
       <Cell icon="sliders" label="What they can do" opens disabled={choosing} onclick={() => onpath(['group', group.id])} />
@@ -39,4 +40,4 @@
   {/each}
   {#if alone.length}<Cells title="No group">{#each alone as one (one.id)}{@render person(one)}{/each}</Cells>{/if}
   <Cells title="Runs the server">{#each runners(people.everyone) as one (one.id)}{@render person(one)}{/each}</Cells>
-</Section>
+</Stack>

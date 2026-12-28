@@ -1,0 +1,2 @@
+CREATE INDEX "metadata_snapshots_loaded_idx" ON "metadata_snapshots" USING btree ("media_id","region","updated_at") WHERE "metadata_snapshots"."provider"='tmdb' and "metadata_snapshots"."raw"->>'detailLoaded'='true';--> statement-breakpoint
+CREATE INDEX "metadata_snapshots_retry_idx" ON "metadata_snapshots" USING btree ("media_id","region") WHERE "metadata_snapshots"."provider"='tmdb' and "metadata_snapshots"."raw"->>'maintenanceRetryAt' is not null;
