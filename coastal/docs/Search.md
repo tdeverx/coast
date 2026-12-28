@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, like that of a `Fold`. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
+The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, like that of a `Fold`. What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `foot` | `boolean` | `false` | It stands in something with a foot, like a `Side`. It is as wide as that has room for, and what is found ends over the foot. |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. On a phone that goes while this is open. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
+| `aside` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. |
 | `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
 | `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |

@@ -3,6 +3,7 @@ import { byName } from '../../src/lib/screen-pages';
 import type { Shelved } from '../../src/next/library/sentence';
 import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
+import { backOf } from './media';
 
 /** The same number each time for the same place, so a page never looks different. */
 const some = (seed: number, most: number) => { const x = Math.sin(seed * 12.9898) * 43758.5453; return Math.floor((x - Math.floor(x)) * most); };
@@ -23,6 +24,11 @@ export { say };
 
 export type Out = { id: string; title: Title; line: string; /** Minutes since midnight. */ at: number; day: number };
 const lying = pool.screen.filter(({ wide }) => wide);
+/** What the guide shows: only what has background art, or a wide picture where a library was handed none. */
+const backed = pool.screen.filter(backOf), airing = backed.length ? backed : lying;
+export const guideArt = (title: Title) => backOf(title) ?? pool.wideOf(title);
+/** by hand: an episode of a comedy or a cartoon is half as long as one of a drama */
+const episode = ({ genres }: Title) => (genres.some((name) => name === 'Comedy' || name === 'Animation') ? 30 : 60);
 /** On every day a few things come out, or none. */
 export function outOn(day: number, kind = ''): Out[] {
   const many = [1, 0, 2, 1, 3, 0, 1, 2, 1, 4, 0][some(day, 11)]!;
@@ -33,14 +39,22 @@ export function outOn(day: number, kind = ''): Out[] {
 export const DAY_LONG = 24 * 60;
 export const GUIDE = 7;
 const names = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV', 'Netflix', 'Paramount+', 'Hulu', 'Peacock', 'Syfy', 'FX', 'Starz'];
+/** What starts on a channel that day. */
+const airingOn = (day: number) => outOn(day).map((one, i) => ({ ...one, title: airing[some(day * 7 + i, airing.length)]! }));
+/** The same is never on twice at about the same time, on this channel or another. */
+const laid: { id: string; at: number }[] = [];
+const fresh = (of: Title[], seed: number, at: number) => { const free = of.filter(({ id }) => !laid.some((one) => one.id === id && Math.abs(one.at - at) < 4 * 60)), from = free.length ? free : of; return from[some(seed, from.length)]!; }; // by hand: four hours
 /** Everything on every channel for a week, without a gap. What comes out that day is on at its own time. */
 export const channels = names.map((name, line) => ({ name, all: Array.from({ length: GUIDE }, (_, on) => {
-  const day = today + on, mine = outOn(day)[line], all: (Out & { minutes: number })[] = [];
+  const day = today + on, mine = airingOn(day)[line], all: (Out & { minutes: number })[] = [];
+  if (mine) laid.push({ id: mine.title.id, at: mine.at + on * DAY_LONG });
   for (let at = 0, i = 0; at < DAY_LONG; i++) {
     const seed = day * 31 + line * 101 + i;
-    if (mine && at === mine.at) { all.push({ ...mine, at: at + on * DAY_LONG, minutes: 60 }); at += 60; continue; }
-    const movie = some(seed, 4) === 0, title = lying.filter(({ kind }) => (kind === 'movie') === movie)[some(seed + 7, 60)] ?? lying[some(seed, lying.length)]!;
-    const minutes = Math.min(movie ? 120 : [30, 60, 60][some(seed + 3, 3)]!, (mine && at < mine.at ? mine.at : DAY_LONG) - at);
+    if (mine && at === mine.at) { all.push({ ...mine, line: mine.title.kind === 'show' ? 'Season premiere' : mine.line, at: at + on * DAY_LONG, minutes: mine.title.kind === 'movie' ? 120 : 60 }); at += mine.title.kind === 'movie' ? 120 : 60; continue; }
+    const room = (mine && at < mine.at ? mine.at : DAY_LONG) - at, movie = room >= 120 && some(seed, 4) === 0, on60 = room >= 60;
+    const of = airing.filter((one) => (one.kind === 'movie') === movie && (movie || on60 || episode(one) === 30)), title = fresh(of.length ? of : airing, seed + 7, at + on * DAY_LONG);
+    laid.push({ id: title.id, at: at + on * DAY_LONG });
+    const minutes = Math.min(movie ? 120 : episode(title), room);
     all.push({ id: `${day} ${line} ${at} ${title.id}`, title, day, at: at + on * DAY_LONG, minutes, line: movie ? 'Movie' : `Season ${1 + some(seed + 1, 4)}, episode ${1 + some(seed + 2, 9)}` });
     at += minutes;
   }

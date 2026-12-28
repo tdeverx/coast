@@ -60,7 +60,7 @@ export class Core {
   /** It is about one thing, whose name is large at its top. */
   readonly isOne = $derived(pageOfOne.includes(this.at.page));
   readonly isLibrary = $derived(this.at.page === 'library');
-  /** The two ways to see the same, at the foot: home as rows or what is upcoming, as the guide, and the library as rows or as the grid. */
+  /** The two ways to see the same, at the top left: home as rows or what is upcoming, as the guide, and the library as rows or as the grid. */
   readonly ways = $derived.by(() => {
     const { page } = this.at;
     if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Upcoming' }];

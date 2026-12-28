@@ -6,13 +6,15 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { useJelly } from '../materials/jelly.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
+  import { connecting } from '../materials/liquid-glass/connect.svelte';
+  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { resized } from '../materials/resized';
   import { throws, waits } from '../tokens/hands';
   import Button from './Button.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
-  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', live = false, item, onhold, onchange }: {
+  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', live = false, connected, from, item, onhold, onchange }: {
     /** For a screen reader. */
     label: string;
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
@@ -26,6 +28,10 @@
     size?: 'control' | 'small';
     /** For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. */
     live?: boolean;
+    /** One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. */
+    connected?: boolean;
+    /** What it is one with while `connected`, when that is not the nearest. */
+    from?: HTMLElement;
     /** Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. */
     item?: Snippet<[option: Choice]>;
     /** A hand is on it, or has let go. */
@@ -33,7 +39,8 @@
     /** Hears which, and whether that was back (-1) or on (1). */
     onchange?: (value: string, direction: -1 | 1) => void;
   } = $props();
-  const id = $props.id(), { scroll } = useMotion(), link = useLink();
+  const id = $props.id(), { scroll } = useMotion(), link = useLink(), scene = useMaterialScene();
+  const connect = connecting(() => connected ?? false, link, () => scene?.(), undefined, () => from);
   let track = $state<HTMLElement>(), view = $state<HTMLElement>();
   /** Which way they go. */
   const along = $derived(upright ? 'scrollTop' : 'scrollLeft');
@@ -184,7 +191,7 @@
 
 {#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/snippet}
 
-<div class="row" class:upright data-size={size}>
+{#snippet whole()}<div class="row" class:upright data-size={size}>
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
   <svelte:element this={leads ? 'nav' : 'div'} class="track" data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
@@ -203,7 +210,9 @@
     </div>
   </svelte:element>
   {#if arrows}<Button bare material="none" icon="right" label="The one after" onclick={() => go(1)} />{/if}
-</div>
+</div>{/snippet}
+
+{#if connected === undefined}{@render whole()}{:else}<div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render whole()}</div>{/if}
 
 <style>
   .row { display: flex; align-items: center; width: fit-content; max-width: 100%; min-width: 0; }

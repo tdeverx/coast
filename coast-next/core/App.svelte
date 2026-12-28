@@ -61,20 +61,17 @@
   let lines = $state.raw<ChatLine[]>([]), number = 0;
   const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
-  /** In a party the chat steps aside for what belongs to the page: to the side, or on a phone over it. */
-  const footed = $derived(!line && !['genres', 'album', 'artist', 'game', 'prizes', 'book', 'automation', 'studio', 'person'].includes(core.at.page));
   /** One of each, for the list of every page. */
   const some: Partial<Record<PageId, string>> = { title: pool.one('zootopia').id, album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name, automation: 'queue' };
   /** What a step on the canvas can be set to, and Backstage. */
   const step = $derived(core.hub && !server.place && !backstage.trail.length ? server.beside : undefined), last = $derived(core.hub ? backstage.trail.at(-1) : undefined);
   const deeper = $derived<SidePage | undefined>(last ? { id: last, title: backstage.titleOf(last), named: last.startsWith('whole/'), art: backstage.thing(last)?.shape === 'wide' ? backstage.thing(last)!.art : undefined, content: detail } : undefined);
-  const room = 60; // by hand: one control and what stands between two
 </script>
 
 <svelte:window onhashchange={core.hear} onkeydown={(event) => { if (event.key !== 'Escape' || event.defaultPrevented || !core.hub) return; event.preventDefault(); if (backstage.trail.length) backstage.back(); else core.hub = false; }} />
 
 {#snippet content()}<Swap id={`${core.at.page} ${core.at.id ?? ''}`} what={core.at}>{#snippet children(at)}<Place {at} />{/snippet}</Swap>{/snippet}
-{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot bar={!!line} />{/snippet}
+{#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot />{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
 {#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
 {#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
@@ -95,7 +92,7 @@
     <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'library' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
   {/each}</Cells></Stack>{/each}
 </Stack></Side><Asking />{/snippet}
-{#snippet player()}<Chat {lines} player={held ?? line} alone={!core.party} at={footed && !screen.phone ? 'right' : 'middle'} above={footed && screen.phone ? room : 0} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
+{#snippet player()}<Chat {lines} player={held ?? line} alone={!core.party} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
 {#snippet toast()}<Picking picks={core.picks} />{/snippet}
 
 <Frame {content} stage={playback.there ? stage : undefined} {bar} {blur} {hub} {pill} {player} {toast} />

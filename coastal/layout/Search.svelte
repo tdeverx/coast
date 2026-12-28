@@ -3,6 +3,7 @@
   Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it.
   What is found splits off below it.
   Away from where you started, a way back splits off on its left, like that of a `Fold`.
+  What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place.
   What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it.
   It decides nothing: what is found, and what the keys do, is up to the page.
 -->
@@ -18,7 +19,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, before, onreturn, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -47,6 +48,8 @@
     before?: string;
     /** Back to the page before this one. */
     onreturn?: () => void;
+    /** What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. */
+    aside?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
     /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
@@ -66,6 +69,8 @@
   const id = $props.id(), { focus, follow, share } = useMotion();
   let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), found = $state<HTMLElement>();
   const takes = $derived(open || small === true), shows = $derived(open && list !== undefined), tiny = $derived(!!small && !open);
+  /** How wide what stands aside is. */
+  let broad = $state(0);
   const returns = $derived(!!before && !(open && screen.phone));
   /** How far down it stands. What is found ends on the screen, also when it is not along the top. */
   let top = $state(0);
@@ -98,6 +103,7 @@
 <div class="search" class:phone={screen.phone} bind:this={root} {@attach share('--full', () => open)} {@attach share('--takes', () => takes)}>
 <Group><div class="row">
   {#if onreturn}<div class="away" bind:offsetWidth={lead} {@attach share('--apart', () => returns)}><div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={onreturn} /></div></div>{/if}
+  {#if aside}<div class="aside" {@attach follow('--broad', () => broad, 'push')}><div class="stands" bind:offsetWidth={broad}>{@render aside(open, glass)}</div></div>{/if}
   {#if start}<div class="start" bind:offsetWidth={lead}><div class="lead">{@render start(takes, glass)}</div></div>{/if}
   <div class="bar"><Surface material="glass" size="panel" shape="pill" nest holds connected={over} {label} expanded={open} bind:element={glass} onclick={() => (open ? input?.focus() : onopen())}>
     <div class="in" {@attach share('--line', () => !tiny)} {@attach share('--open', () => open)} {@attach follow('--given', () => (given === undefined ? undefined : given - lead), 'push')} {@attach follow('--hug', () => hug, 'push')} {@attach follow('--more', () => (path.length ? taken : 0), 'push')}>
@@ -132,7 +138,9 @@
   .row { display: flex; }
   /* What the way back takes. At rest it is under the button. */
   .away { --apart: 0; position: relative; width: calc(var(--apart) * (var(--size-control) + var(--off))); }
-  .back { position: absolute; inset: 0 auto auto 0; }
+  .back, .stands { position: absolute; inset: 0 auto auto 0; }
+  .aside { --broad: 0px; position: relative; width: calc((1 - var(--full)) * (var(--broad) + var(--off))); }
+  .stands { width: max-content; }
   /* The gap goes along with what is taken in. */
   .lead { padding-inline-end: calc((1 - var(--takes)) * var(--off)); }
   /* Open it is higher than what stands beside it, and keeps its middle at the same height. */

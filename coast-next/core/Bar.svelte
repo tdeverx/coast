@@ -1,4 +1,4 @@
-<!-- What always stands at the top left: back where there is a way back, and the search. It opens with everywhere there is to go, each the same cell with its picture: home, every type, and the genres, studios and networks a step further in. -->
+<!-- What always stands at the top left: back where there is a way back, the ways to see the page, and the search. Nothing is there before someone types. Every place it finds is the same cell with its picture: home, what is upcoming, the types, and each genre, studio and network. -->
 <script lang="ts">
   import { tick } from 'svelte';
   import { Search, Tiles, screen, type IconName, type TileContent } from '../../coastal';
@@ -9,6 +9,7 @@
   import { isHere } from './here';
   import { works, type Kind } from './media';
   import { pages, type PageId } from './pages';
+  import Ways from './Ways.svelte';
   let { room }: { room?: number } = $props();
   const core = useCore();
   type List = 'genres' | 'studios' | 'networks';
@@ -38,12 +39,12 @@
   const home: Line = { value: 'home', label: pages['for-you'].name, icon: pages['for-you'].icon, art: pool.one('zootopia').wide ?? undefined };
   const next: Line = { value: 'upcoming', label: pages.guide.name, icon: 'calendar', art: pool.shows.find(({ wide }) => wide)?.wide ?? undefined };
   const into = (list: List): Found => { const { label, icon, all } = lists[list]; return { ...cell('for-you', { value: list, label, icon, many: all.length, art: all.find(({ art }, i) => art && i > 0)?.art }), here: false, opens: true, run: () => { within = list; core.query = ''; cursor = 0; input?.focus({ preventScroll: true }); } }; };
-  /** Before anything is typed, everywhere there is to go. In a list, that list, or what of it has that name. */
+  /** Nothing before anything is typed. In a list, all of that list, or what of it has that name. */
   const found = $derived.by((): Found[] => {
     const text = core.query.trim().toLowerCase();
     const has = (name: string) => name.toLowerCase().split(' ').some((word) => word.startsWith(text)) || name.toLowerCase().startsWith(text);
     if (within) return lists[within].all.filter(({ label }) => has(label)).map((one) => cell(lists[within!].page, one));
-    if (!text) return [cell('for-you', home), ...types.map((one) => cell('discover', one)), ...names.map(into)];
+    if (!text) return [];
     return [
       ...(has(home.label) ? [cell('for-you', home)] : []), ...(has(next.label) ? [cell('guide', next)] : []),
       ...types.filter(({ label }) => has(label)).map((one) => cell('discover', one)),
@@ -55,7 +56,7 @@
   });
   let input = $state<HTMLInputElement>(), button = $state<HTMLElement>();
   const show = async () => { core.searching = true; core.hub = false; cursor = 0; await tick(); if (matchMedia('(pointer: fine)').matches) input?.focus({ preventScroll: true }); };
-  const up = () => { if (!within) return; cursor = names.indexOf(within) + 1 + types.length; within = undefined; core.query = ''; };
+  const up = () => { if (!within) return; cursor = 0; within = undefined; core.query = ''; };
   const hide = () => { core.searching = false; core.query = ''; within = undefined; input?.blur(); };
   const pick = (tile: Found | undefined) => tile?.run();
   const keys = (event: KeyboardEvent) => {
@@ -69,8 +70,10 @@
 
 <svelte:window onkeydown={(event) => { if (event.key === '/' && !(event.target as Element).closest?.('input')) { event.preventDefault(); void show(); } }} />
 
-<Search open={core.searching} label="Search and go" about="Places and titles" hint="Search" said={!core.searching && core.says ? core.here : undefined} query={core.query} small={screen.phone && 'beside'} {room} before={core.before} onreturn={core.back} path={within ? [{ id: within, name: lists[within].label }] : []}
-  list={core.searching ? found : undefined} view={core.query.trim() ? 'found' : within ?? 'all'} active={found.length ? found[Math.min(cursor, found.length - 1)]!.id : undefined} bind:input bind:element={button}
+{#snippet aside(taken: boolean, into: HTMLElement | undefined)}<Ways {taken} {into} />{/snippet}
+
+<Search aside={core.ways.length ? aside : undefined} open={core.searching} label="Search and go" about="Places and titles" hint="Search" said={!core.searching && core.says ? core.here : undefined} query={core.query} small={screen.phone && 'beside'} {room} before={core.before} onreturn={core.back} path={within ? [{ id: within, name: lists[within].label }] : []}
+  list={core.searching && (within || core.query.trim()) ? found : undefined} view={within ?? 'found'} active={found.length ? found[Math.min(cursor, found.length - 1)]!.id : undefined} bind:input bind:element={button}
   onopen={show} onclose={hide} ontype={(text) => { core.query = text; cursor = 0; }} onback={up} onkeydown={keys}>
   {#snippet children(list, now)}<Tiles tiles={list} {now} lit={Math.min(cursor, list.length - 1)} empty="Nothing called that" onpick={pick} onpoint={(at) => (cursor = at)} />{/snippet}
 </Search>

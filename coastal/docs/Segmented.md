@@ -13,6 +13,8 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | `upright` | `boolean` | `false` | Under each other, for a side of the page. It is as high as they are together, or as there is room, and they flow under the glass where that is less. A `tone` only tints them. |
 | `size` | `'control' \| 'small'` | `'control'` | One control high, or as high as what stands nested in one, with small words. |
 | `live` | `boolean` | `false` | For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. |
+| `connected` | `boolean` |  | One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. |
+| `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
 | `item` | `Snippet<[option: Choice]>` |  | Draws a choice in its own way. Words, icons and small pictures, nothing that can be pressed. |
 | `onhold` | `(on: boolean) => void` |  | A hand is on it, or has let go. |
 | `onchange` | `(value: string, direction: -1 \| 1) => void` |  | Hears which, and whether that was back (-1) or on (1). |

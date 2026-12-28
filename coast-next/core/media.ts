@@ -14,7 +14,7 @@ export type Issue = { id: string; name: string; arc: string; number: number; yea
 export type Run = { id: string; name: string; art: string; tint: string; genre?: string };
 export type Game = { id: string; name: string; year: number; /** Hours played, hours to go, days since. */ hours: number; left: number; days: number; tall: string; wide: string; logo?: string; tint?: string; genre?: string };
 export type Film = { id: string; name: string; year: number; tall: string; wide: string; large: string | null; logo: string | null; tint: string | null };
-export type Media = { books: Book[]; albums: Album[]; tracks: [string, number][]; issues: Issue[]; others: Issue[]; runs: Run[]; games: Game[]; artists: { name: string; art: string }[]; films: Film[]; /** What is played most by the artist on the page. */ songs: [string, number][] };
+export type Media = { books: Book[]; albums: Album[]; tracks: [string, number][]; issues: Issue[]; others: Issue[]; runs: Run[]; games: Game[]; artists: { name: string; art: string }[]; films: Film[]; /** What is played most by the artist on the page. */ songs: [string, number][]; /** Background art without words on it, by the id of a title or a book. */ backs?: Record<string, string> };
 
 const drawn = from(0), pick = (i: number) => drawn[i % drawn.length]!, tint = 'var(--info)';
 const names = ['The Keeper', 'Salt and Glass', 'The Long Ferry', 'Understory', 'A Room by the Sea', 'Nine Kestrels', 'Low Water', 'The Cartographer', 'Winter Stock', 'Lamp Oil'];
@@ -32,6 +32,8 @@ const made = (): Media => ({
 });
 export const media: Media = real ?? made();
 export const { games, artists } = media;
+/** The background art of a title, if it has any. */
+export const backOf = (title: { id: string; large?: string | null }) => title.large ?? media.backs?.[title.id];
 /** A made-up library has a genre for each as well. */
 const kindsOf = ['Fantasy', 'Adventure', 'Drama', 'Comedy'];
 export const genreOf = (list: { id: string; genre?: string }[], id: string) => { const at = list.findIndex((one) => one.id === id); return list[at]?.genre ?? kindsOf[at % kindsOf.length]!; };
