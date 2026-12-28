@@ -10,7 +10,7 @@
   /** `bar`: the media bar stands in the middle. */
   let { bar = false }: { bar?: boolean } = $props();
   const core = useCore(), plays = usePlays();
-  const clear = $derived(!core.menu && !core.picks.on && !(screen.phone && core.searching) && !(screen.narrow && core.hub) && !plays.playback.whole);
+  const clear = $derived(!core.searching && !core.picks.on && !(screen.narrow && core.hub) && !plays.playback.whole);
   const any = () => { const { inGrid } = core; if (inGrid.length) core.openAny(inGrid[Math.floor(Math.random() * inGrid.length)]!.id); };
 </script>
 

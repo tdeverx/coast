@@ -10,23 +10,24 @@ import { Stage } from './backstage/stage.svelte';
 import { say, titleOf, today } from './data';
 import { askedOf, genres, idOf, inLibrary, orderOf, partOf, parts, sources, takenFrom, type Asked, type Part, type Type } from './library';
 import { pages, type PageId } from './pages';
+import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
 
 /** `id`: which one, for a page there are many of. */
 export type At = { page: PageId; id?: string };
 /** These always have a type: the first, when nobody said which. */
-const typed: PageId[] = ['discover', 'suggestions'];
+const typed: PageId[] = ['discover'];
 /** How the rows of each type are called in an address. */
 const homes: Record<string, Type> = { movies: 'movie', shows: 'show', music: 'album', books: 'book', comics: 'comic', games: 'game' };
-const many: PageId[] = [...typed, 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'library', 'automation'];
+const many: PageId[] = [...typed, 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'studio', 'library', 'automation'];
 /** The name is large at its top. */
 const pageOfOne: PageId[] = ['title', 'album', 'artist', 'book', 'comic', 'game', 'collection'];
 const read = (): At => {
-  const said = location.hash.slice(1);
+  const said = location.hash.slice(1).replace(/^suggestions/, 'discover');
   if (said === 'cast') return { page: 'library', id: idOf({ part: 'person', from: 'cast:avengers-age-of-ultron' }) };
   // The full page of the progress is the library too.
   if (/^progress(-|$)/.test(said)) return { page: 'library', id: idOf({ part: said.slice(9) as Type, from: 'continue' }) };
-  if (said in homes) return { page: 'suggestions', id: homes[said] };
+  if (said in homes) return { page: 'discover', id: homes[said] };
   // What had a page of its own before, and is part of one now.
   if (said === 'later' || said === 'lists') return { page: 'for-you' };
   if (said === 'discover') return { page: said, id: parts[0]!.value };
@@ -40,28 +41,30 @@ export class Core {
   at = $state.raw<At>(read());
   trail = $state.raw<At[]>([]);
   #tops = new Map<string, number>();
-  menu = $state(false); searching = $state(false); query = $state('');
+  searching = $state(false); query = $state('');
   /** Backstage, and the sidebar it opens in. */
   backstage = new Stage((id) => this.go({ page: 'automation', id }));
   get hub() { return this.backstage.open; }
   set hub(open) { this.backstage.open = open; }
-  party = $state(false); says = $state(true);
+  party = $state(false); says = $state(false);
+  /** Whether what isn't in the library is in black and white. */
+  greys = $state(true);
   picks = new Picks();
   constructor() { if (location.hash === '#backstage') this.backstage.enter(); }
   /** Which part of a series or a collection is in view, when that is not where someone is. */
   look = $state<number>();
 
-  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'library' ? partOf(askedOf(id).part).label : typed.includes(page) && id ? partOf(id as Type).label : pages[page].name); };
+  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'studio' ? houseOf(id).name : page === 'library' ? partOf(askedOf(id).part).label : typed.includes(page) && id ? partOf(id as Type).label : pages[page].name); };
   readonly page = $derived(pages[this.at.page]);
   readonly title = $derived(this.at.page === 'title' && this.at.id ? titleOf(this.at.id) : undefined);
   /** It is about one thing, whose name is large at its top. */
   readonly isOne = $derived(pageOfOne.includes(this.at.page));
   readonly isLibrary = $derived(this.at.page === 'library');
-  /** The two ways to see the same, at the foot: home as rows or as the guide, and the library as rows or as the grid. */
+  /** The two ways to see the same, at the foot: home as rows or what is upcoming, as the guide, and the library as rows or as the grid. */
   readonly ways = $derived.by(() => {
     const { page } = this.at;
-    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Guide' }];
-    return this.isLibrary || (['suggestions', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'suggestions', label: 'Suggestions' }, { value: 'library', label: 'Library' }] : [];
+    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Upcoming' }];
+    return this.isLibrary || (['discover', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'discover', label: 'Discover' }, { value: 'library', label: 'Library' }] : [];
   });
   readonly way = $derived(this.ways.some(({ value }) => value === this.at.page) ? this.at.page : this.ways[0]?.value);
   readonly before = $derived(this.page.menu || (this.way && !this.trail.length) ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
@@ -119,12 +122,13 @@ export class Core {
     const { page, id } = this.at;
     if (to === 'for-you' || to === 'guide') return this.go({ page: to });
     this.#turned = true;
-    if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${pool.houses[1]!.name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
+    if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${houseOf(id).name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
     const { part, from, genre } = this.asked, what = from.split(':')[0];
-    if (what === 'studio' || what === 'person') return this.go({ page: what });
+    if (what === 'studio') return this.go({ page: what, id: from.slice(7) });
+    if (what === 'person') return this.go({ page: what });
     const kind = part === 'person' ? 'movie' : part;
     if (genre) { this.#inGenre = isKind(kind) ? '' : kind; return this.go({ page: 'genre', id: genre }); }
-    this.go({ page: 'suggestions', id: kind });
+    this.go({ page: 'discover', id: kind });
   };
   #turned = false;
 
@@ -133,8 +137,8 @@ export class Core {
   /** Whether now is out of sight there, and the way back to it. */
   away = $state(false);
   toNow = () => {};
-  /** What the menu says. A title says its own name, large, so there it is only the button. */
-  readonly here = $derived(!this.says || (this.at.id && this.at.page !== 'genre' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? pool.houses[1]!.name : this.at.page === 'person' ? pool.person.name : this.nameOf(this.at));
+  /** Where someone is, for what can say so. A title says its own name, large. */
+  readonly here = $derived(!this.says || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };
@@ -143,7 +147,7 @@ export class Core {
   openAny = (id: string) => { const [kind = '', ...own] = id.split(':'); if (kind === 'person') this.go({ page: 'person' }); else if (isKind(kind)) this.openWork(kind, own.join(':')); else this.open(id); };
   openWork = (kind: Kind, id: string) => this.go({ page: kind, id });
   /** What is only known by its name. */
-  place = (page: 'collection' | 'album' | 'studio' | 'person', name: string) => this.go(page === 'collection' ? { page, id: name } : page === 'album' ? { page, id: (albums.find((one) => one.name === name) ?? albums[0]!).id } : { page });
+  place = (page: 'collection' | 'album' | 'studio' | 'person', name: string) => this.go(page === 'collection' ? { page, id: name } : page === 'album' ? { page, id: (albums.find((one) => one.name === name) ?? albums[0]!).id } : page === 'studio' ? { page, id: houseOf(name).name } : { page });
   back = () => this.go(this.trail.at(-1) ?? { page: 'for-you' });
   /** The address changed, by a press here or by the browser. */
   hear = () => {
@@ -155,7 +159,7 @@ export class Core {
     const returns = !!last && hashOf(last) === hashOf(next);
     this.trail = pages[next.page].menu || this.#turned ? [] : returns ? this.trail.slice(0, -1) : [...this.trail, this.at];
     if (next.page === 'library') { this.#put = { seen: 'any', long: 'any' }; history.replaceState(null, '', `#${hashOf(next)}`); }
-    this.#turned = false; this.at = next; this.look = undefined; this.menu = this.searching = false; this.query = ''; this.picks.stop();
+    this.#turned = false; this.at = next; this.look = undefined; this.searching = false; this.query = ''; this.picks.stop();
     if (next.page === 'automation' || matchMedia('(max-width: 816px)').matches) this.hub = false;
     if (from.startsWith('automation-') && returns) this.backstage.returned();
     const top = returns ? this.#tops.get(hashOf(next)) ?? 0 : 0;

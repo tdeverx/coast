@@ -8,6 +8,7 @@ import * as pool from '../row-styles/pool';
 import type { Title } from '../search/brain/library';
 import { inPart } from '../see-all/data';
 import { isHere } from './here';
+import { houseOf } from './houses';
 import { lists } from './lists';
 import type { View } from '../progress/views';
 import { shelved as screen, titleOf } from './data';
@@ -55,7 +56,8 @@ export const orderOf = (from: string) => (isView(from) ? 'Latest first' : from.s
 function idsOf(from: string): string[] {
   if (isView(from)) return [...inPart(from).map(({ title }) => title.id), ...kinds.flatMap((kind) => (kind === 'album' || !(from in going[kind]) ? [] : going[kind][from as 'later'].map(({ id }) => keyOf(kind, id))))];
   if (from.startsWith('list:')) return (lists.find(({ name }) => `list:${name}` === from) ?? lists[0]!).titles.map(({ id }) => id);
-  return pool.pick(from.startsWith('studio:') ? pool.houses[1]!.ids : pool.roles.map(({ id }) => id), 60).map(({ id }) => id); // by hand: enough to scroll through
+  if (from.startsWith('studio:')) return houseOf(from.slice(7)).titles.map(({ id }) => id);
+  return pool.pick(pool.roles.map(({ id }) => id), 60).map(({ id }) => id); // by hand: enough to scroll through
 }
 export function takenFrom(from: string, part: Part = ''): Shelved[] {
   if (part === 'person') return asShelf(from.startsWith('cast:') ? castOf(from.slice(5)) : from.startsWith('crew:') ? crewOf() : everyone);

@@ -2,13 +2,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Card, Cutout, Deck, Heads, Lazy, Section, Text } from '../../coastal';
-  import Title from '../card/Title.svelte';
   import * as pool from '../row-styles/pool';
   import { useCore } from './core.svelte';
   import { nextRow, type Any, type Focus, type Spec } from './rows';
   import type { PageId } from './pages';
+  import Screen from './Screen.svelte';
   import Work from './Work.svelte';
-  let { kind, focus = 'library' }: { kind: Any; focus?: Focus } = $props();
+  let { kind, focus = 'all' }: { kind: Any; focus?: Focus } = $props();
   const core = useCore();
   let rows = $state.raw<Spec[]>([]);
   const more = () => { const next = nextRow(kind, rows, focus); if (next) rows = [...rows, next]; };
@@ -21,7 +21,7 @@
   <Section title={one.name} says={one.to || one.faces ? says : undefined} size={one.as === 'large' ? 'large' : 'normal'} foot={one.as === 'decks' || one.as === 'records'} steps>
     {#if one.as === 'people'}{#each one.decks! as { id, name, line, arts, page } (id)}<Card shape="circle" caption {name} {line} art={arts[0]} onclick={() => go(page, id)} />{/each}
     {:else if one.decks}{#each one.decks as { id, name, line, arts, page } (id)}<Deck as={one.as === 'records' ? 'record' : 'pile'} {name} {line} {arts} onclick={() => go(page, id)} />{/each}
-    {:else}{#each one.cards! as card ('work' in card ? card.work.id : card.title.id)}{#if 'work' in card}<Work work={card.work} />{:else}<Title title={pool.card(card.title, pool.factsOf(card.title))} kind={card.title.kind === 'show' ? 'series' : 'film'} large={one.as === 'large'} caption />{/if}{/each}{/if}
+    {:else}{#each one.cards! as card ('work' in card ? card.work.id : card.title.id)}{#if 'work' in card}<Work work={card.work} />{:else}<Screen title={card.title} large={one.as === 'large'} />{/if}{/each}{/if}
   </Section>
 {/snippet}
 

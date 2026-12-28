@@ -14,7 +14,7 @@
   import Collection from './Collection.svelte';
   import Game from './Game.svelte';
   import Grid from './Grid.svelte';
-  import { isHere } from './here';
+  import { houseOf } from './houses';
   import { idOf } from './library';
   import { lists as made } from './lists';
   import { going } from './media';
@@ -22,12 +22,14 @@
   import More from './More.svelte';
   import Music from './Music.svelte';
   import Reads from './Reads.svelte';
+  import Screen from './Screen.svelte';
   import Work from './Work.svelte';
   import Automation from '../automations/One.svelte';
   import { dateOf, outOn, say, titleOf, today } from './data';
   let { at }: { at: At } = $props();
   const core = useCore(), { page } = $derived(at), title = $derived(at.page === 'title' && at.id ? titleOf(at.id) : undefined);
-  const topOf = $derived<PlaceId | undefined>(page === 'for-you' ? 'later' : page === 'studio' || page === 'person' ? page : undefined);
+  const house = $derived(page === 'studio' ? houseOf(at.id) : undefined), on = $derived(house?.kind === 'Network' ? 'network' as const : 'studio' as const);
+  const topOf = $derived<PlaceId | undefined>(page === 'for-you' ? 'later' : page === 'studio' ? on : page === 'person' ? page : undefined);
   /** What you follow in the next weeks, by its day. */
   const follows = $derived(Array.from({ length: 21 }, (_, i) => outOn(today + i, '')).flat().slice(0, 18));
   const near = (day: number) => (day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : say(day, day < today + 7 ? { weekday: 'long' } : { month: 'long' }));
@@ -36,7 +38,7 @@
 </script>
 
 {#snippet segments()}<Segmented label="Progress" options={core.parts} bind:value={() => core.partNow, (to) => { core.part = to as typeof core.part; }} />{/snippet}
-{#snippet top()}{#if topOf}<Top on={topOf} />{/if}{/snippet}
+{#snippet top()}{#if house && !house.told}<Hero titles={[{ id: house.name, name: house.name, wall: house.titles.map(pool.tallOf), facts: [house.kind] }]} />{:else if topOf}<Top on={topOf} />{/if}{/snippet}
 {#snippet own()}{#if title}<Hero titles={[heroOf({ ...title, large: title.large ?? pool.wideOf(title) })]}>{#snippet actions()}<Button material="clear" icon="bookmark" label="Later" onclick={() => {}} />{/snippet}</Hero>{/if}{/snippet}
 
 
@@ -46,7 +48,7 @@
 {:else if page === 'game' || page === 'prizes'}<Game as={page} id={at.id} />
 {:else if page === 'collection'}<Collection id={at.id} />
 {:else if page === 'automation'}{@const { hub } = core.backstage}{@const one = hub.running.automations.one(at.id!)}{#if one}<Automation {hub} {one} drawn automations={hub.running.automations} onback={core.back} onopen={(id) => core.go({ page, id })} />{/if}
-{:else if page === 'discover' || page === 'suggestions'}<Medium discover={page === 'discover'} kind={core.kindNow || 'movie'} {segments} />
+{:else if page === 'discover'}<Medium kind={core.kindNow || 'movie'} {segments} />
 {:else if page === 'title' && title}
   <Page hero={own}>
     {#if title.kind === 'show'}<Row of="episodes" look="middle" on="show" />{/if}
@@ -75,11 +77,14 @@
 {:else if page === 'genre' || page === 'studio' || page === 'person'}
   <Page hero={topOf ? top : undefined}>
     {#if page === 'genre'}
-      {@const mine = pool.ofGenre(about, 0, 60).filter(({ id, kind }) => isHere('screen', id) && (!core.kindNow || kind === core.kindNow))}{@const shows = mine.filter(({ kind }) => kind === 'show')}
-      <Section title="Worth a look" size="large" steps>{#each mine.filter(({ wide }) => wide).slice(0, 5) as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} large />{/each}</Section>
-      <Section title="New to you" steps>{#each mine.slice(5, 17) as one (one.id)}<Title title={pool.card(one, pool.factsOf(one))} caption />{/each}</Section>
-      <Section title="Shows" steps>{#each mine.filter(({ kind }) => kind === 'show').slice(0, 12) as one (one.id)}<Title title={pool.card(one, String(one.year ?? ''))} kind="series" caption />{/each}</Section>
-    {:else if page === 'studio'}<Row of="large" look="newest" on="studio" /><Row of="numbers" look="top" on="studio" /><Row of="numbers" look="decades" on="studio" />
+      {@const mine = pool.ofGenre(about, 0, 60).filter(({ kind }) => !core.kindNow || kind === core.kindNow)}{@const shows = mine.filter(({ kind }) => kind === 'show')}
+      <Section title="Worth a look" size="large" steps>{#each mine.filter(({ wide }) => wide).slice(0, 5) as one (one.id)}<Screen title={one} large caption={false} />{/each}</Section>
+      <Section title="New to you" steps>{#each mine.slice(5, 17) as one (one.id)}<Screen title={one} />{/each}</Section>
+      <Section title="Shows" steps>{#each mine.filter(({ kind }) => kind === 'show').slice(0, 12) as one (one.id)}<Screen title={one} line={String(one.year ?? '')} />{/each}</Section>
+    {:else if house && !house.told}
+      <Section title="Newest" size="large" steps>{#each house.titles.filter(({ wide }) => wide).toSorted((one, other) => (other.year ?? 0) - (one.year ?? 0)).slice(0, 5) as one (one.id)}<Screen title={one} large caption={false} />{/each}</Section>
+      <Section title={house.kind === 'Network' ? 'Shows' : 'Movies'} steps>{#each house.titles as one (one.id)}<Screen title={one} />{/each}</Section>
+    {:else if house}<Row of="large" look="newest" {on} /><Row of="numbers" look="top" {on} /><Row of="numbers" look="decades" {on} />
     {:else}<Row of="cards" look="line" on="person" /><Row of="numbers" look="decades" on="person" />{/if}
   </Page>
 {:else}<Page><Grid /></Page>{/if}

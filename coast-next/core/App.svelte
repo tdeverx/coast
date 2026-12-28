@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
+  import { Cell, Cells, Chat, Dock, Edge, Frame, FullPlayer, Hands, Pill, Player, Segmented, Side, Stack, Swap, Switch, Text, grey, screen, type ChatLine, type Held, type SidePage } from '../../coastal';
   import type { MediaView } from '../../src/lib/ui/types';
   import Among from '../player/Among.svelte';
   import { movieLine, showLine } from '../../src/next/title/lines';
@@ -27,6 +27,7 @@
 
   const core = provideCore(), plays = providePlays(), { playback } = plays, { backstage } = core, server = backstage.hub;
   $effect(() => () => server.stop());
+  $effect(() => { grey.on = core.greys; });
   opens.title = core.open; opens.place = core.place;
   let wide = $state(0), over = $state(false);
   const alone = $derived(screen.phone && core.searching), covered = $derived(screen.narrow && core.hub);
@@ -76,8 +77,8 @@
 {#snippet bar()}<Dock at="top" shown={!covered && !over && !playback.whole} whole={alone} leave={wide}>{#snippet beside(room)}<Bar {room} />{/snippet}</Dock><Foot bar={!!line} />{/snippet}
 {#snippet among()}<Among {playback} />{/snippet}
 {#snippet stage()}<FullPlayer playing={playback.last} open={playback.whole} covered={core.hub} hands={plays.hands} lines={plays.lines} record={plays.record} bind:volume={plays.volume} bind:muted={playback.muted} bind:controls={plays.controls} bind:stands={plays.stands} onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/snippet}
-{#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone && !(screen.phone && core.menu)} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
-  <Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} shown={!alone && !(screen.phone && core.menu) && (!playback.whole || plays.controls || core.hub)} />
+{#snippet pill()}<Player playing={playback.playing} shown={!core.hub && !alone} aside={core.hub} bind:width={wide} bind:over onplay={playback.flip} onskip={playback.skip} onstop={playback.stop} onseek={playback.seek} onfull={playback.full}>
+  <Pill you={{ name: people[0]!.name, art: people[0]!.face }} label="Every page, and what can be set" pressed={core.hub} onclick={() => (core.hub = !core.hub)} shown={!alone && (!playback.whole || plays.controls || core.hub)} />
 </Player>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={core.hub && !server.canvas} />{/snippet}
 {#snippet detail(_: boolean, page: SidePage)}<Detail id={page.id} stage={backstage} />{/snippet}
@@ -85,12 +86,13 @@
   <Cells label="The server"><Cell icon="server" label="Backstage" line={rooms.map(({ name }) => name).join(', ')} value={backstage.needs.length ? String(backstage.needs.length) : undefined} opens onclick={() => backstage.enter()} /></Cells>
   <Stack gap="nest"><Text role="title">Try it another way</Text>
     <Cells>
-      <Cell icon="menu" label="Menu says where you are"><Switch label="Menu says where you are" bind:on={core.says} /></Cell>
+      <Cell icon="search" label="Search says where you are"><Switch label="Search says where you are" bind:on={core.says} /></Cell>
+      <Cell icon="image" label="Black and white if missing"><Switch label="Black and white if missing" bind:on={core.greys} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>
   </Stack>
   {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to, id, side } (name)}
-    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'suggestions' || to === 'library' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
+    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'library' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
   {/each}</Cells></Stack>{/each}
 </Stack></Side><Asking />{/snippet}
 {#snippet player()}<Chat {lines} player={held ?? line} alone={!core.party} at={footed && !screen.phone ? 'right' : 'middle'} above={footed && screen.phone ? room : 0} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}

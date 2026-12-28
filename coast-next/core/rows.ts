@@ -13,10 +13,12 @@ export type Spec = {
   before?: string; to?: { page: string; about: string }; art?: string;
   cards?: Card[]; decks?: { id: string; name: string; line: string; arts: string[]; page: string }[]; faces?: { name: string; art?: string }[];
 };
-/** What the rows are filled from: what is in the library, what is not, or only what someone saved. They are made the same way each time. */
-export type Focus = 'library' | 'discover' | 'yours';
+/** What the rows are filled from: all there is, or only what someone saved. They are made the same way each time. */
+export type Focus = 'all' | 'yours';
+/** Some rows only make sense for what is in the library, for what is not, or for what someone saved. */
+type Of = 'library' | 'discover' | 'yours';
 type From = { screen: (kind: Any) => Title[]; books: Book[]; runs: Run[]; games: Game[]; albums: Album[] };
-type Family = { of: (Any | 'mixed')[]; /** Without it, in all of them. */ in?: Focus[]; make: (time: number, kind: Any, from: From) => Omit<Spec, 'key'> | undefined };
+type Family = { of: (Any | 'mixed')[]; /** Without it, in all of them. */ in?: Of[]; make: (time: number, kind: Any, from: From) => Omit<Spec, 'key'> | undefined };
 
 const at = <One>(list: One[], i: number) => list[i % list.length]!;
 /** Another part of it each time, so what comes back is not the same again. */
@@ -24,12 +26,13 @@ const turned = <One>(list: One[], time: number, many = 12) => { const from = lis
 const of = (list: Title[]) => (kind: Any) => (kind === 'movie' || kind === 'show' ? list.filter((one) => one.kind === kind) : list);
 const parts = (...names: ('continue' | 'next' | 'paused' | 'later' | 'favourites')[]) => names.flatMap((name) => inPart(name).map(({ title }) => title));
 const mine = <One extends { id: string }>(list: One[], kind: Exclude<Kind, 'album'>) => list.filter(({ id }) => going[kind].later.some((one) => one.id === id));
-const sources: Record<Focus, From> = {
+const sources: Record<Of | 'all', From> = {
+  all: { screen: of(pool.screen), books, runs, games, albums },
   library: { screen: of(pool.screen.filter(({ id }) => isHere('screen', id))), books: books.filter(({ id }) => isHere('book', id)), runs: runs.filter(({ id }) => isHere('comic', id)), games: games.filter(({ id }) => isHere('game', id)), albums: albums.filter(({ id }) => isHere('album', id)) },
   discover: { screen: of(pool.screen.filter(({ id }) => !isHere('screen', id))), books: books.filter(({ id }) => !isHere('book', id)), runs: runs.filter(({ id }) => !isHere('comic', id)), games: games.filter(({ id }) => !isHere('game', id)), albums: albums.filter(({ id }) => !isHere('album', id)) },
   yours: { screen: of(parts('later')), books: mine(books, 'book'), runs: mine(runs, 'comic'), games: mine(games, 'game'), albums: albums.filter((_, i) => i % 3 === 1) },
 };
-/** For the top of Discover. */
+/** What is not in the library, for the top. */
 export const freshOf = (kind: Any) => sources.discover.screen(kind).filter(({ large, wide }) => large ?? wide);
 const titles = (list: Title[]): Card[] => list.map((title) => ({ title })), works = (list: Work[]): Card[] => list.map((work) => ({ work }));
 const genres = ['Drama', 'Comedy', 'Fantasy', 'Adventure', 'Family', 'Mystery', 'Animation', 'Romance', 'Science Fiction', 'Crime'];
@@ -75,11 +78,13 @@ const families: Family[] = [
 ];
 /** by hand: the same row waits until this many others came */
 const WAIT = 8;
+/** What fills a row. Of all there is, when it isn't about only one side of it. */
+const fills = (focus: Focus, where?: Of[]): Of | 'all' | undefined => { if (!where) return focus; if (focus === 'yours') return where.includes('yours') ? 'yours' : undefined; const library = where.includes('library'), discover = where.includes('discover'); return library && discover ? 'all' : library ? 'library' : discover ? 'discover' : undefined; };
 /** What comes next. Nothing once the same rows would only come round again. */
-export function nextRow(kind: Any, had: Spec[], focus: Focus = 'library'): Spec | undefined {
-  const mine = families.map((family, i) => ({ ...family, i })).filter(({ of, in: where }) => (!where || where.includes(focus)) && (of.includes(kind) || (!kind && of.includes('mixed')))), last = had.slice(-WAIT);
+export function nextRow(kind: Any, had: Spec[], focus: Focus = 'all'): Spec | undefined {
+  const mine = families.map((family, i) => ({ ...family, i })).filter(({ of, in: where }) => fills(focus, where) && (of.includes(kind) || (!kind && of.includes('mixed')))), last = had.slice(-WAIT);
   for (let step = 0; step < mine.length * 2; step++) {
-    const { make, i } = mine[(had.length + step) % mine.length]!, time = had.filter(({ key }) => key.startsWith(`${i} `)).length, row = make(time, kind, sources[focus]);
+    const { make, i, in: where } = mine[(had.length + step) % mine.length]!, time = had.filter(({ key }) => key.startsWith(`${i} `)).length, row = make(time, kind, sources[fills(focus, where)!]);
     if (!row || (row.cards ?? row.decks)!.length < 3 || last.some(({ name }) => name === row.name)) continue;
     return { ...row, key: `${i} ${time}` };
   }

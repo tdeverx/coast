@@ -31,7 +31,7 @@ export function outOn(day: number, kind = ''): Out[] {
 }
 /** by hand: a day in minutes, and how many of them the guide goes on for */
 export const DAY_LONG = 24 * 60;
-const GUIDE = 7;
+export const GUIDE = 7;
 const names = ['HBO', 'AMC', 'Prime Video', 'Disney+', 'Apple TV', 'Netflix', 'Paramount+', 'Hulu', 'Peacock', 'Syfy', 'FX', 'Starz'];
 /** Everything on every channel for a week, without a gap. What comes out that day is on at its own time. */
 export const channels = names.map((name, line) => ({ name, all: Array.from({ length: GUIDE }, (_, on) => {
