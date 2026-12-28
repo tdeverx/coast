@@ -23,7 +23,7 @@
     },
     "src/lib/catalogue/details.server.ts": {
       "previous": "6e3de6fca4d20ea828e0bf0e899154e5c28c67884de9feb562104296c06139ae",
-      "current": "85dfaea886c58eddd807942fdfa4bfb26e8fdaa4a73ffcc4baeae3e3224aa9d8"
+      "current": "3d97ec9f2fb3005ebe5cbfce50908db983c24f00c543f199436541e153369dfa"
     },
     "src/lib/diagnostics.ts": {
       "previous": "4fe2caad2ea7f124652aaaa5dfe6b321d69d725c6f69f44aa7e2c63f24f9d493",
@@ -33,6 +33,10 @@
       "previous": "31f666ef9977f4821d45729ef1cba6299d1920416fa638a283e25738fa6fd309",
       "current": "05a6a1587162346399b9459553595077a600f27e219c81fde323e289737e1cb1"
     },
+    "src/lib/planning/service.server.ts": {
+      "previous": "d276f36973eaa09ea3ea68ca5cba12e8f200ec5a8bd7b563535d27a5b9b8e04f",
+      "current": "4aea52be4559601d311775cb1c17c30654471c0d8073bd071e1ff65479da72fe"
+    },
     "src/lib/playback/service.server.ts": {
       "previous": "95cc4ab21ed2b9f041f078145bf636be3dd4d5615b10d31488181cffc52cd0ca",
       "current": "1fc356af6f6a2dc3b21a897949857d318a314be67ae14dc63af8fcceaeaa2121"
@@ -40,6 +44,10 @@
     "src/lib/providers/maintenance.server.ts": {
       "previous": "85cc7c8678bdcc05abad821ce200c1a9a5cb64947875e0694a2d28cdd2e01af8",
       "current": "8f10bd89c58952ed176eaa7b28039811b96e37d3a93d4354ee3281a7601a0416"
+    },
+    "src/lib/providers/tmdb/artwork.server.ts": {
+      "previous": "396be784afadb50795a075c3835539701b1e241ba08f56198f9f624052b29c3d",
+      "current": "857efa1c6c745aae84910f236aec9b96372a9e5a6908de30b71dee9e9be2d4d2"
     },
     "src/lib/providers/tmdb/details.server.ts": {
       "previous": "e8fc915d458c05e2ac8e2be67d0da9672d29e8a92a427f4c964277919905f726",
