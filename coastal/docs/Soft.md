@@ -13,7 +13,7 @@ A blur of one strength that the browser draws, under a fade on the same curve as
 
 ## Use
 
-`Edge`, `Hero` and `Surface material="blur"` put this in the place of their progressive blur while `blurs.progressive` is off, see [Surface](Surface.md). A page does not need it by itself.
+`Edge`, `Hero` and `Surface material="blur"` put this in the place of their progressive blur while `blurs.none` and `blurs.progressive` are both off, see [Surface](Surface.md). A page does not need it by itself.
 
 ```svelte
 <Soft edge="bottom" />

@@ -34,14 +34,18 @@ test('no blur ever tints, darkens or blurs by itself for what is behind it', () 
 });
 
 test('what scrolls away runs out in a blur only while there is one', () => {
+  // The kit starts without any blur, and an app that wants one says so.
+  expect(blurs.none).toBe(true);
   blurs.away = true;
   try {
+    expect(runsOutBlurred()).toBe(false);
+    blurs.none = false;
     expect(runsOutBlurred()).toBe(true);
     blurs.none = true;
     expect(runsOutBlurred()).toBe(false);
     blurs.none = false; blurs.progressive = false;
     expect(runsOutBlurred()).toBe(false);
-  } finally { blurs.away = false; blurs.none = false; blurs.progressive = true; }
+  } finally { blurs.away = false; blurs.none = true; blurs.progressive = true; }
 });
 
 test('the glass above a plain body is told all of what the page draws', () => {

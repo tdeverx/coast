@@ -25,7 +25,7 @@ export const across = (to: Edge | Corner) => to.split(' ').map((edge) => opposit
 
 const sides: Edge[] = ['left', 'top', 'right', 'bottom'];
 
-let plain = false, none = false, away = false, tell = () => {};
+let plain = false, none = true, away = false, tell = () => {};
 const watched = createSubscriber((update) => { tell = update; return () => { tell = () => {}; }; });
 /**
  * Whether a blur grows stronger towards its edge. Off is for a device that is too much for: every blur is then one strength under a fade on the same curve, drawn by the browser (`Soft`), and what scrolls away only fades. The app keeps what someone chose.
@@ -33,7 +33,7 @@ const watched = createSubscriber((update) => { tell = update; return () => { tel
 export const blurs = {
   get progressive() { watched(); return !plain; },
   set progressive(on: boolean) { if (plain === on) { plain = !on; tell(); } },
-  /** No blur at all, for a device that even that is too much for: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
+  /** No blur at all, and how the kit starts: what a blur would soften goes dark instead, on the same curve, and the glass has nothing to do for it. What scrolls away only fades. */
   get none() { watched(); return none; },
   set none(on: boolean) { if (none !== on) { none = on; tell(); } },
   /** Whether what scrolls away in a side, its `Rail` and a chat runs out in a blur. Off for now, to save work: it fades on the curve of the blur. */

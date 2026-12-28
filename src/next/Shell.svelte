@@ -232,7 +232,7 @@
 
   // One watch for a device that cannot keep up, for every page.
   $effect(() => watchDevice());
-  // What someone chose for a slow device reaches every blur in the kit. Left to Coast, a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
+  // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
   const handheld = new MediaQuery('pointer: coarse');
   $effect(() => {
     const chosen = yours.now('progressive');
