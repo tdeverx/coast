@@ -1,5 +1,5 @@
 <!--
-  A place many titles belong to, as one thing to open: a world with its titles going round it, two worlds where they meet, or a network or a studio as a wall of what it has made, seen through its name.
+  A place many titles belong to, as one thing to open: a world in its own colour with its titles going round it, two worlds where they meet, or a network or a studio as a wall of what it has made, seen through its logo.
   It answers like a `Card`, and the rest of its row steps back.
 -->
 <script lang="ts">
@@ -14,47 +14,47 @@
   import Plane from '../materials/Plane.svelte';
   import { useNearby } from './nearby.svelte';
   import { gone } from './gone';
+  import { ball, window as windowIn, type Sign } from './signs';
   import { planet } from './worlds';
   import Text from './Text.svelte';
-  let { name, line, arts, more, as = 'planet', onclick }: {
+  let { name, line, logo, arts, more, as = 'planet', onclick }: {
     /** Of the world or the network, or of the title two worlds meet in. */
     name: string;
     line?: string;
+    /** Its name as a picture, for all but a `meet`. A world takes its colour from it when it has a strong one, or else from the first picture. Without it the name is written. */
+    logo?: string;
     /** For a `planet` the wide picture of the world and then its posters, for a `meet` the title and then a wide picture of each world, for a `wall` six posters. */
     arts: string[];
     /** More posters for all but a `meet`, asked for once it is pointed at. Without it, it goes on with the ones it has. */
     more?: () => Promise<string[]>;
-    /** `planet`: the world turns, and its titles are in orbit, before it and then behind it. Every planet has an orbit of its own, another one each time. `wall`: through the letters of its name. Pointed at, the name goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
+    /** `planet`: a ball in the colour of the world, with its logo inside. Its titles are in orbit, before it and then behind it. Every planet has an orbit of its own, another one each time. `wall`: through its logo. Pointed at, that goes and the wall scrolls for as long as that lasts, with any of its posters coming in. */
     as?: 'planet' | 'meet' | 'wall';
     onclick?: () => void;
   } = $props();
-  const link = useLink(), { share, fade } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
+  const link = useLink(), { share } = useMotion(), scene = useMaterialScene(), answer = useAnswer(() => true, () => false), here = useNearby(undefined);
   const near = $derived(here.near), aside = $derived(here.aside), held = $derived(answer.steps > 2);
-  const id = $props.id();
-  /** by hand: a name is as wide as the wall less a gap on both sides, and a short one no more than twice as large as a title */
-  const WIDE = 160, HIGH = 90, ROOM = 136, MOST = 2;
-  let long = $state(0);
-  const much = $derived(long ? Math.min(MOST, ROOM / long) : 1);
-  /** Only the browser knows how wide the letters are, and only once the font is there. */
-  const measure: Attachment<SVGTextElement> = (node) => {
-    let there = true;
-    const says = name, read = () => { if (there && says) long = node.getComputedTextLength(); };
-    read(); void document.fonts.ready.then(read);
-    return () => { there = false; };
-  };
+  /** How much there is of what stands on the wall. */
+  let named = 1;
   /** How fast it scrolls right now, as a share: it starts and stops softly, and stays where it came to. */
-  let pace = 0, moving: { on: (dt: number, share: number) => void } | undefined, further = () => {};
+  let pace = 0, moving: { on: (dt: number, share: number) => void; draw: () => void } | undefined, further = () => {};
   const drawings: Record<'planet' | 'wall', () => Drawing> = { planet, wall: () => wall };
   const drawn: Attachment<HTMLElement> = (body) => {
     // Only those of the drawing. The glass has one of its own in here.
     const canvases = [...body.querySelectorAll<HTMLCanvasElement>('canvas[data-part]')], canvas = canvases[0];
     if (as === 'meet' || !canvas) return;
-    const all = arts, style = getComputedStyle(canvas), one = drawnOn(canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as]());
+    under = canvases.filter(({ dataset }) => dataset.part !== 'before');
+    const all = arts, style = getComputedStyle(canvas), sign: Sign = { name, font: style.font, spacing: style.letterSpacing }, inks = [style.getPropertyValue('--canvas').trim(), style.getPropertyValue('--ink').trim()] as const;
+    let sheet: ReturnType<typeof windowIn> | undefined, round: ReturnType<typeof ball> | undefined;
+    const begins = () => { sheet = windowIn(sign, ...inks); round = undefined; };
+    begins();
+    const one = drawnOn(canvases, { gap: parseFloat(style.columnGap), corner: parseFloat(style.getPropertyValue('--radius')) / 2, sharp: Math.min(2, devicePixelRatio) }, drawings[as](), (frame) => {
+      if (as === 'wall') { sheet?.(frame, named); } else if (frame.part === 'world') (round ??= ball(sign, frame.picture(0)))(frame);
+    });
     let there = true, asked = false, size = () => {};
     const load = (art: string, at: number, asks = true) => {
       const picture = new Image();
       if (asks) picture.crossOrigin = 'anonymous';
-      picture.onload = () => { if (!there) return; if (!asks) shut = true; one.has(at, picture); };
+      picture.onload = () => { if (!there) return; if (!asks) shut = true; if (!at) round = undefined; one.has(at, picture); };
       // It may be there and only not let itself be read: then it is drawn, and no glass comes over the wall.
       picture.onerror = () => { if (there && asks && new URL(art, location.href).origin !== location.origin) load(art, at, false); };
       picture.src = art;
@@ -63,17 +63,18 @@
     const sight = nearScreen(canvas, (is) => {
       if (!is) return;
       sight();
+      if (logo) { const picture = new Image(); picture.crossOrigin = 'anonymous'; picture.onload = () => { if (!there) return; sign.logo = picture; begins(); one.draw(); }; picture.src = logo; }
       all.forEach((art, at) => load(art, at));
       size = resized(one.draw, canvas);
     });
     moving = one;
-    void document.fonts.ready.then(() => { if (there) one.draw(); });
+    void document.fonts.ready.then(() => { if (there) { begins(); one.draw(); } });
     further = () => {
       if (asked || !more) return;
       asked = true;
       void more().then((others) => { if (there) others.filter((art) => !all.includes(art)).forEach((art, i) => load(art, all.length + i)); }, () => { asked = false; });
     };
-    return () => { there = false; moving = undefined; further = () => {}; sight(); size(); };
+    return () => { there = false; under = []; moving = undefined; further = () => {}; sight(); size(); };
   };
   // It scrolls only while someone points at it, and a moment after until it has come to rest.
   let scrolls = false, rest = () => {};
@@ -85,25 +86,25 @@
     rest = link.glide((dt) => { if (pace) moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || pace > 0); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
-  let canvas = $state.raw<HTMLCanvasElement>(), shut = $state(false);
-  // The glass over it looks at it only while there is any.
-  $effect(() => (canvas && near && !shut ? scene?.()?.addSource(canvas) : undefined));
+  let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
+  // The glass over it looks at all that is under it, and only while there is any.
+  $effect(() => { if (!near || shut) return; const all = under.map((canvas) => scene?.()?.addSource(canvas)); return () => { for (const stop of all) stop?.(); }; });
 </script>
 
 {#snippet picture(art: string | undefined)}{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
 <div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
-  <div class="body" {@attach drawn}>
+  <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'refocus', { hear: (now) => { if (named === now) return; named = now; moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>
-      <span class="core"><Look shape="circle" near={near && !shut} {held} {aside}><span class="round"><canvas bind:this={canvas} data-part="world"></canvas></span></Look></span>
+      <span class="core"><Look shape="circle" near={near && !shut} {held} {aside}><span class="round"><canvas data-part="world"></canvas></span></Look></span>
       <Plane><canvas class="round-it" data-part="before"></canvas></Plane>
     {:else if as === 'meet'}
       <!-- Each world is a round, and what both of them cover is the title. -->
       <span class="round one">{@render picture(arts[1])}<i></i></span><span class="round two">{@render picture(arts[2])}<i></i></span>
       <span class="round one lens"><span class="round over"><span class="both">{@render picture(arts[0])}</span></span></span>
     {:else}
-      <Look shape="wide" near={near && !shut} {held} {aside}><span class="wall" data-corner><canvas bind:this={canvas} data-part="wall"></canvas><span class="name" data-lg-ignore {@attach fade(() => !near, 'refocus')}><svg viewBox="0 0 {WIDE} {HIGH}" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><mask {id}><rect width={WIDE} height={HIGH} fill="white" /><g transform="translate({WIDE / 2} {HIGH / 2}) scale({much})"><text fill="black" {@attach measure}>{name}</text></g></mask><rect class="light" width={WIDE} height={HIGH} /><rect class="sheet" width={WIDE} height={HIGH} mask="url(#{id})" /></svg></span></span></Look>
+      <Look shape="wide" near={near && !shut} {held} {aside}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
     {/if}
     <button class="hit" class:circle={as === 'planet'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
@@ -136,12 +137,7 @@
   .lens > .over { position: absolute; left: var(--off); width: var(--tall); height: var(--tall); }
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
-  /* A wall of posters, leaning. It is there behind the name, a little lighter in the letters so that dark posters still make them. */
+  /* A wall of posters, leaning. Its name is drawn on it, so the glass over it sees the whole of it. */
   .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; }
-  canvas { display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
-  .name { position: absolute; inset: 0; visibility: hidden; }
-  svg { display: block; width: 100%; height: 100%; }
-  .sheet { fill: var(--canvas); fill-opacity: 0.82; } /* by hand: dark enough for the name to be read, and the wall still seen */
-  .light { fill: var(--ink); fill-opacity: 0.3; } /* by hand: as in Cutout */
-  text { font: var(--text-title); letter-spacing: var(--tracking-tight); text-anchor: middle; dominant-baseline: central; }
+  canvas { font: var(--text-title); letter-spacing: var(--tracking-tight); display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
 </style>

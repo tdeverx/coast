@@ -52,12 +52,12 @@ export type CollectionsAnswer = { items: MediaView[]; covers: Record<string, Cov
 export type Before = { next: MediaView; on: string; minutes: number; items: MediaView[]; watched: Record<string, string | null> };
 /** What comes first stands first. */
 export type BeforeAnswer = { all: Before[] };
-/** `covers`: up to six posters. */
-export type Maker = { name: string; many: number; covers: Cover[] };
+/** `logo`: when TMDB has one. `covers`: up to six posters. */
+export type Maker = { name: string; many: number; logo?: string; covers: Cover[] };
 /** Networks or studios, the one with most first. */
 export type MakersAnswer = { makers: Maker[] };
 /** `have`: how many of its titles you can play. `covers`: a few of those, in its own order. */
-export type World = { id: string; name: string; have: number; picture?: string; covers: Cover[] };
+export type World = { id: string; name: string; have: number; /** From its collection or a title of that name, or its studio. */ logo?: string; picture?: string; covers: Cover[] };
 export type WorldsAnswer = { worlds: World[] };
 export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */

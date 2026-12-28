@@ -44,7 +44,7 @@
   {#if it}
     {#if all.length}<Section title="This week"><Guide channels={days} {start} says={clock}>{#snippet children(slot, picture)}{@const item = on.get(slot.id)}{#if item}<Title title={shownOf(item, true)} wide still {picture} {known} />{/if}{/snippet}</Guide></Section>{/if}
     {#if it.newest.length}<Section title="Newest" size="large" steps>{#each it.newest as one (one.id)}<Title title={shownOf(one)} large {known} />{/each}</Section>{/if}
-    {#if it.best.length}<Section title={`Best of ${name}`} foot steps>{#each it.best as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still {known} /></Rank>{/each}</Section>{/if}
+    {#if it.best.length}<Section title={`Best of ${name}`} steps>{#each it.best as one, i (one.id)}<Rank place={i + 1} art={picturesOf(one, true)[0]}><Title title={shownOf(one)} still {known} /></Rank>{/each}</Section>{/if}
     {#if it.decades.length}<Section title="Through the years" steps>{#each it.decades as { from, items } (from)}{#each items as one, i (one.id)}{#snippet card()}<Title title={ofYear(one)} caption {known} />{/snippet}{#if i}{@render card()}{:else}<Rank place={said(from)} art={picturesOf(one, true)[0]}>{@render card()}</Rank>{/if}{/each}{/each}</Section>{/if}
     {#if screen.narrow && it.story}<Section title="Story" list><Text as="p" role="read">{it.story}</Text></Section>{/if}
     <ListOf {list} whole {known} says={everything} end={choices} none={which === 'here' ? 'None of it is in your library' : 'You have all of it'} />

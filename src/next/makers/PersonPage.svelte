@@ -39,11 +39,11 @@
 
 <Page {hero}>
   {#if person}
-    <ListOf list={known} known={cards} steps caption as={roleOf} onfilled={(filled, items) => { if (filled && best?.of !== id) best = { of: id, items }; }} />
-    <ListOf list={played} known={cards} quiet steps caption as={inOf}>
+    <ListOf list={known} known={cards} steps as={roleOf} onfilled={(filled, items) => { if (filled && best?.of !== id) best = { of: id, items }; }} />
+    <ListOf list={played} known={cards} quiet steps as={inOf}>
       {#snippet one(card, item, before)}{@const decade = decadeOf(item)}{#if decade && (!before || decadeOf(before) !== decade)}<Rank place={said(decade)} art={picturesOf(item, true)[0]}>{@render card()}</Rank>{:else}{@render card()}{/if}{/snippet}
     </ListOf>
-    <ListOf list={made} known={cards} quiet steps caption as={inOf} />
+    <ListOf list={made} known={cards} quiet steps as={inOf} />
     {#if screen.narrow && person.biography}<Section title="Story" list><Text as="p" role="read">{person.biography}</Text></Section>{/if}
   {/if}
 </Page>

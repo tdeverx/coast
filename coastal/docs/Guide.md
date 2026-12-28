@@ -10,13 +10,10 @@ What is on tonight, as a guide: a line for each network, everything as long as i
 | `start` | `number` | required | When it begins, in minutes since midnight. |
 | `now` | `number` |  |  |
 | `says` | `(minutes: number) => string` | required | The time as the app writes it. |
+| `onopen` | `(href: string) => void` |  | Goes where the name of a line leads, in place of the browser. |
 | `children` | `Snippet<[one: Shown, picture: Snippet]>` | required | The `Card` for one of them. It takes this as its `picture`. |
 
 <!-- /options -->
-
-# Guide
-
-<!-- options -->
 
 ## Use
 
@@ -27,4 +24,5 @@ Approved. The one thing in a [Section](Section.md), which scrolls it.
 ```
 
 - Its cards have no `caption`: the name stands under each, as wide as it is long.
+- A network has `art` and `href`: its name is cut out of something it shows and leads to its page, as a name in the title of a `Section` does. `onopen` is for an app that goes there by itself.
 - A line can also be an evening of a week, with `name` as its day. Then leave `now` out, since it is only now on one of them. On a phone a week is a row of wide `Card`s that say their own day and hour.

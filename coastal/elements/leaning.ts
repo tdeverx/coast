@@ -63,8 +63,8 @@ export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 
   pen.restore();
 }
 
-/** A drawing on its canvases. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
-export function drawnOn<One extends { slot: string; column: number; of: number }>(canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>) {
+/** A drawing on its canvases. `over` draws what stands on all of it, like a name. Its pictures can come later and there can be more of them, and the ones it has stay where they are. */
+export function drawnOn<One extends { slot: string; column: number; of: number }>(canvases: HTMLCanvasElement[], look: Look, { pace, first, spots, paint }: Drawing<One>, over?: (frame: Frame) => void) {
   const main = canvases[0]!, deal = dealt<One>(), pictures: (HTMLImageElement | undefined)[] = [];
   let went = 0, many = 0;
   const draw = () => {
@@ -79,7 +79,9 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
       pen.scale(w / width, h / height); pen.translate(width / 2, height / 2);
       pen.imageSmoothingQuality = 'high';
-      paint({ pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] }, now);
+      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] };
+      pen.save(); paint(frame, now); pen.restore();
+      over?.(frame);
     }
   };
   return {

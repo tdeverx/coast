@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { and, eq, sql } from 'drizzle-orm';
-import { makerParts, type MakerAnswer, type MakerFacts, type MakerKind, type MakerPart, type MakerTitles } from '#lib/media/makers.js';
-import type { DiscoverKind, Metadata } from '#lib/providers/contracts.js';
+import { makerParts, type MakerAnswer, type MakerKind, type MakerPart, type MakerTitles } from '#lib/media/makers.js';
+import type { Metadata } from '#lib/providers/contracts.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { providerRowCache } from '#lib/recommendations/provider-read.server.js';
 import type { TonightAnswer } from '#lib/recommendations/your-rows.js';
@@ -12,21 +12,20 @@ import * as s from '#lib/server/db/schema.js';
 import { requireFeature } from '#lib/server/features.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { AppError } from '#lib/server/security/errors.js';
-import { providerCache } from '#lib/server/utils/provider-cache.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { factsOf, kinds, madeBy } from './maker-facts.server';
 import { persistScreenListings } from './service.server';
 
 /** How many stand in each row, how many make the wall, and how many a page of everything has. */
 const NEWEST = 6, BEST = 10, WALL = 18, PER_DECADE = 6, PAGE = 24;
 /** Pages of TMDB: the most popular ones that fill the decades, and how many are read on when a page has only what you have. */
 const FILLS = 3, ONWARD = 5;
-const kinds = { networks: 'show', studios: 'movie' } as const satisfies Record<MakerKind, DiscoverKind>;
 const nameSchema = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(250));
 const pageSchema = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(500));
 const momentSchema = v.pipe(v.string(), v.isoTimestamp());
 
 type Listing = { items: Metadata[]; pages: number; total: number };
-const listings = providerRowCache<Listing>(200), known = providerCache<MakerFacts>(100, 24 * 60 * 60_000);
+const listings = providerRowCache<Listing>(200);
 type Asked = { userId: string; of: MakerKind; name: string; signal: AbortSignal };
 
 /** A network or a studio by its name: the top of its page, everything of it page by page, and what it shows between two moments. */
@@ -44,10 +43,9 @@ export async function makerData(userId: string, path: string[], url: URL, signal
   throw new AppError(404, 'This page was not found.');
 }
 
-const list = (of: MakerKind) => sql`jsonb_array_elements(case when jsonb_typeof(snapshot.raw->'facts'->${of}::text)='array' then snapshot.raw->'facts'->${of}::text else '[]'::jsonb end) made`;
 /** What you can play of it, the newest first. A title can be by several. */
 async function owned({ userId, of, name, signal }: Asked) {
-  const named = sql`exists(select 1 from metadata_snapshots snapshot,${list(of)} where snapshot.media_id=${s.media.id} and btrim(made->>'name')=${name})`;
+  const named = sql`exists(select 1 from metadata_snapshots snapshot,${madeBy(of)} where snapshot.media_id=${s.media.id} and btrim(made->>'name')=${name})`;
   return withReadCancellation(signal, async () => Array.from(await getDb().execute<{ id: string; year: number | null; score: number | null }>(sql`
     select ${s.media.id} as id,${s.media.year} as year,(
       select max((snapshot.raw->'facts'->'audience'->>'score')::float) from metadata_snapshots snapshot
@@ -60,7 +58,7 @@ async function owned({ userId, of, name, signal }: Asked) {
 /** Which one it is on TMDB. Two can have one name: then it is the one more titles are by. */
 async function idOf({ of, name, signal }: Asked) {
   const [found] = await withReadCancellation(signal, async () => getDb().execute<{ id: string }>(sql`
-    select made->>'id' as id from metadata_snapshots snapshot join media m on m.id=snapshot.media_id and m.kind=${kinds[of]},${list(of)}
+    select made->>'id' as id from metadata_snapshots snapshot join media m on m.id=snapshot.media_id and m.kind=${kinds[of]},${madeBy(of)}
     where snapshot.provider='tmdb' and btrim(made->>'name')=${name} and made->>'id'~'^[1-9][0-9]{0,8}$'
     group by 1 order by count(*) desc,1 limit 1`));
   return found && Number(found.id);
@@ -71,7 +69,7 @@ async function outside(asked: Asked) {
   if (!source || !id) return undefined;
   const kind = kinds[asked.of], today = new Date().toISOString().slice(0, 10);
   return {
-    facts: () => known(JSON.stringify([source.cacheScope, kind, id]), () => source.maker(kind, id)),
+    facts: () => factsOf(source, asked.of, id),
     read: (order: 'popular' | 'rated' | 'newest', page: number) => listings(JSON.stringify([source.cacheScope, kind, id, order, page, order === 'newest' ? today : '']), asked.signal, signal => source.madeBy(kind, id, order, page, today, signal)),
   };
 }

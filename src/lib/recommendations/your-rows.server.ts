@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { makerLogos } from '#lib/catalogue/maker-facts.server.js';
 import { categoryEnabled } from '#lib/experimental.js';
 import { workCards, workCardsById } from '#lib/collection/query.server.js';
 import { planningData } from '#lib/planning/service.server.js';
@@ -11,7 +12,7 @@ import { getFeatureConfig, requireFeature } from '#lib/server/features.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { libraryData } from '#lib/server/queries/library.js';
 import { hasPermittedMediaSource, mediaViewsForIds } from '#lib/server/queries/media.js';
-import { titlesOf, worldsFor } from '#lib/server/queries/worlds.js';
+import { titlesOf, worldLogos, worldsFor } from '#lib/server/queries/worlds.js';
 import { browseSources } from './browse-sources.server';
 import { interestWorks } from './interests.server';
 import type { MakerKind } from '#lib/media/makers.js';
@@ -254,8 +255,9 @@ async function makersOf(userId: string, of: Makers) {
 export const coverOf = ({ id, poster, backdrop, artwork, artworkSources }: Cover): Cover => ({ id, poster, backdrop, artwork, artworkSources });
 async function makerWalls(userId: string, of: Makers): Promise<MakersAnswer> {
   const rows = Array.from(await makersOf(userId, of));
-  const cards = new Map((await mediaViewsForIds(userId, rows.flatMap(row => row.ids))).map(item => [item.id, item]));
-  return { makers: rows.map(({ name, many, ids }) => ({ name, many, covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
+  const [views, logos] = await Promise.all([mediaViewsForIds(userId, rows.flatMap(row => row.ids)), makerLogos(of, rows.map(({ name, ids }) => ({ name, covers: ids })))]);
+  const cards = new Map(views.map(item => [item.id, item]));
+  return { makers: rows.map(({ name, many, ids }) => ({ name, many, logo: logos.get(name), covers: ids.flatMap((id: string) => { const card = cards.get(id); return card ? [coverOf(card)] : []; }) })) };
 }
 async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsAnswer> {
   const rows = await getDb().execute<{ id: string }>(sql`
@@ -266,8 +268,9 @@ async function ofMaker(userId: string, of: Makers, name: string): Promise<ItemsA
 
 async function planetWorlds(userId: string): Promise<WorldsAnswer> {
   const all = (await worldsFor(userId)).filter(({ have }) => have).slice(0, WORLDS);
-  const cards = new Map((await mediaViewsForIds(userId, all.flatMap(({ ids }) => ids))).map(item => [item.id, item]));
-  return { worlds: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
+  const [views, logos] = await Promise.all([mediaViewsForIds(userId, all.flatMap(({ ids }) => ids)), worldLogos(userId, all)]);
+  const cards = new Map(views.map(item => [item.id, item]));
+  return { worlds: all.map(({ id, name, have, picture, ids }) => ({ id, name, have, logo: logos.get(id), picture, covers: ids.flatMap(one => { const card = cards.get(one); return card ? [coverOf(card)] : []; }) })) };
 }
 async function ofWorld(userId: string, id: string): Promise<ItemsAnswer> {
   return { items: await mediaViewsForIds(userId, (await titlesOf(userId, id, OF_MAKER)).ids) };

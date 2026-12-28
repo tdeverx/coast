@@ -58,9 +58,9 @@
   .cutout { --aside: 0; --near: 0; --held: 0; display: block; flex: none; width: auto; font: var(--text-hero); overflow: visible; }
   .words > :is(.leads, .cutout) { display: inline-block; vertical-align: top; }
   /* by hand: large words stand further apart than a title leaves between two things, by as much as letters this high need */
-  .large > :is(.leads, .cutout):not(:last-child) { margin-inline-end: calc(0.25em - var(--space-nest)); }
+  .large > :is(.leads, .cutout):not(:last-child) { margin-inline-end: calc(1lh * 0.25 - var(--space-nest)); }
   /* The space before a word belongs to it as well, so a press or a pointer between two never falls through. */
-  .leads + .leads::before { content: ''; position: absolute; inset: 0 100% 0 -0.3em; } /* by hand: a little more than a space */
+  .leads + .leads::before { content: ''; position: absolute; inset: 0 100% 0 calc(1lh * -0.27); } /* by hand: a little more than a space */
   /* by hand: as high as its box above, so words in the title's own size beside it stand on the same line */
   [data-as='words'] { font: var(--text-hero-long); height: calc(1lh * 1.32 / 1.12); max-width: 100%; }
   .large[data-as='words'] { font: var(--text-hero); height: calc(1lh * 1.32); } /* by hand: as said above */
