@@ -35,7 +35,7 @@
     {#if link}<Cell icon="link" label="Link"><Field readonly value={link} /></Cell>
     {:else}
       <Picker icon="server" label="From" bind:value={source} busy={sources.busy} disabled={!sources.data.length} empty={sources.busy ? 'Looking' : 'Nowhere'} options={sources.data.map(({ id, name }) => ({ value: id, label: name }))} />
-      {#if sources.error}<Cell icon="refresh" label="Try again" onclick={() => void load()} />{/if}
+      {#if sources.error}<Cell icon="retry" label="Try again" onclick={() => void load()} />{/if}
       {#if parties}<Cell icon="party" label="Watch together" line="You have the controls"><Switch bind:on={party} /></Cell>{/if}
       {#if party}<Cell icon="calendar" label="Starts at"><Field kind="time" bind:value={at} required /></Cell>
       {:else}<Cell icon="clock" label="Expires in"><Field kind="number" bind:value={hours} min={1} max={24} required note="hours" /></Cell>{/if}

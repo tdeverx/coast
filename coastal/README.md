@@ -4,7 +4,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 | Folder | What it holds |
 | --- | --- |
-| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `hands.ts` for how long something waits and how far a hand goes, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
+| `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `parts.css` for what several pieces draw in the same way, `hands.ts` for how long something waits and how far a hand goes, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
 | `materials/` | Liquid glass and progressive blur, what fades, darkens and veils on their curve, and `Swap`, the one way what stands in glass changes. Any surface can be made of either |
 | `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
@@ -105,6 +105,19 @@ What scrolls past under a pointer that lies still is not pointed at. Otherwise e
 ## Notes
 
 Everything the app tells someone is one `NoteContent` (`elements/note.ts`). `Note` draws it as a row, `Caption` says it at the foot of the screen, and `Pill` says it at the top right. Which one is said, and for how long, is the same for both (`elements/saying.svelte.ts`). A kind that needs more brings its own content in `own`. See `docs/Note.md`.
+
+## Said once
+
+What several pieces draw in the same way is written once, in `tokens/parts.css`, and a piece asks for it with an attribute. The check refuses the same by hand.
+
+| Attribute | What it is |
+| --- | --- |
+| `data-tone` | The colour of what is said, as `var(--tone)`. A tinted `Surface` has it too |
+| `data-cover` | A picture that fills its box and is cut off where that ends. `data-cover="out"` takes it out of the flow |
+| `data-hit` | What a whole piece is pressed by: it lies over all of it and shows nothing by itself |
+| `data-beside` | Words over or under glass, which start where the words in it do |
+
+A name with a line under it is a [Named](docs/Named.md). Shapes come from `--shape-poster` and `--shape-wide`, in a sum too. What steps back does so by `--opacity-shade`.
 
 ## Corners
 

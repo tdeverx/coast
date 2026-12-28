@@ -28,7 +28,7 @@
 {#snippet mail()}{#if arrival.mails}<Cell icon="mail" label="Email code or link" onclick={arrival.letter} />{/if}{/snippet}
 {#snippet others()}
   {#if arrival.by !== 'email' && arrival.ways.includes('email')}<Cell icon="mail" label="Email me a code" onclick={() => arrival.instead('email')} />{/if}
-  {#if arrival.by !== 'app' && arrival.ways.includes('app')}<Cell icon="shield" label="Authenticator app" onclick={() => arrival.instead('app')} />{/if}
+  {#if arrival.by !== 'app' && arrival.ways.includes('app')}<Cell icon="phone" label="Authenticator app" onclick={() => arrival.instead('app')} />{/if}
   {#if arrival.ways.includes('recovery')}<Cell icon="ticket" label="Recovery code" onclick={() => arrival.instead('recovery')} />{/if}
 {/snippet}
 {#snippet fields()}<Stack onsend={arrival.send}>
@@ -75,7 +75,7 @@
     {:else}<Text quiet>{line}</Text>{@render fields()}{/if}
   {:else if step === 'claim'}
     <Stack center><Card shape="circle" name={arrival.name} art={arrival.face} /></Stack>
-    {#if wrong}<Cells label="This link" state="wrong" message={wrong}><Cell icon="refresh" label="Try again" busy={arrival.busy} onclick={arrival.claims} /></Cells>
+    {#if wrong}<Cells label="This link" state="wrong" message={wrong}><Cell icon="retry" label="Try again" busy={arrival.busy} onclick={arrival.claims} /></Cells>
     {:else}<Button wide tinted icon="arrow" label="Continue" busy={arrival.busy} disabled={!arrival.claim} onclick={() => arrival.go('you')} />{/if}
   {:else if step === 'claimed'}
     <Button wide tinted icon="arrow" label="Open Coast" onclick={arrival.open} />

@@ -5,8 +5,10 @@ export type Spot = { slot: string; column: number; x: number; y: number; width: 
 
 /** by hand: how far it leans, in turns, and how much larger than what it stands in it is, to fill the corners */
 export const LEAN = 0.03, OUT = { across: 0.1, down: 0.3 };
-/** by hand: columns enough to fill the corners too, each poster as `--shape-poster` */
-const COLUMNS = 3, POSTER = 2 / 3;
+/** by hand: `--shape-poster`, for what is drawn */
+export const POSTER = 2 / 3;
+/** by hand: columns enough to fill the corners too */
+const COLUMNS = 3;
 /** by hand: where the first and the others begin, and how far they scroll in a second, all as a share of how high the wall is */
 const STARTS = [-0.2, -0.42], PACE = 0.035;
 

@@ -81,8 +81,8 @@
   .clears :global(.media > :not(img)) { --stays: color-mix(in srgb, var(--canvas) calc((1 - var(--near)) * 100%), transparent); mask-image: linear-gradient(var(--stays), var(--stays)); }
   .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
   .round .over { border-radius: var(--radius-round); }
-  .dim { background: color-mix(in srgb, var(--canvas) calc(var(--dark) * 100% / 100), transparent); --dark: calc(max(var(--aside) * 60, var(--held) * 12, 0)); } /* by hand: the shade. Held down, the glass over it answers, so only a touch of it */
-  .small .dim { --dark: calc(max(var(--aside) * 60, var(--held) * 30, 0)); } /* by hand: the shade, and half of it */
+  .dim { background: color-mix(in srgb, var(--canvas) var(--dark), transparent); --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 5, 0%); } /* by hand: held down, the glass over it answers, so only a touch of it */
+  .small .dim { --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 2, 0%); } /* half the shade */
 
   .sheet { overflow: visible; }
   .sheet .high { display: block; height: calc(var(--tall) - 2 * var(--space-gap)); }

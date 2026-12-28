@@ -8,7 +8,7 @@
 {:else}
   <Hero full titles={[{ id: stage, name: stage === 'gone' ? `This ${what} isn’t here` : 'This page can’t be reached', story: stage === 'gone' ? 'It may have been removed, or the link is not right.' : 'Coast did not answer. Try again in a moment.', sky: 'dusk' }]}>
     {#snippet actions()}
-      {#if stage === 'failed'}<Button material="clear" icon="refresh" label="Try again" onclick={onretry} />{/if}
+      {#if stage === 'failed'}<Button material="clear" icon="retry" label="Try again" onclick={onretry} />{/if}
       <Button material="clear" icon="home" label="For You" href="/for-you" />
     {/snippet}
   </Hero>

@@ -130,7 +130,7 @@
         {#if i}{@render more()}{/if}
       </Stack>
     {/if}{/each}
-  {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Cell icon="refresh" label="Try again" line="Coast did not answer" onclick={() => void people.read(who.id)} /></Cells>
+  {:else if people.lost.includes(who.id)}<Cells title="What they can do"><Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void people.read(who.id)} /></Cells>
   {:else}{@render waiting()}{/if}
 </Section>
 

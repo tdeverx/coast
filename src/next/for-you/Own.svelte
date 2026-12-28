@@ -88,7 +88,7 @@
 
 {#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
-  {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
+  {#if filled === 'failed'}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}

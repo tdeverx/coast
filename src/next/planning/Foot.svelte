@@ -22,6 +22,6 @@
   {:else}<Button icon="play" label="Start now" onclick={() => void planning.start(party, 0, hub.going.invite, hub.going.with)} />{/if}
 {:else if party && own}
   {#if party.slots.length}<Button tinted tone="success" label={!makes.length ? 'Pick what you can make' : same ? 'They know when you can' : 'I’m in'} disabled={!makes.length || same} busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'yes', slots: makes }, 'That answer')} />
-  {:else if own.answer === 'yes'}<Button tinted tone="danger" danger label="Can’t go" busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'no' }, 'That answer')} />
+  {:else if own.answer === 'yes'}<Button tinted danger label="Can’t go" busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'no' }, 'That answer')} />
   {:else}<Button tinted tone="success" label="I’m in" busy={planning.busy} onclick={() => void planning.tell(party, { action: 'answer', answer: 'yes' }, 'That answer')} />{/if}
 {/if}

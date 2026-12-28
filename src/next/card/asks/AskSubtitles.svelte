@@ -34,7 +34,7 @@
             <Cell icon="file" label={one.name} line={subtitleLine(one)}><Button size="small" icon={has ? 'check' : 'download'} label={has ? 'Selected' : 'Download'} disabled={has || (!!subtitles.downloading && !getting)} busy={getting} whenBusy={{ label: 'Downloading' }} onclick={() => void subtitles.download(one)} /></Cell>
           {/each}
         </Cells>
-      {:else if shows === 'failed'}<Empty icon="subtitles" title="The search didn’t work" line={failed}><Button label="Try again" onclick={() => void look()} /></Empty>
+      {:else if shows === 'failed'}<Empty icon="subtitles" title="The search didn’t work" line={failed}><Button icon="retry" label="Try again" onclick={() => void look()} /></Empty>
       {:else if shows === 'cannot'}<Empty icon="subtitles" title="Can’t look for subtitles" line={subtitles.unavailable} />
       {:else}<Empty icon="subtitles" title="No subtitles found" line="Try another language, or leave the release open." />{/if}
     {/snippet}

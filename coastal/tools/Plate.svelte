@@ -10,10 +10,9 @@
   } = $props();
 </script>
 
-<div class="plate" data-corner data-shape={shape}>{#if art}<img src={art} alt="" draggable="false" />{/if}{@render children?.()}</div>
+<div class="plate" data-corner data-shape={shape}>{#if art}<img data-cover="out" src={art} alt="" draggable="false" />{/if}{@render children?.()}</div>
 
 <style>
   .plate { position: relative; height: var(--size-card); max-width: 100%; aspect-ratio: var(--shape-wide); --corner: var(--radius); --side: var(--size-card); background: var(--fill-quiet); overflow: hidden; pointer-events: auto; }
   [data-shape='square'] { aspect-ratio: var(--shape-square); }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 </style>

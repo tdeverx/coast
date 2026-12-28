@@ -54,7 +54,7 @@
 </script>
 
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="This can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={load} /></Empty>{/snippet}
+{#snippet failed()}<Empty sky="fog" title="This can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={load} /></Empty>{/snippet}
 {#snippet stays()}<Cell icon="calendar" label="Another"><Field kind="number" min={1} max={limits.memberDays} note="days" ondone={(text) => { if (within(text, limits.memberDays)) form.member = String(Number(text)); }} /></Cell>{/snippet}
 {#snippet ends()}<Cell icon="calendar" label="Another"><Field kind="number" min={1} max={limits.days} note="days" ondone={(text) => { if (within(text, limits.days)) form.days = String(Number(text)); }} /></Cell>{/snippet}
 {#snippet all()}<Cell label="All, and new ones" keeps pressed={form.every} disabled={held} onclick={() => { form.every = !form.every; form.libraries = []; }} />{/snippet}

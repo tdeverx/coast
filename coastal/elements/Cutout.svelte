@@ -72,7 +72,5 @@
   .ink { fill: var(--ink); }
   /* by hand: a dark picture still has to read as a letter on a black page. More of it answers, and most while it is held down */
   .light { fill: var(--ink); fill-opacity: calc(0.3 + var(--near) * 0.3 + var(--held) * 0.2); }
-  [data-as='words'] .light { fill-opacity: calc(0.22 + var(--near) * 0.4 + var(--held) * 0.15); } /* by hand: as said above */
-  /* by hand: the shade, as the rest of a row takes it in Look */
-  .dark { fill: var(--canvas); fill-opacity: calc(var(--aside) * 0.6); }
+  .dark { fill: var(--canvas); fill-opacity: calc(var(--aside) * var(--opacity-shade)); }
 </style>

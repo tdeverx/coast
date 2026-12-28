@@ -10,7 +10,7 @@
   import Heads from './Heads.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
-  import Text from './Text.svelte';
+  import Named from './Named.svelte';
   let { day, line, art, faces = [], wide = false, onclick, children }: {
     /** When it was. */
     day: string;
@@ -37,7 +37,7 @@
 
 <div class="ticket" class:wide {@attach put({ '--main': main, '--foot': foot })} {@attach here.watch} {@attach share('--near', () => Math.max(Number(here.near), Math.min(answer.steps, 1)), 'push')} {@attach share('--aside', () => here.aside, 'refocus')}>
   <div class="part main" bind:offsetHeight={main}>{@render paper()}<div class="card">{@render children()}</div><span class="tear"></span></div>
-  <div class="part stub" bind:offsetHeight={foot}>{@render paper()}<div class="said"><span class="when"><Text lines={1}>{day}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</span>{#if faces.length}<Heads {faces} small />{/if}</div>{#if onclick}<button type="button" tabindex="-1" aria-hidden="true" {onclick} {@attach answer.watch}></button>{/if}</div>
+  <div class="part stub" bind:offsetHeight={foot}>{@render paper()}<div class="said"><span class="when"><Named name={day} {line} /></span>{#if faces.length}<Heads {faces} small />{/if}</div>{#if onclick}<button data-hit type="button" tabindex="-1" aria-hidden="true" {onclick} {@attach answer.watch}></button>{/if}</div>
 </div>
 
 <style>
@@ -51,9 +51,9 @@
   .card { --outer-room: 0; margin-inline: var(--space-nest); }
   .paper { --hole: var(--space-nest); --hair: calc(var(--hole) + var(--size-line) / 4); position: absolute; inset: 0; overflow: hidden; } /* by hand: a soft edge as thin as a hair, so it does not look torn */
   /* Round on every side, and longer than the part it is on: what is past the tear is cut off with it. The holes are not its own, because Zen draws the corners of a box that cuts itself off and has a mask as plain circles. */
-  .sheet { --corner: calc(var(--radius) + var(--space-nest)); --side: var(--outer-card, var(--size-card)); --past: calc(-2 * var(--corner)); --share: calc(1 - var(--aside) * 0.6); position: absolute; inset: 0 0 var(--past); overflow: hidden; background: color-mix(in srgb, var(--ink) calc(var(--share) * 0.14 * 100%), var(--canvas)); } /* by hand: paper has to stand out from a black page, and steps back as far as a card */
-  /* by hand: words can be read on it, a black picture still makes a ticket on a black page, and it steps back as far as a card */
-  i { position: absolute; inset: 0; background: color-mix(in srgb, color-mix(in srgb, var(--ink) calc(var(--share) * 0.3 * 100%), var(--canvas)) calc(100% * (0.45 + var(--aside) * 0.3)), transparent); }
+  .sheet { --corner: calc(var(--radius) + var(--space-nest)); --side: var(--outer-card, var(--size-card)); --past: calc(-2 * var(--corner)); --seen: calc(100% - var(--aside) * var(--opacity-shade)); position: absolute; inset: 0 0 var(--past); overflow: hidden; background: color-mix(in srgb, var(--ink) calc(var(--seen) * 0.14), var(--canvas)); } /* by hand: paper has to stand out from a black page, and steps back as far as a card */
+  /* by hand: words can be read on it, and a black picture still makes a ticket on a black page */
+  i { position: absolute; inset: 0; background: color-mix(in srgb, color-mix(in srgb, var(--ink) calc(var(--seen) * 0.3), var(--canvas)) calc(100% * (0.45 + var(--aside) * 0.3)), transparent); }
   /* As high as the ticket, so the picture runs on under the tear. */
   .whole { position: absolute; inset: 0 0 auto; height: calc(var(--main) + var(--foot)); }
   .stub .whole { inset: auto 0 0; }
@@ -69,7 +69,5 @@
   .tear { position: absolute; inset: auto var(--space-gap) 0; height: var(--size-line); background: repeating-linear-gradient(to right, var(--canvas) 0 var(--space-tight), transparent 0 var(--space-nest)); }
   .stub { transform-origin: top left; transform: translateY(calc(var(--near) * var(--space-tight))) rotate(calc(var(--near) * 0.008turn)); } /* by hand: loose, not gone */
   .said { position: relative; display: flex; align-items: center; gap: var(--space-nest); margin-inline: var(--space-gap); padding-block: var(--space-nest); }
-  /* Over what it says, so all of the stub can be pressed. */
-  button { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .when { flex: 1; width: 0; }
 </style>

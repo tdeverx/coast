@@ -283,10 +283,7 @@
   svg { --icon: var(--size-icon); display: block; flex: none; width: var(--icon); height: var(--icon); fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
   [data-size='small'] { --icon: var(--size-icon-small); }
   [data-size='large'] { --icon: var(--size-icon-large); }
-  [data-tone='success'] { color: var(--success); }
-  [data-tone='warning'] { color: var(--warning); }
-  [data-tone='info'] { color: var(--info); }
-  [data-tone='danger'] { color: var(--danger); }
+  [data-tone] { color: var(--tone); }
   .solid { fill: currentColor; }
   .turns { --turn: 0turn; rotate: var(--turn); }
 </style>

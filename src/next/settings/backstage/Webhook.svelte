@@ -50,7 +50,7 @@
       <Cell icon="lowercase" label="Name"><Field length={100} value={one.name} ondone={(name) => rename(one, name)} /></Cell>
       <Cell icon="send" label="Send a test" busy={busy === 'test'} disabled={!!busy} onclick={() => test(one)} />
       <Cell icon={one.on ? 'pause' : 'play'} label={one.on ? 'Pause' : 'Go on'} busy={busy === 'pause'} disabled={!!busy} onclick={() => pause(one)} />
-      <Cell icon="close" label="Remove" danger busy={busy === 'remove'} disabled={!!busy} onclick={() => remove(one)} />
+      <Cell icon="trash" label="Remove" danger busy={busy === 'remove'} disabled={!!busy} onclick={() => remove(one)} />
     </Cells>
   </Stack>
   <Stack>

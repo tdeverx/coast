@@ -22,6 +22,6 @@
       <Cell icon="chat" label="Own words"><Field bind:value={own} placeholder="Optional" length={200} /></Cell>
     </Cells>
     <Rows named label={`What ${one.person?.name ?? 'whoever asked'} gets`} notes={[{ id: 'told', title: `${title.name}, not this time`, line: says, art: title.wide || undefined, actions: [{ text: 'Ask again', run: () => {} }] }]} />
-    <Button tinted wide tone="danger" label="Decline" {busy} onclick={() => void decline()} />
+    <Button tinted wide danger label="Decline" {busy} onclick={() => void decline()} />
   {/if}
 </Stack>

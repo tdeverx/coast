@@ -203,7 +203,7 @@
   <!-- Under the blur and the dark, all of it only to look at. A picture is told it may wait before it is told where it is: Safari's engine starts on the address at once. -->
   <div class="world" aria-hidden="true">
     <Swap id={title.id} what={art || title.sky || title.wall ? undefined : title} by="fade">{#snippet children(one)}<Shade glow={one.tint ?? 'var(--info)'} />{/snippet}</Swap>
-    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall ? title.id : art} what={art || title.sky || title.wall ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else}<img loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
+    <div class="sky"><Swap id={title.sky ? 'sky' : title.wall ? title.id : art} what={art || title.sky || title.wall ? pictured : undefined} by="fade">{#snippet children(one)}{#if one.sky}<Sky weather={one.sky} moves={!side.near} />{:else if one.wall}<Wall arts={one.wall} moves={at && here} />{:else}<img data-cover="out" loading={top ? undefined : 'lazy'} decoding="async" src={one.art} alt="" draggable="false" onerror={({ currentTarget }) => { const src = currentTarget.getAttribute('src')!; missed(src); broken = [...broken, src]; }} {@attach focus(one.focus)} {@attach softened} />{/if}{/snippet}</Swap></div>
     {#each loaded as one (one.id)}
       {@const mine = one.id === title.id}
       <Trailer src={one.trailer!.src!} part={one.trailer!.part} wait={one.trailer!.wait} from={one.trailer!.from} {sound} play={mine && phase === 'trailer' && here && !stopped} stays={mine && phase === 'trailer' && !stopped && side.near && !side.there}
@@ -219,7 +219,7 @@
 <header class:narrow class:railed={side.rail} data-place={place} aria-label={title!.name} {@attach watch} {@attach (node) => pointed(node, (is) => { at = is; })} {@attach !top && attend} {@attach motion.share('--full', () => full, 'refocus')}>
   {@render scene()}
   <Plane>
-  {#if pressed}<button class="open" type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
+  {#if pressed}<button class="open" data-hit type="button" data-lg-whole data-answer={Math.max(answer.steps, Number(over))} {@attach answer.watch} aria-label={title!.name} tabindex={actions ? -1 : undefined} onclick={() => onopen!(title!)}></button>{/if}
   <div class="on">
     <div class="says"><Swap id={title.id} what={title}>{#snippet children(one)}
       <div class="words">
@@ -258,11 +258,9 @@
   header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   .scene { position: absolute; inset: 0; }
-  .open { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */
   .world { position: absolute; inset: 0 0 0 calc(-1 * var(--space-section)); overflow: hidden; }
   .sky { position: absolute; inset: 0; }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .on { position: absolute; inset: 0 0 var(--more); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-edge); padding: var(--space-edge); pointer-events: none; }
   /* As far from the foot as from the sides, and from the buttons, which keep that themselves. */
   .more { position: absolute; inset: auto 0 0; padding-block-end: var(--space-edge); pointer-events: auto; }

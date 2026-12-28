@@ -27,7 +27,7 @@
     <Card size="alone" shape="poster" name={mine.name}>{#snippet picture()}<Clearing name={mine.name} art={mine.tall} clear={clearOf(mine)} />{/snippet}</Card>
     <Stack center gap="tight"><Text role="title">{steps[step]}</Text><Text quiet>{mine.what}</Text></Stack>
     {#if step === 3}<Button tinted wide tone="success" icon="play" label="Play" />
-    {:else if step === 0}<Stack across gap="nest" center>{#if fresh}<Button label="Change" onclick={() => go('change')} />{/if}<Button tinted tone="danger" label="Cancel" onclick={() => { asks.drop(mine.id); back(); }} /></Stack>{/if}
+    {:else if step === 0}<Stack across gap="nest" center>{#if fresh}<Button label="Change" onclick={() => go('change')} />{/if}<Button tinted danger label="Cancel" onclick={() => { asks.drop(mine.id); back(); }} /></Stack>{/if}
     <Way at={step + (step === 2 ? done : step === 3 ? 0.99 : 0.5)} steps={[
       { name: 'You asked', line: fresh ? 'Just now' : 'Today at 14:02', icon: 'send' }, { name: step > 0 ? 'Morgan said yes' : 'An answer', line: step > 0 ? 'Today at 14:20' : 'Usually within a day', icon: 'check' },
       { name: 'On its way', line: step === 2 ? `${Math.round(done * 100)}%, about 20 minutes` : step > 2 ? 'Took 42 minutes' : undefined, icon: 'download' }, { name: 'Ready to watch', line: step > 2 ? 'Today at 15:06' : undefined, icon: 'play' },

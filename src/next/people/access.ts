@@ -178,7 +178,7 @@ export const bodyOf = (name: string, sheet: Sheet, id?: string) => ({ ...(id && 
 
 // What admins get to.
 export const areas: { id: AdminArea; label: string; icon: IconName }[] = [
-  { id: 'people', label: 'People', icon: 'friends' }, { id: 'requests', label: 'Requests', icon: 'ticket' }, { id: 'automations', label: 'Automations', icon: 'sparkle' },
+  { id: 'people', label: 'People', icon: 'friends' }, { id: 'requests', label: 'Requests', icon: 'ticket' }, { id: 'automations', label: 'Automations', icon: 'refresh' },
   { id: 'services', label: 'Services', icon: 'link' }, { id: 'server', label: 'Server', icon: 'server' },
 ];
 export const levels: { value: AdminLevel; label: string }[] = [{ value: 'hidden', label: 'Hidden' }, { value: 'view', label: 'View' }, { value: 'change', label: 'Change' }];

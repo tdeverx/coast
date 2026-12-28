@@ -30,7 +30,7 @@
 </script>
 
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="This invite can’t be reached" line="It may be gone, or Coast did not answer."><Button material="clear" icon="refresh" label="Try again" onclick={one.load} /></Empty>{/snippet}
+{#snippet failed()}<Empty sky="fog" title="This invite can’t be reached" line="It may be gone, or Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={one.load} /></Empty>{/snippet}
 {#snippet who(claim: Claim)}
   {@const how = wentOf(claim)}{@const person = claim.userId}
   {#if how === 'look' && person}
@@ -69,7 +69,7 @@
       {#if joined.stage === 'failed'}<Cell icon="warning" tone="warning" label="This didn’t load" line="Try again" onclick={() => joined.load()} />
       {:else if joined.stage === 'ready' && !joined.items.length}<Cell icon="user" label="Nobody yet" />{/if}
       {#each joined.items as claim (claim.id)}{@render who(claim)}{/each}
-      {#if joined.next}<Cell icon="down" label="More" busy={joined.busy} onclick={joined.more} />{/if}
+      {#if joined.next}<Cell icon="down" label="Show more" busy={joined.busy} onclick={joined.more} />{/if}
     </Cells>
   {/if}
 </Section>

@@ -102,7 +102,7 @@
     {#if it.resumes}<Cell icon="skipBack" label="From the beginning" onclick={() => it.play(true)} />{/if}
     {#if it.editions.length > 1 && it.playable}
       <Divider />
-      <Cell icon="film" label="Version" value={(it.edition ?? it.editions[0]) || 'Original'} menu={versions} />
+      <Cell icon="layers" label="Version" value={(it.edition ?? it.editions[0]) || 'Original'} menu={versions} />
     {/if}
     {#if subs && it.spoken}
       {#if it.editions.length <= 1}<Divider />{/if}
@@ -192,7 +192,7 @@
     <Cell icon="list" label={it.going || it.paused ? 'Hide from Progress' : it.whole.dropped ? 'Show in Progress' : 'Add to Next'} keeps disabled={it.busy} onclick={() => it.progress()} />
   {/snippet}
   {#snippet history()}
-    <Cell icon="clock" label="View history" opens onclick={() => open('past')} />
+    <Cell icon="history" label="View history" opens onclick={() => open('past')} />
     <Divider />
     <Cell icon="eyeOff" label="Mark as not watched" opens disabled={it.busy || !it.seen} onclick={() => sure('Mark as not watched?',
       settings?.clearPlaysOnUnwatch ? `Your place in ${it.group ? `all of ${name}` : name} goes, and so does when you watched it. Services you linked may take those plays away too.` : `Your place in ${it.group ? `all of ${name}` : name} goes. When you watched it stays in your history.`,
@@ -253,7 +253,7 @@
   {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}
     <Opens onopen={it.open} onclose={it.close} />
-    <Cell icon="clock" label="View history" opens onclick={() => open('past')} />
+    <Cell icon="history" label="View history" opens onclick={() => open('past')} />
     <Cell icon="replay" label={it.rewatching ? 'Rewatch' : 'Start rewatch'} value={it.rewatching ? `Since ${day(it.rewatching)}` : undefined} menu={agains} />
     <Cell icon="eyeOff" label="Mark as not watched" opens disabled={it.busy || !it.seen} onclick={() => sure('Mark as not watched?', `Your place in ${it.group ? `all of ${name}` : name} goes. When you watched it stays in your history.`, 'Mark as not watched', () => it.unwatched())} />
   {/snippet}
@@ -291,7 +291,7 @@
       <Cell icon="left" label="Move earlier" keeps disabled={entry.first} onclick={() => entry.onmove(-1)} />
       <Cell icon="right" label="Move later" keeps disabled={entry.last} onclick={() => entry.onmove(1)} />
       <Divider />
-      <Cell icon="close" label="Remove entry" danger opens onclick={() => sure('Remove this entry?', `Only this one goes. ${name} elsewhere in the list and your history stay.`, 'Remove entry', entry.onremove, true)} />
+      <Cell icon="trash" label="Remove entry" danger opens onclick={() => sure('Remove this entry?', `Only this one goes. ${name} elsewhere in the list and your history stay.`, 'Remove entry', entry.onremove, true)} />
       <Divider />
       <Cell icon="more" label="Title actions" menu={actions} />
     {:else}{@render actions()}{/if}

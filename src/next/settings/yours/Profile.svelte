@@ -60,7 +60,7 @@
   </Stack>
 {:else if !one}
   <Stack><Cells label={whose ? `${whose}’s home` : 'Your home'} state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
-    {#if homes.failed}<Cell icon="refresh" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+    {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
     {:else}<Cell icon="user" label={homes.ready ? 'This profile is no longer there' : 'Looking'} busy={!homes.ready} />{/if}
   </Cells></Stack>
 {:else if who === 'you'}

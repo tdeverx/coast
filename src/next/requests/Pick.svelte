@@ -39,7 +39,7 @@
   };
 </script>
 
-{#if failed}<Stack><Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="refresh" label="Try again" onclick={read} /></Empty></Stack>
+{#if failed}<Stack><Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="retry" label="Try again" onclick={read} /></Empty></Stack>
 {:else if !about}<Stack><Waiting as="tiles" many={3} /></Stack>
 {:else}
   {#if series}<Seasons {about} server={on} {sharp} {own} bind:picks />

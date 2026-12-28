@@ -36,4 +36,4 @@
   {#snippet menu()}{#if one.startsAt}<Cell icon="party" label="Open it" line="You have the controls" href={`${nextSharePage}?id=${one.id}`} />{/if}<Cell icon="copy" label="Copy the link" line={one.copyUnavailable} disabled={disabled || !one.canCopy} onclick={() => void copy(one)} /><Cell icon="trash" label="Stop sharing" danger onclick={() => void stop(one)} />{/snippet}
   <Cell icon="link" art={one.card.poster ?? undefined} label={one.title} line={says(one)} busy={stopping === one.id} {menu} />
 {/each}
-{#if links.error}<Cell icon="refresh" label="Try again" line="Your links did not load" busy={links.busy} onclick={() => void load()} />{/if}
+{#if links.error}<Cell icon="retry" label="Try again" line="Your links did not load" busy={links.busy} onclick={() => void load()} />{/if}

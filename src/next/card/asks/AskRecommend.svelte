@@ -20,7 +20,7 @@
   <Swap id={shows} what={shows}>
     {#snippet children(shows)}
       {#if shows === 'busy'}<Cells material="fill" label="Friends"><Cell icon="friends" label="Loading your friends" busy /></Cells>
-      {:else if shows === 'failed'}<Empty icon="friends" title="Your friends didn’t load" line={friends.failed}><Button label="Try again" onclick={() => void friends.next()} /></Empty>
+      {:else if shows === 'failed'}<Empty icon="friends" title="Your friends didn’t load" line={friends.failed}><Button icon="retry" label="Try again" onclick={() => void friends.next()} /></Empty>
       {:else if shows === 'none'}<Empty icon="friends" title="No friends yet" line="Add a friend to send recommendations." />
       {:else}
         <Cells material="fill" label="Friends" disabled={sending.busy} state={wrong ? 'wrong' : undefined} message={wrong}>

@@ -34,7 +34,7 @@
 <div class="sample" {@attach (node) => nearScreen(node, (is) => { near = is; })}>
   <div class="rounds" data-answer={answer.steps || undefined}>
     <div class="pieces" aria-hidden="true">{@render round('secondary')}{@render round('primary')}{@render round('controls')}</div>
-    <button class="hit" type="button" role="radio" aria-checked={on} aria-label={name} onclick={onpick} {@attach answer.watch}></button>
+    <button data-hit type="button" role="radio" aria-checked={on} aria-label={name} onclick={onpick} {@attach answer.watch}></button>
   </div>
   <span class="name" data-ink={inkOf(Math.max(answer.steps, Number(on)))}><Text lines={1}>{name}</Text>{#if on}<Icon name="check" size="small" />{/if}</span>
 </div>
@@ -44,7 +44,6 @@
   .rounds { position: relative; aspect-ratio: var(--shape-square); container-type: inline-size; }
   .pieces { position: absolute; inset: 0; pointer-events: none; }
   .pieces :global(*) { pointer-events: none; }
-  .hit { position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
   /* by hand: each round is a little over half the width, so the three overlap in the middle and none touches the edge, where glass that lifts would be cut */
   .round { --wide: 0.52; --outer-height: calc(var(--wide) * 100cqw); position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); width: var(--outer-height); height: var(--outer-height); display: grid; }
   .round > :global(*) { grid-area: 1 / 1; }

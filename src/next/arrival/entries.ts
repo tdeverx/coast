@@ -7,7 +7,7 @@ export type StepId = 'how' | 'door' | 'address' | 'password' | 'code' | 'second'
 export type Key = 'username' | 'to' | 'password' | 'again' | 'recovery' | 'invite' | 'nickname' | 'tmdb' | 'address' | 'jellykey' | 'theirs' | 'theirpass' | 'host' | 'from' | 'hostname' | 'hostpass' | 'pin';
 export type Entry = { key: Key; label: string; icon: ComponentProps<typeof Cell>['icon'] } & Pick<ComponentProps<typeof Field>, 'kind' | 'autocomplete' | 'note' | 'placeholder' | 'length'>;
 
-const username: Entry = { key: 'username', label: 'Username', icon: 'user', autocomplete: 'username', length: 32 };
+const username: Entry = { key: 'username', label: 'Username', icon: 'atSign', autocomplete: 'username', length: 32 };
 const password: Entry = { key: 'password', label: 'Password', icon: 'key', kind: 'password', autocomplete: 'current-password' };
 const fresh: Entry[] = [{ ...password, autocomplete: 'new-password' }, { ...password, key: 'again', label: 'Again', icon: 'check', autocomplete: 'new-password' }];
 const optional = 'Optional';
@@ -23,7 +23,7 @@ export const entries: Partial<Record<StepId, Entry[]>> = {
   choose: fresh,
   titles: [{ key: 'tmdb', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }],
   email: [{ key: 'host', label: 'Mail server', icon: 'server', autocomplete: 'off', placeholder: 'smtp.example.com' }, { key: 'from', label: 'Sends from', icon: 'mail', kind: 'email', autocomplete: 'off' },
-    { key: 'hostname', label: 'Username', icon: 'user', note: optional, autocomplete: 'off' }, { key: 'hostpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }],
+    { key: 'hostname', label: 'Username', icon: 'atSign', note: optional, autocomplete: 'off' }, { key: 'hostpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }],
 };
 /** A new server asks for all of it at once. */
 export const owner: Entry[] = [username, ...fresh];
@@ -31,7 +31,7 @@ export const owner: Entry[] = [username, ...fresh];
 export const claimed: Partial<Record<StepId, Entry[]>> = { you: [username], choose: [...fresh, { key: 'pin', label: 'PIN', icon: 'shield', kind: 'password', note: optional, placeholder: 'Four digits', autocomplete: 'off', length: 4 }] };
 /** The Jellyfin of a new server, and someone's own account in one that is connected. */
 export const servers: Entry[] = [{ key: 'address', label: 'Address', icon: 'globe', kind: 'url', autocomplete: 'off', placeholder: 'http://192.168.1.10:8096' }, { key: 'jellykey', label: 'API key', icon: 'key', kind: 'password', autocomplete: 'off' }];
-export const theirs: Entry[] = [{ key: 'theirs', label: 'Username', icon: 'user', autocomplete: 'off' }, { key: 'theirpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }];
+export const theirs: Entry[] = [{ key: 'theirs', label: 'Username', icon: 'atSign', autocomplete: 'off' }, { key: 'theirpass', label: 'Password', icon: 'key', kind: 'password', note: optional, autocomplete: 'off' }];
 export const blank = (): Record<Key, string> => ({ username: '', to: '', password: '', again: '', recovery: '', invite: '', nickname: '', tmdb: '', address: '', jellykey: '', theirs: '', theirpass: '', host: '', from: '', hostname: '', hostpass: '', pin: '' });
 /** An invite as people paste it: the whole link, or only the code out of it, or the short one from its ticket. */
 export const inviteOf = (typed: string) => /(?:^|[#&?](?:invite|code)=)([A-Za-z0-9_-]{43})$/.exec(typed.trim())?.[1] ?? ticketCode(typed);

@@ -1,6 +1,6 @@
 // How a world is drawn with its titles going round it.
-import { pin, type Drawing } from './leaning';
-const TURN = 2 * Math.PI, POSTER = 2 / 3; // by hand: `--shape-poster`
+import { pin, POSTER, type Drawing } from './leaning';
+const TURN = 2 * Math.PI;
 type Round = { slot: string; column: number; of: number; angle: number };
 
 /** So many on one round, evenly. What passes the far side comes back as another. */

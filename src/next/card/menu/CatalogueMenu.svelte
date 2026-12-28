@@ -120,10 +120,10 @@
 {/snippet}
 {#snippet history()}
   {#if game}
-    {#if can.history}<Cell icon="clock" label="View history" value={day(now.last)} onclick={() => goto(it.pages.history)} />{/if}
+    {#if can.history}<Cell icon="history" label="View history" value={day(now.last)} onclick={() => goto(it.pages.history)} />{/if}
     <Cell icon="history" label="View play sessions" opens disabled={!can.past} onclick={() => open('past')} />
   {:else}
-    <Cell icon="clock" label="View history" value={day(now.last)} opens disabled={!can.past} onclick={() => open('past')} />
+    <Cell icon="history" label="View history" value={day(now.last)} opens disabled={!can.past} onclick={() => open('past')} />
     {#if kind === 'track' && can.forget}<Cell icon="rewind" label="Forget your place" opens onclick={() => sure('Forget your place?', `${name} starts from the beginning again. Your history stays.`, 'Forget', () => run(it.forget()))} />{/if}
     {#if reads}
       <Divider />
@@ -210,7 +210,7 @@
     <Cell icon="left" label="Move earlier" keeps disabled={entry.first} onclick={() => entry.onmove(-1)} />
     <Cell icon="right" label="Move later" keeps disabled={entry.last} onclick={() => entry.onmove(1)} />
     <Divider />
-    <Cell icon="close" label="Remove entry" danger opens onclick={() => sure('Remove this entry?', `Only this one goes. ${name} elsewhere in the list and your history stay.`, 'Remove entry', entry.onremove, true)} />
+    <Cell icon="trash" label="Remove entry" danger opens onclick={() => sure('Remove this entry?', `Only this one goes. ${name} elsewhere in the list and your history stay.`, 'Remove entry', entry.onremove, true)} />
     <Divider />
     <Cell icon="more" label="Title actions" menu={all} />
   {:else}{@render all()}{/if}

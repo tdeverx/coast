@@ -16,7 +16,7 @@
   import { gone } from './gone';
   import { ball, window as windowIn, type Sign } from './signs';
   import { planet } from './worlds';
-  import Text from './Text.svelte';
+  import Named from './Named.svelte';
   let { name, line, logo, arts, more, as = 'planet', onclick }: {
     /** Of the world or the network, or of the title two worlds meet in. */
     name: string;
@@ -96,7 +96,7 @@
   $effect(() => { if (!covered || shut) return; const all = under.map((canvas) => scene?.()?.addSource(canvas)); return () => { for (const stop of all) stop?.(); }; });
 </script>
 
-{#snippet picture(art: string | undefined)}{#if art}<img src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
+{#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
 <div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
@@ -111,21 +111,18 @@
     {:else}
       <Look shape="wide" near={near && !shut} {held} {aside} {onclear}><span class="wall" data-corner><canvas data-part="wall"></canvas></span></Look>
     {/if}
-    <button class="hit" class:circle={as === 'planet'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
+    <button class="hit" data-hit class:circle={as === 'planet'} type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
-  <div class="words"><Text lines={1}>{name}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>
+  <Named {name} {line} under center={as !== 'wall'} />
 </div>
 
 <style>
   .world { --near: 0; --aside: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
   .body { position: relative; height: var(--tall); width: max-content; }
-  .hit { --corner: var(--radius); --side: var(--tall); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
+  .hit { --corner: var(--radius); --side: var(--tall); }
   .hit.circle { border-radius: var(--radius-round); }
-  .words { width: 0; min-width: 100%; text-align: center; }
-  [data-as='wall'] > .words { text-align: start; }
-  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   .round { position: relative; display: block; width: 100%; height: 100%; border-radius: var(--radius-round); overflow: hidden; }
-  i { position: absolute; inset: 0; background: color-mix(in srgb, var(--canvas) calc(var(--aside) * 0.6 * 100%), transparent); } /* by hand: steps back as far as a card */
+  i { position: absolute; inset: 0; background: color-mix(in srgb, var(--canvas) calc(var(--aside) * var(--opacity-shade)), transparent); }
 
   /* The planet stands in the middle, and its titles go past it on both sides. by hand: how wide that is */
   [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc((100vw - 2 * var(--space-edge)) / 1.55)); } /* by hand: as said above, and never wider than the page */
@@ -133,7 +130,7 @@
   [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); height: calc(var(--tall) * 0.66); } /* by hand: as said above, and the size of the planet */
   .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: 0; left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
   .core .round { width: var(--outer-card); height: var(--outer-card); }
-  .round-it { position: absolute; top: calc(var(--tall) * -0.17); left: 0; height: var(--tall); --seen: color-mix(in srgb, var(--canvas) calc((1 - var(--aside) * 0.6) * 100%), transparent); mask-image: linear-gradient(var(--seen), var(--seen)); pointer-events: none; } /* by hand: steps back as far as a card, and half of what is past the planet is above it */
+  .round-it { position: absolute; top: calc(var(--tall) * -0.17); left: 0; height: var(--tall); --seen: color-mix(in srgb, var(--canvas) calc(100% - var(--aside) * var(--opacity-shade)), transparent); mask-image: linear-gradient(var(--seen), var(--seen)); pointer-events: none; } /* by hand: half of what is past the planet is above it */
 
   /* Pointed at, the two come closer, so there is more of what they share. by hand: how far they stand apart */
   [data-as='meet'] > .body { --off: calc(var(--tall) * (0.52 - 0.3 * var(--near))); width: calc(var(--tall) * 1.6); } /* by hand: as said above */

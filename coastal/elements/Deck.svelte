@@ -9,7 +9,7 @@
   import Media from './Media.svelte';
   import { useNearby } from './nearby.svelte';
   import { gone } from './gone';
-  import Text from './Text.svelte';
+  import Named from './Named.svelte';
   let { name, line, arts, as = 'pile', many = 1, onclick, onpoint }: {
     name: string;
     line?: string;
@@ -43,21 +43,20 @@
       {#if arts[2]}<span class="film after"><Look {aside}><Media art={arts[2]} name="" /></Look></span>{/if}
       <span class="face"><Look shape="circle" {near} {held} {aside}><Media art={arts[0]} {name} shape="circle" /></Look></span>
     {:else if as === 'record'}
-      <span class="disc"><span class="grooves"></span><span class="label"><img src={arts[0]} alt="" draggable="false" onerror={gone} /></span></span>
+      <span class="disc"><span class="grooves"></span><span class="label"><img data-cover="out" src={arts[0]} alt="" draggable="false" onerror={gone} /></span></span>
       <Look shape="square" {near} {held} {aside}><Media art={arts[0]} name="" shape="square" /></Look>
     {:else}
-      <Look shape="wide" {near} {held} {aside}><span class="both" data-corner><span class="half first"><img src={arts[0]} alt="" draggable="false" onerror={gone} /></span><span class="half then"><img src={arts[1]} alt="" draggable="false" onerror={gone} /></span></span></Look>
+      <Look shape="wide" {near} {held} {aside}><span class="both" data-corner><span class="half first"><img data-cover="out" src={arts[0]} alt="" draggable="false" onerror={gone} /></span><span class="half then"><img data-cover="out" src={arts[1]} alt="" draggable="false" onerror={gone} /></span></span></Look>
     {/if}
-    <button class="hit" type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
+    <button class="hit" data-hit type="button" data-corner aria-label={[name, line].filter(Boolean).join(', ')} {onclick} {@attach answer.watch}></button>
   </div>
-  <div class="words"><Text lines={1}>{name}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</div>
+  <Named {name} {line} under center={as === 'person'} />
 </div>
 
 <style>
   .deck { --near: 0; --thick: 0; --tall: var(--outer-card, var(--size-card)); display: grid; gap: var(--space-nest); }
   .body { position: relative; width: max-content; }
-  .hit { --corner: var(--radius); --side: var(--tall); position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; }
-  .words { width: 0; min-width: 100%; }
+  .hit { --corner: var(--radius); --side: var(--tall); }
 
   /* A pile lies a little askew. Pointed at it opens like a hand of cards, round the foot of the front one. by hand: far enough to see what the others are */
   [data-as='pile'] { padding-block: var(--space-nest) 0; margin-inline: var(--space-gap); }
@@ -73,7 +72,6 @@
 
   /* The face stands on the foot, and the films lean out behind it. by hand: how large each is, and how far they lean */
   [data-as='person'] > .body { width: calc(var(--tall) * 1.1); height: var(--tall); } /* by hand: as said above */
-  [data-as='person'] > .words { text-align: center; }
   .face { --outer-card: calc(var(--tall) * 0.6); position: absolute; left: calc(100% / 2); bottom: 0; translate: calc(-100% / 2); } /* by hand: as said above */
   .film { --outer-card: calc(var(--tall) * 0.82); position: absolute; top: calc(var(--tall) * 0.03); left: calc(100% / 2); margin-inline-start: calc(var(--outer-card) / -3); transform-origin: bottom; } /* by hand: as said above */
   .before { transform: translateX(calc(-0.2 * var(--tall) - var(--near) * var(--space-nest))) rotate(calc(-0.015turn - var(--near) * 0.02turn)); } /* by hand: as said above */
@@ -90,5 +88,4 @@
   .half { position: absolute; inset: 0; }
   .first { right: calc(100% * 0.42); clip-path: polygon(0 0, 100% 0, calc(100% * 0.72) 100%, 0 100%); } /* by hand: the same cut */
   .then { left: calc(100% * 0.42); clip-path: polygon(calc(100% * 0.28 + var(--space-tight)) 0, 100% 0, 100% 100%, var(--space-tight) 100%); } /* by hand: the same cut */
-  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

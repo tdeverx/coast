@@ -42,7 +42,7 @@
 </script>
 
 <Stack gap="section">
-  {#if failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="refresh" label="Try again" onclick={() => read(true)} /></Empty>
+  {#if failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="retry" label="Try again" onclick={() => read(true)} /></Empty>
   {:else if !about}<Waiting as="tiles" many={3} />
   {:else}
     {#if mine.length}<Rows named label="You asked for" notes={mine.map((one) => ({ id: one.id, title: whatOf(one), line: stages[stageOf(one, requests.moves[one.id])], art: shownOf(one.item).wide || undefined, open: () => go(`one:${one.id}`) }))} />{/if}

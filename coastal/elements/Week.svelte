@@ -31,7 +31,7 @@
   .head { display: grid; align-content: start; gap: var(--space-nest); }
   .date { display: block; height: calc(var(--size-card) / 3); } /* by hand: a third of a card, so the day stays smaller than what is on it */
   .on { container-type: inline-size; display: grid; gap: var(--space-gap); }
-  .on > :global(*) { --outer-card: calc(100cqw * 9 / 16); } /* by hand: a wide card as wide as its day */
+  .on > :global(*) { --outer-card: calc(100cqw / (var(--shape-wide))); } /* a wide card as wide as its day */
   .narrow { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-section); }
   .narrow > .day { grid-template-columns: calc(var(--size-card) / 2) minmax(0, 1fr); } /* by hand: room for two digits */
 </style>

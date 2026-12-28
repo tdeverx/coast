@@ -45,10 +45,10 @@
   };
 </script>
 
-{#key of}<canvas class:whole class:seen aria-hidden="true" {@attach show}></canvas>{/key}
+{#key of}<canvas data-cover class:whole class:seen aria-hidden="true" {@attach show}></canvas>{/key}
 
 <style>
-  canvas { display: block; width: 100%; height: 100%; object-fit: cover; visibility: hidden; }
+  canvas { visibility: hidden; }
   canvas.whole { object-fit: contain; }
   canvas.seen { visibility: visible; }
 </style>

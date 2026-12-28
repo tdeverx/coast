@@ -28,13 +28,13 @@
   </Stack>
 {/snippet}
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="The invites can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={() => found.load()} /></Empty>{/snippet}
+{#snippet failed()}<Empty sky="fog" title="The invites can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={() => found.load()} /></Empty>{/snippet}
 
 <Section title="Invites" list {end} instead={found.stage === 'loading' ? waiting : found.stage === 'failed' ? failed : undefined}>
   <Cells label="Invites">
     {#if !found.items.length && !found.next}<Cell icon="check" label={narrowed || which.status !== 'all' ? 'None like that' : 'None yet'} />{/if}
     {#each found.items as one (one.id)}<Cell icon="mail" tone={one.hasSetupFailure ? 'warning' : undefined} label={nameOf(one)} line={about(one)} value={usedOf(one)} opens onclick={() => onopen(one.id)} />{/each}
-    {#if found.next}<Cell icon="down" label="More" busy={found.busy} onclick={found.more} />{/if}
+    {#if found.next}<Cell icon="down" label="Show more" busy={found.busy} onclick={found.more} />{/if}
   </Cells>
   <Stack>
     <Cells label="New"><Cell icon="plus" label="Invite someone" opens onclick={oninvite} /></Cells>

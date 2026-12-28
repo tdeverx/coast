@@ -1,0 +1,18 @@
+/* What several pieces draw in the same way, written once. A piece says which with an attribute and only adds what is its own. The check refuses the same by hand. */
+
+/* The colour of what is said, for whatever takes one: `--tone` is there wherever a piece says `data-tone`, or a `Surface` is tinted. */
+:is([data-tone='success'], [data-tinted='success']) { --tone: var(--success); }
+:is([data-tone='warning'], [data-tinted='warning']) { --tone: var(--warning); }
+:is([data-tone='info'], [data-tinted='info']) { --tone: var(--info); }
+:is([data-tone='danger'], [data-tinted='danger'], [data-danger]) { --tone: var(--danger); }
+
+/* Words over or under glass start where the words and icons in it do. With `data-ends="all"`. */
+[data-beside] { --outer-ink: var(--space-gap); }
+
+/* A picture that fills what it stands in and is cut off where that ends. `out`: out of the flow, or Safari makes whatever stands round it as wide as the file is. */
+[data-cover] { display: block; width: 100%; height: 100%; object-fit: cover; }
+[data-cover='out'] { position: absolute; inset: 0; }
+
+/* What is pressed when a whole piece is one thing to press: it lies over all of it and shows nothing by itself, unless it is tinted. */
+[data-hit] { position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; pointer-events: auto; }
+[data-hit]:not([data-tint]) { background: none; }

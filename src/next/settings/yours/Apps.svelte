@@ -25,7 +25,7 @@
       {#snippet menu()}<Cell icon="trash" label="Take its key" danger onclick={() => void keys.take(one)} />{/snippet}
       <Cell icon="layers" label={one.name} line={does(one)} busy={keys.taking === one.id} {menu} />
     {/each}
-    {#if keys.failed}<Cell icon="refresh" label="Try again" line="The apps did not load" busy={keys.busy} onclick={() => void keys.read()} />{/if}
+    {#if keys.failed}<Cell icon="retry" label="Try again" line="The apps did not load" busy={keys.busy} onclick={() => void keys.read()} />{/if}
     <Cell icon="plus" label="Let an app in" opens disabled={!allowed} onclick={begin} />
   </Lines>
 </Stack>

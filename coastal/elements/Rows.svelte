@@ -12,6 +12,7 @@
   import { called, reads, rowsAfter, type NoteContent, type Row } from './note';
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
+  import Stack from '../layout/Stack.svelte';
   import { resized } from '../materials/resized';
   let { notes, label, named = false }: {
     /** In the order they stand. Take one out and it leaves, hand over a new one with the same `id` and it changes. */
@@ -75,11 +76,8 @@
   </Group>
 </div>{/snippet}
 
-{#if named}<div class="named"><div class="beside" data-ends="all" data-arrives><Text as="h3">{label}</Text></div>{@render all()}</div>{:else}{@render all()}{/if}
+{#if named}<Stack gap="nest"><div data-beside data-ends="all" data-arrives><Text as="h3">{label}</Text></div>{@render all()}</Stack>{:else}{@render all()}{/if}
 
 <style>
-  .named { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-nest); }
-  /* It starts where the words of any other title in a side do. */
-  .beside { --outer-ink: var(--space-gap); }
   .place { --room: 0px; margin-block-end: var(--room); }
 </style>

@@ -45,14 +45,14 @@
     {#each homes.asked as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line="Asked to join" opens onclick={() => onopen(one.id)} />{/each}
     {#if homes.profiles.length}<Cell icon="plus" label="Add someone" menu={add} />{/if}
   {/if}
-  {#if homes.failed}<Cell icon="refresh" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+  {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
   {:else if !homes.ready}<Cell icon="home" label="Looking" busy />{/if}
 </Cells>
 
 <Dialog bind:open busy={sending.busy} {title} message={says} onsend={send} onclose={forget}>
   <Cells material="fill" disabled={sending.busy} state={sending.error ? 'wrong' : undefined} message={sending.error || undefined}>
     {#if member}<Cell icon="user" art={member.artwork?.image} label={member.name} value={member.username} />
-    {:else}<Cell icon="user" label={doing === 'new' ? 'Name' : 'Username'}><Field required length={60} autocomplete="off" bind:value={name} /></Cell>{/if}
+    {:else}<Cell icon={doing === 'new' ? 'user' : 'atSign'} label={doing === 'new' ? 'Name' : 'Username'}><Field required length={60} autocomplete="off" bind:value={name} /></Cell>{/if}
     {#if doing === 'link' && !member}<Cell icon="key" label="Password"><Field kind="password" required autocomplete="off" bind:value={password} /></Cell>
     {:else if !member?.locked}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" note="Optional" placeholder="Four digits" bind:value={pin} /></Cell>{/if}
   </Cells>
