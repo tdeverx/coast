@@ -11,6 +11,8 @@ type Kept = {
   houses: { kind: string; name: string; since: number; story: string; ids: string[] }[]; worlds: { name: string; ids: string[] }[];
   person: { name: string; born: string; from: string; story: string; face: string }; roles: { id: string; as: string; note?: string }[];
   set: { name: string; story: string; ids: string[] }; cast: Record<string, Named[]>; scenes: { name: string; art: string }[];
+  /** By name, where a build was handed any. */
+  logos?: Record<string, string>;
   albums: { name: string; by: string; art: string }[]; show: { seasons: { art: string; episodes: Episode[] }[] }; going: { episodes: Episode[] };
 };
 export type Episode = { name: string; art: string; out?: string };
@@ -46,6 +48,7 @@ export const roles: { id: string; as: string; note?: string }[] = kept?.roles ??
 export const set = kept?.set ?? { name: 'The Harbour Trilogy', story: 'One town, three winters.', ids: movies.slice(0, 5).map(({ id }) => id) };
 export const castOf = (id: string): Named[] => kept?.cast[id] ?? faces.map(({ name, art }, i) => ({ name, art, as: ['The keeper', 'Ada', 'Captain Finch'][i % 3] }));
 export const scenes = kept?.scenes ?? wides(0, 6).map((title) => ({ name: title.name, art: wideOf(title) }));
+export const logoOf = (name: string) => kept?.logos?.[name];
 const covers = ['Slow Harbour', 'Glass Weather', 'Paper Lanterns', 'First Frost', 'Long Wave', 'Night Desk'];
 export const albums = kept?.albums ?? wides(0, 6).map((title, i) => ({ name: covers[i]!, by: 'June Alder', art: tallOf(title) }));
 const drawn = (many: number, start: number): Episode[] => wides(start, many).map((title, i) => ({ name: ['The crossing', 'Low water', 'A light on', 'Second bell', 'Fog', 'The long way', 'Home', 'What was left'][i % 8]!, art: wideOf(title) }));

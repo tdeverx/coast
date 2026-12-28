@@ -35,7 +35,7 @@
   const lengths = TIMES.map((time, i) => ({ ...time, titles: pool.movies.filter(({ minutes }) => minutes && minutes > 60 && minutes < time.to && minutes >= (TIMES[i - 1]?.to ?? 0)).slice(i * 2, i * 2 + 4) }));
   const roleOf = (id: string) => pool.roles.find((role) => role.id === id)?.as;
 
-  const seeds = wides(0, 3), because = $derived(pool.pick(['puss-in-boots', 'encanto', 'monsters-inc', 'game-of-thrones', 'gladiator', 'the-hobbit-the-desolation-of-smaug', 'killjoys', 'raised-by-wolves', 'black-mirror']).map((title, i) => ({ title, seed: [one('zootopia'), one('the-lord-of-the-rings-the-rings-of-power', 1), one('lanterns', 2)][Math.floor(i / 3)] ?? seeds[0]! })));
+  const seeds = wides(0, 3);
   const genre = pool.ofGenre('Animation', 0, 10).filter(({ wide }) => wide), from = pool.houses[0]!, theirs = pick(from.ids, 10);
   const lit = $derived((list: Known[]) => list.find(({ id }) => id === over) ?? list.find(({ wide }) => wide) ?? list[0]!);
   const wholes = $derived(on === 'genres' ? [{ name: 'Fantasy', titles: pool.ofGenre('Fantasy', 0, 12) }] : [{ name: 'For rainy days', titles: pick(['practical-magic', 'lake-house', 'heartstopper', 'the-gilded-age', 'ratatouille', 'stardust', 'casper', 'two-weeks']) }]);
@@ -50,15 +50,13 @@
   const and = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 
   const set = $derived(pick(pool.set.ids)), next = $derived(look === 'episodes' ? one('lanterns', 2) : (set.at(-1) ?? seeds[0]!));
-  const tonight: Channel[] = $derived(['HBO', 'AMC', 'Fox'].map((name, line) => ({ name, all: wides(line * 5 + 2, 3, pool.aired).map((title, i) => ({ id: `${line} ${title.id}`, name: title.name, line: `Season ${1 + ((line + i) % 4)}, episode ${2 + i * 3}`, art: wideOf(title), at: 19 * 60 + line * 30 + i * 60 + (i > 1 ? 30 : 0), minutes: i === 1 ? 90 : 60 })) })));
+  const tonight: Channel[] = $derived(['HBO', 'AMC', 'Prime Video'].map((name, line) => { const shows = wides(line * 5 + 2, 3, pool.aired); return { name, art: wideOf(shows[0]!), href: '#guide', all: shows.map((title, i) => ({ id: `${line} ${title.id}`, name: title.name, line: `Season ${1 + ((line + i) % 4)}, episode ${2 + i * 3}`, art: wideOf(title), at: 19 * 60 + line * 30 + i * 60 + (i > 1 ? 30 : 0), minutes: i === 1 ? 90 : 60 })) }; }));
   const week: Channel[] = $derived([0, 1, 2, 4, 6].map((days, line) => ({ name: days < 2 ? near(days) : ahead(days).toLocaleDateString('en-GB', { weekday: 'long' }), all: (made ? pick(house.ids, 12).filter(({ wide }) => wide) : wides(line * 2 + 20, 2, pool.aired)).slice(made ? line % 3 : 0, made ? (line % 3) + 1 : 2 - (line % 2)).map((title, i) => ({ id: `${line} ${title.id}`, name: title.name, line: `Episode ${line + 3}`, art: wideOf(title), at: 20 * 60 + (line % 2) * 30 + i * 90, minutes: 60 })) })));
 
-  let opened = $state<string>();
+  let opened = $state<string | undefined>('1 2');
   /** Every episode, and how far someone is: three seasons in the row would be the same again. */
-  const episodes = $derived(pool.seasons.flatMap((season, s) => season.episodes.map((episode, i) => { const at = s * 6 + i, seen = look === 'middle' && at < 8; return { ...episode, id: `${s} ${i}`, number: i + 1, season: i ? undefined : { place: s + 1, art: season.art }, seen, sealed: !seen && !(look === 'middle' && at === 8), left: look === 'middle' && at === 8 }; })));
-  $effect(() => { opened = look === 'middle' ? '1 2' : undefined; });
-  const slices = $derived(look === 'middle' ? 7 : 0);
-  const mine = pool.inProgress((title) => goingOf(title).type);
+  const episodes = $derived(pool.seasons.flatMap((season, s) => season.episodes.map((episode, i) => { const at = s * 6 + i, seen = at < 8; return { ...episode, id: `${s} ${i}`, number: i + 1, season: i ? undefined : { place: s + 1, art: season.art }, seen, sealed: at > 8, left: at === 8 }; })));
+    const mine = pool.inProgress((title) => goingOf(title).type);
 </script>
 
 {#snippet poster(title: Known, line?: string)}<Title title={card(title, line)} caption more={{ onpoint: point(title.id) }} />{/snippet}
@@ -66,10 +64,9 @@
 {#snippet follows(text: string, list: Known[])}{@const title = lit(list)}<Swap id={title.id} what={wideOf(title)} fit>{#snippet children(art)}<Cutout {text} {art} />{/snippet}</Swap>{/snippet}
 {#snippet programme({ id }: { id: string }, picture: Snippet)}{@const title = one(id.slice(id.indexOf(' ') + 1))}<Title title={card(title)} wide more={{ picture }} />{/snippet}
 
-{#snippet leftSays()}{@render named(one('lanterns', 2))}{/snippet}
 {#snippet likeSays()}<Text role="title">More like</Text>{@render named(one('zootopia'))}{/snippet}
 {#snippet meetsSays()}{@render named(one('practical-magic', 3))}<Text role="title" quiet>meets</Text>{@render named(one('agatha-all-along', 4))}{/snippet}
-{#snippet becauseSays()}{@const seed = (because.find(({ title }) => title.id === over) ?? because[0]!).seed}<Text role="title">Because you liked</Text><Swap id={seed.id} what={seed} fit>{#snippet children(title)}{@render named(title)}{/snippet}</Swap>{/snippet}
+{#snippet becauseSays()}<Text role="title">Because you liked</Text>{@render named(one('the-hobbit-the-desolation-of-smaug', 1))}{/snippet}
 {#snippet genreSays()}{@render follows('Animation', genre)}{/snippet}
 {#snippet fromSays()}<Text role="title">From</Text>{@render follows(from.name, theirs)}{/snippet}
 {#snippet beforeSays()}<Text role="title">Before</Text>{@render named(next)}{/snippet}
@@ -86,8 +83,7 @@
 {/snippet}
 
 {#if of === 'progress'}<Progress titles={mine} profile={look === 'profile'} />
-{:else if of === 'left-off'}
-  <Section title="Where you left off" says={leftSays} at={2} steps>{#each pool.going as episode, i (i)}<Title kind="episode" guide wide caption title={{ id: `going ${i}`, name: episode.name, wide: episode.art, tall: episode.art, line: `Season 1, episode ${i + 1}`, facts: i < 2 ? { watched: true } : i === 2 ? { left: 31 } : {} }} />{/each}</Section>
+{:else if of === 'name'}<Section title={look === 'plain' ? 'New to you' : on === 'for-you' ? 'Animation' : 'More like this'} href={look === 'plain' ? undefined : '#name'} steps>{#each look === 'plain' ? pick(['hexed', 'the-super-mario-galaxy-movie', 'the-devil-wears-prada-2', 'hoppers', 'jumanji-open-world', 'send-help', 'the-cat-in-the-hat', 'toy-story-5', 'the-sheep-detectives', 'heartland']) : genre as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
 {:else if of === 'numbers'}
   {#if look === 'top'}<Section title={made ? `Best of ${house.name}` : 'Top 10 movies'} foot={made} steps>{#each top as title, i (title.id)}<Rank place={i + 1} art={wideOf(title)}><Title title={card(title, `${41 - i * 3} plays`)} caption={!made} /></Rank>{/each}</Section>
   {:else if look === 'days'}<Section title={on === 'later' ? 'Not out yet' : 'Coming up'} steps>{#each coming as { title, days, first } (title.id)}{#if first}<Rank place={ahead(days).getDate()} label={near(days)} art={wideOf(title)}>{@render poster(title, title.kind === 'show' ? 'New season' : 'Comes out')}</Rank>{:else}{@render poster(title, title.kind === 'show' ? 'New season' : 'Comes out')}{/if}{/each}</Section>
@@ -102,11 +98,11 @@
 {:else if of === 'cutout'}
   {#if look === 'like'}<Section title="More like it" says={likeSays} steps>{#each pick(['puss-in-boots', 'elemental', 'monsters-inc', 'encanto', 'inside-out-2', 'turning-red', 'the-lego-movie', 'luca']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
   {:else if look === 'meets'}<Section title="Between two you know" says={meetsSays} steps>{#each pick(['stardust', 'mayfair-witches', 'lake-house', 'casper', 'the-school-for-good-and-evil', 'encanto', 'two-weeks', 'wicker']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
-  {:else if look === 'because'}<Section title="Because of what you liked" says={becauseSays} steps>{#each because as { title } (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
+  {:else if look === 'because'}<Section title="Because of what you liked" says={becauseSays} steps>{#each pick(['game-of-thrones', 'gladiator', 'stardust', 'the-mummy-returns', 'the-lord-of-the-rings-the-fellowship-of-the-ring', 'wonder-woman', 'the-school-for-good-and-evil', 'raised-by-wolves']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
   {:else if look === 'genre'}<Section title="Animation" says={genreSays} steps>{#each genre as title (title.id)}{@render poster(title, pool.lengthOf(title))}{/each}</Section>
   {:else if look === 'from'}<Section title={`From ${from.name}`} says={fromSays} steps>{#each theirs as title (title.id)}{@render poster(title, String(title.year))}{/each}</Section>
   {:else if look === 'whole'}
-    {#each wholes as { name, titles } (name)}{#snippet says()}<Cutout large text={name} art={lead(titles)} href="#cutout" />{/snippet}{#snippet end()}<Text quiet>{titles.length} titles, 3 seen</Text>{/snippet}<Section title={name} {says} {end} steps>{#each titles as title (title.id)}<Title title={card(title)} />{/each}</Section>{/each}
+    {#each wholes as { name, titles } (name)}{#snippet says()}<Cutout large text={name} art={lead(titles)} href="#cutout" />{/snippet}{#snippet end()}<Text quiet>{titles.length} titles, 3 seen</Text>{/snippet}<Section title={name} {says} {end} steps>{#each titles as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>{/each}
   {:else}{@const titles = set.slice(0, 4)}{#snippet says()}<Cutout large text="Start here" art={lead(titles)} />{/snippet}{#snippet end()}<Text quiet>9 hr 36 min</Text>{/snippet}<Section title="Start here" {says} {end} size="large" steps>{#each titles as title (title.id)}<Title title={card(title)} large />{/each}</Section>{/if}
 {:else if of === 'before'}
   <Section title={`Before ${next.name}`} says={beforeSays} end={beforeEnd} steps>
@@ -117,24 +113,25 @@
 {:else if of === 'in-time'}<Section title={`Over by ${clock(until)}`} says={timeSays} shown={String(until)} steps>{#snippet children(end)}{#each inTime(Number(end)) as { title, line } (title.id)}{@render poster(title, line)}{/each}{/snippet}</Section>
 {:else if of === 'stars'}<Section title={`You gave these ${stars} stars`} says={starsSay} shown={String(stars)} steps>{#snippet children(many)}{#each starred(Number(many)) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}{/snippet}</Section>
 {:else if of === 'loved'}<Section title="Friends love these" says={lovedSays} steps>{#each loved as { title } (title.id)}<Title title={card(title, pool.factsOf(title))} caption more={{ onpoint: point(title.id, true) }} />{/each}</Section>
-{:else if of === 'dont-miss'}<Section title="Don’t miss" size="large" steps>{#each pick(['wildwood', 'visionquest', 'forgotten-island', 'practical-magic-2', 'wicker', 'lanterns']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
+{:else if of === 'cards'}
+  {#if look === 'larger'}<Section title="Don’t miss" size="large" steps>{#each pick(['wildwood', 'visionquest', 'forgotten-island', 'practical-magic-2', 'wicker', 'lanterns']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>
+  {:else if on === 'person'}<Section title="Known for" steps>{#each pick(pool.roles.map(({ id }) => id), 12) as title (title.id)}<Title title={{ ...card(title, [title.name, title.year].filter(Boolean).join(', ')), name: roleOf(title.id) ?? title.name }} caption />{/each}</Section>
+  {:else if on === 'collection'}<Section title="In this collection" steps>{#each set as title (title.id)}{@render poster(title, [title.year, pool.lengthOf(title)].filter(Boolean).join(', '))}{/each}</Section>
+  {:else}<Section title="New to you" steps>{#each pick(['hexed', 'the-super-mario-galaxy-movie', 'the-devil-wears-prada-2', 'hoppers', 'jumanji-open-world', 'send-help', 'the-cat-in-the-hat', 'toy-story-5', 'the-sheep-detectives', 'heartland']) as title (title.id)}{@render poster(title, pool.factsOf(title))}{/each}</Section>{/if}
 {:else if of === 'large'}
-  <Section title={look === 'worth' ? 'Worth a look' : look === 'newest' ? 'Newest' : 'What comes next'} size={look === 'worth' ? 'normal' : 'large'} steps={look !== 'worth'}>{#each look === 'next' ? set.slice(2) : look === 'newest' ? pick(house.ids, 40).filter(({ wide }) => wide).slice(0, 6) : pick(['eternally-yours', 'visionquest', 'forgotten-island', 'wildwood']) as title (title.id)}<Title title={card(title, pool.factsOf(title))} large />{/each}</Section>
-{:else if of === 'plain'}
-  {#if look === 'posters'}<Section title={on === 'collection' ? 'In this collection' : 'New to you'}>{#each on === 'collection' ? set : pick(['hexed', 'the-super-mario-galaxy-movie', 'the-devil-wears-prada-2', 'hoppers', 'jumanji-open-world', 'send-help', 'the-cat-in-the-hat', 'toy-story-5', 'the-sheep-detectives', 'heartland']) as title (title.id)}<Title title={card(title)} />{/each}</Section>
-  {:else if look === 'line'}<Section title="Known for" steps>{#each pick(pool.roles.map(({ id }) => id), 12) as title (title.id)}<Title title={{ ...card(title, [title.name, title.year].filter(Boolean).join(', ')), name: roleOf(title.id) ?? title.name }} caption />{/each}</Section>
-  {:else}<Section title={pool.set.name} href="#plain">{#each set as title, i (title.id)}<Title title={card(title)} here={i === 1} />{/each}</Section>{/if}
-{:else if of === 'networks'}{@const [names, titles] = look === 'networks' ? [['HBO', 'Netflix', 'Prime Video', 'Disney+', 'Apple TV'], pool.shows] : [['Pixar', 'DreamWorks', 'A24', 'Lucasfilm', 'Ghibli'], pool.movies]}
-  <Section title={look === 'networks' ? 'Networks' : 'Studios'} steps>{#each names as name, i (name)}<World as="wall" {name} line={`${31 - i * 5} ${look === 'networks' ? 'shows' : 'movies'}`} arts={(i ? titles.slice(i * 7, i * 7 + 6) : pick(pool.houses[look === 'networks' ? 0 : 1]!.ids, 6)).map(tallOf)} onclick={() => {}} />{/each}</Section>
-{:else if of === 'worlds'}<Section title="Worlds" size="large" steps>{#each pool.worlds as { name, ids }, i (name)}{@const titles = pick(ids, 6, i * 4)}<World {name} line={`${12 + i * 3} titles`} arts={[lead(titles), ...titles.map(tallOf)]} onclick={() => {}} />{/each}</Section>
+  <Section title={look === 'worth' ? 'Worth a look' : look === 'newest' ? 'Newest' : 'What comes next'} size="large" steps>{#each look === 'next' ? set.slice(2) : look === 'newest' ? pick(house.ids, 40).filter(({ wide }) => wide).slice(0, 6) : pick(['eternally-yours', 'visionquest', 'forgotten-island', 'wildwood']) as title (title.id)}<Title title={card(title, pool.factsOf(title))} large />{/each}</Section>
+{:else if of === 'networks'}{@const [names, titles] = look === 'networks' ? [['HBO', 'Netflix', 'Prime Video', 'Disney+', 'Apple TV'], pool.shows] : [['Pixar', 'Walt Disney Pictures', 'Warner Bros.', 'Marvel Studios', 'A24'], pool.movies]}
+  <Section title={look === 'networks' ? 'Networks' : 'Studios'} steps>{#each names as name, i (name)}<World as="wall" {name} logo={pool.logoOf(name)} line={`${31 - i * 5} ${look === 'networks' ? 'shows' : 'movies'}`} arts={(i ? titles.slice(i * 7, i * 7 + 6) : pick(pool.houses[look === 'networks' ? 0 : 1]!.ids, 6)).map(tallOf)} onclick={() => {}} />{/each}</Section>
+{:else if of === 'worlds'}<Section title="Worlds" size="large" steps>{#each pool.worlds as { name, ids }, i (name)}{@const titles = pick(ids, 6, i * 4)}<World {name} logo={pool.logoOf(name)} line={`${12 + i * 3} titles`} arts={[lead(titles), ...titles.map(tallOf)]} onclick={() => {}} />{/each}</Section>
 {:else if of === 'collections'}
-  <Section title="Collections" foot steps><Deck name={pool.set.name} line={`${set.length} movies`} arts={set.slice(0, 3).map(tallOf)} onclick={() => {}} />{#each [['Toy boxes', 'toy-story,cars,bugs-life'], ['Pandora’s garage', 'wall-e,up,ratatouille'], ['Monster nights', 'monsters-inc,hotel-transylvania,casper'], ['Undercover', 'congeniality,heat,oceans-8'], ['Long roads', 'speed,lost-city,bullet-train']] as [name, ids], i (name)}<Deck name={name!} line={`${3 + i} movies`} arts={pick(ids!.split(','), 3, i * 3).map(tallOf)} onclick={() => {}} />{/each}</Section>
+  <Section title="Collections" foot steps><Deck name={pool.set.name} line={`${set.length} movies`} arts={set.slice(0, 3).map(tallOf)} onclick={() => {}} />{#each on === 'movie' ? [['Marvel, in order', 'agatha-all-along,visionquest,loki']] : [['Toy boxes', 'toy-story,cars,bugs-life'], ['Pandora’s garage', 'wall-e,up,ratatouille'], ['Monster nights', 'monsters-inc,hotel-transylvania,casper'], ['Undercover', 'congeniality,heat,oceans-8'], ['Long roads', 'speed,lost-city,bullet-train']] as [name, ids], i (name)}<Deck name={name!} line={`${3 + i} movies`} arts={pick(ids!.split(','), 3, i * 3).map(tallOf)} onclick={() => {}} />{/each}</Section>
 {:else if of === 'albums'}<Section title="Played a lot lately" foot steps>{#each pool.albums as { name, by, art } (name)}<Deck as="record" {name} line={by} arts={[art]} onclick={() => {}} />{/each}</Section>
 {:else if of === 'tickets'}
-  {#if look === 'nights'}<Section title="Nights with friends" steps>{#each pick(['encanto', 'gladiator', 'the-lego-movie', 'practical-magic', 'monsters-inc', 'speed', 'coco']) as title, i (title.id)}<Stub day={spoken(ahead(-3 - i * 9))} line={clock(20 * 60 + (i % 4) * 25)} faces={pool.some(i * 2, 2 + (i % 3))} art={tallOf(title)}><Title title={card(title)} /></Stub>{/each}</Section>
-  {:else}<Section title="Parties">{#each pick(['forgotten-island', 'zootopia', 'wildwood']) as title, i (title.id)}<Stub day={`${spoken(ahead(2 + i * 5))}, ${clock(20 * 60 + i * 30)}`} line={`Over at ${clock(20 * 60 + i * 30 + (title.minutes ?? 110))}`} faces={pool.some(i * 3, 3 + i)} art={wideOf(title)} tone={look === 'colour' ? (['info', 'success', 'warning'] as const)[i] : undefined} onclick={() => {}}><Card shape="wide" caption="inside" art={wideOf(title)} name={title.name} line={pool.lengthOf(title)} onclick={() => {}} /></Stub>{/each}</Section>{/if}
+  {@const nights = look === 'nights'}
+  <Section title={nights ? 'Nights with friends' : 'Parties'} steps>{#each pick(nights ? ['lanterns', 'gladiator', 'other-mommy', 'eternally-yours', 'speed', 'encanto'] : ['forgotten-island', 'zootopia', 'wildwood']) as title, i (title.id)}{@const at = 20 * 60 + (i % 4) * 30}{@const faces = pool.some(i * 3, 2 + (i % 3))}
+    <Stub day={`${spoken(ahead(nights ? -3 - i * 9 : 2 + i * 5))}, ${clock(at)}`} line={nights ? `With ${and(faces.map(({ name }) => name))}` : `Over at ${clock(at + (title.minutes ?? 110))}`} {faces} art={wideOf(title)} onclick={() => {}}><Card shape="wide" caption="inside" art={wideOf(title)} name={title.name} line={pool.lengthOf(title)} onclick={() => {}} /></Stub>{/each}</Section>
 {:else if of === 'guide'}
-  {#if look === 'tonight'}<Section title="On tonight" steps><Guide channels={tonight} start={19 * 60} now={20 * 60 + 22} says={clock}>{#snippet children(slot, picture)}{@render programme(slot, picture)}{/snippet}</Guide></Section>
+  {#if look === 'tonight'}<Section title="On tonight" steps><Guide channels={tonight} start={19 * 60} now={20 * 60 + 22} says={clock} onopen={() => {}}>{#snippet children(slot, picture)}{@render programme(slot, picture)}{/snippet}</Guide></Section>
   {:else}
     <Section title={made ? 'This week' : 'Your week'} steps={!made}>
       <!-- An hour is too wide for it to say anything on a phone, so each says its own day and time there. -->
@@ -142,7 +139,7 @@
       {:else}<Guide channels={week} start={20 * 60} says={clock}>{#snippet children(slot, picture)}{@render programme(slot, picture)}{/snippet}</Guide>{/if}
     </Section>
   {/if}
-{:else if of === 'episodes'}<Section title="Episodes" at={slices} steps>{#each episodes as episode (episode.id)}{#if episode.season}<Rank {...episode.season}>{@render slice(episode)}</Rank>{:else}{@render slice(episode)}{/if}{/each}</Section>
+{:else if of === 'episodes'}<Section title="Episodes" at={7} steps>{#each episodes as episode (episode.id)}{#if episode.season}<Rank {...episode.season}>{@render slice(episode)}</Rank>{:else}{@render slice(episode)}{/if}{/each}</Section>
 {:else if of === 'cast'}<Section title="Cast and crew" href="#cast">{#each pool.castOf(on === 'show' ? 'lanterns' : 'avengers-age-of-ultron') as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => {}} />{/each}</Section>
 {:else if of === 'trailers'}<Section title="Trailers">{#each pool.scenes.slice(0, 4) as { art }, i (i)}{@const name = ['Trailer', 'Final trailer', 'Teaser', 'Behind the scenes'][i]!}<Card shape="wide" caption {name} {art} badges={i ? [] : [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }]} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${name}`, onclick: () => {} }} onclick={() => {}} />{/each}</Section>
 {:else}

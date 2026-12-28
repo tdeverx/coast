@@ -5,7 +5,7 @@
   import Title from '../card/Title.svelte';
   import * as pool from './pool';
   import Row from './Row.svelte';
-  import { onOf, places, styles, type PlaceId, type Style } from './styles';
+  import { onOf, parts, places, styles, type PlaceId, type Style } from './styles';
   import Top from './Top.svelte';
 
   const named = () => styles.find(({ id, n }) => [id, String(n)].includes(location.hash.slice(1)));
@@ -52,6 +52,7 @@
       <Page aside={open}>
         <Lazy bind:this={all} label="Approved rows" gap="section" items={styles} key={({ id }) => id} kind={({ id }) => id} onlaid={laid}>{#snippet children(style)}
           <Stack>
+            {#if styles.find(({ part }) => part === style.part) === style}{@const { name, says } = parts[style.part]}<Section title={name} size="large" list><Text quiet>{says}</Text></Section>{/if}
             <Section title={style.name} href="#{style.id}" mark={String(style.n)} list><Text quiet>{says(style)}</Text></Section>
             <Row of={style.id} look={style.looks[0]!.id} on={style.looks[0]!.on[0]!} />
           </Stack>
@@ -72,7 +73,7 @@
 {#snippet blur()}<Edge at="right" shade shown={open} />{/snippet}
 {#snippet hub()}
   <Side label="Rows" {open} onclose={small ? () => (open = false) : undefined} page={beside}>
-    <Cells title="Approved rows">{#each styles as { id, n, name } (id)}<Cell label={name} value={String(n)} href="#{id}" />{/each}</Cells>
+    <Stack>{#each Object.entries(parts) as [part, { name }] (part)}<Cells title={name}>{#each styles.filter((style) => style.part === part) as { id, n, name } (id)}<Cell label={name} value={String(n)} href="#{id}" />{/each}</Cells>{/each}</Stack>
   </Side>
 {/snippet}
 {#snippet pill()}
