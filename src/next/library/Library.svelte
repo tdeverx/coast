@@ -15,13 +15,13 @@
   import Nothing from './Nothing.svelte';
   import Upcoming from './Upcoming.svelte';
   import Whole from './Whole.svelte';
-  import { allOf, halfwayOf, laterOf, sorts, type Sort } from './lists';
+  import { allOf, laterOf, sorts, type Sort } from './lists';
   let { place, list, onname }: { place?: Place; /** One list someone made, in the place of a place. */ list?: string; /** Hears what that is called. */ onname?: (name: string) => void } = $props();
   const bar = useBar(), may = $derived(page.data.capabilities);
   const known = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => known.stop);
   let sort = $state<Sort>('added');
-  const all = $derived(place?.type && allOf(place.type, place.name, sort)), halfway = $derived(place?.type && halfwayOf(place.type));
+  const all = $derived(place?.type && allOf(place.type, place.name, sort));
   /** Which lists turned out to have something. */
   let filled = $state<Record<string, boolean>>({});
   const told = (id: string) => (has: boolean) => { filled[id] = has; };
@@ -41,9 +41,6 @@
 {:else if place.type === 'movie' || place.type === 'show'}<Whole place={{ ...place, type: place.type }} {known} />
 {:else if all}
   <Page hero={filled[all.id] === false ? nothing : undefined}>
-    {#if filled[all.id] !== false}
-      {#if halfway}<ListOf list={halfway} quiet {known} />{/if}
-      <ListOf list={all} whole {known} end={order} onfilled={told(all.id)} />
-    {/if}
+    {#if filled[all.id] !== false}<ListOf list={all} whole {known} end={order} onfilled={told(all.id)} />{/if}
   </Page>
 {/if}

@@ -9,8 +9,6 @@ export const sorts: { value: Sort; label: string }[] = [{ value: 'added', label:
 export type List = { id: string; name: string; path: (page: number) => string };
 
 export const allOf = (type: LibraryType, name: string, sort: Sort): List => ({ id: `${type} ${sort}`, name, path: (page) => `library?${libraryTypeQuery(type, { page, sort })}` });
-/** What someone is in the middle of. An album is over before anyone needs to find it again. */
-export const halfwayOf = (type: LibraryType): List | undefined => (type === 'music' ? undefined : { id: `${type} halfway`, name: 'Halfway', path: (page) => `library?${libraryTypeQuery(type, { page, segment: 'continue' })}` });
 
 const kept: Record<LibraryType, string> = { movie: 'movie', show: 'show', music: 'album', book: 'book', comic: 'comic', game: 'game' };
 /** What was kept for later besides movies and shows, by type, so what stands together has one shape. */

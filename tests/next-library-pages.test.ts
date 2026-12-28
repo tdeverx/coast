@@ -4,7 +4,7 @@ import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
 import { laterOf } from '../src/next/library/later';
-import { answer, lotsOf, plain, shelvesOf } from '../src/next/library/sentence';
+import { answer, lotsOf, plain } from '../src/next/library/sentence';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, kind: 'movie', title: id, ...more }) as MediaView, first = new Date(2026, 0, 10);
 test('a day begins in the morning, so whoever is still up is on the evening before', () => {
@@ -50,12 +50,6 @@ test('each order has marks of its own', () => {
 test('the sentence leaves what it says', () => {
   const all = [title('a', { genres: [0], minutes: 80, seen: 2, stars: 5 }), title('b', { genres: [1], minutes: 140 }), title('c', { genres: [0, 1], minutes: 100, seen: 1 })], of = (more: Partial<typeof plain>) => answer(all, ['Drama', 'Comedy'], { ...plain, ...more }, 'movie').map(({ id }) => id).join('');
   expect([of({}), of({ genre: 'Drama' }), of({ seen: 'not' }), of({ seen: 'loved' }), of({ long: 'short' }), of({ long: 'evening' }), of({ genre: 'Comedy', long: 'two' }), of({ genre: 'Western' })]).toEqual(['abc', 'ac', 'bc', 'a', 'a', 'b', 'c', '']);
-});
-test('a shelf that would be too short is not there', () => {
-  const some = Array.from({ length: 9 }, (_, i) => title(`t${i}`, { stars: 5 - i / 2, added: `2024-01-0${i + 1}T00:00:00Z` }));
-  expect(shelvesOf(some, now, () => 0)).toMatchObject({ best: [], old: some.map(({ id }) => id) });
-  expect(shelvesOf([...some, title('ten', { stars: 1, seen: 2 })], now, () => 0).best).toHaveLength(10);
-  expect(shelvesOf(some.map((one) => ({ ...one, added: '2026-01-01T00:00:00Z' })), now).old).toEqual([]);
 });
 test('Later is by what someone can do with it now', () => {
   const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, kind: 'movie', here: true, soon: false, ...more });

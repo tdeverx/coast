@@ -61,14 +61,3 @@ export function lotsOf(titles: Shelved[], order: Order, kind: Kind, now = new Da
   const lots = [...found.values()], other = order === 'title' ? lots.findIndex(({ key }) => key === '#') : -1;
   return other < 0 ? lots : [...lots.slice(0, other), ...lots.slice(other + 1), lots[other]!];
 }
-
-/** by hand: how long something has to stand there to be forgotten, in days */
-const YEAR = 365, MANY = 20;
-const some = <Item>(all: Item[], many: number, dice: () => number) => all.map((one) => [dice(), one] as const).sort(([a], [b]) => a - b).slice(0, many).map(([, one]) => one);
-/** What stands over the sentence. A row that would be too short is not there. */
-export function shelvesOf(titles: ShelfTitle[], now = new Date(), dice = Math.random) {
-  const newest = [...titles].sort((a, b) => b.added.localeCompare(a.added)).slice(0, MANY), rated = titles.filter(({ stars }) => stars).sort((a, b) => b.stars! - a.stars! || (b.year ?? 0) - (a.year ?? 0));
-  const fresh = new Set(newest.map(({ id }) => id)), never = titles.filter(({ seen }) => !seen), ids = (all: ShelfTitle[]) => all.map(({ id }) => id);
-  const old = never.filter(({ added }) => now.getTime() - Date.parse(added) > YEAR * 86400000);
-  return { newest: ids(newest), best: rated.length < TEN ? [] : ids(rated.slice(0, TEN)), old: old.length < 3 ? [] : ids(some(old, MANY, dice)), leads: ids(some(never.filter(({ id }) => !fresh.has(id)).length ? never.filter(({ id }) => !fresh.has(id)) : titles, 8, dice)) }; // by hand: as many as it takes to find one with a wide picture
-}
