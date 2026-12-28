@@ -34,6 +34,9 @@ export type ArtistAnswer = {
 export type MusicAnswer = AlbumAnswer | ArtistAnswer | { kind: 'track'; album: string };
 export type MusicRows = { repeat: MusicCard[]; artists: MusicCard[]; singles: MusicCard[] };
 
+/** The words of a song, and when each line comes, in seconds. Empty where there are none. */
+export type SongLines = { lines: { at: number; text: string }[] };
+
 /** The songs of each disc. */
 export function discsOf(songs: Song[]): { disc: number; songs: Song[] }[] {
   const discs = new Map<number, Song[]>();

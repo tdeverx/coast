@@ -9,7 +9,7 @@ import { requireFeature } from '#lib/server/features.js';
 import { canonicalArtistTrackSql } from './artist-tracks.server';
 import { musicWorkCredits } from './credits.server';
 import { musicAlbumMembers } from './editions.server';
-import type { AlbumAnswer, ArtistAnswer, MusicAnswer, MusicCard, MusicRows } from './pages';
+import type { AlbumAnswer, ArtistAnswer, MusicAnswer, MusicCard, MusicRows, SongLines } from './pages';
 
 /** by hand: how many stand in a row, how many songs an artist is known to you for, and how many days a row looks back */
 const ROW = 20, SONGS = 20, WEEK = 7, SEASON = 90;
@@ -118,6 +118,21 @@ async function artistPage(userId: string, work: Work): Promise<ArtistAnswer> {
     records: all.flatMap(({ id, year, songs }) => { const item = cardOf(cards, id); return item ? [{ item, year: year ?? undefined, songs }] : []; }),
     alike: alike.flatMap((one) => cardOf(cards, one) ?? []),
   };
+}
+
+/** The words of a song and when each line comes, from the first server that plays it to this person and has them. */
+export async function songLines(userId: string, trackId: string, signal?: AbortSignal): Promise<SongLines> {
+  await requireFeature(userId, 'music');
+  const from = Array.from(await getDb().execute<{ connection: string; item: string }>(sql`select a.connection_id as connection,p.external_id as item from availability a join provider_items p on p.id=a.provider_item_id
+    join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
+    where a.media_id=${trackId} and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled and i.provider='jellyfin' order by a.verified_at desc,a.id limit 3`));
+  if (!from.length) return { lines: [] };
+  const { getJellyfin } = await import('#lib/providers/jellyfin/connection.server.js');
+  for (const { connection, item } of from) {
+    const lines = await getJellyfin(userId, connection as string).then(({ adapter }) => adapter.musicLyrics(item as string, signal));
+    if (lines.length) return { lines };
+  }
+  return { lines: [] };
 }
 
 /** What stands above all there is: what you had on this week, who you play, and what has one song. */

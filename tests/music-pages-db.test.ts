@@ -3,7 +3,7 @@ import { closeDb, getDb } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
 import type { AlbumAnswer, ArtistAnswer } from '../src/lib/music/pages';
-import { musicPage, musicRows } from '../src/lib/music/pages.server';
+import { musicPage, songLines, musicRows } from '../src/lib/music/pages.server';
 import { workShelf, worksCards } from '../src/lib/server/queries/work-shelves.server';
 
 const on = process.env.COAST_DB_TEST === '1', run = on ? test : test.skip;
@@ -93,4 +93,9 @@ run('a shelf of albums or books has what is here, and how far someone is', async
   await db.insert(s.readingProgress).values({ userId: me, workId: books[0]!.id, state: 'reading', page: 4 });
   expect((await workShelf(me, 'book')).titles.map(({ name, seen, year }) => [name, seen, year])).toEqual([['Anchor', 0, 1991], ['The Pier', 1, 1990]]);
   expect(workShelf(me, 'comic')).rejects.toThrow(); expect(workShelf(me, 'movie')).rejects.toThrow();
+});
+
+run('a song that cannot be played here is not asked about for its words', async () => {
+  expect(await songLines(me, gone.songs[0]!)).toEqual({ lines: [] });
+  expect(await songLines(other, slow.songs[0]!)).toEqual({ lines: [] });
 });

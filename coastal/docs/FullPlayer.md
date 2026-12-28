@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while. Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while. Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player. A song has nothing to hide, so there it stays, with the cover over a blur and a dark that come up out of the edge, as the side has.
+What is playing, on the whole screen. The picture comes out of the small player and goes back into it, and plays on all the while. Everything you can do stands in the pill of a `Chat`, which gets the same `hands`. Over a film that leaves after a while. Near its end `next` can take the screen, as a `Hero`: what plays goes on in the small player. A song has nothing to hide, so there it stays, with the cover, or the `record` it is on, over a blur and a dark that come up out of the edge, as the side has.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -17,6 +17,8 @@ What is playing, on the whole screen. The picture comes out of the small player 
 | `onskip` | `() => void` |  | On to the next song. |
 | `host` | `string` |  | Who has the controls, when that is someone else, like in a party. Then it can be looked at and not be touched. |
 | `words` | `string` |  | What is being said right now, for subtitles that are not in the picture. |
+| `lines` | `Line[]` |  | For a song: all of its words and when each line comes. They stand beside the record and go along by themselves, and a press on one goes there. Without them the record has the middle. |
+| `record` | `Pick<ComponentProps<typeof Vinyl>, 'name' \| 'art' \| 'tracks' \| 'on' \| 'onpick'>` |  | The record a song is on, in place of its cover: it turns while it plays, and a press on a ring plays that song. |
 | `look` | `Partial<Wording>` |  | What those look like, as someone set it. See `Words`. |
 | `volume` | `number` | `$bindable()` | From 0 to 100, for `M`, which mutes. Without it there is no volume, like on a phone, which has its own buttons for that. |
 | `muted` | `boolean` | `$bindable(false)` |  |
@@ -55,6 +57,7 @@ In the stage layer, while something has the whole screen, next to a `Player` in 
 - It is one picture: it sets off where the small player has it and lands where that will have it, whether that is pinned open or not. Meanwhile the frame of the small one is a window on it, so there are never two to see. It goes back into the pill meanwhile (`layout/flight.svelte.ts`). Without a `Player` it is simply there.
 - The page is out of reach and under black. A finger can pull the picture down: it follows, gets smaller and lets the page through. Let go past a third, or with a flick, it goes back to the small player.
 - A `film` is as large as fits. A double press, or `Z`, fills the screen with it. A `song` fills the screen with its cover, out of focus, and shows it whole in the middle.
+- With `record` a song stands on its record instead of its cover, see [Vinyl](Vinyl.md), over its cover out of focus. With `lines` as well its words stand beside it, on a phone under it, see [Verse](Verse.md). Leave out `lines` and the record glides to the middle.
 - The controls leave after five seconds without a hand, together with the pointer. They stay for a song, while it is paused, while a menu or one of the pill's pages is open, while someone is on the line and while the keyboard is on them. Any move, key or tap brings them back, and a tap sends them away.
 - It draws none of them itself: they stand in the pill of a `Chat`, see [Controls](Controls.md), and the picture stays as it is behind it. `Hands` goes between the two. What a film can be set to and what comes next are `pages` of that pill.
 - While that `Chat` stands where the subtitles do, in the middle or on a phone, those come up at the top.

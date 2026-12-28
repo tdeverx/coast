@@ -276,6 +276,7 @@ export const handler: RequestHandler = async (event) => {
       const pages = await import('#lib/music/pages.server.js');
       return Response.json(await (path.length === 2 ? pages.musicRows(uid, request.signal) : pages.musicPage(uid, uuid(path[1]), request.signal)));
     }
+    if (path[0] === 'music' && path[2] === 'lyrics' && path.length === 3 && method === 'GET') return Response.json(await (await import('#lib/music/pages.server.js')).songLines(uid, uuid(path[1]), request.signal));
     if(path[0]==='music' && path[2]==='children' && path.length===3 && method==='GET')return Response.json(await musicChildren(uid,path[1],url,request.signal));
     if(path[0]==='music' && path[2]==='history' && path.length===3 && method==='GET')return Response.json(await withReadCancellation(request.signal,()=>musicHistory(uid,uuid(path[1]),Number(url.searchParams.get('page')??1))));
     if(path[0]==='music' && path[2]==='history' && path.length===4 && method==='DELETE')return Response.json(await removeMusicListen(uid,uuid(path[1]),uuid(path[3])));
