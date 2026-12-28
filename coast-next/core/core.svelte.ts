@@ -1,6 +1,6 @@
 // Where someone is, what each page is set to and how the demo is set. No looks in here.
 import { getContext, setContext, tick } from 'svelte';
-import { changed, chosen, type Setting } from '../../src/next/narrow';
+import { changed, wordsOf, type Setting } from '../../src/next/narrow';
 import { answer, plain, settingsOf, type Order, type Said } from '../../src/next/library/sentence';
 import { Picks } from '../card/picks.svelte';
 import * as pool from '../row-styles/pool';
@@ -35,8 +35,6 @@ const read = (): At => {
   return page && id && (page !== 'title' || titleOf(id)) && (!typed.includes(page) || parts.some(({ value }) => value === id)) ? { page, id } : { page: 'for-you' };
 };
 const hashOf = ({ page, id }: At) => (id ? `${page}-${page === 'library' ? id : encodeURIComponent(id)}` : page);
-/** As it reads inside a sentence. */
-const low = (label: string) => label[0]!.toLowerCase() + label.slice(1);
 const isKind = (kind: string): kind is Kind => kind in works;
 export class Core {
   at = $state.raw<At>(read());
@@ -59,9 +57,14 @@ export class Core {
   /** It is about one thing, whose name is large at its top. */
   readonly isOne = $derived(pageOfOne.includes(this.at.page));
   readonly isLibrary = $derived(this.at.page === 'library');
-  /** Rows or the grid. Only the library has both. */
-  readonly way = $derived(this.isLibrary ? 'library' : ['suggestions', 'genre', 'studio', 'person'].includes(this.at.page) ? 'suggestions' : undefined);
-  readonly before = $derived(this.page.menu || (this.way && !this.trail.length) ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : 'For You');
+  /** The two ways to see the same, at the foot: home as rows or as the guide, and the library as rows or as the grid. */
+  readonly ways = $derived.by(() => {
+    const { page } = this.at;
+    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Guide' }];
+    return this.isLibrary || (['suggestions', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'suggestions', label: 'Suggestions' }, { value: 'library', label: 'Library' }] : [];
+  });
+  readonly way = $derived(this.ways.some(({ value }) => value === this.at.page) ? this.at.page : this.ways[0]?.value);
+  readonly before = $derived(this.page.menu || (this.way && !this.trail.length) ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
 
   /** Which part of your progress, the same in its row and on its page. */
   part = $state<View>('continue');
@@ -100,21 +103,21 @@ export class Core {
     const all: Setting[] = [
       { key: 'part', label: 'Kind', icon: partOf(part).icon, value: part, plain: part, choices: inLibrary, set: (to) => this.ask({ part: to as Part, ...((to === 'album' || to === 'person') && { genre: '' }), ...((to === 'person' || part === 'person') && { from: '' }) }) },
       { key: 'from', label: 'From', icon: 'library', value: from, choices: part === 'person' && !from ? sources('').slice(0, 1) : sources(from), set: (from) => this.ask({ from }) },
-      ...rest.filter(({ key }) => part !== 'person' || key === 'order').map((one): Setting => (one.key === 'genre' ? { ...one, choices: one.choices.map((choice) => ({ ...choice, short: `in ${choice.value || 'every genre'}` })) } : one.key === 'order' && this.#order ? { ...one, choices: one.choices.map((choice) => (choice.value === 'place' ? { ...choice, label: this.#order! } : choice)) } : one)).map((one) => (part === 'person' && one.key === 'order' ? { ...one, choices: one.choices.slice(0, 1) } : one)),
+      ...rest.filter(({ key }) => part !== 'person' || key === 'order').map((one): Setting => (one.key === 'order' && this.#order ? { ...one, choices: one.choices.map((choice) => (choice.value === 'place' ? { ...choice, label: this.#order! } : choice)) } : one)).map((one) => (part === 'person' && one.key === 'order' ? { ...one, choices: one.choices.slice(0, 1) } : one)),
     ];
     return all.filter(({ choices }) => choices.length > 1);
   });
-  /** How each of them reads, one after the other. */
-  readonly words = $derived(this.settings.map((setting) => {
-    const { value, short, label } = chosen(setting);
-    return { setting, word: short ?? (setting.key === 'part' || value === 'title' ? label : value ? low(label) : setting.key === 'from' ? this.asked.part === 'person' ? 'from everything' : 'from the whole library' : `in ${low(label)}`) };
-  }));
+  /** What the menu beside the switch has: all but the type, which is chosen where someone comes in. */
+  readonly filters = $derived(this.settings.filter(({ key }) => key !== 'part'));
+  /** What of it is set, in a few words. */
+  readonly words = $derived(wordsOf(this.filters));
   readonly set = $derived(changed(this.settings).length > 0);
   clear = () => { for (const { choices, plain = choices[0]!.value, set } of changed(this.settings)) set(plain); };
 
   /** The other way to see the same: that type, that genre, that studio. */
-  turn = (to: 'suggestions' | 'library') => {
+  turn = (to: string) => {
     const { page, id } = this.at;
+    if (to === 'for-you' || to === 'guide') return this.go({ page: to });
     this.#turned = true;
     if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${pool.houses[1]!.name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
     const { part, from, genre } = this.asked, what = from.split(':')[0];

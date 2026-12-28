@@ -14,7 +14,7 @@
   const art = (lot: Lot) => { const all = lot.ids.map((id) => entryOf(id, '')), found = all.find((one) => ('title' in one ? one.title.wide : 'work' in one && one.work.wide)) ?? all[0]!; return 'title' in found ? pool.wideOf(found.title) : 'work' in found ? found.work.wide ?? found.work.art : 'person' in found ? found.person.art : undefined; };
 </script>
 
-{#snippet none()}<Empty sky="night" title="Nothing like that" line="Try fewer words at the foot."><Button material="clear" icon="refresh" label="Back to everything" onclick={() => core.clear()} /></Empty>{/snippet}
+{#snippet none()}<Empty sky="night" title="Nothing like that" line="Try fewer filters."><Button material="clear" icon="refresh" label="Back to everything" onclick={() => core.clear()} /></Empty>{/snippet}
 
 <Section title="Library" alone list="whole" shown={JSON.stringify([core.at.id, core.saidNow])} instead={lots.length ? undefined : none}>
   <Letters label="Go to" marks={marksOf(lots, order)} {at} onto={(id) => { at = id; list?.show(id); }}>
