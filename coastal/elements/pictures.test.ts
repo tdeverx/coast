@@ -91,3 +91,15 @@ test('the next film in the same element is waited for anew', () => {
   film.picture(); screen();
   expect(drawn.times).toBe(1);
 });
+
+test('a film that runs for a second and tells of nothing is given up on, one that tells is not', () => {
+  const said = { silent: 0 }, film = new Film();
+  const leave = pictures(film as unknown as HTMLVideoElement, () => {}, frames, () => { said.silent += 1; });
+  film.readyState = 4;
+  const run = (seconds: number, tells: boolean) => { for (let i = 0; i < seconds * 50; i++) { film.currentTime += 0.02; if (tells) film.picture(); screen(); } };
+  run(3, true); run(0.9, false);
+  expect(said.silent).toBe(0);
+  run(0.2, false);
+  expect(said.silent).toBeGreaterThan(0);
+  leave();
+});

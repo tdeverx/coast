@@ -24,7 +24,8 @@ Where a film that plays in a `Reel` is to be seen. `Player` and `FullPlayer` mak
 
 - It fills what it stands in. Cut to fit as it comes, or with all of it in sight with `whole`.
 - Until the film has a first picture there is nothing of it, so what is under it shows, like its still.
-- It draws a picture only once the film has it. Asking a film that is still loading or jumping can stop the whole page in Safari.
+- In Safari it draws a picture only once the film tells of it. Asking a film that is still loading or jumping can stop the whole page in Safari.
 - After a jump while the film stands still, Safari can keep the picture from before it. The film then goes back a tenth of a second, at most three times, which brings the right one.
 - Several can show the same film at once. The glass over it follows it, as with any picture.
+- A film that runs for a second in Safari and tells of no picture, like that of a guest in a party, is not drawn at all. The film itself then goes to the largest mirror, and back to its `Reel` when that is gone. The glass does not see it there.
 - A film from a server that does not allow its pictures to be read is still shown. Only the glass over it cannot bend it.
