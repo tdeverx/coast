@@ -196,7 +196,7 @@ export const reviewsBy = (name: string): Review[] => (name === YOU ? [{ ...revie
 /** What all friends think, the newest first. */
 export const reviews = names.slice(0, 7).flatMap(reviewsBy).sort((a, b) => a.days - b.days);
 /** What friends think of one thing. A show you are in the middle of keeps their words for the end. */
-export const reviewsOf = (thing: Thing): Review[] => { const had = reviews.filter(({ id }) => id === thing.id), from = thing.id.length; return [...had, ...at(names.filter((name) => !had.some(({ who }) => who[0] === name)), from, 3 - Math.min(3, had.length)).map((name, n) => ({ ...reviewOf(name, { ...thing, who: [name], days: 3 + n * 4, stars: [5, 4, 3][(from + n) % 3]!, did: '' }, n + 1), sealed: thing.title?.kind === 'show' }))]; };
+export const reviewsOf = (thing: Thing): Review[] => { const had = reviews.filter(({ id }) => id === thing.id), from = thing.id.length; return [...had, ...at(names.filter((name) => name !== 'Elio' && !had.some(({ who }) => who[0] === name)), from, 3 - Math.min(3, had.length)).map((name, n) => ({ ...reviewOf(name, { ...thing, who: [name], days: 3 + n * 4, stars: [5, 4, 3][(from + n) % 3]!, did: '' }, n + 1), sealed: thing.title?.kind === 'show' }))]; };
 /** What you finished and haven't said anything about. */
 export const unsaid = seen(plain[9 % plain.length]!, 'You watched it last night');
 

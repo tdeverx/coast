@@ -9,12 +9,11 @@
   import Best from './Best.svelte';
   import { behindOf, between, dateOf, near, names, nights, pictureOf, reviewsBy, saidBy, seen, someone, top, wallOf, yours, type Thing } from './data';
   import Going from './Going.svelte';
-  import Line from './Line.svelte';
   import Night from './Night.svelte';
   import Now from './Now.svelte';
   import One from './One.svelte';
   import People from './People.svelte';
-  import Review from './Review.svelte';
+  import Thought from './Thought.svelte';
   import { useCompany, type Look } from './state.svelte';
   let { name }: { name?: string } = $props();
   const core = useCore(), company = useCompany(), one = $derived(someone(name)), both = $derived(one.you ? undefined : between(one.name));
@@ -44,8 +43,8 @@
 
 {#key one.name}<Page {hero}>{#if !closed}
   {#if one.now && !one.you}<Section title="Watching now" steps><Now who={one} /></Section>{/if}
-  <Section title="Reviews" list>{#each thought as it (it.key)}<Review one={it} on="person" />{/each}</Section>
-  <Section title="Comments" foot steps>{#each said as it (it.key)}<Line one={it} />{/each}</Section>
+  <Section title="Reviews" steps>{#each thought as it (it.key)}<Thought one={it} on="person" />{/each}</Section>
+  <Section title="Comments" steps>{#each said as it (it.key)}<One one={it} line={`${it.where}, “${it.says}”`} />{/each}</Section>
   <Going who={one} />
   <Best title="Movies" things={one.movies} />
   <Best title="Shows" things={one.shows} />

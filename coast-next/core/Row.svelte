@@ -17,12 +17,13 @@
   import Screen from './Screen.svelte';
   import Work from './Work.svelte';
   import { reviewsOf, seen as thingOf, talks } from '../together/data';
-  import Entry from '../together/Entry.svelte';
   import { social } from '../together/hooks';
-  import Review from '../together/Review.svelte';
+  import Thought from '../together/Thought.svelte';
   import Round from '../together/Round.svelte';
+  import { useCompany } from '../together/state.svelte';
   let { one }: { one: Spec } = $props();
   const core = useCore();
+  const company = useCompany();
   let row = $state<ReturnType<typeof Section>>(), near = $state<number>();
   // svelte-ignore state_referenced_locally
   let opened = $state(one.slices?.find(({ left }) => left)?.id);
@@ -50,7 +51,7 @@
 {#if one.as === 'approved'}<Approved of={one.row!.of as 'cards'} look={one.row!.look} on={one.row!.on} />
 {:else if one.as === 'places'}<Places />
 {:else if one.as === 'talk'}{@const talk = talks.find(({ key }) => key === one.talk)}{#if talk}<Round {talk} bare />{/if}
-{:else if one.as === 'reviews'}{@const title = pool.screen.find(({ id }) => id === one.talk)}{#if title}<Section title={one.name} list>{#each reviewsOf(thingOf(title)) as it (it.key)}<Review one={it} on="thing" />{/each}<Entry hint="What you thought of it" onwrite={() => social.review(thingOf(title))} /></Section>{/if}
+{:else if one.as === 'reviews'}{@const title = pool.screen.find(({ id }) => id === one.talk)}{#if title}{@const thing = thingOf(title)}<Section title={one.name} steps>{#snippet end()}<Button icon="star" label={company.stars(thing) ? 'Your review' : 'Review'} onclick={() => social.review(thing)} />{/snippet}{#each [...company.reviewed.filter(({ id, stars }) => id === thing.id && stars), ...reviewsOf(thing)] as it (it.key)}<Thought one={it} on="thing" />{/each}</Section>{/if}
 {:else if one.as === 'progress'}<Section title={one.name} href={`#library-${idOf({ part: core.kindNow, from: core.partNow })}`} end={segments} shown={core.partNow}>{#if watched}{#each inPart(core.partNow, (core.kindNow || 'all') as Of).slice(0, 12) as it (it.title.id)}<One one={it} />{/each}{:else}{#each going[core.kindNow as Exclude<Kind, 'album'>][part] as work (work.id)}<Work {work} />{/each}{/if}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list>
