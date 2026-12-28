@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import {and, eq, inArray, ne, sql} from 'drizzle-orm';
+import {and, eq, inArray, ne, or, sql} from 'drizzle-orm';
 import {categoryEnabled} from '#lib/experimental.js';
 import {progressExperimentSchema,progressExperimentTabs,profileProgressExperimentTabs, type ProgressExperimentContent} from '#lib/progress-experiment.js';
 import {progressOptionsSchema} from '#lib/progress.js';
@@ -61,6 +61,12 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   // The answer is the same for every title of a category, so ask once per category instead of once per title.
   const sharedCategory=(shared:string)=>sql`${s.works.category}=any(array(select category from unnest(array['screen','music','game','book','comic']) category
     where social_visible(${userId}::uuid,${viewerId}::uuid,${shared},category)))`;
+  // Continue's reading IDs already passed the viewer's source check, including
+  // audiobook access. The generic availability table only knows the readable file.
+  const checkedReading = options.view === 'continue' && options.scope === 'available' && reading.length > 0;
+  const source = options.scope !== 'available' || (checkedReading && options.category === 'reading')
+    ? undefined
+    : or(checkedReading ? inArray(s.works.kind, ['book', 'comic']) : undefined, hasPermittedWorkSource(viewerId, options.category));
   const where=and(
     sql`${s.works.id}=any(${`{${candidates.join(',')}}`}::uuid[])`,enabledCategories(sql`${s.works.category}`,config),
     ne(s.works.category,'music'),
@@ -68,7 +74,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
     sharedCategory(section),
     options.view==='next'?sharedCategory('collection'):undefined,
     options.kind==='all'?undefined:options.kind==='show'?inArray(s.works.kind,['show','season','episode']):eq(s.works.kind,options.kind),
-    options.scope==='available'?hasPermittedWorkSource(viewerId,options.category):undefined,
+    source,
   );
   const [count]=await getDb().select({total:sql<number>`count(*)::int`}).from(s.works)
     .leftJoin(s.media,eq(s.media.id,s.works.id)).where(where);
@@ -93,7 +99,7 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
   signal?.throwIfAborted();
   const presentation = options.view==='continue' || options.view==='next' ? options.view : options.view==='dropped' ? undefined : 'saved';
   const visibleIds=visible.map(row=>row.id);
-  // With only what can be played asked for, all of it can.
+  // For books, readingCards distinguishes a readable file from a listening grant.
   const [cards,playable]=await Promise.all([workCards(userId,viewerId,visibleIds,!saved,presentation),
     options.scope==='available'?new Set(visibleIds):permittedWorkSources(viewerId,visibleIds,options.category)]);
   let items=cards;
@@ -112,7 +118,10 @@ async function progressExperimentRead(userId:string,raw:unknown,{preview,signal,
       return group?{...item,captionSubtitle:group.title,captionSubtitleHref:`/media/reading-collection/${group.id}`}:item;
     });
   }
-  for(const item of items)item.available=playable.has(('workId' in item?item.workId:undefined)??item.id);
+  for(const item of items) {
+    if (checkedReading && (item.kind === 'book' || item.kind === 'comic')) continue;
+    item.available=playable.has(('workId' in item?item.workId:undefined)??item.id);
+  }
   if(screen||history){
     const screenItems=items.filter((item):item is import('#lib/ui/types.js').MediaView=>!('href' in item));
     decorateProgressCards(screenItems,screen?.sequenceById??new Map(),history?options.view:view);
