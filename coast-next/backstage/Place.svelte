@@ -4,6 +4,7 @@
   import Row from '../row-styles/Row.svelte';
   import Top from '../row-styles/Top.svelte';
   import type { Stage } from './stage.svelte';
+  import Canvas from './Canvas.svelte';
   import Thing from './Thing.svelte';
   import { earlier, lotsOf, rooms, type RoomId } from './things.svelte';
   import Today from './Today.svelte';
@@ -77,6 +78,7 @@
     {#if step.id === 'coast'}<Cells label="Coast"><Cell icon="checkCircle" tone="success" label="Coast" value="Works" /><Cell icon="bell" label="Needs you" value={String(stage.needs.length)} opens open={stage.trail.includes('needs')} onclick={() => stage.open('needs')} /></Cells>
     {:else}<Cells label={nameOf(step.id)}>{#each lotsOf(stage.of(step.id as RoomId)) as { name, all } (name)}{#if name}<Cell heading label={name} />{/if}{#each all as one (one.id)}<Thing {one} {stage} line />{/each}{/each}</Cells>{/if}
   {/snippet}</Flow>
+{:else if n === 7}<Canvas {stage} />
 {:else}
   <Page hero={home}><Row of="cutout" look="like" on="for-you" /><Row of="large" look="worth" on="for-you" /><Row of="cards" look="usual" on="for-you" /></Page>
 {/if}

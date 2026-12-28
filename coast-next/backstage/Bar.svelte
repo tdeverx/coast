@@ -19,7 +19,7 @@
     else if (event.key === 'Escape') { event.stopPropagation(); hide(); button?.focus({ preventScroll: true }); }
   };
   /** Way 6 has no page, so whoever is there is still on For You. */
-  const here = $derived(stage.at.n === 6 && !stage.deep ? 'For You' : 'Backstage'), before = $derived(stage.deep ? 'Backstage' : undefined);
+  const here = $derived(stage.at.n === 6 && !stage.deep ? 'For You' : 'Backstage'), before = $derived(stage.deep || stage.auto ? 'Backstage' : undefined);
 </script>
 
 {#snippet menu(taken: boolean, into: HTMLElement | undefined)}
@@ -29,7 +29,7 @@
     <Cell icon="list" label="Lists" disabled /><Cell icon="layers" label="Genres" disabled /><Cell icon="library" label="Library" disabled opens />
     <Divider />
     {#if stage.at.n === 6 || !stage.at.n}<Cell icon="server" label="Backstage" pressed={!stage.at.n} onclick={() => { leave(); if (stage.at.n) stage.trail = ['backstage']; }} />
-    {:else}{#each rooms as { id, name, icon } (id)}<Cell {icon} label={name} pressed={(stage.at.n === 2 ? stage.at.room : undefined) === id} onclick={() => { leave(); stage.jump(id); }} />{/each}{/if}
+    {:else}{#each rooms as { id, name, icon } (id)}<Cell {icon} label={name} pressed={(stage.at.n === 2 || (stage.at.n === 7 && !stage.at.all) ? stage.at.room : undefined) === id} onclick={() => { leave(); stage.jump(id); }} />{/each}{/if}
   </Stack>{/snippet}</Fold>
 {/snippet}
 

@@ -1,5 +1,5 @@
 <!--
-  Backstage laid out six ways, and as it is today. The button at the foot goes from one to the next.
+  Backstage laid out seven ways, and as it is today. The button at the foot goes from one to the next.
   `#2` is a way, `#2-people` a part of it, so the way back of the browser works too. With `?clean` that button is gone.
   `?one` is Backstage as the whole of Coast takes it in: our suggestion, the grid with who is watching on top.
 -->
@@ -22,10 +22,18 @@
   const { at, way } = $derived(stage), n = $derived(at.n), side = $derived(!!stage.trail.length && !hub.open);
   $effect(() => { if (n) last = n; });
   const step = (by: number) => stage.go(ways[(ways.indexOf(way) + by + ways.length) % ways.length]!.n);
-  const covered = $derived(screen.narrow && (side || hub.open)), footed = $derived([1, 2, 3, 4].includes(n) && !stage.deep && !(screen.phone && stage.searching));
+  const covered = $derived(screen.narrow && (side || hub.open)), footed = $derived([1, 2, 3, 4, 7].includes(n) && !stage.deep && !(screen.phone && stage.searching));
+  const onkeydown = (event: KeyboardEvent) => {
+    const inside = (what: string) => !!(event.target as Element).closest?.(what);
+    if (event.defaultPrevented || telling || inside('input, textarea')) return;
+    if (event.key === 'Escape' && side) { event.preventDefault(); if (stage.trail.length > 1) stage.back(); else stage.close(); }
+    else if (event.key === 'Escape' && stage.auto) stage.page([]);
+    const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (by && !one && !stage.deep && !inside('[role=radiogroup], [role=group]')) step(by);
+  };
 </script>
 
-<svelte:window onhashchange={stage.hear} onscroll={stage.scrolled} onkeydown={(event) => { if (event.defaultPrevented || telling || (event.target as Element).closest?.('[role=radiogroup], [role=group], input, textarea')) return; if (event.key === 'Escape' && side) { event.preventDefault(); if (stage.trail.length > 1) stage.back(); else stage.close(); } const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by && !one && !stage.deep) step(by); }} />
+<svelte:window onhashchange={stage.hear} onscroll={stage.scrolled} {onkeydown} />
 
 {#snippet content()}<Within {stage} />{/snippet}
 {#snippet bar()}
@@ -39,7 +47,7 @@
 {#snippet names()}{#each ways as { n: one, name } (one)}<Cell label={one ? `${one}. ${name}` : name} pressed={one === n} onclick={() => stage.go(one)} />{/each}{/snippet}
 {#snippet switcher()}<Surface fit><Button bare icon="left" label="The way before" onclick={() => step(-1)} /><Button label={n ? `${n}. ${way.name}` : way.name} menu={names} /><Button bare icon="right" label="The next way" onclick={() => step(1)} /><Button bare icon="history" label={n ? 'As it is today' : `Back to ${last}`} pressed={!n} onclick={() => stage.go(n ? 0 : last)} /><Button bare icon="info" label="About this way" opens="dialog" onclick={() => (telling = true)} /></Surface>{/snippet}
 
-{#snippet blur()}<Edge at="right" shade shown={(side || hub.open) && !hub.canvas} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={(side || hub.open) && !hub.canvas && (![5, 7].includes(n) || !!stage.deep || screen.narrow)} />{/snippet}
 {#snippet sides()}
   <HubSide {hub} />
   <Beside {stage} open={side} />

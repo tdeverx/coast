@@ -15,7 +15,7 @@
   import { together } from '../materials/together';
   import { useAside } from './aside.svelte';
   import type { FlowPlace, FlowStep, FlowWay } from './flow';
-  let { label, title, steps, lit, at, whole = $bindable(true), within = false, full = false, aside = false, onadd, start, children }: {
+  let { label, title, steps, lit, at, whole = $bindable(true), within = false, full = false, aside = false, onadd, takes = () => true, start, children }: {
     /** For a screen reader. */
     label: string;
     /** Its name, on the canvas over the first step. */
@@ -24,7 +24,7 @@
     steps: T[];
     /** What something passed on its way, by the ids of steps and by `step/way`. Those lines are bright. See `passed`. */
     lit?: ReadonlySet<string>;
-    /** What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes near and to the middle, and once there is none any more, all of it is in sight again. */
+    /** What is being looked at or set up: the `id` of a step, a whole way as `step/way`, or the place where one is to come in. It comes near and to the middle, and once there is none any more, all of it is in sight again. */
     at?: string | FlowPlace;
     /** All of it is in sight. A hand that moves the canvas ends that, and setting it brings it back. */
     whole?: boolean;
@@ -36,6 +36,8 @@
     aside?: boolean;
     /** Something is to come in at a place. Every line then gets a plus for it. */
     onadd?: (place: FlowPlace) => void;
+    /** Whether something can come in at a place, for when it can't everywhere. Without this it can. */
+    takes?: (place: FlowPlace) => boolean;
     /** Stands in the middle while there are no steps. */
     start?: Snippet;
     /** Draws a step, one panel wide. */
@@ -54,6 +56,7 @@
     const leave = together(view, read), stop = resized(read, page, view);
     return () => { leave(); stop(); };
   };
+  const open = (place: FlowPlace) => !!onadd && takes(place);
   const adds = (place: FlowPlace) => typeof at === 'object' && at.after === place.after && at.way === place.way;
   let view = $state<HTMLElement>(), sheet = $state<HTMLElement>(), dots = $state<HTMLElement>(), roams: ReturnType<typeof roam> | undefined;
   const key = $derived(typeof at === 'object' ? `${at.after}/${at.way ?? ''}` : at);
@@ -67,7 +70,9 @@
     const wide = sheet!.offsetWidth, one = key && sheet!.querySelector<HTMLElement>('[data-at]');
     if (!one) return whole ? fits({ x: -wide / 2, y: 0, width: Math.max(1, wide), height: Math.max(1, sheet!.offsetHeight) }, room()) : undefined;
     const all = sheet!.getBoundingClientRect(), box = one.getBoundingClientRect(), zoom = all.width / wide || 1;
-    return fits({ x: (box.left - all.left) / zoom - wide / 2, y: (box.top - all.top) / zoom, width: Math.max(1, box.width / zoom), height: Math.max(1, box.height / zoom) }, room());
+    const there = { x: (box.left - all.left) / zoom - wide / 2, y: (box.top - all.top) / zoom, width: Math.max(1, box.width / zoom), height: Math.max(1, box.height / zoom) }, clear = room();
+    // A way that is too long to read in one go is seen from its start. by hand: as small as its words are still read
+    return fits(one.matches('.way') ? { ...there, height: Math.min(there.height, clear.height / Math.min(0.7, clear.width / there.width)) } : there, clear);
   };
   $effect(() => {
     if (!view || !sheet || !dots) return;
@@ -86,7 +91,15 @@
   });
   /** Something else is looked at, or all of it again. That a hand took it is no reason to go anywhere. */
   let looked = untrack(() => ({ key, whole }));
-  $effect(() => { const goes = key !== looked.key || (whole && !looked.whole); looked = { key, whole }; if (goes) untrack(() => roams?.go()); });
+  /** More steps or fewer move the others along. What it opened from, or closes into, stays under the eye until the canvas goes on from there. */
+  const stood = (id?: string) => { const box = id && sheet?.querySelector(`[data-step="${CSS.escape(id)}"]`)?.getBoundingClientRect(); return box ? { x: box.left + box.width / 2, y: box.top } : undefined; };
+  let was: { id: string; x: number; y: number } | undefined;
+  $effect.pre(() => {
+    void steps;
+    const next = key?.split('/')[0];
+    untrack(() => { was = undefined; for (const id of [looked.key?.split('/')[0], next]) { const at = stood(id); if (at) { was = { id: id!, ...at }; break; } } });
+  });
+  $effect(() => { const goes = key !== looked.key || (whole && !looked.whole); looked = { key, whole }; if (!goes) return; untrack(() => { const now = stood(was?.id); if (was && now) roams?.shift(was.x - now.x, was.y - now.y); roams?.go(); }); });
   /** Someone goes through it with the keyboard. */
   const onfocusin = ({ target }: FocusEvent) => { if (target instanceof HTMLElement && target !== view && target.matches(':focus-visible')) roams?.show(target, room()); };
   /** How much of the side is there, and how wide it is, in px. */
@@ -107,23 +120,23 @@
 {#snippet join(place: FlowPlace, on: boolean, name?: string, last = false)}
   <div class="join">
     {#if !place.way}<span class="line" class:on></span>{/if}
-    {#if onadd}<div data-at={adds(place) || undefined}><Button size="small" bare={!name} icon="plus" label={name ?? 'Add a step here'} pressed={adds(place)} onclick={() => onadd(place)} /></div>{:else if name}<div class="name"><Text role="small" quiet={!on}>{name}</Text></div>{/if}
+    {#if open(place)}<div data-at={adds(place) || undefined}><Button size="small" bare={!name} icon="plus" label={name ?? 'Add here'} pressed={adds(place)} onclick={() => onadd!(place)} /></div>{:else if name}<div class="name"><Text role="small" quiet={!on}>{name}</Text></div>{/if}
     {#if !last}<span class="line" class:on></span>{/if}
   </div>
 {/snippet}
 
 {#snippet column(steps: T[], from?: { step: T; way: FlowWay })}
-  {#if from && (onadd || steps.length || from.way.label)}{@render join({ after: from.step.id, way: from.way.id }, is(`${from.step.id}/${from.way.id}`), from.way.label, !steps.length)}{/if}
+  {#if from && (steps.length || from.way.label || open({ after: from.step.id, way: from.way.id }))}{@render join({ after: from.step.id, way: from.way.id }, is(`${from.step.id}/${from.way.id}`), from.way.label, !steps.length)}{/if}
   {#each steps as step, i (step.id)}
-    <div class="step" role="listitem" data-at={at === step.id || undefined} {@attach arrive(() => untrack(() => there))}>{@render children(step)}</div>
+    <div class="step" role="listitem" data-step={step.id} data-at={at === step.id || undefined} {@attach arrive(() => untrack(() => there))}>{@render children(step)}</div>
     {#if step.ways?.length}
       <span class="line" class:on={step.ways.some((way) => is(`${step.id}/${way.id}`))}></span>
-      <div class="ways">{#each step.ways as way, i (way.id)}<div class="way" role="list" aria-label={way.label}>
+      <div class="ways">{#each step.ways as way, i (way.id)}<div class="way" role="list" aria-label={way.label || undefined} data-at={at === `${step.id}/${way.id}` || undefined}>
         <!-- by hand: a quarter to each side, where the line turns -->
         <div class="turn" class:on={is(`${step.id}/${way.id}`)}><span class:over={over(step, i - 0.25)}></span><span class:over={over(step, i + 0.25)}></span></div>
         {@render column(way.steps as T[], { step, way })}
       </div>{/each}</div>
-    {:else if i < steps.length - 1 || onadd}{@render join({ after: step.id }, i < steps.length - 1 && is(step.id) && is(steps[i + 1].id), undefined, i === steps.length - 1)}{/if}
+    {:else if i < steps.length - 1 || open({ after: step.id })}{@render join({ after: step.id }, i < steps.length - 1 && is(step.id) && is(steps[i + 1].id), undefined, i === steps.length - 1)}{/if}
   {/each}
 {/snippet}
 
@@ -176,4 +189,5 @@
   .way:first-child > .turn > :first-child { border-inline-end-width: 0; }
   .way:first-child > .turn > :last-child { border-inline-start-width: var(--size-thread); border-start-start-radius: var(--corner); }
   .way:last-child > .turn > :first-child { border-start-end-radius: var(--corner); }
+  .way:only-child > .turn > :last-child { border-radius: 0; }
 </style>

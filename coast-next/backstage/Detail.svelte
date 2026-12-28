@@ -1,6 +1,7 @@
 <!-- What one thing of Backstage is and can be set to, one column wide. It stands beside the page, whichever way the page is laid out. -->
 <script lang="ts">
   import { Button, Cell, Cells, Field, Picker, Rows, Stack, Switch, Text } from '../../coastal';
+  import { from } from '../for-you/media';
   import { always, habits, levels, starters } from '../automations/automations.svelte';
   import { plain } from '../automations/steps';
   import OptionLine from '../automations/OptionLine.svelte';
@@ -16,6 +17,7 @@
   import Service from '../settings/Service.svelte';
   import { connected } from '../settings/services';
   import type { Stage } from './stage.svelte';
+  import Step from './Step.svelte';
   import Thing from './Thing.svelte';
   import { earlier, lotsOf, rooms, type RoomId } from './things.svelte';
   let { id, stage }: { id: string; stage: Stage } = $props();
@@ -36,7 +38,8 @@
 {#snippet timing(id: string, label = 'When')}{@const one = automations.one(id)!}<Cell icon="clock" {label} value={automations.next(one) ?? automations.state(one)} opens onclick={() => stage.further(`auto/${id}`)} />{/snippet}
 
 <Stack>
-  {#if id === 'backstage'}
+  {#if ['step', 'place', 'start'].includes(kind!)}<Step {id} {stage} />
+  {:else if id === 'backstage'}
     {#if stage.needs.length}<Rows named label="Needs you" notes={stage.needs.slice(0, 3)} />{/if}
     {#if stage.needs.length > 3}<Cells label="The rest"><Cell icon="more" label="All that needs you" value={String(stage.needs.length)} opens onclick={() => stage.further('needs')} /></Cells>{/if}
     <Cells title="Backstage">{#each rooms as one (one.id)}<Cell icon={one.icon} label={one.name} line={stage.of(one.id).filter(({ shape }) => one.id === 'now' || !shape).slice(0, 3).map(({ name }) => name).join(', ')} opens onclick={() => stage.further(`room/${one.id}`)} />{/each}</Cells>
@@ -103,8 +106,16 @@
       {#if auto.about === 'tasks'}<Cell icon="refresh" label="Run now" onclick={() => automations.now(auto)} />{/if}
     </Cells>
     {#if plain(auto.steps).length}<Cells title="Timing and limits">{#each plain(auto.steps) as { step, option, label } (`${step.id} ${option.id}`)}<OptionLine {step} {option} {label} still={false} may={automations.may(undefined)} />{/each}</Cells>{/if}
-    <Cells title="What it did">{#each auto.runs as run (run.id)}<Cell icon="history" label={run.title} line={run.line} value={run.when} />{:else}<Cell icon="history" label="Nothing yet" />{/each}</Cells>
-    <Cells><Cell icon="layers" label="On the canvas" line="Every step, who and what to leave out" opens onclick={() => stage.page(['automations', auto.id])} /></Cells>
+    <Cells title="What it did">{#each auto.runs as run (run.id)}{#if stage.auto}<Cell icon="history" label={run.title} line={run.line} value={run.when} pressed={stage.ran === run.id} onclick={() => { stage.ran = stage.ran === run.id ? undefined : run.id; }} />{:else}<Cell icon="history" label={run.title} line={run.line} value={run.when} />{/if}{:else}<Cell icon="history" label="Nothing yet" />{/each}</Cells>
+    {#if stage.auto}
+      {#if auto.about !== 'tasks'}<Cells title="Leave out"><Picker icon="friends" label="People" empty="Nobody" options={people.all.map(({ id, name, face }) => ({ value: id, label: name, art: face }))} bind:value={auto.skips.people} /><Picker icon="film" label="Titles" empty="None" options={from(0).map(({ id, name, tall }) => ({ value: id, label: name, art: tall }))} bind:value={auto.skips.titles} /></Cells>{/if}
+      <Cells>
+        {#if !auto.ready}<Cell icon="uppercase" label="Name"><Field bind:value={auto.name} required /></Cell>{/if}
+        <Cell icon="key" label="Only the owner changes it"><Switch bind:on={auto.locked} /></Cell>
+        <Cell icon="copy" label="Make a copy" onclick={() => stage.page(['automations', automations.copy(auto)])} />
+        {#if auto.ready}<Cell icon="retry" label="Back to the default" onclick={() => stage.change(() => automations.reset(auto))} />{:else}<Cell icon="trash" label="Delete" danger onclick={() => { stage.page([]); automations.drop(auto.id); }} />{/if}
+      </Cells>
+    {:else}<Cells><Cell icon="layers" label="On the canvas" line="Every step, who and what to leave out" opens onclick={() => stage.page(['automations', auto.id])} /></Cells>{/if}
   {:else if id === 'limits'}<Lines of="plays" {settings} /><Cells title="Together">{@render timing('share', 'Share the bandwidth')}</Cells>
   {:else if id === 'vr'}<Lines of="vr" {settings} />
   {:else if id === 'tell'}

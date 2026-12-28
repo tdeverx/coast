@@ -8,4 +8,5 @@ export const ways: Way[] = [
   { n: 4, name: 'The day', line: 'What happened, what is going on, and what runs next, side by side. What has no time stands under it.', good: 'Shows what the server did last night and does tonight.', bad: 'Settings come second, and every task needs a time you can trust.' },
   { n: 5, name: 'The map', line: 'One canvas with every part on it, like an automation. Press a line and it opens beside the canvas.', good: 'Everything in one view, on the canvas you already have.', bad: 'On a phone you move around a lot.' },
   { n: 6, name: 'Sidebar', line: 'No page at all. Backstage opens in the sidebar over whatever you were doing, like your own settings.', good: 'Quick, and the same as your settings.', bad: 'One narrow column for a lot, and a step in for everything.' },
+  { n: 7, name: 'One canvas', line: 'The map, with automations on it. Press one and its steps come in under the part it belongs to. The sidebar has its settings, like for everything else.', good: 'One canvas, one kind of block, one way to press, add and go back.', bad: 'One automation is open at a time, or the map gets too wide to read.' },
 ];

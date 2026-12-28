@@ -10,12 +10,13 @@ Steps under each other with a line from each to the next, on a canvas without an
 | `title` | `string` |  | Its name, on the canvas over the first step. |
 | `steps` | `T[]` | required | From the top down. After one with `ways` nothing follows, what comes next stands in those. |
 | `lit` | `ReadonlySet<string>` |  | What something passed on its way, by the ids of steps and by `step/way`. Those lines are bright. See `passed`. |
-| `at` | `string \| FlowPlace` |  | What is being looked at or set up: the `id` of a step, or the place where one is to come in. It comes near and to the middle, and once there is none any more, all of it is in sight again. |
+| `at` | `string \| FlowPlace` |  | What is being looked at or set up: the `id` of a step, a whole way as `step/way`, or the place where one is to come in. It comes near and to the middle, and once there is none any more, all of it is in sight again. |
 | `whole` | `boolean` | `$bindable(true)` | All of it is in sight. A hand that moves the canvas ends that, and setting it brings it back. |
 | `within` | `boolean` | `false` | It is as high as what it stands in. For above the options in a side. |
 | `full` | `boolean` | `false` | It is all there is to the page: the canvas is the screen, also under what stands along its edges. |
 | `aside` | `boolean` | `false` | A side stands over the end of it. The dots go on under that, the steps run out before it, and what is looked at stands clear of it. Not on a screen too small for both. |
 | `onadd` | `(place: FlowPlace) => void` |  | Something is to come in at a place. Every line then gets a plus for it. |
+| `takes` | `(place: FlowPlace) => boolean` | `() => true` | Whether something can come in at a place, for when it can't everywhere. Without this it can. |
 | `start` | `Snippet` |  | Stands in the middle while there are no steps. |
 | `children` | `Snippet<[step: T]>` | required | Draws a step, one panel wide. |
 
@@ -35,9 +36,9 @@ For something that happens step by step and may split, like an automation. Hand 
 
 A step is an `id`, and `ways` when there is more than one way on. Each way has a name and steps of its own, so nothing follows a step that splits: what comes next stands in its ways.
 
-With `onadd` every line gets a plus, and it says at which place something is to come in. A place is `{ after, way }`, the id of the step before it, and of the way when it is the first one there. Without `onadd` there is no plus.
+With `onadd` every line gets a plus, and it says at which place something is to come in. `takes` leaves the plus out where nothing can. A place is `{ after, way }`, the id of the step before it, and of the way when it is the first one there. Without `onadd` there is no plus.
 
-What a step can be set to, and what can come in at a place, stand in a [Side](Side.md) next to the canvas, so it all stays in sight. `at` is the one those are about. It comes near and to the middle, and a plus is lit. On a step, light the `Cell` with `opens` and `open`. A [Studio](Studio.md) with `fill` does that: hand it the `Flow`, with `aside` while the side is open, and `within` when it stands above its options on a small screen.
+What a step can be set to, and what can come in at a place, stand in a [Side](Side.md) next to the canvas, so it all stays in sight. `at` is the one those are about. It comes near and to the middle, and a plus is lit. A whole way is `step/way`: then everything along it is in sight, like one part of a map, or steps that come in under what was pressed. On a step, light the `Cell` with `opens` and `open`. A [Studio](Studio.md) with `fill` does that: hand it the `Flow`, with `aside` while the side is open, and `within` when it stands above its options on a small screen.
 
 `lit` is what something passed, for showing what happened that time. `passed(steps, ['check/yes'])` works it out from the ways it took. `flat(steps)` gives every step in one list.
 

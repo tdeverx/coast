@@ -8,6 +8,7 @@
   const { n, room } = $derived(stage.at);
 </script>
 
+<!-- by hand: nothing moves here on the one canvas, which goes there by itself -->
 <Swap by={stage.deep ? 'push' : undefined} id={stage.deep ? `${n} in` : `${n} ${n === 2 ? room : ''}`} what={{ deep: stage.deep, n, room }}>{#snippet children({ deep, n, room })}
   {#if deep}<Whole hub={stage.hub} path={deep} onpath={stage.page} />{:else}<Place {stage} {n} {room} />{/if}
 {/snippet}</Swap>

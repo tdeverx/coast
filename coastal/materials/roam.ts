@@ -126,6 +126,8 @@ export function roam(link: Link, view: HTMLElement, { aim, put, taken }: { aim: 
   }, { signal });
 
   return {
+    /** Lies this much further at once, for when what is on it moved the other way. */
+    shift(x: number, y: number) { if (!halt && (x || y)) place({ ...lies, x: lies.x + x, y: lies.y + y }); },
     go() { follows = true; if (aim()) glide(() => aim() ?? lies, 'push'); },
     again() { const to = follows && !halt ? aim() : undefined; if (to) place(to); },
     /** Brings something in it into the room, when it is not there. For whoever goes through it with the keyboard. */
