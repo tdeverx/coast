@@ -82,7 +82,7 @@
 {#snippet beforeSays()}<Text role="title">Before</Text>{#if all?.next}{@render named(all.next)}{/if}{/snippet}
 {#snippet beforeEnd()}{#if all?.on}{@const when = untilOf(all.on)}{@const first = all.ready ? 'You’re ready' : all.minutes ? `${long(all.minutes)} to go` : ''}<Text quiet>{first ? `${first}, ${when.charAt(0).toLowerCase()}${when.slice(1)}` : when}</Text>{/if}{/snippet}
 {#snippet meetSays()}{#if all?.meet}{@render named(all.meet[0])}<Text role="title" quiet>meets</Text>{@render named(all.meet[1])}{/if}{/snippet}
-{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} onclick={own.row === 'by' ? () => void goto(makerHref(`${own.of}s`, own.name)) : undefined} />{/snippet}</Swap>{/if}{/snippet}
+{#snippet genreSays()}{#if own.row === 'by'}<Text role="title">From</Text>{/if}{#if shown}<Swap id={shown.title.id} what={shown.title.wide} fit>{#snippet children(art)}<Cutout text={genre} {art} onclick={() => void goto(own.row === 'by' ? makerHref(`${own.of}s`, own.name) : `/genres/${encodeURIComponent(own.row === 'genre' ? own.genre : genre)}`)} />{/snippet}</Swap>{/if}{/snippet}
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
