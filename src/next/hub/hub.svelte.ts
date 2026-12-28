@@ -10,6 +10,8 @@ import type { History } from '../notes/history.svelte';
 import type { SessionUser } from '#lib/server/auth/index.js';
 import type { Yours } from '../settings/yours.svelte';
 import type { Themes } from '../settings/themes.svelte';
+import { trailOf } from '../settings/backstage/parts';
+import { runningOf } from '../settings/backstage/running.svelte';
 
 import type { Someone } from '../makers/leads.svelte';
 import type { Kind } from '../card/badges';
@@ -96,9 +98,10 @@ export class Hub {
   /** Whose page is open. */
   readonly friend = $derived(this.place === 'friends' ? this.at[0] : undefined);
   /** Whose activity is in sight, yours or the server's. */
-  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at[0] === 'activity' ? 'backstage' : undefined);
-  /** Backstage waits under a page about requests that was opened from it. */
+  readonly feed = $derived(this.place === 'activity' ? 'activity' : this.place === 'backstage' && this.at.at(-1) === 'activity' ? 'backstage' : undefined);
+  /** Backstage waits under a page about requests that was opened from it, and how far into it that was. */
   #served = $state(false);
+  #trail: string[] = [];
   readonly under = $derived(this.place === 'requests' && this.#served ? 'backstage' : this.place);
 
   /** Whatever is on the page puts its options here, and the hub opens with them. Another `id` takes their place, and without any the hub is again as it was before. Activity and Settings still come over it. */
@@ -129,6 +132,8 @@ export class Hub {
   serve = () => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); };
   /** What Coast told them, in the open hub. What it told whoever runs it stands beside the strip, next to its own pill, while that is there. */
   hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side || this.at[0] !== 'activity') { this.peek(side, ['activity']); void this.told()?.refresh(); } return; } this.open = true; this.who = false; this.place = side; this.at = side === 'backstage' ? ['activity'] : []; };
+  /** A page of Backstage, by its address there. Back leads through the part it stands in. */
+  see = (address: string) => { this.open = true; this.who = false; this.place = 'backstage'; this.at = trailOf(address, runningOf(this).about); void this.told()?.refresh(); };
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */
@@ -143,13 +148,13 @@ export class Hub {
   /** Beside the strip a party you are in starts with who is there. This is for the rest. */
   more = () => { this.at = [this.at[0]!, 'more']; };
   /** A page about requests, with those before it that back leads to. */
-  ask = (...at: string[]) => { this.#served = this.under === 'backstage'; this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
+  ask = (...at: string[]) => { if (this.place === 'backstage') this.#trail = this.at; this.#served = this.under === 'backstage'; this.open = true; this.who = false; this.place = 'requests'; this.at = at; };
   /** A party for later: the questions it asks, or the page of one everyone is asked to. */
   plan = (...at: string[]) => { this.open = true; this.who = false; this.place = 'planning'; this.at = at; };
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'planning' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place === 'requests' && this.#served) { this.home(); this.place = 'backstage'; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'planning' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place === 'requests' && this.#served) { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */

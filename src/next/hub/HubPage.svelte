@@ -1,6 +1,7 @@
 <!-- What a page of the hub has in it, wherever it stands. Activity is drawn by who scrolls it. -->
 <script lang="ts">
   import { Stack } from 'coastal';
+  import Deep from '../settings/backstage/Deep.svelte';
   import Quick from '../settings/backstage/Quick.svelte';
   import Mini from '../settings/Mini.svelte';
   import Yours from '../settings/yours/Yours.svelte';
@@ -30,6 +31,7 @@
 {:else if path[0] === 'settings' && hub.user()}<!-- Pictures stand in sections, which know their own margins. -->{#if path.includes('picture')}{@render settings()}{:else}<Stack>{@render settings()}</Stack>{/if}
 {:else if path[0] === 'requests'}<Requests {hub} at={path[1]!} />
 {:else if id === 'backstage'}<Quick {hub} />
+{:else if path[0] === 'backstage' && hub.may().admin}<Deep {hub} at={path.slice(1).join('/')} />
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />

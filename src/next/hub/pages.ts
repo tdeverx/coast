@@ -1,6 +1,7 @@
 // Which page the hub is on, for the side and for the strip.
 import type { SidePage } from 'coastal';
 import { titleOf } from '../settings/yours/tabs';
+import { runningOf } from '../settings/backstage/running.svelte';
 import { personHref } from '../makers/makers';
 import { making } from '../lists/making.svelte';
 import type { Hub } from './hub.svelte';
@@ -22,7 +23,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'requests': return { id: `requests/${hub.at.at(-1)}`, title: askedOf(hub, hub.at.at(-1)!) };
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
-    case 'backstage': return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : { id: 'backstage', title: 'Backstage', href: '/backstage' };
+    case 'backstage': { const at = hub.at.at(-1); return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : at ? { id: `backstage/${at}`, title: runningOf(hub).titleOf(at) } : { id: 'backstage', title: 'Backstage' }; }
     case 'settings': return hub.at.length ? { id: ['settings', ...hub.at].join('/'), title: titleOf(hub.at) } : { id: 'settings', title: 'Settings' };
   }
 }
