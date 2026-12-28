@@ -10,6 +10,7 @@ import { Stage } from './backstage/stage.svelte';
 import { say, titleOf, today } from './data';
 import { askedOf, genres, idOf, inLibrary, orderOf, partOf, parts, sources, takenFrom, type Asked, type Part, type Type } from './library';
 import { pages, type PageId } from './pages';
+import type { List } from './places';
 import { houseOf } from './houses';
 import { albumOf, albums, bookOf, collectionOf, gameOf, going, makerOf, runOf, works, type Kind } from './media';
 
@@ -41,12 +42,16 @@ export class Core {
   at = $state.raw<At>(read());
   trail = $state.raw<At[]>([]);
   #tops = new Map<string, number>();
+  /** Opens the search in one of its lists. */
+  find = (_: List) => {};
   searching = $state(false); query = $state('');
   /** Backstage, and the sidebar it opens in. */
   backstage = new Stage((id) => this.go({ page: 'automation', id }));
   get hub() { return this.backstage.open; }
   set hub(open) { this.backstage.open = open; }
-  party = $state(false); says = $state(false);
+  party = $state(false); says = $state(true);
+  /** Whether the ways to see something are written out, or only their icons. */
+  written = $state(false);
   /** Whether what isn't in the library is in black and white. */
   greys = $state(true);
   picks = new Picks();
@@ -63,11 +68,12 @@ export class Core {
   /** The two ways to see the same, at the top left: home as rows or what is upcoming, as the guide, and the library as rows or as the grid. */
   readonly ways = $derived.by(() => {
     const { page } = this.at;
-    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You' }, { value: 'guide', label: 'Upcoming' }];
-    return this.isLibrary || (['discover', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'discover', label: 'Discover' }, { value: 'library', label: 'Library' }] : [];
+    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You', icon: 'sparkle' as const }, { value: 'guide', label: 'Upcoming', icon: 'calendar' as const }];
+    return this.isLibrary || (['discover', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const }, { value: 'library', label: 'Library', icon: 'grid' as const }] : [];
   });
   readonly way = $derived(this.ways.some(({ value }) => value === this.at.page) ? this.at.page : this.ways[0]?.value);
-  readonly before = $derived(this.page.menu || (this.way && !this.trail.length) ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
+  /** Where back goes. Whatever way someone came, it ends at home, and only there is nothing before it. */
+  readonly before = $derived(this.at.page === 'for-you' || this.at.page === 'guide' ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
 
   /** Which part of your progress, the same in its row and on its page. */
   part = $state<View>('continue');
@@ -138,7 +144,7 @@ export class Core {
   away = $state(false);
   toNow = () => {};
   /** Where someone is, for what can say so. A title says its own name, large. */
-  readonly here = $derived(!this.says || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : this.nameOf(this.at));
+  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };

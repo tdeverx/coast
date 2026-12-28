@@ -12,6 +12,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | `arrows` | `boolean` | `false` | A button at either end, for the one before and the one after. |
 | `upright` | `boolean` | `false` | Under each other, for a side of the page. It is as high as they are together, or as there is room, and they flow under the glass where that is less. A `tone` only tints them. |
 | `size` | `'control' \| 'small'` | `'control'` | One control high, or as high as what stands nested in one, with small words. |
+| `bare` | `boolean` | `false` | Only the icons, each in a circle. Its label is what a screen reader says, and what shows when a pointer rests on it. |
 | `live` | `boolean` | `false` | For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. |
 | `connected` | `boolean` |  | One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. |
 | `from` | `HTMLElement` |  | What it is one with while `connected`, when that is not the nearest. |
@@ -31,7 +32,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 <Segmented label="Library" arrows options={places.map(({ name, path }) => ({ value: path, label: name, href: path }))} value={here} />
 ```
 
-Short words, an icon beside them if it helps. Every choice is as wide as what it says, but never narrower than it is high, so a single digit stands in a circle. And the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With `href` they are links.
+Short words, an icon beside them if it helps. `bare` leaves only the icons, for a few that everyone knows. Every choice is as wide as what it says, but never narrower than it is high, so a single digit stands in a circle. And the whole is as wide as they are together, never stretched. The clear glass changes its width on the way. With `href` they are links.
 
 A choice with a `tone` is in that colour while it is chosen, its words and its tint, like a status. Its words are only ever in its own colour, with a sharp edge where the glass ends. The glass is tinted too, and turns gradually from the one colour into the next on its way. Without one it is `--highlight`, white unless someone picks their own.
 

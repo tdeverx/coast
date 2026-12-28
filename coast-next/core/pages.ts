@@ -6,7 +6,7 @@ export type Shape = 'rows' | 'grid' | 'both' | 'bar' | 'other';
 export type PageId = 'for-you' | 'discover' | 'guide' | 'library' | 'genre' | 'studio' | 'person' | 'title' | Opened;
 /** One of its kind, by its id. */
 export type Opened = 'album' | 'artist' | 'book' | 'comic' | 'game' | 'prizes' | 'collection' | 'automation';
-/** `menu`: search opens with it, so nothing leads back from it. `own`: under a name of its own, `beside`: the other way to see that one, `types`: once for every type. */
+/** `menu`: a place to begin at, so back from it goes home. `own`: under a name of its own, `beside`: the other way to see that one, `types`: once for every type. */
 export type Page = { name: string; icon: IconName; menu?: 'own' | 'beside' | 'types' };
 export const pages: Record<PageId, Page> = {
   'for-you': { name: 'Home', icon: 'home', menu: 'own' }, guide: { name: 'Upcoming', icon: 'home', menu: 'beside' }, discover: { name: 'Discover', icon: 'library', menu: 'types' },

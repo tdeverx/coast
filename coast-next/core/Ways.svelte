@@ -21,7 +21,7 @@
 {/snippet}
 
 <Group gap="gap">
-  <Segmented label="How to see it" options={core.ways} connected={taken} from={into} bind:value={() => core.way ?? '', core.turn} />
+  <Segmented label="How to see it" options={core.written ? core.ways.map(({ value, label }) => ({ value, label })) : core.ways} bare={!core.written} connected={taken} from={into} bind:value={() => core.way ?? '', core.turn} />
   {#if core.isLibrary}<Button icon="sliders" label={core.words || 'Sort and filter'} menu={filters} connected={taken} from={into} />
   {:else if core.at.page === 'guide' && core.away}<Button icon="clock" label="Now" connected={taken} from={into} onclick={() => core.toNow()} />{/if}
 </Group>

@@ -84,6 +84,7 @@
   <Stack gap="nest"><Text role="title">Try it another way</Text>
     <Cells>
       <Cell icon="search" label="Search says where you are"><Switch label="Search says where you are" bind:on={core.says} /></Cell>
+      <Cell icon="discover" label="Words instead of icons"><Switch label="Words instead of icons" bind:on={core.written} /></Cell>
       <Cell icon="image" label="Black and white if missing"><Switch label="Black and white if missing" bind:on={core.greys} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>

@@ -14,7 +14,7 @@
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
-  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', live = false, connected, from, item, onhold, onchange }: {
+  let { label, options, value = $bindable(), arrows = false, upright = false, size = 'control', bare = false, live = false, connected, from, item, onhold, onchange }: {
     /** For a screen reader. */
     label: string;
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
@@ -26,6 +26,8 @@
     upright?: boolean;
     /** One control high, or as high as what stands nested in one, with small words. */
     size?: 'control' | 'small';
+    /** Only the icons, each in a circle. Its label is what a screen reader says, and what shows when a pointer rests on it. */
+    bare?: boolean;
     /** For what is there at once, like a place in a list: a hand anywhere on it takes the glass along, and each it comes to is chosen right away. What is chosen from outside slides there without coming up. */
     live?: boolean;
     /** One with its neighbour in a `Group`, like a `Button`: it flows into what opens beside it, and back out. */
@@ -189,7 +191,7 @@
   }
 </script>
 
-{#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/snippet}
+{#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}{#if !(bare && option.icon)}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/if}{/snippet}
 
 {#snippet whole()}<div class="row" class:upright data-size={size}>
   {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
@@ -201,9 +203,9 @@
         {#each slots as { option, index, copy, real } (`${copy}-${option.value}`)}
           {@const chosen = index === at}
           {#if option.href}
-            <a href={option.disabled ? undefined : option.href} data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
+            <a href={option.disabled ? undefined : option.href} data-lg-segment aria-label={bare ? option.label : undefined} title={bare ? option.label : undefined} data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-current={chosen ? 'page' : undefined} aria-disabled={option.disabled || undefined} aria-hidden={!real || undefined} tabindex={real ? 0 : -1} draggable="false" onclick={(event) => press(event, index, copy)}>{@render inside(option)}</a>
           {:else}
-            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
+            <button type="button" id={real ? `${id}-${index}` : undefined} role="radio" data-lg-segment aria-label={bare ? option.label : undefined} title={bare ? option.label : undefined} data-tone={option.tone} data-selected={chosen && copy === turn ? '' : undefined} aria-checked={chosen} aria-hidden={!real || undefined} disabled={option.disabled} tabindex={real && index === Math.max(0, at) ? 0 : -1} onclick={(event) => press(event, index, copy)}>{@render inside(option)}</button>
           {/if}
         {/each}
       </div>

@@ -11,7 +11,7 @@
   import type { Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
-  import Icon from '../elements/Icon.svelte';
+  import Icon, { type IconName } from '../elements/Icon.svelte';
   import Surface from '../elements/Surface.svelte';
   import Text from '../elements/Text.svelte';
   import { useMotion } from '../materials/linked.svelte';
@@ -19,17 +19,19 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, icon, path = [], list, view, active, small = false, room, foot = false, before, onreturn, aside, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
     /** What is in the list, for a screen reader. */
     about: string;
-    /** Stands there for a moment in place of the `hint`, like what they just did. */
+    /** Stands there in place of the `hint`: what they just did, or where they are. */
     said?: string;
     query: string;
     /** Stands in the empty line, also at rest. */
     hint: string;
+    /** Stands before what is `said`, and alone when it is `small`. Without it that is the magnifying glass, and what is `said` has none. */
+    icon?: IconName;
     /** What was picked on the way, each a step back. A phone only has room for the last one. */
     path?: { id: string; name: string }[];
     /** What it found, below it. Handed on to what draws it, also while it leaves. Without it there is only the line to type in. */
@@ -38,7 +40,7 @@
     view: string;
     /** The id of the one the keys are on, for a screen reader. The page keeps it in sight. */
     active?: string;
-    /** At rest only the magnifying glass, for where something else stands beside it and there is little room. `true` takes in what stands before it, `'beside'` leaves that where it is. */
+    /** At rest only its icon, for where something else stands beside it and there is little room. `true` takes in what stands before it, `'beside'` leaves that where it is. */
     small?: boolean | 'beside';
     /** How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. */
     room?: number;
@@ -82,7 +84,9 @@
   /** What stands before it takes of the room. */
   let lead = $state(0);
   /** How wide the words in it are at rest. */
-  let hug = $state<number>();
+  let words = $state<DOMRectReadOnly>();
+  /** To the next whole px, or the last letter would not fit. */
+  const hug = $derived(words && Math.ceil(words.width));
   /** by hand: as many of them as there is room for */
   const most = $derived(screen.phone ? 1 : 3);
   /** How wide what was picked on the way is. The line gets that much wider, so there is as much room to type as before. */
@@ -97,6 +101,8 @@
   const press = (event: PointerEvent) => { if (open && !within(event, glass, found)) onclose(); };
 </script>
 
+{#snippet rests({ said, hint }: { said?: string; hint: string })}{#if said}<span class="said">{#if icon}<Icon name={icon} />{/if}<Text lines={1}>{said}</Text></span>{:else}<Text lines={1}>{hint}</Text>{/if}{/snippet}
+
 <!-- A press anywhere else closes it. One in it leaves the caret where it is, so you can go on typing. -->
 <svelte:window onpointerdown={press} onmousedown={(event) => { if (open && input && document.activeElement === input && event.target !== input && within(event, glass, found)) event.preventDefault(); }} />
 
@@ -110,14 +116,14 @@
       <div class="write" inert={!open} {@attach focus(() => !tiny)} {@attach share('--picked', () => path.length > 0, 'push')}>
         <Swap id={path.map((step) => step.id).join(' ') || 'none'} what={path} fit>{#snippet children(path, now)}<div class="steps" {@attach now && path.length > 0 && measure}>{#each path.slice(-most) as step (step.id)}<span class="step"><Surface material="glass" shape="round" fit label="Back from {step.name}" onclick={() => { onback(); input?.focus(); }}><Text lines={1}>{step.name}</Text></Surface></span>{/each}</div>{/snippet}</Swap>
         <div class="line">
-          <span class="size" aria-hidden="true" bind:offsetWidth={hug}><Text lines={1}>{said || hint}</Text></span>
-          <div class="hint" class:over={query || path.length || tiny} role="status"><Swap id={said || hint} what={said || hint}>{#snippet children(text)}<Text lines={1}>{text}</Text>{/snippet}</Swap></div>
+          <span class="size" aria-hidden="true" bind:contentRect={words}>{@render rests({ said, hint })}</span>
+          <div class="hint" class:over={query || path.length || tiny} role="status"><Swap id={said || hint} what={{ said, hint }}>{#snippet children(what)}{@render rests(what)}{/snippet}</Swap></div>
           <input bind:this={input} value={query} aria-label={label} autocomplete="off" spellcheck="false" enterkeyhint="go"
             role="combobox" aria-expanded={shows} aria-controls={shows ? `${id}-list` : undefined} aria-activedescendant={active}
             oninput={(event) => ontype(event.currentTarget.value)} {onkeydown} />
         </div>
       </div>
-      {#if small}<span class="icon" {@attach focus(() => tiny)}><Icon name="search" /></span>{/if}
+      {#if small}<span class="icon" {@attach focus(() => tiny)}><Icon name={icon ?? 'search'} /></span>{/if}
       <div class="end" inert={!open} {@attach focus(() => open, 'push')}><Button bare icon="close" label={query ? 'Clear' : 'Close'} onclick={() => { if (query) { ontype(''); input?.focus(); } else onclose(); }} /></div>
     </div>
   </Surface>
@@ -158,6 +164,7 @@
   .line { flex: 1; position: relative; min-width: 0; height: 100%; }
   /* The bounce on the way back is not a reason to cut the word off. */
   .hint { position: absolute; inset: 0; min-width: min(var(--hug), var(--most)); display: grid; align-items: center; pointer-events: none; }
+  .said { display: flex; align-items: center; gap: var(--space-nest); }
   .size { position: absolute; width: max-content; visibility: hidden; }
   .over { opacity: 0; }
   .icon { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; }

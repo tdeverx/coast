@@ -20,6 +20,7 @@
   import { going } from './media';
   import Medium from './Medium.svelte';
   import More from './More.svelte';
+  import Places from './Places.svelte';
   import Music from './Music.svelte';
   import Reads from './Reads.svelte';
   import Screen from './Screen.svelte';
@@ -60,6 +61,7 @@
 {:else if page === 'for-you'}
   <Page hero={top}>
     <Section title="Progress" href={`#library-${idOf({ from: core.partNow })}`} end={segments} shown={core.partNow}>{#each inPart(core.partNow).slice(0, 12) as one (one.title.id)}<One {one} />{/each}</Section>
+    <Places />
     <Section title="Coming up" href="#guide" steps>{#each follows as { id, title, line, day }, i (id)}
       {#snippet it()}<Title title={pool.card(title, line)} caption />{/snippet}
       {#if follows[i - 1]?.day === day}{@render it()}{:else}<Rank place={dateOf(day).getUTCDate()} label={near(day)} art={pool.wideOf(title)}>{@render it()}</Rank>{/if}
