@@ -192,7 +192,9 @@ async function readRoom(userId:string,id:string,input?:unknown):Promise<RoomStat
     if(heartbeat&&members.some(person=>person.userId===userId&&person.joined))heardFrom(id,userId,heartbeat);
     let hostOnline=members.some(p=>p.userId===r.host_id&&p.joined&&p.online);
     if(!hostOnline&&r.settings.hostDisconnect==='transfer'&&!r.ended_at){
-      const handed=await handOver(sql,id,r.host_id);
+      // A host who closes one book to open the next has no source for a moment, and is still the host.
+      const away=!members.some(p=>p.userId===r.host_id&&p.online);
+      const handed=away?await handOver(sql,id,r.host_id):undefined;
       if(handed)Object.assign(r,handed);
       // With nobody to take it, the party plays on as it is until the host is back.
       hostOnline=!!handed||members.some(p=>p.joined&&p.online);

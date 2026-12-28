@@ -5,7 +5,8 @@
   "review": [
     "Brings the pieces of the version after v0.4 together: parties that keep together, the row changes, and a clean stop. Each piece has its own record; this one covers the files where they meet and the stop.",
     "Live was stopped by a tool that allows five seconds in all. A job's request to another service kept the application open for up to its 15 second limit, the supervisor killed it after almost five seconds, and the database was told to stop too late. Coast now ends its process once HTTP and the database pool are closed, open requests and queries get one second instead of two, and the supervisor waits three seconds for the application instead of five.",
-    "Reproduced and checked with this entrypoint, the built application and PostgreSQL 19 in a container with a five second limit and a service that never answers: killed with the database open before, closed cleanly after. A job that was running is taken up again by the existing recovery of jobs whose lock is older than five minutes."
+    "Reproduced and checked with this entrypoint, the built application and PostgreSQL 19 in a container with a five second limit and a service that never answers: killed with the database open before, closed cleanly after. A job that was running is taken up again by the existing recovery of jobs whose lock is older than five minutes.",
+    "The database tests found one fault in the party work: a host who closed a book to open the next one lost the party at once. The party is now only handed on when the host has not been heard from for 15 seconds, as the docs say."
   ],
   "files": {
     "Dockerfile": {
@@ -23,6 +24,10 @@
     "scripts/container-entrypoint.sh": {
       "previous": "b9b071d848a617be6ddcfdd10159c8b555332a55c9de76b4049f5adae7ee43c2",
       "current": "74c372101b224936e742b3c93ebfe1d66db5699120bc4b4a1574271170420695"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "e084535c68b6fa0a6462ece2981156d652363553a318065add0d73abd2de6861",
+      "current": "e10ae0d3d9e427bce454198a82def77ba6208cefc027bc0dd0950c05f0e42fbf"
     },
     "src/lib/server/startup.ts": {
       "previous": "7e769911fffac5f768baac15fb9de6a476c99cded995af10ccf54ec6cd703588",
