@@ -33,7 +33,7 @@ export function readingHero(kind: Sort, one: Reads, series?: { name: string; all
   return {
     ...hero, name: only ? series!.name : card.title, cover: hero.cover && { ...hero.cover, thick: Math.min(1, Math.max(THIN, (pages ?? THICK / 3) / THICK)) },
     facts: [series ? makers : undefined, year ? String(year) : undefined, pages ? many(pages, 'page') : undefined, series ? `${series.read} of ${series.all} read` : undefined].filter((fact): fact is string => !!fact),
-    note: hero.note ?? (card.available ? undefined : 'Not in your library'),
+    note: hero.note ?? (card.available || card.listens ? undefined : 'Not in your library'),
   };
 }
 
@@ -49,7 +49,7 @@ export function placeIn(issues: Issue[], which: number): string {
   const { card, year } = issues[which]!, next = Math.floor(reachedIn(issues));
   if (card.watched) return 'Read';
   if (begun(card)) return `Page ${at(card)}${card.trackingProgress?.total ? ` of ${card.trackingProgress.total}` : ''}`;
-  if (!card.available) return 'Not in your library';
+  if (!card.available && !card.listens) return 'Not in your library';
   if (which === next) return which ? 'Read this next' : 'Start here';
   return year ? String(year) : 'Not read yet';
 }

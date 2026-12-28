@@ -22,6 +22,8 @@ export type Playing = {
   at: number;
   /** How long it is, in seconds, or in pages. */
   length: number;
+  /** What a song's two steps go to, when that is no song: `chapter` for a book that is read out. */
+  one?: string;
   /** Its parts, in order, and where each begins, in seconds. */
   chapters?: Chapter[];
   /** Stretches of it that can be skipped, in seconds, by the names a Jellyfin server has for them. */

@@ -7,6 +7,7 @@ import {
   providerInstances,
   userIdentities,
   availability,
+  audiobookAccess,
   outboxActions,
   syncCheckpoints,
   syncAccounts,
@@ -121,6 +122,7 @@ export async function saveConnection(
       }
       await tx.delete(syncCheckpoints).where(eq(syncCheckpoints.connectionId, previous.id));
       await tx.update(availability).set({ state: 'unknown' }).where(eq(availability.connectionId, previous.id));
+      await tx.delete(audiobookAccess).where(eq(audiobookAccess.connectionId, previous.id));
       await tx.update(outboxActions).set({ state: 'cancelled', updatedAt: new Date() })
         .where(and(eq(outboxActions.connectionId, previous.id), sql`${outboxActions.state} in ('pending','failed')`));
     }

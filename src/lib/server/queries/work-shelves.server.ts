@@ -1,5 +1,6 @@
 import { inArray, sql, type SQL } from 'drizzle-orm';
 import * as v from 'valibot';
+import { audiobookCards, heardBy } from '#lib/audiobooks/query.server.js';
 import { workCards } from '#lib/collection/query.server.js';
 import { ownedGameAvailable } from '#lib/games/availability.server.js';
 import { libraryTypeEnabled, type LibraryType } from '#lib/library-types.js';
@@ -21,15 +22,18 @@ const here = (userId: string) => sql`select a.media_id from availability a join 
 /** Which there are, and how far someone is in each. What a source says a book is about is far too much to choose from, so those have no genres. */
 const sources = {
   music: (me: string) => sql`select m.id,m.title as name,m.year,w.created_at as added,m.genres,0 as seen from music_works m join works w on w.id=m.id where m.kind='album' and m.id in (${here(me)})`,
-  book: (me: string) => reading(me, 'book'),
+  // Something to hear that is no book Coast knows stands among them by itself.
+  book: (me: string) => sql`${reading(me, 'book', sql` or r.id in (select b.work_id from audiobooks b where b.id in (${heardBy(me)}))`)}
+    union all select b.id,b.title as name,b.year,b.created_at as added,null::text[] as genres,case when p.finished_at is not null then 2 when p.seconds>0 then 1 else 0 end as seen
+    from audiobooks b left join audiobook_progress p on p.audiobook_id=b.id and p.user_id=${me} where b.work_id is null and b.id in (${heardBy(me)})`,
   comic: (me: string) => reading(me, 'comic'),
   game: (me: string) => sql`select g.id,g.title as name,extract(year from g.release_date)::int as year,g.created_at as added,g.genres,
       coalesce((select case when bool_or(p.status='completed') then 2 when bool_or(p.status<>'planned') then 1 else 0 end from game_playthroughs p where p.user_id=${me} and coast_game_root(p.game_id)=g.id),0) as seen
     from games g where g.group_root_id is null and ${ownedGameAvailable(me, 'g')}`,
 } satisfies Record<WorkType, (me: string) => SQL>;
-function reading(me: string, kind: 'book' | 'comic') {
+function reading(me: string, kind: 'book' | 'comic', heard = sql``) {
   return sql`select r.id,r.title as name,r.published_year as year,w.created_at as added,null::text[] as genres,case when p.state='completed' then 2 when p.state is null or p.state='planned' then 0 else 1 end as seen
-    from reading_works r join works w on w.id=r.id left join reading_progress p on p.work_id=r.id and p.user_id=${me} where coalesce(p.shelf_kind,r.kind)=${kind} and r.id in (${here(me)})`;
+    from reading_works r join works w on w.id=r.id left join reading_progress p on p.work_id=r.id and p.user_id=${me} where coalesce(p.shelf_kind,r.kind)=${kind} and (r.id in (${here(me)})${heard})`;
 }
 async function allow(userId: string, types: WorkType[]) {
   const config = await getFeatureConfig(userId);
@@ -54,6 +58,8 @@ export async function worksCards(userId: string, asked: string | null, signal?: 
   await allow(userId, [...workTypes]);
   return withReadCancellation(signal, async () => {
     const known = ids.length ? await getDb().select({ id: s.works.id }).from(s.works).where(inArray(s.works.id, ids)) : [], have = new Set(known.map(({ id }) => id));
-    return { items: await workCards(userId, userId, ids.filter((id) => have.has(id))) };
+    const [cards, heard] = await Promise.all([workCards(userId, userId, ids.filter((id) => have.has(id))), libraryTypeEnabled(await getFeatureConfig(userId), 'book') ? audiobookCards(userId, ids.filter((id) => !have.has(id))) : []]);
+    const by = new Map<string, ShelfItem>([...cards.map((card) => [('workId' in card && card.workId) || card.id, card] as const), ...heard.map((card) => [card.id, card] as const)]);
+    return { items: ids.flatMap((id) => by.get(id) ?? []) };
   });
 }

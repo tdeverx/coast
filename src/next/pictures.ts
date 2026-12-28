@@ -4,9 +4,9 @@ import { sizedArtwork } from '#lib/media/artwork-sizes.js';
 import type { MediaView } from '#lib/ui/types.js';
 
 /** What says whether something is there. What leaves it out is taken as there. */
-export type Standing = { available?: boolean; canOpen?: boolean; kind?: string; collected?: boolean };
+export type Standing = { available?: boolean; canOpen?: boolean; kind?: string; collected?: boolean; listens?: boolean };
 /** It cannot be played, read or opened from here. A game someone has counts as there, wherever it runs. */
-export const isMissing = ({ available, canOpen, kind, collected }: Standing) => (available === false || canOpen === false) && !(kind === 'game' && collected);
+export const isMissing = ({ available, canOpen, kind, collected, listens }: Standing) => !listens && (available === false || canOpen === false) && !(kind === 'game' && collected);
 /** These pictures, for this title. Every picture of one that is missing carries the kit's mark, and the setting decides whether that is seen. For a title that borrows them from another. */
 export const picturedAs = (arts: string | readonly string[] | null | undefined, item: Standing): string[] => { const all = arts ? [arts].flat() : []; return all.map(isMissing(item) ? greyed : unmarked); };
 /** Another size of it, with its mark. */
