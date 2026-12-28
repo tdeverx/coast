@@ -225,7 +225,7 @@ export interface Line {
 }
 
 /** Group a text node's client rects into lines (several rects per line for bidi runs). */
-export function linesOf(rects: DOMRectList): Line[] {
+export function linesOf(rects: ArrayLike<Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">>): Line[] {
   const lines: Line[] = [];
   let current: Line | null = null;
   for (let index = 0; index < rects.length; index += 1) {
@@ -293,6 +293,8 @@ export function lineStarts(
   lines: readonly Line[],
   needed: readonly number[],
   whiteSpace: string,
+  /** Coast: how high the middle of a box is in the space of `lines`, for text that is turned. */
+  middle = (r: DOMRect): number => (r.top + r.bottom) / 2,
 ): number[] {
   const data = node.data;
   const count = lines.length;
@@ -330,7 +332,7 @@ export function lineStarts(
     for (let index = 0; index < rects.length; index += 1) {
       const r = rects[index];
       if (r && r.height > 0) {
-        line = lineAt((r.top + r.bottom) / 2);
+        line = lineAt(middle(r));
         break;
       }
     }

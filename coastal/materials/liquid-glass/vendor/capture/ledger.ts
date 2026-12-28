@@ -6,6 +6,7 @@
  */
 
 import type { Item } from "../protocol";
+import { sameTurn } from "../core/turn";
 import type { BitmapStore } from "./bitmaps";
 import { assignOrders, paintSequence } from "./order";
 import type { Draft, ElementRecord, Resource } from "./types";
@@ -159,6 +160,7 @@ function toItem(draft: Draft): Item {
     opacity: draft.opacity,
     rect: draft.rect,
     radii: draft.radii,
+    ...(draft.turn ? { turn: draft.turn } : {}),
   };
   if (draft.kind === "box") {
     return {
@@ -184,6 +186,7 @@ function itemEqual(a: Item, b: Item): boolean {
     a.scroller !== b.scroller ||
     a.clip !== b.clip ||
     !near(a.opacity, b.opacity) ||
+    !sameTurn(a.turn, b.turn) ||
     !near(a.rect.x, b.rect.x) ||
     !near(a.rect.y, b.rect.y) ||
     !near(a.rect.width, b.rect.width) ||
