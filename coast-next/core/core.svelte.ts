@@ -3,6 +3,7 @@ import { getContext, setContext, tick } from 'svelte';
 import { changed, wordsOf, type Setting } from '../../src/next/narrow';
 import { answer, plain, settingsOf, type Order, type Said } from '../../src/next/library/sentence';
 import { Picks } from '../card/picks.svelte';
+import type { Moment } from '../../src/next/title/scenes';
 import * as pool from '../row-styles/pool';
 import { partsOf, viewsOf, type View } from '../progress/views';
 import { inPart } from '../see-all/data';
@@ -54,6 +55,10 @@ export class Core {
   written = $state(false);
   /** Whether what isn't in the library is in black and white. */
   greys = $state(true);
+  /** Whether the rows under the page of one thing go on. */
+  endless = $state(true);
+  /** How far someone is in the movie on the page, to see it each way. Without it, what is known of that movie. */
+  moment = $state<Moment>();
   picks = new Picks();
   constructor() { if (location.hash === '#backstage') this.backstage.enter(); }
   /** Which part of a series or a collection is in view, when that is not where someone is. */

@@ -1,4 +1,6 @@
 // The rows that go on for as long as someone scrolls, for everything or for one kind. Most are about one kind, and now and then one genre goes through all of them. No looks in here.
+import type { IconName } from '../../coastal';
+import type { PlaceId } from '../row-styles/styles';
 import * as pool from '../row-styles/pool';
 import { inPart } from '../see-all/data';
 import { isHere } from './here';
@@ -6,12 +8,41 @@ import type { Title } from '../search/brain/library';
 import { albums, books, full, games, genreOf, makersHere, nextIn, read, recordsOf, runs, seriesOf, workAlbum, workBook, workGame, workRun, going, type Album, type Book, type Game, type Kind, type Run, type Work } from './media';
 
 export type Any = '' | 'movie' | 'show' | Kind;
-export type Card = { title: Title } | { work: Work };
+/** `place` stands before it, large: which one it is, or a year. */
+export type Card = ({ title: Title; line?: string } | { work: Work }) & { place?: number | string; /** A few words over that, like which day it is. */ when?: string; seen?: boolean };
+/** Of a thing that has only a name, a picture and maybe a page. */
+export type Deck = { id: string; name: string; line?: string; arts: (string | undefined)[]; page?: string };
+/** One line of what is said or heard, as a `Cell` takes it. */
+export type Line = { label: string; icon?: IconName; number?: number; plays?: 'now' | 'held'; line?: string; long?: boolean; value?: string; opens?: boolean; pressed?: boolean; onclick?: () => void };
+/** A part of it that is seen on its own. `sealed`: its picture would give something away. */
+export type Slice = { id: string; name: string; line: string; short: string; art: string; seen: boolean; left: number | undefined; sealed: boolean; season?: { place: number; art: string } };
+/** One row of any page. What it holds says how it is drawn, and every page draws it the same. */
 export type Spec = {
-  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'places';
+  key: string; name: string; as: 'cards' | 'large' | 'decks' | 'records' | 'people' | 'ranked' | 'lines' | 'slices' | 'clips' | 'mosaic' | 'progress' | 'places' | 'approved';
   /** What stands in front of the words that lead on, and what those open. */
   before?: string; to?: { page: string; about: string }; art?: string;
-  cards?: Card[]; decks?: { id: string; name: string; line: string; arts: string[]; page: string }[]; faces?: { name: string; art?: string }[];
+  cards?: Card[]; decks?: Deck[]; faces?: { name: string; art?: string }[];
+  /** The whole of it is there. */
+  href?: string;
+  /** One of the lists someone made, whose name leads to it. */
+  list?: boolean;
+  /** Beside its name: a few words, or a button. */
+  end?: string; adds?: string;
+  /** What it starts at, counted from 0. */
+  at?: number;
+  /** The media bar goes along it. */
+  along?: boolean;
+  /** `lines`: what it is about, in full, and whether someone can give it stars, by its id. */
+  lines?: Line[]; story?: string; rates?: string;
+  slices?: Slice[]; clips?: { id: string; name: string; art: string }[];
+  /** `says`: under the picture stands what the piece that is pointed at is for. */
+  mosaic?: { art: string; pieces: { id: string; name: string; line: string; done: boolean }[]; says?: string };
+  /** What is at the top now, out of this row. */
+  here?: string;
+  /** A press brings it up there. */
+  onpick?: (id: string) => void;
+  /** One of the approved rows that has its own titles. */
+  row?: { of: string; look: string; on: PlaceId };
 };
 /** What the rows are filled from: all there is, or only what someone saved. They are made the same way each time. */
 export type Focus = 'all' | 'yours';
@@ -42,6 +73,11 @@ const series = [...new Set(books.flatMap(({ series }) => series ?? []))].map((na
 const SCREEN: Any[] = ['', 'movie', 'show'];
 const both = genres.filter((genre) => books.some(({ id }) => genreOf(books, id) === genre) && games.some(({ id }) => genreOf(games, id) === genre));
 
+/** One genre through every type there is. */
+export function everyWay(name: string, time = 0, { screen, books, games, runs }: From = sources.all): Omit<Spec, 'key'> {
+  const lists = [titles(turned(screen('').filter(({ genres }) => genres.some((one) => one.includes(name))), time, 6)), works(books.filter(({ id }) => genreOf(books, id) === name).slice(0, 5).map((one) => workBook(one))), works(games.filter(({ id }) => genreOf(games, id) === name).slice(0, 4).map((one) => workGame(one, String(one.year)))), works(runs.filter(({ id }) => genreOf(runs, id) === name).slice(0, 3).map((one) => workRun(one)))];
+  return { name: `${name}, in every way`, as: 'cards', cards: Array.from({ length: 6 }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat() };
+}
 const families: Family[] = [
   { of: ['book', 'comic', 'game', 'album'], in: ['discover'], make: (time, kind, { books, runs, games, albums }) => ({ name: 'New to you', as: 'cards', cards: works(kind === 'book' ? books.map((one) => workBook(one)) : kind === 'comic' ? runs.map((one) => workRun(one)) : kind === 'game' ? games.map((one) => workGame(one, String(one.year))) : albums.map((one) => workAlbum(one))) }) },
   { of: SCREEN, in: ['library', 'discover'], make: (time, kind, { screen }) => { const like = at(sources.library.screen(kind).filter(({ wide }) => wide), time * 11 + 3), all = screen(kind).filter((one) => one.id !== like.id && one.genres.includes(like.genres[0]!)); return { name: 'Because you liked it', as: 'cards', before: 'Because you liked', to: { page: 'title', about: like.id }, art: pool.wideOf(like), cards: titles(turned(all, time)) }; } },
@@ -49,12 +85,7 @@ const families: Family[] = [
   { of: SCREEN, make: (time, kind, { screen }) => { const name = at(genres, time), all = screen(kind).filter(({ genres }) => genres.includes(name)); return { name, as: 'cards', to: { page: 'genre', about: name }, art: all.length ? pool.wideOf(wide(all)!) : undefined, cards: titles(turned(all, time)) }; } },
   { of: ['', 'album'], in: ['library'], make: (time, kind, { albums }) => ({ name: 'Played a lot lately', as: 'records', decks: turned(albums.filter(({ single }) => !single), time, 10).map(({ id, name, by, art }) => ({ id, name, line: by, arts: [art], page: 'album' })) }) },
   { of: SCREEN, make: (time, kind, { screen }) => ({ name: 'Worth a look', as: 'large', cards: titles(turned(screen(kind).filter((one) => one.large ?? one.wide), time + 2, 6)) }) },
-  { of: ['mixed'], make: (time, kind, { screen, books, games, runs }) => {
-    const name = both.length ? at(both, time) : undefined;
-    if (!name) return;
-    const film = turned(screen('').filter(({ genres }) => genres.some((one) => one.includes(name))), time, 6), lists = [titles(film), works(books.filter(({ id }) => genreOf(books, id) === name).slice(0, 5).map((one) => workBook(one))), works(games.filter(({ id }) => genreOf(games, id) === name).slice(0, 4).map((one) => workGame(one, String(one.year)))), works(runs.filter(({ id }) => genreOf(runs, id) === name).slice(0, 3).map((one) => workRun(one)))];
-    return { name: `${name}, in every way`, as: 'cards', cards: Array.from({ length: 6 }, (_, i) => lists.flatMap((list) => list[i] ?? [])).flat() };
-  } },
+  { of: ['mixed'], make: (time, kind, from) => (both.length ? everyWay(at(both, time), time, from) : undefined) },
   { of: ['', 'game'], make: (time, kind, { games }) => ({ name: 'Start and finish it tonight', as: 'cards', cards: works(turned(games.filter(({ hours, left }) => !hours && left <= 5), time).map((one) => workGame(one, `${one.left} hours`))) }) },
   { of: SCREEN, make: (time, kind, { screen }) => { const face = at(pool.faces, time * 2 + 1); return { name: `${face.name} loved these`, as: 'cards', faces: [face], cards: titles(turned(screen(kind), time * 5 + 9, 10)) }; } },
   { of: ['', 'movie'], in: ['library'], make: (time, kind) => ({ name: 'Collections', as: 'decks', decks: turned(pool.collections, time, 6).map(({ name, ids }, i) => { const all = pool.pick(ids, ids.length, i * 3); return { id: name, name, line: `${all.length} titles`, arts: all.slice(0, 3).map(pool.tallOf), page: 'collection' }; }) }) },
@@ -80,12 +111,14 @@ const families: Family[] = [
 const WAIT = 8;
 /** What fills a row. Of all there is, when it isn't about only one side of it. */
 const fills = (focus: Focus, where?: Of[]): Of | 'all' | undefined => { if (!where) return focus; if (focus === 'yours') return where.includes('yours') ? 'yours' : undefined; const library = where.includes('library'), discover = where.includes('discover'); return library && discover ? 'all' : library ? 'library' : discover ? 'discover' : undefined; };
-/** What comes next. Nothing once the same rows would only come round again. */
-export function nextRow(kind: Any, had: Spec[], focus: Focus = 'all'): Spec | undefined {
+/** What comes next. `own` are the page's own, which don't come again. Nothing once the same rows would only come round again. */
+export function nextRow(kind: Any, had: Spec[], focus: Focus = 'all', own: Spec[] = []): Spec | undefined {
+  /** With so little of a kind two rows can hold just the same, which reads as one row twice. */
+  const holds = ({ cards, decks }: Pick<Spec, 'cards' | 'decks'>) => [...(cards ?? []).map((card) => ('work' in card ? card.work.id : card.title.id)), ...(decks ?? []).map(({ id }) => id)].sort().join();
   const mine = families.map((family, i) => ({ ...family, i })).filter(({ of, in: where }) => fills(focus, where) && (of.includes(kind) || (!kind && of.includes('mixed')))), last = had.slice(-WAIT);
   for (let step = 0; step < mine.length * 2; step++) {
     const { make, i, in: where } = mine[(had.length + step) % mine.length]!, time = had.filter(({ key }) => key.startsWith(`${i} `)).length, row = make(time, kind, sources[fills(focus, where)!]);
-    if (!row || (row.cards ?? row.decks)!.length < 3 || last.some(({ name }) => name === row.name)) continue;
+    if (!row || (row.cards ?? row.decks ?? []).length < 3 || [...own, ...last].some((one) => one.name === row.name || holds(one) === holds(row))) continue;
     return { ...row, key: `${i} ${time}` };
   }
 }

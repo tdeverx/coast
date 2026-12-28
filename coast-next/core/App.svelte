@@ -20,6 +20,7 @@
   import { rooms } from './backstage/things.svelte';
   import { provideCore } from './core.svelte';
   import Foot from './Foot.svelte';
+  import { EPISODE, episodes, lengthOf, momentOf, reached, scenesOf } from './items';
   import { albums, alongOf, collectionOf, gameOf, games, issuesOf, nextIn, read, runOf, runs, seenIn, seriesOf, bookOf, books, wholeOf } from './media';
   import { map, type PageId } from './pages';
   import Place from './Place.svelte';
@@ -35,12 +36,9 @@
   /** The one media bar, on the page of a title. */
   const hands = new Hands();
   hands.there = true;
-  let look = $state<number>();
-  $effect(() => { void core.at; untrack(() => { look = undefined; }); });
-  const scenes = pool.wides(0, 6).map((title, at) => ({ at: [0, 820, 1850, 3150, 4650, 6100][at]!, name: `Scene ${at + 1}`, picture: pool.wideOf(title) }));
-  const view = (id: string, more: Partial<MediaView>): MediaView => ({ id, title: id, kind: 'episode', available: true, watched: false, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, progress: 0, duration: 2500, playCount: 0, ...more });
-  const episodes = allOf(pool.seasons.flatMap((season, s) => season.episodes.map((episode, i) => { const n = s * 6 + i; return view(`episode ${n}`, { title: episode.name, seasonNumber: s + 1, episodeNumber: i + 1, watched: n < 7, progress: n === 7 ? 1000 : 0, backdrop: episode.art }); })), []);
-  const onlook = (to?: number) => { look = to; }, onplay = () => { if (core.title) plays.watch(core.title); };
+  const view = (one: Partial<MediaView> & { id: string }): MediaView => ({ title: one.id, kind: 'episode', available: true, watched: false, watchlist: false, favourite: false, collected: false, dropped: false, rating: null, progress: 0, duration: 2500, playCount: 0, ...one });
+  const all = allOf(episodes.map(view), []);
+  const onplay = () => { if (core.title) plays.watch(core.title); };
   const line = $derived.by((): Held | undefined => {
     const { page, id } = core.at, { look } = core, onlook = (to?: number) => { core.look = to; }, own = { hands, onplay, onstop: () => {}, onlook: () => {} };
     if (page === 'collection') { const { name, titles } = collectionOf(id); return { ...own, ...alongOf({ id: name, name, one: 'title', list: titles.map((one) => ({ id: one.id, name: one.name, line: String(one.year ?? ''), art: pool.wideOf(one) })), at: seenIn(titles.length), look, onlook }), onplay: () => plays.watch(titles[Math.floor(seenIn(titles.length))]!), play: 'Play' }; }
@@ -50,7 +48,9 @@
     const { title } = core;
     if (!title) return;
     const does = { id: title.id, name: title.name, onplay };
-    return { ...(title.kind === 'show' ? showLine({ ...does, all: episodes, at: 7.4, look, label: 'Resume', onlook }) : movieLine({ ...does, scenes, here: 2900, length: 6840, look, onlook })), hands, onstop: () => {} };
+    if (title.kind === 'show') return { ...showLine({ ...does, all, at: EPISODE, look, label: 'Resume', onlook }), hands, onstop: () => {} };
+    const moment = momentOf(core, title.id);
+    return { ...movieLine({ ...does, scenes: scenesOf(title), here: reached(core, title), length: lengthOf(title), look, onlook }), play: moment === 'halfway' ? 'Resume' : moment === 'seen' ? 'Watch again' : 'Play', hands, onstop: () => {} };
   });
   /** The controls of what plays, while it has the whole screen. */
   const held = $derived.by((): Held | undefined => {
@@ -63,7 +63,7 @@
   const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
   /** One of each, for the list of every page. */
-  const some: Partial<Record<PageId, string>> = { title: pool.one('zootopia').id, album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name, automation: 'queue' };
+  const some: Partial<Record<PageId, string>> = { title: 'loki', album: albums[1]!.id, book: (books.find((one) => one.series && !read(one)) ?? books[0]!).id, comic: runs[0]!.id, game: games[0]!.id, prizes: games[0]!.id, collection: pool.set.name, automation: 'queue' };
   /** What a step on the canvas can be set to, and Backstage. */
   const step = $derived(core.hub && !server.place && !backstage.trail.length ? server.beside : undefined), last = $derived(core.hub ? backstage.trail.at(-1) : undefined);
   const deeper = $derived<SidePage | undefined>(last ? { id: last, title: backstage.titleOf(last), named: last.startsWith('whole/'), art: backstage.thing(last)?.shape === 'wide' ? backstage.thing(last)!.art : undefined, content: detail } : undefined);
@@ -87,11 +87,13 @@
       <Cell icon="search" label="Search says where you are"><Switch label="Search says where you are" bind:on={core.says} /></Cell>
       <Cell icon="discover" label="Words instead of icons"><Switch label="Words instead of icons" bind:on={core.written} /></Cell>
       <Cell icon="image" label="Black and white if missing"><Switch label="Black and white if missing" bind:on={core.greys} /></Cell>
+      <Cell icon="list" label="Rows go on under one thing"><Switch label="Rows go on under one thing" bind:on={core.endless} /></Cell>
       <Cell icon="party" label="In a party"><Switch label="In a party" bind:on={core.party} /></Cell>
     </Cells>
+    {#if core.title?.kind === 'movie'}<Segmented label="This movie is" options={[{ value: 'new', label: 'Not seen' }, { value: 'halfway', label: 'Halfway' }, { value: 'seen', label: 'Seen' }]} bind:value={() => momentOf(core, core.title!.id), (to) => { core.moment = to as typeof core.moment; core.look = undefined; }} />{/if}
   </Stack>
   {#each map as { name, all } (name)}<Stack gap="nest"><Text role="title">{name}</Text><Cells>{#each all as { name, icon, foot, to, id, side } (name)}
-    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'library' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
+    <Cell {icon} label={name} line={foot} pressed={to && core.at.page === to && (id ?? '') === (to === 'discover' || to === 'library' || to === 'title' ? core.at.id ?? '' : '')} disabled={!to && !side} opens={side} onclick={side ? () => backstage.enter() : to ? () => core.go({ page: to, id: id ?? some[to] }) : undefined} />
   {/each}</Cells></Stack>{/each}
 </Stack></Side><Asking />{/snippet}
 {#snippet player()}<Chat at="left" {lines} player={held ?? line} alone={!core.party} aside={core.hub} shown={playback.whole ? plays.controls : (core.party || !!line) && !alone && !covered && !core.picks.on} onsend={say} onreact={say} ongone={() => {}} />{/snippet}
