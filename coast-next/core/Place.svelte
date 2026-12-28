@@ -26,6 +26,9 @@
   import Screen from './Screen.svelte';
   import Work from './Work.svelte';
   import Automation from '../automations/One.svelte';
+  import Friends from '../company/Friends.svelte';
+  import Profile from '../company/Profile.svelte';
+  import Woven from '../company/Woven.svelte';
   import { dateOf, outOn, say, titleOf, today } from './data';
   let { at }: { at: At } = $props();
   const core = useCore(), { page } = $derived(at), title = $derived(at.page === 'title' && at.id ? titleOf(at.id) : undefined);
@@ -44,6 +47,8 @@
 
 
 {#if page === 'guide'}<Listings />
+{:else if page === 'friends'}<Friends />
+{:else if page === 'profile'}<Profile name={at.id} />
 {:else if page === 'album' || page === 'artist'}<Music as={page} id={at.id} />
 {:else if page === 'book' || page === 'comic'}<Reads as={page} id={at.id} />
 {:else if page === 'game' || page === 'prizes'}<Game as={page} id={at.id} />
@@ -53,6 +58,7 @@
 {:else if page === 'title' && title}
   <Page hero={own}>
     {#if title.kind === 'show'}<Row of="episodes" look="middle" on="show" />{/if}
+    {#if core.take === 4}<Woven part="said" {title} />{/if}
     <Section title="Cast and crew" href={`#library-${idOf({ part: 'person', from: `cast:${title.id}` })}`}>{#each people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} onclick={() => core.go({ page: 'person' })} />{/each}</Section>
     {#if title.kind === 'movie'}<Row of="collections" look="decks" on="collection" />{/if}
     <Row of="trailers" look="wide" on="movie" />
@@ -61,13 +67,16 @@
 {:else if page === 'for-you'}
   <Page hero={top}>
     <Section title="Progress" href={`#library-${idOf({ from: core.partNow })}`} end={segments} shown={core.partNow}>{#each inPart(core.partNow).slice(0, 12) as one (one.title.id)}<One {one} />{/each}</Section>
+    {#if core.take === 4}<Woven part="now" />{/if}
     <Places />
     <Section title="Coming up" href="#guide" steps>{#each follows as { id, title, line, day }, i (id)}
       {#snippet it()}<Title title={pool.card(title, line)} caption />{/snippet}
       {#if follows[i - 1]?.day === day}{@render it()}{:else}<Rank place={dateOf(day).getUTCDate()} label={near(day)} art={pool.wideOf(title)}>{@render it()}</Rank>{/if}
     {/each}</Section>
+    {#if core.take === 4}<Woven part="plans" />{/if}
     <Section title="Reading" steps>{#each [...going.book.continue, ...going.comic.continue] as work (`${work.kind} ${work.id}`)}<Work {work} />{/each}</Section>
     <Section title="Playing" steps>{#each going.game.continue as work (work.id)}<Work {work} />{/each}</Section>
+    {#if core.take === 4}<Woven part="words" />{/if}
     <Row of="numbers" look="lengths" on="later" /><Row of="cutout" look="season" on="upcoming" /><Row of="cutout" look="before" on="later" /><Row of="tickets" look="planned" on="upcoming" />
     {#each made as { name, titles }, i (name)}
       {#snippet says()}<Cutout large text={name} art={pool.wideOf(titles.find(({ wide }) => wide) ?? titles[0]!)} onclick={() => core.library({ from: `list:${name}` })} />{/snippet}
