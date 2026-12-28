@@ -11,7 +11,7 @@
   import SearchBar from '../search/SearchBar.svelte';
   import Books from './Books.svelte';
   import Comics from './Comics.svelte';
-  import { album, book, chapterAt, chapters, heard, song, tracks } from './data';
+  import { album, book, chapterAt, chapters, heard, record, song, tracks } from './data';
   import Games from './Games.svelte';
   import Guided from './Guided.svelte';
   import { ideas, type Does } from './ideas';
@@ -29,9 +29,11 @@
 
   const read = heard.chapters.map(({ title, number, minutes }): Item => ({ id: number === 1 ? heard.id : `${heard.id} ${number}`, kind: 'song', as: 'book', title: heard.name, line: `${number}. ${title}`, art: heard.art, at: number === 1 ? heard.at : 0, length: number === 1 ? heard.length : minutes * 60, chapters: [{ at: 0, title }], short: { name: `${number}. ${title}`, line: `${minutes} min` } }));
   const sung: Item = { id: song.id, kind: 'song', as: 'record', title: song.name, line: song.by, art: song.art, at: song.at, length: song.length };
+  const pressed = record.tracks.map(({ name, length }): Item => ({ ...sung, id: name === song.name ? song.id : `${record.name} ${name}`, title: name, at: 0, length }));
   const hear: Does['hear'] = (what, whole) => {
     if (what === 'book') playback.start(read[0]!, { title: 'Chapters', list: read });
     else if (what === 'song') playback.start(sung);
+    else if (what === 'record') playback.start(sung, { title: 'Up next', list: pressed });
     else {
       const [of, i] = [what.id.split(' ').slice(0, -1).join(' '), Number(what.id.split(' ').at(-1))], item: Item = { id: what.id, kind: 'song', title: what.name, line: what.by, art: what.art, at: what.at ?? 0, length: what.length };
       playback.start(item, of === album.id ? { title: 'Up next', list: tracks.map(({ name, length }, at) => (at === i ? item : { ...item, id: `${of} ${at}`, title: name, length })) } : undefined);
@@ -42,12 +44,13 @@
   let number = $state(numberIn());
   const idea = $derived(ideas.find((one) => one.number === number)!);
   /** What an idea starts with. */
-  const begins = (to: number) => { if (to === 3) hear('book', true); else if (to === 13) hear('song', true); else if (to === 11) hear({ id: `${album.id} 5`, name: tracks[5]!.name, by: album.by, art: album.art, length: tracks[5]!.length, at: 70 }); };
+  const begins = (to: number) => { if (to === 3) hear('book', true); else if (to === 13) hear('song', true); else if (to === 20) hear('record', true); else if (to === 11) hear({ id: `${album.id} 5`, name: tracks[5]!.name, by: album.by, art: album.art, length: tracks[5]!.length, at: 70 }); };
   const go = (to: number) => { playback.stop(); hub.beside = undefined; look = undefined; number = ((to - 1 + ideas.length) % ideas.length) + 1; history.replaceState(null, '', `#${number}`); scrollTo(0, 0); begins(number); };
   untrack(() => begins(number));
   $effect(() => { const hears = () => go(numberIn()); addEventListener('hashchange', hears); return () => removeEventListener('hashchange', hears); });
   const does: Does = { go, hear };
   const lines = $derived(playback.last.id === heard.id ? heard.lines : playback.last.id === song.id ? song.lines : undefined);
+  const turning = $derived({ ...record, on: Math.max(0, pressed.findIndex(({ id }) => id === playback.last.id)), onpick: (track: number) => playback.pick(pressed[track]!.id) });
   const now = $derived(playback.playing && { id: playback.playing.id, at: playback.playing.at, paused: playback.playing.paused });
   const player = $derived.by((): Held | undefined => {
     if (!playback.whole) return;
@@ -68,7 +71,8 @@
   <Swap id={String(number)} what={number}>
     {#snippet children(number, here)}
       {@const covered = search.open || playback.whole || !here}
-      {#if number === 1}<Books as="shelf" {does} {covered} />
+      {#if number === 20}<Music as="album" {does} {covered} {now} />
+      {:else if number === 1}<Books as="shelf" {does} {covered} />
       {:else if number < 4}<Books as="book" {does} {covered} />
       {:else if number < 7}<Comics as={number === 5 ? 'every' : 'run'} {does} covered={covered || number === 6} />
       {:else if number === 7}<Comics as="order" {does} {covered} />
@@ -81,7 +85,7 @@
 {/snippet}
 {#snippet stage()}
   {#if number === 6}<Guided onclose={() => go(4)} />
-  {:else}<FullPlayer playing={playback.last} open={playback.whole} covered={hub.open} {hands} {lines} {corner} bind:volume bind:muted={playback.muted} bind:controls bind:stands onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/if}
+  {:else}<FullPlayer playing={playback.last} open={playback.whole} covered={hub.open} {hands} {lines} record={number === 20 && playback.last.kind === 'song' ? turning : undefined} {corner} bind:volume bind:muted={playback.muted} bind:controls bind:stands onclose={playback.leave} ongone={() => { playback.there = false; }} onplay={playback.flip} onstop={playback.stop} onseek={playback.seek} onback={playback.back} onskip={playback.skip} />{/if}
 {/snippet}
 {#snippet bar()}<Dock at="top" shown={!hub.over && !over && !playback.whole && number !== 6} whole={alone} leave={hub.open ? hub.rest : wide}>{#snippet beside(room)}<SearchBar {room} />{/snippet}</Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}

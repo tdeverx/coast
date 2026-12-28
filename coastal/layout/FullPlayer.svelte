@@ -12,6 +12,7 @@
   import Cover from '../elements/Cover.svelte';
   import { hops, type Playing } from '../elements/playing';
   import Verse from '../elements/Verse.svelte';
+  import Vinyl from '../elements/Vinyl.svelte';
   import type { Line } from '../elements/verse';
   import Words from '../elements/Words.svelte';
   import type { Wording } from '../elements/words';
@@ -31,7 +32,7 @@
   import { handKeys } from './keyboard';
   import { useAnyMenu } from './menus.svelte';
 
-  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, corner, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
+  let { playing, open, onclose, ongone, onplay, onseek, host, words, lines, record, corner, look, volume = $bindable(), muted = $bindable(false), covered = false, quiet = false, under = 0, fresh = false, hands, reel, next, onnext, onstay, controls = $bindable(false), stands = $bindable(0) }: {
     /** What is playing. */
     playing: Playing;
     /** Whether it has the whole screen. While it goes back into the small player it is still drawn, until `ongone`. */
@@ -55,6 +56,8 @@
     words?: string;
     /** For what is only heard: all of its words and when each comes, beside its cover. They go along by themselves, and a press on one goes there. A concept. */
     lines?: Line[];
+    /** The record a song is on, in place of its cover: it turns while it plays, and a press on a ring plays that song. Its words stand beside it, and a song without any leaves the record in the middle. A concept. */
+    record?: { name: string; art: string; tracks: { name: string; length: number }[]; on: number; onpick: (track: number) => void };
     /** Beside the way back: `Button`s of clear glass, like to read on from here. A concept. */
     corner?: Snippet;
     /** What those look like, as someone set it. See `Words`. */
@@ -87,6 +90,10 @@
   } = $props();
   const { fade, focus, follow, share, swipe } = useMotion(), flight = useFlight(), menu = useAnyMenu();
   const song = $derived(playing.kind === 'song');
+  /** The words that stand beside a record. They stay while they leave. */
+  let sung = $state.raw<{ id: string; title: string; lines: Line[] }>();
+  const sings = $derived(!!record && song && !!lines?.length);
+  $effect.pre(() => { if (sings) sung = { id: playing.id, title: playing.title, lines: lines! }; });
 
   /** What comes next has the screen, and what plays goes on in the small player. */
   const aside = $derived(open && !!next && !song);
@@ -194,7 +201,7 @@
       <!-- Its shares stand on the picture itself. On the section, which only holds glass, the glass would take them for its own move and be a picture behind. -->
       <div class="picture" class:still class:landed data-corner {@attach start} {@attach fits} {@attach share('--crop', () => whole || song, 'push')} {@attach share('--full', () => up, 'push', { gone, hear: (share) => { flight.out = Math.max(0, share); if (up && share >= 1) lead = undefined; } })} {@attach share('--pulled', () => pulled, 'push')} {@attach (node) => { flight.large = () => node.getBoundingClientRect(); }} {@attach fade(() => up || !!from, 'push')}>
         <Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" onload={({ currentTarget }) => { const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement; if (naturalHeight && !song && !reel) ratio = naturalWidth / naturalHeight; }} />{/snippet}</Swap>
-        {#if song && lines?.length}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
+        {#if song && (record || lines?.length)}<div class="ground" {@attach fade(() => up, 'push')}><Swap id={playing.id} what={playing.art} by="fade">{#snippet children(art)}<Blurred {art} hides />{/snippet}</Swap><span class="shade"></span></div>{/if}
         {#if reel && !song}<div class="moving"><Mirror of={reel} onshape={(shape) => { ratio = shape; }} /></div>{/if}
       </div>
     </div>
@@ -205,10 +212,15 @@
     {#each [false, true] as top (top)}
       <div class="said" class:top {@attach follow('--rise', () => rise, 'refocus')} {@attach focus(() => up && pulled === 0 && !song && !under && top === hands.talks)}>{#if words}<Words {...look}>{words}</Words>{/if}</div>
     {/each}
-    <div class="all" class:lined={song && !!lines?.length} class:small={screenOf.phone} inert={!there} {@attach focus(() => there)}>
+    <div class="all" class:lined={song && !record && !!lines?.length} class:small={screenOf.phone} inert={!there} {@attach focus(() => there)}>
       <div class="corner"><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} />{@render corner?.()}</div>
-      {#if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}{#if playing.as}<div class="thing" class:disc={playing.as === 'record'}><Cover {art} as={playing.as} /></div>{:else}<div class="square" data-corner><img {@attach unbroken} src={art} alt="" draggable="false" /></div>{/if}{/snippet}</Swap></div>{/if}
-      {#if song && lines?.length}<div class="verse"><Verse label={playing.title} {lines} at={playing.at} size={playing.as === 'book' ? 'title' : 'long'} {onseek} /></div>{/if}
+      {#if song && record}
+        <div class="record" {@attach share('--sung', () => sings, 'push')}>
+          <div class="turns"><Vinyl alone {...record} at={playing.at} turns={open && !playing.paused && !playing.loading} /></div>
+          {#if sung}<div class="sung" {@attach fade(() => sings, 'refocus', { gone: () => { sung = undefined; } })}><Swap id={sung.id} what={sung}>{#snippet children(sung, here)}<Verse label={sung.title} lines={sung.lines} at={here ? playing.at : 0} {onseek} />{/snippet}</Swap></div>{/if}
+        </div>
+      {:else if song}<div class="cover"><Swap id={playing.id} what={playing.art}>{#snippet children(art)}{#if playing.as}<div class="thing" class:disc={playing.as === 'record'}><Cover {art} as={playing.as} /></div>{:else}<div class="square" data-corner><img {@attach unbroken} src={art} alt="" draggable="false" /></div>{/if}{/snippet}</Swap></div>{/if}
+      {#if song && !record && lines?.length}<div class="verse"><Verse label={playing.title} {lines} at={playing.at} size={playing.as === 'book' ? 'title' : 'long'} {onseek} /></div>{/if}
       <div class="pill" {@attach follow('--clear', () => foot, 'push')}></div>
     </div>
   </Plane>
@@ -285,6 +297,14 @@
   .small > .cover { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
   .small > .verse { margin: var(--space-gap) var(--space-edge); }
   .lined.small > .pill { grid-row: 3; }
+  /* A record with its words beside it, or under it on a phone. It glides to the middle when a song has none. by hand: how much of the room the words have */
+  .record { --sung: 0; position: relative; margin: var(--space-section) var(--space-edge) var(--space-edge); }
+  .turns, .sung { container-type: size; position: absolute; inset: 0; }
+  .turns { right: calc(100% * 0.52 * var(--sung)); } /* by hand: as said above */
+  .sung { left: calc(100% * 0.52); padding-right: var(--space-section); } /* by hand: as said above */
+  .small > .record { margin-block: calc(var(--space-edge) + var(--size-control)) 0; }
+  .small > .record > .turns { right: 0; bottom: calc(100% * 0.46 * var(--sung)); } /* by hand: as said above */
+  .small > .record > .sung { left: 0; top: calc(100% * 0.56); padding-inline: var(--space-edge); } /* by hand: as said above */
   .thing { height: min(var(--size-panel) * 1.25, 100cqh, 100cqw * 1.3); } /* by hand: as said below */
   .disc { height: min(var(--size-panel), 100cqh, 100cqw * 0.72); margin-inline-end: calc(0.3 * min(var(--size-panel), 100cqh, 100cqw * 0.72)); } /* by hand: a book is higher than a square, and what comes out of a sleeve needs room */
   .square { --corner: var(--radius); --side: var(--size-panel); width: min(var(--size-panel), 100cqw, 100cqh); aspect-ratio: var(--shape-square); overflow: hidden; }

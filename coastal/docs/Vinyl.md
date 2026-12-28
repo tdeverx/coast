@@ -12,6 +12,7 @@ A whole record: every song is a ring as wide as it is long, the arm lies where i
 | `on` | `number` |  | Which one is on, counted from 0. Without it the arm lies beside the record. |
 | `at` | `number` | `0` | Where that one is, in seconds. |
 | `turns` | `boolean` | `false` | It plays, so it turns. |
+| `alone` | `boolean` | `false` | Only the record, as large as it fits in what it stands in, with one song named under it: the one pointed at, or else the one that is on. |
 | `onpick` | `(track: number) => void` | required |  |
 
 <!-- /options -->
@@ -23,3 +24,5 @@ A concept, not approved. The page of an album, large, with its songs beside it. 
 ```svelte
 <Vinyl name="Slow Harbour" {art} {tracks} on={2} at={41} turns onpick={(track) => play(track)} />
 ```
+
+With `alone` only the record is drawn, as large as it fits. It takes its size from what it stands in, so that has to be a size container. [FullPlayer](FullPlayer.md) shows it that way.

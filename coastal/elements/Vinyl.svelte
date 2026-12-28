@@ -11,8 +11,10 @@
   import Cells from './Cells.svelte';
   import { gone } from './gone';
   import { clock } from './note';
+  import Swap from '../materials/Swap.svelte';
+  import Text from './Text.svelte';
   import { armOf, ringAt, ringsOf } from './vinyl';
-  let { name, art, tracks, on, at = 0, turns = false, onpick }: {
+  let { name, art, tracks, on, at = 0, turns = false, alone = false, onpick }: {
     name: string;
     /** The cover, which is its label too. */
     art: string;
@@ -24,9 +26,13 @@
     at?: number;
     /** It plays, so it turns. */
     turns?: boolean;
+    /** Only the record, as large as it fits in what it stands in, with one song named under it: the one pointed at, or else the one that is on. */
+    alone?: boolean;
     onpick: (track: number) => void;
   } = $props();
   const link = useLink(), { share, follow } = useMotion(), answer = useAnswer(() => true, () => false);
+  /** The song named under it. */
+  const says = $derived(over ?? on);
   const rings = $derived(ringsOf(tracks.map(({ length }) => length)));
   let over = $state<number>(), narrow = $state(false), label = $state<HTMLElement>(), pace = 0, runs = false, turned = 0, rest = () => {};
   const arm = $derived(on === undefined ? armOf() : armOf(rings[on]!.out - (rings[on]!.out - rings[on]!.in) * Math.min(1, at / tracks[on]!.length)));
@@ -46,7 +52,7 @@
   const row = (event: Event) => { const at = (event.target as Element).closest<HTMLElement>('[data-track]')?.dataset.track; over = at === undefined ? undefined : Number(at); };
 </script>
 
-<div class="vinyl" class:narrow {@attach size}>
+<div class="vinyl" class:narrow class:alone {@attach size}>
   <div class="disc">
     <span class="grooves"></span>
     <svg viewBox="0 0 200 200" aria-hidden="true">
@@ -57,10 +63,13 @@
     <button class="hit" type="button" tabindex="-1" aria-label={over === undefined ? name : tracks[over]!.name} {@attach answer.watch} onpointermove={(event) => { over = find(event); }} onpointerleave={() => { over = undefined; }} onclick={(event) => { const to = find(event); if (to !== undefined) onpick(to); }}></button>
     <span class="arm" {@attach follow('--lies', () => arm, 'push', 'deg')}><span class="rod"></span><span class="head"></span><span class="foot"></span></span>
   </div>
+  {#if alone}<div class="name"><Swap id={String(says)} what={says === undefined ? name : `${says + 1}. ${tracks[says]!.name}`}>{#snippet children(words)}<Text quiet={over === undefined} lines={1}>{words}</Text>{/snippet}</Swap></div>
+  {:else}
   <!-- svelte-ignore a11y_no_static_element_interactions (it only hears which line is pointed at, each line is pressed by itself) -->
   <div class="songs" onpointerover={row} onpointerleave={() => { over = undefined; }} onfocusin={row} onfocusout={() => { over = undefined; }}>
     {#each sides as { title, from, list } (title)}<Cells {title}>{#each list as track, i (from + i)}<div data-track={from + i}><Cell label={track.name} value={clock(track.length)} pressed={on === from + i} onclick={() => onpick(from + i)} /></div>{/each}</Cells>{/each}
   </div>
+  {/if}
 </div>
 
 <style>
@@ -81,5 +90,9 @@
   .rod { position: absolute; inset: 0 calc(-1 * var(--size-line)); border-radius: var(--radius-round); background: var(--ink); }
   .head { position: absolute; bottom: 0; left: calc(-1 * var(--space-nest)); width: var(--space-gap); height: var(--space-edge); border-radius: var(--radius-round); background: var(--ink); }
   .foot { position: absolute; top: calc(-1 * var(--space-gap)); left: calc(-1 * var(--space-gap)); width: calc(2 * var(--space-gap)); height: calc(2 * var(--space-gap)); border-radius: var(--radius-round); background: var(--ink); } /* by hand: a round foot, twice as wide as its half */
+  /* It takes its size from what it stands in, which is a container. */
+  .alone { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: var(--space-edge); height: 100%; }
+  .alone > .disc { position: relative; top: 0; width: min(100cqw - var(--space-section), 100cqh - var(--space-section) - var(--space-edge)); }
+  .name { width: 100%; height: var(--space-section); text-align: center; }
   .songs { display: grid; gap: var(--space-gap); }
 </style>
