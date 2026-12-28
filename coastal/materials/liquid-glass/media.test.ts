@@ -26,10 +26,9 @@ test('a picture our own server sent the browser elsewhere for is asked for again
   class Picture {
     crossOrigin: string | null = null; src = ''; naturalWidth = 1; naturalHeight = 1; decoding = '';
     get currentSrc() { return this.src; }
-    // What the page showed before is still there without word of who may read it.
-    async decode() { if (this.crossOrigin !== null && refuses.has(this.src)) throw new Error('refused'); }
+    async decode() {}
   }
-  const refuses = new Set<string>(), asked: string[] = [];
+  const asked: string[] = [];
   let answers = true, probed: Picture | undefined;
   const before = { OffscreenCanvas: globalThis.OffscreenCanvas, createImageBitmap: globalThis.createImageBitmap, HTMLVideoElement: globalThis.HTMLVideoElement, HTMLImageElement: globalThis.HTMLImageElement, HTMLCanvasElement: globalThis.HTMLCanvasElement, Image: globalThis.Image, fetch: globalThis.fetch, location: globalThis.location };
   const address = { made: URL.createObjectURL, let: URL.revokeObjectURL };
@@ -48,13 +47,11 @@ test('a picture our own server sent the browser elsewhere for is asked for again
     expect(await of(own) as unknown).toBe(own);
     const away = shown('/art/away.jpg');
     expect(imageReadable(away, away.src)).toBe(true);
-    expect(await of(away)).toMatchObject({ src: '/art/away.jpg', crossOrigin: 'anonymous' });
+    expect(await of(away)).toMatchObject({ src: 'blob:copy' });
     expect(imageReadable(away, away.src)).toBe(false);
-    expect(asked).toEqual([]);
-    refuses.add('/art/away-kept.jpg');
-    expect(await of(shown('/art/away-kept.jpg'))).toMatchObject({ src: 'blob:copy' });
-    expect(asked).toEqual(['reload /art/away-kept.jpg']);
-    refuses.add('/art/away-closed.jpg'); answers = false;
+    // Straight past what the browser keeps: that copy would be refused, with an error in the console each time.
+    expect(asked).toEqual(['reload /art/away.jpg']);
+    answers = false;
     expect(await of(shown('/art/away-closed.jpg'))).toBeUndefined();
   } finally { Object.assign(globalThis, before); URL.createObjectURL = address.made; URL.revokeObjectURL = address.let; }
 });
