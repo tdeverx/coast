@@ -87,7 +87,8 @@
     inset: calc(-1 * var(--space-tight)) calc(-1 * var(--space-gap));
     mask-size: var(--long) 100%;
     mask-repeat: no-repeat;
-    animation: pass var(--motion-shimmer) linear infinite;
+    /* by hand: 30 steps a second. Every step has the whole page drawn anew, and on something this soft more of them can't be seen. */
+    animation: pass var(--motion-shimmer) steps(60) infinite;
   }
   @keyframes pass { from { mask-position: calc(var(--space-gap) - var(--long)) 0; } to { mask-position: calc(100% + var(--long) - var(--space-gap)) 0; } }
   .copy {

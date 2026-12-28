@@ -28,7 +28,7 @@ const sides = (value: string) => { const parts = postcss.list.space(value); retu
 
 /** The shimmer is hidden from the glass, so nothing has to chase it, and the browser may run it on its own. Only on its tokens. */
 const unseen: Record<string, RegExp> = {
-  'animation': /^[\w-]+ var\(--motion-shimmer\) linear infinite$/,
+  'animation': /^[\w-]+ var\(--motion-shimmer\) (linear|steps\(60\)) infinite$/,
   'transition': /^opacity var\(--motion\)$/,
 };
 
