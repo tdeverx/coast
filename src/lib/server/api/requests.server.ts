@@ -1,9 +1,12 @@
 
 import * as v from 'valibot';
 import { AppError } from '#lib/server/security/errors.js';
-import { requestOptions, requestMedia, manageRequest } from '#lib/providers/seerr/requests.server.js';
+import { requestOptions, requestMedia, manageRequest, parseManageInput } from '#lib/providers/seerr/requests.server.js';
 import { uuid, type ApiContext } from './context.server';
 import {requestFeedSchema,requestFeedCard} from '#lib/library-feed.js';
+import {ownRequests,oneRequest,waitingRequests,requestAbout} from '#lib/server/queries/request-pages.js';
+import {movingRequests,requestRoom} from '#lib/providers/seerr/moving.server.js';
+import {followShow} from '#lib/providers/seerr/follows.server.js';
 import {requestList} from '#lib/server/queries/requests.js';
 import {requireFeature} from '#lib/server/features.js';
 import {levelOf} from '#lib/auth/admin-areas.js';
@@ -32,18 +35,24 @@ export async function handleRequests(context: ApiContext): Promise<Response | un
             variants: d.variants,
           })),
         };
-      } else if (path.length === 1 && method === 'POST')
+      } else if (path.length === 2 && method === 'GET' && path[1] !== 'options') {
+        await requireFeature(uid, 'requests'); await requireFeature(uid, 'screen');
+        result = path[1] === 'mine' ? await ownRequests(uid) : path[1] === 'waiting' ? await waitingRequests(context.user) : path[1] === 'moving' ? await movingRequests(uid)
+          : path[1] === 'about' ? await requestAbout(uid, uuid(url.searchParams.get('mediaId'))) : await oneRequest(context.user, uuid(path[1]));
+      } else if (path.length === 3 && path[2] === 'room' && method === 'GET') {
+        // Only for whoever may see it anyway.
+        await oneRequest(context.user, uuid(path[1]));
+        result = await requestRoom(uuid(path[1]));
+      } else if (path.length === 2 && path[1] === 'follow' && method === 'POST') result = await followShow(uid, body);
+      else if (path.length === 1 && method === 'POST')
         result = await requestMedia(uid, {
           ...body,
           addToWatchlist: body.watchlist !== false,
         });
-      else if (path.length === 2 && method === 'POST')
-        result = await manageRequest(
-          uid,
-          uuid(path[1]),
-          v.parse(v.picklist(['cancel', 'approve', 'decline']), body.action),
-          context.user
-        );
+      else if (path.length === 2 && method === 'POST') {
+        const { action, ...more } = parseManageInput(body);
+        result = await manageRequest(uid, uuid(path[1]), action, context.user, more);
+      }
       else throw new AppError(404, 'Action not found.');
     } else return undefined;
  return Response.json(result ?? { ok: true });

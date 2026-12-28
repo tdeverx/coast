@@ -58,7 +58,7 @@ export function laterPiece(piece: Uint8Array, by: number) {
   return bytes;
 }
 /** How much later a piece has to be to follow the one before it. Pieces of one transcode keep the same answer. */
-export function leadAfter(before: { last: number; lead: number } | undefined, { first, frame }: Timing) {
-  if (!before || first > before.last || before.last - first > furthest) return 0;
+export function leadAfter(before: { last: number | null; lead: number } | undefined, { first, frame }: Timing) {
+  if (!before || before.last === null || first > before.last || before.last - first > furthest) return 0;
   return first + before.lead > before.last ? before.lead : before.last + frame - first;
 }

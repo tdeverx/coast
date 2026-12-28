@@ -2,24 +2,26 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-A long list with its letters along the right side. Press one, or draw a finger over them, and the list is there. They stay in sight for as long as the list is.
+The middle of a bar that goes along something: what it is and where, over the line. One piece, so the controls of a player and a `Tracker` are the same.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
-| `label` | `string` | required | For a screen reader. |
-| `marks` | `{ id: string; says: string }[]` | required | Everything there is to go to, in its order. `says` is at most three signs. |
-| `onto` | `(id: string) => void` | required | Goes there. |
-| `children` | `Snippet` | required | The list. |
+| `id` | `string` | required | Another one comes into focus in its place. |
+| `name` | `string` | required |  |
+| `line` | `string` |  | What is said about it, where there is room. |
+| `at` | `string` | required | Where it is. |
+| `rest` | `string` | required | And what is left. |
+| `over` | `boolean` | `false` | It stands over the buttons, as on a phone, and not between them. |
+| `children` | `Snippet` |  | The line: a `Scrubber`, `tall`. |
 
 <!-- /options -->
 
+
+
 ## Use
 
-Not approved by itself, made for the library. Round a list that is sorted by something short: letters, years, stars.
+The [Controls](Controls.md) of a player and a [Tracker](Tracker.md) draw it in their bar. Anything else that goes along something does too, so there is only one such bar.
 
 ```svelte
-<Section title="Movies" list="whole"><Along label="Go to a letter" {marks} onto={(id) => list?.show(id)}><Lazy bind:this={list} {items} {key}>…</Lazy></Along></Section>
+<Along id="night-ferry" name="Night Ferry" line="Fog" at="28:30" rest="−1:25:30"><Scrubber tall {label} {at} {length} onseek={go} /></Along>
 ```
-
-- With more of them than fit it shows some, spread over all. A finger between two finds the ones between.
-- It goes there at once. A list this long would only race past.

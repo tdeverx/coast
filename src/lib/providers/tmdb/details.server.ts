@@ -1,6 +1,7 @@
 import * as v from 'valibot';
-import type { MediaInsights, PersonDetails } from '#lib/media/details.js';
-import type { ProviderTransport } from '../contracts';
+import type { CreditedPeople, MediaInsights, PersonDetails } from '#lib/media/details.js';
+import type { MakerFacts } from '#lib/media/makers.js';
+import type { CastMember, DiscoverKind, ProviderTransport } from '../contracts';
 import { tmdbArtwork } from './artwork';
 import { providerCache } from '../../server/utils/provider-cache';
 const text = v.nullish(v.string());
@@ -40,6 +41,7 @@ async function insightSummary(request: ProviderTransport, path: string, language
       next_episode_to_air: v.nullish(
         v.object({ name: text, air_date: text, season_number: num, episode_number: num })
       ),
+      created_by: v.optional(v.array(person), []),
       credits: v.optional(v.object({ crew: v.optional(v.array(person), []) })),
     }),
     await request(`/3/${path}?${query}`)
@@ -81,7 +83,8 @@ async function insightSummary(request: ProviderTransport, path: string, language
       [data.next_episode_to_air.name, data.next_episode_to_air.air_date].filter(Boolean).join(' · ')
     );
   const crew = new Map<number, MediaInsights['crew'][number]>();
-  for (const p of data.credits?.crew ?? []) {
+  // TMDB keeps who made a show apart from its crew.
+  for (const p of [...data.created_by.map((one) => ({ ...one, job: 'Creator' })), ...(data.credits?.crew ?? [])]) {
     const old = crew.get(p.id);
     if (old) {
       if (p.job && !old.character.split(' · ').includes(p.job)) old.character += ` · ${p.job}`;
@@ -240,5 +243,39 @@ export async function tmdbPerson(
     deathday: data.deathday ?? undefined,
     birthplace: data.place_of_birth ?? undefined,
     credits,
+  };
+}
+
+const web = (value: string | null | undefined) => { try { const url = new URL(value ?? ''); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : undefined; } catch { return undefined; } };
+export async function tmdbMaker(request: ProviderTransport, kind: DiscoverKind, id: number, signal?: AbortSignal): Promise<MakerFacts> {
+  const at = kind === 'movie' ? 'company' : 'network';
+  const data = v.parse(v.object({ headquarters: text, homepage: text, description: text }), await request(`/3/${at}/${id}`, { signal }));
+  const site = web(data.homepage);
+  return {
+    from: data.headquarters?.trim() || undefined, story: data.description?.trim() || undefined,
+    links: [...(site ? [{ label: 'Website', href: site }] : []), { label: 'TMDB', href: `https://www.themoviedb.org/${at}/${id}` }],
+  };
+}
+/** Someone who did several things is in it once, with all of them. */
+export async function tmdbPeople(request: ProviderTransport, path: string, language: string, signal?: AbortSignal): Promise<CreditedPeople> {
+  // A show and a season know everyone who was ever in them only as an aggregate. An episode names its guests apart.
+  const whole = /^tv\/[^/]+(?:\/season\/\d+)?$/.test(path);
+  const who = { id: v.number(), name: v.string(), profile_path: text };
+  const actor = v.object({ ...who, character: text, roles: v.optional(v.array(v.object({ character: text })), []) });
+  const maker = v.object({ ...who, job: text, department: text, jobs: v.optional(v.array(v.object({ job: text })), []) });
+  const data = v.parse(v.object({ cast: v.array(actor), guest_stars: v.optional(v.array(actor), []), crew: v.optional(v.array(maker), []) }),
+    await request(`/3/${path}/${whole ? 'aggregate_credits' : 'credits'}?${new URLSearchParams({ language })}`, { signal }));
+  const once = (all: { id: number; name: string; profile_path?: string | null; does: (string | null | undefined)[] }[]) => {
+    const found = new Map<number, { one: CastMember; does: Set<string> }>();
+    for (const { id, name, profile_path, does } of all) {
+      const had = found.get(id) ?? { one: { id, name, character: '', portrait: tmdbArtwork(profile_path, 'w342') }, does: new Set<string>() };
+      for (const role of does) if (role?.trim()) had.does.add(role.trim());
+      found.set(id, had);
+    }
+    return [...found.values()].map(({ one, does }) => ({ ...one, character: [...does].join(' · ') }));
+  };
+  return {
+    cast: once([...data.cast, ...data.guest_stars].map(person => ({ ...person, does: [person.character, ...person.roles.map(role => role.character)] }))),
+    crew: once(data.crew.map(person => ({ ...person, does: person.jobs.length ? person.jobs.map(({ job }) => job) : [person.job ?? person.department] }))),
   };
 }

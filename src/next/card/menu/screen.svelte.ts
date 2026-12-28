@@ -2,7 +2,7 @@
 // the classic menu asks, and saves through the same doors, so both interfaces always agree. No looks in here.
 import { api, ApiError, change } from '#lib/ui/client.js';
 import { isMediaGroup, isResumable, type MediaActionData } from '#lib/media/actions.js';
-import { requestScopeFormatter, type RequestDestination } from '#lib/media/requests.js';
+import { requestScopeFormatter } from '#lib/media/requests.js';
 import { sequencePath } from '#lib/media/sequence.js';
 import type { WorkList, WorkListPage } from '#lib/media/work-actions.js';
 import { checkinEpisodeLabel, type ActiveCheckin, type CheckinEpisodePage } from '#lib/social/checkins.js';
@@ -10,7 +10,6 @@ import { setRelationship } from '#lib/ui/relationships.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { asker } from '../../ask.svelte';
 import type { Words } from '../../notes/kinds';
-import { largeOf } from '../../pictures';
 import type { How } from '../../plays.svelte';
 import { factsOf } from '../../titles';
 import { changed } from './changed.svelte';
@@ -307,31 +306,8 @@ export class Screen {
     return !this.data ? 'Checking whether it can be requested' : !this.data.requestsEnabled ? this.data.requestUnavailable ?? 'Requests are not available.'
       : !this.wanted?.tmdbId ? 'It has to be matched with TMDB first' : '';
   }
-  /** Where it can go, in which quality, and which seasons. Read once someone goes there. */
-  options = $state.raw<RequestDestination[]>();
-  optionsBusy = $state(false);
-  optionsFailed = $state(false);
-  async lookOptions() {
-    const item = this.wanted;
-    if (this.optionsBusy || this.options || this.unaskable || !item) return;
-    this.optionsBusy = true; this.optionsFailed = false;
-    try { this.options = (await api<{ destinations: RequestDestination[] }>(`requests/options?mediaId=${item.id}`, undefined, 'GET')).destinations; }
-    catch { this.optionsFailed = true; }
-    finally { this.optionsBusy = false; }
-  }
-  /** The Request part came up, maybe before anything else of the menu was read. */
-  async lookRequest() { if (!this.data) await this.load(); await this.lookOptions(); }
-  /** Asks for it. `keep` also keeps it for later. */
-  async request(ask: { server: string; sharp: boolean; seasons: number[]; keep: boolean }) {
-    const item = this.wanted;
-    if (!item) return false;
-    const done = await this.#run('Your request', () => change('requests', { mediaId: item.id, instanceId: ask.server, is4k: ask.sharp, seasons: ask.seasons, watchlist: ask.keep }),
-      { art: largeOf(item.backdrop ?? item.poster), icon: 'download', title: `Asked for ${item.title}`, line: 'Waiting for a yes' });
-    if (done) { this.options = undefined; changed.set(item.id, { request: 'asked' }); }
-    return done;
-  }
   #back = new Set<string>();
   answer(request: Asked, action: 'cancel' | 'approve' | 'decline') {
-    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); this.options = undefined; if (action !== 'approve') { this.#back.add(request.id); if (this.wanted) changed.set(this.wanted.id, { request: undefined }); } }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
+    return this.#run('That request', async () => { await change(`requests/${request.id}`, { action }); if (action !== 'approve') { this.#back.add(request.id); if (this.wanted) changed.set(this.wanted.id, { request: undefined }); } }, action === 'approve' ? 'approved' : action === 'decline' ? 'declined' : 'cancelled');
   }
 }

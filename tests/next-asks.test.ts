@@ -19,11 +19,17 @@ test('a plan starts this evening, or tomorrow once that has passed, and only wit
 });
 
 test('a link only sends what its kind can do', () => {
-  const set = { source: 's', hours: '6', codec: 'hevc' as const, after: true, track: true };
+  const set = { source: 's', hours: '6', codec: 'hevc' as const, after: true, track: true, signed: true };
   expect(words.linkBody('w', 'film', 'vrchat', set)).toEqual({ workId: 'w', connectionId: 's', hours: 6, target: 'vrchat', videoCodec: 'hevc', autoRevoke: true, trackProgress: true });
   expect(words.linkBody('w', 'film', 'website', set).videoCodec).toBe('h264');
-  expect(words.linkBody('w', 'track', 'vrchat', set)).toEqual({ workId: 'w', connectionId: 's', hours: 6, target: 'website', videoCodec: 'h264', autoRevoke: true, trackProgress: false });
-  expect(words.linkBody('w', 'book', 'vrchat', set)).toEqual({ workId: 'w', connectionId: 's', hours: 6, target: 'website' });
+  expect(words.linkBody('w', 'track', 'vrchat', set)).toEqual({ workId: 'w', connectionId: 's', hours: 6, target: 'website', videoCodec: 'h264', autoRevoke: true, trackProgress: false, page: 'next', signed: true });
+  expect(words.linkBody('w', 'book', 'vrchat', set)).toEqual({ workId: 'w', connectionId: 's', hours: 6, target: 'website', page: 'next', signed: true });
+  // Together from a time on: later today, or else tomorrow. A song has nothing to watch.
+  const now = new Date(2026, 11, 26, 20), later = (hours: number, day = 26) => new Date(2026, 11, day, hours).toISOString();
+  expect(words.linkBody('w', 'film', 'website', { ...set, together: '21:00' }, now)).toMatchObject({ together: true, startsAt: later(21) });
+  expect(words.linkBody('w', 'film', 'website', { ...set, together: '19:00' }, now)).toMatchObject({ startsAt: later(19, 27) });
+  expect(words.linkBody('w', 'track', 'website', { ...set, together: '21:00' }, now)).not.toHaveProperty('together');
+  expect(words.linkBody('w', 'film', 'vrchat', { ...set, together: '21:00' }, now)).not.toHaveProperty('together');
 });
 
 test('an empty line goes back to the providers, and locks nobody touched stay', () => {

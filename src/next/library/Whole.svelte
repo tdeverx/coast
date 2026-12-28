@@ -3,7 +3,7 @@
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Along, Button, Cell, Empty, Hero, Lazy, Page, Rank, Section, Stack, Text, Waiting, type Featured } from 'coastal';
+  import { Letters, Button, Cell, Empty, Hero, Lazy, Page, Rank, Section, Stack, Text, Waiting, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { growing } from '../card/growing.svelte';
   import type { Known } from '../card/known.svelte';
@@ -67,11 +67,11 @@
       {#if shelves.old.length}<Section title="Here for a year, never played" steps instead={cards.has(shelves.old) ? undefined : waiting}>{#each cards.of(shelves.old) as item (item.id)}<Title title={{ ...shownOf(item), line: made(item) }} {known} />{/each}</Section>{/if}
     {/if}
     <Section title={place.name} says={shelf.all ? sentence : undefined} end={shelf.all ? end : undefined} list="whole" shown={shelf.as} instead={shelf.failed && !shelf.all ? away : !shelf.all ? waiting : lots.length ? undefined : nothing}>
-      <Along label="Go to" marks={lots.map(({ key, short }) => ({ id: key, says: short }))} onto={(key) => list?.show(key)}>
+      <Letters label="Go to" marks={lots.map(({ key, short }) => ({ id: key, says: short }))} onto={(key) => list?.show(key)}>
         <Lazy bind:this={list} label={place.name} gap="section" items={lots} key={({ key }) => key} heights={shelf.heights}>{#snippet children(lot)}
           <Group {shelf} {lot} {known} />
         {/snippet}</Lazy>
-      </Along>
+      </Letters>
     </Section>
   {/if}
 </Page>

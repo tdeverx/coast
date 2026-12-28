@@ -27,9 +27,9 @@ export async function activeShareExpiry(actor: SessionUser | null) {
 export async function listActiveShares(actor: SessionUser | null) {
   const user = requireUser(actor), db = getSql();
   const rows = await db<{ id:string;workId:string;kind:'movie'|'episode'|'track'|'book'|'comic';category:MediaCategory;
-    target:ShareTarget;title:string;expiresAt:Date;viewers:number;canCopy:boolean;accessible:boolean;together:boolean;codec:string }[]>`
+    target:ShareTarget;title:string;expiresAt:Date;viewers:number;canCopy:boolean;accessible:boolean;together:boolean;codec:string;startsAt:Date|null }[]>`
     select s.id,s.work_id as "workId",w.kind,w.category,s.target,s.together,s.video_codec as codec,
-      coalesce(m.title,mw.title,rw.title,'Shared item') as title,s.expires_at as "expiresAt",
+      coalesce(m.title,mw.title,rw.title,'Shared item') as title,s.expires_at as "expiresAt",s.starts_at as "startsAt",
       s.encrypted_token is not null as "canCopy",
       c.status='connected' and c.account_generation=s.account_generation and i.enabled and exists(
         select 1 from availability a join provider_items pi on pi.id=a.provider_item_id
@@ -53,7 +53,7 @@ export async function listActiveShares(actor: SessionUser | null) {
   const [config,items]=await Promise.all([getFeatureConfig(user.id),workCards(user.id,user.id,[...new Set(rows.map(row=>row.workId))])]);
   const cards = new Map(items
     .map(card => [('workId' in card ? card.workId : undefined) ?? card.id, card]));
-  return rows.map(({workId,kind,category,expiresAt,accessible,together,codec,canCopy,...link}) => {
+  return rows.map(({workId,kind,category,expiresAt,accessible,together,codec,canCopy,startsAt,...link}) => {
     const fallback: MediaCardDisplay = { id: workId, kind, title: link.title, href: null };
     const unavailable=!config.features.sharing?featureDenialMessage(config.featureDenials.sharing)
       :!categoryEnabled(config,category)?'This medium is disabled.'
@@ -63,7 +63,7 @@ export async function listActiveShares(actor: SessionUser | null) {
       :['book','comic'].includes(kind)&&!config.features.reader?'This link requires File reader access.'
       :undefined;
     return {...link,canCopy:canCopy&&!unavailable,copyUnavailable:unavailable??(!canCopy?'This link has no saved URL.':undefined),
-      expiresAt:expiresAt.toISOString(),card:cards.get(workId)??fallback};
+      expiresAt:expiresAt.toISOString(),startsAt:startsAt?.toISOString(),card:cards.get(workId)??fallback};
   });
 }
 

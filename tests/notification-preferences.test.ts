@@ -1,10 +1,11 @@
 import {expect,test} from 'bun:test';
 import {sql} from 'drizzle-orm';
 import {PgDialect} from 'drizzle-orm/pg-core';
+import {heard} from '../src/lib/notifications/calm';
 
 const source=await Bun.file(new URL('../src/lib/server/notifications/index.ts',import.meta.url)).text();
 const start=source.indexOf('const notificationBatchSize ='),end=source.indexOf('export async function resolveNotification(');
-const compile=(getConfig:(database:unknown)=>unknown)=>new Function('sql','PgDialect','getConfig','getSql',new Bun.Transpiler({loader:'ts'}).transformSync(source.slice(start,end)).replaceAll('export ','')+';return {notify,notifyMany};')(sql,PgDialect,getConfig,()=>{throw Error('Unexpected pool access');});
+const compile=(getConfig:(database:unknown)=>unknown)=>new Function('sql','PgDialect','getConfig','getSql','heard',new Bun.Transpiler({loader:'ts'}).transformSync(source.slice(start,end)).replaceAll('export ','')+';return {notify,notifyMany};')(sql,PgDialect,getConfig,()=>{throw Error('Unexpected pool access');},heard);
 const dialect=new PgDialect(),id='00000000-0000-4000-8000-000000000001';
 
 test('notification preference reads retain policy, duplicate-key flush and same-connection delivery',async()=>{

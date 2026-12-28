@@ -5,9 +5,9 @@ import { pointed } from '../materials/pointed';
 /**
  * Which of the notes are being said, and for how long. Everything that says notes works by this, so they all behave the same:
  * the newest one, or as many of the newest as there is room for with the oldest of those on top, so nothing changes places
- * when another one comes. They wait for as long as someone is on them or the page is out of sight.
+ * when another one comes. `onleave` hears whether someone sent it away themselves, or its time was over. They wait for as long as someone is on them or the page is out of sight.
  */
-export function useSaying(notes: () => NoteContent[], able: () => boolean, onleave: (note: NoteContent) => void, { most = 1, lead = () => undefined }: {
+export function useSaying(notes: () => NoteContent[], able: () => boolean, onleave: (note: NoteContent, sent: boolean) => void, { most = 1, lead = () => undefined }: {
   /** How many are said at once. */
   most?: number;
   /** One that goes before all of them, on top of `most`. */
@@ -24,7 +24,7 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
   });
   const front = $derived(now[0]), key = $derived(front && saying(front)), held = $derived(pin !== undefined || over || hidden);
   const others = $derived([lead(), ...notes()].filter((note): note is NoteContent => !!note && !now.includes(note)));
-  const leave = (note = front) => { if (note?.id === pin) pin = undefined; if (note) onleave(note); };
+  const leave = (note = front, sent = true) => { if (note?.id === pin) pin = undefined; if (note) onleave(note, sent); };
 
   // What is left of the time of each. One that comes or goes changes nothing for the others.
   const left = new Map<string, number>();
@@ -39,7 +39,7 @@ export function useSaying(notes: () => NoteContent[], able: () => boolean, onlea
     const start = performance.now(), waits = lines.filter((line) => !line.startsWith('|')).map((line) => {
       const time = left.get(line) ?? parseFloat(line) * 1000;
       left.set(line, time);
-      return { line, time, wait: setTimeout(() => leave(now.find((note) => line.endsWith(`|${saying(note)}`))), time) };
+      return { line, time, wait: setTimeout(() => leave(now.find((note) => line.endsWith(`|${saying(note)}`)), false), time) };
     });
     ends = new Map(waits.map(({ line, time }) => [line.slice(line.indexOf('|') + 1), { at: start + time, over: parseFloat(line) * 1000 }]));
     return () => { for (const { line, time, wait } of waits) { clearTimeout(wait); left.set(line, Math.max(0, time - (performance.now() - start))); } };

@@ -180,6 +180,8 @@
   [data-high='4'] { grid-template-rows: repeat(4, auto); row-gap: var(--space-tight); }
   /* The one that opens lies over its neighbours on both sides, until it has closed again. by hand: only that a little open counts as open */
   .row > :global(*) { flex: none; scroll-snap-align: start; z-index: calc(var(--near, 0) * 100); }
+  /* What only watches for the end takes no room and stops nothing. */
+  .row > i { width: 0; margin-inline-start: calc(-1 * var(--space-gap)); scroll-snap-align: none; }
   /* In a side it goes on past that, and what runs out takes the room for the glass along. */
   .leads { position: relative; min-width: 0; margin-block: calc(-1 * var(--space-gap)); margin-inline-start: calc(-1 * var(--lead, 0px)); }
   .leads .row { margin-block: 0; }

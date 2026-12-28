@@ -1,0 +1,15 @@
+{
+ "epoch": "library-pages-2026-12-28",
+ "baseline": "471e416a28c0bbf494c7b22fa6d3b4d5b8e0c329",
+ "blanketAcceptance": false,
+ "review": [
+  "Upcoming, a calendar, Later and the library of movies and shows in the new interface (28 December 2026). Three reads were added, `library/shelf`, `library/cards` for up to 60 titles at a time and `lists/later`, and `for-you/week` became `for-you/coming`. All are for the signed in person only, keep to what that person may see, and leave every table as it is. In the library query the genres of a title were given a name of their own, with the same statement as before. Tests run each read against PostgreSQL.",
+  "The record of v0.4 holds the joined file where both changed one: the API index, the generated list of what uses which piece, and this register's own test."
+ ],
+ "files": {
+  "src/lib/server/queries/library.ts": {
+   "previous": "2b146ca56ac5941c9599b508e7ddc0f307437397069acc91e7a6314d3a80b749",
+   "current": "56d04e93a1023d5aa5f96c6062f6abe28b1a2a7111a56d7fa9d1d09b4c834117"
+  }
+ }
+}

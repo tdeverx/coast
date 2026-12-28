@@ -131,6 +131,26 @@ test('party source failures suppress unchanged retries but retry a changed descr
  await sync.leaveSynced();sync.syncedPlayer.userId='host';playback.playWith(async()=>{});
 });
 
+test('a player that gave up is loaded anew once at the party\'s place, and not again right after',async()=>{
+ const playback=await import(playbackUrl),reading=await import(readingUrl);
+ const joined={...room,hostId:'other',participants:[{userId:'guest',joined:true}]};
+ sync.syncedPlayer.userId='guest';sync.syncedPlayer.room=joined;reading.reader.session=null;
+ playback.player.session={id:'broken',mediaId:'media',mediaType:'audio',edition:'',durationSeconds:100};
+ playback.playWith(async(id:string,options:any)=>{playback.player.session={id:'again',mediaId:id,mediaType:options.mediaType,edition:options.edition,durationSeconds:options.expectedDuration};});
+ const attached:unknown[]=[];
+ client.delivery((path:string,body:any)=>{if(path.endsWith('/join'))attached.push(body.playbackId);return Promise.resolve(joined);});
+ const before=playback.plays.length;
+ await sync.pollSynced();expect(playback.plays.length).toBe(before);
+ expect(sync.reloadSynced()).toBe(true);
+ for(let i=0;i<20;i++)await Promise.resolve();
+ await new Promise(done=>setTimeout(done,0));
+ expect(playback.plays.length).toBe(before+1);expect(playback.plays.at(-1)[1].startSeconds).toBe(10);expect(attached).toEqual(['again']);
+ expect(sync.reloadSynced()).toBe(false);
+ await sync.pollSynced();expect(playback.plays.length).toBe(before+1);
+ await sync.leaveSynced();expect(sync.reloadSynced()).toBe(false);
+ sync.syncedPlayer.userId='host';playback.playWith(async()=>{});
+});
+
 test('reading failure descriptors distinguish format and duration without retrying every heartbeat',async()=>{
  const reading=await import(readingUrl),playback=await import(playbackUrl);
  for(const patch of [{readingFormat:'epub'},{durationSeconds:10}]){

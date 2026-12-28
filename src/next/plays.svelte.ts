@@ -5,7 +5,7 @@ import { openReading } from '#lib/reading/client.svelte.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { told } from './notes/told';
 
-export type How = { edition?: string; fromStart?: boolean; sequence?: SequenceContext; /** What goes on after it: the series or the collection. */ continuationId?: string };
+export type How = { edition?: string; fromStart?: boolean; /** Where it begins, in seconds, when that is not where someone left off. */ startSeconds?: number; sequence?: SequenceContext; /** What goes on after it: the series or the collection. */ continuationId?: string };
 class Plays {
   /** Set by the player once it is there. */
   with = $state.raw<{ /** Something asked for elsewhere is about to start, like a seat in a party. */ soon?: () => void; /** What plays gets the whole screen. */ full?: () => void; /** What comes after what plays, the nearest first. */ readonly after?: MediaView[]; media: (id: string, how: How) => void | Promise<void>; sequence: (source: SequenceSource, from?: string) => void | Promise<void>; music: (workId: string, how?: { artist?: boolean; shuffle?: boolean }) => void | Promise<void> }>();

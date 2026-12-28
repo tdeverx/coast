@@ -70,6 +70,8 @@ export type UserSettings = {
   miniSidebar?: boolean;
   pinnedFriends?: string[];
   playerPillSide?: 'middle' | 'right' | 'left';
+  /** Where someone is, as their browser last said it. Nights and weeks are counted by it. */
+  timeZone?: string;
   liquidGlass?: boolean;
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;
@@ -84,6 +86,9 @@ export type UserSettings = {
   autoplayNext?: boolean;
   autoplayCountdownSeconds?: number;
   notificationsSilenced?: boolean;
+  notices?: import('../../notifications/calm').NoticeSettings;
+  /** Busy with an end, or the last time that was: since when, until when, and what they were before. */
+  busy?: import('../../social/status').Busy;
   notificationLevel?: 'silent' | 'normal' | 'persistent' | null;
 };
 
@@ -133,12 +138,16 @@ export const homeProfiles = pgTable('home_profiles', {
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
+  /** The owner offered this linked account the home, until then. */
+  handoverUntil: timestamp('handover_until', { withTimezone: true }),
   createdAt: createdAt(),
 }, t => [
   index('home_profiles_owner_order_idx').on(t.ownerId, t.createdAt, t.id),
   // An account can be in one home at a time.
   uniqueIndex('home_profiles_member_idx').on(t.memberId),
   uniqueIndex('home_profiles_claim_idx').on(t.claimHash).where(sql`${t.claimHash} is not null`),
+  // A home is offered to one person at a time.
+  uniqueIndex('home_profiles_handover_idx').on(t.ownerId).where(sql`${t.handoverUntil} is not null`),
 ]);
 
 /** The PIN that opens an account's profile. It belongs to the account, whichever home it is in. */
@@ -1162,6 +1171,10 @@ export const mediaRequests = pgTable(
       .default('pending'),
     // Set by the database when the state becomes available and cleared when it leaves; null on older rows means unknown.
     readyAt: timestamp('ready_at', { withTimezone: true }),
+    // Who said yes or no in Coast and when, and what they said with a no. An answer given in Seerr has only its time.
+    answeredBy: uuid('answered_by').references(() => users.id, { onDelete: 'set null' }),
+    answeredAt: timestamp('answered_at', { withTimezone: true }),
+    declineReason: text('decline_reason'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1169,6 +1182,20 @@ export const mediaRequests = pgTable(
     index('requests_user_idx').on(t.userId, t.createdAt),
     index('requests_destination_idx').on(t.mediaId, t.instanceId),
   ]
+);
+
+/** Shows someone asked for from now on: a season that is new is asked for by itself. */
+export const requestFollows = pgTable(
+  'request_follows',
+  {
+    userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
+    instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
+    is4k: boolean('is_4k').notNull().default(false),
+    checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.mediaId] })]
 );
 
 /** Last observed provider value and the Coast value agreed with that connection. */
@@ -1815,10 +1842,13 @@ export const playbackShares = pgTable('playback_shares',{
  together:boolean('together').notNull().default(false),expiresAt:timestamp('expires_at',{withTimezone:true}).notNull(),
  autoRevoke:boolean('auto_revoke').notNull().default(false),trackProgress:boolean('track_progress').notNull().default(false),
  completedAt:timestamp('completed_at',{withTimezone:true}),
+ /** Which page it opens, whether that says who sent it, and when everyone watches together. */
+ page:text('page').$type<'classic'|'next'>().notNull().default('classic'),signed:boolean('signed').notNull().default(false),startsAt:timestamp('starts_at',{withTimezone:true}),
  claimedAt:timestamp('claimed_at',{withTimezone:true}),revokedAt:timestamp('revoked_at',{withTimezone:true}),
  positionSeconds:real('position_seconds').notNull().default(0),durationSeconds:real('duration_seconds').notNull().default(0),paused:boolean('paused').notNull().default(true),updatedAt:updatedAt(),createdAt:createdAt(),
 },t=>[index('playback_shares_owner_idx').on(t.ownerId),
  index('playback_shares_auto_revoke_idx').on(t.expiresAt).where(sql`${t.autoRevoke} and ${t.revokedAt} is null`),
+ check('playback_shares_page_check',sql`${t.page} in ('classic','next')`),
  check('playback_shares_target_check',sql`${t.target} in ('website','vrchat')`),
  check('playback_shares_codec_check',sql`${t.videoCodec} in ('h264','hevc') and (${t.target}='vrchat' or ${t.videoCodec}='h264')`),
 ]);
@@ -1834,6 +1864,11 @@ export const shareViewers = pgTable('share_viewers',{
   client:text('client').notNull().default('Browser'),
   endedAt:timestamp('ended_at',{withTimezone:true}),
  playbackId:uuid('playback_id').references(()=>playbackSessions.id,{onDelete:'set null'}),createdAt:createdAt(),
+ /** Who opened it, as far as they say so. Someone signed in to this Coast is known by their account. */
+ userId:uuid('user_id').references(()=>users.id,{onDelete:'set null'}),name:text('name'),picture:text('picture'),
+ comingAt:timestamp('coming_at',{withTimezone:true}),hereAt:timestamp('here_at',{withTimezone:true}),
+ /** What they thought of it, sent once. */
+ stars:real('stars'),felt:text('felt'),words:text('words'),answeredAt:timestamp('answered_at',{withTimezone:true}),
 },t=>[index('share_viewers_active_idx').on(t.lastSeenAt),uniqueIndex('share_viewers_fingerprint_idx').on(t.shareId,t.fingerprint)]);
 
 /** Temporary dispatch leases fence encoder changes without serializing HLS resources. */
@@ -2115,3 +2150,42 @@ export const accountStanding = pgTable('account_standing', {
   byHand: text('by_hand').$type<'good' | 'reduced' | 'low'>(),
   workedAt: timestamp('worked_at', { withTimezone: true }),
 });
+/** A universe as Watch Order tells it, kept here so that no page waits for it. All of it can be fetched again. */
+export const universes = pgTable('universes', {
+  id: text('id').primaryKey(),
+  name: text('name').notNull(),
+  description: text('description').notNull().default(''),
+  url: text('url'),
+  position: integer('position').notNull().default(0),
+  strands: jsonb('strands').$type<import('#lib/universes/model.js').Strand[]>().notNull().default([]),
+  orders: jsonb('orders').$type<import('#lib/universes/model.js').Order[]>().notNull().default([]),
+  routes: jsonb('routes').$type<import('#lib/universes/model.js').Route[]>().notNull().default([]),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+});
+/** What is in a universe: a title, or one season of a show. */
+export const universeEntries = pgTable('universe_entries', {
+  universeId: text('universe_id').notNull().references(() => universes.id, { onDelete: 'cascade' }),
+  key: text('key').notNull(),
+  titleId: text('title_id').notNull(),
+  season: integer('season'),
+  position: integer('position').notNull(),
+  name: text('name').notNull(),
+  kind: text('kind').notNull(),
+  out: date('out'),
+  weight: text('weight').$type<import('#lib/universes/model.js').Entry['weight']>().notNull(),
+  strand: text('strand').notNull(),
+}, t => [
+  primaryKey({ columns: [t.universeId, t.key] }),
+  index('universe_entries_title_idx').on(t.titleId),
+]);
+/** Which title of ours one of Watch Order is. Without a number at TMDB or IMDb it is none. */
+export const universeTitles = pgTable('universe_titles', {
+  id: text('id').primaryKey(),
+  mediaKind: text('media_kind').$type<'movie' | 'show'>(),
+  tmdbId: text('tmdb_id'),
+  imdbId: text('imdb_id'),
+  runtimeMinutes: real('runtime_minutes'),
+  episodes: jsonb('episodes').$type<Record<string, number>>().notNull().default({}),
+  listing: jsonb('listing').$type<{ title: string; originalTitle?: string; overview?: string; posterPath?: string; releaseDate?: string }>().notNull(),
+  fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull().defaultNow(),
+}, t => [index('universe_titles_tmdb_idx').on(t.tmdbId, t.mediaKind)]);

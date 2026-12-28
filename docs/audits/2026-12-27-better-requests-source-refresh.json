@@ -1,0 +1,43 @@
+{
+  "epoch": "better-requests-2026-12-27",
+  "baseline": "97dedecbf8d781a002651fc717e951f471055a1a",
+  "blanketAcceptance": false,
+  "review": [
+    "Requests can be changed, followed and answered with a reason. Migration 0129 only adds: three columns on media_requests that say who answered, when and why not, and the table request_follows; an older version runs on the new database. Only whoever asked can change a request, and only while it waits; seasons are edited in Seerr where it is, and another quality is a new request before the old one goes. An admin's answer waits ten seconds in the outbox and only whoever gave it can take it back until then; one that was held in Coast is answered at once. The outbox kind and its permission checks are the ones from before, with the reason and seasons in its payload.",
+    "How far a download is comes from Seerr with the server's own key, one read per request, at most twelve, kept for fifteen seconds, and only for requests that Coast knows someone made themselves. The new addresses under /api/v1/requests read the list of whoever is signed in; the ones about other people's requests ask for the same permission as answering in the classic pages. Following a show asks for its new seasons after the usual refresh, as that person and with their own quota. Tests run these against PostgreSQL with a made-up Seerr; a real Seerr has not been asked."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "164f2c6595a7d2afd203b4560d8ccd92d783ddc7975134399b0da7db93b3c249",
+      "current": "3008f46265dc6661b4847a746641098c6e1cb4a4145e0b634373c37a5777f3cf"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "6d6ac40229ece358cdea5f13e8069a3fb16d97baf489bd66a8332edf10a9300a",
+      "current": "7e41f3eec5c6e8dad5878b96bc8f4ec84febf1d8619d8f2624ec6f02ccc9bd1e"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "9db011585b5c6dcd6c0479e1f704aa916300d63c4e803c88112282ee1f4e6636",
+      "current": "9204299217e1f89a6fd20851e4b891e2b595dbde3a349325e8e08d0b6ce0040f"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "c941cbcc1323a8fc79b65d388b7460dde08d0b04184c3a10d3c1baac88b81d48",
+      "current": "7a8c24e1b0b991f54a06b0df042c1d39e4bbc057105dab65bdfafcedf93c0c78"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "df9eafc1f147cd802ccfb30a51f02b7dc89f7096369ff0819f564de73d052f50",
+      "current": "00fb1773a6ad249ed332657e3edfc0fdcfbbbab1be116b2d62e7cc2e8876bcd5"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "a5c3114a295410331f07a483a77a2a1f70b19d1d6cb5925de0d02345343063e6",
+      "current": "4c2e942c48fe5aea0a8178dba239a257455618a362fe27c0c8e56fcc64ee3a6c"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "fabeb68703a947d336bbcb82cb757da38bd1c23a0e239c0959a8a6c495bbe4d2",
+      "current": "f2da0a07c975b5846483a4ca9377728aa7393c8f548b48f0ad3c83d896a25a30"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "8cabb26106749eeb1e865c82ff6d8ca54e9ae5b4c909d721b9cad79004f01e4b",
+      "current": "59846b1c641fd96f1a0f4117420fa20a78e57be02b4be700a0191bdc31122da1"
+    }
+  }
+}

@@ -3,7 +3,7 @@ import {tmdbGallery} from './gallery.server';
 import { tmdbArtwork } from './artwork';
 import { tmdbCastFeatures, tmdbCrewFeatures } from './taste-credits';
 import * as v from 'valibot';
-import { tmdbInsights, tmdbPerson } from './details.server';
+import { tmdbInsights, tmdbMaker, tmdbPeople, tmdbPerson } from './details.server';
 import type { DiscoverKind, Metadata, MetadataProvider, ProviderTransport } from '../contracts';
 const text = v.nullish(v.string());
 const number = v.nullish(v.number());
@@ -26,6 +26,7 @@ const item = v.object({
   episode_number: number,
 });
 const result = v.object({ results: v.array(item) });
+const listing = v.object({ results: v.array(item), total_pages: v.number(), total_results: v.number() });
 const castMember = v.object({
   id: v.number(),
   name: v.string(),
@@ -256,6 +257,21 @@ export class TmdbAdapter implements MetadataProvider {
     const data = v.parse(result, await this.request(this.path(`/3/discover/${kind === 'movie' ? 'movie' : 'tv'}`,params), { signal }));
     return data.results.slice(0,20).map(item => mapItem(item,kind,this.language,this.region));
   }
+  /** What a network or a studio made, twenty at a time. A network has shows, a studio movies. TMDB ends at page 500. */
+  async madeBy(kind: DiscoverKind, maker: number, order: 'popular' | 'rated' | 'newest', page: number, today: string, signal?: AbortSignal) {
+    const date = kind === 'movie' ? 'primary_release_date' : 'first_air_date';
+    const params: Record<string, string | number> = {
+      page, include_adult: 'false', [kind === 'movie' ? 'with_companies' : 'with_networks']: maker,
+      sort_by: order === 'rated' ? 'vote_average.desc' : order === 'newest' ? `${date}.desc` : 'popularity.desc',
+    };
+    if (order === 'rated') params['vote_count.gte'] = 100;
+    if (order === 'newest') { params[`${date}.lte`] = today; params['vote_count.gte'] = 5; }
+    const data = v.parse(listing, await this.request(this.path(`/3/discover/${kind === 'movie' ? 'movie' : 'tv'}`, params), { signal }));
+    return { items: data.results.map(item => mapItem(item, kind, this.language, this.region)), pages: Math.min(500, data.total_pages), total: data.total_results };
+  }
+  maker(kind: DiscoverKind, id: number, signal?: AbortSignal) { return tmdbMaker(this.request, kind, id, signal); }
+  /** Everyone in it and everyone who made it. `path` like `movie/27205` or `tv/1396/season/1`. */
+  people(path: string, signal?: AbortSignal) { return tmdbPeople(this.request, path, this.language, signal); }
   async recommendations(kind: DiscoverKind, id: string) {
     const data = v.parse(
       result,

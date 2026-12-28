@@ -1,55 +1,44 @@
-<!-- A long list with its letters along the right side. Press one, or draw a finger over them, and the list is there. They stay in sight for as long as the list is. -->
+<!-- The middle of a bar that goes along something: what it is and where, over the line. One piece, so the controls of a player and a `Tracker` are the same. -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import type { Attachment } from 'svelte/attachments';
   import Text from '../elements/Text.svelte';
-  import { inkOf, useAnswer } from '../materials/answer.svelte';
-  import { resized } from '../materials/resized';
-  let { label, marks, onto, children }: {
-    /** For a screen reader. */
-    label: string;
-    /** Everything there is to go to, in its order. `says` is at most three signs. */
-    marks: { id: string; says: string }[];
-    /** Goes there. */
-    onto: (id: string) => void;
-    /** The list. */
-    children: Snippet;
+  import Swap from '../materials/Swap.svelte';
+  let { id, name, line, at, rest, over = false, children }: {
+    /** Another one comes into focus in its place. */
+    id: string;
+    name: string;
+    /** What is said about it, where there is room. */
+    line?: string;
+    /** Where it is. */
+    at: string;
+    /** And what is left. */
+    rest: string;
+    /** It stands over the buttons, as on a phone, and not between them. */
+    over?: boolean;
+    /** The line: a `Scrubber`, `tall`. */
+    children?: Snippet;
   } = $props();
-  const answers = new Map<string, ReturnType<typeof useAnswer>>();
-  const answerOf = (id: string) => { const had = answers.get(id) ?? useAnswer(() => true, () => false); answers.set(id, had); return had; };
-  let room = $state(0), line = $state(1);
-  const measure: Attachment<HTMLElement> = (node) => resized(() => { room = node.clientHeight; line = node.firstElementChild?.firstElementChild?.clientHeight || line; }, node);
-  /** As many as there is room for, spread over all of them. The first and the last are always there. */
-  const shown = $derived.by(() => {
-    const most = Math.max(2, Math.floor(room / line)), last = marks.length - 1;
-    return marks.length <= most ? marks : Array.from({ length: most }, (_, i) => marks[Math.round((i * last) / (most - 1))]!);
-  });
-  /** Between two that are written there are the ones that are not. */
-  const along: Attachment<HTMLElement> = (node) => {
-    const off = new AbortController(), { signal } = off;
-    let at = '';
-    const go = ({ clientY }: PointerEvent) => {
-      const { top, height } = node.getBoundingClientRect(), one = marks[Math.min(marks.length - 1, Math.max(0, Math.floor(((clientY - top) / height) * marks.length)))];
-      if (one && one.id !== at) onto((at = one.id));
-    };
-    node.addEventListener('pointerdown', (event) => { if (event.button) return; at = ''; node.setPointerCapture(event.pointerId); go(event); }, { signal });
-    node.addEventListener('pointermove', (event) => { if (node.hasPointerCapture(event.pointerId)) go(event); }, { signal });
-    return () => off.abort();
-  };
-  /** A press was heard above. This is for the keyboard. */
-  const keyed = (id: string) => (event: MouseEvent) => { if (!event.detail) onto(id); };
 </script>
 
-<div class="along">
-  <div class="list">{@render children()}</div>
-  {#if marks.length > 1}<nav aria-label={label} {@attach measure}><div class="marks" {@attach along}>{#each shown as { id, says } (id)}{@const answer = answerOf(id)}<button type="button" data-ink={inkOf(answer.steps)} {@attach answer.watch} onclick={keyed(id)}><Text role="small" counts>{says}</Text></button>{/each}</div></nav>{/if}
+<div class="along" class:over>
+  <div class="lead">
+    <div class="names"><Swap fit="high" {id} what={{ name, line }}>{#snippet children(what)}<div class="name"><Text as="h2" lines={1}>{what.name}</Text>{#if what.line}<Text role="small" quiet lines={1}>{what.line}</Text>{/if}</div>{/snippet}</Swap></div>
+    <Text counts>{at}</Text><Text quiet counts>{rest}</Text>
+  </div>
+  {@render children?.()}
 </div>
 
 <style>
-  .along { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-nest); }
-  .list { min-width: 0; }
-  /* Between the bar on top and the foot of the screen. It stands in the edge of the page, where a thumb finds it. */
-  nav { position: sticky; top: calc(var(--space-edge) + var(--size-control)); display: grid; align-content: center; width: var(--size-icon-large); height: calc(100svh - 2 * (var(--space-edge) + var(--size-control))); margin-inline-end: calc(-1 * var(--space-gap)); pointer-events: none; }
-  .marks { display: grid; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
-  button { display: grid; place-items: center; min-width: 0; padding: calc(var(--space-tight) / 2) 0; border: 0; background: none; color: inherit; cursor: pointer; }
+  /* It is there to be read, so all of the ink stays although the glass can be pressed. */
+  /* Only the line is cut off at its sides while the pill grows. A jump beside it comes out of a blur, which reaches past its own room. */
+  /* As high as the pill, so the line is easy to hit. */
+  .along { --share: 100%; position: relative; flex: 1; align-self: stretch; align-content: center; min-width: 0; margin-block: calc(-1 * var(--space-nest)); padding-inline: calc(var(--between, var(--space-gap)) / 2); overflow-x: clip; }
+  /* Over the buttons it has the same room as beside them. Its own foot already keeps `--space-tight` under it to press on. */
+  .over { flex: none; align-self: auto; margin-block-end: 0; padding: var(--space-gap) var(--space-gap) calc(var(--space-gap) - var(--space-tight)); }
+  /* What is left of it goes out of sight where its name would have too little room. */
+  .lead { display: flex; flex-wrap: wrap; align-items: end; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
+  .name { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-nest); max-height: 1lh; overflow: hidden; }
+  .names { flex: 1 1 var(--width-least); min-width: 0; }
+  /* Its name comes first. What is said about it takes what is left, and is left out where that is too little to read. */
+  .name > :global(:last-child:not(:first-child)) { flex: 1 1 var(--width-least); }
 </style>

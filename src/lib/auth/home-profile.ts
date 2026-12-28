@@ -76,9 +76,16 @@ export type Profile = {
   access?: ManagedProfileAccess;
   promotion?: 'pending' | 'independent';
   linkedAccount?: { username: string };
+  /** Until when they can take over the home, sent only to its owner. */
+  handover?: string;
   /** The owner's own names, sent only to the owner's panel. */
   account?: AccountNames;
 };
+
+/** What someone can start with: everything in the packs that holds still. */
+export const firstPictures = avatarPacks.filter(({ value }) => value !== 'Steam').flatMap(({ artwork }) => artwork.map(({ image }) => image));
+/** Nobody is without a picture. A new account or profile gets one of these, until they choose another. */
+export const firstPicture = () => firstPictures[crypto.getRandomValues(new Uint32Array(1))[0]! % firstPictures.length]!;
 
 export function packArtwork(image: string) {
   for (const pack of avatarPacks) {
@@ -100,10 +107,26 @@ export type OwnProfile = {
   artwork?: ProfileArtwork;
   locked: boolean;
   managed: boolean;
+  /** Until when this person can take over the home. */
+  handover?: string;
   /** Unset for a managed profile, which only has one name. */
   account?: AccountNames;
 };
 export type OwnProfileDraft = OwnProfile & { pin?: string };
+
+/** What handing a home over does, before anyone says yes. Names and counts only: neither side sees the other's libraries. */
+export type HandoverPreview = {
+  /** Whoever has the home now, and whoever gets it. */
+  from: string; to: string;
+  until: string | null;
+  /** Everyone without an account, and how many of their libraries the new owner can also share. */
+  profiles: { name: string; libraries: number; kept: number }[];
+  linked: number;
+  /** An admin, or someone with a second step, can't be opened from a home, so they leave it instead of staying in it. */
+  stays: boolean;
+  /** Whether whoever has it now has a PIN. Without one, everyone in the home can open their account from then on. */
+  locked: boolean;
+};
 
 export const primaryProfile = 'owner';
 
