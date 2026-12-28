@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
+  import { Button, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { MediaView } from '#lib/ui/types.js';
@@ -67,7 +67,7 @@
       case 'nights': return 'Nights with friends';
       case 'loved': return 'Friends love these';
       case 'albums': return 'Played a lot lately';
-      case 'collections': return 'Collections';
+      case 'collection': case 'collections': return 'Collections';
     }
   });
   const says = $derived(own.row === 'left-off' ? (all?.show ? leftSays : undefined) : own.row === 'because' ? becauseSays : own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
@@ -93,7 +93,13 @@
 {/snippet}
 {#snippet one(it: One)}<Title title={it.title} caption still={own.row === 'miss' || line.large} large={line.large} {known} onpoint={point(it)} />{/snippet}
 
-{#if filled !== 'none'}
+{#snippet inside()}<Section title="In this collection" at={all?.at ?? 0}>{#each cards as it (it.title.id)}{@render one(it)}{/each}</Section>{/snippet}
+
+{#if own.row === 'collection' && filled !== 'none' && filled !== 'failed'}
+  <Hero place="across" titles={[all?.over ?? { id: 'waits', name: 'A collection', loading: true }]} onopen={all?.over && (({ id }) => open(id))} row={all?.over && inside}>
+    {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
+  </Hero>
+{:else if filled !== 'none'}
   <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}

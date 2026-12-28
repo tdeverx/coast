@@ -11,7 +11,6 @@
   import { Known } from './card/known.svelte';
   import Title from './card/Title.svelte';
   import Own from './for-you/Own.svelte';
-  import Within from './for-you/Within.svelte';
   import { visitOf, type Item } from './for-you/visit.svelte';
   import { growing } from './card/growing.svelte';
   import type { Film } from './card/film';
@@ -74,8 +73,7 @@
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
 {#snippet waiting()}<Waiting />{/snippet}
 {#snippet between(item: MediaView)}
-  {#snippet row()}<Within show={item.id} />{/snippet}
-  <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)} row={item.kind === 'show' ? row : undefined}>
+  <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)}>
     {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
   </Hero>
 {/snippet}

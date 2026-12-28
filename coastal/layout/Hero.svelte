@@ -57,7 +57,7 @@
     onplace?: (id: string, seconds: number) => void;
     /** The `Button`s for a title: the main one first, on clear glass, then icons without glass. */
     actions?: Snippet<[title: Featured]>;
-    /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, like the episodes or more like it. For `across`, which grows by it. */
+    /** A row of its own at its foot, on the same picture: a `Section` with `Card`s, for context, like what is in a collection. For `across`, which grows by it. */
     row?: Snippet;
   } = $props();
   const link = useLink(), menu = useAnyMenu(), dialogs = useDialogs(), motion = useMotion(), side = useAside();
