@@ -55,15 +55,15 @@ const foot = (ink: string, art: string, centred = false) => `<table role="presen
 const both = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join('');
 
 /** The kit's ticket (`Stub`) for a mail app: paper, half a hole at either side, a line of holes to tear along. The holes are the ground painted over the paper, so they need no picture and turn colour with it. */
-type Paper = { ground: string; paper: string; ink: string; soft?: string; art?: string; centred?: boolean };
+type Paper = { ground: string; paper: string; ink: string; soft?: string; art?: string; centred?: boolean; side?: string };
 const HOLE = parseInt(NEST);
-const ticket = (it: Letter, { ground, paper, ink, soft = on(ink, REST, paper), art, centred }: Paper, top = '', stub = '') => {
+const ticket = (it: Letter, { ground, paper, ink, soft = on(ink, REST, paper), art, centred, side = EDGE }: Paper, top = '', stub = '') => {
   if (!it.ticket) return '';
   const hole = (side: 'left' | 'right') => `<td width="${HOLE}" align="${side}" style="padding:0;line-height:0;font-size:0"><div style="width:${HOLE}px;height:${2 * HOLE}px;background:${ground};border-radius:${side === 'left' ? `0 ${HOLE}px ${HOLE}px 0` : `${HOLE}px 0 0 ${HOLE}px`}"></div></td>`;
   const tear = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>${hole('left')}<td style="padding:0 ${NEST}"><div style="height:0;line-height:0;font-size:0;border-top:2px dashed ${ground}"></div></td>${hole('right')}</tr></table>`;
   return table(`background:${paper}${art ? ` url(${art}) center / cover no-repeat` : ''};border-radius:${RADIUS};overflow:hidden;`, both(
-    row(`padding:${GAP} ${EDGE} ${NEST};${centred ? 'text-align:center;' : ''}`, top || both(words(`${SMALL}color:${soft};`, 'Your code'), code(it.ticket.code, `${HERO}color:${ink};`))),
-    row('', tear), row(`padding:${NEST} ${EDGE} ${GAP};`, stub || ends(words(`${SMALL}color:${ink};`, it.ticket.once), words(`${SMALL}color:${ink};`, it.ticket.until)))), `bgcolor="${paper}"`);
+    row(`padding:${GAP} ${side} ${NEST};${centred ? 'text-align:center;' : ''}`, top || both(words(`${SMALL}color:${soft};`, 'Invite code'), space(TIGHT), code(it.ticket.code, `${HERO}color:${ink};`))),
+    row('', tear), row(`padding:${NEST} ${side} ${GAP};`, stub || ends(words(`${SMALL}color:${ink};`, it.ticket.once), words(`${SMALL}color:${ink};`, it.ticket.until)))), `bgcolor="${paper}"`);
 };
 
 /** Title, sentence, ticket or code, button and what comes after, under each other. Most looks only differ in what stands round it. */
@@ -78,19 +78,24 @@ const framed = (inside: string, top = '0') => row(`padding:${top} ${EDGE} ${EDGE
 const whole = (ground: string, inside: string, more = '') => ({ ground, html: table(`background:${ground};${more}`, inside, `bgcolor="${ground}"`) });
 
 /** What Taylor liked of the others in one: the card and the picture of 10 without the post, the code of 4 and its face for an invite, the short note of 5, the rows of 6, and the coloured paper of a ticket. */
-const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts.', good: 'One layout for all seven, and each has its own colour', bad: 'An invite sends someone’s picture by email',
-  make: (asked) => { const { letter } = asked, w = ways(asked), { paper } = w, art = w.sky(`${letter.sky} ticket`), ink = w.ink, big = 96, ring = 4, whom = big + 2 * ring, edge = `${parseInt(RADIUS) - 1}px`;
+const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts.', good: 'One layout for every email', bad: 'An invite sends someone’s picture by email',
+  make: (asked) => { const { letter } = asked, w = ways(asked), { paper, ink } = w, soft = on(ink, REST, paper), big = 96, ring = 4, whom = big + 2 * ring;
+    // Corners inside each other: the ticket has the kit's corner, and the card that much more as stands between them. The picture lies inside the card's line.
+    const corner = parseInt(RADIUS) + parseInt(GAP), top = `${corner - 1}px`;
     // Only an invite is about a person: who asks. The rest is about your own account, and you know your own face.
-    const asks = letter.id === 'invite';
-    // On the end of the picture: it takes no height itself, and starts half the picture's width down, less half of itself, where the picture is fading. A mail app that can't do that shows it above the picture.
-    const top = `${asks ? `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>` : ''}${picture(w.sky(`${letter.sky} fading`), `height:auto;border-radius:${edge} ${edge} 0 0;`)}`;
+    // It stands on the end of the picture: it takes no height itself, and starts half the picture's width down, less half of itself. A mail app that can't do that shows it above the picture.
+    const asks = letter.id === 'invite', who = asks && `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>`;
     // Straight on the card, a line between them. Only a ticket has coloured paper.
-    const facts = ['new', 'address', 'changed'].includes(letter.id) && table('', letter.facts.map(([name, is], i) => row(`padding:${GAP} 0;${i ? `border-top:1px solid ${w.line};` : ''}`, ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${on(ink, REST, paper)};`, safe(is))))).join(''));
-    return whole(w.ground, both(row(`padding:${EDGE} ${GAP} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${RADIUS}">${both(row('', top), row(`padding:${asks ? EDGE : '0'} ${GAP} ${GAP};text-align:center;`, both(space(NEST),
-      words(`${text('hero-long')}letter-spacing:-0.025em;color:${ink};`, safe(letter.title), 'h1'), space(NEST), words(`${READ}color:${on(ink, REST, paper)};`, safe(letter.brief?.line ?? letter.line)),
-      letter.ticket && space(EDGE) + ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art, centred: true }), letter.code && space(EDGE) + pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }), facts && space(NEST) + facts,
-      letter.button && space(GAP) + button(letter.button, w.day ? w.tint : glass(ink, paper), true))))}</table>`),
-      row(`padding:0 ${SECTION} ${EDGE};text-align:center;`, both(letter.after && words(`${SMALL}color:${w.less};`, safe(letter.brief?.after ?? letter.after)) + space(GAP), foot(w.less, w.mark, true))))); } };
+    const facts = ['new', 'address', 'changed'].includes(letter.id) && table('', letter.facts.map(([name, is], i, all) => row(`padding:${i ? GAP : '0'} 0 ${i < all.length - 1 ? GAP : '0'};${i ? `border-top:1px solid ${w.line};` : ''}`, ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${soft};`, safe(is))))).join(''));
+    // Everything on the card is one edge apart. Only what belongs together is closer: a title and its line.
+    const parts = [
+      both(words(`${text('hero-long')}letter-spacing:-0.025em;text-wrap:balance;color:${ink};`, safe(letter.title), 'h1'), space(NEST), words(`${READ}text-wrap:balance;color:${soft};`, safe(letter.brief?.line ?? letter.line))),
+      ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art: w.sky(`${letter.sky} ticket`), centred: true, side: GAP }),
+      letter.code && pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }, NEST), facts,
+      letter.button && button(letter.button, w.day ? w.tint : glass(ink, paper), true)].filter(Boolean).join(space(EDGE));
+    const card = both(row('', both(who, picture(w.sky(`${letter.sky} fading`), `height:auto;border-radius:${top} ${top} 0 0;`))), row(`padding:${asks ? `${parseInt(EDGE) + parseInt(GAP)}px` : NEST} ${GAP} ${letter.button ? GAP : EDGE};text-align:center;`, parts));
+    return whole(w.ground, both(row(`padding:${EDGE} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${corner}px">${card}</table>`),
+      row(`padding:0 ${EDGE} ${EDGE};text-align:center;`, both(letter.after && words(`${SMALL}text-wrap:balance;max-width:320px;margin:0 auto;color:${w.less};`, safe(letter.after).replace(' Not you?', '<br>Not you?')) + space(GAP), foot(w.less, w.mark, true))))); } };
 
 export const ideas: Idea[] = [
   joined,
@@ -132,7 +137,8 @@ export const ideas: Idea[] = [
       const back = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td valign="top" style="padding:0 ${GAP} 0 0">${face(letter, 44)}${space(NEST)}${words(`${BODY}color:${w.ink};`, letter.who.name)}${words(`${SMALL}color:${less};`, 'watch.example')}</td><td width="64" align="right" valign="top">${stamp}</td></tr></table>`;
       return whole(w.ground, row(`padding:${EDGE} ${GAP};`, table(`background:${paper};border:1px solid ${w.line};border-radius:${RADIUS};`, both(row(`padding:${NEST} ${NEST} 0;`, picture(w.sky(`${letter.sky} card`), 'height:auto;border-radius:12px;')), row(`padding:${GAP} ${phone ? GAP : EDGE} ${EDGE};`, both(back, space(GAP), said(letter, { ink: w.ink, soft, less, tint: w.day ? w.tint : glass(w.ink, paper) }, { ground: paper, paper: on(w.ink, w.day ? 0.1 : 0.15, paper), ink: w.ink, art: w.sky(`${letter.sky} ticket`) }, `${text('hero-long')}letter-spacing:-0.025em;`)))), `bgcolor="${paper}"`))); } },
 ];
-/** The six pieces a code is typed into. Written without spaces between them, so it still copies as one number. */
-function pieces(digits: string, { paper, line, ink }: Ways) {
-  return `<div style="font-size:0;white-space:nowrap">${[...digits.replace(' ', '')].map((digit, i) => `<span style="display:inline-block;width:42px;margin-left:${i ? TIGHT : 0};background:${paper};border:1px solid ${line};border-radius:16px;${TITLE}line-height:50px;letter-spacing:0;color:${ink};text-align:center">${digit}</span>`).join('')}</div>`;
+/** The six pieces a code is typed into. Written without spaces between them, so it still copies as one number. On a narrow phone they give up some of their width. */
+function pieces(digits: string, { paper, line, ink }: Ways, gap = TIGHT) {
+  const wide = 42, all = 6 * wide + 5 * parseInt(gap), part = (px: number) => `${((100 * px) / all).toFixed(2)}%`;
+  return `<div style="max-width:${all}px;margin:0 auto;font-size:0;white-space:nowrap">${[...digits.replace(' ', '')].map((digit, i) => `<span style="display:inline-block;box-sizing:border-box;width:${part(wide)};margin-left:${i ? part(parseInt(gap)) : 0};background:${paper};border:1px solid ${line};border-radius:16px;${TITLE}line-height:50px;letter-spacing:0;color:${ink};text-align:center">${digit}</span>`).join('')}</div>`;
 }
