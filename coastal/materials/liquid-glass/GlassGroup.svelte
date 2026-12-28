@@ -120,7 +120,8 @@
         onTone(listener) { return parent?.onTone(listener) ?? (() => {}); },
         setShapes(shapes, layer = 'default') { member.layers.set(layer, shapes); touch(); },
         update(next) { member.options = { ...member.options, ...next }; member.radii = undefined; touch(); },
-        remove() { members.delete(node); node.removeAttribute('data-lg-member'); touch(); },
+        // Turned into something that is no glass it stays one of the group, and its markup said so before this runs.
+        remove() { members.delete(node); if (!node.dataset.plain) node.removeAttribute('data-lg-member'); touch(); },
       };
       return handle;
     },

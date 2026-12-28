@@ -9,6 +9,8 @@
   import { across as from, fade, late as runsOut, type Edge } from './materials';
   import { useMotion } from './linked.svelte';
   import { resized } from './resized';
+  import { runOut } from './run-out';
+  import { useTheme } from './theme';
   let { edge: to, late = false, blurs = false, stands, past = false, much = 1, lets = false, flows = false, children }: {
     /** Where nothing is left of it. Towards a corner it runs out along the whole diagonal, and then it is neither `late` nor does it blur. */
     edge: 'top' | 'right' | 'bottom' | 'left' | 'top left' | 'top right' | 'bottom left' | 'bottom right';
@@ -41,12 +43,16 @@
     const { wide, high } = size, last = Math.min(late ? size.last : Infinity, across ? wide : high);
     return { x: edge === 'right' ? wide - last : 0, y: edge === 'bottom' ? high - last : 0, width: across ? last : wide, height: across ? high : last };
   });
-  const on = $derived(blurs && stretch.width > 0 && stretch.height > 0);
+  // A mask on all of it would keep a plain body in it from blurring what is behind it, and so would a filter. Then each part runs out by itself.
+  const made = useTheme(), parted = $derived(late && Object.values(made()).some(({ kind, blur }) => kind === 'plain' && blur > 0));
+  let whole = $state<HTMLElement>(), reach = $state<HTMLElement>();
+  $effect(() => { if (parted && much > 0 && whole && reach) return runOut(whole, reach, edge, () => much); });
+  const on = $derived(blurs && !parted && stretch.width > 0 && stretch.height > 0);
 </script>
 
-<div class="fade" class:late class:past class:flows style:mask-image={much <= 0 ? undefined : late ? runsOut(edge, much) : fade(from(to), 'var(--canvas)', Math.min(1, much), lets ? '--opacity-rest' : undefined)} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
+<div class="fade" class:late class:past class:flows bind:this={whole} style:mask-image={much <= 0 || parted ? undefined : late ? runsOut(edge, much) : fade(from(to), 'var(--canvas)', Math.min(1, much), lets ? '--opacity-rest' : undefined)} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
   {@render children()}
-  {#if blurs || late}<div class="reach" data-reach {@attach measure}></div>{/if}
+  {#if blurs || late}<div class="reach" data-reach bind:this={reach} {@attach measure}></div>{/if}
 </div>
 {#if on}
   <svg width="0" height="0" aria-hidden="true" data-lg-ignore>
@@ -69,7 +75,7 @@
 <style>
   .fade { --from: 0px; --last: var(--reach-blur); position: absolute; inset: 0; pointer-events: none; }
   svg { position: absolute; }
-  .reach { position: absolute; top: 0; width: 0; height: var(--last); visibility: hidden; }
+  .reach { position: absolute; top: var(--from); width: 0; height: var(--last); visibility: hidden; }
   .past { --from: var(--space-section); }
   .flows { position: relative; inset: auto; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; pointer-events: inherit; }
 </style>
