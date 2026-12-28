@@ -59,9 +59,10 @@ export type ItemsAnswer = { items: MediaView[] };
 /** `at`: when it starts. */
 export type Airing = { network: string; at: string; item: MediaView };
 export type TonightAnswer = { airing: Airing[] };
-/** An episode of a show you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. */
-export type Coming = { at?: string; on?: string; item: MediaView };
-export type WeekAnswer = { coming: Coming[] };
+/** Something you follow. `at`: when it starts. Where nobody knows the hour, only `on`, its day. */
+export type Coming = { at?: string; on?: string; item: ShelfItem };
+/** `next`: when the first of what comes after it is out, or nothing when that is all there is. */
+export type ComingAnswer = { coming: Coming[]; next: string | null };
 /** An evening with friends that is over. `with`: who else was there. */
 export type Night = { id: string; at: string; item: MediaView; with: { username: string; avatar: string | null }[] };
 export type NightsAnswer = { nights: Night[] };

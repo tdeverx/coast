@@ -48,3 +48,5 @@ To open somewhere else than at the top, scroll there in `onlaid`, which is calle
 ```svelte
 <Lazy bind:this={list} bind:scroller {items} {key} label="History" onlaid={() => { if (!moved) scroller?.scrollTo({ top: list?.place('now')?.top }); }}>…</Lazy>
 ```
+
+To go to one of them later on, like to a letter, call `show(key)`. It stands at the top at once, and stays there while what is above it is being measured, until someone scrolls themselves.

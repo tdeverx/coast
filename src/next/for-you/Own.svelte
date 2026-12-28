@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
-  import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World, screen } from 'coastal';
+  import { Button, Cutout, Deck, Empty, Guide, Heads, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
   import type { MediaView } from '#lib/ui/types.js';
   import type { Known } from '../card/known.svelte';
@@ -60,7 +60,6 @@
       case 'stars': return `You gave these ${choice} stars`;
       case 'in-time': return `Over by ${clock(Number(choice))}`;
       case 'tonight': return 'On tonight';
-      case 'week': return 'Your week';
       case 'networks': return choice ? String(choice) : 'Networks';
       case 'studios': return choice ? String(choice) : 'Studios';
       case 'nights': return 'Nights with friends';
@@ -86,7 +85,7 @@
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 {#snippet back()}<Button bare icon="arrowLeft" label={own.row === 'studios' ? 'All studios' : 'All networks'} onclick={() => line.choose('')} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || own.row === 'week' || (makes(own) && !choice) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={own.row === 'left-off' || own.row === 'tonight' || (makes(own) && !choice) ? 'wide' : own.row === 'albums' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
@@ -98,10 +97,8 @@
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => line.choose(id)} />{/each}
-    {:else if own.row === 'week' && screen.phone}
-      {#each cards as it (it.title.id)}<Title wide caption still title={it.title} {known} />{/each}
     {:else if all?.channels}
-      <Guide channels={all.channels} start={all.start ?? 0} now={own.row !== 'week' && minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
+      <Guide channels={all.channels} start={all.start ?? 0} now={minuteOf(new Date()) >= (all.start ?? 0) ? minuteOf(new Date()) : undefined} says={clock}>{#snippet children(slot, picture)}{@const it = cards.find(({ title }) => title.id === slot.id)}{#if it}<Title title={it.title} wide still {picture} {known} />{/if}{/snippet}</Guide>
     {:else if own.row === 'nights'}
       {#each cards as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.tall}><Title {title} still {known} /></Stub>{/each}
     {:else if all?.piles}

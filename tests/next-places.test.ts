@@ -2,8 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { libraryOptionsSchema } from '#lib/server/queries/library.js';
 import { libraryTypeOf, libraryTypeQuery, libraryTypes } from '#lib/library-types.js';
 import { homeOf, pages, placeAt, placesFor, types, type Has } from '../src/next/places';
-import { laterOf, soonOf, upcomingOf } from '../src/next/library/lists';
-import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { laterOf } from '../src/next/library/lists';
 import * as v from 'valibot';
 
 const all: Has = { features: {}, planning: true, experimentalMusic: true, experimentalGaming: true, experimentalBooks: true, experimentalComics: true };
@@ -12,8 +11,8 @@ const at = (href: string, among = placesFor(all)) => placeAt(new URL(href, 'http
 const names = (has: Has) => placesFor(has).map(({ name }) => name);
 
 describe('the places in the menu', () => {
-  test('four for everything, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Discover', 'Later', 'Upcoming', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+  test('five for everything, then one for each type', () => {
+    expect(names(all)).toEqual(['For You', 'Discover', 'Later', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('what is switched off is not there', () => {
     expect(names(none)).toEqual(['For You', 'Discover', 'Later', 'Movies', 'Shows']);
@@ -48,14 +47,8 @@ describe('what stands on them', () => {
     }
     for (const type of libraryTypes) expect(libraryTypeOf(libraryTypeQuery(type))).toBe(type);
   });
-  test('Later and Upcoming have only the types someone has', () => {
-    expect(laterOf(placesFor(none)).map(({ name }) => name)).toEqual(['Movies', 'Shows']);
-    expect(upcomingOf(placesFor(none)).map(({ name }) => name)).toEqual(['Movies and shows']);
-    expect(upcomingOf(placesFor(all))).toHaveLength(4);
-  });
-  test('Upcoming says when, in words', () => {
-    const item = { id: 'a', kind: 'album', title: 'Slow Tide', href: '/music/work/a', captionSubtitle: 'Releases 2027-01-09' } as ShelfItem;
-    expect(soonOf(item, new Date('2026-12-27')).line).toBe('9 January 2027');
-    expect(soonOf({ ...item, captionSubtitle: 'June Alder' } as ShelfItem).line).toBe('June Alder');
+  test('Later has a list for each other type someone has', () => {
+    expect(laterOf(placesFor(none))).toEqual([]);
+    expect(laterOf(placesFor(all)).map(({ name }) => name)).toEqual(['Music', 'Books', 'Comics', 'Games']);
   });
 });

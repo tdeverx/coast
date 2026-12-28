@@ -304,6 +304,12 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await libraryContent(uid, url,request.signal));
     if (path[0] === 'library' && path[1] === 'types' && path.length === 2 && method === 'GET')
       return Response.json({ types: await (await import('#lib/server/queries/library-types.js')).libraryTypeSummaries(uid, request.signal) });
+    if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
+      const pages = await import('#lib/server/queries/screen-pages.server.js');
+      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
+    }
+    if (path[0] === 'lists' && path[1] === 'later' && path.length === 2 && method === 'GET')
+      return Response.json(await (await import('#lib/server/queries/screen-pages.server.js')).laterTitles(uid, request.signal));
     if(path[0]==='library'&&path[1]==='recent'&&path.length===2&&method==='GET')
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {

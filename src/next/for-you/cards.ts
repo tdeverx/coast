@@ -1,5 +1,5 @@
 // What stands in a row: a card and the line under it that says why it is there, a day, a ticket or a line of television. No questions and no looks in here.
-import type { Airing, Coming } from '#lib/recommendations/your-rows.js';
+import type { Airing } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Face } from 'coastal';
@@ -93,44 +93,6 @@ export function channelsOf(airing: Airing[]): Channel[] {
   }
   // The networks with most on, so the row stays one that fits on a screen.
   return lines.sort((a, b) => b.all.length - a.all.length || a.name.localeCompare(b.name)).slice(0, LINES);
-}
-/** by hand: when a day begins for whoever is still up, when an evening does, where what has no hour stands, and how much of one show counts on a day it has several parts */
-const MORNING = 5, DUSK = 17 * 60, DINNER = 20 * 60, SEVERAL = 120;
-/** From this morning on, or yesterday's for whoever is still up. */
-export function weekOf(now = new Date(), days = 7): { from: Date; to: Date } {
-  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() < MORNING ? 1 : 0), MORNING);
-  return { from, to: new Date(from.getFullYear(), from.getMonth(), from.getDate() + days, MORNING) };
-}
-/**
- * The week that comes, a line for each evening. What starts after midnight still belongs to the evening before. What is out during the day, or
- * has no hour, waits at the start of the evening, one after the other. Parts of one show on one day are one, and what is on at the same time gets a line of its own.
- */
-export function eveningsOf(coming: Coming[], now = new Date()): { channels: Channel[]; start: number; cards: One[] } {
-  type Found = Slot & { item: MediaView; many: number; day: number; hour?: number };
-  const { from, to } = weekOf(now), first = new Date(from.getFullYear(), from.getMonth(), from.getDate()), found = new Map<string, Found>();
-  const dayOf = (date: Date) => Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - first.getTime()) / 86400000);
-  for (const { at, on, item } of coming) {
-    const date = at ? new Date(at) : dateOf(on), art = picturesOf(item, true)[0];
-    if (!date || !art || (at ? date < from || date >= to : dayOf(date) < 0 || dayOf(date) > 6)) continue;
-    const late = !!at && date.getHours() < MORNING, day = dayOf(date) - (late ? 1 : 0), hour = at ? minuteOf(date) + (late ? 1440 : 0) : undefined, minutes = Math.max(15, item.runtimeMinutes ?? 60), key = `${day} ${item.showId}`, had = found.get(key);
-    if (had) { had.many += 1; had.minutes = Math.min(Math.max(had.minutes, SEVERAL), had.minutes + minutes); had.line = `${had.many} episodes`; continue; }
-    found.set(key, { id: item.id, name: item.showTitle ?? nameOf(item), line: item.episodeNumber === 1 ? `Season ${item.seasonNumber} starts` : `Season ${item.seasonNumber}, episode ${item.episodeNumber}`, art, at: hour ?? 0, minutes, item, many: 1, day, hour });
-  }
-  const all = [...found.values()], timed = ({ hour }: Found) => hour !== undefined && hour >= DUSK;
-  const start = Math.floor(Math.min(...all.filter(timed).map(({ at }) => at), DINNER) / 30) * 30, channels: Channel[] = [], cards: One[] = [];
-  for (let day = 0; day < 7; day++) {
-    const name = day === 0 ? 'Tonight' : day === 1 ? 'Tomorrow' : new Date(first.getFullYear(), first.getMonth(), first.getDate() + day).toLocaleDateString('en-GB', { weekday: 'long' }), lines: Channel[] = [];
-    let next = start;
-    for (const slot of all.filter((one) => one.day === day).sort((a, b) => Number(timed(a)) - Number(timed(b)) || a.at - b.at)) {
-      const { id, line = '', hour, item } = slot;
-      if (!timed(slot)) { slot.at = next; next += slot.minutes; }
-      const free = lines.find(({ all }) => all.every((one) => one.at + one.minutes <= slot.at || slot.at + slot.minutes <= one.at)), shown = { id, name: slot.name, line, art: slot.art, at: slot.at, minutes: slot.minutes };
-      if (free) free.all.push(shown); else lines.push({ name, all: [shown] });
-      cards.push({ title: { ...shownOf(item, true), line: `${name}${hour === undefined ? '' : ` ${clock(hour)}`}, ${line.charAt(0).toLowerCase()}${line.slice(1)}` } });
-    }
-    channels.push(...lines);
-  }
-  return { channels, start, cards };
 }
 /** What was watched when, as someone would say it. */
 export const watchedIn = (when: string | undefined, now = new Date()) => {
