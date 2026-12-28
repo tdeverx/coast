@@ -25,7 +25,7 @@
   import { meets } from '../makers/leads.svelte';
   import { castHref, personHref } from '../makers/makers';
   import NotYet from '../NotYet.svelte';
-  import Reading from '../reading/Reading.svelte';
+  import Reading from '../reading/ReadingPage.svelte';
   import { cardOf, picturedAs, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
   import { useBar } from '../search/bar.svelte';

@@ -17,6 +17,7 @@ import { told } from '../notes/told';
 import { largeOf } from '../pictures';
 import { upNextOf } from '../titles';
 import type { How } from '../plays.svelte';
+import { Turntable } from './turntable.svelte';
 import { placeOf, seasonName, type Detail } from '../title/pages';
 
 /** Seconds before the end when the next one is offered. */
@@ -67,10 +68,13 @@ export class Playback {
   /** The long way to look for them is open, starting in this language. */
   finding = $state.raw<{ tongue: string }>();
   find = (tongue: string) => { this.finding = { tongue }; };
+  /** The record a song is on, and its words. */
+  readonly turntable: Turntable;
   /** Already gone on from this one, so the end does not do it twice. */
   #went = '';
 
   constructor() {
+    this.turntable = new Turntable(this);
     // The end of one goes on to the next, when that is how this person has it.
     $effect(() => {
       const { engine } = this, session = engine.player.session;
