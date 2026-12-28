@@ -75,3 +75,10 @@ test('what Coast cannot run yet is said, and only what leads nowhere stops it', 
   expect(runs(own)).toBe(false);
   expect(cannot(taskOf('library', { on: true, minutes: 10 }).steps)).toEqual([]);
 });
+
+test('one that starts from something Coast doesn’t notice says that it can’t run', () => {
+  const from = (id: string, set: Record<string, string | string[]>) => [made(id, { set })];
+  expect([runs(from('fails', { what: ['emails'] })), runs(from('fails', { what: ['emails', 'backups'] })), runs(from('fails', { what: [] }))]).toEqual([false, true, true]);
+  expect([runs(from('access', { what: 'playing' })), runs(from('access', { what: 'a-library' }))]).toEqual([false, true]);
+  expect(cannot(from('time', { often: 'monday' }))).toEqual([]);
+});

@@ -1,7 +1,7 @@
 // What the Automations tab says and offers, worked out from what the server handed over. No looks and no asking in here.
 import type { FlowPlace, IconName } from 'coastal';
-import { blockOf, blocks, open, says, type Block, type Option, type Scope, type Value } from '#lib/automations/blocks.js';
-import { cannot, runs } from '#lib/automations/hooked.js';
+import { blockOf, blocks, open, says, subjects, type Block, type Option, type Scope, type Value } from '#lib/automations/blocks.js';
+import { can, cannot, runs } from '#lib/automations/hooked.js';
 import type { Automation, How } from '#lib/automations/ready.js';
 import { against, againstAt, find, lacks, plain, type Step } from '#lib/automations/steps.js';
 import type { AutomationsView } from '#lib/server/automations/view.server.js';
@@ -102,6 +102,9 @@ export function forAdmins(asked: Pick<Asked, 'automationId' | 'step'>, all: Pick
 
 /** By itself or not. A task runs or it doesn't. */
 export const acts: { value: How; label: string; line?: string }[] = [{ value: 'try', label: 'Only tries it out', line: 'Writes down what it would do' }, { value: 'ask', label: 'Asks an admin first' }, { value: 'does', label: 'By itself' }];
+
+/** Blocks by what they are about, in the order of the subjects. What Coast can do today comes first in each. */
+export const bySubject = (from: readonly Block[]) => subjects.map((subject) => ({ ...subject, blocks: from.filter(({ of }) => of === subject.id).sort((a, b) => +can(b.id) - +can(a.id)) })).filter(({ blocks }) => blocks.length);
 
 /** What can start it. A task keeps its own. */
 export const starts = (may: ReadonlySet<Scope>): Block[] => open(blocks, may).filter(({ as }) => as === 'When');

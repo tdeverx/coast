@@ -10,14 +10,21 @@ export const hooked: ReadonlySet<string> = new Set([
   'keep', 'admin', 'still',
   'approve', 'decline', 'note', 'set', 'bitrate', 'job', 'round-up', 'save',
 ]);
+const has = (now: unknown, ...some: string[]) => (Array.isArray(now) ? now.some((one) => some.includes(one)) : some.includes(`${now}`));
+/** Only things Coast doesn't notice. */
+const deaf = (now: unknown) => Array.isArray(now) && !!now.length && now.every((one) => has(one, 'emails', 'webhooks'));
 /** Settings Coast keeps but can't follow yet, by block and option, with what happens instead. */
 const unheard: Record<string, Record<string, (now: unknown) => string | undefined>> = {
-  access: { what: (now) => (now === 'an-invitation' ? 'Nobody can ask for an invitation yet, so this doesn’t start.' : undefined) },
   job: { speed: (now) => (now === 'full' ? undefined : 'Coast can’t slow a task down yet, so it runs at full speed.') },
+  access: { what: (now) => (now === 'playing' ? 'Nobody can ask for playing by itself yet, so this doesn’t run.' : undefined) },
+  fails: { what: (now) => (deaf(now) ? 'Coast doesn’t notice failed emails or webhooks yet, so this doesn’t run.' : has(now, 'emails', 'webhooks') ? 'Coast doesn’t notice failed emails or webhooks yet.' : undefined) },
+  save: { days: () => 'Coast doesn’t ask again by itself yet.' },
 };
 const words = (step: Step) => `“${blockOf(step.block).label}”`;
-/** Whether it can run at all: everything that leads somewhere is something Coast can do. */
-export const runs = (steps: Step[]) => flat(steps).every((step) => hooked.has(step.block) || blockOf(step.block).as === 'Then');
+/** Whether it can run at all: everything that leads somewhere is something Coast can do, and what starts it can happen. */
+export const runs = (steps: Step[]) => !(steps[0]?.block === 'access' && steps[0].set.what === 'playing') && !(steps[0]?.block === 'fails' && deaf(steps[0].set.what)) && flat(steps).every((step) => hooked.has(step.block) || blockOf(step.block).as === 'Then');
+/** Whether Coast can do this block today. */
+export const can = (id: string) => hooked.has(id);
 /** What Coast can't do of it yet, in sentences for whoever sets it. */
 export function cannot(steps: Step[]): string[] {
   const said = new Set<string>();
