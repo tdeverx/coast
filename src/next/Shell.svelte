@@ -281,7 +281,7 @@
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
   <Player playing={playback.small ?? away} reel={playback.engine.video} shown={!alone} aside={hub.open} lasting={playback.rolls} bind:width={wide} bind:over host={away ? reading.host : playback.host} onplay={playback.flip} onskip={playback.skip} onstop={away ? reading.stop : playback.stop} onseek={away ? reading.toPage : playback.seek} onfull={away ? reading.again : playback.full}>
-    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && search.paged) && (!full || picking.open || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
+    <HubPill {hub} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} shown={!alone && !(screen.phone && (search.paged || search.narrowed)) && (!full || picking.open || !!playback.upNext || playback.controls || reading.open || hub.open)} upright={rail} instead={picking.open ? { icon: 'close', label: 'Close', onclick: picking.leave } : undefined} />
   </Player>
 {/snippet}
 

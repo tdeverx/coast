@@ -11,12 +11,12 @@ const at = (href: string, among = placesFor(all)) => placeAt(new URL(href, 'http
 const names = (has: Has) => placesFor(has).map(({ name }) => name);
 
 describe('the places in the menu', () => {
-  test('seven for everything, then one for each type', () => {
-    expect(names(all)).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
+  test('six for everything, then one for each type', () => {
+    expect(names(all)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Upcoming', 'Calendar', 'Movies', 'Shows', 'Music', 'Books', 'Comics', 'Games']);
   });
   test('what is switched off is not there', () => {
-    expect(names(none)).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
-    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Discover', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
+    expect(names(none)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
+    expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
   });
   test('each address leads back to its own place', () => {
     for (const { id, href } of [...pages, ...types]) expect(at(href)).toBe(id);

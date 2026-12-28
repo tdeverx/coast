@@ -7,8 +7,8 @@
   import { growing } from '../card/growing.svelte';
   import type { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
-  import Grid, { type Part } from '../library/Grid.svelte';
-  import { kinds, lengths, orders, placed, seens } from '../library/sentence';
+  import Grid from '../library/Grid.svelte';
+  import { kinds, settingsOf } from '../library/sentence';
   import { listOf } from '../library/shelf.svelte';
   import { isWide, picturesOf } from '../pictures';
   import { plays } from '../plays.svelte';
@@ -31,9 +31,6 @@
   const play = () => { if (list?.playlist) void plays.sequence({ kind: 'playlist', id }); else if (next) void plays.media(next.work!); };
   const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work!); };
   const there = $derived(kinds.filter(({ value }) => order.some(({ kind }) => kind === value)));
-  const sentence = $derived<Part[]>([
-    ...(there.length > 1 ? [{ key: 'part' as const, choices: [{ value: '', label: 'Everything' }, ...there] }, 'in it with'] : []), { key: 'genre', choices: [{ value: '', label: there.length > 1 ? 'any genre' : 'Everything' }, ...(shelf.all?.genres ?? []).map((genre) => ({ value: genre, label: genre }))] },
-    ...(there.length > 1 ? [] : ['in it']), { key: 'seen', choices: seens }, { key: 'long', choices: lengths('movie') }, { key: 'order', choices: [placed, ...orders] }]);
 </script>
 
 {#snippet edit()}<Button bare material="none" icon="sliders" label="Change this list" onclick={() => void making.edit(id)} />{/snippet}
@@ -49,5 +46,5 @@
 {/snippet}
 
 <Page {hero}>
-  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} {sentence} all="Show all of it" {known} />{/if}{/if}
+  {#if list && !none}{#if list.layout === 'chapters'}<Chapters {shelf} {known} />{:else}<Grid {shelf} name={list.name} settings={settingsOf(shelf, { genres: shelf.all?.genres, parts: there, own: true })} all="Show all of it" {known} />{/if}{/if}
 </Page>

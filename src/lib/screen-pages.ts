@@ -16,7 +16,7 @@ export type ShelfTitle = {
 export type ShelfAnswer = { titles: ShelfTitle[]; genres: string[] };
 
 export type LaterTitle = {
-  id: string; kind: 'movie' | 'show'; minutes?: number;
+  id: string; name: string; kind: 'movie' | 'show'; minutes?: number;
   /** It can be played. */
   here: boolean;
   /** Not out yet, and on which day it will be if anyone knows. */

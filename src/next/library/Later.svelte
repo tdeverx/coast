@@ -14,6 +14,8 @@
   import Title from '../card/Title.svelte';
   import { some } from '../for-you/cards';
   import Own from '../for-you/Own.svelte';
+  import { isOf, kinds as both, type Of } from '../narrow';
+  import { keptOn, narrows } from '../narrows.svelte';
   import { told } from '../notes/told';
   import { plays } from '../plays.svelte';
   import Marks from '../title/Marks.svelte';
@@ -21,6 +23,7 @@
   import { Befores } from './befores.svelte';
   import { Cards } from './cards.svelte';
   import { laterOf, type Kept } from './later';
+  import NoneLike from './NoneLike.svelte';
   import Nothing from './Nothing.svelte';
   import { requestAll } from './request-all';
   let { known, screen = true, children, bare = false }: {
@@ -32,10 +35,15 @@
     /** Those have nothing either. */
     bare?: boolean;
   } = $props();
+  const set = untrack(() => keptOn<{ kind: Of; order: 'long' | 'title' }>('later', page.data.user?.id ?? '', { kind: '', order: 'long' })), of = $derived(set.said.kind), named = $derived(set.said.order === 'title');
+  narrows(() => (screen ? { settings: [
+    { key: 'kind', label: 'Kind', icon: 'film', value: of, choices: both, set: set.set('kind') },
+    { key: 'order', label: 'Order', icon: 'sliders', value: set.said.order, choices: [{ value: 'long', label: 'By length' }, { value: 'title', label: 'A to Z' }], set: set.set('order'), order: true },
+  ], clear: set.clear } : undefined));
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), can = $derived(canOf(page.data));
   const cards = new Cards(), befores = new Befores();
   let all = $state.raw<LaterAnswer>(), failed = $state(false), order = $state.raw<string[]>([]);
-  const parts = $derived(laterOf(all?.titles ?? [])), kinds = $derived(new Map(all?.titles.map(({ id, kind }) => [id, kind])));
+  const parts = $derived(laterOf((all?.titles ?? []).filter(({ kind }) => isOf(kind, of)), undefined, named)), kinds = $derived(new Map(all?.titles.map(({ id, kind }) => [id, kind])));
   const load = async (signal?: AbortSignal) => {
     failed = false;
     try {
@@ -44,7 +52,6 @@
       // The same order for the whole visit. What was kept meanwhile comes last.
       const here = answer.titles.filter((one) => one.here).map(({ id }) => id), had = order.filter((id) => here.includes(id));
       order = [...had, ...some(here.filter((id) => !had.includes(id)), here.length)];
-      cards.want(order.slice(0, AHEAD));
     } catch { if (!signal?.aborted) failed = true; }
   };
   $effect(() => { revision; if (!screen) return; const gone = new AbortController(); untrack(() => void load(gone.signal)); return () => gone.abort(); });
@@ -54,18 +61,22 @@
   /** by hand: how many are ready to be the one for tonight, and how many of a row are there before someone goes on */
   const AHEAD = 6, FIRST = 20;
   let at = $state(0);
-  const pick = $derived(cards.of(order.length ? [order[at % order.length]!] : [])[0]);
-  const another = () => { at += 1; cards.want(Array.from({ length: Math.min(AHEAD, order.length) }, (_, i) => order[(at + i) % order.length]!)); };
+  const fit = $derived(of ? order.filter((id) => kinds.get(id) === of) : order);
+  const pick = $derived(cards.of(fit.length ? [fit[at % fit.length]!] : [])[0]);
+  $effect(() => { const near = fit.slice(0, AHEAD); untrack(() => cards.want(near)); });
+  const another = () => { at += 1; cards.want(Array.from({ length: Math.min(AHEAD, fit.length) }, (_, i) => fit[(at + i) % fit.length]!)); };
 
   let many = $state<Record<string, number>>({});
   const rows = $derived([
-    { id: 'movies', name: 'A movie, by how long you have', all: parts.movies }, { id: 'shows', name: 'One episode, by how long you have', all: parts.shows },
+    { id: 'movies', name: named ? 'Movies' : 'A movie, by how long you have', all: parts.movies }, { id: 'shows', name: named ? 'Shows' : 'One episode, by how long you have', all: parts.shows },
     { id: 'coming', name: 'On its way', all: parts.coming }, { id: 'soon', name: 'Not out yet', all: parts.soon }, { id: 'away', name: 'Not in your library', all: parts.away },
   ].filter(({ all }) => all.length));
   const shown = (id: string, all: Kept[]) => all.slice(0, many[id] ?? FIRST), ids = (all: Kept[]) => all.map(({ id }) => id);
   $effect(() => { const need = rows.flatMap(({ id, all }) => ids(shown(id, all))); untrack(() => cards.want(need)); });
   $effect(() => known?.show(rows.flatMap(({ id, all }) => ids(shown(id, all)))));
   const none = $derived((!screen || (!!all && !all.titles.length && befores.known && !befores.lines.length)) && bare);
+
+  const lines = $derived(befores.lines.filter(({ all }) => !of || (all?.next && isOf(all.next.kind, of))));
 
   let asking = $state(false), done = $state.raw<string[]>([]);
   const missing = $derived(parts.away.filter(({ id }) => !done.includes(id)));
@@ -79,7 +90,7 @@
 
 {#snippet actions(it: Featured)}
   {#if can.play}<Button material="clear" icon="play" label="Play" onclick={() => void plays.media(it.id)} />{/if}
-  {#if order.length > 1}<Button bare={device.narrow} material="clear" icon="shuffle" label="Another one" onclick={another} />{/if}
+  {#if fit.length > 1}<Button bare={device.narrow} material="clear" icon="shuffle" label="Another one" onclick={another} />{/if}
   <!-- A small screen has no room for this one too. There the picture itself opens it. -->
   {#if !device.narrow}<Button bare material="none" icon="info" label="Learn more" onclick={() => void goto(`/media/${it.id}`)} />{/if}
   {#if pick}<Marks item={pick} />{/if}
@@ -91,6 +102,7 @@
 {/snippet}
 {#snippet every()}<Button icon="download" label={`Request all ${missing.length}`} busy={asking} pressed={!missing.length} whenOn={{ icon: 'check', label: 'Requested' }} onclick={() => void ask()} />{/snippet}
 {#snippet waiting()}<Waiting caption />{/snippet}
+{#snippet unlike()}<NoneLike onclear={set.clear} />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{/snippet}
 {#snippet row({ id, name, all }: { id: string; name: string; all: Kept[] })}
   {@const near = shown(id, all)}
@@ -102,12 +114,12 @@
   </Section>
 {/snippet}
 
-<Page hero={none || order.length || (screen && !all && !failed) ? hero : undefined}>
+<Page hero={none || fit.length || (screen && !all && !failed) ? hero : undefined}>
   {#if !none}
     {#if screen && !all}<Section title="Kept for later" instead={failed ? away : waiting}>{#snippet children()}{/snippet}</Section>{/if}
     {#each rows.filter(({ id }) => id === 'movies' || id === 'shows') as one (one.id)}{@render row(one)}{/each}
-    {#each befores.lines as line (line.key)}<Own {line} {known} onretry={() => void line.load()} />{/each}
+    {#each lines as line (line.key)}<Own {line} {known} onretry={() => void line.load()} />{/each}
     {#each rows.filter(({ id }) => id !== 'movies' && id !== 'shows') as one (one.id)}{@render row(one)}{/each}
-    {@render children?.()}
+    {#if !of}{@render children?.()}{:else if all && !rows.length && !lines.length}<Section title={of === 'movie' ? 'Movies' : 'Shows'} instead={unlike}>{#snippet children()}{/snippet}</Section>{/if}
   {/if}
 </Page>

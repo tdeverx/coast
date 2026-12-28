@@ -1,4 +1,5 @@
 // What you follow, by the day it is on: the weeks of Upcoming and the days of the calendar. No questions and no looks in here.
+import { isOf, type Of } from '../narrow';
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { clock, dateOf, minuteOf, type Channel } from '../for-you/cards';
@@ -52,6 +53,8 @@ export function weekName(first: Date, week: number): string {
   const from = dayAt(first, week * 7), to = dayAt(first, week * 7 + 6), year = to.getFullYear() !== first.getFullYear() ? ` ${to.getFullYear()}` : '', month = (date: Date) => date.toLocaleDateString('en-GB', { month: 'long' });
   return `${from.getDate()}${from.getMonth() === to.getMonth() ? '' : ` ${month(from)}`} to ${to.getDate()} ${month(to)}${week > 8 ? year : ''}`; // by hand: nearer than this nobody asks which year
 }
+/** Only the movies, or only the shows of it. */
+export const only = (days: Map<number, Out[]>, of: Of) => (of ? new Map([...days].map(([day, all]) => [day, all.filter(({ item }) => isOf(item.kind, of))] as const).filter(([, all]) => all.length)) : days);
 export type Guided = { channels: Channel[]; start: number; cards: Shown[] };
 /**
  * One week as a guide, a line for each evening. What is out during the day, or has no hour, waits at the start of the evening, one after the other.

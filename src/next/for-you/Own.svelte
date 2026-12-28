@@ -11,19 +11,21 @@
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import { picturesOf } from '../pictures';
-  import { nameOf, shownOf } from '../titles';
+  import { nameOf, shownOf, type Shown } from '../titles';
   import { long } from '../card/badges';
   import { and, clock, minuteOf, untilOf, type One } from './cards';
   import { makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
-  let { line, known, onretry }: {
+  let { line, known, keeps, onretry }: {
     line: Line;
+    /** Whether one shows, once someone wants to see only some of them. */
+    keeps?: (title: Shown) => boolean;
     known?: Known;
     /** What did not load is asked for again. */
     onretry: () => void;
   } = $props();
   const own = $derived(line.own), ends = $derived(line.ends), chooses = $derived(line.chooses), choice = $derived(line.choice), filled = $derived(line.filled);
-  const all = $derived(line.all), cards = $derived(all?.cards ?? []);
+  const all = $derived(line.all), cards = $derived((all?.cards ?? []).filter(({ title }) => !keeps || keeps(title))), at = $derived(keeps ? 0 : all?.at ?? 0);
   $effect(() => known?.show(cards.map(({ title }) => title.id)));
 
   /** The one pointed at. It stays after the pointer has left, so it can get to the name in the title and press that. Where there is nothing to press, the title goes back. */
@@ -100,7 +102,7 @@
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
 {:else if filled !== 'none'}
-  <Section title={name} {says} steps at={all?.at ?? 0} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
+  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}

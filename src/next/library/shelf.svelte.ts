@@ -1,4 +1,4 @@
-// All movies, all shows, a genre or a list of one visit: what is known of each, what the sentence says and how far someone was. It outlives the page, so going back finds it as it was.
+// All movies, all shows, a genre or a list of one visit: what is known of each, what someone set and how far someone was. It outlives the page, so going back finds it as it was.
 import { api, ApiError } from '#lib/ui/client.js';
 import type { ListAnswer } from '#lib/list-pages.js';
 import { byName, type ShelfAnswer } from '#lib/screen-pages.js';
@@ -6,7 +6,7 @@ import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Kind } from '../for-you/spread';
 import { Cards } from './cards.svelte';
-import { answer, lotsOf, plain, shelvesOf, type Lot, type Said, type Shelved } from './sentence';
+import { answer, lotsOf, plain, type Lot, type Said, type Shelved } from './sentence';
 
 /** by hand: how many of a group come at once */
 const PART = 60;
@@ -17,9 +17,7 @@ export type Source<Item extends ShelfItem, All extends Known> = {
   /** Whether short and long are those of a movie or of an episode. */
   kind: Kind;
   cards?: Cards<Item>;
-  /** What stands over the sentence is chosen too. */
-  shelves?: boolean;
-  /** What the sentence says at first, and again once that is something else. */
+  /** What is set at first, and again once that is something else. */
   said?: (all: All) => Partial<Said>;
 };
 export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known> {
@@ -30,7 +28,8 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   /** Not there any more, or not for whoever looks. */
   gone = $state(false);
   said = $state.raw<Said>(plain);
-  shelves = $state.raw<ReturnType<typeof shelvesOf>>();
+  /** What it is while nobody set anything. */
+  begins = $derived.by<Said>(() => ({ ...plain, ...(this.all && this.source.said?.(this.all)) }));
   found = $derived.by(() => (this.all ? answer(this.all.titles, this.all.genres, this.said, this.kind) : []));
   lots = $derived.by(() => lotsOf(this.found, this.said.order, this.kind));
   /** How many of each group are there. */
@@ -46,21 +45,16 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   comes(lot: Lot) { const ids = this.near(lot), from = (this.#starts.get(lot.key) ?? 0) + ids.length; this.cards.want(ids, this.#ids.slice(from, from + PART)); }
   /** The next of a group, once those before are there. */
   further = (lot: Lot) => { const ids = this.near(lot); return ids.length < lot.ids.length && this.cards.has(ids) ? () => { this.shown = { ...this.shown, [lot.key]: ids.length + PART }; } : undefined; };
-  /** What it says in one line, for what changes with it. */
+  /** What is set in one line, for what changes with it. */
   get as() { return Object.values(this.said).join(' '); }
   get heights() { const had = this.#heights.get(this.as) ?? new Map<string, number>(); this.#heights.set(this.as, had); return had; }
-  say(more: Partial<Said>) { this.shown = {}; this.said = { ...this.said, ...more }; }
+  say = (more: Partial<Said>) => { this.shown = {}; this.said = { ...this.said, ...more }; };
   async load() {
     this.failed = this.gone = false;
     try {
       const all = await this.source.read(this.#gone.signal), said = this.source.said?.(all), says = JSON.stringify(said ?? '');
       this.all = all;
       if (said && says !== this.#said) { this.#said = says; this.say(said); }
-      if (!this.source.shelves) return;
-      // After a change the rows stay the ones that were there, as long as they hold.
-      const next = shelvesOf(all.titles), there = new Set(all.titles.map(({ id }) => id)), had = this.shelves;
-      this.shelves = had ? { ...next, old: had.old.filter((id) => next.old.length && there.has(id)), leads: had.leads.filter((id) => there.has(id)) } : next;
-      this.cards.want([...this.shelves.leads, ...this.shelves.newest, ...this.shelves.best, ...this.shelves.old]);
     } catch (cause) { if (!this.#gone.signal.aborted) { this.failed = true; this.gone = cause instanceof ApiError && [403, 404].includes(cause.status); } }
   }
   stop() { this.#gone.abort(); this.cards.stop(); }
@@ -79,7 +73,7 @@ export function kept<One extends { failed: boolean; stop: () => void }>(id: stri
   return shelf;
 }
 const readOf = (kind: Kind) => (signal: AbortSignal) => api<ShelfAnswer>(`library/shelf?kind=${kind}`, undefined, 'GET', { signal });
-export const shelfOf = (kind: Kind, who: string) => kept(kind, who, () => new Shelf({ kind, read: readOf(kind), shelves: true }));
+export const shelfOf = (kind: Kind, who: string) => kept(kind, who, () => new Shelf({ kind, read: readOf(kind) }));
 
 /** Movies and shows together, each genre once however either of them writes it, the one with most titles first. */
 export function together(all: { kind: Kind; answer: ShelfAnswer }[]): Known {

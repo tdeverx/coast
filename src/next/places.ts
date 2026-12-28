@@ -7,18 +7,19 @@ export type Place = {
   id: string; href: string; name: string; icon: IconName;
   /** What else the search finds it by. */
   also?: string;
+  /** Always an icon on top of the menu, whatever else is in it. */
+  core?: boolean;
   /** One of the types the library is split by. */
   type?: LibraryType;
 };
-/** They are about all types together, and stand as icons on top of the menu. */
+/** They are about all types together. */
 export const pages: readonly Place[] = [
-  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'home' },
-  { id: 'discover', href: '/discover', name: 'Discover', icon: 'discover' },
-  { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', also: 'watchlist kept' },
+  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'home', core: true },
+  { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
   { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre mood' },
   { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'clock', also: 'releases soon' },
-  { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', also: 'releases month' },
+  { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
   movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums' },

@@ -10,6 +10,7 @@ A round button of glass that turns into what it holds. With `says` it is a pill 
 | `label` | `string` | required | What it holds, for a screen reader and as its hint. |
 | `says` | `string` |  | Stands beside the icon at rest, like where you are. Without it the button is round. |
 | `logo` | `string` |  | The same as a picture, see-through round it, like the logo of a franchise. It takes the place of the icon and the words, which are still what a screen reader says. |
+| `pressed` | `boolean` |  | What it holds is not as it was at first, like something being left out. It looks like any button that is on. |
 | `open` | `boolean` | `$bindable(false)` |  |
 | `before` | `string` |  | The page you came from. With it a button back to there stands on the left. |
 | `onreturn` | `() => void` |  | Back to the page before this one. |
@@ -40,6 +41,15 @@ The arrows, Home and End walk over it like over a [Menu](Menu.md). When what it 
 
 Give it `says` to have it say where you are, with the `icon` of that place: a pill then, as wide as the word. It opens and closes the same way, and its place on the strip is as wide as the pill. Keep it to the few places it holds, not the title of a page, so it stays short.
 
-It is for a few lasting places. What you can do with one thing goes in a [Menu](Menu.md).
+What it holds can be longer than the screen: then it scrolls inside, and the glass ends where the screen does.
+
+It is for a few lasting places, and for how the page is looked at, like its order and what of it shows: that is a second one beside it, only an icon, `pressed` while something is left out. What you can do with one thing goes in a [Menu](Menu.md).
+
+```svelte
+<Stack across>
+  <Fold icon="menu" label="Pages" says="Movies">…</Fold>
+  <Fold icon="sliders" label="Sort and filter" onback={one && back}>…</Fold>
+</Stack>
+```
 
 Give it `before` once there is a page to go back to. A round button splits off on its left, at the edge, and it makes room; without `before` that flows back in. What `onreturn` does is up to the page, like landing as far down as they had scrolled.

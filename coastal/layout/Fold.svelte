@@ -14,7 +14,7 @@
   import Swap from '../materials/Swap.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import { screen } from '../tokens/screen';
-  let { icon, label, says, logo, open = $bindable(false), before, onreturn, onback, taken = false, into, children: holds }: {
+  let { icon, label, says, logo, pressed, open = $bindable(false), before, onreturn, onback, taken = false, into, children: holds }: {
     icon: IconName;
     /** What it holds, for a screen reader and as its hint. */
     label: string;
@@ -22,6 +22,8 @@
     says?: string;
     /** The same as a picture, see-through round it, like the logo of a franchise. It takes the place of the icon and the words, which are still what a screen reader says. */
     logo?: string;
+    /** What it holds is not as it was at first, like something being left out. It looks like any button that is on. */
+    pressed?: boolean;
     open?: boolean;
     /** The page you came from. With it a button back to there stands on the left. */
     before?: string;
@@ -65,8 +67,8 @@
 <div class="fold" class:phone={screen.phone} {@attach share('--apart', () => returns)} {@attach share('--taken', () => taken)}>
 <Group gap={screen.phone ? 'nest' : 'gap'}>
   <div class="back"><Button bare icon="left" label={before ? `Back to ${before}` : 'Back'} connected={!returns} onclick={goes} /></div>
-  <div class="button" {@attach follow('--hug', () => (says ? hug : undefined), 'push')}><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds label={says ? `${label}, ${says}` : label} hint={open || says ? undefined : label} expanded={open} connected={taken} from={into} bind:element={glass} onclick={press}>
-    <Swap id={open ? 'open' : logo ?? says ?? 'rest'} what={{ open, says, icon, logo }} fit>{#snippet children(what, now)}{#if what.open}<!-- svelte-ignore a11y_no_noninteractive_element_interactions (only the arrows, what is in it is what gets pressed) --><nav aria-label={label} onkeydown={walk}>{@render holds(leave)}</nav>{:else if what.says}<span class="says" data-body bind:offsetWidth={null, (width) => { if (now && width) hug = width; }}>{#if what.logo}<img class="logo" src={what.logo} alt="" draggable="false" />{:else}<Icon name={what.icon} /><Text lines={1}>{what.says}</Text>{/if}</span>{:else}<span class="icon" data-body><Icon name={what.icon} /></span>{/if}{/snippet}</Swap>
+  <div class="button" {@attach follow('--hug', () => (says ? hug : undefined), 'push')}><div class="stands"><Surface material="glass" size="panel" shape={open ? 'corner' : 'pill'} nest="tight" holds label={says ? `${label}, ${says}` : label} hint={open || says ? undefined : label} expanded={open} pressed={pressed && !open ? true : undefined} connected={taken} from={into} bind:element={glass} onclick={press}>
+    <Swap id={open ? 'open' : logo ?? says ?? 'rest'} what={{ open, says, icon, logo }} fit>{#snippet children(what, now)}{#if what.open}<!-- svelte-ignore a11y_no_noninteractive_element_interactions (only the arrows, what is in it is what gets pressed) --><nav aria-label={label} onkeydown={walk}>{@render holds(leave)}</nav>{:else if what.says}<span class="says" data-body bind:offsetWidth={null, (width) => { if (now && width) hug = width; }}>{#if what.logo}<img class="logo" src={what.logo} alt="" draggable="false" />{:else}<Icon name={what.icon} /><Text lines={1}>{what.says}</Text>{/if}</span>{:else}<span class="icon" data-body><Icon name={what.icon} on={pressed} /></span>{/if}{/snippet}</Swap>
   </Surface></div></div>
 </Group>
 </div>
@@ -86,5 +88,6 @@
   .icon { display: grid; place-items: center; width: calc(var(--size-control) - 2 * var(--space-tight)); height: calc(var(--size-control) - 2 * var(--space-tight)); }
   .says { display: flex; align-items: center; gap: var(--space-nest); width: max-content; height: calc(var(--size-control) - 2 * var(--space-tight)); padding-inline: calc(var(--space-gap) - var(--space-tight)); }
   .logo { display: block; height: calc(var(--size-control) - 2 * var(--space-nest)); }
-  nav { width: calc(var(--width-half) + var(--size-control)); }
+  /* Never past the end of the screen. What is longer goes on inside. */
+  nav { width: calc(var(--width-half) + var(--size-control)); max-height: calc(100svh - 2 * var(--space-edge) - 2 * var(--space-tight)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
 </style>
