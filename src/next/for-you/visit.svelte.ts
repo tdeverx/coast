@@ -46,9 +46,15 @@ export class Line {
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** No more than this many rows. */ many?: number; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, without the ones a page of its own begins with. */ first?: Own[]; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
+/** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
+const HELD = 12;
+
+/** by hand: how long the same plan does for another page */
+const FRESH = 5 * 60000;
+let plans: { who: string; at: number; plan?: Promise<RowPlan> } = { who: '', at: 0 };
 
 export class Visit {
   readonly seed = Math.random().toString(36).slice(2);
@@ -87,14 +93,18 @@ export class Visit {
 
   async start() {
     if (this.about.own) return this.#own(this.about.own);
-    await this.#ask();
+    await this.#ask(true);
     const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
     // The rows that are only about movies and shows are on the page of either.
-    this.#next = kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
+    this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;
     this.planned = true;
     void this.more();
   }
-  #ask = () => api<RowPlan>('for-you/plan', undefined, 'GET', { signal: this.#gone.signal }).then((plan) => { this.plan = plan; }, () => {});
+  /** `soon`: one that was asked for just now will do, as every page of rows begins with it. */
+  #ask = (soon = false) => {
+    if (!soon || plans.who !== this.who || Date.now() - plans.at >= FRESH) { const plan = api<RowPlan>('for-you/plan', undefined, 'GET'); plans = { who: this.who, at: Date.now(), plan }; plan.catch(() => { plans.at = 0; }); }
+    return plans.plan!.then((plan) => { this.plan = plan; }, () => {});
+  };
   /** Each is only there with something in it, and one that does not answer is not missed. */
   async #own(own: Own[]) {
     const lines = own.map((one) => new Line(keyOf(one), one, this.asks, []));
@@ -198,11 +208,14 @@ export class Visit {
 }
 
 const visits = new Map<string, Visit>();
+/** Whether someone was just on it, so its rows are still there. */
+export const visited = (who: string, page: string) => { const had = visits.get(page); return !!had && had.who === who && Date.now() - had.left < KEPT; };
 /** The visit someone was just on, or a new one. `page`: which page of rows, since each has its own. */
 export function visitOf(who: string, personal: boolean, page = 'for-you', about?: About): Visit {
   for (const [id, one] of visits) if (one.who !== who || Date.now() - one.left >= KEPT) { one.stop(); visits.delete(id); }
   const had = visits.get(page);
   if (had) return had;
+  if (visits.size >= HELD) { const [id, one] = [...visits].reduce((last, next) => (next[1].left < last[1].left ? next : last)); one.stop(); visits.delete(id); }
   const visit = new Visit(who, personal, about);
   visits.set(page, visit);
   void visit.start();

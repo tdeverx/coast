@@ -1,0 +1,74 @@
+// What the page of a game has: your time in it, everything there is to get as one picture that fills in, and what is like it.
+// All there is to get is that one row gone through: it stays the page of the game, and one that is pressed comes up to the top, where you say whether you have it. No looks in here.
+import { untrack } from 'svelte';
+import { goto } from '$app/navigation';
+import { page } from '$app/state';
+import { screen } from 'coastal';
+import type { GameAnswer, Prize } from '#lib/games/pages.js';
+import { change } from '#lib/ui/client.js';
+import { Asked } from '../makers/asked.svelte';
+import { told } from '../notes/told';
+import { sameStory } from '../page/same.svelte';
+import type { Acts, Fill, Line, Spec } from '../page/sheet';
+import { under } from '../page/under';
+import { picturesOf } from '../pictures';
+import { friendsOf } from '../title/friends';
+import { wholeLine } from '../title/lines';
+import { shownOf } from '../titles';
+import { gameHero, gotOf, timeIn, wonAt } from './words';
+
+/** by hand: two lines of three */
+const LAST = 6;
+/** `all`: everything there is to get, in place of the other rows. */
+export const played = (id: string, all = false): Fill => (hands) => {
+  const asked = new Asked<GameAnswer>(`games/${id}/page`), { known } = hands, whole = `/games/${id}/achievements`;
+  $effect(() => { void hands.revision; untrack(() => void asked.load(asked.stage === 'ready')); return asked.stop; });
+  const game = $derived(asked.answer), prizes = $derived(game?.prizes ?? []), got = $derived(gotOf(prizes)), art = $derived(game && picturesOf(game.card, true)[0]);
+  /** The one that was pressed stays at the top, until another is pressed. */
+  let picked = $state(untrack(() => page.url.searchParams.get('at') ?? undefined)), busy = $state(false);
+  const prize = $derived(all ? prizes.find((one) => one.id === picked) : undefined);
+  const pick = (which: string) => { picked = picked === which ? undefined : which; hands.up(); };
+  async function say(one: Prize) {
+    busy = true;
+    try { await change(`games/${id}/achievements/${one.id}`, { unlocked: !one.done }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
+  }
+  const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
+  const same = sameStory(hands, () => game && { id, kind: 'game', title: game.name });
+  const rows = $derived.by((): Spec[] => {
+    if (!game) return [];
+    const mine = timeIn(game);
+    if (all) {
+      const lines = (done: boolean) => [{ label: 'All of them', lines: prizes.filter((one) => one.done === done && (done || one.line)).map((one) => line(one, { pressed: one.id === picked, onclick: () => pick(one.id) })) }];
+      return [
+        { key: 'picture', name: `${got} of ${prizes.length} in ${game.name}`, as: 'mosaic', art, pieces: prizes, here: picked, onpick: pick, says: got === prizes.length ? 'You have all of them' : `Every one you get shows a piece, ${prizes.length - got} to go` },
+        { key: 'open', name: 'Still to get', as: 'lines', groups: lines(false) }, { key: 'have', name: 'You have these', as: 'lines', groups: lines(true) },
+      ];
+    }
+    return [
+      { key: 'time', name: 'Your time in it', as: 'lines', groups: [{ label: 'Your time in it', lines: mine }] },
+      { key: 'prizes', name: `${got} of ${prizes.length} achievements`, as: 'mosaic', href: whole, art, pieces: prizes, onpick: (which) => void goto(`${whole}?at=${which}`) },
+      { key: 'last', name: 'The last ones you got', as: 'lines', groups: [{ label: 'The last ones you got', lines: prizes.filter(({ done }) => done).slice(0, LAST).map((one) => line(one, { href: `${whole}?at=${one.id}` })) }] },
+      { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
+      same.row,
+      { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
+      { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
+      under(hands, 'game', id, game.alike.length ? undefined : game.card),
+    ];
+  });
+  const acts = (): Acts => {
+    if (!game) return {};
+    const back = prize ? { icon: 'close' as const, label: `Back to ${game.name}`, onclick: () => { picked = undefined; } } : all ? { icon: 'close' as const, label: `Back to ${game.name}`, href: `/games/${id}` } : undefined;
+    // What is brought up here is no title: you have it or you do not.
+    if (prize) return { main: hands.can.use ? [{ icon: prize.done ? 'undo' : 'check', label: prize.done ? 'I don’t have it' : 'I have it', busy, onclick: () => void say(prize) }] : [], back };
+    // Coast starts no games. What has it does, and that is a computer.
+    return { title: shownOf(game.card), stars: game.finished && hands.can.use, main: game.opens && !screen.narrow ? [{ icon: 'gamepad', label: `Play on ${game.opens.name}`, href: game.opens.href }] : [], back };
+  };
+  return {
+    get name() { return game && (all ? `Achievements in ${game.name}` : game.name); }, lives: 'game',
+    get waits() { return game ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'game', again: () => void asked.load() }; },
+    get top() { if (!game) return undefined; const own = gameHero(game); return [prize ? { ...own, id: prize.id, logo: undefined, name: prize.name, path: game.name, facts: [], story: prize.line, note: wonAt(prize) ?? 'Still to get' } : own]; },
+    acts, get rows() { return rows; },
+    // The same bar as every page has: how far someone is, in hours, of how long it takes most people. Coast starts no games, so it has no button.
+    along: () => { if (!game) return undefined; const most = Math.max(game.takes ?? 0, game.minutes) / 60; return wholeLine({ id, name: game.name, one: 'hour', at: game.finished ? most : game.minutes / 60, length: most }); },
+  };
+};

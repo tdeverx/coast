@@ -25,7 +25,16 @@ export class Asks {
   #music?: Promise<MusicRows>;
   /** `personal`: this person has rows of their own. Without it the server answers for everyone. */
   constructor(private seed: string, private signal: AbortSignal, readonly personal = true) {}
-  #get = <Answer>(path: string, query: Record<string, string> = {}) => api<Answer>(`${path}?${new URLSearchParams(query)}`, undefined, 'GET', { signal: this.signal });
+  /** What was asked for in this visit. The same question further down has the same answer, so it is asked once. */
+  #had = new Map<string, Promise<unknown>>();
+  #get = <Answer>(path: string, query: Record<string, string> = {}): Promise<Answer> => {
+    const whole = `${path}?${new URLSearchParams(query)}`, had = this.#had.get(whole) as Promise<Answer> | undefined;
+    if (had) return had;
+    const asked = api<Answer>(whole, undefined, 'GET', { signal: this.signal });
+    this.#had.set(whole, asked);
+    asked.catch(() => this.#had.delete(whole));
+    return asked;
+  };
   #all = (path: string, query: Record<string, string>) => this.#get<{ items: ShelfItem[] }>(path, query).then(({ items }) => items);
   #items = (path: string, query: Record<string, string>) => this.#all(path, query).then((items) => items.filter(known));
   /** The titles whose rows are wanted now. Rows come near a few at a time, and those few are asked for in one go. */
@@ -60,7 +69,7 @@ export class Asks {
   }
 
   /** What someone listened to is asked for again. */
-  forget() { this.#music = undefined; }
+  forget() { this.#music = undefined; this.#had.clear(); }
 
   /** What the server would show further down, in another order each round. One that does not answer is left out, and only when none does is there nothing. */
   async onward(round: number, media: readonly DynamicMedium[]): Promise<Said> {

@@ -15,5 +15,8 @@ export class Asked<Answer> {
     try { const answer = await api<Answer>(this.path, undefined, 'GET', { signal }); if (!signal.aborted) { this.answer = answer; this.stage = 'ready'; } }
     catch (cause) { if (!signal.aborted && !quiet) this.stage = cause instanceof ApiError && [400, 404].includes(cause.status) ? 'gone' : 'failed'; }
   };
+  #first?: Promise<void>;
+  /** The first answer, for whoever needs it. However many do, it is asked for once. */
+  once = () => (this.#first ??= this.load());
   stop = () => this.#going?.abort();
 }

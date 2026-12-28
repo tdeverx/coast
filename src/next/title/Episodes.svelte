@@ -5,7 +5,7 @@
   import Title from '../card/Title.svelte';
   import { shownOf } from '../titles';
   import type { Before, One } from './seasons';
-  let { all, from, chosen, opened = $bindable(), onlook, onchoose }: {
+  let { all, from, chosen, opened = $bindable(), onlook, onchoose, onnear }: {
     all: One[] | 'failed' | undefined;
     /** The one the row begins at. */
     from: number;
@@ -16,6 +16,7 @@
     /** Someone points at one or opens it. */
     onlook: (id: string) => void;
     onchoose: (id: string) => void;
+    onnear?: () => void;
   } = $props();
   const list = $derived(Array.isArray(all) ? all : []);
   let row = $state<Section>(), later: ReturnType<typeof setTimeout> | undefined;
@@ -43,6 +44,6 @@
 {/snippet}
 {#snippet marked(one: One, [first, ...rest]: Before[])}{#if first}<Rank {...first}>{@render marked(one, rest)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}
 
-<Section title="Episodes" bind:this={row} at={from} steps instead={list.length ? undefined : waiting}>
+<Section title="Episodes" bind:this={row} at={from} steps {onnear} instead={list.length ? undefined : waiting}>
   {#each list as one (one.item.id)}{@render marked(one, [one.season, one.day].filter((before) => before !== undefined))}{/each}
 </Section>

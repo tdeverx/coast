@@ -5,6 +5,7 @@ import type { MediaInsights } from '#lib/media/details.js';
 import type { MediaView } from '#lib/ui/types.js';
 import type { Part } from 'coastal';
 import { clipsOf, cropOf, type Clip } from '../card/trailers';
+import type { Act } from '../page/sheet';
 import type { Detail } from './pages';
 import type { Scene } from './scenes';
 
@@ -13,6 +14,8 @@ export type Source = {
   visits?: boolean;
   /** A few words beside its buttons, in place of where you are in it. */
   readonly note?: string;
+  /** What can be done with it, for someone who came by a link. */
+  readonly main?: Act[];
   /** `reading`: it is not something to watch. */
   read: (id: string, signal: AbortSignal) => Promise<Detail | { reading: { kind: string } }>;
   episodes: (id: string, signal: AbortSignal) => Promise<MediaView[]>;
