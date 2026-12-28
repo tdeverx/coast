@@ -49,7 +49,7 @@
     says?: Snippet;
     /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. */
     steps?: boolean;
-    /** How high its cards are. `large` is as high as a panel, as a large card is. */
+    /** How high its cards are. `large` is as high as a panel, as a large card is. With `list="cards"` they are as large in a `Side` as they are on a page. */
     size?: 'normal' | 'large';
     /** A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. */
     mark?: string;
@@ -130,7 +130,7 @@
   <div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
-  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
+  {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards', '', size === 'large')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
   {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render across(now.shown)}</Fade></div>{:else}{@render across(now.shown)}{/if}
   {/if}{/snippet}</Swap>
 </section>

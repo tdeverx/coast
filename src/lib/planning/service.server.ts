@@ -71,7 +71,15 @@ export async function remindPlan(userId:string,id:string){
  if(!(await getFeatureConfig(userId)).features.planning)return;
  const [row]=await getSql()`select p.*,u.username from media_plans p join users u on u.id=p.user_id join works w on w.id=p.work_id where p.id=${v.parse(uuid,id)} and p.user_id=${userId} and p.state='scheduled' and not u.disabled and coast_feature_enabled(p.user_id,'planning') and coast_category_enabled(p.user_id,w.category) and (not p.party or coast_feature_enabled(p.user_id,'parties'))`;
  if(!row||new Date(row.starts_at).getTime()<Date.now()||!(await getFeatureConfig(userId)).features.planning)return;
- await notify({userId,kind:'planning',sourceKey:`plan:${id}`,title:'Your plan is coming up',body:'Open Planning to start or change this plan.',data:{actorId:userId,subjectId:id,destination:'/planning',workId:row.work_id}});
+ // by hand: under half an hour is right now, more than that is still ahead
+ const near=!row.titles.length||new Date(row.starts_at).getTime()-Date.now()<=30*60000;
+ const {comingTo,said}=await import('./parties.server.js');
+ await notify({userId,kind:'planning',sourceKey:`plan:${id}${row.titles.length?`:soon:${new Date(row.starts_at).getTime()}`:''}`,title:near?'Your plan is coming up':'Your party is coming up',body:near?'Open Planning to start or change this plan.':said(row.starts_at),data:{actorId:userId,subjectId:id,destination:row.titles.length?`/planning?party=${id}`:'/planning',workId:row.work_id}});
+ if(row.titles.length){
+   await notifyMany((await comingTo(id)).map(friend=>({userId:friend,kind:'planning',sourceKey:`plan:${id}:soon:${new Date(row.starts_at).getTime()}`,title:`${row.username}’s party is ${near?'about to start':'coming up'}`,
+     body:near?'You’ll get a separate invitation when it starts.':said(row.starts_at),data:{actorId:userId,subjectId:id,workId:row.work_id,destination:`/planning?party=${id}`}})));
+   return;
+ }
  // Participants receive a plan notification only while the friendship still exists.
  if(row.party&&row.friends.length){
    const db=getSql();

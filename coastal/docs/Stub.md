@@ -10,6 +10,8 @@ A ticket round the one `Card`: when someone saw it, and with whom. Its paper is 
 | `line` | `string` |  | Where, or at what time. |
 | `art` | `string` |  | What its paper is made of: the picture of the card. |
 | `faces` | `Face[]` | `[]` | Who else was there. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | Its paper in a colour, in place of the picture. |
+| `wide` | `boolean` | `false` | As wide as a panel, and its card with it, for one that has a page to itself. Its card is a `wide` one. |
 | `children` | `Snippet` | required | The `Card`. |
 
 <!-- /options -->
@@ -22,6 +24,7 @@ Approved, for a watch party and nothing else. Stands round a [Card](Card.md) in 
 <Stub day="25 Dec" line="21:10" art={film.tall} {faces}><Card name={film.name} art={film.tall} {menu} onclick={open} /></Stub>
 ```
 
+- `wide` is for the page of one party. Its card is then `shape="wide"` with its words inside.
 - `faces` are only the others. What someone saw alone gets no ticket.
 - `art` gives it its colour. Without it the paper is plain grey.
 - It is not glass: a row of tickets would be two pieces of it for each, and glass has no holes.

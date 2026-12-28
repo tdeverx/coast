@@ -20,6 +20,7 @@
   import { installBrowserDiagnostics } from '#lib/ui/diagnostics.js';
   import type { LayoutData } from '../routes/$types';
   import { places as cards } from './card/places.svelte';
+  import { planning } from './planning/opening';
   import { asking } from './requests/asking';
   import { Hub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
@@ -82,7 +83,7 @@
   $effect(() => {
     if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
-      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onalong: (friend) => hub.going.along(friend), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
+      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
       holds: () => (playback.whole && player.session?.mediaType !== 'audio' ? 'film' : busy() ? 'busy' : undefined) }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
@@ -99,19 +100,21 @@
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   $effect(() => hub.take(user?.settings));
+  planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
   /** Opens settings and requests in the sidebar, for an address of the classic ones. Says whether it is one. What stands after the # is a key or what is wrong. */
-  function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get'> }) {
+  function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get' | 'has'> }) {
     const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first === 'requests' && hub.may().requests) {
       const ask = searchParams.get('ask'), one = searchParams.get('one');
       if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin ? 'people' : 'list');
       return true;
     }
+    if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     if (first !== 'settings') return false;
     hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
@@ -135,7 +138,7 @@
     leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else void goto(`/backstage/${path.slice(1).join('/')}`); },
   };
   let counted: number | undefined;
-  $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => void hub.going.read()); counted = unread; });
+  $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
   // Whoever is pressed in a cast comes up in the sidebar first.
   $effect(() => { leads.person = hub.person; return () => { leads.person = undefined; }; });
   // A list that is being made stands in the sidebar, and what goes into it is pressed on the page beside that. Put away, one that is there already is done.
