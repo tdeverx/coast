@@ -315,7 +315,7 @@
   .chat {
     --above: 0px; --aside: 0; --railed: 0; --more: 0px;
     /* As wide as a panel, or as a phone has room for, without the space round what is in it. */
-    --most: min(var(--size-panel), 100vw - 2 * var(--space-edge));
+    --most: min(var(--size-panel), var(--width-page));
     --broad: var(--most);
     /* What is said goes up as high as this, a panel and a half. */
     --tall: var(--width-read);
@@ -330,7 +330,7 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .held { --broad: min(var(--width-wide), 100vw - 2 * var(--space-edge) - var(--aside) * var(--width-side)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
+  .held { --broad: min(var(--width-wide), var(--width-page) - var(--aside) * var(--width-side)); --ends: calc(2 * var(--size-control) + var(--space-tight)); }
   /* Room for what stands beside the pill, on both sides so the middle stays the middle. */
   .aided { width: min(100vw, var(--broad) + var(--size-panel)); }
   /* As far from what is in the side as from the edge. */
@@ -365,7 +365,7 @@
   .foot { display: grid; }
   .in { position: relative; display: grid; }
   /* One control high at rest, as the pill in the other corner. */
-  .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-nest)); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
+  .rest { --outer-height: var(--size-control-small); --outer-ink: var(--space-tight); display: flex; align-items: center; gap: var(--space-nest); height: var(--outer-height); }
   .write, .pick { display: flex; align-items: center; width: calc(var(--most) - 2 * var(--space-nest)); min-height: var(--size-control); }
   /* The button at the end stands over this. */
   .rest { padding-inline-end: calc(var(--size-control) - var(--space-tight)); }

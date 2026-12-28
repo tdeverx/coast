@@ -63,7 +63,7 @@
   .between { position: relative; display: grid; align-content: center; justify-items: center; height: var(--tall); width: var(--width-least); }
   .thread { position: absolute; inset: calc((100% - var(--size-line)) / 2) 0 auto; height: var(--size-line); background: linear-gradient(to right, var(--ink), var(--fill-quiet) calc(100% * 0.25), var(--fill-quiet) calc(100% * 0.75), var(--ink)); } /* by hand: brightest where it leaves a card */
   .who { position: absolute; top: calc((100% + var(--size-control)) / 2 + var(--space-nest)); inset-inline: var(--space-tight); text-align: center; }
-  [data-as='line'] { display: flex; align-items: center; gap: var(--space-nest); width: min(var(--size-panel), calc(100vw - 2 * var(--space-edge))); }
+  [data-as='line'] { display: flex; align-items: center; gap: var(--space-nest); width: min(var(--size-panel), var(--width-page)); }
   [data-as='line'] > .card { flex: 1; }
   .first { flex: none; min-width: var(--size-icon-large); text-align: end; }
 </style>

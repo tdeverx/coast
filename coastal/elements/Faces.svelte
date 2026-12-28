@@ -209,7 +209,7 @@
     -webkit-user-select: none;
   }
   /* As large as a card, or as wide as leaves one on either side whole. */
-  .whole { --big: min(var(--size-card), calc((100vw - 2 * var(--space-edge) - 2 * var(--space-gap)) / 2)); width: 100%; height: var(--field); }
+  .whole { --big: min(var(--size-card), calc((var(--width-page) - 2 * var(--space-gap)) / 2)); width: 100%; height: var(--field); }
   .whole button { --dial-y: calc(var(--field) / 2 + var(--off)); background: none; }
   /* The rim is for a stack, where one stands on the next. */
   .faces:not([data-as='dial']) button { background: color-mix(in srgb, var(--canvas) calc((1 - clamp(0, var(--open), 1)) * 100%), transparent); }

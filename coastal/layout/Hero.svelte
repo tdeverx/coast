@@ -228,8 +228,7 @@
         {#if one.path}<Text as="p" quiet>{one.path}</Text>{/if}
         <Title name={one.name} logo={one.logo} as={top ? 'h1' : 'h2'} />
         {#if one.facts?.length}<div class="facts">{#each one.facts as fact (fact)}<Text quiet>{fact}</Text>{/each}</div>{/if}
-        <!-- by hand: lines of the story -->
-        {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={3}>{one.story}</Text></div>{/if}
+        {#if one.story && (!narrow || one.sky)}<div class="story"><Text as="p" role="read" lines={2}>{one.story}</Text></div>{/if}
         {/if}
       </div>
     {/snippet}</Swap></div>
@@ -255,7 +254,7 @@
 {#if title}{#if offers}<Options label={title.name} menu={offers}>{@render body()}</Options>{:else}{@render body()}{/if}{/if}
 
 <style>
-  header { --copy: var(--width-copy); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
+  header { --copy: var(--width-read); --more: 0px; --full: 0; position: relative; height: calc(var(--size-hero) + max(0px, 100svh - var(--size-hero)) * var(--full)); }
   [data-place='across'] { height: calc(var(--width-name) + var(--more)); }
   .scene { position: absolute; inset: 0; }
   /* It goes on past the side of the screen where the blur is, so the blur has something real to blur there. */

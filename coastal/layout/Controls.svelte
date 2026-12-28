@@ -159,10 +159,10 @@
   .row { --outer-height: var(--size-control); justify-content: space-between; }
   .row[data-at='left'] { flex-direction: row-reverse; }
   /* One control high at rest, as every other pill, with less round what is nested in it. */
-  .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); gap: var(--space-nest); height: calc(var(--size-control) - 2 * var(--space-nest)); margin-inline: calc(-1 * var(--space-tight)); }
+  .rest { --outer-height: calc(var(--size-control) - 2 * var(--space-tight)); gap: var(--space-nest); height: var(--size-control-small); margin-inline: calc(-1 * var(--space-tight)); }
   .time { --share: 100%; display: flex; gap: var(--space-nest); padding-inline: var(--space-nest); }
   /* As wide as a panel, or as a phone has room for, so its line says something. */
-  .past { width: calc(min(var(--size-panel), 100vw - 2 * var(--space-edge)) - 2 * var(--space-nest) + 2 * var(--space-tight)); }
+  .past { width: calc(min(var(--size-panel), var(--width-page)) - 2 * var(--space-nest) + 2 * var(--space-tight)); }
   .run { --share: 100%; flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-nest); padding-inline: var(--space-nest); }
   .way { --done: 0; flex: 1; min-width: 0; height: var(--space-tight); border-radius: var(--radius-round); overflow: clip; background: var(--fill-quiet); }
   .way i { display: block; height: 100%; width: calc(100% * var(--done)); border-radius: inherit; background: var(--ink); }
@@ -180,7 +180,7 @@
   .first.bare { padding-inline: calc(var(--between) / 2) 0; }
   [data-at='left'] > .first.bare { padding-inline: 0 calc(var(--between) / 2); }
   /* As wide as it gets, which is what the glass goes to. What is in it goes along with the glass on its way there: play and all that follows it with the one end, the buttons with the other. */
-  .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(var(--broad, min(var(--width-wide), 100vw - 2 * var(--space-edge))) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
+  .all { --between: var(--space-gap); --sign: calc((var(--between) - (var(--size-control) - var(--size-icon))) / 2); --full: calc(var(--broad, min(var(--width-wide), var(--width-page))) - 2 * var(--space-nest)); display: grid; justify-items: end; width: var(--full); }
   .all[data-at='left'] { justify-items: start; }
   .all[data-at='middle'] { justify-items: center; }
   .all > :global(*) { width: var(--wide, var(--full)); }

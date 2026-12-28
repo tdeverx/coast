@@ -116,7 +116,7 @@
   /* It has colours of its own, like a picture, so it is not ink that steps back, unless it cannot be used or another one is picked. */
   .sign.own { --share: 100%; }
   /* As high as the button lets it, so a small word in it can be read. */
-  .logo { display: block; height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .logo { display: block; height: var(--size-control-small); }
   .news { position: absolute; display: flex; top: calc(var(--space-nest) / -2); right: calc((100% - var(--size-icon) - var(--space-nest)) / 2); }
   .middle { position: relative; display: grid; flex: 1; justify-content: center; min-width: 0; white-space: nowrap; }
 </style>

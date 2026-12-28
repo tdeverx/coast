@@ -129,9 +129,9 @@
   .bar { position: relative; width: max-content; margin-block-start: calc(-1 * var(--full) * var(--space-nest)); }
   /* At rest one control high. Open as high and as round as the line of a `Chat`, and what is in it goes in as far. Small it is one control, round, with its icon in the middle. */
   .in {
-    --line: 1; --open: 0; --hug: 0px; --more: 0px; --given: calc(100vw - 2 * var(--space-edge));
+    --line: 1; --open: 0; --hug: 0px; --more: 0px; --given: var(--width-page);
     --wide: min(calc(var(--size-panel) + 2 * var(--space-section) + max(0px, var(--more) - var(--space-gap))), var(--given));
-    --round: calc(var(--size-control) - 2 * var(--space-nest)); --most: calc(var(--wide) - 2 * var(--space-nest));
+    --round: var(--size-control-small); --most: calc(var(--wide) - 2 * var(--space-nest));
     --rest: calc(var(--round) + var(--line) * (min(var(--most), var(--hug) + 2 * var(--space-nest)) - var(--round)));
     position: relative; width: calc(var(--rest) + var(--open) * (var(--most) - var(--rest))); height: calc(var(--size-control) - (1 - var(--open)) * 2 * var(--space-nest));
   }

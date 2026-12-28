@@ -312,7 +312,7 @@
   .few { position: absolute; inset: auto var(--space-edge) max(var(--space-edge), env(safe-area-inset-bottom)) auto; width: var(--size-control); display: grid; gap: var(--space-gap); }
   /* As high as the pill is at rest: an icon, and the number over it. What it turns into while its page is open stands in this place too, so nothing else moves. */
   .kept { --news: 0; width: var(--size-control); height: calc(var(--size-control) + var(--news) * (var(--space-nest) + var(--size-icon))); }
-  .count { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: calc(var(--size-control) - 2 * var(--space-nest)); }
+  .count { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-nest); min-height: var(--size-control-small); }
   /* Up to halfway to the next, so there is always one that is pointed at. */
   .one { position: relative; pointer-events: auto; }
   .one::before { content: ''; position: absolute; inset: calc(var(--space-gap) / -2) 0; }

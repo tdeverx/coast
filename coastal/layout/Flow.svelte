@@ -137,7 +137,7 @@
 
 <style>
   .view {
-    --beside: 0; --clear: 0px; --wide: min(var(--size-panel), calc(100vw - 2 * var(--space-edge)));
+    --beside: 0; --clear: 0px; --wide: min(var(--size-panel), var(--width-page));
     position: relative; height: var(--size-hero); overflow: clip; overscroll-behavior: contain; touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; pointer-events: auto;
     /* Nothing scrolls. This is what stands along the edges, for whoever asks how much room there is. */
     scroll-padding: var(--space-edge) calc(var(--space-edge) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))) var(--space-edge) var(--space-edge);

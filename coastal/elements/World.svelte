@@ -127,7 +127,7 @@
   i { position: absolute; inset: 0; background: color-mix(in srgb, var(--canvas) calc(var(--aside) * var(--opacity-shade)), transparent); }
 
   /* The planet stands in the middle, and its titles go past it on both sides. by hand: how wide that is */
-  [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc((100vw - 2 * var(--space-edge)) / 1.55)); } /* by hand: as said above, and never wider than the page */
+  [data-as='planet'] { --tall: min(var(--outer-card, var(--size-card)), calc(var(--width-page) / 1.55)); } /* by hand: as said above, and never wider than the page */
   /* It is as high as the planet, so what is above and below stands as near as it does to a card. The orbit goes on past that, over the name too. */
   [data-as='planet'] > .body { width: calc(var(--tall) * 1.55); height: calc(var(--tall) * 0.66); } /* by hand: as said above, and the size of the planet */
   .core { --outer-card: calc(var(--tall) * 0.66); position: absolute; top: 0; left: calc((var(--tall) * 1.55 - var(--outer-card)) / 2); } /* by hand: as said above */
@@ -142,6 +142,6 @@
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
   /* A wall of posters, leaning. Its name is drawn on it, so the glass over it sees the whole of it. */
-  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: calc(100vw - 2 * var(--space-edge)); overflow: hidden; }
+  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: var(--width-page); overflow: hidden; }
   canvas { font: var(--text-title); letter-spacing: var(--tracking-tight); display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
 </style>

@@ -70,6 +70,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // A strip only shows more or less of its picture, a week shows one picture through many holes, and a blurred one goes on past its box.
     if (prop === 'object-fit' && value === 'cover' && !/(elements\/(Strip|Weeks)|materials\/Blurred)\.svelte$/.test(file)) return add(line, 'a picture that fills its box has data-cover');
     if (!file.endsWith('layout/Chat.svelte') && /\b(16 ?\/ ?9|9 ?\/ ?16|2 ?\/ ?3)\b/.test(value)) return add(line, `${prop} works out a shape by hand, take var(--shape-wide) or var(--shape-poster): ${value}`);
+    if (/var\(--size-control\) - 2 \* var\(--space-nest\)/.test(value) && !file.startsWith('tokens/tokens')) return add(line, `${prop} works out a small control by hand, take var(--size-control-small): ${value}`);
+    if (/100vw - 2 \* var\(--space-edge\)/.test(value) && !file.startsWith('tokens/tokens')) return add(line, `${prop} works out the page without its edges by hand, take var(--width-page): ${value}`);
     if (/var\(--aside\) \* (0?\.6|60)\b/.test(value)) return add(line, `${prop} steps back by hand, by var(--opacity-shade): ${value}`);
     // Text ends in dots in one way, and what is pointed at is tinted in one way.
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);

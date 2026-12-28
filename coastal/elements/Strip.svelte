@@ -47,7 +47,7 @@
 </div>
 
 <style>
-  .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * var(--shape-wide)); --whole: min(var(--long), 100vw - 2 * var(--space-edge)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
+  .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * var(--shape-wide)); --whole: min(var(--long), var(--width-page)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
   /* Closed it is as wide as a button with the nested gap round it, so its ends are round and run along with that button. Open it has the corner of every card. */
   .card { --outer-corner: calc(var(--height-row) / 2 + var(--open) * (var(--radius) - var(--height-row) / 2)); }
   .card { width: var(--across); height: var(--tall); }

@@ -50,7 +50,7 @@
   [data-by='top'] > :is(.when, .dot) { display: grid; align-content: center; height: calc(var(--size-icon) + var(--space-tight)); }
   .dot { display: grid; }
   /* by hand: a wide card gets no wider than what the line leaves of the screen */
-  .what { --outer-card: min(var(--size-card), calc((100vw - 2 * var(--space-edge) - var(--when) - var(--outer-rail, var(--space-nest)) - 2 * var(--space-nest)) / (var(--shape-wide)))); grid-column: 3; min-width: 0; padding-inline-start: var(--space-nest); }
+  .what { --outer-card: min(var(--size-card), calc((var(--width-page) - var(--when) - var(--outer-rail, var(--space-nest)) - 2 * var(--space-nest)) / (var(--shape-wide)))); grid-column: 3; min-width: 0; padding-inline-start: var(--space-nest); }
   /* The line itself, in two halves that leave the dot free. */
   .stop:not(.full)::before, .stop:not(.full)::after { content: ''; position: absolute; left: var(--line); width: var(--size-line); background: var(--lit); transition: background var(--motion); }
   .stop::before { top: 0; bottom: calc(100% - var(--dot) + var(--space-nest)); }

@@ -221,7 +221,7 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  [data-size='small'] .track { --high: calc(var(--size-control) - 2 * var(--space-nest)); }
+  [data-size='small'] .track { --high: var(--size-control-small); }
   .view { height: 100%; border-radius: inherit; overflow: hidden; }
   .view.scrolls { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
   /* Each as wide as what it says but never narrower than it is high, and the whole as wide as they are together. */

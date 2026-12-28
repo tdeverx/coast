@@ -212,7 +212,7 @@
     --there: 1; --aside: 0; --out: 0; --open: 0; --pill: 0px;
     /* A film or a song, and on the way from one to the other. */
     --song: 0;
-    --panel: min(var(--size-panel), 100vw - 2 * var(--space-edge));
+    --panel: min(var(--size-panel), var(--width-page));
     --gap: calc(var(--space-nest) * var(--out));
     /* A film is as high as its picture. A song is as high as its two rows and the line between them. */
     --high: calc((1 - var(--song)) * var(--panel) / (var(--shape-wide)) + var(--song) * (var(--height-rows) + var(--space-gap)));

@@ -66,7 +66,7 @@
   .all { --taken: 0px; --head: 0px; }
   /* A head stands nearer to its side than words do. */
   .headed { --head: calc(var(--outer-height) + var(--space-nest) - var(--outer-ink)); }
-  .words { display: block; max-width: calc(min(100vw - 2 * var(--space-edge), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
+  .words { display: block; max-width: calc(min(var(--width-page), var(--size-panel)) - 2 * var(--space-gap) - var(--head) - var(--taken)); overflow-wrap: anywhere; }
   /* As high as the words that come. */
   .dots { display: flex; align-items: center; font: var(--text-body); height: 1lh; }
   /* With nothing in it, it takes no room: what comes brings its own, and what the words kept at their end. */
