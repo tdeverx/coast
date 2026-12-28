@@ -9,6 +9,6 @@
   const cover = $derived(coverOf(party)), shown = $derived(cover && shownOf(cover, true)), long = $derived(lasts(party.titles, party.pause)), called = $derived(party.name?.trim());
 </script>
 
-<Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${clock(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} tone={toneOf(party)} faces={faces.slice(0, 5)}>
+<Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${clock(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} tone={toneOf(party)} faces={faces.slice(0, 5)} {onclick}>
   <Card shape="wide" caption="inside" art={shown?.wides} icon={shown ? 'film' : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something to watch')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
 </Stub>

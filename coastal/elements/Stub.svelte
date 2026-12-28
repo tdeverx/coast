@@ -4,13 +4,14 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte';
+  import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
   import Blurred from '../materials/Blurred.svelte';
   import Heads from './Heads.svelte';
   import { useNearby } from './nearby.svelte';
   import type { Face } from './note';
   import Text from './Text.svelte';
-  let { day, line, art, faces = [], tone, wide = false, children }: {
+  let { day, line, art, faces = [], tone, wide = false, onclick, children }: {
     /** When it was. */
     day: string;
     /** Where, or at what time. */
@@ -23,17 +24,19 @@
     tone?: 'success' | 'warning' | 'info' | 'danger';
     /** As wide as a panel, and its card with it, for one that has a page to itself. Its card is a `wide` one. */
     wide?: boolean;
+    /** Pressing the stub does this, the same as its card. The keyboard and screen readers have the card for it. */
+    onclick?: () => void;
     /** The `Card`. */
     children: Snippet;
   } = $props();
-  const { share } = useMotion(), here = useNearby(undefined, true);
+  const { share } = useMotion(), here = useNearby(undefined, true), answer = useAnswer(() => !!onclick, () => false);
 </script>
 
 {#snippet paper(from: 'top' | 'bottom')}<span class="paper"><span class="sheet" data-corner data-tone={tone}>{#if art && !tone}<Blurred {art} {from} /><i></i>{/if}</span></span>{/snippet}
 
-<div class="ticket" class:wide {@attach here.watch} {@attach share('--near', () => here.near, 'push')} {@attach share('--aside', () => here.aside, 'refocus')}>
+<div class="ticket" class:wide {@attach here.watch} {@attach share('--near', () => Math.max(Number(here.near), Math.min(answer.steps, 1)), 'push')} {@attach share('--aside', () => here.aside, 'refocus')}>
   <div class="part main">{@render paper('top')}<div class="card">{@render children()}</div></div>
-  <div class="part stub">{@render paper('bottom')}<div class="said"><span class="when"><Text lines={1}>{day}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</span>{#if faces.length}<Heads {faces} small />{/if}</div></div>
+  <div class="part stub">{@render paper('bottom')}<div class="said"><span class="when"><Text lines={1}>{day}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</span>{#if faces.length}<Heads {faces} small />{/if}</div>{#if onclick}<button type="button" tabindex="-1" aria-hidden="true" {onclick} {@attach answer.watch}></button>{/if}</div>
 </div>
 
 <style>
@@ -64,5 +67,7 @@
   .main::after { content: ''; position: absolute; inset: auto var(--space-gap) 0; height: var(--size-line); background: repeating-linear-gradient(to right, var(--canvas) 0 var(--space-tight), transparent 0 var(--space-nest)); }
   .stub { transform-origin: top left; transform: translateY(calc(var(--near) * var(--space-tight))) rotate(calc(var(--near) * 0.008turn)); } /* by hand: loose, not gone */
   .said { position: relative; display: flex; align-items: center; gap: var(--space-nest); margin-inline: var(--space-gap); padding-block: var(--space-nest); }
+  /* Over what it says, so all of the stub can be pressed. */
+  button { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
   .when { flex: 1; width: 0; }
 </style>
