@@ -3,13 +3,13 @@ import type { SQL } from 'bun';
 import { jellyfinItemKey } from '#lib/providers/jellyfin/paging.js';
 import * as v from 'valibot';
 import { getSql } from '../db';
-import { inviteDefaultsSchema } from '#lib/auth/invites.js';
+import { inviteCode, inviteDefaultsSchema } from '#lib/auth/invites.js';
 import { firstPicture } from '#lib/auth/home-profile.js';
 import { registrationFields } from '#lib/auth/registration.js';
 import { getConfig } from '../config';
 import { startTraktAuthorization, type TraktAuthorizationContext } from '#lib/providers/trakt/connection.server.js';
 import { initialTraktSync, traktPreferences, traktSyncSchema } from '#lib/providers/trakt/access.js';
-import { hashPassword, hashToken, newSession, checkLoginRate, randomToken, type SessionUser, type Visitor } from './index';
+import { hashPassword, newSession, checkLoginRate, randomToken, type SessionUser, type Visitor } from './index';
 import { mailReady } from '../mail/index.server';
 import { answer } from './challenges.server';
 import { keepPasskey, madeAnswer, verifyMade, type Made } from './passkeys.server';
@@ -19,7 +19,7 @@ import { connectJellyfin } from '#lib/providers/jellyfin/connection.server.js';
 import { libraryScanProgress } from '#lib/sync/jellyfin.server.js';
 import { jellyfinImportStage, jellyfinScanProgressSchema } from '#lib/sync/jellyfin-progress.js';
 import { enqueueAction } from '../queue';
-import { findRedeemableInvite, recordAccountEvent } from './invites.server';
+import { findRedeemableInvite, inviteHash, recordAccountEvent } from './invites.server';
 import { lockFeaturePolicyInTransaction } from '#lib/server/features.js';
 import { addInviterFriend } from '#lib/social/service.server.js';
 
@@ -38,9 +38,9 @@ export async function registerAccount(input: unknown, client: string, inviteOnly
   const data = v.parse(joiningSchema, input), { passkey } = data;
   if (passkey && !(url && visitor)) throw new AppError(400, 'A passkey can’t be used here.');
   const config = await getConfig();
-  if ((inviteOnly || config.registrationMode === 'invite' || data.code) && !/^[A-Za-z0-9_-]{43}$/.test(data.code))
+  if ((inviteOnly || config.registrationMode === 'invite' || data.code) && !v.safeParse(inviteCode,data.code).success)
     throw new AppError(400,'Enter a valid invite code.');
-  const tokenHash = data.code ? await hashToken(data.code) : '';
+  const tokenHash = data.code ? await inviteHash(data.code,client) : '';
   const db = getSql(), found = data.code ? await findRedeemableInvite(db,tokenHash) : undefined;
   if (data.code && !found) throw new AppError(400,badInvite);
   const mail = await mailReady();

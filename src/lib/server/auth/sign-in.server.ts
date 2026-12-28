@@ -10,6 +10,7 @@ import { getConfig } from '../config';
 import { getSql } from '../db';
 import { getFeatureConfig } from '../features';
 import { mailReady, postMail, sendMail } from '../mail/index.server';
+import { confirmLetter, signInLetter } from '../mail/letters';
 import { readJsonBody } from '../security/request-body';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
@@ -103,8 +104,7 @@ export async function sendSecondStep(raw: unknown) {
   if (!(await secondStepsOf(userId!)).includes('email')) throw new AppError(409, 'This account has no codes by email.');
   checkLoginRate(`letter:${userId}`, 5);
   const kept = await keptOf(getSql(), userId!);
-  await sendMail({ to: kept.email!, subject: 'Your code for Coast', lines: [`Someone signed in as ${kept.name} with the right password. If that’s you, type this code.`], code,
-    after: 'It works for ten minutes. If it wasn’t you, change your password: someone knows it.' });
+  await sendMail({ to: kept.email!, ...confirmLetter(kept.name, code, 'finish signing in') });
 }
 
 /** A code and a link to an address. The answer is the same whether there is an account or not, and just as quick. */
@@ -115,8 +115,7 @@ export async function sendSignIn(from: From, raw: unknown) {
   const [who] = await getSql()<{ id: string; name: string; email: string }[]>`select u.id, u.username as name, s.confirmed_email as email from users u join account_security s on s.user_id = u.id
     where (u.username = ${to} or s.confirmed_email = ${to}) and s.confirmed_email = lower(u.email) and s.email_sign_in and u.password_hash is not null and not u.disabled and coalesce(u.membership_expires_at > now(), true)`;
   const asked = await ask('email', { userId: who?.id ?? null, data: who ? { email: who.email } : { nobody: true }, code: true, link: true });
-  if (who) postMail({ to: who.email, subject: 'Sign in to Coast', lines: [`Here’s your code to sign in as ${who.name}.`], code: asked.code, link: { text: 'Sign in', href: new URL(`/login#link=${asked.link}`, siteOrigin()!).href },
-    after: 'It works once, for ten minutes. If you didn’t ask for it, leave it: nobody gets in without it.' });
+  if (who) postMail({ to: who.email, ...signInLetter(who.name, asked.code!, new URL(`/login#link=${asked.link}`, siteOrigin()!).href) });
   return { token: asked.token };
 }
 /** The address may have changed, or this way in been turned off, since the letter went out. */

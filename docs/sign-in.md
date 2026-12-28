@@ -32,7 +32,9 @@ Sign-ins from before this version keep working. Coast names their browser the ne
 
 An admin sets up the mail server through `/api/v1/admin/mail`. Coast sends a test letter first and keeps the settings only if the server takes it. If not, the admin sees why, with what the mail server said. iCloud and Gmail want an app password, and a sender address that exists there. One on your own domain has to be made in the iCloud settings first. The password is stored encrypted and never leaves Coast. `ORIGIN` must be set, because letters carry links to it. Without a mail server everything that needs one is left out.
 
-Coast does not track letters, and they load nothing from anywhere.
+There are seven: an invite, a code to sign in, **Confirm it’s you** (the second step, and before changing how you get in), **Is this your address?**, a new sign-in, **Your account changed** (the password, the address, or a second step an admin turned off) and the test. `letters.ts` in `src/lib/server/mail` has what they say and `letter.ts` how they look: one card for all, light by default and dark where the mail app asks for it. Mail apps know none of Coastal’s tokens, so the values stand in `letter.ts` and a test compares them with the kit.
+
+Coast does not track letters, and they load nothing from anywhere. The pictures travel inside them. An invite also carries the picture of whoever sends it, made small, and goes without one when it can’t be had within four seconds.
 
 ## What is kept
 

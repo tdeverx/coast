@@ -8,6 +8,7 @@ import { decryptCredential, encryptCredential } from '../security/credentials';
 import { AppError } from '../security/errors';
 import { siteOrigin } from '../security/site';
 import { letterParts, type Letter } from './letter';
+import { testLetter } from './letters';
 
 /** `none` is for a mail server on the same machine or network, which often has no certificate. */
 export const mailSecurity = ['tls', 'starttls', 'none'] as const;
@@ -58,7 +59,7 @@ export function refusal(cause: unknown, port: number): string {
 async function post(settings: Kept, letter: Letter & { to: string }) {
   const password = settings.password ? await decryptCredential(settings.password) : undefined, mail = transport(settings, password);
   try {
-    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: letter.to }, subject: letter.subject, ...letterParts(letter),
+    await mail.sendMail({ from: { name: 'Coast', address: settings.from }, to: { name: '', address: letter.to }, subject: letter.subject, ...letterParts(letter, siteOrigin()?.host),
       headers: { 'Auto-Submitted': 'auto-generated' } });
   } finally { mail.close(); }
 }
@@ -111,7 +112,7 @@ export async function saveMailSettings(actor: SessionUser | null, raw: unknown) 
   if (input.password === undefined && input.username && !same) throw new AppError(400, 'Enter the password for this mail server.');
   const password = input.password === undefined ? (same ? before.password : null) : input.password ? await encryptCredential(input.password) : null;
   const next: Kept = { host: input.host, port: input.port, security: input.security, username: input.username, password, from: input.from };
-  try { await post(next, { to, subject: 'Coast can send email', lines: ['This is the test letter from your Coast server. Nothing else to do.'] }); }
+  try { await post(next, { to, ...testLetter() }); }
   catch (cause) {
     noted('warn', cause);
     throw new AppError(422, refusal(cause, next.port), 'mail_failed');
