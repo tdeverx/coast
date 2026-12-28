@@ -11,21 +11,20 @@
   import Title from '../card/Title.svelte';
   import { Row } from '../rows.svelte';
   import { shownOf } from '../titles';
-  import { asked, atEpisode, lies, partsOf, viewOf, viewsOf, type Filter, type Type, type View } from './views';
+  import { asked, atEpisode, kindOf, lies, partsOf, viewOf, viewsOf, type Filter, type Type, type View } from './views';
   let { known, revision, filter, onclear, onfilled }: {
     known?: Known;
     /** Changes when what you watched, kept or liked has. */
     revision: string;
     filter: Filter;
-    /** Everything again. */
-    onclear: () => void;
+    /** Everything again. Left out where nothing was set. */
+    onclear?: () => void;
     /** Hears whether there is anything in it at all, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
-  const TYPES: { id: Type; kind: string }[] = [{ id: 'all', kind: 'all' }, { id: 'film', kind: 'movie' }, { id: 'series', kind: 'show' }];
-  const views = viewsOf(false);
+  const views = $derived(viewsOf(false, filter.type));
   let view = $state<View>('continue');
-  const filtered = $derived(filter.here || filter.type !== 'all');
+  const filtered = $derived(!!onclear && (filter.here || filter.type !== 'all'));
   const keyOf = (part: View, { type, here }: Filter) => `${part} ${type} ${here ? 'here' : 'any'}`;
   const shown = $derived(keyOf(view, filter));
   const partOf = (which: string) => which.split(' ')[0] as View;
@@ -40,14 +39,14 @@
     const [part, type, here] = which.split(' ') as [View, Type, string];
     // Which parts are filled is asked along once, and again when that may have changed.
     const of = `${now} ${type} ${here}`, count = counted !== of;
-    const query = new URLSearchParams({ category: 'screen', view: asked(part), kind: TYPES.find(({ id }) => id === type)!.kind, scope: here === 'here' ? 'available' : 'all', page: '1', preview: 'true', ...(count && { segments: 'true' }) });
+    const query = new URLSearchParams({ ...kindOf[type], view: asked(part), scope: here === 'here' ? 'available' : 'all', page: '1', preview: 'true', ...(count && { segments: 'true' }) });
     await row.load(`progress/experiment?${query}`, true);
     const answer = row.answer;
     if (!answer || shown !== which) return;
     if (answer.availableViews) { counted = of; filled = answer.availableViews.map(viewOf); onfilled?.(filled.length > 0); }
     // With nothing in the part that was asked for, the server answers with the first that has something.
     const got = viewOf(answer.view);
-    kept = { ...kept, [keyOf(got, { type: TYPES.find(({ kind }) => kind === answer.kind)?.id ?? 'all', here: answer.scope === 'available' })]: answer.items };
+    kept = { ...kept, [keyOf(got, { type: (Object.keys(kindOf) as Type[]).find((one) => kindOf[one].kind === answer.kind) ?? 'all', here: answer.scope === 'available' })]: answer.items };
     if (got !== part) view = got;
   }
   $effect(() => { const which = shown, now = revision, of = `${now} ${filter.type} ${filter.here ? 'here' : 'any'}`; untrack(() => { if (!kept[which] || counted !== of) void load(which, now); }); });
@@ -57,7 +56,7 @@
 </script>
 
 {#snippet end()}<Segmented label="Progress" options={partsOf(views, filled, view)} bind:value={() => view, (value) => (view = value as View)} />{/snippet}
-{#snippet waiting()}<Waiting shape={lies(view) ? 'wide' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={lies(view, filter.type) ? 'wide' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if row.failed}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load(shown, revision)} /></Empty>
   {:else}<Empty caption sky="clear" title="Nothing like that here" line={filtered ? 'There is more in this part than you are showing.' : undefined}>{#if filtered}<Button material="clear" label="Show everything" onclick={onclear} />{/if}</Empty>{/if}
@@ -67,7 +66,7 @@
   <Section title="Progress" {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
     {#snippet children(which)}
       {@const part = partOf(which)}
-      {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part)} caption {known} />{/each}
+      {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, filter.type)} caption {known} />{/each}
     {/snippet}
   </Section>
 {/if}

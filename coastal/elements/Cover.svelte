@@ -38,7 +38,7 @@
   .cover:not([data-as='record']) { --deep: calc(100cqh * (0.012 + var(--thick) * 0.09)); --away: calc(-0.075turn + var(--near) * 0.05turn); perspective: calc(var(--size-panel) * 4); } /* by hand: as said above */
   .body { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateY(var(--away)); }
   .side { --corner: var(--space-tight); --side: 100cqh; position: absolute; top: 0; height: 100%; overflow: hidden; backface-visibility: hidden; }
-  .front { left: 0; width: 100%; transform: translateZ(calc(var(--deep) / 2)); }
+  .front { left: 0; width: 100%; background: var(--surface); transform: translateZ(calc(var(--deep) / 2)); }
   /* The pages lie a little inside the cover, one line for a few of them. */
   .pages { right: calc(var(--deep) / -2 + var(--space-tight) / 2); top: var(--space-tight); height: calc(100% - 2 * var(--space-tight)); width: var(--deep); transform: rotateY(0.25turn); background: repeating-linear-gradient(to right, var(--ink) 0, var(--ink) var(--size-line), color-mix(in srgb, var(--ink) calc(0.7 * 100%), var(--canvas)) var(--size-line), color-mix(in srgb, var(--ink) calc(0.7 * 100%), var(--canvas)) calc(1.5 * var(--size-line))); } /* by hand: paper, and the line between two pages */
   .fold { position: absolute; inset: 0; background: linear-gradient(to right, var(--fill-shade), transparent var(--space-nest), var(--fill-quiet) calc(1.5 * var(--space-nest)), transparent var(--space-edge)); } /* by hand: where the cover bends */

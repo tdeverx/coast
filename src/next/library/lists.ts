@@ -4,7 +4,6 @@ import { libraryTypeQuery } from '#lib/library-types.js';
 import { types, type Place } from '../places';
 
 export type Sort = 'added' | 'title';
-export const sorts: { value: Sort; label: string }[] = [{ value: 'added', label: 'Newest first' }, { value: 'title', label: 'A to Z' }];
 /** One list of the server, page by page. */
 export type List = { id: string; name: string; path: (page: number) => string };
 

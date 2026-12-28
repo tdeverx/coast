@@ -27,12 +27,14 @@
   const words = $derived(wordsOf(settings)), title = $derived(!words ? name : named ? `${name}, ${words}` : words.charAt(0).toUpperCase() + words.slice(1));
   let list = $state<ReturnType<typeof Lazy>>(), at = $state<string>();
   const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), able = $derived(shelf.found.filter(({ here }) => here !== false));
-  const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work ?? one.id); };
+  /** Picking a book or a game blindly is no way to begin one. */
+  const draws = $derived(shelf.kind === 'music' || shelf.kind === 'movie' || shelf.kind === 'show');
+  const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void (shelf.kind === 'music' ? plays.music({ kind: 'album', workId: one.id }) : plays.media(one.work ?? one.id)); };
 </script>
 
-{#snippet waiting()}<Waiting caption />{/snippet}
+{#snippet waiting()}<Waiting shape={shelf.kind === 'music' ? 'square' : 'poster'} caption />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} /></Empty>{/snippet}
-{#snippet end()}<Stack across><Text quiet counts>{shelf.found.length}</Text>{#if can.play && able.length}<Button bare icon="shuffle" label="Play any of these" onclick={any} />{/if}</Stack>{/snippet}
+{#snippet end()}<Stack across><Text quiet counts>{shelf.found.length}</Text>{#if draws && can.play && able.length}<Button bare icon="shuffle" label="Play any of these" onclick={any} />{/if}</Stack>{/snippet}
 {#snippet nothing()}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, order: shelf.said.order })} />{/snippet}
 
 <Section {title} end={shelf.all ? end : undefined} list="whole" shown={shelf.as} instead={shelf.failed && !shelf.all ? away : !shelf.all ? waiting : lots.length ? undefined : nothing}>
