@@ -44,7 +44,7 @@
 {#key one.name}<Page {hero}>{#if !closed}
   {#if one.now && !one.you}<Section title="Watching now" steps><Now who={one} /></Section>{/if}
   <Section title="Reviews" steps>{#each thought as it (it.key)}<Thought one={it} on="person" />{/each}</Section>
-  <Section title="Comments" steps>{#each said as it (it.key)}<One one={it} line={`${it.where}, “${it.says}”`} />{/each}</Section>
+  <Section title="Comments" steps>{#each said as it (it.key)}<One one={it} spoken line={it.where} />{/each}</Section>
   <Going who={one} />
   <Best title="Movies" things={one.movies} />
   <Best title="Shows" things={one.shows} />

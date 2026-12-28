@@ -55,7 +55,7 @@
     leads?: { icon: IconName; label: string };
     /** A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. */
     across?: boolean;
-    /** What stands in a `large` one that goes `across`, at its far end and as wide as a panel: a few `Bubble`s of what was said about it. It is pressed by itself, the rest of the card opens the card. */
+    /** What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. Not with a name `inside`, which stands there. */
     nest?: Snippet;
     /** `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. */
     does?: Snippet;
@@ -229,7 +229,7 @@
         {#if !round}<div class="corner" bind:this={spots['bottom-right']}>{@render corner('bottom-right')}</div>{/if}
       </div>
     {/if}
-    {#if spans && nest}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly}>{@render nest()}</div></Plane>{/if}
+    {#if nest && place === 'page' && size !== 'small'}<Plane><div class="nest" class:quiets inert={hushed} {@attach quietly}>{@render nest()}</div></Plane>{/if}
     {#if large && leads && picked === undefined && (near || at)}<Plane><div class="leads" class:quiets inert={hushed} {@attach quietly}><Button material="clear" icon={leads.icon} label={leads.label} {href} {onclick} />{@render does?.()}{#if aloud}<div class="aloud">{@render aloud()}</div>{/if}</div></Plane>{/if}
     {#if made}
       <div class="controls" inert={!here || hushed || slim} {@attach focus(() => here && !hushed && !slim, 'carry', { gone })} {@attach still}>
@@ -294,7 +294,8 @@
   .leads > :global(*) { pointer-events: auto; }
   /* As wide as what it stands in. What is nested stands at its far end, from its foot up, a panel wide and never over the name. */
   .card.spans, .picture.spans { width: 100%; }
-  .nest { position: absolute; inset: var(--space-gap) var(--space-gap) var(--space-gap) auto; width: var(--size-panel); max-width: 100%; display: grid; align-content: end; overflow: hidden; pointer-events: none; }
+  .nest { position: absolute; inset: var(--in); display: grid; align-content: end; justify-items: start; pointer-events: none; }
+  .spans .nest { inset: var(--space-gap) var(--space-gap) var(--space-gap) auto; width: var(--size-panel); max-width: 100%; }
   .nest > :global(*) { pointer-events: auto; }
   .aloud { margin-inline-start: auto; }
   .quiets { opacity: 0; visibility: hidden; }
