@@ -10,7 +10,8 @@
  */
 
 import { parseColor, TRANSPARENT } from "../core/color";
-import type { BoxShadow, Radii, Rect, Rgba } from "../protocol";
+import type { BoxShadow, Radii, Rect, Rgba, Turn } from "../protocol";
+import { around, turnOf, unturned, upright } from "../core/turn";
 import { readPseudoEdge, readPseudoFill } from "./pseudo-edge";
 import { resolveLinearMask } from "./linear-mask";
 import { resolveClipShape } from "./polygon";
@@ -194,6 +195,7 @@ function sameWalk(a: Walk, b: Walk): boolean {
     a.fixed.clip === b.fixed.clip &&
     Math.abs(a.opacity - b.opacity) < 1e-4 &&
     Math.abs(a.zoom - b.zoom) < 1e-4 &&
+    Math.abs(a.turn - b.turn) < 1e-6 &&
     a.blur === b.blur &&
     a.flexItem === b.flexItem &&
     a.decorations.length === b.decorations.length &&
@@ -236,6 +238,7 @@ export function rootWalk(root: Element): Walk {
     fixed: { scroller: FIXED, clip: 0 },
     opacity: 1,
     zoom: scaleAround(root),
+    turn: 0,
     blur: 0,
     decorations: [],
     ellipsis: null,
@@ -559,6 +562,7 @@ export class Walker {
     record.shapeClip = 0;
     record.maskClip = 0;
     record.value = null;
+    record.turn = undefined;
     this.fill(record, deep);
     if (previous.length) {
       const kept = new Set<ElementRecord | TextRecord>(record.children);
@@ -610,6 +614,7 @@ export class Walker {
   /** Move a whole subtree rigidly (a sibling above it grew). */
   translate(record: ElementRecord, dx: number, dy: number): void {
     record.rect = shift(record.rect, dx, dy);
+    if (record.turn) record.turn = { ...record.turn, x: record.turn.x + dx, y: record.turn.y + dy };
     for (const draft of record.drafts) this.move(draft, dx, dy);
     if (record.clip) this.frames.shiftClip(record.clip, dx, dy);
     if (record.shapeClip) this.frames.shiftClip(record.shapeClip, dx, dy);
@@ -631,6 +636,7 @@ export class Walker {
 
   private move(draft: Draft, dx: number, dy: number): void {
     draft.rect = shift(draft.rect, dx, dy);
+    if (draft.turn) draft.turn = { ...draft.turn, x: draft.turn.x + dx, y: draft.turn.y + dy };
     this.ledger.touch(draft);
   }
 
@@ -708,9 +714,9 @@ export class Walker {
     record.boxScroller = frame.scroller;
     record.fixed = position === "fixed" || record.top;
     const bounds = el.getBoundingClientRect();
-    const rect = this.frames.normalise(bounds, frame.scroller);
-    record.rect = rect;
-    if (bounds.width > 0 && bounds.height > 0 && !this.visible(rect, frame)) {
+    const outer = this.frames.normalise(bounds, frame.scroller);
+    record.rect = outer;
+    if (bounds.width > 0 && bounds.height > 0 && !this.visible(outer, frame)) {
       record.state = "culled";
       return;
     }
@@ -727,6 +733,11 @@ export class Walker {
     const rotate = style.rotate;
     const translate = style.translate;
     const zoom = input.zoom * scaleOf(transform, scale, style.zoom);
+    // Coast: a surface is placed and drawn by its box, and its canvas turns with it, so what stands on one starts straight.
+    const angle = surface ? 0 : (record.top ? 0 : input.turn) + turnOf(transform, rotate);
+    const turn = angle ? { angle, x: outer.x + outer.width / 2, y: outer.y + outer.height / 2 } : undefined;
+    record.turn = turn;
+    const rect = turn ? upright(outer, turn, () => el instanceof HTMLElement ? el.offsetHeight * zoom : px(style.height) * zoom) : outer;
     const positioned = position !== "static";
     const zText = style.zIndex;
     const zIndex =
@@ -758,7 +769,7 @@ export class Walker {
       const shape = resolveClipShape(style.clipPath, rect, zoom);
       if (shape) {
         record.shapeClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
-          shape.rect, ZERO_RADII, shape.polygon);
+          shape.rect, ZERO_RADII, shape.polygon, undefined, turn);
         frame = { ...frame, clip: record.shapeClip };
       }
     }
@@ -766,13 +777,13 @@ export class Walker {
       const mask = resolveLinearMask(style, rect, zoom);
       if (mask) {
         record.maskClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
-          mask.rect, ZERO_RADII, undefined, mask.mask);
+          mask.rect, ZERO_RADII, undefined, mask.mask, turn);
         frame = { ...frame, clip: record.maskClip };
       }
     }
     const ownShape = record.maskClip || record.shapeClip;
     const alpha = input.opacity * opacity;
-    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha };
+    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha, ...(turn ? { turn } : {}) };
     const borders: [number, number, number, number] = [
       px(style.borderTopWidth) * zoom,
       px(style.borderRightWidth) * zoom,
@@ -818,6 +829,7 @@ export class Walker {
         frame.scroller,
         clipRect,
         insetRadii(radiiNow(), borders[0], borders[1], borders[2], borders[3]),
+        undefined, undefined, turn,
       );
       record.clip = clip;
       const scrollable = /^(auto|scroll)$/.test(ox) || /^(auto|scroll)$/.test(oy);
@@ -878,6 +890,7 @@ export class Walker {
         ownShape ? { ...input.fixed, clip: ownShape } : input.fixed,
       opacity: alpha,
       zoom,
+      turn: angle,
       blur,
       decorations,
       ellipsis,
@@ -955,7 +968,7 @@ export class Walker {
         if (!hasVisibleText(node.data)) continue;
         if (textStyle === undefined) textStyle = textStyleOf(style, input.decorations, input.blur / input.zoom);
         if (!textStyle) continue;
-        record.children.push(this.text(node, textStyle, input));
+        record.children.push(this.text(node, textStyle, input, record.turn));
         continue;
       }
       if (!isElement(node)) continue;
@@ -984,7 +997,7 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     display: string,
     zoom: number,
     radii: () => Radii,
@@ -1046,7 +1059,8 @@ export class Walker {
         for (let index = 0; index < fragments.length; index += 1) {
           const fragment = fragments[index];
           if (!fragment || fragment.width <= 0 || fragment.height <= 0) continue;
-          const r = this.frames.normalise(fragment, base.scroller);
+          const box = this.frames.normalise(fragment, base.scroller);
+          const r = base.turn ? upright(box, base.turn, () => px(style.fontSize) * zoom) : box;
           this.adopt(
             make(
               this.key(record.el, partFragment(index)),
@@ -1069,7 +1083,7 @@ export class Walker {
     image: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
   ): void {
@@ -1100,7 +1114,7 @@ export class Walker {
 
   private bitmap(
     key: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     rect: Rect,
     radii: Radii,
     res: Resource,
@@ -1122,7 +1136,7 @@ export class Walker {
   // Text
   // -------------------------------------------------------------------------------------------
 
-  private text(node: Text, style: TextStyle, input: Walk): TextRecord {
+  private text(node: Text, style: TextStyle, input: Walk, turn?: Turn): TextRecord {
     const frame = input.flow;
     const record: TextRecord = {
       kind: "text",
@@ -1133,9 +1147,15 @@ export class Walker {
     };
     const range = this.range;
     range.selectNodeContents(node);
-    const lines = linesOf(range.getClientRects());
-    if (!lines.length) return record;
     const chain = this.frames.chain(frame.scroller);
+    // Coast: turned text is read as it stands before that, in the space its element is drawn in.
+    const now = turn && { angle: turn.angle, x: turn.x - chain.x, y: turn.y - chain.y };
+    const straight = now && ((r: DOMRect) => {
+      const { ascent, descent } = metricsOf(style), { x, y, width, height } = upright(r, now, () => (ascent + descent) * input.zoom);
+      return { left: x, top: y, right: x + width, bottom: y + height, width, height };
+    });
+    const lines = linesOf(straight ? Array.from(range.getClientRects(), straight) : range.getClientRects());
+    if (!lines.length) return record;
     const cull = this.cullOf(frame.scroller);
     const clip =
       frame.clip && this.frames.clipScroller(frame.clip) === frame.scroller
@@ -1153,7 +1173,8 @@ export class Walker {
         height: line.bottom - line.top,
       };
       boxes.push(box);
-      if ((!cull || intersects(box, cull)) && (!clip || intersects(box, clip))) needed.push(index);
+      const seen = around(box, turn);
+      if ((!cull || intersects(seen, cull)) && (!clip || intersects(seen, clip))) needed.push(index);
     }
     if (needed.length < lines.length && cull)
       record.covered = { top: cull.y, bottom: cull.y + cull.height };
@@ -1162,13 +1183,14 @@ export class Walker {
     const starts =
       lines.length === 1
         ? [0, data.length]
-        : lineStarts(range, node, lines, needed, style.whiteSpace);
+        : lineStarts(range, node, lines, needed, style.whiteSpace, now && ((r) => unturned(r.left + r.width / 2, r.top + r.height / 2, now)[1]));
     const collapse = !/^(pre|pre-wrap|break-spaces)$/.test(style.whiteSpace);
     const base = {
       owner: input.owner,
       scroller: frame.scroller,
       clip: frame.clip,
       opacity: input.opacity,
+      ...(turn ? { turn } : {}),
     };
     for (const index of needed) {
       const start = starts[index] ?? -1;
@@ -1222,7 +1244,7 @@ export class Walker {
     style: TextStyle,
     box: Rect,
     zoom: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     fill: boolean,
     ownerRecord: { drafts: Draft[] },
     dpr = this.dpr,
@@ -1282,7 +1304,7 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
   ): void {
     const type = style.listStyleType;
@@ -1298,7 +1320,8 @@ export class Walker {
     if (first) {
       this.range.selectNodeContents(first);
       const line = linesOf(this.range.getClientRects())[0];
-      if (line) {
+      // Coast: that of a turned list stays at the top of the item, where its first line is.
+      if (line && !base.turn) {
         top = line.top + this.frames.chain(base.scroller).y;
         height = line.bottom - line.top;
       }
@@ -1381,7 +1404,7 @@ export class Walker {
     tag: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
     blur: number,
@@ -1432,7 +1455,7 @@ export class Walker {
     record: ElementRecord,
     rect: Rect,
     radii: Radii,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
   ): void {
     this.host.tainted();
     this.adopt(
@@ -1504,7 +1527,7 @@ export class Walker {
     img: HTMLImageElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
     blur: number,
@@ -1549,7 +1572,7 @@ export class Walker {
     name: string,
     natural: { width: number; height: number },
     place: Placement,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     blur: number,
   ): boolean {
     const grid = gridOf(place.dest, blur), { x, y, width, height } = place.source;
@@ -1569,7 +1592,7 @@ export class Walker {
     svg: SVGSVGElement,
     style: CSSStyleDeclaration,
     rect: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     blur: number,
   ): void {
@@ -1625,7 +1648,7 @@ export class Walker {
     el: HTMLVideoElement | HTMLCanvasElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
     blur: number,
@@ -1687,7 +1710,7 @@ export class Walker {
     video: HTMLVideoElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
   ): void {
@@ -1723,7 +1746,7 @@ export class Walker {
     rect: Rect,
     borders: [number, number, number, number],
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
   ): void {
@@ -1751,6 +1774,7 @@ export class Walker {
       base.scroller,
       padding,
       insetRadii(radii(), borders[0], borders[1], borders[2], borders[3]),
+      undefined, undefined, base.turn,
     );
     record.clip = clip;
     const textBase = { ...base, clip };

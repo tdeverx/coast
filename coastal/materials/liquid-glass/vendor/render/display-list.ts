@@ -1,5 +1,6 @@
 import type { Atlas, Placement } from "./atlas";
 import { cornerReach } from "../capture/css";
+import { around, sameTurn } from "../core/turn";
 import { MASK_CLIP_TAG, sameClipMask, sameClipPolygon, type Clip, type DisplayListPatch, type Item, type Rect, type Rgba, type Scroller, type SurfacePlace } from "../protocol";
 import { type Box, EMPTY, expand, fromRect, intersect, isEmpty, union } from "./rect";
 
@@ -405,7 +406,7 @@ export class DisplayList {
     };
   }
 
-  /** Three texels per clip, followed by polygon vertices and alpha gradient data. */
+  /** Four texels per clip, followed by polygon vertices and alpha gradient data. */
   clipData(): Float32Array {
     this.ensureTables();
     return this.clipTable;
@@ -794,10 +795,10 @@ export class DisplayList {
       const box = paintedBox(item);
       if (!group) {
         const scroller = index.get(item.scroller) ?? 0;
-        const clips = this.clipsAround(item.clip).map(({ rect, radii, polygon, mask, scroller: id }) => ({
+        const clips = this.clipsAround(item.clip).map(({ rect: own, radii, polygon, mask, turn, scroller: id }) => ({ own, rect: around(own, turn), radii, plain: !(polygon || mask || turn), id })).map(({ own, rect, radii, plain, id }) => ({
           scroller: index.get(id) ?? 0,
           rect: fromRect(rect.x, rect.y, rect.width, rect.height),
-          even: polygon || mask ? EMPTY : insideOf(rect, cornerReach(radii)),
+          even: plain ? insideOf(own, cornerReach(radii)) : EMPTY,
         }));
         const scrollers = [...new Set([scroller, ...clips.map((clip) => clip.scroller)])];
         group = { scroller, clips, scrollers, bounds: box, items: [] };
@@ -813,7 +814,7 @@ export class DisplayList {
     this.clipsStale = false;
     const index = new Map<number, number>();
     for (const clip of this.clips.values()) if (clip.id !== 0) index.set(clip.id, index.size);
-    const clipFloats = Math.max(1, index.size) * 12;
+    const clipFloats = Math.max(1, index.size) * 16;
     let vertexFloats = 0;
     for (const clip of this.clips.values()) {
       vertexFloats += (clip.polygon?.points.length ?? 0) * 2;
@@ -824,7 +825,7 @@ export class DisplayList {
     for (const clip of this.clips.values()) {
       const at = index.get(clip.id);
       if (at === undefined) continue;
-      const o = at * 12;
+      const o = at * 16;
       table[o] = clip.rect.x;
       table[o + 1] = clip.rect.y;
       table[o + 2] = clip.rect.width;
@@ -832,6 +833,7 @@ export class DisplayList {
       writeFour(table, o + 4, clip.radii);
       table[o + 8] = this.scrollerIndex.get(clip.scroller) ?? 0;
       table[o + 9] = clip.parent === clip.id ? -1 : (index.get(clip.parent) ?? -1);
+      if (clip.turn) writeFour(table, o + 12, [clip.turn.angle, clip.turn.x, clip.turn.y]);
       if (clip.mask) {
         const { axis, stops } = clip.mask;
         table[o + 10] = vertex;
@@ -973,6 +975,9 @@ export class DisplayList {
     }
     // Owned items without an anchor yet are drawn as page-space items for this one frame.
     data[o + 28] = item.owner !== 0 && anchor ? (this.slots.get(item.owner) ?? 0) : 0;
+    data[o + 29] = item.turn?.angle ?? 0;
+    data[o + 30] = item.turn?.x ?? 0;
+    data[o + 31] = item.turn?.y ?? 0;
     return o;
   }
 
@@ -1019,7 +1024,8 @@ export class DisplayList {
     data[o + 12] = 1 / pageWidth;
     data[o + 13] = 1 / pageHeight;
     data[o + 14] = page % PAGES_PER_DRAW;
-    data[o + 15] = 0;
+    // Coast: a turned one has edges that need smoothing.
+    data[o + 15] = item.turn ? 1 : 0;
     data[o + 16] = 0;
     data[o + 17] = 0;
     data[o + 18] = 0;
@@ -1031,13 +1037,13 @@ const NONE: readonly number[] = [];
 
 /** Where an item paints, in capture coordinates: a box's shadows paint outside it. */
 function paintedBox(item: Item): Box {
-  const { x, y, width, height } = item.rect;
+  const { x, y, width, height } = around(item.rect, item.turn);
   let reach = 0;
   if (item.kind === "box")
     for (const shadow of item.shadows)
       reach = Math.max(
         reach,
-        Math.max(Math.abs(shadow.x), Math.abs(shadow.y)) + shadow.blur + Math.max(0, shadow.spread),
+        (item.turn ? Math.hypot(shadow.x, shadow.y) : Math.max(Math.abs(shadow.x), Math.abs(shadow.y))) + shadow.blur + Math.max(0, shadow.spread),
       );
   return [x - reach, y - reach, x + width + reach, y + height + reach];
 }
@@ -1048,7 +1054,7 @@ function paintedBox(item: Item): Box {
  * which a phone does as its toolbars fold away in the middle of a scroll.
  */
 function resizedFlat(before: Item, after: Item): Box[] | null {
-  if (before.kind !== "box" || after.kind !== "box" || after.owner !== 0) return null;
+  if (before.kind !== "box" || after.kind !== "box" || after.owner !== 0 || before.turn || after.turn) return null;
   const a = before.rect;
   const b = after.rect;
   if (
@@ -1085,7 +1091,7 @@ function isPlain(box: Item & { kind: "box" }): boolean {
 
 /** Where a box paints nothing but its fill, in capture coordinates; empty if nowhere. */
 function evenBox(item: Item): Box {
-  if (item.kind !== "box") return EMPTY;
+  if (item.kind !== "box" || item.turn) return EMPTY;
   // A shadow is cut out where the box is, but shows through its anti-aliased edge.
   return insideOf(item.rect, cornerReach(item.radii) + Math.max(...item.border));
 }
@@ -1146,6 +1152,7 @@ function sameClip(a: Clip, b: Clip): boolean {
     a.rect.height === b.rect.height &&
     a.radii.every((radius, index) => radius === b.radii[index]) &&
     sameClipPolygon(a.polygon, b.polygon) &&
-    sameClipMask(a.mask, b.mask)
+    sameClipMask(a.mask, b.mask) &&
+    sameTurn(a.turn, b.turn)
   );
 }

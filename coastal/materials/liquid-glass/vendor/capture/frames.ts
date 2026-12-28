@@ -7,7 +7,8 @@
  * relative to that ("normalised"), and each frame sends how far each scroller has moved since.
  */
 
-import { sameClipMask, sameClipPolygon, type Clip, type ClipMask, type ClipPolygon, type Radii, type Rect, type Scroller } from "../protocol";
+import { sameClipMask, sameClipPolygon, type Clip, type ClipMask, type ClipPolygon, type Radii, type Rect, type Scroller, type Turn } from "../protocol";
+import { around, sameTurn } from "../core/turn";
 import { rectEqual } from "./css";
 import type { ElementRecord } from "./types";
 
@@ -42,6 +43,7 @@ interface ClipState {
   radii: Radii;
   polygon?: ClipPolygon;
   mask?: ClipMask;
+  turn?: Turn | undefined;
 }
 
 /** Where `movedFrom` writes the offsets it compares, grown as scrollers are found. */
@@ -173,7 +175,7 @@ export class Frames {
   }
 
   /** The clip an element creates; rect in the normalised coordinates of `scroller`. */
-  ensureClip(el: Element, parent: number, scroller: number, rect: Rect, radii: Radii, polygon?: ClipPolygon, mask?: ClipMask): number {
+  ensureClip(el: Element, parent: number, scroller: number, rect: Rect, radii: Radii, polygon?: ClipPolygon, mask?: ClipMask, turn?: Turn): number {
     const keys = mask ? this.maskOf : polygon ? this.polygonOf : this.clipOf;
     const known = keys.get(el);
     const state = known === undefined ? undefined : this.clips.get(known);
@@ -184,7 +186,8 @@ export class Frames {
         !rectEqual(state.rect, rect) ||
         !radiiEqual(state.radii, radii) ||
         !sameClipPolygon(state.polygon, polygon) ||
-        !sameClipMask(state.mask, mask)
+        !sameClipMask(state.mask, mask) ||
+        !sameTurn(state.turn, turn)
       ) {
         state.parent = parent;
         state.scroller = scroller;
@@ -192,19 +195,22 @@ export class Frames {
         state.radii = radii;
         state.polygon = polygon;
         state.mask = mask;
+        state.turn = turn;
         this.changedClips.add(state.id);
       }
       return state.id;
     }
     const id = this.nextClip++;
-    this.clips.set(id, { id, el, parent, scroller, rect, radii, polygon, mask });
+    this.clips.set(id, { id, el, parent, scroller, rect, radii, polygon, mask, turn });
     keys.set(el, id);
     this.changedClips.add(id);
     return id;
   }
 
+  /** Where a clip can let anything through: the upright box round one that is turned. */
   clipRect(id: number): Rect | null {
-    return this.clips.get(id)?.rect ?? null;
+    const clip = this.clips.get(id);
+    return clip ? around(clip.rect, clip.turn) : null;
   }
 
   clipScroller(id: number): number {
@@ -221,6 +227,7 @@ export class Frames {
       width: state.rect.width,
       height: state.rect.height,
     };
+    if (state.turn) state.turn = { ...state.turn, x: state.turn.x + dx, y: state.turn.y + dy };
     this.changedClips.add(id);
   }
 
@@ -310,6 +317,7 @@ export class Frames {
           radii: state.radii,
           ...(state.polygon ? { polygon: state.polygon } : {}),
           ...(state.mask ? { mask: state.mask } : {}),
+          ...(state.turn ? { turn: state.turn } : {}),
         });
     }
     this.changedScrollers.clear();

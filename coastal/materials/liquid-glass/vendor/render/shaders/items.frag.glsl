@@ -5,6 +5,8 @@ precision highp float;
 precision highp int;
 
 in vec2 vPoint;
+// Coast: the same place on the page, once what is drawn has been turned.
+in vec2 vPlace;
 flat in vec4 vRect;
 flat in vec4 vRadii;
 flat in vec4 vPaint;
@@ -65,9 +67,9 @@ vec2 scrollOffset(int index) {
   return texelFetch(uScroll, ivec2(index % 1024, index / 1024), 0).xy;
 }
 
-// Vertices follow the rectangle table; the texture has 256 three-texel clip slots per row.
+// Vertices follow the rectangle table; the texture has 256 four-texel clip slots per row.
 vec2 clipVertex(int index) {
-  return texelFetch(uClips, ivec2(index % 768, index / 768), 0).xy;
+  return texelFetch(uClips, ivec2(index % 1024, index / 1024), 0).xy;
 }
 
 float polygonCoverage(vec2 p, int start, int count, bool evenOdd) {
@@ -92,7 +94,7 @@ float polygonCoverage(vec2 p, int start, int count, bool evenOdd) {
 }
 
 float maskCoverage(vec2 p, int start, int count) {
-  vec3 axis = texelFetch(uClips, ivec2(start % 768, start / 768), 0).xyz;
+  vec3 axis = texelFetch(uClips, ivec2(start % 1024, start / 1024), 0).xyz;
   float t = dot(p, axis.xy) + axis.z;
   vec2 prev = clipVertex(start + 1);
   if (t < prev.x) return prev.y;
@@ -111,12 +113,15 @@ float clipCoverage(vec2 p) {
   int index = vClip;
   for (int depth = 0; depth < 8; depth += 1) {
     if (index < 0) break;
-    ivec2 at = ivec2((index % 256) * 3, index / 256);
+    ivec2 at = ivec2((index % 256) * 4, index / 256);
     vec4 rect = texelFetch(uClips, at, 0);
     vec4 radii = texelFetch(uClips, at + ivec2(1, 0), 0);
     vec4 link = texelFetch(uClips, at + ivec2(2, 0), 0);
     vec2 shift = scrollOffset(int(link.x + 0.5)) - vBase;
-    vec2 local = p - rect.xy - shift;
+    vec2 at0 = p - shift;
+    vec3 turn = texelFetch(uClips, at + ivec2(3, 0), 0).xyz;
+    if (turn.x != 0.0) at0 = turn.yz + (at0 - turn.yz) * mat2(cos(turn.x), sin(turn.x), -sin(turn.x), cos(turn.x));
+    vec2 local = at0 - rect.xy;
     if (link.w != 0.0 && any(lessThanEqual(rect.zw, vec2(0.0)))) return 0.0;
     if (link.w > 128.0) {
       amount *= cover(roundedBox(local - rect.zw * 0.5, rect.zw * 0.5, vec4(0.0)));
@@ -150,7 +155,7 @@ void main() {
     else if (page == 2) color = texture(uPage[2], uv);
     else color = texture(uPage[3], uv);
     // Most bitmaps (text runs) are square: no rounded box to cover.
-    if (any(notEqual(vRadii, vec4(0.0)))) color *= cover(roundedBox(p, halfSize, vRadii));
+    if (vExtra.w > 0.0 || any(notEqual(vRadii, vec4(0.0)))) color *= cover(roundedBox(p, halfSize, vRadii));
   } else if (vKind == 2) {
     float outer = cover(roundedBox(p, halfSize, vRadii));
     float spread = vExtra.y;
@@ -183,7 +188,7 @@ void main() {
   // Empty bitmap texels and the masked centre of an outer shadow stay zero
   // under every clip. Avoid the chain of dependent texture reads there.
   float clipped = 1.0;
-  if (vClip >= 0 && any(notEqual(color, vec4(0.0)))) clipped = clipCoverage(vPoint);
+  if (vClip >= 0 && any(notEqual(color, vec4(0.0)))) clipped = clipCoverage(vPlace);
   color *= vOpacity * clipped;
   if (vKind == 3 && color.a > 0.0) {
     vec4 destination = texelFetch(uOverlayBackdrop, ivec2(gl_FragCoord.xy - uOverlayOrigin), 0);

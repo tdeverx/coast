@@ -9,7 +9,7 @@
  * captured at different times agree with one per-frame scroll delta per scroller.
  */
 
-import type { BoxShadow, Radii, Rect, Rgba } from "../protocol";
+import type { BoxShadow, Radii, Rect, Rgba, Turn } from "../protocol";
 
 /** The scroller and clip that an element's box (or its children) moves and is clipped with. */
 export interface Frame {
@@ -49,6 +49,8 @@ export interface Walk {
   readonly opacity: number;
   /** Product of every ancestor's scale (transform, `scale`, `zoom`). */
   readonly zoom: number;
+  /** Coast: how far its ancestors turn it, in radians. */
+  readonly turn: number;
   /** Coast: how far its ancestors blur it, px on the page. */
   readonly blur: number;
   /** Text decorations propagated from ancestors. */
@@ -100,6 +102,8 @@ interface DraftBase {
   order: number;
   rect: Rect;
   radii: Radii;
+  /** Coast: `rect` is where it stands before this. */
+  turn?: Turn;
 }
 
 export interface BoxDraft extends DraftBase {
@@ -137,8 +141,10 @@ export interface ElementRecord {
   parent: ElementRecord | null;
   input: Walk;
   state: RecordState;
-  /** Normalised border box. */
+  /** Normalised border box; for one that is turned, the upright box round it. */
   rect: Rect;
+  /** Coast: how it is turned, with all round it. */
+  turn?: Turn | undefined;
   /** Scroller the element's own box moves with. */
   boxScroller: number;
   drafts: Draft[];
