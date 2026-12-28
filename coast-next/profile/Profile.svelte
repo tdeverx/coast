@@ -39,7 +39,7 @@
       const game = who.playing[0]!;
       return [
         { ...picture('now', from(doing.title)), name: doing.title.name, logo: doing.title.logo ?? undefined, path: `${who.name} is watching`, facts: [doing.line, doing.left], story: undefined },
-        ...(games.length ? [{ ...picture('plays', { art: game.wide }), name: game.name, path: `${who.name} is playing`, facts: [game.line], story: undefined }] : []),
+        ...(games.length ? [{ ...picture('plays', { art: game.wide }), name: game.name, path: `${who.name} is playing`, facts: [`${game.left ?? 6} hr to go`], story: undefined }] : []),
       ];
     }
     if (n === 4) return [part === 'loves' ? picture('loves', wall(who.loves)) : part === 'lists' ? picture('lists', from(who.again[0]!)) : part === 'together' ? picture('together', from(who.again[1]!)) : part === 'stats' ? picture('stats', from(who.again[2]!)) : picture('now', from(who.behind), { note })];
