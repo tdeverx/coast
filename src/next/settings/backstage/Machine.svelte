@@ -24,6 +24,7 @@
   <Lines of="vr" {settings} />
   <Lines of="notes" {settings} />
   <Cells title="Email"><Cell icon="mail" label="Mail server" line="For codes, invites and new devices" opens onclick={() => onopen('mail')} /></Cells>
+  <Cells title="News"><Cell icon="chat" label="Write to everyone" line="In Coast, and by email" opens onclick={() => onopen('write')} /></Cells>
 </Stack>
 <Stack>
   <Lines of="backup" {settings}>

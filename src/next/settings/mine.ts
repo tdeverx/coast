@@ -2,6 +2,7 @@
 // `yours.ts`. Coast keeps some of them in another shape than they are shown in, and all of that is here, so the classic
 // interface and this one read and save the same values.
 import { collectionPreferences, type CollectionRule } from '#lib/collection/preferences.js';
+import { aboutEmail, chosenEmails, type EmailChoices, type EmailKind } from '#lib/emails/model.js';
 import { featurePreferenceEnabled, type Feature } from '#lib/features.js';
 import { themeIds } from '#lib/seasonal/catalog.js';
 import { defaultSeasonalPreferences, matchingPreset, mixForPreset, type SeasonalMix } from '#lib/seasonal/preferences.js';
@@ -23,6 +24,8 @@ export type Account = {
   device: Record<string, string>;
   /** A profile in someone's home, without an account of its own. */
   managed: boolean;
+  /** Whoever helps to run the server gets a few things more. */
+  admin?: boolean;
 };
 /** What goes to `POST settings`, or stays on the device. */
 export type Saved = { patch?: Record<string, unknown>; device?: Record<string, string>; /** What the account can do changed with it. */ features?: boolean };
@@ -43,6 +46,9 @@ function heard(how: Partial<Record<NoticeKind, How>>) {
   return { notices: { how }, ...(switches.length ? { socialNotifications: Object.fromEntries(switches) } : {}) };
 }
 
+/** Whether one of the emails is about something this account has. */
+const mails = (kind: EmailKind, { policy, settings, admin }: Account) => { const { needs, admin: only } = aboutEmail(kind); return (!only || !!admin) && (!needs || (policy.featurePermissions[needs] === true && featurePreferenceEnabled(needs, settings.features))); };
+
 export function read(setting: Setting, account: Account): Value {
   const { settings, policy } = account, [key] = setting.keeps, only = feature(key);
   if (setting.id === 'media') return setting.keeps.map((one) => feature(one)!).filter((one) => policy.featurePermissions[one] && featurePreferenceEnabled(one, settings.features));
@@ -56,6 +62,8 @@ export function read(setting: Setting, account: Account): Value {
     case 'hear': return setOf(settings) ?? 'custom';
     case 'hear-invites': return settings.social?.notifications?.['synced-invite'] !== false;
     case 'fewer': return (settings.notices?.fewer ?? []).map(nameFewer);
+    case 'emails': return chosenEmails(settings).filter((kind) => mails(kind, account));
+    case 'newsletter': return settings.emails?.news ?? 'off';
     case 'notes-stay': return settings.notificationLevel === 'normal' || settings.notificationLevel === 'persistent' ? settings.notificationLevel : 'server';
     case 'weather': return seasons(account).mode !== 'off';
     case 'mix': return seasons(account).mode === 'custom';
@@ -91,6 +99,9 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'hear': return value === 'custom' ? {} : { patch: heard(Object.fromEntries(noticeKinds.map((kind) => [kind, (sets[value as NoticeSet] as (kind: NoticeKind) => How)(kind)]))) };
     case 'hear-invites': return { patch: { socialNotifications: { 'synced-invite': value } } };
     case 'fewer': { const on = new Set(value as string[]); return { patch: { notices: { fewer: (settings.notices?.fewer ?? []).filter((one) => on.has(nameFewer(one))) } } }; }
+    // One that isn't shown right now keeps what it had.
+    case 'emails': return { patch: { emails: { kinds: [...chosenEmails(settings).filter((kind) => !mails(kind, account)), ...value as string[]] } } };
+    case 'newsletter': return { patch: { emails: { news: value } } };
     case 'notes-stay': return { patch: { notificationLevel: value === 'server' ? null : value } };
     case 'weather': return season({ mode: value ? (seasons(account).mode === 'off' ? 'automatic' : seasons(account).mode) : 'off' });
     case 'mix': return season({ mode: value ? 'custom' : 'automatic' });
@@ -132,15 +143,17 @@ export function options(setting: Setting, account: Account): Choice[] | undefine
   if (setting.id === 'hear') return now === 'custom' ? [...setting.options, { value: 'custom', label: 'Your own' }] : undefined;
   if (setting.id === 'fewer') return account.settings.notices?.fewer?.map((one) => ({ value: nameFewer(one), label: one.name, line: wordsFor(one).about }));
   if (setting.id === 'media' || setting.id === 'seen-media') return setting.options.filter(({ value }) => account.policy.featurePermissions[value as Feature]);
+  if (setting.id === 'emails') return setting.options.filter(({ value }) => mails(value as EmailKind, account));
   if (setting.id === 'region') return [...regions, ...chosen.filter((one) => !regions.some(({ value }) => value === one)).map((value) => ({ value, label: value }))];
   if (setting.id === 'subtitle-languages' || setting.id === 'winner') { const more = chosen.filter((one) => !setting.options.some(({ value }) => value === one)); return more.length ? [...setting.options, ...more.map((value) => ({ value, label: setting.id === 'winner' ? 'An account that is gone' : value }))] : undefined; }
 }
 
 /** The way Coast itself takes a change in: what it can do and who sees what are added to, the rest is replaced. */
 export function merged(settings: UserSettings, patch: Record<string, unknown>): UserSettings {
-  const { features, social, socialNotifications, notices, ...rest } = patch as { features?: object; social?: object; socialNotifications?: object; notices?: NoticeSettings };
+  const { features, social, socialNotifications, notices, emails, ...rest } = patch as { features?: object; social?: object; socialNotifications?: object; notices?: NoticeSettings; emails?: EmailChoices };
   return { ...settings, ...rest,
     ...(notices ? { notices: { ...settings.notices, ...notices, ...(notices.how ? { how: { ...settings.notices?.how, ...notices.how } } : {}) } } : {}),
+    ...(emails ? { emails: { ...settings.emails, ...emails } } : {}),
     ...(features ? { features: { ...settings.features, ...features } } : {}),
     ...(social || socialNotifications ? { social: { ...settings.social, ...social, notifications: { ...settings.social?.notifications, ...socialNotifications } } } : {}) } as UserSettings;
 }

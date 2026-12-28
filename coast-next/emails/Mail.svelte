@@ -1,8 +1,8 @@
 <!-- One email as a mail app shows it: who it is from, the subject, then the email itself in a space as wide as asked. The mail app is drawn plain on purpose, it is not Coast. -->
 <script lang="ts">
   import type { Asked, Idea } from './ideas';
-  let { idea, asked }: { idea: Idea; asked: Asked } = $props();
-  const made = $derived(idea.make(asked));
+  let { idea, asked }: { idea: { make: (asked: Asked) => ReturnType<Idea['make']> }; asked: Omit<Asked, 'letter' | 'sky'> & { letter: { subject: string } } } = $props();
+  const made = $derived(idea.make(asked as Asked));
   /** As high as the email in it, also when the window changes. */
   const fit = ({ currentTarget: frame }: Event & { currentTarget: HTMLIFrameElement }) => { const { documentElement } = frame.contentDocument!; new ResizeObserver(() => { frame.style.height = `${documentElement.offsetHeight}px`; }).observe(documentElement); };
 </script>

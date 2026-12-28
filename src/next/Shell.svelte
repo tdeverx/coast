@@ -99,7 +99,7 @@
   const themes = onDevice();
   Object.assign(theme, themes.theme);
   $effect(() => { Object.assign(theme, themes.theme); });
-  const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch));
+  const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
   const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen && !restricted, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
@@ -114,13 +114,16 @@
   function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get' | 'has'> }) {
     const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first === 'requests' && hub.may().requests) {
-      const ask = searchParams.get('ask'), one = searchParams.get('one');
-      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin ? 'people' : 'list');
+      const ask = searchParams.get('ask'), one = searchParams.get('one'), mine = searchParams.has('mine');
+      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin && !mine ? 'people' : 'list');
       return true;
     }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
+    // What an email or another app leads to.
+    if (first === 'for-you' && searchParams.has('friends') && hub.may().social) { hub.meet(); return true; }
+    if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
     if (first !== 'settings') return false;
-    hub.set(section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
+    hub.set(section === 'notifications' ? ['notifications'] : section === 'connections' ? ['services', ...(service ? [service] : [])] : section !== 'account' ? [] : restricted || searchParams.get('view') === 'profile' ? ['profile', ...(home && !restricted ? [home] : [])] : ['security']);
     const link = new URLSearchParams(hash.slice(1)).get('confirm');
     if (link && user) void safe.read(user.id).then(() => safe.confirm(link));
     if (hash === '#stolen') safe.stolen = true;

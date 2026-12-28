@@ -1,6 +1,7 @@
 // Everything someone sets for themselves, by the tab and the group it stands in. What is not a value, like a password, is on the page itself.
 import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '#lib/seasonal/catalog.js';
+import { aboutEmail, emailKinds } from '#lib/emails/model.js';
 import type { NoticeKind } from '#lib/notifications/calm.js';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab, type Value } from './kinds';
 
@@ -91,6 +92,10 @@ export const yours: Tab[] = [
     { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
     { id: 'hear-coast', name: 'Coast', settings: [hears('sync', 'Trakt', 'refresh'), hears('notices', 'From whoever runs it', 'shield')] },
     { id: 'hear-less', name: 'Only in Activity', settings: [several('fewer', 'Fewer from', 'friends', [], { keeps: 'notices.fewer', own, also: 'notify less person mute' })] },
+    { id: 'emails', name: 'By email', settings: [
+      several('emails', 'Emails', 'mail', emailKinds.map((value): Choice => { const { label, line, group } = aboutEmail(value); return { value, label, line, group }; }), { keeps: 'emails.kinds', start: [], own, also: 'mail notify letter' }),
+      one('newsletter', 'Newsletter', 'calendar', choices({ off: 'Off', week: 'Every Friday', month: 'On the 1st' }), { keeps: 'emails.news', own, also: 'email mail weekly monthly digest new this week' }),
+    ] },
     { id: 'stay', name: 'In the pill', settings: [
       one('notes-stay', 'How long they stay', 'clock', choices({ server: 'Like the server', normal: 'A moment', persistent: 'Until you close them' }), { keeps: 'notificationLevel', also: 'notification duration toast' }),
     ] },
