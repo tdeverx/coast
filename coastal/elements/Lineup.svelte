@@ -7,6 +7,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { useAnswer } from '../materials/answer.svelte';
   import { useMotion } from '../materials/linked.svelte';
+  import Swap from '../materials/Swap.svelte';
   import Shade from '../materials/Shade.svelte';
   import { moves, waits } from '../tokens/hands';
   import Button from './Button.svelte';
@@ -23,7 +24,7 @@
     /** Hears which one is pressed, for ones that stay as they are. */
     onopen?: (id: string) => void;
   } = $props();
-  const { shifts, focus: fades } = useMotion(), glides = shifts();
+  const { shifts } = useMotion(), glides = shifts();
   /** The one in the hand. */
   let held = $state<string>(), list = $state<HTMLElement>();
   const answers = new Map<string, ReturnType<typeof useAnswer>>();
@@ -105,7 +106,7 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (the arrow keys move it) -->
   <div class="one" data-id={id} class:held={held === id} class:moves={onmove} role="listitem" aria-label={`${one.name}, ${i + 1} of ${all.length}`} aria-keyshortcuts={onmove && 'ArrowUp ArrowDown'} tabindex={onmove && 0} onkeydown={onmove && keys(id)} {@attach onmove && drags(id)}>
     <div class="lifts">{#if onopen && !onmove}{@const answer = answerOf(id)}<button type="button" data-answer={answer.steps} {@attach answer.watch} aria-label={one.name} onclick={() => onopen(id)}>{@render piece(one)}</button>{:else}{@render piece(one, id)}{/if}</div>
-    {#if i < all.length - 1}<span class="between" {@attach fades(() => held === undefined)}>{#if between?.menu}<Button size="small" material="clear" label={between.label} menu={between.menu} />{:else if between}<Text role="small" quiet counts>{between.label}</Text>{/if}</span>{/if}
+    {#if i < all.length - 1}<span class="between"><Swap fit id={held === undefined && between ? 'between' : undefined} what={held === undefined ? between : undefined}>{#snippet children({ label, menu })}{#if menu}<Button size="small" material="clear" {label} {menu} />{:else}<Text role="small" quiet counts>{label}</Text>{/if}{/snippet}</Swap></span>{/if}
   </div>
 {/each}</div>
 
@@ -115,7 +116,7 @@
   .moves { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .held { z-index: 1; cursor: grabbing; }
   .lifts { --off: 0px; transform: translateY(var(--off)); }
-  .between { display: grid; place-items: center; min-height: var(--space-gap); padding-block: var(--space-tight); }
+  .between { display: grid; place-items: center; height: calc(var(--size-control) - 2 * var(--space-nest) + 2 * var(--space-tight)); }
   button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   /* by hand: never so low that its words don't fit, with room above, between and below them */
   .piece { --long: 0; --corner: var(--radius); --side: max(calc(var(--long) * var(--minute)), calc(var(--size-control) + 3 * var(--space-gap))); position: relative; display: block; height: var(--side); overflow: hidden; background: var(--fill-quiet); }
