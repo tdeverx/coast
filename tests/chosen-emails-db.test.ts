@@ -186,8 +186,8 @@ run('admins hear who waits once a day, and what is broken after an hour and once
 });
 run('the newsletter has everything in it, once, and none comes when nothing happened', async () => {
   await db().delete(s.trackingEvents); await choose(me!, { news: 'week' }, from(-30 * 1440));
-  // The next Friday evening.
-  const friday = new Date(); friday.setUTCDate(friday.getUTCDate() + ((5 - friday.getUTCDay() + 7) % 7) + (friday.getUTCDay() === 5 ? 7 : 0)); friday.setUTCHours(23, 59); const within = new Date(friday.getTime() - 3 * 86_400_000);
+  // After the next Friday afternoon, in every zone `evening` can be.
+  const friday = new Date(); friday.setUTCDate(friday.getUTCDate() + ((5 - friday.getUTCDay() + 7) % 7) + (friday.getUTCDay() === 5 ? 7 : 0)); friday.setUTCHours(30); const within = new Date(friday.getTime() - 3 * 86_400_000);
   const movie = await title('Hollow Tide', { arrived: within }), more = await title('Part 6', { kind: 'episode', number: 6, arrived: within });
   await db().insert(s.trackingEvents).values({ userId: me!, mediaId: movie, action: 'watch', occurredAt: within });
   await db().insert(s.ratings).values({ userId: ana!, mediaId: movie, value: 4.5, updatedAt: within });
