@@ -53,7 +53,7 @@ run('what was kept says whether it is here, on its way, not out or away', async 
   await db.insert(s.mediaRequests).values([{ userId: me, mediaId: asked, instanceId: instance, state: 'processing' }, { userId: other, mediaId: theirs, instanceId: instance, state: 'pending' }]);
   const { titles } = await laterTitles(me), of = (id: string) => titles.find((one) => one.id === id);
   expect(titles).toHaveLength(7);
-  expect(of(here)).toMatchObject({ here: true, soon: false, minutes: 90 });
+  expect(of(here)).toMatchObject({ name: 'Here', here: true, soon: false, minutes: 90 });
   expect([of(soon), of(someday), of(next.id)].map((one) => [one?.here, one?.soon, one?.on])).toEqual([[false, true, day(9)], [false, true, undefined], [false, true, day(20)]]);
   expect([of(away), of(asked), of(theirs)].map((one) => [one?.soon, one?.asked])).toEqual([[false, undefined], [false, 'processing'], [false, undefined]]);
   expect((await laterTitles(other)).titles).toEqual([]);

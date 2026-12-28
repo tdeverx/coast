@@ -1,27 +1,29 @@
-<!-- All of something: a sentence that says which of them, and those in groups that each begin with their letter, their year or their length, or as someone put them. -->
-<script module lang="ts">
-  import type { Choice, Said } from './sentence';
-  /** Words, or what can be chosen in their place. */
-  export type Part = string | { [Key in keyof Said]: { key: Key; choices: Choice<Said[Key]>[] } }[keyof Said];
-</script>
+<!-- All of something, in groups that each begin with their letter, their year or their length, or as someone put them. Which of them is set beside the menu, and the title says it. -->
 <script lang="ts" generics="Item extends ShelfItem, All extends Known">
   import { page } from '$app/state';
-  import { Button, Cell, Empty, Lazy, Letters, Section, Stack, Text, Waiting } from 'coastal';
+  import { Button, Empty, Lazy, Letters, Section, Stack, Text, Waiting } from 'coastal';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import type { Known as Knows } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
+  import { wordsOf, type Setting } from '../narrow';
+  import { narrows } from '../narrows.svelte';
   import { plays } from '../plays.svelte';
   import Group from './Group.svelte';
-  import { plain } from './sentence';
+  import NoneLike from './NoneLike.svelte';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, name, sentence, all = `Show all ${name.toLowerCase()}`, known }: {
+  let { shelf, name, named = false, settings, all = `Show all ${name.toLowerCase()}`, known }: {
     shelf: Shelf<Item, All>;
     name: string;
-    sentence: Part[];
+    /** The title keeps its name, also with something set. For what no other place on the screen says. */
+    named?: boolean;
+    /** What there is to set. */
+    settings: Setting[];
     /** What brings all of them back. */
     all?: string;
     known?: Knows;
   } = $props();
+  narrows(() => (shelf.all ? { settings, clear: () => shelf.say(shelf.begins) } : undefined));
+  const words = $derived(wordsOf(settings)), title = $derived(!words ? name : named ? `${name}, ${words}` : words.charAt(0).toUpperCase() + words.slice(1));
   let list = $state<ReturnType<typeof Lazy>>();
   const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), able = $derived(shelf.found.filter(({ here }) => here !== false));
   const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void plays.media(one.work ?? one.id); };
@@ -29,11 +31,10 @@
 
 {#snippet waiting()}<Waiting />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} /></Empty>{/snippet}
-{#snippet says()}{#each sentence as part, i (i)}{#if typeof part === 'string'}<Text role="title">{part}</Text>{:else}{@const { key, choices } = part}{#snippet options()}{#each choices as { value, label } (value)}<Cell {label} pressed={shelf.said[key] === value} onclick={() => shelf.say({ [key]: value })} />{/each}{/snippet}<Button label={choices.find(({ value }) => value === shelf.said[key])?.label ?? shelf.said[key]} menu={options} />{/if}{/each}{/snippet}
 {#snippet end()}<Stack across><Text quiet counts>{shelf.found.length}</Text>{#if can.play && able.length}<Button bare icon="shuffle" label="Play any of these" onclick={any} />{/if}</Stack>{/snippet}
-{#snippet nothing()}<Empty caption sky="clear" title="Nothing like that" line="Take one of them off and there is more."><Button material="clear" label={all} onclick={() => shelf.say({ ...plain, order: shelf.said.order })} /></Empty>{/snippet}
+{#snippet nothing()}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, order: shelf.said.order })} />{/snippet}
 
-<Section title={name} says={shelf.all ? says : undefined} end={shelf.all ? end : undefined} list="whole" shown={shelf.as} instead={shelf.failed && !shelf.all ? away : !shelf.all ? waiting : lots.length ? undefined : nothing}>
+<Section {title} end={shelf.all ? end : undefined} list="whole" shown={shelf.as} instead={shelf.failed && !shelf.all ? away : !shelf.all ? waiting : lots.length ? undefined : nothing}>
   <Letters label="Go to" marks={lots.map(({ key, short }) => ({ id: key, says: short }))} onto={(key) => list?.show(key)}>
     <Lazy bind:this={list} label={name} gap="section" items={lots} key={({ key }) => key} heights={shelf.heights}>{#snippet children(lot)}
       <Group {shelf} {lot} {known} />

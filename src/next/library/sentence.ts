@@ -1,6 +1,7 @@
-// The sentence over all movies or all shows: what can be said in it, what it leaves and how that is put in groups. No questions and no looks in here.
+// What all movies, all shows, a genre or a list can be set to: what that leaves and how it is put in groups. No questions and no looks in here.
 import { letterOf, type ShelfTitle } from '#lib/screen-pages.js';
 import type { Kind } from '../for-you/spread';
+import type { Choice, Setting } from '../narrow';
 
 /** A title of a list or a genre too, where there is more to know of it. */
 export type Shelved = ShelfTitle & { kind?: string; /** What it is, where its `id` is that of its place in a list. */ work?: string; /** It can be played. Not said where all of them can. */ here?: boolean; /** Which one it is in the list, from 1. */ place?: number };
@@ -8,20 +9,29 @@ export type Shelved = ShelfTitle & { kind?: string; /** What it is, where its `i
 export type Order = 'title' | 'added' | 'year' | 'long' | 'stars' | 'place';
 export type Said = { /** Empty for all of them. */ genre: string; /** Only of this kind. Empty for all of them. */ part: string; seen: 'any' | 'not' | 'loved'; long: string; order: Order };
 export const plain: Said = { genre: '', part: '', seen: 'any', long: 'any', order: 'title' };
-export type Choice<Value extends string = string> = { value: Value; label: string };
-export const seens: Choice<Said['seen']>[] = [{ value: 'any', label: 'seen or not' }, { value: 'not', label: 'you haven’t seen' }, { value: 'loved', label: 'you loved' }];
-export const orders: Choice<Order>[] = [{ value: 'title', label: 'from A to Z' }, { value: 'added', label: 'newest first' }, { value: 'year', label: 'by year' }, { value: 'long', label: 'by length' }, { value: 'stars', label: 'by your stars' }];
-export const placed: Choice<Order> = { value: 'place', label: 'in your order' };
+const seens: Choice<Said['seen']>[] = [{ value: 'any', label: 'Seen or not' }, { value: 'not', label: 'Not seen yet', short: 'not seen' }, { value: 'loved', label: 'Loved' }];
+const orders: Choice<Order>[] = [{ value: 'title', label: 'A to Z' }, { value: 'added', label: 'Newest first' }, { value: 'year', label: 'By year' }, { value: 'long', label: 'By length' }, { value: 'stars', label: 'Your stars' }];
+const placed: Choice<Order> = { value: 'place', label: 'Your order' };
 /** What the parts of a list are called, in this order. */
 export const kinds: Choice[] = [{ value: 'movie', label: 'Movies' }, { value: 'show', label: 'Shows' }, { value: 'season', label: 'Seasons' }, { value: 'episode', label: 'Episodes' }, { value: 'collection', label: 'Collections' }, { value: 'album', label: 'Albums' }, { value: 'track', label: 'Songs' }, { value: 'artist', label: 'Artists' }, { value: 'book', label: 'Books' }, { value: 'comic', label: 'Comics' }, { value: 'game', label: 'Games' }];
 /** by hand: what people call short and long, in minutes. A show is as long as one episode of it */
 const spans: Record<Kind, (Choice & { from: number; to: number })[]> = {
-  movie: [{ value: 'any', label: 'any length', from: 0, to: Infinity }, { value: 'short', label: 'under 90 minutes', from: 1, to: 90 }, { value: 'two', label: 'about two hours', from: 90, to: 130 }, { value: 'evening', label: 'a whole evening', from: 130, to: Infinity }],
-  show: [{ value: 'any', label: 'any length', from: 0, to: Infinity }, { value: 'short', label: 'short episodes', from: 1, to: 31 }, { value: 'evening', label: 'long episodes', from: 31, to: Infinity }],
+  movie: [{ value: 'any', label: 'Any length', from: 0, to: Infinity }, { value: 'short', label: 'Under 90 minutes', from: 1, to: 90 }, { value: 'two', label: 'About two hours', from: 90, to: 130 }, { value: 'evening', label: 'A whole evening', from: 130, to: Infinity }],
+  show: [{ value: 'any', label: 'Any length', from: 0, to: Infinity }, { value: 'short', label: 'Short episodes', from: 1, to: 31 }, { value: 'evening', label: 'Long episodes', from: 31, to: Infinity }],
 };
-export const lengths = (kind: Kind): Choice[] => spans[kind];
+const lengths = (kind: Kind): Choice[] => spans[kind];
 /** by hand: how many stars are love */
 const LOVED = 4;
+
+/** What there is to set, with what it is set to. `plain`: how it begins, `parts`: the kinds that are in it, where it holds several. */
+export function settingsOf({ said, say, begins, kind }: { said: Said; begins: Said; say: (more: Partial<Said>) => void; kind: Kind }, { genres = [], parts = [], own = false }: { genres?: string[]; parts?: readonly Choice[]; /** Someone put them in an order. */ own?: boolean } = {}): Setting[] {
+  const one = (key: keyof Said, label: string, icon: Setting['icon'], choices: readonly Choice[], more: Partial<Setting> = {}): Setting => ({ key, label, icon, choices, value: said[key], set: (value) => say({ [key]: value }), plain: begins[key], ...more });
+  return [
+    ...(parts.length > 1 ? [one('part', 'Kind', 'film', [{ value: '', label: 'Everything' }, ...parts])] : []),
+    ...(genres.length ? [one('genre', 'Genre', 'layers', [{ value: '', label: 'Every genre' }, ...genres.map((name) => ({ value: name, label: name, short: name }))])] : []),
+    one('seen', 'Seen', 'eye', seens), one('long', 'Length', 'clock', lengths(kind)), one('order', 'Order', 'sliders', own ? [placed, ...orders] : orders, { order: true }),
+  ];
+}
 
 export function answer(titles: Shelved[], genres: string[], said: Said, kind: Kind): Shelved[] {
   const { from, to } = spans[kind].find(({ value }) => value === said.long) ?? spans[kind][0]!, genre = said.genre ? genres.indexOf(said.genre) : -1;

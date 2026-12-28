@@ -91,7 +91,7 @@
     },
     "src/routes/(classic)/ui-preview/usage.json": {
       "previous": "f79314b85d45f5a8227de816482102938f012cb0ff451e4ff46c551f0170a290",
-      "current": "b45438ab1722e74a56c6d5cb4d8f2edfa030acf21a7c5c4bc6110efe4434b56c"
+      "current": "1f5a1df34164db432f3d1bce90e9af9c9a637c8c089515383947b183dd724cf7"
     },
     "tests/media-detail-hydration.test.ts": {
       "previous": "ee9d5ba118a02918fe8e6143fbb826263520bb0c6f011abc5fe998933c5bcc48",

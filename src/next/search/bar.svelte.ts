@@ -11,6 +11,7 @@ import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryTypeSummary } from '#lib/library-types.js';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
+import type { Narrow } from '../narrow';
 import { homeOf, kindAt, placeAt, placesFor, type Place } from '../places';
 import { plays } from '../plays.svelte';
 import type { Value } from '../settings/kinds';
@@ -41,6 +42,11 @@ export class Bar {
   said = $state('');
   /** Whether the way to the pages is open. */
   paged = $state(false);
+  /** Opens the friends in the sidebar. Not there for whoever has nothing social. */
+  social = $state.raw<() => void>();
+  /** Whether how the page is sorted and what of it shows is open, and what there is to set. The page hands that over. */
+  narrowed = $state(false);
+  narrow = $state.raw<() => Narrow | undefined>();
   input = $state<HTMLInputElement>();
   /** The bar at rest, to hand the keys back to. */
   button = $state<HTMLElement>();

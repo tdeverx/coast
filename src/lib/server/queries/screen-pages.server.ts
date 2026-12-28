@@ -63,15 +63,15 @@ export async function laterTitles(userId: string, signal?: AbortSignal): Promise
   return withReadCancellation(signal, async () => {
     const kept = await listCandidateIds(userId, { view: 'watchlist', category: 'screen', scope: 'all' });
     if (!kept.length) return { titles: [] };
-    const rows = await getDb().execute<{ id: string; kind: 'movie' | 'show'; minutes: number | null; here: boolean; soon: boolean; on: string | null; asked: LaterTitle['asked'] | null }>(sql`
+    const rows = await getDb().execute<{ id: string; name: string; kind: 'movie' | 'show'; minutes: number | null; here: boolean; soon: boolean; on: string | null; asked: LaterTitle['asked'] | null }>(sql`
       with titles as (
         select ${s.media.id} as id,${s.media.kind} as kind,${s.media.year} as year,${s.media.title} as title,${minutes} as minutes,${libraryScreenSource(userId, 'all', true)} as here,
           coalesce(${s.media.releaseDate},(select min(part.release_date) from episodes e join media part on part.id=e.media_id where e.show_id=${s.media.id} and e.season_number>0)) as out,
           (select r.state from media_requests r where r.user_id=${userId} and r.media_id=${s.media.id} and r.state in ('pending','approved','processing','available') order by r.created_at desc limit 1) as asked
         from ${s.media} where ${and(inArray(s.media.id, kept), inArray(s.media.kind, ['movie', 'show']), eq(s.media.catalogueExcluded, false))}
       )
-      select id,kind,minutes,here,asked,not here and coalesce(out>${day} or out is null and coalesce(year>=extract(year from ${day}),true),false) as soon,case when out>${day} then out::text end as on
+      select id,title as name,kind,minutes,here,asked,not here and coalesce(out>${day} or out is null and coalesce(year>=extract(year from ${day}),true),false) as soon,case when out>${day} then out::text end as on
       from titles order by out nulls last,lower(title),id`);
-    return { titles: Array.from(rows, ({ id, kind, minutes, here, soon, on, asked }) => ({ id, kind, minutes: minutes || undefined, here, soon, on: on ?? undefined, asked: asked ?? undefined })) };
+    return { titles: Array.from(rows, ({ id, name, kind, minutes, here, soon, on, asked }) => ({ id, name, kind, minutes: minutes || undefined, here, soon, on: on ?? undefined, asked: asked ?? undefined })) };
   });
 }

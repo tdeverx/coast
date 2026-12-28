@@ -4,7 +4,8 @@ import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
 import { laterOf } from '../src/next/library/later';
-import { answer, lotsOf, plain } from '../src/next/library/sentence';
+import { changed, isOf, wordsOf } from '../src/next/narrow';
+import { answer, lotsOf, plain, settingsOf } from '../src/next/library/sentence';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, kind: 'movie', title: id, ...more }) as MediaView, first = new Date(2026, 0, 10);
 test('a day begins in the morning, so whoever is still up is on the evening before', () => {
@@ -47,15 +48,26 @@ test('each order has marks of its own', () => {
   expect(of('stars')).toEqual([['4', 'Stars', 'a'], ['1', 'Star', 'c'], ['–', 'No stars yet', 'b']]);
   expect(of('added')).toEqual([['Jan', undefined, 'a'], ['Dec', '2025', 'bc']]);
 });
-test('the sentence leaves what it says', () => {
+test('what is set leaves what fits it', () => {
   const all = [title('a', { genres: [0], minutes: 80, seen: 2, stars: 5 }), title('b', { genres: [1], minutes: 140 }), title('c', { genres: [0, 1], minutes: 100, seen: 1 })], of = (more: Partial<typeof plain>) => answer(all, ['Drama', 'Comedy'], { ...plain, ...more }, 'movie').map(({ id }) => id).join('');
   expect([of({}), of({ genre: 'Drama' }), of({ seen: 'not' }), of({ seen: 'loved' }), of({ long: 'short' }), of({ long: 'evening' }), of({ genre: 'Comedy', long: 'two' }), of({ genre: 'Western' })]).toEqual(['abc', 'ac', 'bc', 'a', 'a', 'b', 'c', '']);
 });
 test('Later is by what someone can do with it now', () => {
-  const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, kind: 'movie', here: true, soon: false, ...more });
+  const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, name: id, kind: 'movie', here: true, soon: false, ...more });
   const parts = laterOf([kept('long', { minutes: 150 }), kept('short', { minutes: 85 }), kept('also', { minutes: 95 }), kept('show', { kind: 'show', minutes: 24 }), kept('soon', { here: false, soon: true, on: '2026-02-03' }), kept('someday', { here: false, soon: true }), kept('asked', { here: false, asked: 'processing' }), kept('away', { here: false })], now);
   expect(parts.movies).toEqual([{ id: 'short', mark: { place: 90, label: 'Minutes' } }, { id: 'also', mark: undefined }, { id: 'long', mark: { place: 3, label: 'Hours' } }]);
   expect(parts.shows).toEqual([{ id: 'show', mark: { place: 30, label: 'Minutes' } }]);
   expect(parts.soon).toEqual([{ id: 'soon', mark: { place: 3, label: 'February' } }, { id: 'someday', line: 'No date yet' }]);
+  const named = laterOf([kept('long', { name: 'The Bay', minutes: 150 }), kept('short', { name: 'Clay', minutes: 85 }), kept('other', { name: 'Ash', minutes: 95 })], now, true);
+  expect(named.movies).toEqual([{ id: 'other' }, { id: 'long' }, { id: 'short' }]);
   expect([parts.coming, parts.away]).toEqual([[{ id: 'asked', line: 'Downloading' }], [{ id: 'away' }]]);
+});
+
+test('the title says what is set, and an order is no reason to', () => {
+  const of = (more: Partial<typeof plain>, begins = plain) => settingsOf({ said: { ...plain, ...more }, begins, say: () => {}, kind: 'movie' }, { genres: ['Sci-Fi'] });
+  expect([wordsOf(of({})), wordsOf(of({ order: 'year' })), wordsOf(of({ genre: 'Sci-Fi', seen: 'not', long: 'short' }))]).toEqual(['', '', 'Sci-Fi, not seen, under 90 minutes']);
+  expect([changed(of({})), changed(of({ order: 'year' })), changed(of({ order: 'title' }, { ...plain, order: 'place' }))].map((all) => all.map(({ key }) => key))).toEqual([[], ['order'], ['order']]);
+});
+test('a movie and a show are told apart by whatever they are called', () => {
+  expect([['episode', 'show'], ['series', 'show'], ['film', 'movie'], ['movie', 'show'], ['album', 'movie'], ['album', '']].map(([kind, of]) => isOf(kind!, of!))).toEqual([true, true, true, false, false, true]);
 });

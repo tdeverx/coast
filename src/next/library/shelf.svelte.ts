@@ -1,4 +1,4 @@
-// All movies, all shows, a genre or a list of one visit: what is known of each, what the sentence says and how far someone was. It outlives the page, so going back finds it as it was.
+// All movies, all shows, a genre or a list of one visit: what is known of each, what someone set and how far someone was. It outlives the page, so going back finds it as it was.
 import { api, ApiError } from '#lib/ui/client.js';
 import type { ListAnswer } from '#lib/list-pages.js';
 import { byName, type ShelfAnswer } from '#lib/screen-pages.js';
@@ -17,7 +17,7 @@ export type Source<Item extends ShelfItem, All extends Known> = {
   /** Whether short and long are those of a movie or of an episode. */
   kind: Kind;
   cards?: Cards<Item>;
-  /** What the sentence says at first, and again once that is something else. */
+  /** What is set at first, and again once that is something else. */
   said?: (all: All) => Partial<Said>;
 };
 export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known> {
@@ -28,6 +28,8 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   /** Not there any more, or not for whoever looks. */
   gone = $state(false);
   said = $state.raw<Said>(plain);
+  /** What it is while nobody set anything. */
+  begins = $derived.by<Said>(() => ({ ...plain, ...(this.all && this.source.said?.(this.all)) }));
   found = $derived.by(() => (this.all ? answer(this.all.titles, this.all.genres, this.said, this.kind) : []));
   lots = $derived.by(() => lotsOf(this.found, this.said.order, this.kind));
   /** How many of each group are there. */
@@ -43,10 +45,10 @@ export class Shelf<Item extends ShelfItem = MediaView, All extends Known = Known
   comes(lot: Lot) { const ids = this.near(lot), from = (this.#starts.get(lot.key) ?? 0) + ids.length; this.cards.want(ids, this.#ids.slice(from, from + PART)); }
   /** The next of a group, once those before are there. */
   further = (lot: Lot) => { const ids = this.near(lot); return ids.length < lot.ids.length && this.cards.has(ids) ? () => { this.shown = { ...this.shown, [lot.key]: ids.length + PART }; } : undefined; };
-  /** What it says in one line, for what changes with it. */
+  /** What is set in one line, for what changes with it. */
   get as() { return Object.values(this.said).join(' '); }
   get heights() { const had = this.#heights.get(this.as) ?? new Map<string, number>(); this.#heights.set(this.as, had); return had; }
-  say(more: Partial<Said>) { this.shown = {}; this.said = { ...this.said, ...more }; }
+  say = (more: Partial<Said>) => { this.shown = {}; this.said = { ...this.said, ...more }; };
   async load() {
     this.failed = this.gone = false;
     try {
