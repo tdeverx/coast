@@ -38,9 +38,9 @@
 {#snippet options()}
   {#if at && now}
     <Stack>
+      <Cells title={`${at.n} of ${styles.length}`}><Cell icon="left" label="The one before" onclick={() => step(-1)} /><Cell icon="right" label="The next one" onclick={() => step(1)} /></Cells>
       <Cells title="Look" message={now.when ?? at.when}>{#each at.looks as { id, name } (id)}<Cell label={name} pressed={now.id === id} onclick={() => choose(id)} />{/each}</Cells>
       <Cells title="Where">{#each onOf(at) as id (id)}{@const { name, icon, soon } = places[id]}<Cell {icon} label={name} value={soon ? 'Not built yet' : undefined} pressed={on === id} disabled={!now.on.includes(id)} onclick={() => stand(id)} />{/each}</Cells>
-      <Cells label="Another row"><Cell icon="left" label="The one before" onclick={() => step(-1)} /><Cell icon="right" label="The next one" onclick={() => step(1)} /></Cells>
     </Stack>
   {/if}
 {/snippet}
