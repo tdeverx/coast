@@ -9,6 +9,8 @@ import { hooked, runs as canRun } from '#lib/automations/hooked.js';
 import type { Automation } from '#lib/automations/ready.js';
 import { share, type Watching } from '#lib/automations/share.js';
 import { find, type Step } from '#lib/automations/steps.js';
+import { serviceTasks } from '#lib/providers/tasks.js';
+import { displayLabel } from '#lib/ui/labels.js';
 import { classifyFailure, logDiagnostic } from '../diagnostics';
 import { levelOf, reaches, type AdminLevel } from '#lib/auth/admin-areas.js';
 import { getConfig } from '../config';
@@ -488,6 +490,11 @@ function setTime(step: Step, now: Date): string | undefined {
 /** Does something once for a day and an automation, also across restarts: the mark is kept before the work begins. */
 const once = async (db: Sql, auto: Automation, now: Date) => (await db`insert into automation_runs(automation_id, key, state, title, line) values(${auto.id}, ${`${auto.id}:day:${dayOf(now)}`}, 'done', 'Daily look', '')
   on conflict (key) do nothing returning id`).length > 0;
+/** A task as people know it: whose it is, and what Backstage calls it. */
+const taskName = (kind: string, service: string | null) => {
+  const [provider] = kind.split('.'), task = serviceTasks(provider).find(({ kinds }) => kinds.includes(kind));
+  return `${service ?? displayLabel(provider)} · ${task?.title ?? displayLabel(kind.slice(provider.length + 1) || kind)}`;
+};
 const looked = new Map<string, string>();
 let watched = new Set<string>();
 /** What starts by itself: by the clock, once a day for each person, for requests nobody watched, for memberships that end, and for what failed. */
@@ -517,9 +524,12 @@ async function timed(db: Sql, now: Date) {
         if (connections) for (const lost of await db<{ id: string; name: string }[]>`select distinct c.id, i.name from outbox_actions o join provider_connections c on c.id = o.connection_id join provider_instances i on i.id = c.instance_id
           where o.state = 'failed' and o.created_at > ${new Date(now.getTime() - day)} and o.updated_at > ${new Date(now.getTime() - 10 * minute)} and o.payload#>>'{_jobFailure,remedy}' = 'connection' limit 10`)
           await fire('fails', { what: `A connection failed: ${lost.name}` }, `connection:${lost.id}:${dayOf(now)}`, { db, now, only: auto.id });
-        if (any || what.includes('syncs')) for (const job of await db<{ id: string; kind: string }[]>`select id, kind from outbox_actions where state = 'failed' and created_at > ${new Date(now.getTime() - day)}
-          and updated_at > ${new Date(now.getTime() - 10 * minute)} and payload ? '_jobPurpose'
-          ${connections ? db`and (connection_id is null or payload#>>'{_jobFailure,remedy}' is distinct from 'connection')` : db``} order by updated_at limit 10`) await fire('fails', { what: `A task failed: ${job.kind}` }, job.id, { db, now, only: auto.id });
+        // One task can fail as many jobs, one for every page of changes. So it is said once a day for each service, not once for each job.
+        if (any || what.includes('syncs')) for (const job of await db<{ kind: string; service: string | null; name: string | null }[]>`select distinct o.kind, i.id as service, i.name from outbox_actions o
+          left join provider_connections c on c.id = o.connection_id left join provider_instances i on i.id = c.instance_id
+          where o.state = 'failed' and o.created_at > ${new Date(now.getTime() - day)} and o.updated_at > ${new Date(now.getTime() - 10 * minute)} and o.payload ? '_jobPurpose'
+          ${connections ? db`and (o.connection_id is null or o.payload#>>'{_jobFailure,remedy}' is distinct from 'connection')` : db``} order by o.kind, i.id limit 50`)
+          await fire('fails', { what: `A task failed: ${taskName(job.kind, job.name)}` }, `task:${job.kind}:${job.service ?? 'coast'}:${dayOf(now)}`, { db, now, only: auto.id });
         if (any || what.includes('backups')) {
           const [job] = await db<{ state: string; at: string | null }[]>`select value->>'state' as state, coalesce(value->>'startedAt', updated_at::text) as at from system_settings where key = 'backup-job'`;
           if (job?.state === 'failed') await fire('fails', { what: 'A backup failed' }, `backup:${job.at}`, { db, now, only: auto.id });

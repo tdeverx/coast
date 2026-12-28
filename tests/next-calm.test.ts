@@ -72,6 +72,24 @@ describe('what belongs together', () => {
     await open([love('Theo', 'A', 1), love('Mira', 'A', 2), love('Theo', 'B', 3)]);
     expect(rows()).toEqual(['Theo and Mira loved 2 things of yours']);
   });
+  test('what one automation says over and over is one row, another one stands by itself, and a question stays a question', async () => {
+    const says = (id: string, title: string, ago: number, more: Partial<NotificationEntry> = {}) => entry('automation', title, { automation: { id, server: false }, ...at(ago), ...more });
+    const told = await open([says('a', 'Dinner', 1), says('a', 'Dinner', 2), says('b', 'Bedtime', 3), says('b', 'Lights out', 4), entry('automation-keep', 'Still want to watch A?', { automation: { id: 'b', server: false }, subjectId: 'r', ...at(5) }), says('b', 'Bedtime', 6), entry('automation', 'Older', at(7)), entry('automation', 'Older', at(8))]);
+    expect(rows()).toEqual(['Older', 'Older', 'Bedtime', 'Still want to watch A?', 'Bedtime', 'Dinner']);
+    const [last, before] = told.own;
+    expect(last!.note).toMatchObject({ line: '2 times', news: 2 }); expect(before!.note).toMatchObject({ line: 'And 1 more', news: 2 });
+    last!.note.open!();
+    expect(rows().slice(-3)).toEqual(['Dinner', 'Dinner', 'Dinner']);
+  });
+  test('in the pill the next one of an automation joins too, and about the server it comes out of Backstage', async () => {
+    const failed = (server = true) => entry('automation', 'A task failed: Home · Changed items', { automation: { id: 'failed', server } });
+    const told = await open([], { runs: () => true });
+    await came([failed()]); await came([failed()]); await came([failed()]);
+    expect(told.said.backstage).toHaveLength(1); expect(told.said.backstage[0]).toMatchObject({ title: 'A task failed: Home · Changed items', line: '3 times', news: 3 });
+    expect(told.said.activity).toEqual([]); expect(told.own).toEqual([]); expect(told.backstage).toHaveLength(1);
+    // Without Backstage it would be nowhere, so it stays with them.
+    expect(noteOf(failed()).side).toBe('activity');
+  });
   test('one still in the pill takes the next one in, and one that is gone does not come back', async () => {
     const told = await open([]);
     await came([ready('A')]); expect(said()).toEqual(['A is ready']);
