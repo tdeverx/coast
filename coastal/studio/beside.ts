@@ -8,6 +8,8 @@ export type Beside = {
   content: Snippet<[here: boolean, page: { id: string }]>;
   /** The thing itself, for above its options. Only where the side covers the page. */
   preview?: Snippet;
+  /** What all of it is about, as part of the header of the side, also where the page is in sight. A concept. */
+  top?: Snippet;
   /** Stays put at the foot of the side, like the one button that everything in it leads to. A concept. */
   foot?: Snippet;
   /** One step back in it, before the way out of it. */

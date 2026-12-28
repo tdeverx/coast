@@ -113,6 +113,8 @@
   /** Cards of one shape fill the width: as many as come closest to their usual size, all a little smaller or larger. */
   const fit = (cards: boolean): Attachment<HTMLElement> => (node) => {
     if (!cards) return;
+    // by hand: large ones are never small to fit one more in
+    const fewer = size === 'large' ? 0.4 : 0;
     let times = 1;
     // Their usual size where this stands: smaller in a `Side`, unless they are what it is there for.
     const base = (size !== 'large' && node.parentElement && getComputedStyle(node.parentElement).getPropertyValue('--outer-card').trim()) || 'var(--size-card)';
@@ -122,7 +124,7 @@
       if (!one) return;
       const { paddingInlineStart, paddingInlineEnd, columnGap } = getComputedStyle(node), gap = parseFloat(columnGap), usual = one / times;
       const room = node.clientWidth - parseFloat(paddingInlineStart) - parseFloat(paddingInlineEnd) + gap;
-      const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap))) - gap)) / usual) / 1000;
+      const next = Math.floor((1000 * (room / Math.max(1, Math.round(room / (usual + gap) - fewer)) - gap)) / usual) / 1000;
       if (Math.abs(next - times) > 0.001) node.style.setProperty('--outer-card', `calc(${(times = next)} * ${base})`);
     };
     // Right away, not only once it is watched: whoever comes back to a place further down needs all of its height at once.

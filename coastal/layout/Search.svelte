@@ -17,7 +17,7 @@
   import { resized } from '../materials/resized';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
-  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
+  let { open, label, about, said, query, hint, path = [], list, view, active, small = false, room, foot = false, start, over = false, input = $bindable(), element = $bindable(), onopen, onclose, ontype, onback, onkeydown, children: draws }: {
     open: boolean;
     /** What it does, for a screen reader. */
     label: string;
@@ -40,6 +40,8 @@
     small?: boolean | 'beside';
     /** How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. */
     room?: number;
+    /** What it is in has a foot, like a `Side`. What is found ends over that. */
+    foot?: boolean;
     /** What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. */
     start?: Snippet<[taken: boolean, glass: HTMLElement | undefined]>;
     /** That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. */
@@ -59,6 +61,9 @@
   const id = $props.id(), { focus, follow, share } = useMotion();
   let root = $state<HTMLElement>(), glass = $state<HTMLElement>(), found = $state<HTMLElement>();
   const takes = $derived(open || small === true), shows = $derived(open && list !== undefined), tiny = $derived(!!small && !open);
+  /** How far down it stands. What is found ends on the screen, also when it is not along the top. */
+  let top = $state(0);
+  $effect(() => { if (shows && root) top = root.getBoundingClientRect().top; });
   /** What stands before it takes of the room. */
   let lead = $state(0);
   /** How wide the words in it are at rest. */
@@ -100,7 +105,7 @@
     </div>
   </Surface>
   <div class="found" bind:this={found}><Surface material="glass" size="panel" nest="tight" connected={!shows} from={glass} onjoin={() => { if (!shows) out = false; }}>
-    {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about}>{@render draws(list, now)}</div>{/snippet}</Swap>{/if}
+    {#if out}<Swap id={shows ? view : undefined} what={shows ? list : undefined}>{#snippet children(list, now)}<div class="list" data-corner id={now ? `${id}-list` : undefined} role="listbox" aria-label={about} class:over-foot={foot} {@attach follow('--top', () => top, 'push')}>{@render draws(list, now)}</div>{/snippet}</Swap>{/if}
   </Surface></div></div>
 </div></Group>
 </div>
@@ -143,5 +148,6 @@
   /* As far under it as what splits off from the `Pill`. Its place is kept, out or not, and takes no room. */
   .found { position: absolute; top: calc(100% + var(--off)); inset-inline: 0; }
   .found > :global([data-lg-piece] > *) { flex: 1; min-width: 0; }
-  .list { max-height: calc(100svh - 2 * var(--space-edge) - var(--height-row) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .list { --top: 0px; --end: var(--space-edge); max-height: calc(100svh - max(var(--space-edge), var(--top)) - var(--end) - var(--height-row) - var(--off) - 2 * var(--space-tight)); --corner: var(--outer-corner); --side: var(--size-panel); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .over-foot { --end: calc(max(var(--space-edge), env(safe-area-inset-bottom)) + var(--size-control) + var(--space-gap)); }
 </style>

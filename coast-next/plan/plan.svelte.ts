@@ -10,6 +10,8 @@ export type Slot = { day: number; at: number };
 /** The questions of a plan that asks them one at a time. */
 export type Step = 'who' | 'what' | 'when';
 export const steps: Step[] = ['who', 'what', 'when'];
+export const tones = [{ id: 'info', name: 'Blue' }, { id: 'success', name: 'Green' }, { id: 'warning', name: 'Amber' }, { id: 'danger', name: 'Red' }] as const;
+export const before = [{ minutes: 5, name: '5 min before' }, { minutes: 15, name: '15 min before' }, { minutes: 30, name: '30 min before' }, { minutes: 60, name: 'An hour before' }, { minutes: 1440, name: 'A day before' }];
 export type Answer = 'yes' | 'no';
 
 const order = ['joss', 'devi', 'mira', 'theo', 'ana', 'wren', 'noor', 'oskar'];
@@ -41,6 +43,16 @@ export class Plan {
   who = $state.raw<string[]>([]);
   /** What whoever plans it calls it. */
   called = $state('');
+  /** What the ticket is made of: the picture of one that is on, or a colour. */
+  look = $state<string>('');
+  /** Goes with the invite. */
+  note = $state('');
+  /** What whoever comes may do: bring someone, say what else could be on, and pause and skip. */
+  lets = $state({ bring: false, suggest: true, control: false });
+  /** How long before it everyone hears of it, in minutes. */
+  remind = $state(15);
+  /** What someone would like to have on too, and who else would. */
+  ideas = $state.raw<Record<string, string[]>>({});
   now = $state(false);
   day = $state(0);
   at = $state<number>();
@@ -95,9 +107,19 @@ export class Plan {
   chooses = (on: boolean) => { this.choose = on; if (on) { this.at = undefined; this.now = false; } else this.offers = []; };
   offer = (slot: Slot) => { const has = this.offers.some((one) => keyOf(one) === keyOf(slot)); this.offers = has ? this.offers.filter((one) => keyOf(one) !== keyOf(slot)) : [...this.offers, slot]; };
 
+  /** The movie whose picture is on the ticket. */
+  readonly cover = $derived(this.titles.find(({ id }) => id === this.look) ?? this.titles[0]);
+  readonly tone = $derived(tones.find(({ id }) => id === this.look)?.id);
+  /** Someone would like that one too, or no longer. */
+  likes = (name: string, id: string) => { const all = this.ideas[id] ?? [], next = all.includes(name) ? all.filter((one) => one !== name) : [...all, name]; this.ideas = Object.fromEntries(Object.entries({ ...this.ideas, [id]: next }).filter(([, who]) => who.length)); };
+  readonly suggested = $derived(Object.keys(this.ideas).flatMap((id) => here.filter((one) => one.id === id && !this.titles.includes(one))).toSorted((one, other) => this.ideas[other.id]!.length - this.ideas[one.id]!.length));
+
   /** They answer one after another. The last of three or more would like it half an hour later. */
   ask = () => {
     this.asked = true;
+    // The first who comes thinks of one more, and the next would like that too.
+    const more = liked(this.who.slice(0, 1)).find((one) => !this.titles.includes(one));
+    if (this.lets.suggest && more) for (const [i, name] of this.who.slice(0, 2).entries()) this.#clocks.push(setTimeout(() => this.likes(name, more.id), 1800 + 1200 * i));
     for (const [i, name] of this.who.entries()) this.#clocks.push(setTimeout(() => {
       if (this.offers.length) { const can = this.offers.filter((_, at) => (at + i) % 3 !== 1 || at === 0); this.votes = { ...this.votes, ...Object.fromEntries(can.map((slot) => [keyOf(slot), [...(this.votes[keyOf(slot)] ?? []), name]])) }; return; }
       if (i > 1 && i === this.who.length - 1 && !this.now) this.wish = { name, day: this.day, at: this.at! + 30 };

@@ -1,44 +1,48 @@
 <!-- The planner in one piece. The ticket starts out empty and fills in, and under it is one question at a time: who, what, when. The way back is the sidebar's own. More than one movie makes it a night, and when is a grid of evenings: one of them is the time, several let everyone choose. A concept. -->
 <script lang="ts">
-  import { Cell, Cells, Empty, Field, Section, Slider, Stack, Swap } from '../../coastal';
+  import { Cell, Cells, Field, Section, Swap, Switch } from '../../coastal';
   import Blocks from './Blocks.svelte';
+  import { wide } from '../spruce/data';
   import Everyone from './Everyone.svelte';
   import Weeks from './Weeks.svelte';
-  import Paper from './Paper.svelte';
   import Some from './Some.svelte';
-  import { here, liked, wanting, type Plan } from './plan.svelte';
+  import { before, here, liked, tones, wanting, type Plan } from './plan.svelte';
   let { plan }: { plan: Plan } = $props();
   // What everyone who comes wants to see, under what: those most of them want first. Nobody yet: your own list.
   const shared = $derived(plan.who.length ? liked(plan.who) : here.slice(0, 9));
   const all = $derived([...plan.titles.filter((one) => !shared.includes(one)), ...shared].slice(0, 9));
   const title = $derived(!plan.who.length ? 'On your list' : plan.who.length === 1 ? `On ${plan.who[0]}’s list` : 'On their lists');
-  let query = $state('');
-  /** Everything that can be watched here, also what is on nobody's list. */
-  const found = $derived(query.trim() ? here.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 24) : undefined);
   const wants = (id: string) => plan.who.filter((name) => wanting(name, id));
 </script>
 
-<!-- Empty it is the way to something to watch, and later to something else. -->
-<div class="ticket"><Paper {plan} empty="Pick something to watch" onclick={() => { if (plan.step === 'what') document.querySelector<HTMLInputElement>('.column.page input[type="search"]')?.focus(); else plan.step = 'what'; }} /></div>
+{#snippet looks()}
+  {#each plan.titles as one (one.id)}<Cell art={wide(one)} label={plan.titles.length > 1 ? one.name : 'Its picture'} pressed={!plan.tone && plan.cover === one} onclick={() => (plan.look = one.id)} />{:else}<Cell icon="image" label="Its picture" pressed={!plan.tone} onclick={() => (plan.look = '')} />{/each}
+  {#each tones as { id, name } (id)}<Cell icon="ticket" tone={id} label={name} pressed={plan.tone === id} onclick={() => (plan.look = id)} />{/each}
+{/snippet}
+{#snippet reminders()}{#each before as { minutes, name } (minutes)}<Cell label={name} pressed={plan.remind === minutes} onclick={() => (plan.remind = minutes)} />{/each}{/snippet}
 <Swap fit="high" id={plan.step} what={plan.step}>{#snippet children(step)}<div class="question">
   {#if step === 'who'}
-    <Everyone {plan} />
-  {:else if step === 'what'}
-    {#if plan.titles.length > 1}<Section title="Your night" alone list="whole"><Stack>
-      <Blocks {plan} />
-      <Cells><Cell icon="pause" label="Breaks" value={plan.pause ? `${plan.pause} min` : 'None'}><Slider min={0} max={60} step={5} value={plan.pause} says={(minutes) => `${minutes} minutes`} onchange={(pause) => (plan.pause = pause)} /></Cell></Cells>
-    </Stack></Section>{/if}
-    <Cells><Cell icon="search" label="Search"><Field kind="search" label="Search for something to watch" bind:value={query} /></Cell></Cells>
-    {#if found && !found.length}<Empty icon="search" title="Nothing called that" line="It has to be in the library to watch it together." />
-    {:else}<Some title={found ? 'Found' : title} all={found ?? all} {plan} {wants} more large whole />{/if}
-  {:else}
     <Cells><Cell icon="ticket" label="Name"><Field label="What the party is called" placeholder="Optional" length={40} bind:value={plan.called} /></Cell></Cells>
+    <Everyone {plan} />
+    <Cells>
+      <Cell icon="friends" label="Friends can bring someone"><Switch label="Friends can bring someone" bind:on={plan.lets.bring} /></Cell>
+      <Cell icon="bookmark" label="Friends can suggest more"><Switch label="Friends can suggest more" bind:on={plan.lets.suggest} /></Cell>
+      <Cell icon="chat" label="Note"><Field label="A note with the invite" placeholder="Bring snacks" length={80} bind:value={plan.note} /></Cell>
+      <Cell icon="sparkle" label="Ticket" value={tones.find(({ id }) => id === plan.tone)?.name ?? 'Its picture'} menu={looks} />
+    </Cells>
+  {:else if step === 'what'}
+    {#if plan.titles.length > 1}<Section title="Your night" alone list="whole"><Blocks {plan} /></Section>{/if}
+    <Some {title} {all} {plan} {wants} more large whole />
+  {:else}
     <Weeks {plan} />
+    <Cells>
+      <Cell icon="play" label="Everyone can pause and skip"><Switch label="Everyone can pause and skip" bind:on={plan.lets.control} /></Cell>
+      <Cell icon="bell" label="Reminder" value={before.find(({ minutes }) => minutes === plan.remind)?.name} menu={reminders} />
+    </Cells>
   {/if}
 </div>{/snippet}</Swap>
 
 <style>
-  .ticket { padding-block-end: var(--space-gap); }
   /* A `Section` runs past the margins by itself, as it does in the sidebar. Whatever else stands here keeps them. */
   .question { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); margin-inline: calc(-1 * var(--space-edge)); padding-block: var(--space-gap); }
   .question > :global(:not(section)) { margin-inline: var(--space-edge); }

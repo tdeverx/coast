@@ -38,6 +38,7 @@ export { default as Themed } from './materials/Themed.svelte';
 export { default as Tile } from './elements/Tile.svelte';
 export type { TileContent } from './elements/tile';
 export { default as Options } from './elements/Options.svelte';
+export { default as Lineup } from './elements/Lineup.svelte';
 export { default as Link } from './elements/Link.svelte';
 export { default as Switch } from './elements/Switch.svelte';
 export { default as Slider } from './elements/Slider.svelte';

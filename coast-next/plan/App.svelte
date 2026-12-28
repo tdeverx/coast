@@ -17,7 +17,9 @@
   import { begin } from '../title/play';
   import After from './After.svelte';
   import Evening from './Evening.svelte';
+  import Finds from './Finds.svelte';
   import Night from './Night.svelte';
+  import Paper from './Paper.svelte';
   import Offers from './Offers.svelte';
   import Steps from './Steps.svelte';
   import Theirs from './Theirs.svelte';
@@ -39,6 +41,8 @@
   let number = $state(numberIn()), from = $state<From>(untrack(() => ideas[numberIn() - 1]!.from)), plan = $state.raw(untrack(() => made())), many = 0;
   /** Whose side of it is up, once everyone is asked: yours, or that of the first who is. */
   let whose = $state<'you' | 'friend'>('you');
+  let finding = $state(false);
+  $effect(() => { if (plan.step !== 'what') finding = false; });
   const idea = $derived(ideas[number - 1]!), theirs = $derived(idea.as === 'theirs' || (whose === 'friend' && plan.asked)), friend = $derived(idea.as === 'theirs' ? 'Joss' : plan.who[0]!);
   /** Asked, with the time settled. The joined one is a party as soon as it is asked. */
   const party = $derived(plan.asked && (idea.as === 'whole' || !plan.offers.length));
@@ -50,7 +54,7 @@
   }
   const opens = () => {
     const id = `plan ${number} ${from} ${party} ${theirs} ${many}`;
-    hub.beside = { id, title: theirs ? `${me.name} asks you along` : idea.as === 'whole' ? '' : party ? 'Your party' : 'Plan a party', content: planner, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
+    hub.beside = { id, title: theirs ? `${me.name} asks you along` : idea.as === 'whole' ? '' : party ? 'Your party' : 'Plan a party', content: planner, top: idea.as === 'whole' || party || theirs ? ticket : undefined, foot: asks, back: idea.as === 'whole' && !plan.asked && plan.before ? () => { if (plan.before) plan.step = plan.before; } : undefined };
   };
   /** Begins again, with what the place it starts from knows. */
   const start = () => { plan.stop(); plan = made(); many += 1; whose = 'you'; if (idea.as === 'after') plan.ask(); opens(); };
@@ -74,6 +78,14 @@
 
 <svelte:window onkeydown={(event) => { search.shortcut(event); if (event.target !== document.body || search.open || playback.there) return; const by = { ArrowRight: 1, ArrowLeft: -1 }[event.key]; if (by) go(number + by); }} />
 
+<!-- The ticket is part of the header. Empty it is the way to something to watch, and later to something else. -->
+{#snippet ticket()}
+  {#if theirs || party}<Paper {plan} faces={[]} />
+  {:else}<Stack>
+    <Paper {plan} empty="Pick something to watch" onclick={() => { if (plan.step === 'what') finding = true; else plan.step = 'what'; }} />
+    {#if idea.as === 'whole'}<Swap fit="high" id={plan.step === 'what' ? 'find' : undefined} what={plan.step === 'what' || undefined}>{#snippet children()}<Finds {plan} bind:open={finding} />{/snippet}</Swap>{/if}
+  </Stack>{/if}
+{/snippet}
 {#snippet planner()}
   {#if theirs}<Theirs {plan} host={me} who={friend} />
   {:else if party}<After {plan} you={me} onend={ends} />

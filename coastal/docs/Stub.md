@@ -10,6 +10,8 @@ A ticket round the one `Card`: when someone saw it, and with whom. Its paper is 
 | `line` | `string` |  | Where, or at what time. |
 | `art` | `string` |  | What its paper is made of: the picture of the card. |
 | `faces` | `Face[]` | `[]` | Who else was there. |
+| `tone` | `'success' \| 'warning' \| 'info' \| 'danger'` |  | Its paper in a colour, in place of the picture. |
+| `wide` | `boolean` | `false` | As wide as a panel, and its card with it, for one that has a page to itself. Its card is a `wide` one. |
 | `children` | `Snippet` | required | The `Card`. |
 
 <!-- /options -->

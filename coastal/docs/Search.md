@@ -18,6 +18,7 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `active` | `string` |  | The id of the one the keys are on, for a screen reader. The page keeps it in sight. |
 | `small` | `boolean \| 'beside'` | `false` | At rest only the magnifying glass, for where something else stands beside it and there is little room. `true` takes in what stands before it, `'beside'` leaves that where it is. |
 | `room` | `number` |  | How wide it can be at most, in px. A `Dock` hands it to what stands `beside`. |
+| `foot` | `boolean` | `false` | What it is in has a foot, like a `Side`. What is found ends over that. |
 | `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
 | `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
@@ -53,6 +54,8 @@ Open it is as wide as a line can be, or as the `room` its `Dock` hands it. Then 
 Leave out `list` until there is something to show, and nothing opens below the line. Given one, a panel as wide as the line splits off and flows back in the way everything in a [Group](Group.md) does, as far under it as what splits off from the [Pill](Pill.md). On the way back a long list gets lower too, so it goes up into the line. Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
 
 The ways to the pages go in its `start`, in a [Fold](Fold.md). The two are one [Group](Group.md): open, or `small`, this takes that button in and stands in its place. Hand on what `start` hears as `taken` and `into`. While that is open over this, set `over`, and it is the other way round.
+
+It can stand further down as well, like in the `preview` of a [Side](Side.md), with the width there is as its `room`. Say `foot`, and what it finds ends over the foot of that.
 
 There is no blur and no darkening behind any of it.
 
