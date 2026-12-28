@@ -77,17 +77,18 @@ const framed = (inside: string, top = '0') => row(`padding:${top} ${EDGE} ${EDGE
 /** The whole email on its ground. */
 const whole = (ground: string, inside: string, more = '') => ({ ground, html: table(`background:${ground};${more}`, inside, `bgcolor="${ground}"`) });
 
-/** What Taylor liked of the others in one: the card and the picture of 10 without the post, the code of 4 and its face for an invite, the short note of 5, the rows of 6, and paper with the colour of its own sky. */
+/** What Taylor liked of the others in one: the card and the picture of 10 without the post, the code of 4 and its face for an invite, the short note of 5, the rows of 6, and the coloured paper of a ticket. */
 const joined: Idea = { number: 11, name: 'All in one', line: 'A card with its own sky, and a ticket, a code or the facts.', good: 'One layout for all seven, and each has its own colour', bad: 'An invite sends someone’s picture by email',
   make: (asked) => { const { letter } = asked, w = ways(asked), { paper } = w, art = w.sky(`${letter.sky} ticket`), ink = w.ink, big = 96, ring = 4, whom = big + 2 * ring, edge = `${parseInt(RADIUS) - 1}px`;
     // Only an invite is about a person: who asks. The rest is about your own account, and you know your own face.
     const asks = letter.id === 'invite';
     // On the end of the picture: it takes no height itself, and starts half the picture's width down, less half of itself, where the picture is fading. A mail app that can't do that shows it above the picture.
     const top = `${asks ? `<div style="max-height:0;position:relative;text-align:center"><div style="padding-top:34%;padding-top:calc(50% - ${whom / 2}px)"><div style="display:inline-block;border:${ring}px solid ${paper};border-radius:999px;background:${paper}">${face(letter, big)}</div></div></div>` : ''}${picture(w.sky(`${letter.sky} fading`), `height:auto;border-radius:${edge} ${edge} 0 0;`)}`;
-    const facts = ['new', 'address', 'changed'].includes(letter.id) && table(`background:${paper} url(${art}) center / cover no-repeat;border-radius:${RADIUS};overflow:hidden;`, row(`padding:${NEST} ${EDGE};`, letter.facts.map(([name, is]) => `<div style="padding:${NEST} 0">${ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${ink};`, safe(is)))}</div>`).join('')), `bgcolor="${paper}"`);
+    // Straight on the card, a line between them. Only a ticket has coloured paper.
+    const facts = ['new', 'address', 'changed'].includes(letter.id) && table('', letter.facts.map(([name, is], i) => row(`padding:${GAP} 0;${i ? `border-top:1px solid ${w.line};` : ''}`, ends(words(`${BODY}color:${ink};`, safe(name)), words(`${BODY}color:${on(ink, REST, paper)};`, safe(is))))).join(''));
     return whole(w.ground, both(row(`padding:${EDGE} ${GAP} ${GAP};`, `<table role="presentation" align="center" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${paper}" style="max-width:440px;margin:0 auto;border-collapse:separate;background:${paper};border:1px solid ${w.line};border-radius:${RADIUS}">${both(row('', top), row(`padding:${asks ? EDGE : '0'} ${GAP} ${GAP};text-align:center;`, both(space(NEST),
       words(`${text('hero-long')}letter-spacing:-0.025em;color:${ink};`, safe(letter.title), 'h1'), space(NEST), words(`${READ}color:${on(ink, REST, paper)};`, safe(letter.brief?.line ?? letter.line)),
-      letter.ticket && space(EDGE) + ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art, centred: true }), letter.code && space(EDGE) + pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }), facts && space(EDGE) + facts,
+      letter.ticket && space(EDGE) + ticket(letter, { ground: paper, paper: on(ink, 0.15, paper), ink, art, centred: true }), letter.code && space(EDGE) + pieces(letter.code, { ...w, paper: on(ink, w.day ? 0.05 : 0.1, paper) }), facts && space(NEST) + facts,
       letter.button && space(GAP) + button(letter.button, w.day ? w.tint : glass(ink, paper), true))))}</table>`),
       row(`padding:0 ${SECTION} ${EDGE};text-align:center;`, both(letter.after && words(`${SMALL}color:${w.less};`, safe(letter.brief?.after ?? letter.after)) + space(GAP), foot(w.less, w.mark, true))))); } };
 
