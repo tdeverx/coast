@@ -8,14 +8,15 @@ import {visitTasteObservations} from './taste-history.server';
 import {tasteMedia,type TasteMedium} from './taste-profile';
 import {tasteOpportunityIds} from './taste-selection.server';
 import {workTasteFeatures} from './work-features.server';
-import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteProfile,type PersonalTasteObservation} from './taste-personal';
+import {trainPersonalTaste,scorePersonalTaste,preparePersonalCatalogue,type PersonalTasteObservation} from './taste-personal';
 import type {TasteV2Catalogue} from './taste-v2';
 import {selectedWork,type SelectedDonor,type SelectedWork} from './taste-selected-rules';
 import {buildFamilyAliases,familyFold,familyKeys,matchMetadata,packDonor,type MatchEvidence,type MatchMetadata} from './taste-personal-evidence.server';
 
 type Tx=Parameters<Parameters<Database['transaction']>[0]>[0];
 type Member={id:string;medium:TasteMedium;fold:number};
-type StoredModel={medium:TasteMedium;fold:number;model:PersonalTasteProfile;evidence:MatchEvidence};
+/** `model` is JSON. A large account has twelve models; as objects they take several times the memory. */
+type StoredModel={medium:TasteMedium;fold:number;model:string;evidence:MatchEvidence};
 type Publication={members:Member[];models:StoredModel[]};
 
 async function catalogueCounts(userId:string, media:TasteMedium[],config:FeatureConfig,region:string){
@@ -59,11 +60,11 @@ async function prepareMedium(medium:TasteMedium,history:PersonalTasteObservation
     await assertJobLease(getSql());
     return trainPersonalTaste(medium,excluded.length?history.filter(r=>!excluded.includes(foldById.get(r.work.id)!)):history,{catalogue,asOf});
   }
-  const saved:{fold:number;model:PersonalTasteProfile}[]=[];
-  saved.push({fold:-1,model:await fit([])});
+  const saved:{fold:number;model:string}[]=[];
+  saved.push({fold:-1,model:JSON.stringify(await fit([]))});
   for(const fold of folds){
     const model=await fit([fold]);
-    saved.push({fold,model});
+    saved.push({fold,model:JSON.stringify(model)});
     for(const item of direct)if(item.fold===fold){
       const score=scorePersonalTaste(model,item.features,{details:false}).score;
       independent.get(-1)!.set(item.work.id,score);
@@ -123,7 +124,7 @@ export async function savePersonalMatches(tx:Tx,userId:string,revision:string,pu
   // Serialize one model at a time; a large account can have many materialised folds.
   for(const {medium,fold,model,evidence} of publication.models)
     await tx.execute(sql`insert into user_taste_match_models(user_id,medium,fold,revision,model,evidence)
-      values(${userId}::uuid,${medium},${fold},${revision},${JSON.stringify(model)}::text::jsonb,${JSON.stringify(evidence)}::text::jsonb)`);
+      values(${userId}::uuid,${medium},${fold},${revision},${model}::text::jsonb,${JSON.stringify(evidence)}::text::jsonb)`);
   for(let start=0;start<publication.members.length;start+=500){
     const rows=publication.members.slice(start,start+500);
     await tx.execute(sql`insert into user_taste_match_members(user_id,medium,root,fold)

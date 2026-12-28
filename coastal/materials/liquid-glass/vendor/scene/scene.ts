@@ -2330,6 +2330,12 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
           writes.push(() => showCanvases(record, false));
           record.placed = null;
         }
+        // Coast: a picture kept where it was drawn waits for the next one (`holdPicture`). Pushed off the
+        // screen by something that came in above it, it gets none, and would lie over what stands there now.
+        if (record.placed && Number.isNaN(record.placed.box.left)) {
+          writes.push(() => showCanvases(record, false));
+          record.placed = record.pendingGeometry = null;
+        }
         offscreen.push({ id: record.id, screen: record.screen, size: record.size });
         continue;
       }

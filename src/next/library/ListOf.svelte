@@ -9,7 +9,7 @@
   import Title from '../card/Title.svelte';
   import { shownOf, type Shown } from '../titles';
   import type { List } from './lists';
-  import { pagesOf } from './pages.svelte';
+  import { showing } from './pages.svelte';
   let { list, whole = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onfilled }: {
     list: List;
     /** All of it in view, instead of a row. */
@@ -31,10 +31,7 @@
     onfilled?: (filled: boolean, items: ShelfItem[]) => void;
   } = $props();
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
-  const pages = $derived.by(() => { const which = list; return untrack(() => pagesOf(which, revision)); });
-  $effect(() => { const mine = pages; if (!untrack(() => mine.known)) void mine.first(); return () => mine.stop(); });
-  let seen = untrack(() => revision);
-  $effect(() => { const now = revision; untrack(() => { if (now !== seen && pages.known && pages.short) void pages.first(); seen = now; }); });
+  const all = showing(() => list, () => revision), pages = $derived(all.pages);
   $effect(() => { if (pages.known) { const { items } = pages; untrack(() => onfilled?.(items.length > 0, items)); } });
   $effect(() => known?.show(pages.items.map(({ id }) => id)));
   /** An album is square, and so is what waits for one. */

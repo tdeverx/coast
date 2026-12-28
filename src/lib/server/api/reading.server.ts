@@ -9,6 +9,7 @@ import { withReadCancellation } from '#lib/server/db/read-cancellation.js';
 import {readingIssuesForWork,editionsForReading,readingGroupData} from '#lib/reading/groups.server.js';
 import { uuid, type ApiContext } from './context.server';
 import {readingCredits,readingCommunity,relatedReading} from '#lib/reading/detail.server.js';
+import { readingRun } from '#lib/reading/pages.server.js';
 import { touchReading, prepareReading, moveReading, closeReading, streamReading, readingSources, readingConnections, linkedReadingSources, matchingReading } from '#lib/reading/sessions.server.js';
 
 export async function handleReading({ uid, path, method, body, url, request,user }: ApiContext): Promise<Response | undefined> {
@@ -39,6 +40,7 @@ export async function handleReading({ uid, path, method, body, url, request,user
     const id=uuid(path[1]);
     if(path[2]==='credits'&&method==='GET')return Response.json(await readingCredits(uid,id));
     if(path[2]==='community'&&method==='GET')return Response.json(await readingCommunity(uid,id));
+    if(path[2]==='run'&&method==='GET')return Response.json(await readingRun(uid,id,request.signal));
     if(path[2]==='related'&&method==='GET')return Response.json(await relatedReading(uid,id,Number(url.searchParams.get('page')??1)));
     if(path[2]==='matching'&&method==='POST')return Response.json(await matchingReading(uid,id,String(body.edition??'')));
     if(path[2]==='session'&&method==='POST'){
