@@ -18,8 +18,6 @@
   import Passkeys from './Passkeys.svelte';
   import Picture from './Picture.svelte';
   import Profile from './Profile.svelte';
-  import { homes } from './homes.svelte';
-  import Invitation from './Invitation.svelte';
   import Links from './Links.svelte';
   import Security from './Security.svelte';
   import Services from './Services.svelte';
@@ -46,7 +44,7 @@
 </script>
 
 {#if path[0] === 'profile' && in1 === 'picture'}<Picture name={about.displayName || user.username} face={about.avatar ?? undefined} pack={path[2]} {wear} onopen={into} />
-{:else if path[0] === 'profile' && in1}{#key in1}{#if homes.waiting(in1)}<Invitation id={in1} {user} onback={() => onopen(['profile'])} />{:else}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/if}{/key}
+{:else if path[0] === 'profile' && in1}{#key in1}<Profile path={path.slice(1)} {user} onopen={into} onback={() => onopen(['profile'])} />{/key}
 {:else if path[0] === 'profile'}<You {settings} {user} {managed} invites={!managed && page.data.capabilities?.social === true && user.role !== 'admin'} onsees={() => onopen(['privacy'])} onopen={into} />
 {:else if !managed && path[0] === 'security' && in1 === 'passkeys'}<Passkeys who={user.id} />
 {:else if !managed && path[0] === 'security' && in1 === 'devices'}<Devices who={user.id} />

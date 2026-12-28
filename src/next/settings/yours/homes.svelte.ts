@@ -1,6 +1,6 @@
 // Who lives in your home, or in the one an admin looks at, as Coast keeps it. Each change is saved by itself, one after the other, and shows at once.
 import { deserialize } from '$app/forms';
-import type { HandoverPreview, HomeInvitation, HomeMemberProof, OwnProfile, Profile, ProfileLibrary } from '#lib/auth/home-profile.js';
+import type { HandoverPreview, HomeMemberProof, OwnProfile, Profile, ProfileLibrary } from '#lib/auth/home-profile.js';
 import { api, ApiError, coastConnectionMessage, message, refreshRouteDependencies } from '#lib/ui/client.js';
 import { told } from '../../notes/told';
 import { bodyOf, fresh, isInside, idle, changeTo, forget, read, startOf, type Change, type Living, type Lock } from './living';
@@ -39,10 +39,6 @@ export class Homes {
   readonly profiles = $derived(this.#known.profiles.map((one) => this.#going.reduce((now, { id, change }) => (id === one.id ? change(now) : now), one)));
   readonly own = $derived(this.#known.own);
   readonly scope = $derived(this.#known.scope);
-  readonly asked = $derived(this.#known.asked ?? []);
-  readonly invited = $derived(this.#known.invited ?? []);
-  /** An invitation, whichever side of it you are on. */
-  waiting = (id: string) => [...this.asked, ...this.invited].some((one) => one.id === id);
   one = (id: string) => this.profiles.find((one) => one.id === id);
   mine = (id: string) => this.own.find((one) => one.id === id);
 
@@ -51,12 +47,11 @@ export class Homes {
     if (this.owner) return;
     names.clear();
     for (const { id, name } of this.#known.profiles) names.set(id, name);
-    for (const { id, home } of [...this.#known.own, ...this.invited]) names.set(id, `${home}’s home`);
-    for (const { id, name } of this.asked) names.set(id, name);
+    for (const { id, home } of this.#known.own) names.set(id, `${home}’s home`);
   }
   /** `who` looks. Someone else gets nothing of what was here. */
   read = async (who = this.#who) => {
-    if (who !== this.#who) { this.#who = who; this.ready = false; this.libraries = undefined; this.#take({ profiles: [], own: [], scope: null, asked: [], invited: [] }); }
+    if (who !== this.#who) { this.#who = who; this.ready = false; this.libraries = undefined; this.#take({ profiles: [], own: [], scope: null }); }
     const turn = ++this.#turn;
     this.busy = true;
     try { const now = await api<Living>(`home-profiles${this.owner ? `?${new URLSearchParams({ owner: this.owner })}` : ''}`, undefined, 'GET'); if (turn === this.#turn) { this.#take(now); this.ready = true; this.failed = ''; } }
@@ -143,22 +138,6 @@ export class Homes {
   });
   /** Takes the offer back, or says no to one. */
   end = (id: string) => this.#once(id, 'Your answer', () => this.#hand(id, 'end'));
-  #invite = (path: string, body: object = {}) => this.#next(async () => { const now = await api<Living>(`home-profiles/invitation${path}`, body); this.#turn += 1; this.busy = false; this.#take(now); });
-  /** Asks a friend in. Throws, for the form that says it itself. */
-  ask = (friend: string) => this.#invite('', { friend });
-  /** One you were sent: who lives there, and whether you can say yes. */
-  invitation = (id: string) => api<HomeInvitation>(`home-profiles/invitation/${id}`, undefined, 'GET');
-  /** Says yes. The home can open your account from then on, so you say who you are first. */
-  join = (id: string, pin: string, done: () => void) => safe.sure(id, 'Joining the home', async () => {
-    const home = this.invited.find((one) => one.id === id)?.home;
-    await this.#invite(`/${id}/accept`, { pin });
-    done();
-    told.say({ icon: 'home', tone: 'success', title: home ? `You are in ${home}’s home now` : 'You are in the home now' });
-    await refreshRouteDependencies(['session', 'home-profiles']).catch(() => {});
-  });
-  #end = async (id: string) => { const now = await api<Living>(`home-profiles/invitation/${id}/end`, {}); this.#turn += 1; this.busy = false; this.#take(now); };
-  /** Says no to one, or takes your own back. */
-  answerNo = (id: string, done: () => void) => this.#once(id, 'Your answer', async () => { await this.#end(id); done(); });
   /** Out of someone else's home. On a device of that home it goes back to who is watching. */
   leave = (id: string) => this.#once(id, 'Leaving', async () => {
     const { destination } = await this.#does('leave', { id });

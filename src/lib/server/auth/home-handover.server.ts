@@ -9,7 +9,6 @@ import { AppError } from '../security/errors';
 import { closeWithdrawnHome, publicUser, type SessionUser } from './index';
 import { forgetGates } from './gate.server.js';
 import { listHomeLibraries, lockHomeMembership, syncManagedHomeProfile } from './home-profiles.server';
-import { dropInvitations } from './home-invitations.server';
 import { recordAccountEvent } from './invites.server';
 import { requireProof, secondStepsOf, type Asker } from './security.server';
 
@@ -149,8 +148,6 @@ export async function acceptHandover(asker: Asker, id: unknown) {
     // A link that was handed out by the old owner no longer opens anything.
     await tx`UPDATE home_profiles SET owner_id=${member.id},claim_hash=NULL,claim_expires_at=NULL,handover_until=NULL WHERE owner_id=${ownerId}`;
     for (const { id, libraries } of managed) await tx`UPDATE home_profiles SET libraries=(${{ libraries: carry(libraries) }}::jsonb->'libraries') WHERE id=${id}`;
-    // Whoever the old owner asked was asked into a home that is not theirs any more.
-    await dropInvitations(tx, ownerId);
     if (stays) await tx`INSERT INTO home_profiles(owner_id,member_id) VALUES(${member.id},${ownerId})`;
     await tx`DELETE FROM notifications WHERE source_key=${noticeOf(profileId)}`;
     await notify({ userId: ownerId, kind: 'home-handover', sourceKey: answerOf(profileId), title: `${nameOf(to)} looks after the home now`,

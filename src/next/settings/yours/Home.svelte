@@ -1,17 +1,14 @@
-<!-- Who lives in your home, and the ways to add someone. One group of the page about you. -->
+<!-- Who lives in your home, and the two ways to add someone. One group of the page about you. -->
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Field } from 'coastal';
   import type { HomeMemberProof } from '#lib/auth/home-profile.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
-  import { page } from '$app/state';
-  import AskHome from './AskHome.svelte';
   import { homes } from './homes.svelte';
   import { about, isPin, whoOf } from './living';
   let { onopen }: { onopen: (id: string) => void } = $props();
   /** Everyone but you, who the page is about already. */
   const others = $derived(homes.profiles.filter((one) => whoOf(one) !== 'you'));
 
-  let asking = $state(false);
   let doing = $state<'new' | 'link'>('new'), open = $state(false), sending = createOperation();
   let name = $state(''), password = $state(''), pin = $state(''), member = $state.raw<HomeMemberProof>();
   /** Nothing of a password or a PIN stays behind. */
@@ -32,17 +29,14 @@
 
 {#snippet add()}
   <Cell icon="user" label="A new profile" line="Without an account" onclick={() => begin('new')} />
-  {#if page.data.capabilities?.social === true}<Cell icon="friends" label="Ask a friend" line="They say yes or no" onclick={() => (asking = true)} />{/if}
-  <Cell icon="link" label="Someone with an account" line="They sign in here" onclick={() => begin('link')} />
+  <Cell icon="link" label="Someone with an account" onclick={() => begin('link')} />
 {/snippet}
 
 <Cells title="Your home" state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
-  {#each homes.invited as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={`${one.home}’s home`} line="Asks you to join" opens onclick={() => onopen(one.id)} />{/each}
   {#if homes.own.length}
     {#each homes.own as one (one.id)}<Cell icon="home" label={`${one.home}’s home`} opens onclick={() => onopen(one.id)} />{/each}
   {:else}
     {#each others as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line={about(one)} opens onclick={() => onopen(one.id)} />{/each}
-    {#each homes.asked as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line="Asked to join" opens onclick={() => onopen(one.id)} />{/each}
     {#if homes.profiles.length}<Cell icon="plus" label="Add someone" menu={add} />{/if}
   {/if}
   {#if homes.failed}<Cell icon="refresh" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
@@ -58,5 +52,3 @@
   </Cells>
   {#snippet actions()}<Button label="Cancel" disabled={sending.busy} onclick={() => (open = false)} /><Button tinted submit label={doing === 'link' && !member ? 'Go on' : 'Add'} disabled={!good} busy={sending.busy} />{/snippet}
 </Dialog>
-
-{#if asking}<AskHome onclose={() => (asking = false)} />{/if}

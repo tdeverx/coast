@@ -128,19 +128,6 @@ export type HandoverPreview = {
   locked: boolean;
 };
 
-/** Someone the owner asked into their home, who has not answered yet. */
-export type HomeAsked = { id: string; name: string; artwork?: ProfileArtwork; until: string };
-/** A home someone was asked into. */
-export type HomeInvited = { id: string; /** The home owner's name. */ home: string; artwork?: ProfileArtwork; until: string };
-export type HomeInvitation = HomeInvited & {
-  /** Who lives there, besides the owner. */
-  people: { name: string; artwork?: ProfileArtwork }[];
-  /** They have a PIN already, which comes along. */
-  locked: boolean;
-  /** Why they can't say yes as things are, and what would change that. */
-  why?: string;
-};
-
 export const primaryProfile = 'owner';
 
 export type ManagedProfileAccess = {

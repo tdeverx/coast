@@ -150,16 +150,6 @@ export const homeProfiles = pgTable('home_profiles', {
   uniqueIndex('home_profiles_handover_idx').on(t.ownerId).where(sql`${t.handoverUntil} is not null`),
 ]);
 
-/** Someone with an account who was asked into a home. After a no it stays for a while, so that they aren't asked again right away. */
-export const homeInvitations = pgTable('home_invitations', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  ownerId: uuid('owner_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  memberId: uuid('member_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  declinedAt: timestamp('declined_at', { withTimezone: true }),
-  createdAt: createdAt(),
-}, t => [uniqueIndex('home_invitations_pair_idx').on(t.ownerId, t.memberId), index('home_invitations_member_idx').on(t.memberId)]);
-
 /** The PIN that opens an account's profile. It belongs to the account, whichever home it is in. */
 export const profilePins = pgTable('profile_pins', {
   userId: uuid('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
