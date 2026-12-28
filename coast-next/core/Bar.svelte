@@ -4,6 +4,7 @@
   import { Button, Cell, Divider, Fold, Search, Stack, Swap, Tiles, screen, type TileContent } from '../../coastal';
   import * as pool from '../row-styles/pool';
   import { useCore } from './core.svelte';
+  import { games, runs, books, full, works, type Kind } from './media';
   import { pages, type PageId } from './pages';
   let { room }: { room?: number } = $props();
   const core = useCore();
@@ -12,7 +13,8 @@
   const back = () => { library = false; };
   const all = Object.entries(pages) as [PageId, (typeof pages)[PageId]][], of = (menu: string) => all.filter(([, page]) => page.menu === menu);
   const go = (page: PageId, leave: () => void) => { leave(); core.go({ page }); };
-  const counts: Partial<Record<PageId, { many: number; art?: string }>> = { movies: { many: pool.movies.length, art: pool.movies.find(({ wide }) => wide)?.wide ?? undefined }, shows: { many: pool.shows.length, art: pool.shows.find(({ wide }) => wide)?.wide ?? undefined } };
+  const counts: Partial<Record<PageId, { many: number; art?: string }>> = { movies: { many: pool.movies.length, art: pool.movies.find(({ wide }) => wide)?.wide ?? undefined }, shows: { many: pool.shows.length, art: pool.shows.find(({ wide }) => wide)?.wide ?? undefined }, music: { many: full.length, art: full[0]!.art }, books: { many: books.length, art: books[1]!.art }, comics: { many: runs.length, art: runs[0]!.art }, games: { many: games.length, art: games[0]!.wide } };
+  const icons = { book: 'book', comic: 'comic', album: 'music', game: 'gamepad' } as const;
 
   type Found = TileContent & { run: () => void };
   const found = $derived.by((): Found[] => {
@@ -22,6 +24,7 @@
     return [
       ...all.filter(([, page]) => page.menu && has(page.name)).slice(0, 2).map(([id, { name, icon }]): Found => ({ id: `page-${id}`, label: name, icon, fit: 'line', run: () => core.go({ page: id }) })),
       ...pool.screen.filter(({ name }) => has(name)).slice(0, 7).map((title): Found => ({ id: `found-${title.id}`, label: title.name, line: pool.factsOf(title), icon: 'film', fit: 'row', shape: 'poster', art: title.tall ?? undefined, run: () => core.open(title.id) })),
+      ...(Object.keys(works) as Kind[]).flatMap((kind) => works[kind].filter(({ name }) => has(name)).slice(0, 3)).map((work): Found => ({ id: `found-${work.kind}-${work.id}`, label: work.name, line: work.line, icon: icons[work.kind], fit: 'row', shape: work.kind === 'album' ? 'square' : 'poster', art: work.art, run: () => core.openWork(work.kind, work.id) })),
     ];
   });
   let input = $state<HTMLInputElement>(), button = $state<HTMLElement>();
@@ -39,7 +42,7 @@
 <svelte:window onkeydown={(event) => { if (event.key === '/' && !(event.target as Element).closest?.('input')) { event.preventDefault(); void show(); } }} />
 
 {#snippet menu(taken: boolean, into: HTMLElement | undefined)}
-  <Fold icon={core.at.title ? 'menu' : core.page.icon} label="Pages" says={core.here} bind:open={core.menu} before={core.before} onreturn={core.back} onback={library ? back : undefined} {taken} {into}>{#snippet children(leave)}
+  <Fold icon={core.isOne ? 'menu' : core.page.icon} label="Pages" says={core.here} bind:open={core.menu} before={core.before} onreturn={core.back} onback={library ? back : undefined} {taken} {into}>{#snippet children(leave)}
     <Swap id={library ? 'library' : 'all'} what={library}>{#snippet children(inside)}<Stack gap="tight">
       {#if inside}
         <Cell icon="left" label="Library" onclick={back} />
@@ -48,7 +51,7 @@
         <Cell label="Pages" only>{#each of('core') as [id, { name, icon }] (id)}<Button bare material="none" {icon} label={name} pressed={core.at.page === id} onclick={() => go(id, leave)} />{/each}</Cell>
         <Divider />
         {#each of('line') as [id, { name, icon }] (id)}<Cell {icon} label={name} pressed={core.at.page === id} onclick={() => go(id, leave)} />{/each}
-        <Cell icon="library" label="Library" value={core.isLibrary ? core.page.name : undefined} opens onclick={() => (library = true)} />
+        <Cell icon="library" label="Library" value={core.isLibrary || core.medium ? core.page.name : undefined} opens onclick={() => (library = true)} />
       {/if}
     </Stack>{/snippet}</Swap>
   {/snippet}</Fold>
