@@ -156,7 +156,7 @@
   const rates = $derived(can.use && !own.comes && moment !== 'seen');
   const stars = $derived(moment === 'seen' && !clip);
   const sets = $derived(item?.kind === 'movie' && !from.visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
-  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['story', 'friends', 'cast', 'trailers', 'about']);
+  const rows = $derived<Row[]>(item?.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'trailers', 'about']);
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -176,6 +176,8 @@
       facts: [out ? day(new Date(out)) : '', episode.runtimeMinutes ? long(episode.runtimeMinutes) : ''].filter(Boolean), note: from.visits ? undefined : episodeNote(episode),
     };
   });
+  /** All of it stands at the foot, as the top only has room for its first lines. It is about whatever stands up there. */
+  const story = $derived(episode ? episode.overview : plain?.story);
   /** What the buttons are about, and what plays: the episode that was chosen, else where you go on, else the title itself. */
   const about = $derived(episode ?? item), goes = $derived(episode ?? detail?.next ?? undefined);
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), scores = $derived(scoresOf(tmdb, trakt)), reviews = $derived(reviewsOf(tmdb, trakt)), details = $derived(detail && known ? detailsOf(from.visits ? { ...detail, availability: [] } : detail, tmdb) : []);
@@ -242,10 +244,7 @@
 {#snippet said()}{#each reviews as { id: one, by, says, value, href } (one)}<Cell label={by} line={says} long {value} {href} away={!!href} />{/each}{/snippet}
 
 {#snippet part(which: Row)}
-  {#if which === 'story'}
-    <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
-    {#if screen.narrow && lead?.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
-  {:else if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
+  {#if which === 'friends'}{#if item && !from.visits}<Friends of={others.social[item.id]} art={picturesOf(item, true)[0]} quiet={item.kind === 'movie' && moment !== 'seen'} />{/if}
   {:else if which === 'cast'}{#if people.length}<Section title="Cast and crew" href={from.visits || !item ? undefined : castHref(item.id)}>{#each people as { id: one, name, as, art } (one)}<Card shape="circle" caption {name} line={as || undefined} art={art && cardOf(art)} href={from.visits ? undefined : personHref(one)} onclick={from.visits ? undefined : meets({ id: one, name, art, line: as || undefined })} />{/each}</Section>{/if}
   {:else if which === 'trailers'}
     {#if clips.length && item}
@@ -257,9 +256,10 @@
     {/if}
   {:else if which === 'set'}{#if sets.length}<Section title="Collections" foot steps>{#each sets as one (one.id)}<Deck name={nameOf({ kind: 'collection', title: one.title })} line={`${one.items.length} titles`} arts={one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3)} onclick={() => void goto(`/media/${one.id}`)} />{/each}</Section>{/if}
   {:else}
-    {#if known && item && (rates || scores.length || details.length)}
+    {#if item && (story || (known && (rates || scores.length || details.length)))}
       <Section title="About" list>
-        {#if rates || scores.length || reviews.length}
+        {#if story}<Swap id={episode?.id ?? item.id} what={story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap>{/if}
+        {#if known && (rates || scores.length || reviews.length)}
           <Cells label="Ratings">
             {#if rates}<TitleMenu title={shownOf(item)} now={own} {can}>{#snippet children(_menu, _behind, _request, it)}{#if it}<Cell icon="star" label="You"><Rating value={own.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/if}{/snippet}</TitleMenu>{/if}
             {#each scores as { from, value, href } (from)}<Cell icon="globe" label={from} {value} {href} away={!!href} />{/each}

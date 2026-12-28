@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, screen, type Featured } from '../../coastal';
+  import { Button, Card, Cell, Cells, Hero, Page, Rating, Rows, Section, Segmented, Swap, Text, type Featured } from '../../coastal';
   import { long } from '../card/badges';
   import Titled from '../card/Title.svelte';
   import Poster from './Poster.svelte';
@@ -100,15 +100,15 @@
       {/snippet}
     </Section>
   {/if}
-  <!-- The top has no room for it on a narrow screen. It is about whatever stands up there. -->
-  {#if screen.narrow && lead.story}<Section title="Story" list><Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap></Section>{/if}
   {#if page.friends?.length}<Section title="Friends" list>{#each page.friends.slice(0, 3) as friend (friend.id)}<Rows label={friend.title} notes={[friend]} />{/each}</Section>{/if}
   {#if page.people?.length}<Section title="Cast and crew" href="#people">{#each page.people as { name, as, art } (name)}<Card shape="circle" caption {name} line={as} {art} href="#person" />{/each}</Section>{/if}
   {#if page.set}<Section title={page.set.name}>{@render posters(page.set.titles)}</Section>{/if}
   {#if page.clips?.length}<Section title="Trailers">{#each page.clips as one (one.id)}<Card shape="wide" caption name={one.name} art={one.art} badges={chosen === one.id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${one.name}`, onclick: () => choose(one.id) }} onclick={() => choose(one.id)} />{/each}</Section>{/if}
   {#if alike.length}<Section title="More like this" href="#alike">{@render posters(alike)}</Section>{/if}
-  {#if title.here || page.scores || page.about}
-    <Section title={page.about ? 'About' : 'Ratings'} list>
+  {#if lead.story || title.here || page.scores || page.about}
+    <Section title={lead.story || page.about ? 'About' : 'Ratings'} list>
+      <!-- All of it, as the top only has room for its first lines. It is about whatever stands up there. -->
+      {#if lead.story}<Swap id={lead.id} what={lead.story}>{#snippet children(story)}<Text as="p" role="read">{story}</Text>{/snippet}</Swap>{/if}
       {#if !facts.comes || page.scores}<Cells label="Ratings">
         {#if !facts.comes}<Cell icon="star" label="You"><Rating value={facts.rating ?? 0} onchange={(rating) => mine.set(title.id, { rating })} /></Cell>{/if}
         {#each page.scores ?? [] as { from, value } (from)}<Cell icon="globe" label={from} {value} />{/each}
