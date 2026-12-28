@@ -1,0 +1,32 @@
+{
+  "epoch": "continue-and-motion-2026-12-28",
+  "baseline": "6023958bfa1859ba92c3ba957d435bc5078f52b1",
+  "blanketAcceptance": false,
+  "review": [
+    "A book can have a recording without a file to read. Progress and shelf filters use the same viewer's recording grants as the reading cards. The database regression includes a different viewer, a disabled provider and the completed state.",
+    "The player shares the width of its fitted Swap while it opens and closes. Unrelated descendants avoid inheriting animation writes. The two-second shimmer advances in sixty steps. Newly mounted lettering shares one measurement pass.",
+    "A slow copy lets the renderer discard a canvas more than three times the next frame's area. The measured control, resizing cost, browser results and limits are in 2026-12-28-continue-and-motion.md. Historical evidence is unchanged."
+  ],
+  "files": {
+    "src/lib/reading/query.server.ts": {
+      "previous": "63c4ffe00d818f56e71c76913d0435287497d42dac676bfc42ce0950d8fee796",
+      "current": "bd3daf34ecccd58e02be6e1dc1259187bb1795f30f07b9e2a06b6e6cf98eb57d"
+    },
+    "src/lib/server/queries/media.ts": {
+      "previous": "997c47e8469bf7faefe73059a0c6438449b503a469fabe6437052247fc5fd806",
+      "current": "07167e491ab90af51de31286f1f5a88dd53d402fd15abf61fa948b9770e9b067"
+    },
+    "src/lib/server/queries/progress-experiment.ts": {
+      "previous": "60d0335376a9b195e985858a0ef857805f0756d0e063ef872c8190d1fcf9759c",
+      "current": "274508cfde1df51b23655e127babca4017333124a47378c50d597acb06f27362"
+    },
+    "src/lib/server/queries/progress.ts": {
+      "previous": "e5a7c86794f0886d4a4dd599080b975bc11b234ebae37488076e7acc8e4285bf",
+      "current": "4d42da3bc9c64ca757e2c29889e057e1f92bc4d657fb99afd4ac838a1c7f11ae"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "9d3b5386534df2c0173d42b184a3e9817e63b901ca0eeaedb168751f55d002b1",
+      "current": "ed5230b5e9edb0cc83108b68eae90d1cb1701a236bddf9227d54fdf03577058c"
+    }
+  }
+}
