@@ -14,11 +14,11 @@ export type Place = {
 };
 /** They are about all types together. */
 export const pages: readonly Place[] = [
-  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'home', core: true },
+  { id: 'for-you', href: '/for-you', name: 'For You', icon: 'sparkle', core: true, also: 'home' },
   { id: 'later', href: '/lists', name: 'Later', icon: 'bookmark', core: true, also: 'watchlist kept' },
   { id: 'lists', href: '/lists?view=all', name: 'Lists', icon: 'list', also: 'playlist playlists ranked' },
   { id: 'genres', href: '/genres', name: 'Genres', icon: 'layers', also: 'genre mood' },
-  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'clock', also: 'releases soon' },
+  { id: 'upcoming', href: '/planning?view=releases', name: 'Upcoming', icon: 'calendar', also: 'releases soon guide home' },
   { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
@@ -38,7 +38,7 @@ export const placesFor = (has: Has): Place[] => [
 type Address = { pathname: string; searchParams: Pick<URLSearchParams, 'get'> };
 /** The place this address is. The library without a type is the first there is, which `placesFor` knows. */
 export function placeAt({ pathname, searchParams }: Address, among: readonly Place[] = all): Place | undefined {
-  if (pathname === '/library') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
+  if (pathname === '/library' || pathname === '/discover') { const type = libraryTypeOf(searchParams); return (type && among.find((place) => place.type === type)) ?? among.find((place) => place.type); }
   // What they kept, all their lists and each of those have one address. A list on its own is not in the menu.
   if (pathname === '/lists') { const view = searchParams.get('view') ?? 'watchlist', id = { watchlist: 'later', all: 'lists' }[view]; return among.find((place) => place.id === id); }
   // What comes, as weeks or as a calendar, and what someone planned are views of one address. The last is not in the menu.
@@ -51,3 +51,21 @@ const kinds: Record<string, LibraryType> = { movie: 'movie', collection: 'movie'
 export const homeOf = (kind: string | undefined, among: readonly Place[] = all) => (kind ? among.find(({ type }) => type && type === kinds[kind]) : undefined);
 /** The same by its address alone, for what says it there. */
 export const kindAt = (pathname: string) => (pathname.startsWith('/music/') ? 'album' : pathname.startsWith('/games/') ? 'game' : undefined);
+
+/** One of the ways to see the same thing, at the top left. */
+export type Way = { value: string; label: string; icon: IconName; href: string };
+const one = /^\/(genres|studios|networks|people)\/([^/]+)$/;
+/**
+ * What an address is about, however it is seen: home, a type, or one genre, studio, network or person. Nothing for a page that is one of a kind.
+ * `ways`: home is For You or what is upcoming, everything else is Discover or the library. `key` is the same for both ways.
+ */
+export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
+  const home = among.find(({ id }) => id === 'for-you'), next = among.find(({ id }) => id === 'upcoming'), place = placeAt({ pathname, searchParams }, among);
+  if (place && (place === home || place === next)) return { key: 'home', home: true, way: place.id, ways: [home, next].flatMap((one) => (one ? [{ value: one.id, label: one.name, icon: one.icon, href: one.href }] : [])) };
+  const ways = (rows: string, grid: string): Way[] => [{ value: 'discover', label: 'Discover', icon: 'discover', href: rows }, { value: 'library', label: 'Library', icon: 'grid', href: grid }];
+  if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
+  if (one.test(pathname)) return { key: pathname, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(pathname, `${pathname}?view=library`) };
+  return undefined;
+}
+/** What one genre, studio, network or person is called by its address, where the address says it. */
+export const nameAt = (pathname: string) => { const [, of, name] = one.exec(pathname) ?? []; return of && of !== 'people' ? decodeURIComponent(name!) : undefined; };

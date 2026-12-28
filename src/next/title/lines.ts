@@ -61,3 +61,15 @@ export function row(many: number, now: number, onlook: (at: number) => void) {
   const to = (at: number) => onlook(Math.min(many - 1, Math.max(0, Math.floor(at)))), turn = (by: number) => (now + by >= 0 && now + by < many ? () => onlook(now + by) : undefined);
   return { onlook: (at?: number) => { if (at !== undefined) to(at); }, onseek: to, onback: turn(-1), onskip: turn(1) };
 }
+
+/**
+ * The bar of what is one long thing and has no parts to go through: a movie not begun or seen to its end, a game in its hours, a single book in its pages.
+ * It only says how far someone is, so every page has the bar in the same place.
+ */
+export function wholeLine({ id, name, one, at, length, play, onplay }: Does & { /** What it counts in, like `hour`. */ one: string; at: number; length: number; /** What the button says. Left out, there is none. */ play?: string }): Along {
+  const said = one[0]!.toUpperCase() + one.slice(1), whole = Math.max(1, Math.round(length)), far = Math.min(whole, Math.max(0, at));
+  return {
+    onplay: () => onplay?.(), play: onplay && play, onseek: () => {}, pages: [wayBack(false, () => {})],
+    playing: { kind: 'page', one, id, title: name, at: far, length: whole, what: (to) => { const on = Math.min(whole, Math.max(0, Math.round(to))); return { id: `${one} ${on}`, name, at: on ? `${said} ${on}` : 'Not started', rest: on >= whole ? 'Done' : toGo(whole - on, one) }; } },
+  };
+}

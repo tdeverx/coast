@@ -10,17 +10,19 @@
   import ListOf from '../library/ListOf.svelte';
   import { pagesOf } from '../library/pages.svelte';
   import { picturesOf } from '../pictures';
+  import { useBar } from '../search/bar.svelte';
   import { Asked } from './asked.svelte';
   import Lost from './Lost.svelte';
   import { creditsOf, decadeOf, factsOf, inOf, linksOf, roleOf, said } from './makers';
-  let { id, onname }: { id: number; /** Hears whose page it is, for the name of the tab. */ onname?: (name: string) => void } = $props();
+  let { id, whole = false, onname }: { id: number; /** What of theirs is in the library on the grid, in place of the rows. */ whole?: boolean; /** Hears whose page it is, for the name of the tab. */ onname?: (name: string) => void } = $props();
   const may = $derived(page.data.capabilities);
   const cards = new Known(() => ({ friends: !!may.social, taste: !!page.data.experimentalCardTasteScores && !!page.data.tastePublication, scope: contentRevisionKey(page.data, ['social']) }));
   $effect(() => cards.stop);
   const asked = $derived.by(() => { const path = `people/${id}`; return untrack(() => new Asked<Omit<PersonDetails, 'credits'>>(path)); });
   $effect(() => { const mine = asked; untrack(() => void mine.load()); return mine.stop; });
   const person = $derived(asked.answer), known = $derived(creditsOf(id, 'known')), played = $derived(creditsOf(id, 'played')), made = $derived(creditsOf(id, 'made'));
-  $effect(() => { if (person) { const { name } = person; untrack(() => onname?.(name)); } });
+  const bar = useBar();
+  $effect(() => { if (person) { const { name } = person; untrack(() => { onname?.(name); bar.person = name; }); } });
   // How many of them can be played stands at the top, so that is asked for even where no row shows it.
   const revision = $derived(contentRevisionKey(page.data, ['tracking']));
   const here = $derived.by(() => { const list = creditsOf(id, 'here'); return untrack(() => pagesOf(list, revision)); });
@@ -37,7 +39,8 @@
   {:else}<Lost stage={asked.stage === 'ready' ? 'loading' : asked.stage} what="person" onretry={() => asked.load()} />{/if}
 {/snippet}
 
-<Page {hero}>
+{#if whole}<Page><ListOf list={creditsOf(id, 'here')} whole alone known={cards} as={inOf} none="Nothing of theirs is in your library" /></Page>
+{:else}<Page {hero}>
   {#if person}
     <ListOf list={known} known={cards} steps as={roleOf} onfilled={(filled, items) => { if (filled && best?.of !== id) best = { of: id, items }; }} />
     <ListOf list={played} known={cards} quiet steps as={inOf}>
@@ -46,4 +49,4 @@
     <ListOf list={made} known={cards} quiet steps as={inOf} />
     {#if person.biography}<Section title="About" list><Text as="p" role="read">{person.biography}</Text></Section>{/if}
   {/if}
-</Page>
+</Page>{/if}
