@@ -63,6 +63,8 @@ export function topOf(page: HTMLElement) {
 export function turn(link: Link, one: Turn, pace: (dt: number) => number, done: () => void) {
   const { from, to, over, went, pressed, heads } = one, back = went === 'back', side = went === 'side';
   const W = innerWidth, H = innerHeight, wrote = new Map<HTMLElement, Set<string>>(), made: HTMLElement[] = [], tracks: Track[] = [];
+  // Glass on the one never shows the glass of the other.
+  from.dataset.lgSheet = 'from'; to.dataset.lgSheet = 'to';
   const put = (node: HTMLElement, name: string, value: string) => { if (!wrote.has(node)) wrote.set(node, new Set()); wrote.get(node)!.add(name); node.style.setProperty(name, value); };
   const run = (on: MotionName, draw: Track['draw'], wait = 0) => { tracks.push({ on, draw, wait: wait / 1000 }); draw(0); };
   const inks = new Map<HTMLElement, HTMLElement[]>();
@@ -72,7 +74,7 @@ export function turn(link: Link, one: Turn, pace: (dt: number) => number, done: 
   const shift = (node: HTMLElement, x: number, y: number) => put(node, 'translate', `${x.toFixed(2)}px ${y.toFixed(2)}px`);
   /** The two never show through each other. */
   const solid = (node: HTMLElement) => put(node, 'background', 'var(--canvas)');
-  const above = (node: HTMLElement) => { put(node, 'z-index', '1'); from.dataset.lgSheet = 'from'; to.dataset.lgSheet = 'to'; };
+  const above = (node: HTMLElement) => put(node, 'z-index', '1');
   /** Where a page begins, seen from the screen: one that is scrolled begins above it. */
   const tops = new Map([from, to].map((node) => [node, node.getBoundingClientRect().top]));
   const pin = (node: HTMLElement, x: number, y: number) => put(node, 'transform-origin', `${x.toFixed(1)}px ${(y - tops.get(node)!).toFixed(1)}px`);
