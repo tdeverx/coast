@@ -1,5 +1,5 @@
 <!--
-  The way round Coast, to click through. What stands where is the same on every page: the top left goes anywhere and holds what the page can be set to, the foot belongs to the page, and between them is only what the page is about.
+  The way round Coast, to click through. What stands where is the same on every page: the top left goes anywhere, the foot belongs to the page and holds all it can be set to, and between them is only what the page is about.
   The sidebar has every page there is, and what of this can be set another way.
 -->
 <script lang="ts">
@@ -43,7 +43,7 @@
   const say = (text: string) => { lines = [...lines, { id: `mine ${++number}`, text }]; };
   $effect(() => { if (!core.party) return void (lines = []); const timer = setTimeout(() => { lines = [{ id: 'first', text: 'Shall we start at nine?', from: { name: friends[0]!.name, art: friends[0]!.art } }]; }, 900); return () => clearTimeout(timer); });
   /** In a party the chat steps aside for what belongs to the page: to the side, or on a phone over it. */
-  const footed = $derived(!core.title && !['later', 'genres'].includes(core.at.page));
+  const footed = $derived(!core.title && core.at.page !== 'genres');
   const over = 60; // by hand: one control and what stands between two
 </script>
 
