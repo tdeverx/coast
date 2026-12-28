@@ -1829,7 +1829,24 @@ export const mediaPlans = pgTable('media_plans',{
  workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),startsAt:timestamp('starts_at',{withTimezone:true}).notNull(),
  party:boolean('party').notNull().default(false),friends:jsonb('friends').$type<string[]>().notNull().default([]),
  state:text('state').notNull().default('scheduled'),createdAt:createdAt(),
+ /** What a planned party shows, one after another. Empty for a plan nobody was asked to. */
+ titles:jsonb('titles').$type<string[]>().notNull().default([]),
+ /** Minutes between two of them. */
+ pause:integer('pause').notNull().default(15),
+ /** The moments everyone who is asked can choose from. Until one is settled, `startsAt` is the first of them. */
+ slots:jsonb('slots').$type<string[]>().notNull().default([]),
 },t=>[index('media_plans_user_start_idx').on(t.userId,t.startsAt)]);
+
+/** Who is asked to a planned party, and what they said. */
+export const mediaPlanGuests = pgTable('media_plan_guests',{
+ planId:uuid('plan_id').notNull().references(()=>mediaPlans.id,{onDelete:'cascade'}),
+ userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+ answer:text('answer').$type<'asked'|'yes'|'no'>().notNull().default('asked'),
+ /** Which of the moments they can make. */
+ slots:jsonb('slots').$type<string[]>().notNull().default([]),
+ /** When they would rather have it. */
+ wish:timestamp('wish',{withTimezone:true}),createdAt:createdAt(),updatedAt:updatedAt(),
+},t=>[primaryKey({columns:[t.planId,t.userId]}),index('media_plan_guests_user_idx').on(t.userId)]);
 
 export const playbackShares = pgTable('playback_shares',{
  id:uuid('id').primaryKey().defaultRandom(),ownerId:uuid('owner_id').notNull().references(()=>users.id,{onDelete:'cascade'}),

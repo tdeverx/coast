@@ -12,7 +12,6 @@ import { plainly, providerApiError } from '#lib/server/security/provider-api-err
 import { createShare,listShares,revokeShare } from '#lib/sharing/service.server.js';
 import { activeShareExpiry, copySharePath, listActiveShares } from '#lib/sharing/links.server.js';
 import { stopSharedLinkPlayback } from '#lib/sharing/leases.server.js';
-import { planningData,createPlan,cancelPlan,completePlan } from '#lib/planning/service.server.js';
 import { browseRows, genericFeed, genericRecommendationRows } from '#lib/recommendations/generic.server.js';
 import { dynamicFeed } from '#lib/recommendations/feed.server.js';
 import { recommendationRows } from '#lib/recommendations/query.server.js';
@@ -96,6 +95,7 @@ import { handleSettings } from './settings.server';
 import { handleAdmin } from './admin.server';
 import { handleHandover, handleHomeProfiles } from './home-profiles.server';
 import { handleUniverses } from './universes.server';
+import { handlePlanning } from './planning.server';
 import { handleSecurity } from './security.server';
 import { handleSignIn } from '#lib/server/auth/sign-in.server.js';
 
@@ -182,7 +182,7 @@ export const handler: RequestHandler = async (event) => {
       if(path.length===2&&method==='DELETE'){await revokeShare(user,path[1]);return Response.json({revoked:true});}
       if(path.length===2&&path[1]==='sources'&&method==='GET'){await requireFeature(uid,'sharing');const workId=uuid(url.searchParams.get('workId')??'');return Response.json(await getSql()`select distinct c.id,i.name from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.user_id=${uid} and a.media_id=${workId} and a.state='available' and c.status='connected' and i.enabled and exists(select 1 from works where id=${workId}::uuid and coast_category_enabled(${uid}::uuid,category))`);}
     }
-    if(path[0]==='planning'){if(method==='POST'&&path.length===3&&path[2]==='complete')return Response.json(await completePlan(uid,path[1]));if(path.length===1&&method==='GET')return Response.json(await planningData(uid,url));if(path.length===1&&method==='POST')return Response.json(await createPlan(uid,await readBody(request)));if(method==='DELETE'&&path.length===2)return Response.json(await cancelPlan(uid,path[1]));}
+    if(path[0]==='planning'){const answer=await handlePlanning(uid,path,method,url,request);if(answer!==undefined)return Response.json(answer);}
     if(path[0]==='experiments'&&path.length===2&&method==='GET') {
       if (path[1]==='browse') return Response.json(await browseRows(uid,'personal',url,request.signal));
       return Response.json(await (path[1]==='feed'?dynamicFeed(uid,url):recommendationRows(uid,path[1],url)));
