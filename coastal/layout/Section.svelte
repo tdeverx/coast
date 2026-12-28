@@ -140,12 +140,14 @@
   section { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   h2 { margin: 0; font: inherit; }
-  .title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
+  .title { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   /* What is as wide as the page may go on under it, so it stands over that and lets every press past. */
   .over { position: relative; pointer-events: none; }
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
   /* As high as a control whatever is in it, so the title of every row stands on the same line. A cover in it is small, so its corner is too. */
   .says { pointer-events: auto; --outer-corner: var(--space-nest); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
+  /* Words that change in it go on to the next line too, where all of the page is not wide enough. */
+  .says :global(.fit > .slot) { max-width: 100cqi; }
   .steps { min-height: var(--size-control); margin-inline-start: auto; pointer-events: auto; }
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }

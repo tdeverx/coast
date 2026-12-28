@@ -36,7 +36,7 @@
   $effect.pre(() => { void all.join('\n'); past = 0; });
 </script>
 
-{#snippet drawn()}{#key picture}<img loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}{/snippet}
+{#snippet drawn()}{#key picture}<img data-cover="out" loading="lazy" decoding="async" src={picture} alt={name} draggable="false" onerror={fail} {@attach softened} />{/key}{/snippet}
 
 <div class="media" data-body data-corner={shape === 'circle' ? undefined : ''} data-shape={shape} data-size={size}>
   {#if picture}{#if clear === undefined}{@render drawn()}{:else}<Clearing {clear}>{@render drawn()}</Clearing>{/if}
@@ -58,6 +58,4 @@
   [data-size='card'] { max-width: calc(100vw - 2 * var(--space-edge)); }
   [data-size='control'] { --side: var(--outer-height, var(--size-control)); height: var(--side); }
   [data-size='fill'] { height: 100%; }
-  /* Out of the flow, or Safari makes whatever stands round it as wide as the file is. */
-  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

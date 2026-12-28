@@ -23,10 +23,10 @@
       {#if shows === 'past'}
         <Cells material="fill" label={title} state={wrong ? 'wrong' : undefined} message={wrong}>
           {#each past.all as one (one.id)}<Cell icon={kind === 'game' ? 'gamepad' : 'clock'} label={one.what} line={pastLine(one)}><Button bare size="small" material="none" icon="close" label="Remove from history" disabled={past.busy || past.reading} onclick={() => (going = one)} /></Cell>{/each}
-          {#if past.more}<Cell icon="more" label="Show more" busy={past.reading} onclick={() => void past.next()} />{/if}
+          {#if past.more}<Cell icon="down" label="Show more" busy={past.reading} onclick={() => void past.next()} />{/if}
         </Cells>
       {:else if shows === 'busy'}<Cells material="fill" label={title}><Cell icon="history" label="Loading history" busy /></Cells>
-      {:else if shows === 'failed'}<Empty icon="history" title="The history didn’t load" line={past.failed}><Button label="Try again" onclick={() => void past.next()} /></Empty>
+      {:else if shows === 'failed'}<Empty icon="history" title="The history didn’t load" line={past.failed}><Button icon="retry" label="Try again" onclick={() => void past.next()} /></Empty>
       {:else}<Empty icon="history" title="No history yet" />{/if}
     {/snippet}
   </Swap>

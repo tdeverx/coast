@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { madeBy, makerLogos } from '#lib/catalogue/maker-facts.server.js';
 import { minutesOf } from '#lib/worlds/order.js';
 import { titleMedia } from '#lib/worlds/match.server.js';
 import { chosen, playable } from '#lib/worlds/shown.server.js';
@@ -76,7 +77,7 @@ export async function worldData(viewer: string, id: string): Promise<WorldAnswer
   const rows = Array.from(await db.execute<Row>(sql`with ${entriesOf(viewer, id)} select known.*, to_char(out,'YYYY-MM-DD') as released from known order by position`));
   const [cards, logo] = await Promise.all([
     mediaViewsForIds(viewer, rows.flatMap((row) => row.media_id ?? row.root_id ?? []), viewer, true),
-    logoFor(viewer, world.name),
+    worldLogos(viewer, [{ id, name: world.name, ids: [] }]).then((logos) => logos.get(id) ?? null),
   ]);
   const known = new Map<string, MediaView>(cards.map((item) => [item.id, item]));
   const titles = rows.map((row): WorldTitle => {
@@ -91,10 +92,29 @@ export async function worldData(viewer: string, id: string): Promise<WorldAnswer
   return { id, name, description, url, logo, strands, orders, routes, titles };
 }
 
-/** Coast ships no logos. The one a collection of that name has in someone's library is the world's own. */
-async function logoFor(viewer: string, name: string): Promise<string | null> {
-  const rows = await getDb().execute<{ id: string }>(sql`select m.id from media m where m.kind='collection' and not m.catalogue_excluded
-    and regexp_replace(lower(m.title),'\\s*[(\\[]?(collection|world|saga)[)\\]]?$','') = regexp_replace(lower(${name}),'\\s*(collection|world|saga)$','')
-    order by length(m.title), m.id limit 3`);
-  return (await mediaViewsForIds(viewer, Array.from(rows, ({ id }) => id))).find(({ logo }) => logo)?.logo ?? null;
+/** What a world, a collection or a studio is called without the word for what it is. */
+const plainly = (name: ReturnType<typeof sql>) => sql`regexp_replace(lower(btrim(${name})),'\\s*[(\\[]?((cinematic )?universe|collection|world|saga|franchise)[)\\]]?$','')`;
+/**
+ * Coast ships no logos, so a world has the one of a collection of its name in someone's library, or else of a title of that name in it,
+ * or else of the studio that begins with it. `ids`: its titles, without any only a collection is looked for.
+ */
+export async function worldLogos(viewer: string, worlds: { id: string; name: string; ids: string[] }[]): Promise<Map<string, string>> {
+  const logos = new Map<string, string>();
+  if (!worlds.length) return logos;
+  const asked = sql`(select value->>'id' as id,value->>'name' as name from jsonb_array_elements(${JSON.stringify(worlds.map(({ id, name }) => ({ id, name })))}::text::jsonb)) asked`;
+  const inside = sql`(select value->>'id' as world,(value->>'title')::uuid as title from jsonb_array_elements(${JSON.stringify(worlds.flatMap(({ id, ids }) => ids.map((title) => ({ id, title }))))}::text::jsonb)) inside`;
+  const rows = Array.from(await getDb().execute<{ world: string; id: string }>(sql`
+    select asked.id as world,m.id from ${asked} join media m on m.kind='collection' and not m.catalogue_excluded and ${plainly(sql`m.title`)}=${plainly(sql`asked.name`)}
+    union all select asked.id,m.id from ${asked} join ${inside} on inside.world=asked.id join media m on m.id=inside.title and ${plainly(sql`m.title`)}=${plainly(sql`asked.name`)}`));
+  const views = new Map((await mediaViewsForIds(viewer, [...new Set(rows.map(({ id }) => id))])).map((item) => [item.id, item]));
+  for (const { world, id } of rows) { const logo = views.get(id)?.logo; if (logo && !logos.has(world)) logos.set(world, logo); }
+  const left = worlds.filter(({ id, ids }) => ids.length && !logos.has(id));
+  if (!left.length) return logos;
+  const studios = Array.from(await getDb().execute<{ world: string; name: string }>(sql`
+    select distinct on (asked.id) asked.id as world,btrim(made->>'name') as name from ${asked} join ${inside} on inside.world=asked.id
+    join metadata_snapshots snapshot on snapshot.media_id=inside.title and snapshot.provider='tmdb',${madeBy('studios')}
+    where starts_with(lower(btrim(made->>'name'))||' ',${plainly(sql`asked.name`)}||' ') group by asked.id,2 order by asked.id,count(*) desc,2`));
+  const theirs = studios.filter(({ world }) => !logos.has(world)), drawn = await makerLogos('studios', theirs.map(({ world, name }) => ({ name, covers: left.find(({ id }) => id === world)?.ids ?? [] })));
+  for (const { world, name } of theirs) { const logo = drawn.get(name); if (logo) logos.set(world, logo); }
+  return logos;
 }

@@ -22,7 +22,7 @@
   import TitleMenu from './menu/TitleMenu.svelte';
   import { picks, targetOf } from './picks.svelte';
   import { places } from './places.svelte';
-  let { title, wide: lies = false, large = false, small = false, aside = false, caption = false, guide = false, known, here = false, still = false, slim, shows, place, picture, onopen, onpoint }: {
+  let { title, wide: lies = false, large = false, small = false, aside = false, caption, guide = false, known, here = false, still = false, slim, shows, place, picture, onopen, onpoint }: {
     title: Shown;
     /** Its wide picture, whatever it is. */
     wide?: boolean;
@@ -32,7 +32,8 @@
     small?: boolean;
     /** It steps back behind the ones beside it. */
     aside?: boolean;
-    caption?: boolean;
+    /** Its name and a line under it, or `inside` it. Everything has them under it but a wide one, a large or a small one, and one with its name beside it. */
+    caption?: boolean | 'inside';
     /** Among all the parts of one thing, where what you have seen is worth knowing whichever badges you picked. */
     guide?: boolean;
     /** Which friends were there, and how well it fits. */
@@ -59,7 +60,7 @@
   const as = $derived<Kind | undefined>(kind === 'film' || kind === 'series' || kind === 'episode' || kind === 'album' || kind === 'book' || kind === 'game' ? kind : kind === 'comic' || kind === 'volume' ? 'book' : kind === 'season' ? 'series' : kind === 'collection' ? 'film' : kind === 'track' || kind === 'artist' ? 'album' : undefined);
   // A row of wide pictures stays one, whatever shape you picked for the rest.
   const shape = $derived(lies || large ? 'wide' : as ? places.shape(as) : 'poster'), wide = $derived(shape !== 'poster');
-  const can = $derived(canOf(page.data));
+  const under = $derived(caption ?? !(lies || large || small || place)), can = $derived(canOf(page.data));
   // What only some badges need is looked up while one of them has a place on this kind of card.
   const work = $derived(title.thing?.workId ?? title.id), mine = $derived(can.use ? new Set(Object.values(places.now[as ?? 'film']).flatMap((ids) => (ids ?? []) as BadgeId[])) : new Set<BadgeId>());
   const asks = $derived([...mine].some(looksUp)), revision = $derived(contentRevisionKey(page.data, ['tracking', 'social', 'planning']));
@@ -118,7 +119,7 @@
       {/if}
     {/snippet}
     {#snippet aloud()}<Button bare material="none" icon="muted" label="Sound" pressed={growing.sound} whenOn={{ icon: 'volume', label: 'Mute' }} onclick={() => (growing.wants = !growing.sound)} />{/snippet}
-    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, caption) : caption} {line} {leads}
+    <Card name={title.name} size={large ? 'large' : small ? 'small' : 'card'} {aside} logo={hero?.logo} art={large && title.item ? picturesOf(title.item, true, 'large') : wide ? title.wides : title.talls} icon={iconOf(title.kind)} {shape} {picture} {slim} caption={as && !lies ? places.caption(as, !!under) : under} {line} {leads}
       badges={small && !picking ? [] : [...badgesOf(now, mine.has('ends') ? minute() : undefined, places.coloured).filter(({ id }) => id !== 'watched' || !ticks || !it).map((badge) => ({ ...badge, large: badge.id === 'watched', menu: picking ? undefined : behind[badge.id], onclick: badge.id === 'join' && party && !picking ? () => void intoParty(party.id) : undefined })), ...(ticks && it ? [tick(it)] : []), ...(here && !picking ? [{ id: 'here', icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : [])]}
       corners={here && !picking ? { ...corners, 'top-right': ['here'] } : corners} action={picking ? undefined : action} menu={picking ? undefined : menu} picked={picking ? picked : undefined} href={title.href} {place} onclick={go}
       out={growing.is(me)} onrest={grows ? rest : undefined} onpoint={point} does={plain && !picking ? does : undefined} aloud={plain && showing?.film ? aloud : undefined} hushed={shows ? !shows.there || !!showing?.clear : own ? own.clear : undefined}

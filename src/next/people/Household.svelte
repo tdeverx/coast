@@ -10,6 +10,6 @@
 
 <Cells title="Their home" state={homes.failed ? 'wrong' : undefined} message={homes.failed || undefined}>
   {#each homes.profiles as one (one.id)}<Cell icon="user" art={one.artwork?.image} label={one.name} line={about(one)} opens onclick={() => onopen(one.id)} />{/each}
-  {#if homes.failed}<Cell icon="refresh" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
+  {#if homes.failed}<Cell icon="retry" label="Try again" busy={homes.busy} onclick={() => void homes.read()} />
   {:else if !homes.ready}<Cell icon="home" label="Looking" busy />{/if}
 </Cells>

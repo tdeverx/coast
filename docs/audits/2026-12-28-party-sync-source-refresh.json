@@ -1,0 +1,46 @@
+{
+  "epoch": "party-sync-2026-12-28",
+  "baseline": "2d50b5b7defb6b88e74bb6327cd64dc319ffbf9c",
+  "blanketAcceptance": false,
+  "review": [
+    "A party kept its own clock and moved whoever fell behind forward, so that person missed what the others saw. Everyone also stopped for each person who joined, and a host who left ended the party for all. Taylor asked on 28 December for the opposite: go back to the one furthest behind, let joins stop nobody, and hand the party on.",
+    "Heartbeats now say where a player is and which revision it follows. When someone loads or falls more than 1.5 seconds behind, the party pauses, goes back to that place and goes on once all stand within half a second of it. Someone who joins, was away or is more than 30 seconds behind comes to the party without stopping it. Someone who stops it three times in three minutes gets their own stream at half the bitrate, and after three more stops nobody waits for them for five minutes. The state is in memory. A heartbeat and a join run no more statements than before; leaving runs two more.",
+    "A joining player is told where to begin and may read the shared transcode from its first segment, because Coast made the stream itself and knows the player holds nothing. Chrome still reads the beginning of a film first, so the party keeps those two segments in memory, at most 8 MB each. Those are answered without asking Jellyfin about that person again.",
+    "Checked in Chrome with three people against Jellyfin 12.4 in a cloud container. A guest moved four seconds back took everyone back within two seconds and all played on within half a second of each other. Joins paused nobody, took 3 seconds where they took 5 to 7 without the kept segments, and three people started 4 conversions where they started 6 without them. A guest whose segments came late got 1.5 Mbps instead of 3 after the third stop and was with the party again three seconds later; when that was too slow as well, the others played on and the guest caught up once the line was good. The party went on without a pause when the host left, and when the host's browser was closed it had a new one after 14 seconds. Two next episodes used one conversion for all. One run each unless said.",
+    "On a Mac mini with two people in Chrome and one in WebKit: eight joins stopped nobody while someone was still joining, with picture and sound after 5 to 10 seconds. Someone set back four seconds, in either engine, took everyone back in 4 of 4 runs, and they played on after 1.8 to 3.1 seconds, at most 0.8 seconds apart. The party went on when the host left and when their page was closed. Two parties of two minutes never stopped by themselves. In 3 of 8 joins the WebKit guest loaded once more just after it arrived and stopped the others for one to two seconds. So someone who joins now counts only after five seconds at the place of the party, and more than half a second is caught up at 6% instead of 3%, because some took 28 seconds. These last two changes were not tried on the mini. In one of two next episodes there the host was still loading when the run ended. Not checked: a real slow line, more than three people, music."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "518d39aa83b71ec0c8b633f459d473eb7980df0cc8ac365c9e4106737952c8e6",
+      "current": "aebdef4cb715770b4788956687cf67410eeca22605f3642269f02a67ec58901e"
+    },
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "1affb5053f3d45ee348769256ca231d027be6c457b11bb7647d50e3e6d2ab867",
+      "current": "bcefbab74cd84ac135c809258cf613d796e1950902d1ecf8c03a2f696c11ad79"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "1fc356af6f6a2dc3b21a897949857d318a314be67ae14dc63af8fcceaeaa2121",
+      "current": "fd93a0cd9383f66259e4e95fc476db7edf4bd57eecc5a4db4c27992280445d0e"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "e5781e9783155d72437dbfc86b37644fcccbf6e196ac4ed38713cfe1489aa1c3",
+      "current": "0dcdee28b9df729044ffdfb1cb29f4fc545f57599d87a6c4b80c58482a55e062"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "5925c29798614ccd31f0c5196dc9011d99d3b20268272e32a2779e346dd92370",
+      "current": "e084535c68b6fa0a6462ece2981156d652363553a318065add0d73abd2de6861"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "3f84e12e0233a2558df32f6e3e6490b394b513992a396bedac3de670ed0ae7c4",
+      "current": "a98ca4add0741e960e13eff88a8bd1a58c2c5a7b846225979669352b9fcabcc3"
+    },
+    "tests/synced-client.test.ts": {
+      "previous": "cb0a330264e15c2415e3a67901cd7e003d33a65306d407f825152d26cbe47d91",
+      "current": "b91c45f287ca0449a7b1edf44cbd900b6743d93c668e182b55418c7fbadc44c5"
+    },
+    "tests/synced-onboarding-db.test.ts": {
+      "previous": "cc0e8825cb1ed5a5d3e4d0d6f1fcc2f2f89a5034b5be946ebe93723c9687fac4",
+      "current": "e731bdf8ace8c8a887e9683eb90177beacb97e9d8906cf539e05f67ffffd29e0"
+    }
+  }
+}

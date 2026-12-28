@@ -6,11 +6,9 @@
   import type { Attachment } from 'svelte/attachments';
   import { gone } from '../elements/gone';
   import { onPicture } from '../tokens/materials';
-  let { art, from = 'top', hides = false }: {
+  let { art, hides = false }: {
     art: string;
-    /** Which end of the picture stays in sight where it is cut off. */
-    from?: 'top' | 'bottom';
-    /** Nobody may see what is on it, only its colours. Glass over it draws a picture itself, without the blur, so here there is no more to it than a few dots. */
+    /** Nobody may see what is on it, only its colours. The blur alone could be taken off, so here there is no more to it than a few dots. */
     hides?: boolean;
   } = $props();
   /** by hand: enough for its colours and where they are, too few for a face. As wide as a wide picture */
@@ -33,10 +31,9 @@
   };
 </script>
 
-{#if hides}<canvas width={dots.across * TIMES} height={dots.high * TIMES} style:--soft="{onPicture.blur}px" {@attach draws(art)}></canvas>{:else}<img src={art} alt="" draggable="false" onerror={gone} data-from={from} style:--soft="{onPicture.blur}px" />{/if}
+{#if hides}<canvas width={dots.across * TIMES} height={dots.high * TIMES} style:--soft="{onPicture.blur}px" {@attach draws(art)}></canvas>{:else}<img src={art} alt="" draggable="false" onerror={gone} style:--soft="{onPicture.blur}px" />{/if}
 
 <style>
   /* by hand: past every side by more than twice the blur, where it would run out into nothing */
   img, canvas { position: absolute; inset: calc(-2 * var(--space-edge)); display: block; width: calc(100% + 4 * var(--space-edge)); height: calc(100% + 4 * var(--space-edge)); object-fit: cover; object-position: top; filter: blur(var(--soft)); }
-  [data-from='bottom'] { object-position: bottom; }
 </style>

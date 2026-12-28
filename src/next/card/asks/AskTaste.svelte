@@ -33,7 +33,7 @@
   <Swap id={shows} what={shows}>
     {#snippet children(shows)}
       {#if shows === 'busy'}<Cells material="fill" label="Match"><Cell icon="sparkle" label="Checking your taste" busy /></Cells>
-      {:else if shows === 'failed'}<Empty icon="sparkle" title="The taste score didn’t load" line={answer.error}><Button label="Try again" onclick={() => void work()} /></Empty>
+      {:else if shows === 'failed'}<Empty icon="sparkle" title="The taste score didn’t load" line={answer.error}><Button icon="retry" label="Try again" onclick={() => void work()} /></Empty>
       {:else}
         {#if shows === 'none'}<Empty icon="sparkle" title="No score yet" line={unscored(match, kind)} />{/if}
         {#if shows === 'score' || (rating && !groupOf(kind)) || about}

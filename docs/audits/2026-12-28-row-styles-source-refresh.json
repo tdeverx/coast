@@ -1,0 +1,24 @@
+{
+  "epoch": "row-styles-2026-12-28",
+  "baseline": "824ddca3f01740066592b4d0470572a97ef1a307",
+  "blanketAcceptance": false,
+  "review": [
+    "The approved rows after review: networks and studios show their logo instead of their name, worlds are balls in their colour, every party has the same ticket, and every card has a line under it.",
+    "No table and no address changed. The one TMDB request for a network or studio is the same; its answer is also read for `logo_path`, which becomes an address on image.tmdb.org. When the TMDB connection is broken the rows of networks and studios still come, without logos.",
+    "The interface kit's own check now also reads the page that shows every row; nothing else in its package file changed. No measurement of speed on real data was made for this change."
+  ],
+  "files": {
+    "coastal/package.json": {
+      "previous": "e7353e16ee66ed8c8fc5565ddde9e7eaf513df1a7887bf058f5338ea73e8fc6c",
+      "current": "98f585cff2c758776a49c7fb2a1eb13fb1801d286c9bcef036c1bd4523cae203"
+    },
+    "src/lib/providers/tmdb/details.server.ts": {
+      "previous": "53b703ede4b9a39a52735a0ab2dfc503eef7560971c3c6fcc2299c86519f9522",
+      "current": "2aa7195829f5b5ebe81c435a88aad5712a5d8d6b6b551c3008dd30e511b639b7"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "3f84e12e0233a2558df32f6e3e6490b394b513992a396bedac3de670ed0ae7c4",
+      "current": "e572ae81639716aca3ab36fcb7a1cbc7a55cb797e6b40613d10b79d8cec8716c"
+    }
+  }
+}

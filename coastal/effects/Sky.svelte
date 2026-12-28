@@ -73,11 +73,10 @@
 
 <div class="sky" aria-hidden="true">
   {#if broken}<Shade glow="var(--info)" />
-  {:else if live}<canvas {@attach runs}></canvas>
-  {:else}<div class="still" {@attach stands}>{#if picture}<img {@attach unbroken} src={picture} alt="" draggable="false" />{/if}</div>{/if}
+  {:else if live}<canvas data-cover {@attach runs}></canvas>
+  {:else}<div class="still" {@attach stands}>{#if picture}<img data-cover {@attach unbroken} src={picture} alt="" draggable="false" />{/if}</div>{/if}
 </div>
 
 <style>
   .sky, .still { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-  canvas, img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

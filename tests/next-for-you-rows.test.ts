@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
-import { channelsOf, clock, daysOf, endings, inTurns, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
+import { channelsOf, clock, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
 import { heard, keyOf, onward, spread } from '../src/next/for-you/spread';
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, title: id, kind: 'movie', genres: [], poster: `/${id}.webp`, backdrop: `/${id}-wide.webp`, progress: 0, duration: 0, ...more }) as unknown as MediaView;
@@ -14,8 +14,9 @@ test('without a plan the page has the rows it always had', () => expect(names(un
 test('no row comes twice, on any day', () => { for (let day = 0; day < 40; day++) { const keys = spread(plan, day, 20).map(keyOf); expect(new Set(keys).size).toBe(keys.length); } });
 test('a row that cannot be filled is not planned', () => {
   const none: RowPlan = { seeds: [], genres: [], popular: false, stars: [], years: false, albums: false, collections: false, releases: false, before: 0, networks: [], studios: [], nights: false, loved: false, worlds: false };
-  expect(names(none)).toEqual(['left-off', 'in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
+  expect(names(none)).toEqual(['in-time', 'new', 'across', 'friends', 'worth', 'tonight']);
 });
+test('because you liked one is never about the one another row is like', () => { for (let day = 0; day < 40; day++) { const rows = spread(plan, day, 20), of = (row: string) => rows.flatMap((one) => (one.row === row && 'seed' in one ? [one.seed.item.id] : [])); expect(of('because')).toHaveLength(1); expect(of('like')).toHaveLength(1); expect(of('because')).not.toEqual(of('like')); } });
 test('the row about the evening is only there in the evening', () => { expect(names(plan, 0, 9)).not.toContain('in-time'); expect(names(plan, 0, 17)).toContain('in-time'); expect(names(plan, 0, 23)).not.toContain('in-time'); });
 test('no row is held back, whatever the day', () => {
   for (let day = 0; day < 12; day++) { const seen = names(plan, day);
@@ -47,7 +48,6 @@ test('a day stands before the first of it, and the past is left out', () => {
   expect(cards.map(({ title, place, label }) => [title.id, place, label])).toEqual([['a', 10, 'Today'], ['b', 11, 'Tomorrow'], ['c', undefined, undefined]]);
 });
 test('small ones', () => {
-  expect(inTurns([[{ id: '1' }, { id: '2' }], [{ id: '1' }, { id: '3' }]], 9).map(({ item, from }) => `${item.id}${from}`)).toEqual(['10', '20', '31']);
   expect(shares(item('a', { genres: ['Drama', 'Comedy'] }), item('b', { genres: ['Drama'] }))).toBe('Drama');
   expect(watchedIn('2025-03-02T12:00:00Z', new Date(2026, 5, 1))).toBe('Watched in March 2025'); expect(watchedIn(undefined)).toBeUndefined();
 });

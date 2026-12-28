@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { friendsOf } from '../src/next/title/friends';
 import type { Detail } from '../src/next/title/pages';
-import { afterOf, lookNote, momentOf, placeAt, rowsOf, sceneAt, setOf, type Scene } from '../src/next/title/scenes';
+import { afterOf, lookNote, momentOf, placeAt, rowsOf, sceneAt, setsOf, type Scene } from '../src/next/title/scenes';
 import { allOf, counted, episodeAt, partsOf, reached } from '../src/next/title/seasons';
 
 type View = Detail['item'];
@@ -40,9 +40,9 @@ describe('a movie before, during and after', () => {
   test('it stands in its smallest collection, and what comes next is the rest of that', () => {
     const items = (...ids: string[]) => ids.map((id) => view({ id }));
     const all = [{ id: 'big', title: 'All', items: items('a', 'b', 'c', 'd') }, { id: 'one', title: 'One', items: items('b') }, { id: 'set', title: 'Set', items: items('a', 'b', 'c') }];
-    expect(setOf('b', all)?.id).toBe('set');
-    expect(afterOf('b', setOf('b', all)?.items).map(({ id }) => id)).toEqual(['c']);
-    expect(setOf('z', all)).toBeUndefined();
+    expect(setsOf('b', all).map(({ id }) => id)).toEqual(['set', 'big']);
+    expect(afterOf('b', setsOf('b', all)[0]?.items).map(({ id }) => id)).toEqual(['c']);
+    expect(setsOf('z', all)).toEqual([]);
   });
 });
 

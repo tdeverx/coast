@@ -39,7 +39,7 @@
   section { min-width: 0; }
   .cards { display: flex; flex-wrap: wrap; gap: var(--space-gap); }
   /* On the foot of the pictures beside it, whatever is said under those. by hand: as wide as a poster */
-  .mark { --tall: var(--outer-card, var(--size-card)); display: grid; align-content: end; justify-items: start; gap: var(--space-nest); width: calc(var(--tall) * 2 / 3); height: var(--tall); }
+  .mark { --tall: var(--outer-card, var(--size-card)); display: grid; align-content: end; justify-items: start; gap: var(--space-nest); width: calc(var(--tall) * var(--shape-poster)); height: var(--tall); }
   .cut { display: block; height: calc(var(--tall) * 0.5); } /* by hand: so that what is written is as wide as the card */
   [data-long='more'] { height: calc(var(--tall) * 0.3); } /* by hand: the same */
   [data-long='very'] { height: calc(var(--tall) * 0.2); } /* by hand: the same */

@@ -13,7 +13,7 @@
   import Surface from './Surface.svelte';
   import Text from './Text.svelte';
   import Title from './Title.svelte';
-  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, children }: {
+  let { shape = 'poster', small = false, large = false, near = false, held = false, picked, aside = false, inside = false, name, logo, line, raised = false, clears = false, hushed, onroom, onclear, children }: {
     shape?: 'poster' | 'wide' | 'square' | 'circle';
     /** It stands in a line. There it only steps back, and the line itself answers: the rim of the glass would be most of the picture. */
     small?: boolean;
@@ -40,6 +40,8 @@
     hushed?: boolean;
     /** How much of a large one is free above what is in its foot, in px. */
     onroom?: (px: number) => void;
+    /** The glass over it has gone, the last of it too. */
+    onclear?: () => void;
     /** The picture: a `Media`. */
     children: Snippet;
   } = $props();
@@ -51,7 +53,7 @@
   /** Seen at nothing once, so there is something to come from. Set at the same time as it is made, all of it would be there at once. */
   let ready = false;
   $effect(() => { if (!wants) here = false; else if (ready) here = true; else made = true; });
-  const still = () => untrack(() => { ready = here = wants; made = wants; });
+  const still = () => untrack(() => { ready = here = wants; made = wants; if (!wants) onclear?.(); });
   const measure: Attachment<HTMLElement> = (node) => resized(() => onroom?.(node.offsetTop), node);
   const round = $derived(shape === 'circle'), corner = $derived(round ? undefined : '');
 </script>
@@ -79,8 +81,8 @@
   .clears :global(.media > :not(img)) { --stays: color-mix(in srgb, var(--canvas) calc((1 - var(--near)) * 100%), transparent); mask-image: linear-gradient(var(--stays), var(--stays)); }
   .over { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
   .round .over { border-radius: var(--radius-round); }
-  .dim { background: color-mix(in srgb, var(--canvas) calc(var(--dark) * 100% / 100), transparent); --dark: calc(max(var(--aside) * 60, var(--held) * 12, 0)); } /* by hand: the shade. Held down, the glass over it answers, so only a touch of it */
-  .small .dim { --dark: calc(max(var(--aside) * 60, var(--held) * 30, 0)); } /* by hand: the shade, and half of it */
+  .dim { background: color-mix(in srgb, var(--canvas) var(--dark), transparent); --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 5, 0%); } /* by hand: held down, the glass over it answers, so only a touch of it */
+  .small .dim { --dark: max(var(--aside) * var(--opacity-shade), var(--held) * var(--opacity-shade) / 2, 0%); } /* half the shade */
 
   .sheet { overflow: visible; }
   .sheet .high { display: block; height: calc(var(--tall) - 2 * var(--space-gap)); }

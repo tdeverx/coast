@@ -29,7 +29,7 @@
 </script>
 
 {#snippet add(shown: boolean)}<Dock at="bottom" shown={shown && !making.on}><Stack center><Button icon="plus" label="New list" onclick={() => making.begin()} /></Stack></Dock>{/snippet}
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet hero()}
   {#if away}<Hero full titles={[{ id: 'lists-away', name: 'This didn’t load', story: 'Coast did not answer.', sky: 'fog' }]}>{#snippet actions()}<Button material="clear" icon="retry" label="Try again" onclick={() => void lists.load()} />{/snippet}</Hero>
   {:else}<Hero full titles={[{ id: 'lists-none', name: 'No lists yet', story: 'Put titles together under a name of your own: from A to Z, ranked, or in chapters.', sky: 'clear' }]}>{#snippet actions()}<Button material="clear" icon="plus" label="New list" onclick={() => making.begin()} />{/snippet}</Hero>{/if}

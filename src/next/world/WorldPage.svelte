@@ -45,7 +45,7 @@
 {#snippet hero()}
   {#if stage === 'loading'}<Hero full titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
   {:else}<Hero full titles={[empty]}>{#snippet actions()}
-    {#if stage === 'failed'}<Button material="clear" icon="refresh" label="Try again" onclick={() => load()} />{/if}
+    {#if stage === 'failed'}<Button material="clear" icon="retry" label="Try again" onclick={() => load()} />{/if}
     <Button material="clear" icon="home" label="For You" href="/for-you" />
   {/snippet}</Hero>{/if}
 {/snippet}

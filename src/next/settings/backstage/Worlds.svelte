@@ -13,7 +13,7 @@
 </script>
 
 {#if worlds.stage === 'loading'}<Waiting as="tiles" />
-{:else if worlds.stage === 'failed'}<Empty sky="fog" title="The worlds can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={worlds.load} /></Empty>
+{:else if worlds.stage === 'failed'}<Empty sky="fog" title="The worlds can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={worlds.load} /></Empty>
 {:else if !worlds.all.length}<Empty title="Still being read" line="Watch Order has many of them. They come in here one by one." />
 {:else}
   <Stack>

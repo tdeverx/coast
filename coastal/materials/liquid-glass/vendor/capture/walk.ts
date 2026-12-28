@@ -10,7 +10,8 @@
  */
 
 import { parseColor, TRANSPARENT } from "../core/color";
-import type { BoxShadow, Radii, Rect, Rgba } from "../protocol";
+import type { BoxShadow, Radii, Rect, Rgba, Turn } from "../protocol";
+import { around, turnOf, unturned, upright } from "../core/turn";
 import { readPseudoEdge, readPseudoFill } from "./pseudo-edge";
 import { resolveLinearMask } from "./linear-mask";
 import { resolveClipShape } from "./polygon";
@@ -35,12 +36,15 @@ import {
   bitmapOf,
   bitmapSize,
   canvasReadable,
+  drawings,
   fitObject,
   imageReadable,
   loadImage,
   naturalSize,
+  type Placement,
   videoReadable,
 } from "./media";
+import { blurOf, gridOf, soften } from "./soft";
 import { rasteriseSvg, svgMarkup } from "./svg";
 import {
   drawRun,
@@ -191,6 +195,8 @@ function sameWalk(a: Walk, b: Walk): boolean {
     a.fixed.clip === b.fixed.clip &&
     Math.abs(a.opacity - b.opacity) < 1e-4 &&
     Math.abs(a.zoom - b.zoom) < 1e-4 &&
+    Math.abs(a.turn - b.turn) < 1e-6 &&
+    a.blur === b.blur &&
     a.flexItem === b.flexItem &&
     a.decorations.length === b.decorations.length &&
     a.decorations.every((d, i) => {
@@ -232,6 +238,8 @@ export function rootWalk(root: Element): Walk {
     fixed: { scroller: FIXED, clip: 0 },
     opacity: 1,
     zoom: scaleAround(root),
+    turn: 0,
+    blur: 0,
     decorations: [],
     ellipsis: null,
     flexItem: false,
@@ -554,6 +562,7 @@ export class Walker {
     record.shapeClip = 0;
     record.maskClip = 0;
     record.value = null;
+    record.turn = undefined;
     this.fill(record, deep);
     if (previous.length) {
       const kept = new Set<ElementRecord | TextRecord>(record.children);
@@ -605,6 +614,7 @@ export class Walker {
   /** Move a whole subtree rigidly (a sibling above it grew). */
   translate(record: ElementRecord, dx: number, dy: number): void {
     record.rect = shift(record.rect, dx, dy);
+    if (record.turn) record.turn = { ...record.turn, x: record.turn.x + dx, y: record.turn.y + dy };
     for (const draft of record.drafts) this.move(draft, dx, dy);
     if (record.clip) this.frames.shiftClip(record.clip, dx, dy);
     if (record.shapeClip) this.frames.shiftClip(record.shapeClip, dx, dy);
@@ -626,6 +636,7 @@ export class Walker {
 
   private move(draft: Draft, dx: number, dy: number): void {
     draft.rect = shift(draft.rect, dx, dy);
+    if (draft.turn) draft.turn = { ...draft.turn, x: draft.turn.x + dx, y: draft.turn.y + dy };
     this.ledger.touch(draft);
   }
 
@@ -703,9 +714,9 @@ export class Walker {
     record.boxScroller = frame.scroller;
     record.fixed = position === "fixed" || record.top;
     const bounds = el.getBoundingClientRect();
-    const rect = this.frames.normalise(bounds, frame.scroller);
-    record.rect = rect;
-    if (bounds.width > 0 && bounds.height > 0 && !this.visible(rect, frame)) {
+    const outer = this.frames.normalise(bounds, frame.scroller);
+    record.rect = outer;
+    if (bounds.width > 0 && bounds.height > 0 && !this.visible(outer, frame)) {
       record.state = "culled";
       return;
     }
@@ -722,6 +733,11 @@ export class Walker {
     const rotate = style.rotate;
     const translate = style.translate;
     const zoom = input.zoom * scaleOf(transform, scale, style.zoom);
+    // Coast: a surface is placed and drawn by its box, and its canvas turns with it, so what stands on one starts straight.
+    const angle = surface ? 0 : (record.top ? 0 : input.turn) + turnOf(transform, rotate);
+    const turn = angle ? { angle, x: outer.x + outer.width / 2, y: outer.y + outer.height / 2 } : undefined;
+    record.turn = turn;
+    const rect = turn ? upright(outer, turn, () => el instanceof HTMLElement ? el.offsetHeight * zoom : px(style.height) * zoom) : outer;
     const positioned = position !== "static";
     const zText = style.zIndex;
     const zIndex =
@@ -729,6 +745,7 @@ export class Walker {
     const set = (value: string | undefined) => !!value && value !== "none";
     const transformed = transform !== "none" || set(scale) || set(rotate) || set(translate);
     const filter = style.filter;
+    const blur = blurOf(filter, zoom, input.blur);
     const contain = style.contain;
     const paintContained = contain !== "none" && /paint|strict|content|layout/.test(contain);
     record.context =
@@ -752,7 +769,7 @@ export class Walker {
       const shape = resolveClipShape(style.clipPath, rect, zoom);
       if (shape) {
         record.shapeClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
-          shape.rect, ZERO_RADII, shape.polygon);
+          shape.rect, ZERO_RADII, shape.polygon, undefined, turn);
         frame = { ...frame, clip: record.shapeClip };
       }
     }
@@ -760,13 +777,13 @@ export class Walker {
       const mask = resolveLinearMask(style, rect, zoom);
       if (mask) {
         record.maskClip = this.frames.ensureClip(el, frame.clip, frame.scroller,
-          mask.rect, ZERO_RADII, undefined, mask.mask);
+          mask.rect, ZERO_RADII, undefined, mask.mask, turn);
         frame = { ...frame, clip: record.maskClip };
       }
     }
     const ownShape = record.maskClip || record.shapeClip;
     const alpha = input.opacity * opacity;
-    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha };
+    const base = { owner: input.owner, scroller: frame.scroller, clip: frame.clip, opacity: alpha, ...(turn ? { turn } : {}) };
     const borders: [number, number, number, number] = [
       px(style.borderTopWidth) * zoom,
       px(style.borderRightWidth) * zoom,
@@ -781,7 +798,7 @@ export class Walker {
     // A surface that draws its own glass body must not paint its CSS fallback fill into the
     // page backdrop behind itself.
     if (!surface?.body) {
-      this.box(record, style, rect, borders, base, display, zoom, radiiNow, root);
+      this.box(record, style, rect, borders, base, display, zoom, radiiNow, root, blur);
       const image = style.backgroundImage;
       if (image !== "none" && !root)
         this.background(record, style, image, rect, borders, base, zoom, radiiNow);
@@ -790,7 +807,7 @@ export class Walker {
     if (surface) this.ledger.stands(surface.id, rect.x, rect.y);
     if (display === "list-item")
       this.marker(record, style, rect, borders, { ...base, owner: childOwner }, zoom);
-    const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow);
+    const replaced = this.content(record, style, tag, rect, borders, base, zoom, radiiNow, blur);
     if (replaced) return;
 
     // What the children inherit.
@@ -812,6 +829,7 @@ export class Walker {
         frame.scroller,
         clipRect,
         insetRadii(radiiNow(), borders[0], borders[1], borders[2], borders[3]),
+        undefined, undefined, turn,
       );
       record.clip = clip;
       const scrollable = /^(auto|scroll)$/.test(ox) || /^(auto|scroll)$/.test(oy);
@@ -872,6 +890,8 @@ export class Walker {
         ownShape ? { ...input.fixed, clip: ownShape } : input.fixed,
       opacity: alpha,
       zoom,
+      turn: angle,
+      blur,
       decorations,
       ellipsis,
       flexItem: /flex|grid/.test(display),
@@ -946,9 +966,9 @@ export class Walker {
       if (!node) continue;
       if (isText(node)) {
         if (!hasVisibleText(node.data)) continue;
-        if (textStyle === undefined) textStyle = textStyleOf(style, input.decorations);
+        if (textStyle === undefined) textStyle = textStyleOf(style, input.decorations, input.blur / input.zoom);
         if (!textStyle) continue;
-        record.children.push(this.text(node, textStyle, input));
+        record.children.push(this.text(node, textStyle, input, record.turn));
         continue;
       }
       if (!isElement(node)) continue;
@@ -977,11 +997,12 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     display: string,
     zoom: number,
     radii: () => Radii,
     root: boolean,
+    blur = 0,
   ): void {
     const fill = parseColor(style.backgroundColor) ?? TRANSPARENT;
     let borderColor: Rgba = TRANSPARENT;
@@ -1001,7 +1022,12 @@ export class Walker {
     const bordered = borderColor[3] > 0;
     const shadows: BoxShadow[] = root ? [] : shadowsOf(style.boxShadow, zoom);
     if (fill[3] <= 0 && !bordered && !shadows.length) return;
-    const make = (key: number, r: Rect, rr: Radii): Draft => ({
+    // Coast: a box out of focus is its own shadow, and the shader cuts a shadow out where its box is: so that stands beside it.
+    const away = blur && !root ? rect.width + 4 * blur : 0;
+    const make = (key: number, r: Rect, rr: Radii): Draft => away ? {
+      kind: "box", key, ...base, order: Number.NaN, rect: { ...r, x: r.x - away }, radii: rr, fill: TRANSPARENT, border: [0, 0, 0, 0], borderColor: TRANSPARENT,
+      shadows: [...(fill[3] > 0 ? [{ x: away, y: 0, blur: 2 * blur, spread: 0, color: fill }] : []), ...shadows.map((one) => ({ ...one, x: one.x + away, blur: Math.hypot(one.blur, 2 * blur) }))],
+    } : ({
       kind: "box",
       key,
       ...base,
@@ -1033,7 +1059,8 @@ export class Walker {
         for (let index = 0; index < fragments.length; index += 1) {
           const fragment = fragments[index];
           if (!fragment || fragment.width <= 0 || fragment.height <= 0) continue;
-          const r = this.frames.normalise(fragment, base.scroller);
+          const box = this.frames.normalise(fragment, base.scroller);
+          const r = base.turn ? upright(box, base.turn, () => px(style.fontSize) * zoom) : box;
           this.adopt(
             make(
               this.key(record.el, partFragment(index)),
@@ -1056,7 +1083,7 @@ export class Walker {
     image: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
   ): void {
@@ -1087,7 +1114,7 @@ export class Walker {
 
   private bitmap(
     key: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     rect: Rect,
     radii: Radii,
     res: Resource,
@@ -1109,7 +1136,7 @@ export class Walker {
   // Text
   // -------------------------------------------------------------------------------------------
 
-  private text(node: Text, style: TextStyle, input: Walk): TextRecord {
+  private text(node: Text, style: TextStyle, input: Walk, turn?: Turn): TextRecord {
     const frame = input.flow;
     const record: TextRecord = {
       kind: "text",
@@ -1120,9 +1147,15 @@ export class Walker {
     };
     const range = this.range;
     range.selectNodeContents(node);
-    const lines = linesOf(range.getClientRects());
-    if (!lines.length) return record;
     const chain = this.frames.chain(frame.scroller);
+    // Coast: turned text is read as it stands before that, in the space its element is drawn in.
+    const now = turn && { angle: turn.angle, x: turn.x - chain.x, y: turn.y - chain.y };
+    const straight = now && ((r: DOMRect) => {
+      const { ascent, descent } = metricsOf(style), { x, y, width, height } = upright(r, now, () => (ascent + descent) * input.zoom);
+      return { left: x, top: y, right: x + width, bottom: y + height, width, height };
+    });
+    const lines = linesOf(straight ? Array.from(range.getClientRects(), straight) : range.getClientRects());
+    if (!lines.length) return record;
     const cull = this.cullOf(frame.scroller);
     const clip =
       frame.clip && this.frames.clipScroller(frame.clip) === frame.scroller
@@ -1140,7 +1173,8 @@ export class Walker {
         height: line.bottom - line.top,
       };
       boxes.push(box);
-      if ((!cull || intersects(box, cull)) && (!clip || intersects(box, clip))) needed.push(index);
+      const seen = around(box, turn);
+      if ((!cull || intersects(seen, cull)) && (!clip || intersects(seen, clip))) needed.push(index);
     }
     if (needed.length < lines.length && cull)
       record.covered = { top: cull.y, bottom: cull.y + cull.height };
@@ -1149,13 +1183,14 @@ export class Walker {
     const starts =
       lines.length === 1
         ? [0, data.length]
-        : lineStarts(range, node, lines, needed, style.whiteSpace);
+        : lineStarts(range, node, lines, needed, style.whiteSpace, now && ((r) => unturned(r.left + r.width / 2, r.top + r.height / 2, now)[1]));
     const collapse = !/^(pre|pre-wrap|break-spaces)$/.test(style.whiteSpace);
     const base = {
       owner: input.owner,
       scroller: frame.scroller,
       clip: frame.clip,
       opacity: input.opacity,
+      ...(turn ? { turn } : {}),
     };
     for (const index of needed) {
       const start = starts[index] ?? -1;
@@ -1209,7 +1244,7 @@ export class Walker {
     style: TextStyle,
     box: Rect,
     zoom: number,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     fill: boolean,
     ownerRecord: { drafts: Draft[] },
     dpr = this.dpr,
@@ -1269,7 +1304,7 @@ export class Walker {
     style: CSSStyleDeclaration,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
   ): void {
     const type = style.listStyleType;
@@ -1285,7 +1320,8 @@ export class Walker {
     if (first) {
       this.range.selectNodeContents(first);
       const line = linesOf(this.range.getClientRects())[0];
-      if (line) {
+      // Coast: that of a turned list stays at the top of the item, where its first line is.
+      if (line && !base.turn) {
         top = line.top + this.frames.chain(base.scroller).y;
         height = line.bottom - line.top;
       }
@@ -1368,9 +1404,10 @@ export class Walker {
     tag: string,
     rect: Rect,
     borders: [number, number, number, number],
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
+    blur: number,
   ): boolean {
     const el = record.el;
     const contentBox = () =>
@@ -1390,15 +1427,15 @@ export class Walker {
         box.x - rect.x,
       );
     if (el instanceof HTMLImageElement) {
-      this.image(record, el, style, contentBox(), base, zoom, contentRadii);
+      this.image(record, el, style, contentBox(), base, zoom, contentRadii, blur);
       return true;
     }
     if (el instanceof SVGSVGElement) {
-      this.svg(record, el, style, rect, base, zoom);
+      this.svg(record, el, style, rect, base, zoom, blur);
       return true;
     }
     if (el instanceof HTMLVideoElement || el instanceof HTMLCanvasElement) {
-      this.media(record, el, style, contentBox(), base, zoom, contentRadii);
+      this.media(record, el, style, contentBox(), base, zoom, contentRadii, blur);
       return true;
     }
     if (
@@ -1418,7 +1455,7 @@ export class Walker {
     record: ElementRecord,
     rect: Rect,
     radii: Radii,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
   ): void {
     this.host.tainted();
     this.adopt(
@@ -1490,9 +1527,10 @@ export class Walker {
     img: HTMLImageElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
+    blur: number,
   ): void {
     const src = img.currentSrc || img.src;
     if (!src || !img.complete) return;
@@ -1510,6 +1548,7 @@ export class Walker {
       this.placeholder(record, place.dest, radii, base);
       return;
     }
+    if (blur && this.softly(record, this.key(img, partContent(0)), readable, `img|${src}`, natural, place, base, blur)) return;
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, this.dpr, natural.vector);
     const resource = this.copyOf(img, src, readable, size);
     const k = (resource.state === "ready" ? resource.width : size.width) / natural.width;
@@ -1525,13 +1564,37 @@ export class Walker {
     );
   }
 
+  /** Coast: a picture out of focus. False where that cannot be drawn, and then it is drawn as it is. */
+  private softly(
+    record: ElementRecord,
+    key: number,
+    picture: CanvasImageSource,
+    name: string,
+    natural: { width: number; height: number },
+    place: Placement,
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
+    blur: number,
+  ): boolean {
+    const grid = gridOf(place.dest, blur), { x, y, width, height } = place.source;
+    const known = `soft|${grid.columns}x${grid.rows}|${[x, y, width, height].map((one) => (one / natural.width).toFixed(4)).join(" ")}|${name}`;
+    let resource = this.store.get(known);
+    if (!resource) {
+      const made = soften(picture, place.source, grid);
+      if (!made) return false;
+      resource = this.store.putSync(known, made);
+    }
+    this.adopt(this.bitmap(key, base, grid.rect, ZERO_RADII, resource), record);
+    return true;
+  }
+
   private svg(
     record: ElementRecord,
     svg: SVGSVGElement,
     style: CSSStyleDeclaration,
     rect: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
+    blur: number,
   ): void {
     const wide = rect.width / zoom;
     const high = rect.height / zoom;
@@ -1552,10 +1615,32 @@ export class Walker {
       this.store.get(key) ??
       this.store.putAsync(key, () => rasteriseSvg(markup, pixelWidth, pixelHeight));
     const source = { x: 0, y: 0, width: pixelWidth, height: pixelHeight };
+    if (blur) {
+      const grid = gridOf(rect, blur), name = `soft|${grid.columns}x${grid.rows}|${key}`;
+      const soft = this.store.get(name) ?? this.store.putAsync(name, async () => {
+        const sharp = await rasteriseSvg(markup, pixelWidth, pixelHeight), made = sharp && soften(sharp, source, grid);
+        sharp?.close();
+        return made;
+      });
+      // Until it is there the sharp one stands in, so an icon is never gone for a moment.
+      if (soft.state === "ready" || resource.state !== "ready") {
+        this.adopt(this.bitmap(this.key(svg, partContent(0)), base, grid.rect, ZERO_RADII, soft, { x: 0, y: 0, width: grid.width, height: grid.height }), record);
+        return;
+      }
+    }
     this.adopt(
       this.bitmap(this.key(svg, partContent(0)), base, rect, ZERO_RADII, resource, source),
       record,
     );
+  }
+
+  /** Coast: which picture of a canvas or a film this is. One that says when it is drawn (`drew`) is the same until then, any other may be a new one each time. */
+  private versionOf(el: HTMLVideoElement | HTMLCanvasElement): string {
+    const drawn = drawings.get(el);
+    if (drawn !== undefined) return `drawn ${drawn}`;
+    const version = (this.snapshots.get(el) ?? 0) + 1;
+    this.snapshots.set(el, version);
+    return String(version);
   }
 
   private media(
@@ -1563,9 +1648,10 @@ export class Walker {
     el: HTMLVideoElement | HTMLCanvasElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
+    blur: number,
   ): void {
     const video = el instanceof HTMLVideoElement ? el : null;
     const natural = video
@@ -1582,6 +1668,10 @@ export class Walker {
     // Coast: a film is copied many times a second, and what glass shows of it is bent and frosted. One pixel for
     // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
     const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
+    if (blur && !video && canvasReadable(el as HTMLCanvasElement)) {
+      const version = this.versionOf(el);
+      if (this.softly(record, key, el, `still|${key}|${version}`, natural, place, base, blur)) return;
+    }
     const live = this.host.sourceOf(el, size);
     if (live) {
       const k = live.state === "ready" ? live.width / natural.width : 0;
@@ -1603,11 +1693,8 @@ export class Walker {
       else if (video) this.placeholder(record, place.dest, radii, base);
       return;
     }
-    const version = (this.snapshots.get(el) ?? 0) + 1;
-    this.snapshots.set(el, version);
-    const resource = this.store.putAsync(`still|${key}|${version}`, () =>
-      bitmapOf(el, size.width, size.height),
-    );
+    const name = `still|${key}|${this.versionOf(el)}|${size.width}x${size.height}`;
+    const resource = this.store.get(name) ?? this.store.putAsync(name, () => bitmapOf(el, size.width, size.height));
     const k = size.width / natural.width;
     const source = {
       x: place.source.x * k,
@@ -1623,7 +1710,7 @@ export class Walker {
     video: HTMLVideoElement,
     style: CSSStyleDeclaration,
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     contentRadii: (box: Rect) => Radii,
   ): void {
@@ -1659,7 +1746,7 @@ export class Walker {
     rect: Rect,
     borders: [number, number, number, number],
     content: Rect,
-    base: { owner: number; scroller: number; clip: number; opacity: number },
+    base: { owner: number; scroller: number; clip: number; opacity: number; turn?: Turn },
     zoom: number,
     radii: () => Radii,
   ): void {
@@ -1687,6 +1774,7 @@ export class Walker {
       base.scroller,
       padding,
       insetRadii(radii(), borders[0], borders[1], borders[2], borders[3]),
+      undefined, undefined, base.turn,
     );
     record.clip = clip;
     const textBase = { ...base, clip };

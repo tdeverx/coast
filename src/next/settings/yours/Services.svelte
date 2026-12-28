@@ -50,4 +50,4 @@
   </Stack>
 {/if}
 
-{#snippet again()}<Cell icon="refresh" label="Try again" busy={accounts.busy} onclick={() => void accounts.read()} />{/snippet}
+{#snippet again()}<Cell icon="retry" label="Try again" busy={accounts.busy} onclick={() => void accounts.read()} />{/snippet}

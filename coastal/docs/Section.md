@@ -92,13 +92,13 @@ These rows are approved as they stand here. What stands under a card is its name
 </Section>
 <Section title="Collections" foot steps>{#each collections as one}<Deck {...one} />{/each}</Section>
 <Section title="Played a lot lately" foot steps>{#each albums as one}<Deck as="record" {...one} />{/each}</Section>
-<!-- Where you left off: it opens at the next episode, and its title is cut out of the artwork of the show. -->
+<!-- A row that opens further along, with its title cut out of the artwork of the show. -->
 <Section title={show.name} at={next} steps>{#snippet says()}<Cutout text={show.name} art={show.wide} onclick={open} />{/snippet}…</Section>
 <!-- A top ten with large numbers, days that are coming up, and decades. The number stands before the first card of its own. -->
 <Section title="Top 10 this week" steps>{#each titles as one}<Rank place={one.place} art={one.wide}><Card caption name={one.name} art={one.tall} line="31 plays" /></Rank>{/each}</Section>
 <Section title="Coming up" steps>{#each days as one}<Rank place={one.day} label="Tomorrow" art={one.wide}><Card caption name={one.name} art={one.tall} line="Season 4 starts" /></Rank>{/each}</Section>
 <Section title="Through the years" steps>{#each decades as { name, art, titles }}{#each titles as one, i}{#if !i}<Rank place={name} {art}><Card caption name={one.name} art={one.tall} line={one.year} /></Rank>{:else}<Card caption … />{/if}{/each}{/each}</Section>
-<!-- A title named in the title of a row is cut out of its own artwork and opens it: more like one, what two have in common, or because you liked one. The last names the one behind the card pointed at. -->
+<!-- A title named in the title of a row is cut out of its own artwork and opens it: more like one, what two have in common, or because you liked one. -->
 <Section title="More like Night Ferry" steps>{#snippet says()}<Text role="title">More like</Text><Cutout text={ferry.name} art={ferry.wide} onclick={open} />{/snippet}{#each like as one}<Card caption name={one.name} art={one.tall} line="At sea, one night" />{/each}</Section>
 <!-- A mood, cut out of the picture pointed at. -->
 <Section title="Pink skies" steps>{#snippet says()}<Cutout text="Pink skies" art={pointed.wide} href="#pink-skies" />{/snippet}…</Section>

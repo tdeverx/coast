@@ -33,6 +33,8 @@ export interface TextStyle {
   readonly shadows: readonly [number, number, number, string][];
   readonly decorations: readonly Decoration[];
   readonly tabSize: number;
+  /** Coast: only its shadows are drawn, which are the words out of focus. */
+  readonly soft: boolean;
   /** Everything above in one string, for cache keys. */
   readonly key: string;
 }
@@ -53,6 +55,7 @@ const STRETCH: Record<string, string> = {
 export function textStyleOf(
   style: CSSStyleDeclaration,
   decorations: readonly Decoration[],
+  blur = 0,
 ): TextStyle | null {
   const fill = style.webkitTextFillColor || style.color;
   const parsed = parseColor(fill);
@@ -75,7 +78,9 @@ export function textStyleOf(
   const transform = style.textTransform;
   const direction: CanvasDirection = style.direction === "rtl" ? "rtl" : "ltr";
   const kerning = style.fontKerning || "auto";
-  const shadows = textShadowsOf(style.textShadow);
+  const shadows: [number, number, number, string][] = textShadowsOf(style.textShadow).map(([x, y, far, color]) => [x, y, Math.hypot(far, 2 * blur), color]);
+  // Coast: a shadow is blurred by half of what it says.
+  if (blur) shadows.unshift([0, 0, 2 * blur, fill]);
   const tabSize = Number.parseFloat(style.tabSize) || 8;
   const decorationKey = decorations
     .map(
@@ -94,6 +99,7 @@ export function textStyleOf(
     kerning,
     shadows.map((s) => s.join(" ")).join(","),
     decorationKey,
+    ...(blur ? ["soft"] : []),
   ].join("|");
   return {
     font,
@@ -110,8 +116,9 @@ export function textStyleOf(
     caps,
     kerning,
     shadows,
-    decorations,
+    decorations: blur ? [] : decorations,
     tabSize,
+    soft: blur > 0,
     key,
   };
 }
@@ -218,7 +225,7 @@ export interface Line {
 }
 
 /** Group a text node's client rects into lines (several rects per line for bidi runs). */
-export function linesOf(rects: DOMRectList): Line[] {
+export function linesOf(rects: ArrayLike<Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">>): Line[] {
   const lines: Line[] = [];
   let current: Line | null = null;
   for (let index = 0; index < rects.length; index += 1) {
@@ -286,6 +293,8 @@ export function lineStarts(
   lines: readonly Line[],
   needed: readonly number[],
   whiteSpace: string,
+  /** Coast: how high the middle of a box is in the space of `lines`, for text that is turned. */
+  middle = (r: DOMRect): number => (r.top + r.bottom) / 2,
 ): number[] {
   const data = node.data;
   const count = lines.length;
@@ -323,7 +332,7 @@ export function lineStarts(
     for (let index = 0; index < rects.length; index += 1) {
       const r = rects[index];
       if (r && r.height > 0) {
-        line = lineAt((r.top + r.bottom) / 2);
+        line = lineAt(middle(r));
         break;
       }
     }
@@ -615,7 +624,7 @@ function paintRun(
     context.textAlign = "start";
     activeStyle = style.key;
   }
-  context.fillStyle = style.color;
+  context.fillStyle = style.soft ? "#000" : style.color;
 
   const originX = layout.meta.left;
   const baselineY = baseline / scale;
@@ -661,7 +670,7 @@ function paintRun(
     context.shadowOffsetX = 0;
     context.shadowOffsetY = 0;
   }
-  paint(0);
+  if (!style.soft) paint(0);
   if (wordGap > 0 && spacing()) context.wordSpacing = `${style.wordSpacing}px`;
 
   if (style.decorations.length) {

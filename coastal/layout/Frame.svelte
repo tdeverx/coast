@@ -19,6 +19,7 @@
   import { provideMenus } from './menus.svelte';
   import '../tokens/tokens.css';
   import '../tokens/corners.css';
+  import '../tokens/parts.css';
   import '../tokens/ends.css';
   import '../tokens/ink.css';
   import '../tokens/base.css';

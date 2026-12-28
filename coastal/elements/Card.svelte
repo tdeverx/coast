@@ -31,6 +31,7 @@
   import Trailer from './Trailer.svelte';
   import type { Part } from './crop';
   import Changing from './Changing.svelte';
+  import Named from './Named.svelte';
   let { name, art, picture: drawn, icon, shape = 'poster', size = 'card', logo, caption: named = false, line, leads, does, aloud, trailer, hushed, badges = [], corners = {}, slim = false, action, menu, place = 'page', kind, picked, aside: told = false, same, as, href, onclick, onpoint, onrest, out = false }: {
     /** Always said by a screen reader. Shown under the picture with `caption`, or in place of a picture that is missing. */
     name: string;
@@ -212,8 +213,8 @@
 {#snippet picture()}
   <div class="picture" class:out data-shape={shape} {@attach round && follow('--wide', () => wide || undefined, 'push')} {@attach whole} {@attach attend} {@attach watch} {@attach onrest && waitsFor}>
     <Look {shape} {large} near={used && !hushed} held={down} {picked} {aside} {hushed} inside={caption === 'inside'} {name} {logo} {line} raised={large && !!leads} clears={!!action && !does && !slim} onroom={(px) => { room = px; }}>{#if drawn}{@render drawn()}{:else}<Media {art} {name} {shape} {icon} large={size === 'alone'} says={caption === 'inside' ? undefined : caption ? [...name][0] : name} />{/if}{#if src}<div class="film" data-corner><Trailer {src} {part} play={!!trailer?.play} sound={trailer?.sound} onplay={trailer?.onplay} onend={trailer?.onend} onfail={trailer?.onfail} /></div>{/if}</Look>
-    {#if href}<a class="open" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
-    {:else if onclick}<button class="open" type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
+    {#if href}<a class="open" data-hit data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {href} {onclick} draggable="false"></a>
+    {:else if onclick}<button class="open" data-hit type="button" data-corner={shape === 'circle' ? undefined : ''} data-lg-whole data-tint {@attach answer.watch} aria-label={says} {onclick}></button>{/if}
     {#if near || at}
       <div class="top" class:quiets class:both={!!shown['top-left'] && !!shown['top-right']} {@attach quietly} {@attach fits('top', [shown['top-left'], shown['top-right']])}>
         <div class="corner" class:aside={round} bind:this={spots['top-left']} {@attach round && share('--aside', () => here && !!menu && !slim, 'carry')} {@attach round && !!shown['top-left'] && reach}>{@render corner('top-left')}</div>
@@ -241,7 +242,7 @@
   <div class="entry" data-lg-whole {@attach attend}>
     <Surface material="line" size="row" nest label={[name, says, ...known.map(({ label }) => label)].filter(Boolean).join(', ')} tells={{ named: true }} pointed={as !== undefined} pressed={picked || undefined} {onclick}><span class="row" data-ends>
       <Look {shape} small near={used} held={down} {picked} {aside}><Media {art} {name} {shape} {icon} size="control" /></Look>
-      <span class="about"><Text lines={1}>{name}</Text>{#if says}<Text role="small" quiet lines={1}>{says}</Text>{/if}</span>
+      <span class="about"><Named {name} line={says} /></span>
       <!-- Few enough to take in at a glance: one with words in the side, only signs in a search. -->
       {#each known.slice(0, 2) as it, i (it.id)}<span class="know">{#if it.faces}<Heads faces={it.faces.slice(0, 2)} />{:else}{#if it.sign}<Sign {...it.sign} tone={it.tone} size="small" />{:else if it.icon}<Icon name={it.icon} size="small" on={it.on} tone={it.tone} />{/if}{#if it.bare !== true && (place === 'side' ? i === 0 : !it.icon && !it.sign)}<Text role="small">{it.label}</Text>{/if}{/if}</span>{/each}
       {#if picked}<span class="know"><Icon name="checkCircle" size="small" /></span>{/if}
@@ -250,7 +251,7 @@
 {:else}
 <div class="card" class:small={size === 'small' && place === 'page'} class:large class:alone={size === 'alone'}>
   {#if menu}<Options label={name} {menu} onopen={ask}>{@render picture()}</Options>{:else}{@render picture()}{/if}
-  {#if caption && caption !== 'inside'}<div class="words" class:round={shape === 'circle'}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}
+  {#if caption && caption !== 'inside'}<Named as="p" {name} {line} under center={shape === 'circle'} />{/if}
 </div>
 {/if}
 
@@ -269,7 +270,7 @@
   /* No corners, so a badge stands in the middle on top and in the foot, far enough in for its ends to stay clear of the round edge. */
   .picture[data-shape='circle'] { --in: var(--space-gap); --wide: 0px; }
   [data-shape='circle'] > :is(.top, .bottom) { justify-content: center; }
-  .open { --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); position: absolute; inset: 0; padding: 0; border: 0; cursor: pointer; }
+  .open { --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); }
   [data-shape='circle'] > .open { border-radius: var(--radius-round); }
   .top, .bottom, .controls { position: absolute; pointer-events: none; }
   .top, .bottom { left: var(--in); right: var(--in); display: flex; justify-content: space-between; }
@@ -296,7 +297,4 @@
   [data-shape='circle'] .more { right: auto; left: calc((100% + var(--wide) + var(--space-gap) + var(--space-nest) - var(--size-control)) / 2); }
   [data-shape='circle'] .lone { left: calc((100% + var(--space-gap) - var(--size-control)) / 2); }
   .count { margin-inline-end: var(--space-tight); }
-  /* As wide as the picture, however long the name is. */
-  .words { width: 0; min-width: 100%; }
-  .round { text-align: center; }
 </style>

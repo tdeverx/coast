@@ -47,6 +47,7 @@ import {
   enqueueTraktChangeInTransaction,
   enqueuePlaybackActionsInTransaction,
 } from '#lib/sync/changes.server.js';
+import { newStream } from './clock.server';
 import { streamPiece } from './synced/transcodes.server';
 import { comparePlaybackPlans, planPlayback, type PlaybackPlan } from './planning';
 import type { PlaybackView } from '#lib/ui/types.js';
@@ -762,6 +763,7 @@ async function preparePlayback(
   return prepared;
   });
   if(signal?.aborted){await getDb().update(playbackSessions).set({state:'stopped',cleanupPending:!!share,updatedAt:new Date()}).where(eq(playbackSessions.id,session.id));signal.throwIfAborted();}
+  if (session.delivery === 'hls') newStream(session.id);
   void logDiagnostic('info', 'playback.ready', {
     sessionId: session.id, mediaType, delivery: session.delivery, playbackChange,
     durationMs: performance.now() - started, negotiationMs,
@@ -988,7 +990,8 @@ async function applyPlaybackReport(
 /** Rewrite every HLS URI into an encrypted capability scoped to this authorised session. */
 export async function rewriteHlsManifest(
   text: string,
-  resolve: (reference: string) => Promise<string>
+  resolve: (reference: string) => Promise<string>,
+  start?: number
 ) {
   if (!text.startsWith('#EXTM3U')) throw new Error('Jellyfin returned an invalid HLS playlist.');
   const lines = [];
@@ -1001,6 +1004,8 @@ export async function rewriteHlsManifest(
       lines.push(transformed);
     } else lines.push(line.trim() ? await resolve(line.trim()) : line);
   }
+  // Where to begin, so that a player doesn't load the start first.
+  if (start) lines.splice(1, 0, `#EXT-X-START:TIME-OFFSET=${start},PRECISE=YES`);
   return lines.join('\n');
 }
 export async function streamPlayback(
@@ -1035,7 +1040,7 @@ export async function streamPlayback(
     .from(providerItems)
     .where(eq(providerItems.id, session.providerItemId));
   if (!item) return new Response('Playback source unavailable.', { status: 404 });
-  const resource = new URL(request.url).searchParams.get('resource');
+  const { searchParams } = new URL(request.url), resource = searchParams.get('resource'), start = Number(searchParams.get('start'));
   let path = session.streamPath;
   if (resource) {
     let payload;
@@ -1124,9 +1129,9 @@ export async function streamPlayback(
     if (body.length > 2 * 1024 * 1024) throw new Error('The HLS manifest is too large.');
     const rewritten = await rewriteHlsManifest(body, async (reference) => {
       const child = playbackResourcePath(serverUrl, item.externalId, reference, path,session.mediaType,instance.baseUrl);
-      const url=await playbackResourceUrl(session.id, child, session.expiresAt);
+      const url=await playbackResourceUrl(session.id, child, session.expiresAt) + (start > 0 && /\.m3u8(?:\?|$)/i.test(child) ? `&start=${start}` : '');
       return resources ? resources.url(child,url) : url;
-    });
+    }, start > 0 ? start : undefined);
     outgoing.delete('Content-Length');
     outgoing.set('Content-Type', 'application/vnd.apple.mpegurl');
     return new Response(rewritten, { headers: outgoing });

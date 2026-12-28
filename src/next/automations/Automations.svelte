@@ -28,7 +28,7 @@
 
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
 {#snippet closed()}<Empty sky="fog" title="Not open to you" line="The owner decides which parts of the server an admin sees." />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="Automations can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={() => void kept.load()} /></Empty>{/snippet}
+{#snippet failed()}<Empty sky="fog" title="Automations can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={() => void kept.load()} /></Empty>{/snippet}
 {#snippet gone()}<Empty sky="clear" title="Not here any more" line="Someone may have deleted it."><Button material="clear" icon="sparkle" label="All automations" onclick={() => onpath([])} /></Empty>{/snippet}
 
 <Swap by="push" id={at.id} what={at}>{#snippet children(at)}

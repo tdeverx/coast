@@ -135,14 +135,14 @@
   {#if whole}<Section title={asker.name} list="cards"><Card art={asker.tall} name={asker.name} caption line={asker.what} /></Section>{:else}{@render posters()}{/if}
   <Stack>
     <Cells>{@render quality()}<Cell icon="server" label="Room it takes" value={`${whole ? asker.room : `${size} GB`} of 1.2 TB`} /></Cells>
-    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide tone="success" label={whole ? 'Approve' : asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!whole && !asks.picks.length} onclick={approve} /><Button tinted wide tone="danger" label="Not this time" onclick={() => { if (wanted) onchange(); else answered = 'Declined'; }} /></Stack>{/if}{/snippet}</Swap>
+    <Swap fit="high" id={answered ?? 'ask'} what={{ now: answered }}>{#snippet children({ now })}{#if now}<Rows label="Answered" notes={[{ id: 'done', title: now, line: 'June knows', icon: 'check', tone: 'success', actions: [{ text: 'Undo', icon: 'undo', run: () => (answered = undefined) }] }]} />{:else}<Stack gap="nest"><Button tinted wide tone="success" label={whole ? 'Approve' : asks.picks.length ? `Approve ${many(asks.picks.length, 'season')}` : 'Pick a season'} disabled={!whole && !asks.picks.length} onclick={approve} /><Button tinted wide danger label="Not this time" onclick={() => { if (wanted) onchange(); else answered = 'Declined'; }} /></Stack>{/if}{/snippet}</Swap>
   </Stack>
 {:else if n === 14}
   {#if asks.waits.length}
     <Stack>
       <Toss bind:this={toss} all={asks.waits} onyes={({ id }) => asks.answer([id])} onno={({ id }) => asks.answer([id])}>{#snippet children(one: Wanting)}<Card size="alone" shape="poster" name={one.name} art={one.tall} />{/snippet}</Toss>
       <Swap fit="high" id={asks.waits[0]!.id} what={asks.waits[0]!}>{#snippet children(one)}<Stack><Stack center gap="tight"><Text role="title">{one.name}</Text><Text quiet>{one.what}, {one.room}</Text></Stack><Rows label="Who asked" notes={[{ id: one.who, title: one.who, line: one.watched, faces: [face(one.who)] }]} /></Stack>{/snippet}</Swap>
-      <Stack across spread><Button bare tinted tone="danger" icon="close" label="No" onclick={() => toss?.toss(-1)} /><Text quiet counts>{asks.waits.length} to go</Text><Button bare tinted tone="success" icon="check" label="Yes" onclick={() => toss?.toss(1)} /></Stack>
+      <Stack across spread><Button bare tinted danger icon="close" label="No" onclick={() => toss?.toss(-1)} /><Text quiet counts>{asks.waits.length} to go</Text><Button bare tinted tone="success" icon="check" label="Yes" onclick={() => toss?.toss(1)} /></Stack>
     </Stack>
   {:else}<Empty icon="check" title="All answered" line="Everyone knows." />{/if}
 {:else if n === 15}
@@ -153,6 +153,6 @@
   <Stack>
     <Cells label="Why">{#each reasons as one (one)}<Cell label={one} pressed={!own && reason === one} onclick={() => { reason = one; own = ''; }} />{/each}<Cell icon="chat" label="Own words"><Field bind:value={own} placeholder="Optional" /></Cell></Cells>
     <Rows named label={`What ${asker.who} gets`} notes={[{ id: 'told', title: `${asker.name}, not this time`, line: own || reason, art: asker.wide, actions: [{ text: 'Ask again', run: () => {} }] }]} />
-    <Button tinted wide tone="danger" label="Decline" onclick={() => { if (wanted) { asks.settle([wanted.id], `${wanted.name} declined`, true); onsent(); } else onback(); }} />
+    <Button tinted wide danger label="Decline" onclick={() => { if (wanted) { asks.settle([wanted.id], `${wanted.name} declined`, true); onsent(); } else onback(); }} />
   </Stack>
 {/if}

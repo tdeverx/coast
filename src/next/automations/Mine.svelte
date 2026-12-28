@@ -18,6 +18,6 @@
     <Cells title="Your standing" message="Watch what you ask for, and you can ask for more.">
       <Cell icon="userCheck" label={levelWord(mine.level)} value={mine.of ? `${mine.watched} of ${mine.of} watched` : undefined} />
     </Cells>
-  {:else if failed}<Cells label="Your requests"><Cell icon="refresh" label="Try again" line="Coast did not answer" onclick={() => void load()} /></Cells>
+  {:else if failed}<Cells label="Your requests"><Cell icon="retry" label="Try again" line="Coast did not answer" onclick={() => void load()} /></Cells>
   {:else}<Cells label="Your requests"><Cell icon="ticket" label="Looking" busy /></Cells>{/if}
 </Stack>

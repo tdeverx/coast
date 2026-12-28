@@ -51,7 +51,7 @@
 {#snippet picture()}
   <div class="corner" class:within aria-hidden="true" bind:this={corner}>
     <div class="picture" bind:this={node} {@attach share('--over', () => set && out, 'push', { hear: place, gone: () => { if (set) onback?.(); } })}>
-      <Fade edge="bottom left" lets much={at}><Fade edge="left" late much={soft}><Fade edge="bottom" late much={soft}><Fade edge="top" late much={between}><Fade edge="right" late much={between}><img {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade></Fade></Fade></Fade>
+      <Fade edge="bottom left" lets much={at}><Fade edge="left" late much={soft}><Fade edge="bottom" late much={soft}><Fade edge="top" late much={between}><Fade edge="right" late much={between}><img data-cover {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade></Fade></Fade></Fade>
     </div>
   </div>
 {/snippet}
@@ -64,5 +64,4 @@
   .within { top: 0; right: 0; width: 100%; pointer-events: none; }
   /* As round as what it comes out of, and square once it is in the corner. */
   .picture { --over: 0; --corner: calc(var(--radius) * max(0, 1 - var(--over))); position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: var(--corner); overflow: clip; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; }
 </style>

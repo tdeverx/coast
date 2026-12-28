@@ -30,17 +30,14 @@
 </script>
 
 <div data-arrives>
-  <div class="named">
-    {#if title}<div class="beside" data-ends="all" id="{id}-title"><Swap what={title} fit="high">{#snippet children(title)}<Text as="h3">{title}</Text>{/snippet}</Swap></div>{/if}
+  <Stack gap="nest">
+    {#if title}<div data-beside data-ends="all" id="{id}-title"><Swap what={title} fit="high">{#snippet children(title)}<Text as="h3">{title}</Text>{/snippet}</Swap></div>{/if}
     <Surface {material} size="panel" nest="tight"><div class="cells" role={label || title ? 'group' : undefined} aria-label={label} aria-labelledby={title && !label ? `${id}-title` : undefined} aria-describedby={message ? `${id}-says` : undefined}>{@render children()}</div></Surface>
-  </div>
-  <Swap fit="high" id={message || undefined} what={message ? { message, how } : undefined}>{#snippet children({ message, how }, here)}<div class="beside says" data-ends="all" id={here ? `${id}-says` : undefined} role={how && here ? 'alert' : undefined}><Stack across gap="nest">{#if how}<Icon name="closeCircle" size="small" tone="danger" />{/if}<Text role="small" quiet>{message}</Text></Stack></div>{/snippet}</Swap>
+  </Stack>
+  <Swap fit="high" id={message || undefined} what={message ? { message, how } : undefined}>{#snippet children({ message, how }, here)}<div class="says" data-beside data-ends="all" id={here ? `${id}-says` : undefined} role={how && here ? 'alert' : undefined}><Stack across gap="nest">{#if how}<Icon name="closeCircle" size="small" tone="danger" />{/if}<Text role="small" quiet>{message}</Text></Stack></div>{/snippet}</Swap>
 </div>
 
 <style>
-  .named { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-nest); }
-  /* It starts where the icons in the glass do. */
-  .beside { --outer-ink: var(--space-gap); }
   .says { padding-block-start: var(--space-nest); }
   /* No grid: there a row is never less than nothing high, and what is closed would leave its gap behind. */
   .cells { display: flex; flex-direction: column; gap: var(--space-tight); }

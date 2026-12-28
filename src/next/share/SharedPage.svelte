@@ -120,7 +120,7 @@
 {#snippet hero()}
   {#if link.trouble}<Hero full titles={[skyOf(link.trouble)]}>
     {#snippet actions()}
-      {#if link.trouble === 'failed' || link.trouble === 'full'}<Button material="clear" icon="refresh" label="Try again" busy={link.busy} whenBusy={{ label: 'Trying' }} onclick={() => void link.look()} />
+      {#if link.trouble === 'failed' || link.trouble === 'full'}<Button material="clear" icon="retry" label="Try again" busy={link.busy} whenBusy={{ label: 'Trying' }} onclick={() => void link.look()} />
       {:else}<Button material="clear" icon={me ? 'home' : 'arrow'} label={me ? 'For You' : 'Sign in'} onclick={() => location.assign(me ? '/for-you' : '/login')} />{/if}
     {/snippet}
   </Hero>

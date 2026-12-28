@@ -74,6 +74,13 @@ export function sameClipMask(a: ClipMask | undefined, b: ClipMask | undefined): 
     a.stops.length === b.stops.length && a.stops.every((n, i) => n === b.stops[i]));
 }
 
+/** Coast: how far something is turned, in radians, and round which place. Its rect is where it stands before that. */
+export interface Turn {
+  readonly angle: number;
+  readonly x: number;
+  readonly y: number;
+}
+
 /** A rounded rectangle, polygon, or alpha gradient that clips the items referring to it. */
 export interface Clip {
   readonly id: number;
@@ -84,6 +91,7 @@ export interface Clip {
   readonly radii: Radii;
   readonly polygon?: ClipPolygon;
   readonly mask?: ClipMask;
+  readonly turn?: Turn;
 }
 
 export interface BoxShadow {
@@ -110,6 +118,7 @@ interface ItemBase {
   readonly opacity: number;
   /** Coast: only its paint order is new. Where it is was read before, when its surface may have been elsewhere. */
   readonly reordered?: true;
+  readonly turn?: Turn;
 }
 
 /** A filled, bordered, shadowed, rounded rectangle: every CSS box background. */

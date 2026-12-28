@@ -73,6 +73,7 @@ export { default as Dot } from './elements/Dot.svelte';
 export { default as Steps, type Step } from './elements/Steps.svelte';
 export { default as Ring } from './elements/Ring.svelte';
 export { default as Scrubber } from './elements/Scrubber.svelte';
+export { default as Named } from './elements/Named.svelte';
 export { default as Text } from './elements/Text.svelte';
 export { default as Words } from './elements/Words.svelte';
 export type { Wording } from './elements/words';

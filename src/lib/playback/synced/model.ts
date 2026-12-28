@@ -7,7 +7,7 @@ export type PartySettings = {
   /** The host can turn chat off; a party that never chose has it on. */
   chat?: boolean;
 };
-export const defaultPartySettings: PartySettings = {playback:'host',controllers:[],invitations:'host',acceptInvites:true,readyCheck:false,hostDisconnect:'wait',queue:'host'};
+export const defaultPartySettings: PartySettings = {playback:'host',controllers:[],invitations:'host',acceptInvites:true,readyCheck:false,hostDisconnect:'transfer',queue:'host'};
 export function canControl(room: Pick<RoomState,'hostId'|'settings'|'participants'>, userId:string) {
   return room.hostId===userId || room.participants.some(p=>p.userId===userId&&p.joined) && (room.settings.playback==='everyone'||room.settings.playback==='selected'&&room.settings.controllers.includes(userId));
 }
@@ -16,8 +16,18 @@ export type RoomState = {
   positionSeconds:number;paused:boolean;bufferingPaused:boolean;bufferingPolicy:'together'|'catch-up';
   queue:string[];queueIndex:number;queueItems:{id:string;title:string;availability:string}[];revision:number;updatedAt:string;serverTime:string;ended:boolean;
   settings:PartySettings;
-  participants:{userId:string;username:string;avatar:string|null;joined:boolean;buffering:boolean;online:boolean;ready:boolean;unavailable:boolean}[];
+  participants:{userId:string;username:string;avatar:string|null;joined:boolean;buffering:boolean;online:boolean;ready:boolean;unavailable:boolean;
+    /** Coming to the party's place. Nobody waits for them until they are there. */
+    coming?:boolean}[];
+  /** This person's line stops the party again and again: ask for a lower bitrate. */
+  lower?:boolean;
 };
+/** Closer than this counts as together. */
+export const inSyncSeconds=1.5;
+/** How close everyone comes before a party that waited goes on. */
+export const linedUpSeconds=0.5;
+/** Someone further behind than this comes to the party instead of taking it back. */
+export const tooFarSeconds=30;
 export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|'bufferingPaused'|'updatedAt'|'durationSeconds'>,now:number) {
   return Math.min(room.durationSeconds,Math.max(0,room.positionSeconds+(!room.paused&&!room.bufferingPaused?Math.max(0,now-Date.parse(room.updatedAt))/1000:0)));
 }
@@ -26,8 +36,8 @@ export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|
  * player, which then reads on from where it was and never arrives, so the party waits for it for ever. The player waits
  * for the jump it is in, and is asked again once it has landed.
  */
-export function alignStep(player:{currentSeconds:number;seeking:boolean},party:{positionSeconds:number;force?:boolean}):'seek'|'wait'|'stay' {
-  if(!party.force&&Math.abs(player.currentSeconds-party.positionSeconds)<=1.5)return 'stay';
+export function alignStep(player:{currentSeconds:number;seeking:boolean},party:{positionSeconds:number;force?:boolean;close?:boolean}):'seek'|'wait'|'stay' {
+  if(!party.force&&Math.abs(player.currentSeconds-party.positionSeconds)<=(party.close?linedUpSeconds:inSyncSeconds))return 'stay';
   return player.seeking?'wait':'seek';
 }
 export function compatibleSource(room:{mediaId:string;mediaType:string;edition:string;durationSeconds:number},playback:{mediaId:string;mediaType:string;edition:string|null;durationSeconds:number|null}) {

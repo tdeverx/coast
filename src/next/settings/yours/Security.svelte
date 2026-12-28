@@ -61,7 +61,7 @@
 
 <Stack>
   {#if !view}<Cells label="Security" state={safe.failed ? 'wrong' : undefined} message={safe.failed || undefined}>
-    {#if safe.failed}<Cell icon="refresh" label="Try again" onclick={() => void safe.read()} />{:else}<Cell icon="shield" label="Looking" busy />{/if}
+    {#if safe.failed}<Cell icon="retry" label="Try again" onclick={() => void safe.read()} />{:else}<Cell icon="shield" label="Looking" busy />{/if}
   </Cells>
   {:else}
     {#if notes.length}<Rows label="To look at" {notes} />{/if}

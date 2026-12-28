@@ -65,7 +65,7 @@
 
 {#snippet end()}<Segmented label="Backstage" options={tabs} bind:value={() => tab, (to) => onpath([to])} />{/snippet}
 {#snippet waiting()}<Waiting as="tiles" />{/snippet}
-{#snippet failed()}<Empty sky="fog" title="These settings can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="refresh" label="Try again" onclick={again} /></Empty>{/snippet}
+{#snippet failed()}<Empty sky="fog" title="These settings can’t be reached" line="Coast did not answer. Try again in a moment."><Button material="clear" icon="retry" label="Try again" onclick={again} /></Empty>{/snippet}
 
 {#snippet hours(value: Played, disabled: boolean, onchange: (value: Played) => void)}<Hours value={value.windows as Schedule[]} zone={value.zone ?? ''} {disabled} onchange={(windows, zone) => onchange({ windows: windows as Window[], zone: zone || undefined })} />{/snippet}
 {#snippet joined()}<Stack><Lines of="joining" {settings} /></Stack><JoiningLines {joining} onopen={people} />{/snippet}

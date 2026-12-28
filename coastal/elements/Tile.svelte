@@ -34,13 +34,13 @@
   const id = $derived(now ? tile.id : undefined), says = $derived(tile.says ?? [tile.label, tile.line].filter(Boolean).join(', '));
 </script>
 
-{#snippet picture(src: string)}<img {@attach unbroken} {src} alt="" />{/snippet}
+{#snippet picture(src: string)}<img data-cover {@attach unbroken} {src} alt="" />{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (only hears that a pointer is on it, the keys have their own way) -->
 <div class="tile" data-corner data-answer={steps || undefined} data-fit={fit} data-behind={behind ? '' : undefined} data-person={tile.person ? '' : undefined} data-art={tile.art && !tile.person && !behind ? '' : undefined} class:bare={tile.bare && !lit} onpointermove={onpoint}>
   {#if behind}<!-- One fade in the other, as in a `Surface` with `art`. --><span class="behind">{#if tile.fades}<Fade edge="left"><Fade edge="left">{@render picture(behind)}</Fade></Fade>{:else}{@render picture(behind)}<Shade edge="left" />{/if}{#if fit === 'banner'}<Shade edge="bottom" />{/if}</span>{/if}
-  {#if tile.href}<a class="hit" data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
-  {:else}<button class="hit" data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
+  {#if tile.href}<a class="hit" data-hit data-tint {id} role="option" aria-selected={lit} aria-label={says} href={tile.href} target="_blank" rel="noreferrer" {@attach answer.watch}></a>
+  {:else}<button class="hit" data-hit data-tint {id} type="button" role="option" aria-selected={lit} aria-current={tile.here ? 'page' : undefined} aria-label={says} onclick={onpick} {@attach answer.watch}></button>{/if}
   <div class="line" data-ends data-ink={inkOf(steps)}>
     {#if tile.person}<span class="person"><Avatar name={tile.person.name} art={tile.art} status={tile.person.status} /></span>
     {:else if tile.art && !behind}<span class="cover" data-body><Media size="control" shape={tile.shape === 'behind' ? 'poster' : tile.shape} art={tile.art} name="" /></span>
@@ -59,7 +59,7 @@
 <style>
   .tile { --side: var(--size-control); --corner: var(--outer-corner, var(--radius)); --in: calc(var(--outer-ink, var(--space-gap)) - var(--space-nest)); position: relative; display: grid; grid-template-columns: minmax(0, 1fr); align-content: end; height: 100%; min-height: var(--size-control); background: var(--fill-quiet); color: var(--ink); overflow: clip; pointer-events: none; transition: background var(--motion); }
   .bare { background: none; }
-  .hit { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; cursor: pointer; pointer-events: auto; outline-offset: calc(-1 * var(--size-line)); }
+  .hit { border-radius: inherit; corner-shape: inherit; outline-offset: calc(-1 * var(--size-line)); }
   /* A picture stands as far from the side as from the top. Ink stands where the ink above it does. */
   .line { --outer-ink: var(--in); --outer-corner: max(0px, calc(var(--corner) - var(--space-nest))); position: relative; display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); margin-inline: var(--space-nest); }
   .words { flex: 1; min-width: 0; }
@@ -81,7 +81,6 @@
   [data-fit='banner'] { --side: var(--height-rows); min-height: var(--height-rows); }
   [data-fit='banner'] > .line { margin-block: var(--space-gap); }
   .behind { position: absolute; inset: 0; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
   .done { position: absolute; inset: auto 0 0; height: var(--space-tight); }
   progress { display: block; width: 100%; height: 100%; border: 0; appearance: none; background: var(--fill-quiet); }

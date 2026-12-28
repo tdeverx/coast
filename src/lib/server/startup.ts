@@ -26,9 +26,14 @@ export function stopPlatform(): Promise<void> {
   closeAllLines();
   return shutdown.closing ??= Promise.resolve().then(() => processState[runtimeKey]?.stop()).catch(() => {})
     .then(() => stopReadingCache()).catch(() => {})
-    .then(() => closeDb({timeout:2})).catch(() => {});
+    .then(() => closeDb({timeout:1})).catch(() => {});
 }
 const onShutdown = () => { void stopPlatform(); };
+/**
+ * HTTP and the database are closed, so nothing can be saved any more. A job's request to a slow service would still
+ * keep the process alive until it times out, and that time is the database's to close in.
+ */
+const onServerClosed = () => { void stopPlatform().then(() => process.exit(0)); };
 /** Invoke from the server init hook, never during prerender/build. */
 export function initializePlatform(registerHandlers?: () => void): Promise<void> {
   if (platformStopping()) return Promise.reject(new Error('Coast is stopping.'));
@@ -43,7 +48,8 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
     void stopReadingCache().catch(() => {});
     runtimeEvidence.stop();
     process.off('SIGTERM',onShutdown);process.off('SIGINT',onShutdown);
-    process.off('sveltekit:shutdown',onShutdown);
+    // The server closes after this when Coast stops, and only then may the process end.
+    if(!shutdown.started)process.off('sveltekit:shutdown',onServerClosed);
   };
   const runtime:Runtime={register:registerHandlers,stop,initialization:Promise.resolve()};
   processState[runtimeKey]=runtime;
@@ -58,7 +64,7 @@ export function initializePlatform(registerHandlers?: () => void): Promise<void>
     void dressEveryone().catch((cause) => logDiagnostic('warn','application.failed',{operation:'settings',failure:classifyFailure(cause)}));
     runtimeEvidence.start();
     process.once('SIGTERM',onShutdown);process.once('SIGINT',onShutdown);
-    process.once('sveltekit:shutdown',onShutdown);
+    process.once('sveltekit:shutdown',onServerClosed);
     // A private taste replay uses a copy with real provider credentials; its dedicated
     // worker runs only the candidate job, never copied sync, delivery or backup jobs.
     if (!tastePreviewUser(process.env.COAST_TASTE_PREVIEW_USER)) {

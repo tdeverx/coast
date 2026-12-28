@@ -74,7 +74,7 @@
   <div class="body" class:still data-corner bind:this={body} {@attach grows} {@attach press}>
     <Plane>
       <div class="inner" bind:this={inner}>{@render children(there)}</div>
-      {#if art}<img class="small" src={art} alt="" draggable="false" bind:this={small} />{/if}
+      {#if art}<img class="small" data-cover="out" src={art} alt="" draggable="false" bind:this={small} />{/if}
     </Plane>
   </div>
 </div>
@@ -86,5 +86,5 @@
   .body { --out: 0; --corner: var(--radius); --side: var(--size-card); position: absolute; background: var(--canvas); overflow: clip; pointer-events: auto; }
   .still { overflow: visible; }
   .inner { position: absolute; left: calc(100% / 2); top: calc(100% / 2); translate: calc(-100% / 2) calc(-100% / 2); }
-  .small { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .small { pointer-events: none; }
 </style>

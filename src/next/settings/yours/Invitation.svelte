@@ -27,7 +27,7 @@
   <Stack>
     <Card size="alone" shape="circle" name={invited.home} art={invited.artwork?.image} />
     <Cells title={`${invited.home} wants you in their home`} state={failed ? 'wrong' : undefined} message={failed || about?.why || (about && !about.locked ? 'Without a PIN, everyone in the home can open your account.' : `You can say yes until ${day(invited.until)}.`)}>
-      {#if failed}<Cell icon="refresh" label="Try again" onclick={() => void look()} />{/if}
+      {#if failed}<Cell icon="retry" label="Try again" onclick={() => void look()} />{/if}
       {#if about && !about.locked && !about.why}<Cell icon="shield" label="PIN"><Field kind="password" length={4} pattern={'[0-9]{4}'} autocomplete="off" note="Optional" placeholder="Four digits" bind:value={pin} /></Cell>{/if}
       <Cell icon="home" label="Join their home" line="You keep your own account" busy={busy || (!about && !failed)} disabled={!good} onclick={() => homes.join(id, pin, onback)} />
       <Cell icon="close" label="No, thanks" disabled={busy} onclick={() => void homes.answerNo(id, onback)} />

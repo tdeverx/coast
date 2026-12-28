@@ -4,7 +4,7 @@
 import { playbackObservation, playbackCoverage, resumeObservedSession } from '#lib/analytics/playback-client.js';
 import {page} from '$app/state';
 import { opensShare } from '#lib/sharing/policy.js';
-import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced} from '#lib/playback/synced/client.svelte.js';
+import {syncedPlayer,isSyncHost,canControlPlayback,canEditPartyQueue,syncedCommand,leaveSynced,joinSynced,realignSynced,reloadSynced,loadingInParty} from '#lib/playback/synced/client.svelte.js';
 import {alignStep} from '#lib/playback/synced/model.js';
 import { browserDiagnostic } from '#lib/ui/diagnostics.js';
 import { onMount, untrack, tick } from 'svelte';
@@ -168,7 +168,11 @@ export function createPlaybackEngine(options: {
     wasPlaying = !media.paused && media.readyState >= 3;
   }
   function pause(remote=false) { if(preview){player.paused=true;return;} if(partyRoom&&!remote&&!syncedPlayer.changing){void syncedCommand('pause');return;} accountPlayed(); media?.pause(); }
-  function waiting() { accountPlayed(); wasPlaying = false; tracePlayback('playback.waiting'); if (!streamFailure) streamInterrupted({ code: 2 }); else checkStreamFailure(); }
+  function waiting() {
+    // A moment later, because most of these are over at once and nobody has to stop for them.
+    if (partyRoom && !sharedMode) setTimeout(() => { if (media && media.readyState < 3 && !media.paused) loadingInParty(); }, 700);
+    accountPlayed(); wasPlaying = false; tracePlayback('playback.waiting'); if (!streamFailure) streamInterrupted({ code: 2 }); else checkStreamFailure();
+  }
   function seekingStarted() { seeking = true; accountPlayed(); tracePlayback('playback.seek'); }
   function seekingEnded() { seeking = false; playedPosition = media.currentTime; playedAt = performance.now(); wasPlaying = !media.paused && media.readyState >= 3; publishSystemPosition(); }
   function paused() {
@@ -732,7 +736,7 @@ export function createPlaybackEngine(options: {
           await failure({code: 4});
           return;
         }
-        const engine = new Hls();
+        const engine = new Hls(partyRoom ? { startPosition: current } : {});
         hls = engine;
         engine.loadSource(url);
         engine.attachMedia(element);
@@ -853,7 +857,7 @@ export function createPlaybackEngine(options: {
         if(state.paused){media.playbackRate=1;pause(true);}
         else {
           const drift=state.positionSeconds-media.currentTime;
-          media.playbackRate=Math.abs(drift)>0.25?(drift>0?1.03:0.97):1;
+          media.playbackRate=Math.abs(drift)>0.25?1+Math.sign(drift)*(Math.abs(drift)>0.5?0.06:0.03):1;
           if(media.paused)void media.play().catch(cause=>{
             if(cause instanceof DOMException&&cause.name==='NotAllowedError'&&!media.muted){
               // Muted playback is permitted when async source preparation outlasts the Join gesture.

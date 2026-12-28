@@ -2,7 +2,7 @@
 import type { Face, NoteContent } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
 import { syncedPlayer, updatePartySettings } from '#lib/playback/synced/client.svelte.js';
-import { most, tones, type PartyChoices, type PlannedParty } from '#lib/planning/parties.js';
+import { most, type PartyChoices, type PlannedParty } from '#lib/planning/parties.js';
 import { told } from '../notes/told';
 import { plays } from '../plays.svelte';
 import { shownOf } from '../titles';
@@ -13,9 +13,8 @@ import type { Begins } from './opening';
 type Friend = PartyChoices['friends'][number];
 export const faceOf = ({ name, avatar }: Pick<Friend, 'name' | 'avatar'>): Face => ({ name, art: avatar ?? undefined });
 export const and = (names: string[]) => (names.length < 3 ? names.join(' and ') : `${names[0]} and ${names.length - 1} others`);
-/** Whose picture the ticket has, and its color in place of that. */
+/** Whose picture the ticket has. */
 export const coverOf = ({ titles, look }: Pick<PlannedParty, 'titles' | 'look'>) => titles.find(({ id }) => id === look) ?? titles[0];
-export const toneOf = ({ look }: Pick<PlannedParty, 'look'>) => tones.find((one) => one === look);
 export const breakSays = (minutes: number) => (minutes ? `${minutes} min break` : 'No break');
 export const whatOf = ({ titles }: Pick<PlannedParty, 'titles'>) => (titles.length > 1 ? `${titles.length} movies` : titles[0] ? shownOf(titles[0], true).name : 'A party');
 export const nameOf = (party: Pick<PlannedParty, 'name' | 'titles'>) => party.name ?? whatOf(party);

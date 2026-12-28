@@ -23,7 +23,7 @@
 <Dialog bind:open busy={saving.busy} title={`Edit ${name}`} message="For everyone. What the providers say is kept under it, and comes back when a line is emptied." {onclose} onsend={() => void save()}>
   <Swap id={now.error ? 'failed' : 'here'} what={{ failed: now.error }}>
     {#snippet children({ failed })}
-      {#if failed}<Empty icon="info" title="This didn’t load" line={failed}><Button label="Try again" onclick={() => void load()} /></Empty>
+      {#if failed}<Empty icon="warning" title="This didn’t load" line={failed}><Button icon="retry" label="Try again" onclick={() => void load()} /></Empty>
       {:else}
         <Cells material="fill" title="Words" disabled={waits}>
           <Cell icon="info" label="Title" busy={now.busy}><Field bind:value={written.name} placeholder={name} note="Optional" /></Cell>

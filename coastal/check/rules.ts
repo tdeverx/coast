@@ -48,6 +48,12 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     if (/^var\(--radius-round\)$/.test(said(/^border-radius$/) ?? '') && padding && long && /^(undefined|\w+-content)$/.test(String(said(/^width$/))) && sides(padding).some((side) => side !== '0') && /^(0|undefined)$/.test(String(said(/^min-width$/))))
       add(rule.source!.start!.line, `${rule.selector} is round and as long as what it says, so its min-width is its height`);
   });
+  // What several pieces draw in the same way is written once, in tokens/parts.css.
+  root.walkRules((rule) => {
+    const says = (prop: string, value: RegExp) => rule.nodes.some((one) => one.type === 'decl' && one.prop === prop && value.test(one.value)), line = rule.source!.start!.line;
+    if (/data-(tone|tinted|danger)/.test(rule.selector) && /var\(--(success|warning|info|danger)\)/.test(rule.toString())) add(line, `${rule.selector} picks the colour of a tone by hand, use var(--tone)`);
+    if (says('position', /^absolute$/) && says('inset', /^0$/) && says('border', /^0$/) && says('cursor', /^pointer$/)) add(line, `${rule.selector} is what a whole piece is pressed by, put data-hit on it`);
+  });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;
     // A piece may work out a name for itself, from tokens. It still may not hold a raw value.
@@ -61,6 +67,10 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     // The accent is for the ring round what the keyboard is on, and the shimmer's share for the shimmer.
     if (/var\(--accent\)/.test(value)) return add(line, `${prop} takes the accent, which is only for the focus ring: ${value}`);
     if (/var\(--opacity-shimmer\)/.test(value) && !file.endsWith('effects/Shimmer.svelte')) return add(line, `${prop} takes the light of the shimmer, which is only for the shimmer: ${value}`);
+    // A strip only shows more or less of its picture, a week shows one picture through many holes, and a blurred one goes on past its box.
+    if (prop === 'object-fit' && value === 'cover' && !/(elements\/(Strip|Weeks)|materials\/Blurred)\.svelte$/.test(file)) return add(line, 'a picture that fills its box has data-cover');
+    if (!file.endsWith('layout/Chat.svelte') && /\b(16 ?\/ ?9|9 ?\/ ?16|2 ?\/ ?3)\b/.test(value)) return add(line, `${prop} works out a shape by hand, take var(--shape-wide) or var(--shape-poster): ${value}`);
+    if (/var\(--aside\) \* (0?\.6|60)\b/.test(value)) return add(line, `${prop} steps back by hand, by var(--opacity-shade): ${value}`);
     // Text ends in dots in one way, and what is pointed at is tinted in one way.
     if (/^(text-overflow|(-webkit-)?line-clamp)$/.test(prop) && !file.endsWith('elements/Text.svelte')) return add(line, `${prop} is what Text does with lines`);
     if (/var\(--steps\b/.test(value) && !file.endsWith('elements/Surface.svelte')) return add(line, `${prop} counts how far something answers by hand, put data-tint on it`);
@@ -245,6 +255,9 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
   const add = (at: number, message: string) => problems.push({ file, line: lineOf(text, at), text: message });
   const markup = text.replace(/<!--[\s\S]*?-->|<style[\s\S]*?<\/style>/g, (part) => part.replace(/[^\n]/g, ' '));
 
+  // `Along` puts the two side by side.
+  for (const match of markup.matchAll(/<Text(?: as="\w+")? lines=\{1\}>[^<]*<\/Text>\s*(?:\{#if [^}]*\}\s*)?<Text(?: as="\w+")? role="small" quiet lines=\{1\}>/g)) if (!/(elements\/Named|layout\/Along)\.svelte$/.test(file)) add(match.index, 'a name and the line that belongs to it are a Named');
+
   if (where === 'page') {
     // The kit has a few doors, and what is behind them can move.
     for (const match of text.matchAll(/['"](?:\.\.\/)+coastal\/([^'"]+)['"]/g)) if (!/^(studio|tools|apart|plain|tokens\/tokens\.css(\?raw)?)$/.test(match[1]!)) add(match.index, `coastal/${match[1]} is inside the kit, take it from coastal, coastal/studio, coastal/tools, coastal/apart or coastal/plain`);
@@ -325,7 +338,7 @@ export function checkFile(file: string, text: string, where: Where, tokens: Set<
 }
 
 /** Names a surface hands to what stands inside it, so nesting works itself out, and how big a `Swap` with `fit` is on its way, so what is in it can go along. */
-const shared = ['share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high'];
+const shared = ['tone', 'share', 'share-quiet', 'least', 'steps', 'outer-corner', 'outer-height', 'outer-card', 'outer-rail', 'outer-gap', 'outer-room', 'outer-ink', 'between', 'sign', 'lead', 'corner', 'side', 'wide', 'high'];
 /** The colour the shimmer was given. */
 const given = ['tint'];
 

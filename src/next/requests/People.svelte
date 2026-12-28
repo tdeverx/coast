@@ -20,7 +20,7 @@
     {#each all as wanted (wanted.id)}{@const title = shownOf(wanted.item)}<Card name={title.name} art={title.talls} caption line={whatOf(wanted)} onclick={() => go(`answer:${wanted.id}`)} />{/each}
   </Section>
 {:else}
-  <Stack>{#if requests.failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast did not answer."><Button icon="refresh" label="Try again" onclick={() => void requests.readWaits()} /></Empty>
+  <Stack>{#if requests.failed}<Empty icon="warning" title="Requests can’t be reached" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void requests.readWaits()} /></Empty>
     {:else if requests.waits}<Empty icon="check" title="Nothing waits" line="Everyone has an answer." />{:else}<Waiting caption />{/if}</Stack>
 {/each}
 <Stack>

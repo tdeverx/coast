@@ -9,6 +9,7 @@
   import corners from '../tokens/corners.css?raw';
   import ends from '../tokens/ends.css?raw';
   import ink from '../tokens/ink.css?raw';
+  import parts from '../tokens/parts.css?raw';
   import tokens from '../tokens/tokens.css?raw';
   let { children }: {
     children: Snippet;
@@ -16,7 +17,7 @@
   const plain = { ...untouched, kind: 'plain' as const };
   // `Frame` gives these to the whole page. Here the same files count only inside. The font is the one thing a page can only have for all of itself, and it does no harm there.
   const [fonts, values] = [/@font-face\s*{[^}]*}/g, /:root/g];
-  const inside = `.coastal-apart {\n${[tokens, corners, ends, ink].join('\n').replace(fonts, '').replace(values, '&')}\n}`;
+  const inside = `.coastal-apart {\n${[tokens, corners, parts, ends, ink].join('\n').replace(fonts, '').replace(values, '&')}\n}`;
   $effect.pre(() => {
     const sheet = new CSSStyleSheet();
     sheet.replaceSync(inside);

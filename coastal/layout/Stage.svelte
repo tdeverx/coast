@@ -66,7 +66,7 @@
 
 <Plane past><div class="stage" class:open={open || !!draw}>
   {#if draw}<div class="behind" {@attach fade(() => up && open, 'refocus')}></div>
-  {:else}<div class="behind" {@attach fade(() => open, 'refocus', { gone: () => ongone?.() })}><Swap what={art} by="fade">{#snippet children(src)}<img {@attach unbroken} {src} alt="" />{/snippet}</Swap></div>{/if}
+  {:else}<div class="behind" {@attach fade(() => open, 'refocus', { gone: () => ongone?.() })}><Swap what={art} by="fade">{#snippet children(src)}<img data-cover="out" {@attach unbroken} {src} alt="" />{/snippet}</Swap></div>{/if}
   <div class="on" class:leaves={!draw} inert={!open && !draw} bind:this={on} {@attach draw ? undefined : focus(() => open)}>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (it takes the keyboard when it opens, for the keys of the app) -->
     {#if draw}<div class="own" role="group" aria-label={label} tabindex="-1" bind:this={element} {@attach share('--aside', () => aside, 'push', { hear: (share) => onaside?.(Math.max(0, share)) })} {@attach draw}></div>{/if}
@@ -80,7 +80,6 @@
   .stage { position: absolute; inset: 0; }
   .open { pointer-events: auto; }
   .behind { position: absolute; inset: 0; background: var(--canvas); opacity: 0; visibility: hidden; }
-  img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
   /* What stands on it keeps to the screen. */
   .on, .own { position: absolute; inset: var(--space-section); }
   .leaves { opacity: 0; visibility: hidden; }

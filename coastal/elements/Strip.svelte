@@ -11,6 +11,7 @@
   import { firstOf, missed } from './missing';
   import { useNearby } from './nearby.svelte';
   import Text from './Text.svelte';
+  import Named from './Named.svelte';
   let { name, line, short, art, open = false, sealed = false, children }: {
     /** Stands under it while it is open, as under a wide card. */
     name: string;
@@ -42,11 +43,11 @@
 
 <div class="strip" {@attach here.watch} {@attach nears} {@attach share('--open', () => open, 'push')}>
   <div class="card">{#if made}{@render children(picture)}{/if}</div>
-  <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Text as="p" lines={1}>{name}</Text>{#if line}<Text as="p" role="small" quiet lines={1}>{line}</Text>{/if}</div>{/if}</div>
+  <div class="under">{#if made}{#if short}<div class="words short" {@attach focus(() => !open, 'push')}><Text counts quiet>{short}</Text></div>{/if}<div class="words" {@attach focus(() => open, 'push')}><Named as="p" {name} {line} /></div>{/if}</div>
 </div>
 
 <style>
-  .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * 16 / 9); --whole: min(var(--long), 100vw - 2 * var(--space-edge)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
+  .strip { --open: 0; --tall: var(--outer-card, var(--size-card)); --long: calc(var(--tall) * var(--shape-wide)); --whole: min(var(--long), 100vw - 2 * var(--space-edge)); --across: calc(var(--height-row) + var(--open) * (var(--whole) - var(--height-row))); display: grid; gap: var(--space-nest); justify-items: center; } /* by hand: a wide card, as in tokens.css */
   /* Closed it is as wide as a button with the nested gap round it, so its ends are round and run along with that button. Open it has the corner of every card. */
   .card { --outer-corner: calc(var(--height-row) / 2 + var(--open) * (var(--radius) - var(--height-row) / 2)); }
   .card { width: var(--across); height: var(--tall); }

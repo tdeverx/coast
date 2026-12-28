@@ -24,7 +24,7 @@
   <Lines of="facts" {settings}>{#if settings.config?.system.worlds}<Cell icon="checklist" label="Which worlds" line="A switch for each" opens onclick={() => onopen('worlds')} />{/if}</Lines>
   <Lines of="reach" {settings} />
   <Cells title="Webhooks">
-    {#if webhooks.stage === 'failed'}<Cell icon="refresh" label="Try again" onclick={() => void webhooks.load()} />
+    {#if webhooks.stage === 'failed'}<Cell icon="retry" label="Try again" onclick={() => void webhooks.load()} />
     {:else}
       {#each webhooks.all as one (one.id)}<Cell icon={formatOf(one.format).icon} label={one.name} line={one.host} value={stateOf(one)} opens onclick={() => onopen(`webhook-${one.id}`)} />{/each}
       <Cell icon="plus" label="Add a webhook" line="News of your server, sent to Discord and more" busy={webhooks.stage === 'loading'} opens onclick={() => onopen('webhook')} />

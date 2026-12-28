@@ -59,7 +59,7 @@
 {#snippet end()}<Segmented label="Progress" options={partsOf(views, filled, view)} bind:value={() => view, (value) => (view = value as View)} />{/snippet}
 {#snippet waiting()}<Waiting shape={lies(view) ? 'wide' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
-  {#if row.failed}<Empty caption sky="overcast" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load(shown, revision)} /></Empty>
+  {#if row.failed}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={() => void load(shown, revision)} /></Empty>
   {:else}<Empty caption sky="clear" title="Nothing like that here" line={filtered ? 'There is more in this part than you are showing.' : undefined}>{#if filtered}<Button material="clear" label="Show everything" onclick={onclear} />{/if}</Empty>{/if}
 {/snippet}
 

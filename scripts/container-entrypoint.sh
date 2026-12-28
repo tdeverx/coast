@@ -37,9 +37,9 @@ trap 'termination_signal="TERM"; exit 143' TERM
 trap 'termination_signal="INT"; exit 130' INT
 trap finish EXIT
 prepare_coast_storage "$data_dir"
-# Deadlines can be shortened, never extended beyond the 27-second cleanup budget.
-for setting in COAST_SHUTDOWN_APP_SECONDS:5 COAST_SHUTDOWN_DATABASE_SECONDS:18 COAST_SHUTDOWN_IMMEDIATE_SECONDS:2; do
-  name="${setting%:*}"; maximum="${setting#*:}"; value="${!name:-$maximum}"
+# Each is name:maximum:default. Nothing extends beyond the 27-second cleanup budget.
+for setting in COAST_SHUTDOWN_APP_SECONDS:5:3 COAST_SHUTDOWN_DATABASE_SECONDS:18:18 COAST_SHUTDOWN_IMMEDIATE_SECONDS:2:2; do
+  IFS=: read -r name maximum default <<< "$setting"; value="${!name:-$default}"
   if [[ ! "$value" =~ ^[1-9][0-9]?$ ]] || ((value > maximum)); then echo 'Invalid Coast shutdown deadline.' >&2; exit 1; fi
   case "$name" in
     COAST_SHUTDOWN_APP_SECONDS) shutdown_app_seconds="$value";;

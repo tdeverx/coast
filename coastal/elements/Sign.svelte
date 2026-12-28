@@ -76,10 +76,7 @@
   [data-size='large'] { --icon: var(--size-icon-large); }
   /* by hand: a circle has to be a little higher than a figure to look as high, and its line a little lighter than a figure's, which closes up less space */
   [data-size='title'] { --icon: calc(1cap * 1.06); font: var(--text-title); }
-  [data-tone='success'] { color: var(--success); }
-  [data-tone='warning'] { color: var(--warning); }
-  [data-tone='info'] { color: var(--info); }
-  [data-tone='danger'] { color: var(--danger); }
+  [data-tone] { color: var(--tone); }
   svg { fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; overflow: visible; }
   [data-size='title'] { stroke-width: 3.2; } /* by hand: as said above */
   [data-size='title'] > .faint, .faint > :global(svg) { width: 100%; height: 100%; }

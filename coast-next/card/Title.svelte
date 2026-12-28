@@ -52,6 +52,8 @@
   const picking = $derived(!!picks?.on), picked = $derived(picking && picks!.has(title.id));
   const badges = $derived([...badgesOf(now), ...(top ? [{ id: 'here' as const, icon: 'eye' as const, bare: true, label: 'Shown at the top' }] : []), ...(picked ? [{ id: 'picked' as const, icon: 'checkCircle' as const, bare: true, lit: true, label: 'Selected' }] : [])]);
   const corners = $derived.by(() => {
+    // As narrow as a slice there is only room for whether you have seen it.
+    if (more.slim) return { 'top-left': ['watched'] };
     const set = places.now[as ?? 'film'], placed = Object.values(set).some((ids) => ids.includes('watched'));
     return { ...set, ...(guide && !placed && { 'top-left': [...(set['top-left'] ?? []), 'watched'] }), ...(top && { 'top-right': ['here'] }), ...(picking && { 'top-right': ['picked'] }) };
   });

@@ -17,7 +17,7 @@ layout(location = 4) in vec4 aInk;
 layout(location = 5) in vec4 aMeta;
 // the owner's screen origin and scale when the item was captured
 layout(location = 6) in vec4 aAnchor;
-// owner slot (0: the page)
+// owner slot (0: the page); Coast: how far it is turned (radians) and round which place
 layout(location = 7) in vec4 aOwner;
 
 uniform highp sampler2D uScroll;
@@ -37,6 +37,7 @@ uniform vec4 uCull;
 uniform int uOnly;
 
 out vec2 vPoint;
+out vec2 vPlace;
 flat out vec4 vRect;
 flat out vec4 vRadii;
 flat out vec4 vPaint;
@@ -64,17 +65,19 @@ int clipChain(int first, vec2 base, vec2 low, vec2 high, float margin) {
   bool peeling = true;
   for (int depth = 0; depth < 8; depth += 1) {
     if (index < 0) return start;
-    ivec2 at = ivec2((index % 256) * 3, index / 256);
+    ivec2 at = ivec2((index % 256) * 4, index / 256);
     vec4 rect = texelFetch(uClips, at, 0);
     vec4 radii = texelFetch(uClips, at + ivec2(1, 0), 0);
     // Coast: a continuous corner reaches further along its edges.
     radii = max(radii, -1.8125 * radii);
     vec4 link = texelFetch(uClips, at + ivec2(2, 0), 0);
+    int next = int(link.y + (link.y < 0.0 ? -0.5 : 0.5));
+    // Coast: a turned clip is left to the fragments.
+    if (texelFetch(uClips, at + ivec2(3, 0), 0).x != 0.0) { peeling = false; index = next; continue; }
     vec2 cMin = rect.xy + scrollerAt(int(link.x + 0.5)).xy - base;
     vec2 cMax = cMin + rect.zw;
     // Wholly outside: the rounded box distance is at least the margin, so cover() is 0.
     if (high.x <= cMin.x - margin || high.y <= cMin.y - margin || low.x >= cMax.x + margin || low.y >= cMax.y + margin) return -2;
-    int next = int(link.y + (link.y < 0.0 ? -0.5 : 0.5));
     // Wholly inside: inside the rect shrunk by the margin and clear of every corner's square
     // (radius plus margin) the distance is at most -margin, so cover() is exactly 1.
     vec2 inLow = cMin + margin;
@@ -121,12 +124,24 @@ void main() {
   float pixel = 1.0 / (uScale * min(scale.x, scale.y));
 
   float grow = 0.0;
-  if (kind == 0 || kind == 3) grow = pixel;
+  bool turned = aOwner.y != 0.0;
+  if (kind == 0 || kind == 3 || turned) grow = pixel;
   if (kind == 2) grow = aExtra.y + 3.0 * aExtra.x + max(abs(aExtra.z), abs(aExtra.w)) + pixel;
   vec2 corner = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
   vec2 origin = rect.xy - grow;
   vec2 span = rect.zw + 2.0 * grow;
   vec2 point = origin + corner * span;
+  vec2 place = point;
+  if (turned) {
+    // Coast: from here on the box is the upright one round it. What is in it is still measured in `point`.
+    float c = cos(aOwner.y), s = sin(aOwner.y);
+    mat2 turn = mat2(c, s, -s, c);
+    vec2 middle = aOwner.zw + shift;
+    place = middle + turn * (point - middle);
+    vec2 reach = vec2(abs(c) * span.x + abs(s) * span.y, abs(s) * span.x + abs(c) * span.y);
+    origin = middle + turn * (origin + span * 0.5 - middle) - reach * 0.5;
+    span = reach;
+  }
 
   vec2 low = (origin * scale + offset) * uScale;
   vec2 high = ((origin + span) * scale + offset) * uScale;
@@ -139,11 +154,12 @@ void main() {
     clip = clipChain(clip, base, origin, origin + span, 2.0 * pixel + 0.0625);
     if (clip == -2) outside = true;
   }
-  vec2 target = (point * scale + offset) * uScale;
+  vec2 target = (place * scale + offset) * uScale;
   // Targets are stored top row first, so CSS y grows with clip-space y.
   gl_Position = outside ? vec4(2.0, 2.0, 2.0, 1.0) : vec4(target / uTarget * 2.0 - 1.0, 0.0, 1.0);
 
   vPoint = point;
+  vPlace = place;
   vRect = rect;
   vRadii = aRadii;
   vPaint = aPaint;

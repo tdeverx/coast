@@ -82,7 +82,7 @@
   {:else if service.id === 'jellyfin' && !login.managedReconnect}
     <Stack onsend={() => void connect()}>
       <Cells title="Connect" disabled={doing.busy} state={doing.error ? 'wrong' : undefined} message={doing.error || (grows.length ? `Your collection on ${grows.join(' and ')} then counts this server too.` : undefined)}>
-        <Cell icon="user" label="Username"><Field required autocomplete="off" bind:value={name} /></Cell>
+        <Cell icon="atSign" label="Username"><Field required autocomplete="off" bind:value={name} /></Cell>
         <Cell icon="key" label="Password"><Field kind="password" note="If it has one" autocomplete="current-password" bind:value={password} /></Cell>
       </Cells>
       <Button tinted submit wide label={`Connect ${login.name}`} busy={doing.busy} whenBusy={{ label: 'Connecting' }} />

@@ -44,7 +44,7 @@
     {:else if may}
       <Stack gap="nest">
         <Button tinted wide tone="success" label={!one.seasons.length ? 'Approve' : picks.length ? `Approve ${many(picks.length, 'season')}` : 'Pick a season'} disabled={!!one.seasons.length && !picks.length} {busy} onclick={() => void approve()} />
-        <Button tinted wide tone="danger" label="Not this time" disabled={busy} onclick={() => go(`why:${id}`)} />
+        <Button tinted wide danger label="Not this time" disabled={busy} onclick={() => go(`why:${id}`)} />
       </Stack>
     {:else if requests.waits?.why}<Text as="p" quiet>{requests.waits.why}</Text>{/if}
   </Stack>

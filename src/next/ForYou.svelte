@@ -92,7 +92,7 @@
   {#if item}<Marks {item} />{/if}
 {/snippet}
 {#snippet cards(items: ShelfItem[])}{#each items as item (item.id)}<Title title={shownOf(item)} {known} />{/each}{/snippet}
-{#snippet waiting()}<Waiting />{/snippet}
+{#snippet waiting()}<Waiting caption />{/snippet}
 {#snippet between(item: MediaView)}
   <Hero place="across" titles={[heroOf(item)]} onopen={() => open(item.id)}>
     {#snippet actions()}<Button material="clear" icon="info" label="Learn more" onclick={() => open(item.id)} /><Marks {item} />{/snippet}
@@ -116,7 +116,7 @@
         {:else if one.row === 'new'}<Section title="New to you" instead={news.length ? undefined : waiting}>{@render cards(news)}</Section>
         {:else if one.row === 'across'}{@render between(worth[0]!)}
         {:else if one.row === 'friends'}<Section title="With friends" instead={shared.length ? undefined : waiting}>{@render cards(shared)}</Section>
-        {:else}<Section title="Worth a look">{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
+        {:else}<Section title="Worth a look" steps>{#each worth.slice(1) as item (item.id)}<Title large title={shownOf(item)} {known} />{/each}</Section>{/if}
       {/snippet}</Lazy>
       {#if visit.coming}<Section title="More" instead={waiting}>{#snippet children()}{/snippet}</Section>{/if}
     {/if}

@@ -9,6 +9,7 @@
   import Heads from './Heads.svelte';
   import type { Face } from './note';
   import Text from './Text.svelte';
+  import Named from './Named.svelte';
   let { label, days, times, art, picked, onpick, from, only = false, past, lit, faces = {} }: {
     /** What a screen reader calls all of it. */
     label: string;
@@ -44,7 +45,7 @@
 </script>
 
 <div class="week" role="group" aria-label={label}>
-  <div class="days"><span></span>{#each rows as { id, label, line } (id)}<span class="day"><Text lines={1}>{label}</Text>{#if line}<Text role="small" quiet lines={1}>{line}</Text>{/if}</span>{/each}</div>
+  <div class="days"><span></span>{#each rows as { id, label, line } (id)}<span class="day"><Named name={label} {line} /></span>{/each}</div>
   <div class="times" class:only {@attach given({ '--columns': columns.length })} {@attach starts}>
     {#each columns as { id, label } (id)}<span class="top" data-time={id}><Text role="small" quiet counts>{label}</Text></span>{/each}
     {#each rows as day, y (day.id)}{#each columns as time, x (time.id)}{@const moment = `${day.id} ${time.id}`}{@const on = has(moment)}{@const who = faces[moment] ?? []}{@const answer = answerOf(moment)}{@const gone = only ? !on : !on && !!past?.(moment)}

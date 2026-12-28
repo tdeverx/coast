@@ -118,7 +118,7 @@
       {#each every ? runs ?? [] : runs?.slice(0, 8) ?? [] as run (run.id)}
         <Cell icon="history" tone={run.state === 'failed' ? 'danger' : undefined} label={run.title || one.name} line={run.line || undefined} long value={was(run.when)} opens={!task} onclick={task ? undefined : () => { looked = run.id; view = 'canvas'; }} />
       {:else}<Cell icon="history" label={runs ? 'Nothing yet' : 'Looking'} busy={!runs} />{/each}
-      {#if !every && (runs?.length ?? 0) > 8}<Cell icon="down" label="More" onclick={() => (every = true)} />{/if}
+      {#if !every && (runs?.length ?? 0) > 8}<Cell icon="down" label="Show more" onclick={() => (every = true)} />{/if}
     </Cells>
   </Stack>
 {/snippet}

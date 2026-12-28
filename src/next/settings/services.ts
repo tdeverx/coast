@@ -25,7 +25,7 @@ const client: Asks[] = [{ id: 'client', label: 'Client ID', icon: 'user' }, secr
 const ways = (id: string, label: string, icon: IconName, start: string, line?: string): Setting => one(`trakt-${id}`, label, icon, choices({ off: 'Off', in: 'To Coast', out: 'To Trakt', both: 'Both ways' }), { keeps: [`trakt.import.${id}`, `trakt.export.${id === 'live' ? 'scrobble' : id}`], start, line, also: 'trakt sync import export' });
 
 export const logins: Service[] = [
-  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Your library and what you play', as: 'morgan', seen: 'Now', asks: [address, { id: 'name', label: 'Username', icon: 'user' }, { id: 'password', label: 'Password', icon: 'key', kind: 'password' }], groups: [
+  { id: 'jellyfin', name: 'Jellyfin', icon: 'server', for: 'Your library and what you play', as: 'morgan', seen: 'Now', asks: [address, { id: 'name', label: 'Username', icon: 'atSign' }, { id: 'password', label: 'Password', icon: 'key', kind: 'password' }], groups: [
     { id: 'jellyfin', name: 'What it does', settings: [
       onOff('jellyfin-in', 'Bring over what you play', 'download', true, { keeps: 'jellyfin.importActivity', also: 'jellyfin sync history' }),
       onOff('jellyfin-out', 'Fill in what Jellyfin misses', 'upload', false, { keeps: 'jellyfin.fillMissing', also: 'jellyfin sync tracking' }),

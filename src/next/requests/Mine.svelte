@@ -25,7 +25,7 @@
 
 <Stack gap="section">
   {#if groups.length}{#each groups as { name, all, big } (name)}<Rows label={name} named={name !== 'Now'} notes={all.map((one) => row(one, big))} />{/each}
-  {:else if requests.failed}<Empty icon="warning" title="Your requests can’t be reached" line="Coast did not answer."><Button icon="refresh" label="Try again" onclick={() => void requests.read()} /></Empty>
+  {:else if requests.failed}<Empty icon="warning" title="Your requests can’t be reached" line="Coast did not answer."><Button icon="retry" label="Try again" onclick={() => void requests.read()} /></Empty>
   {:else if requests.mine}<Empty icon="ticket" title="Nothing asked for" line="Find a movie or a show that isn’t here and press Request." />
   {:else}<Waiting as="tiles" many={3} />{/if}
 </Stack>

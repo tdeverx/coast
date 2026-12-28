@@ -2,7 +2,7 @@ import {reader,alignReading,attachReading,closeReading} from '#lib/reading/clien
 import type { ReadingSessionView } from '#lib/reading/model.js';
 import {api,message,ApiError,isFeatureDisabled} from '#lib/ui/client.js';
 import {player,playMedia,playbackSnapshot,alignPlayback,stopPlayback} from '#lib/playback/client.svelte.js';
-import {timelinePosition,canControl,compatibleSource,type RoomState,type PartySettings,type PartyTimeline,type PartyMessage,type PartyMessages} from './model';
+import {timelinePosition,canControl,compatibleSource,inSyncSeconds,tooFarSeconds,type RoomState,type PartySettings,type PartyTimeline,type PartyMessage,type PartyMessages} from './model';
 import {openPartyLine,type PartyLine} from './line';
 export const syncedPlayer=$state({room:null as RoomState|null,userId:'',busy:false,notice:'',changing:false,joining:false,unavailableMediaId:null as string|null});
 let unavailableSource:string|null=null;
@@ -69,13 +69,39 @@ export function reloadSynced(){
   reload=true;reloadedAt=performance.now();void pollSynced();
   return true;
 }
+/** This person's line is too slow for what everyone gets: from now on they get a stream of their own with fewer bits. */
+let lowered:{roomId:string;bitrate:number}|null=null;
+const lowestBitrate=700_000,lowerBitrate=4_000_000;
+function takeLower(room:RoomState){
+  const quality=player.session?.quality;
+  if(!room.lower||room.mediaType!=='video'||lowered?.roomId===room.id||!quality?.allowTranscode||!matchesPlayback(room))return;
+  lowered={roomId:room.id,bitrate:Math.round(Math.max(lowestBitrate,Math.min(lowerBitrate,Math.min(quality.bitrate??Infinity,quality.bitrateLimit)/2)))};
+  reload=true;
+}
+function bitrateIn(room:RoomState){return lowered?.roomId===room.id&&room.mediaType==='video'?{maxBitrate:lowered.bitrate}:{};}
 /** The player is where it was sent: look again at where the party is. */
 export function realignSynced(){align();}
 function remember(id:string|null){if(id)sessionStorage.setItem('coast:synced',id);else sessionStorage.removeItem('coast:synced');}
+/** The timeline this player last followed, and whether it has been at the party's place since. */
+let followed:RoomState|null=null,together=false,behindSince=0;
+/** If nobody came back by then, this player goes to the party after all. */
+const staysBehindMs=8_000;
 function align(force=false){
   if(reader.session?.shared)return;
   const r=syncedPlayer.room;if(r?.mediaType==='reading'){if(matchesReading(r)&&!reader.syncing)void alignReading(r.reading??null).catch(cause=>syncedPlayer.notice=message(cause));return;}if(!r||syncedPlayer.changing||player.loading||!player.session||!matchesPlayback(r))return;
-  alignPlayback({positionSeconds:Math.max(0,Math.min(r.durationSeconds,timelinePosition(r,Date.now()+offset)+syncPreferences.offsetSeconds)),paused:r.paused||r.bufferingPaused||timelinePosition(r,Date.now()+offset)>=r.durationSeconds-0.1,force});
+const now=Date.now()+offset,place=timelinePosition(r,now),target=Math.max(0,Math.min(r.durationSeconds,place+syncPreferences.offsetSeconds)),waits=r.bufferingPaused&&!r.paused;
+  const at=playbackSnapshot()?.positionSeconds??target;
+  // Whether somebody chose another place, or this is only where the party has come to by itself.
+  if(!followed||followed.id!==r.id||followed.mediaId!==r.mediaId||Math.abs(timelinePosition(followed,now)-place)>0.5)together=false;
+  followed=r;
+  if(Math.abs(at-target)<=inSyncSeconds){together=true;behindSince=0;}
+  const mine=r.participants.find(person=>person.userId===syncedPlayer.userId);
+  if(!force&&together&&!mine?.coming&&r.bufferingPolicy==='together'&&!r.paused&&!waits&&target-at>inSyncSeconds&&target-at<=tooFarSeconds){
+    // Fallen behind: the others come back here, so nothing is missed. Coast hears of it with the next heartbeat.
+    behindSince||=Date.now();
+    if(Date.now()-behindSince<staysBehindMs){alignPlayback({positionSeconds:at,paused:false});void pollSynced();return;}
+  }
+  alignPlayback({positionSeconds:target,paused:r.paused||waits||place>=r.durationSeconds-0.1,force,close:waits});
 }
 export async function startSynced(){
   loadSyncPreferences();
@@ -124,7 +150,7 @@ export async function joinSynced(room:RoomState){
     const previous=syncedPlayer.room;if(previous&&previous.id!==room.id)await api(`synced/${previous.id}/leave`,{});
     if(epoch!==generation)return;
     syncedPlayer.room=room;
-    if(room.mediaId){if(room.mediaType==='reading'){if(!matchesReading(room))await attachReading(await api<ReadingSessionView>(`reading/${room.mediaId}/matching`,{edition:room.edition}));}else{if(reader.session)await closeReading();await playMedia(room.mediaId,{mediaType:room.mediaType,edition:room.edition,expectedDuration:room.durationSeconds,fromStart:true,startSeconds:placeOf(room)});}}
+    if(room.mediaId){if(room.mediaType==='reading'){if(!matchesReading(room))await attachReading(await api<ReadingSessionView>(`reading/${room.mediaId}/matching`,{edition:room.edition}));}else{if(reader.session)await closeReading();await playMedia(room.mediaId,{mediaType:room.mediaType,edition:room.edition,expectedDuration:room.durationSeconds,fromStart:true,startSeconds:placeOf(room),...bitrateIn(room)});}}
     if(epoch!==generation)return;
     const attached=room.mediaId?await attachPrepared(room.id,room.mediaType==='reading'?reader.session!.id:player.session!.id,room.mediaType==='reading'):await api<RoomState>(`synced/${room.id}/join`,{revision:room.revision});
     if(epoch!==generation)return;
@@ -178,13 +204,16 @@ export async function leaveSynced(keepPlaying=syncPreferences.keepPlaying){
   if(r)await api(`synced/${r.id}/leave`,{}).catch(()=>{});
   if(!keepPlaying){await stopPlayback();if(reader.session)await closeReading();}
 }
+let hurry:ReturnType<typeof setTimeout>|undefined;
+/** This player began to load. The sooner Coast hears of it, the less the others go back. */
+export function loadingInParty(){void pollSynced();}
 export async function pollSynced(){
   const r=syncedPlayer.room;if(!r||polling||syncedPlayer.busy||syncedPlayer.changing)return;
   polling=true;const started=Date.now(), epoch=generation;
   try{
     const snapshot=playbackSnapshot();
     const unavailable=!!r.mediaId&&(sourceKey(r)===unavailableSource||r.mediaType!=='reading'&&!!snapshot?.unavailable);
-    const {chat,...next}=await api<RoomState&{chat?:PartyMessages}>(`synced/${r.id}/heartbeat`,{...(line&&!line.up?{after:line.last??0}:{}),buffering:!reader.session?.shared&&!!r.mediaId&&!unavailable&&(r.mediaType==='reading'?!matchesReading(r)||reader.loading||reader.rendering:!snapshot||snapshot.buffering),unavailable});
+    const {chat,...next}=await api<RoomState&{chat?:PartyMessages}>(`synced/${r.id}/heartbeat`,{...(line&&!line.up?{after:line.last??0}:{}),buffering:!reader.session?.shared&&!!r.mediaId&&!unavailable&&(r.mediaType==='reading'?!matchesReading(r)||reader.loading||reader.rendering:!snapshot||snapshot.buffering),unavailable,...(snapshot&&r.mediaType!=='reading'&&matchesPlayback(r)?{positionSeconds:Math.max(0,snapshot.positionSeconds-syncPreferences.offsetSeconds),revision:r.revision}:{})});
     if(epoch!==generation||syncedPlayer.room?.id!==r.id||syncedPlayer.changing||next.revision<syncedPlayer.room.revision)return;
     offset=Date.parse(next.serverTime)-(started+Date.now())/2;lastResponse=Date.now();
     if(chat)line?.receive(chat);
@@ -193,6 +222,7 @@ export async function pollSynced(){
     }
     if(unavailableSource!==null&&unavailableSource!==sourceKey(next))clearUnavailable();
     syncedPlayer.room=next;
+    takeLower(next);
     if(reader.session?.shared)return;
     if(!next.mediaId&&reader.session)await closeReading();
     if(!next.mediaId&&player.session){syncedPlayer.changing=true;try{await stopPlayback();}finally{syncedPlayer.changing=false;}}
@@ -204,7 +234,7 @@ export async function pollSynced(){
           const session=await api<ReadingSessionView>(`reading/${next.mediaId}/matching`,{edition:next.edition});
           await attachReading(session,epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared?AbortSignal.abort():undefined);
         }
-        else {if(reader.session)await closeReading();if(epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared)return;await playMedia(next.mediaId,{mediaType:next.mediaType,edition:next.edition,expectedDuration:next.durationSeconds,fromStart:true,startSeconds:placeOf(next)});}
+        else {if(reader.session)await closeReading();if(epoch!==generation||syncedPlayer.room?.id!==r.id||reader.session?.shared)return;await playMedia(next.mediaId,{mediaType:next.mediaType,edition:next.edition,expectedDuration:next.durationSeconds,fromStart:true,startSeconds:placeOf(next),...bitrateIn(next)});}
         if(reader.session?.shared)return;
         if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;
         const attached=await attachPrepared(r.id,next.mediaType==='reading'?reader.session!.id:player.session!.id,next.mediaType==='reading');
@@ -215,7 +245,11 @@ export async function pollSynced(){
     }
     align();
   }catch(cause){if(epoch!==generation||syncedPlayer.room?.id!==r.id)return;syncedPlayer.notice=message(cause);if(isFeatureDisabled(cause)){await leaveSynced(true);return;}if(cause instanceof ApiError&&[401,403,404].includes(cause.status)){await leaveSynced(reader.session?.shared?true:syncPreferences.keepPlaying);alignPlayback({positionSeconds:0,paused:true});}else if(Date.now()-lastResponse>15000)alignPlayback({positionSeconds:playbackSnapshot()?.positionSeconds||0,paused:true});}
-  finally{polling=false;followLine();}
+  finally{
+    polling=false;followLine();
+    // While everyone waits, each moment until the next heartbeat is one they all sit through.
+    if(syncedPlayer.room?.bufferingPaused&&!syncedPlayer.room.paused&&!hurry)hurry=setTimeout(()=>{hurry=undefined;void pollSynced();},500);
+  }
 }
 export async function restoreSynced(){
   if(reader.session?.shared)return;

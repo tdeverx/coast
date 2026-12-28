@@ -125,7 +125,7 @@
 </script>
 
 <!-- A button cannot hold buttons, so there it lies under what is inside. -->
-{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
+{#snippet inside()}{#if art}<span class="art"><Fade edge="left"><Fade edge="left"><img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /></Fade></Fade>{#if whole !== undefined}<Swap by="fade" fit={false} what={whole ? art : undefined}>{#snippet children(art)}<img data-cover="out" {@attach unbroken} src={art} alt="" draggable="false" /><Shade edge="left" /><Shade edge="bottom" />{/snippet}</Swap>{/if}</span>{/if}{#if onclick && holds}<button class="under" data-hit type="button" data-lg-whole bind:this={under} aria-label={label} aria-pressed={pressed} aria-expanded={expanded ?? tells.open} aria-busy={busy || undefined} aria-disabled={off} disabled={disabled || undefined} onclick={press}></button>{/if}<span class="inside" data-ends={nest ? (size === 'panel' ? 'all' : '') : undefined} data-ink={ink}>{@render children?.()}</span>{/snippet}
 
 {#if made !== 'fill' && made !== 'line' && made !== 'none' && !plain}
   <Material {as} bind:element class="coastal-surface" data-body data-lg-anchored={anchored ? '' : undefined} data-material={made} data-shape={shape} data-size={size} data-nest={nested} data-fit={fit ? '' : undefined} data-leads={leads ? '' : undefined}
@@ -188,11 +188,7 @@
   /* Until the renderer is ready, or when there is none. */
   :global(.coastal-surface[data-lg-fallback]) { background: var(--fill-shade); }
   /* Its own ink from here on: the words, the tint and the shimmer all take it. */
-  :global(.coastal-surface[data-danger]) { --ink: var(--danger); color: var(--ink); }
-  :global(.coastal-surface[data-tinted='success']) { --ink: var(--success); color: var(--ink); }
-  :global(.coastal-surface[data-tinted='warning']) { --ink: var(--warning); color: var(--ink); }
-  :global(.coastal-surface[data-tinted='info']) { --ink: var(--info); color: var(--ink); }
-  :global(.coastal-surface[data-tinted='danger']) { --ink: var(--danger); color: var(--ink); }
+  :global(.coastal-surface:is([data-danger], [data-tinted]:not([data-tinted='']))) { --ink: var(--tone); color: var(--ink); }
   :global(.coastal-surface[data-press]) { cursor: pointer; text-decoration: none; }
   :global(.coastal-surface:is(:disabled, [aria-disabled='true'])) { cursor: default; }
   /* Pulling at it is not selecting its text. */
@@ -219,11 +215,10 @@
   :global(.coastal-surface[data-fit]) > .inside { justify-content: safe center; }
   /* Under everything else, and inside the corner. It takes no part in what is pressed. */
   .art { position: absolute; inset: 0; border-radius: inherit; corner-shape: inherit; overflow: clip; pointer-events: none; }
-  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .art ~ .inside { position: relative; }
   /* On a picture a light tint can disappear, so there a body is a shade. */
   .art ~ .inside :global(.coastal-surface[data-material='fill']) { background: var(--fill-shade); }
-  .under { position: absolute; inset: 0; padding: 0; border: 0; border-radius: inherit; corner-shape: inherit; background: none; cursor: pointer; }
+  .under { pointer-events: inherit; border-radius: inherit; corner-shape: inherit; }
   :global(.coastal-surface[data-holds]) > .inside { position: relative; pointer-events: none; }
   /* Only what is a button itself is pressed instead of it. */
   :global(.coastal-surface[data-holds] .coastal-surface:not([data-press], [data-holds])) { pointer-events: none; }

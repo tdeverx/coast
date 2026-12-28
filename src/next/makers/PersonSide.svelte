@@ -23,7 +23,7 @@
 
 <Stack>
   <Profile name={who?.name ?? ''} art={who?.art} line={who?.line} href={whole} />
-  {#if failed}<Empty icon="info" title="This didn’t load" line="Coast did not answer. Try again in a moment." />
+  {#if failed}<Empty icon="warning" title="This didn’t load" line="Coast did not answer. Try again in a moment." />
   {:else if !read}<Waiting as="tiles" />
   {:else}{@render cells('In your library', here)}{@render cells('Not yet', away)}{/if}
   <Cells label="More"><Cell icon="friends" label="Everything they made" opens onclick={() => void goto(whole)} /></Cells>

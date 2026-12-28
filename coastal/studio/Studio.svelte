@@ -72,8 +72,8 @@
   </Stack>{:else}{@render (options ?? last)?.(id)}{/if}
 {/snippet}
 {#snippet behind()}
-  {#if pattern && !art}<canvas aria-hidden="true" {@attach painted}></canvas>{/if}
-  <Swap id={art} what={art} by="fade">{#snippet children(art)}<img src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
+  {#if pattern && !art}<canvas data-cover="out" aria-hidden="true" {@attach painted}></canvas>{/if}
+  <Swap id={art} what={art} by="fade">{#snippet children(art)}<img data-cover="out" src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small)}</div>{/snippet}
 {#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle">{@render thing(true)}</div>{/if}</div>{/snippet}
@@ -95,7 +95,6 @@
   article { --beside: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-section); min-height: 100svh; box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--reach-blur) var(--space-edge); pointer-events: auto; }
   .behind, .all { position: absolute; inset: 0; overflow: hidden; }
   .fill { position: relative; min-height: var(--high); box-sizing: border-box; padding-block: var(--reach-blur); }
-  img, canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   /* Clear of the bar along the top, and of the side for as much of that as is there. */
   .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }
   /* In the middle of the screen from top to foot too, when nothing stands along the foot. */

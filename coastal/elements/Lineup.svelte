@@ -96,7 +96,7 @@
 
 {#snippet piece({ name, head, minutes, art }: (typeof all)[number], id?: string)}
   <span class="piece" data-corner {@attach high(minutes)}>
-    {#if art}<img src={art} alt="" draggable="false" />{/if}<span class="shade"><Shade /></span>{#if onopen && !onmove}<span class="shade" data-tint></span>{/if}
+    {#if art}<img data-cover="out" src={art} alt="" draggable="false" />{/if}<span class="shade"><Shade /></span>{#if onopen && !onmove}<span class="shade" data-tint></span>{/if}
     <span class="words"><span class="head"><Text role="long" counts>{head}</Text>{#if id && onout}<Button bare size="small" material="clear" icon="close" label={`Take out ${name}`} onclick={() => onout(id)} />{/if}</span><Text lines={1}>{name}</Text></span>
   </span>
 {/snippet}
@@ -120,7 +120,7 @@
   button { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
   /* by hand: never so low that its words don't fit, with room above, between and below them */
   .piece { --long: 0; --corner: var(--radius); --side: max(calc(var(--long) * var(--minute)), calc(var(--size-control) + 3 * var(--space-gap))); position: relative; display: block; height: var(--side); overflow: hidden; background: var(--fill-quiet); }
-  img, .shade { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .shade { position: absolute; inset: 0; }
   .words { position: absolute; inset: var(--space-gap); display: flex; flex-direction: column; justify-content: space-between; }
   .head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-nest); }
 </style>

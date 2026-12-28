@@ -55,7 +55,7 @@
 
 <div class="edge" class:above data-at={at} data-by={by} data-falloff={within ? undefined : falloff} data-within={within || undefined} data-closed={closed || undefined} data-here={(side && (share > 0 || railed > 0)) || undefined} data-lg-live={rail === undefined ? undefined : ''} aria-hidden="true" {@attach measure} {@attach side ? part('--whole', () => here, 'push', { hear: (now) => (share = Math.min(1, Math.max(0, now))) }) : by === 'focus' ? deepen(() => shown, (now) => (share = now)) : slide(() => here, 'push')} {@attach side && part('--rail', () => !!rail, 'push', { hear: (now) => (railed = Math.min(1, Math.max(0, now))) })} {@attach follow('--stands', () => stands)}>
   <!-- Under the blur, so the glass softens it like anything else it sees. -->
-  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img {@attach unbroken} src={picture} alt="" />{/snippet}</Swap></div>
+  <div class="art" style:mask-image={fading(at, 'var(--canvas)')}><Swap id={last} what={last} by="fade">{#snippet children(picture)}<img data-cover {@attach unbroken} src={picture} alt="" />{/snippet}</Swap></div>
   {#snippet dark()}
     {#if side && shade}
       <div class="dim" {@attach whole()}><div class="dark"><Shade edge={at} /></div><div class="dark past"><Shade /></div><div class="dark throughout"><Shade /></div></div>
@@ -121,7 +121,7 @@
   [data-at='right'] .past { inset: 0 0 0 calc(100% - var(--space-section)); }
   [data-at='left'] .past { inset: 0 calc(100% - var(--space-section)) 0 0; }
   /* It shows through the dark, so words can be read on any picture. */
-  img { opacity: var(--opacity-shade); display: block; width: 100%; height: 100%; object-fit: cover; }
+  img { opacity: var(--opacity-shade); }
   .edge > :global(.coastal-edge) { width: 100%; height: 100%; }
   .edge[data-within] > :global(.coastal-edge) { position: absolute; inset: 0; }
 </style>
