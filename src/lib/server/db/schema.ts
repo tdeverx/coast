@@ -76,6 +76,8 @@ export type UserSettings = {
   seasonalEffects?: import('../../seasonal/preferences').SeasonalPreferences;
   originalTitles?: boolean;
   monochromeMissing?: boolean;
+  /** Where the new interface keeps its colours all the same. */
+  monochromeExcept?: import('../../media/grey-areas').GreyArea[];
   sanitizeOddReadingPages?: boolean;
   region?: string;
   theme?: 'dark' | 'light' | 'system';

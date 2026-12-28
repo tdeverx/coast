@@ -13,6 +13,7 @@ import { socialCategories, type Audience } from '#lib/social/model.js';
 import { howOf, noticeKinds, setOf, sets, switched, type Fewer, type How, type NoticeKind, type NoticeSet, type NoticeSettings } from '#lib/notifications/calm.js';
 import { wordsFor } from '../notes/fewer';
 import { keepsPictures } from '../kept';
+import type { GreyArea } from '#lib/media/grey-areas.js';
 import type { Choice, Setting, Value } from './kinds';
 
 /** What a setting is read from. */
@@ -74,6 +75,7 @@ export function read(setting: Setting, account: Account): Value {
     case 'rail': return settings.miniSidebar !== false;
   }
   if (key.startsWith('notices.how.')) return howOf(settings, key.slice(12) as NoticeKind);
+  if (setting.id.startsWith('grey-')) return !settings.monochromeExcept?.includes(setting.id.slice(5) as GreyArea);
   if (setting.id.startsWith('sees-')) return settings.social?.sections?.[key.split('.')[2] as 'details'] ?? 'same';
   if (setting.id.startsWith('themes-') && setting.kind === 'several') { const gone = new Set<string>(seasons(account).disabledThemes); return themes(setting).filter((one) => !gone.has(one)); }
   if (key.startsWith('collection.')) return Object.entries(collectionPreferences(settings.collection)[key.slice(11) as 'screen']).filter(([, on]) => on).map(([rule]) => rule);
@@ -111,6 +113,7 @@ export function write(setting: Setting, value: Value, account: Account): Saved {
     case 'numbers': return { device: { numbers: value ? 'on' : 'off' } };
   }
   if (key.startsWith('notices.how.')) return { patch: heard({ [key.slice(12)]: value as How }) };
+  if (setting.id.startsWith('grey-')) { const area = setting.id.slice(5) as GreyArea, others = (settings.monochromeExcept ?? []).filter((one) => one !== area); return { patch: { monochromeExcept: value ? others : [...others, area] } }; }
   if (setting.id.startsWith('sees-')) return sees({ sections: { ...social(account).sections, [key.split('.')[2]]: value === 'same' ? undefined : value } });
   if (setting.id.startsWith('themes-') && setting.kind === 'several') { const on = new Set(value as string[]), mine = new Set(themes(setting)), gone = new Set<string>(seasons(account).disabledThemes); return season({ disabledThemes: themeIds.filter((one) => (mine.has(one) ? !on.has(one) : gone.has(one))) }); }
   if (key.startsWith('collection.')) { const all = collectionPreferences(settings.collection), on = new Set(value as string[]), kind = key.slice(11) as 'screen'; return { patch: { collection: { ...all, [kind]: Object.fromEntries(Object.keys(all[kind]).map((rule) => [rule, on.has(rule as CollectionRule)])) } } }; }

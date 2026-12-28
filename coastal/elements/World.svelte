@@ -88,7 +88,8 @@
     rest = link.glide((dt) => { moving?.on(Math.min(dt, 0.1), pace); return (scrolls = near || !settled()); }); // by hand: after a pause it does not jump
   });
   $effect(() => () => rest());
-  $effect(() => { void grey.on; moving?.draw(); });
+  // Pointed at, all on it has its colours, see `Look`. Those of a planet go round outside of that, so the whole of it says so.
+  $effect(() => { void grey.on; void near; moving?.draw(); });
   let under = $state.raw<HTMLCanvasElement[]>([]), shut = $state(false);
   /** There is glass over it, also while that goes. Without this it would have to read a wall that still moves anew each time. */
   let covered = $state(false);
@@ -100,7 +101,7 @@
 
 {#snippet picture(art: string | undefined)}{#if art}<img data-cover="out" src={art} alt="" draggable="false" onerror={gone} />{/if}{/snippet}
 
-<div class="world" data-as={as} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
+<div class="world" data-as={as} data-greys={near ? 'off' : undefined} {@attach here.watch} {@attach share('--near', () => near, 'push')} {@attach share('--slid', () => near, 'push', { hear: (now) => { pace = Math.max(0, now); } })} {@attach share('--aside', () => aside, 'refocus')}>
   <div class="body" {@attach drawn} {@attach share('--named', () => as === 'wall' && !near, 'push', { hear: (now) => { named = Math.min(1, Math.max(0, now)); if (!scrolls) moving?.draw(); } })}>
     {#if as === 'planet'}
       <canvas class="round-it" data-part="behind"></canvas>

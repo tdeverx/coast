@@ -1,5 +1,5 @@
 // A wall of posters that leans: where each one stands, and the drawing of it. The glass sets straight whatever leans in the page, so the wall is one drawn picture.
-import { isGrey } from '../materials/grey';
+import { greysAt, isMarked } from '../materials/grey';
 import { drew } from '../materials/liquid-glass/vendor/capture/media';
 
 export type Spot = { slot: string; column: number; x: number; y: number; width: number; height: number; of: number };
@@ -53,19 +53,19 @@ export function cornered(pen: CanvasRenderingContext2D, { x, y, width, height }:
   pen.closePath();
 }
 
-export type Look = { gap: number; corner: number; sharp: number };
+export type Look = { gap: number; corner: number; sharp: number; /** What is not there is in black and white now. */ greys?: boolean };
 export type Frame = { pen: CanvasRenderingContext2D; part: string; width: number; height: number; went: number; picture: (of: number) => HTMLImageElement | undefined; look: Look };
 /** What is drawn. `first` is where its posters begin among the pictures, `pace` how far it goes in a second. `spots` says what is on it now, and `paint` draws that on each of its canvases. */
 export type Drawing<One extends { slot: string; column: number; of: number } = any> = { pace: (height: number) => number; first: number; spots: (width: number, height: number, went: number, many: number, look: Look) => One[]; paint: (frame: Frame, spots: One[]) => void };
 
 /** A picture that fills its place, with the one corner. */
-export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 'width' | 'height'>, corner: number, picture: HTMLImageElement, dark = 0) {
+export function pin(pen: CanvasRenderingContext2D, spot: Pick<Spot, 'x' | 'y' | 'width' | 'height'>, corner: number, picture: HTMLImageElement, dark = 0, greys = false) {
   const { naturalWidth: from, naturalHeight: high } = picture, fills = Math.max(spot.width / from, spot.height / high), cut = { width: spot.width / fills, height: spot.height / fills };
   pen.save();
   if (corner) { cornered(pen, spot, corner); pen.clip(); }
   pen.drawImage(picture, (from - cut.width) / 2, (high - cut.height) / 2, cut.width, cut.height, spot.x, spot.y, spot.width, spot.height);
   // Of something that is not there. Safari has no filter for what is drawn, so all of its colour is taken off in one more step.
-  if (isGrey(picture.src)) { pen.globalCompositeOperation = 'saturation'; pen.fillRect(spot.x, spot.y, spot.width, spot.height); pen.globalCompositeOperation = 'source-over'; }
+  if (greys && isMarked(picture.src)) { pen.globalCompositeOperation = 'saturation'; pen.fillRect(spot.x, spot.y, spot.width, spot.height); pen.globalCompositeOperation = 'source-over'; }
   if (dark) { pen.globalAlpha = dark; pen.fillRect(spot.x, spot.y, spot.width, spot.height); }
   pen.restore();
 }
@@ -77,6 +77,7 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
   const draw = () => {
     const { clientWidth: wide, clientHeight: tall } = main;
     if (!wide || !tall) return;
+    const greys = greysAt(main);
     const now = deal(spots(wide, tall, went, many, look), [...pictures.keys()].filter((at) => at >= first && pictures[at]).map((at) => at - first));
     for (const canvas of canvases) {
       const { clientWidth: width, clientHeight: height } = canvas, pen = canvas.getContext('2d', { willReadFrequently: false });
@@ -86,7 +87,7 @@ export function drawnOn<One extends { slot: string; column: number; of: number }
       pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, w, h);
       pen.scale(w / width, h / height); pen.translate(width / 2, height / 2);
       pen.imageSmoothingQuality = 'high';
-      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look, picture: (of) => pictures[of] };
+      const frame: Frame = { pen, part: canvas.dataset.part ?? '', width, height, went, look: { ...look, greys }, picture: (of) => pictures[of] };
       pen.save(); paint(frame, now); pen.restore();
       over?.(frame);
       drew(canvas);
@@ -108,12 +109,12 @@ const PAGE = 0.36;
 
 /** A poster as it is on a wall, cut out and as large as it is drawn. A wall that scrolls draws a dozen of them with every picture, and making each small and round again every time is most of that work. */
 const cut = new WeakMap<HTMLImageElement, { as: string; canvas: HTMLCanvasElement }>();
-function ready(picture: HTMLImageElement, { width, height }: Pick<Spot, 'width' | 'height'>, { corner, sharp }: Look, dark: number) {
-  const as = [width, height, corner, sharp, dark, isGrey(picture.src)].join(' '), had = cut.get(picture);
+function ready(picture: HTMLImageElement, { width, height }: Pick<Spot, 'width' | 'height'>, { corner, sharp, greys = false }: Look, dark: number) {
+  const as = [width, height, corner, sharp, dark, greys && isMarked(picture.src)].join(' '), had = cut.get(picture);
   if (had?.as === as) return had.canvas;
   const canvas = Object.assign(document.createElement('canvas'), { width: Math.ceil(width * sharp), height: Math.ceil(height * sharp) }), pen = canvas.getContext('2d')!;
   pen.scale(canvas.width / width, canvas.height / height); pen.imageSmoothingQuality = 'high';
-  pin(pen, { x: 0, y: 0, width, height }, corner, picture, dark);
+  pin(pen, { x: 0, y: 0, width, height }, corner, picture, dark, greys);
   cut.set(picture, { as, canvas });
   return canvas;
 }

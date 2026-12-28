@@ -3,7 +3,8 @@
   import { onMount, tick, untrack, type Snippet } from 'svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { Caption, Dock, Edge, Frame, Player, Reel, Stack, Stage, Swap, Greys, Weather, blurs, device, grey, screen, softer, theme, watchDevice, type NoteContent } from 'coastal';
+  import { greyAreaAt, isGreyIn, type GreyArea } from '#lib/media/grey-areas.js';
   import Picking from './card/Picking.svelte';
   import Grown from './card/Grown.svelte';
   import { growing } from './card/growing.svelte';
@@ -71,8 +72,9 @@
   // How the cards look is kept with the account, and read from it whenever that is.
   $effect(() => cards.take(user?.settings.cards));
 
-  // What is not there is in black and white, where someone wants that. Guests have no library, so nothing is missing for them.
-  $effect(() => { grey.on = !!user && yours.account.settings.monochromeMissing !== false; });
+  // What is not there is in black and white, where someone wants that. Guests have no library, so nothing is missing for them. The page says it for everything but the search and the side.
+  const isGrey = (area: GreyArea) => !!user && isGreyIn(area, yours.account.settings);
+  $effect(() => { grey.on = isGrey(greyAreaAt(page.url.pathname)); });
   $effect(() => () => { grey.on = false; });
 
   // Nights and weeks are counted where someone is, and only their browser knows where that is.
@@ -275,15 +277,15 @@
 {#snippet bar()}
   <Dock at="top" shown={!hub.over && !over && !full} whole={alone} start={screen.phone ? hub.corner : undefined} leave={hub.open ? hub.rest : wide} under={hub.below}>
     <!-- An open page's own choices take the place of the pages on a phone. Where there is room they stand after the search, until that opens. -->
-    {#snippet beside(room)}<Stack across><SearchBar {room} back={!hub.corner} small={screen.phone && (hub.corner ? true : 'beside')} />{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
+    {#snippet beside(room)}<Stack across><Greys on={isGrey('search')}><SearchBar {room} back={!hub.corner} small={screen.phone && (hub.corner ? true : 'beside')} /></Greys>{@const corner = search.open || screen.phone ? undefined : hub.corner}<Swap fit id={corner && 'corner'} what={corner}>{#snippet children(corner)}{@render corner()}{/snippet}</Swap></Stack>{/snippet}
   </Dock>
   <!-- The bar of a page steps aside for whatever has the whole screen, and for the open search on a phone. -->
   {#if foot.is}{@render foot.is(free && !said)}{/if}
 {/snippet}
 
-{#snippet blur()}<Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} />{/snippet}
+{#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
-{#snippet beside()}<HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} />{/snippet}
+{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} /></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
@@ -300,7 +302,7 @@
 {#snippet held()}<Whole {playback} {reading} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
-{#snippet toast()}<Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /><Picking /><Putting />{/snippet}
+{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

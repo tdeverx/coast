@@ -23,6 +23,7 @@ import { levelOf, mayChange, mayMakeAdmin, reaches, type AdminArea, type AdminAr
 import { AppError } from '../security/errors';
 import { forgetGates } from './gate.server.js';
 import { cardPlacesSchema } from '../../card-places';
+import { greyAreas } from '../../media/grey-areas';
 import { describeDevice, type SignInMethod } from '#lib/auth/sign-in.js';
 
 export interface SessionUser {
@@ -543,6 +544,7 @@ const userSettingsPatchSchema = v.partial(v.object({
   seasonalEffects: seasonalPreferencesSchema,
   originalTitles: v.boolean(),
   monochromeMissing: v.boolean(),
+  monochromeExcept: v.pipe(v.array(v.picklist(greyAreas)), v.maxLength(greyAreas.length), v.check((areas) => new Set(areas).size === areas.length, 'An area is named once.')),
   sanitizeOddReadingPages: v.boolean(),
   region: v.pipe(v.string(), v.regex(/^[A-Z]{2}$/)),
   theme: v.optional(v.picklist(['dark', 'light', 'system'])),

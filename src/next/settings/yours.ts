@@ -2,6 +2,7 @@
 import { collectionCategories, collectionRules } from '#lib/collection/preferences.js';
 import { effectOptions, presetOptions, presets, themeGroups, type PresetId } from '#lib/seasonal/catalog.js';
 import { aboutEmail, emailKinds } from '#lib/emails/model.js';
+import type { GreyArea } from '#lib/media/grey-areas.js';
 import type { NoticeKind } from '#lib/notifications/calm.js';
 import { choices, languages, number, one, onOff, several, slider, type Choice, type Setting, type Tab, type Value } from './kinds';
 
@@ -19,6 +20,13 @@ const part = (field: string, label: string, icon: Setting['icon'], from: keyof t
 
 /** What happens to one kind of notice. */
 const hears = (kind: NoticeKind, label: string, icon: Setting['icon']) => one(`hear-${kind}`, label, icon, [{ value: 'say', label: 'Say it', line: 'In the pill, and in Activity' }, { value: 'keep', label: 'Keep it', line: 'Only in Activity' }, { value: 'off', label: 'Off' }], { keeps: `notices.how.${kind}`, own, also: 'notify alerts mute' });
+
+/** One part of Coast where what is missing can be in black and white. */
+const grey = (area: GreyArea, label: string, icon: Setting['icon'], line?: string) => onOff(`grey-${area}`, label, icon, true, { keeps: 'monochromeExcept', needs: 'missing', line, also: 'black and white missing unavailable monochrome grey gray' });
+
+/** What is a page of its own over its tab, by how its groups begin. */
+export const deeper: Record<string, string> = { mix: 'Your own mix', grey: 'Black and white' };
+export const deeperOf = (group: string) => Object.keys(deeper).find((id) => group === id || group.startsWith(`${id}-`));
 
 export const yours: Tab[] = [
   { id: 'profile', label: 'Profile', icon: 'user', groups: [
@@ -104,10 +112,15 @@ export const yours: Tab[] = [
     { id: 'titles', name: 'Titles', settings: [
       onOff('original-titles', 'Original titles', 'uppercase', false, { keeps: 'originalTitles', also: 'language foreign name' }),
       one('region', 'Region', 'globe', choices({ auto: 'Automatic', GB: 'United Kingdom', US: 'United States', DE: 'Germany', FR: 'France', NL: 'Netherlands', JP: 'Japan' }), { keeps: 'region', line: 'For dates and age ratings', also: 'country release' }),
-      onOff('missing', 'Black and white if missing', 'image', true, { keeps: 'monochromeMissing', also: 'unavailable artwork monochrome grey' }),
       onOff('wide', 'Use the full width', 'fullscreen', false, { keeps: 'fullWidth', also: 'layout wide screen' }),
       // New: Coast has no such preference yet.
       onOff('rail', 'Mini sidebar', 'friends', true, { keeps: 'miniSidebar', line: 'Friends along the side', also: 'rail strip compact hub friends faces' }),
+    ] },
+    { id: 'grey', name: 'Missing titles', settings: [onOff('missing', 'Black and white if missing', 'image', true, { keeps: 'monochromeMissing', also: 'unavailable artwork monochrome grey gray' })] },
+    // New: the classic interface has it everywhere or nowhere.
+    { id: 'grey-where', name: 'Where', settings: [
+      grey('for-you', 'For You', 'home'), grey('upcoming', 'Upcoming and calendar', 'clock'), grey('library', 'Library and lists', 'library'),
+      grey('titles', 'Title pages', 'film', 'Also collections, worlds and people'), grey('search', 'Search', 'search'), grey('side', 'Sidebar and notifications', 'bell'),
     ] },
     // New: Coast has no such preference yet. What everything is made of is a page of its own, `yours/Theme.svelte`, and is kept on the device, as the blur is.
     { id: 'theme', name: 'Theme', settings: [] },
