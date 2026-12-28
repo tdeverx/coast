@@ -1,6 +1,6 @@
 <!-- An account made by hand. Whoever makes it hands over the username and the password. -->
 <script lang="ts">
-  import { Button, Cell, Cells, Field, Picker, Section, Stack } from 'coastal';
+  import { Button, Cell, Cells, Field, Picker, Stack } from 'coastal';
   import { ApiError, message } from '#lib/ui/client.js';
   import { page } from '$app/state';
   import { told } from '../notes/told';
@@ -23,8 +23,7 @@
   };
 </script>
 
-<Section title="Make an account" list>
-  <Stack onsend={make}>
+<Stack onsend={make}>
     <Cells label="Make an account" disabled={busy} message={wrong || 'You hand over the username and password yourself.'} state={wrong ? 'wrong' : undefined}>
       <Cell icon="atSign" label="Username"><Field required length={32} autocomplete="off" state={gone ? 'wrong' : username && met(names) ? 'good' : 'info'} message={gone ? 'Already taken' : undefined} rules={names} bind:value={username} /></Cell>
       <Cell icon="key" label="Password"><Field kind="password" required length={128} autocomplete="new-password" state={password && met(words) ? 'good' : 'info'} rules={words} bind:value={password} /></Cell>
@@ -33,4 +32,3 @@
     </Cells>
     <Button tinted submit wide label="Make account" {busy} disabled={!good} />
   </Stack>
-</Section>

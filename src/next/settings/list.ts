@@ -12,12 +12,12 @@ export type { Choice, Group, Setting, Tab, Value } from './kinds';
 export { jellyfin, parts, server, yours };
 
 export type Found = Setting & {
-  /** The tab it is in, and how to get there. */
+  /** What it stands under, and how to get there. */
   in: string; path: string[];
 };
-const places = (side: string, tabs: typeof yours): Found[] => tabs.flatMap((tab) => tab.groups.flatMap((group) => group.settings.map((setting) => ({ ...setting, in: deeper[deeperOf(group.id) ?? ''] ?? tab.label, path: [side, tab.id, ...[deeperOf(group.id) ?? []].flat()] }))));
+const places = (tabs: typeof yours): Found[] => tabs.flatMap((tab) => tab.groups.flatMap((group) => group.settings.map((setting) => ({ ...setting, in: deeper[deeperOf(group.id) ?? ''] ?? tab.label, path: ['you', tab.id, ...[deeperOf(group.id) ?? []].flat()] }))));
 const ofServices = (side: string, services: typeof logins): Found[] => services.flatMap(({ id, name, groups }) => groups.flatMap(({ settings }) => settings.map((setting) => ({ ...setting, in: name, path: [side, 'services', id] }))));
-export const all: Found[] = [...places('you', yours), ...ofServices('you', logins), ...places('server', server), ...ofServices('server', connected)];
+export const all: Found[] = [...places(yours), ...ofServices('you', logins), ...server.flatMap((tab) => tab.groups.flatMap((group) => group.settings.map((setting) => ({ ...setting, in: group.name, path: ['server', tab.id, group.id] })))), ...ofServices('server', connected)];
 
 const named = new Map<string, Group>([...[...yours, ...server, ...logins, ...connected].flatMap(({ groups }) => groups), ...jellyfin].map((group) => [group.id, group]));
 export const group = (id: string) => named.get(id)!;
