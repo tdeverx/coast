@@ -2,7 +2,7 @@ import june from '../../coastal/reference/faces/june.svg?inline';
 import rowan from '../../coastal/reference/faces/rowan.svg?inline';
 import { as, both, button, ends, facts, kit, letterParts, safe, space, stub, table, whole, words } from '../../src/lib/server/mail/letter';
 
-/** Picked by Taylor, or our view of the rest: worth having, or worth it for some. 17, 18, 20 and 34 were scrapped by Taylor. */
+/** Picked by Taylor, or our view of the rest: worth having, or worth it for some. 14, 17, 18, 20 and 34 were scrapped by Taylor. */
 export type Verdict = 'picked' | 'yes' | 'maybe';
 export type Email = {
   number: number; group: string; name: string;
@@ -39,8 +39,6 @@ export const emails: Email[] = [
   { number: 13, group: FRIENDS, name: 'Starts in an hour', when: '1 hour before a party you said yes to.', verdict: 'yes', why: 'The one people would miss.',
     subject: 'Night Ferry starts in 1 hour', title: 'Starts in 1 hour', line: 'Rowan and Ana said they’re coming.', top: 'night-ferry', ticket: 'night-ferry',
     parts: [stub({ above: 'Today at 20:00', big: 'Night Ferry', left: 'With Rowan', right: '1 h 52 min', role: 'long' })], button: 'Open the party' },
-  { number: 14, group: FRIENDS, name: 'A seat right now', when: 'Right away, only when you’re not in Coast.', verdict: 'maybe', why: 'Often over by the time you read it.',
-    subject: 'Rowan saved you a seat', title: 'Rowan saved you a seat', line: 'Parallax Motel starts as soon as you’re there.', top: 'parallax-motel', face: rowan, button: 'Join' },
   { number: 15, group: FRIENDS, name: 'Wants to be friends', when: 'As soon as someone asks.', verdict: 'yes', why: 'It waits for your answer.',
     subject: 'June wants to be friends', title: 'June wants to be friends', line: 'You can say yes or no in Coast.', top: 'dawn', face: june, button: 'Answer June' },
   { number: 16, group: FRIENDS, name: 'You’d like this', when: 'Once a day at most, all tips together.', verdict: 'yes', why: 'A friend picked it for you.',
