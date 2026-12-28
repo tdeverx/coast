@@ -60,6 +60,7 @@ const resolve:Record<string,string>={
   './media':import.meta.resolve('../src/lib/server/queries/media'),
   './viewing-recency':import.meta.resolve('../src/lib/server/queries/viewing-recency'),
   '#lib/core/tracking/rewatch.server.js':import.meta.resolve('../src/lib/core/tracking/rewatch.server'),
+  './progress-order':import.meta.resolve('../src/lib/server/queries/progress-order'),
   './pagination':import.meta.resolve('../src/lib/server/queries/pagination'),
   './library':import.meta.resolve('../src/lib/server/queries/library'),
 };

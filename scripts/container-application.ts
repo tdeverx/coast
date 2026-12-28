@@ -34,13 +34,14 @@ function persist(bytes: Uint8Array) {
     fd = undefined;
   }
 }
-const child = Bun.spawn(command, { stdin: 'inherit', stdout: 'inherit', stderr: 'pipe' });
+// Listen before the application starts: a stop that came in between ended this process and left the application behind.
 let stopping = false;
 const forward = (signal: 'SIGTERM' | 'SIGINT') => { if (!stopping) { stopping = true; child.kill(signal); } };
 const terminate = () => forward('SIGTERM');
 const interrupt = () => forward('SIGINT');
 process.on('SIGTERM', terminate);
 process.on('SIGINT', interrupt);
+const child = Bun.spawn(command, { stdin: 'inherit', stdout: 'inherit', stderr: 'pipe' });
 persist(new TextEncoder().encode(`\nApplication started ${new Date().toISOString()}\n`));
 try {
   process.exitCode = await drainStderr(child.stderr, child.exited, bytes => {

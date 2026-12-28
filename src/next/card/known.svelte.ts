@@ -13,6 +13,10 @@ export class Known {
   #taste?: ReturnType<typeof createCardTasteBatch>;
   #watched = new Map<string, () => void>();
   #ids = new Set<string>();
+  // Only the answers count: the session is looked at every minute and hands over new data that says the same, and that must not ask for every card again.
+  #social = $derived.by(() => this.may().friends);
+  #likes = $derived.by(() => this.may().taste);
+  #scope = $derived.by(() => this.may().scope);
 
   /** `friends` and `taste`: whether this person has those at all. `scope` changes when what was known is no longer true. */
   constructor(private may: () => { friends: boolean; taste: boolean; scope: string }) {}
@@ -25,9 +29,9 @@ export class Known {
     return () => { for (const one of all) this.#ids.delete(one); this.#ask(); };
   }
   #ask() {
-    const { friends, taste, scope } = this.may(), ids = [...this.#ids];
-    this.#friends.update({ ids, scope, active: friends });
-    if (!taste) { this.#stop(); return; }
+    const ids = [...this.#ids];
+    this.#friends.update({ ids, scope: this.#scope, active: this.#social });
+    if (!this.#likes) { this.#stop(); return; }
     this.#taste ??= createCardTasteBatch((ids, signal) => api<CardTasteResponse>(`profile/card-taste?ids=${ids.join(',')}`, undefined, 'GET', { signal }));
     for (const [one, stop] of this.#watched) if (!this.#ids.has(one)) { stop(); this.#watched.delete(one); }
     for (const one of ids) if (!this.#watched.has(one)) this.#watched.set(one, this.#taste.watch(one, (score) => { if (score !== undefined && this.matches[one] !== score) this.matches = { ...this.matches, [one]: score }; }));
