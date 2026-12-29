@@ -238,6 +238,10 @@ export const handler: RequestHandler = async (event) => {
           return Response.json(roster.map(friend=>{const card=friend.backgroundWorkId?cards.get(friend.backgroundWorkId):undefined;return {...friend,backgroundArtwork:card?.backdrop||card?.poster};}));
         }
         if(action==='feed')return Response.json(await activityFeed(uid,Object.fromEntries(url.searchParams)));
+        if (action === 'highlights' && path.length === 2) {
+          const { friendHighlights } = await import('#lib/social/highlights.server.js');
+          return Response.json(await friendHighlights(uid, request.signal), { headers: { 'Cache-Control': 'private, no-store' } });
+        }
         if(action==='popular'){
           const category=v.parse(v.picklist(['all','screen','game','music','reading']),url.searchParams.get('category')??'screen');
           const ranked=await friendDiscovery(uid,category),cards=await workCardsById(uid,uid,ranked.map(row=>row.workId));
