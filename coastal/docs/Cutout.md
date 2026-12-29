@@ -31,6 +31,6 @@ A few words in the title of a [Section](Section.md), or the number of a [Rank](R
 - Hand it another `art` and that comes up in the letters, in place of the one before, once it has loaded.
 - Each word is cut out by itself, so a long name goes on to the next line, also right after the plain words before it. One picture goes on through all of them, and they are one thing to press and to hear.
 - Words in the size of a title beside it stand on the same line. It is heard as its text.
-- A number is as high as what it stands in, so give that a height.
+- A number is as high as what it stands in, so give that a height. One too wide for it gets smaller and keeps its foot.
 - A row of numbers or words is measured together, then checked again when the font is ready.
 - `large` heads a part of a page, like a month in a calendar. In the title of a row they are never large.

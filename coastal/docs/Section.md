@@ -48,7 +48,7 @@ In a [Side](Side.md) a row runs on past it too: what scrolls away goes out of fo
 
 With `href` the title leads to the whole of it, and a quiet arrow says so.
 
-With `shown` one section holds several rows and shows one of them, like the seasons of a series. What chooses goes in `end`, and `at` is where a new row starts, so nobody scrolls to the episode they are at.
+With `shown` one section holds several rows and shows one of them, like the seasons of a series. What chooses goes in `end`, and `at` is where a new row starts, so nobody scrolls to the episode they are at. Without it a row nobody has moved stays at its start, also when something comes in before its first card.
 
 ```svelte
 <Section title="Episodes" shown={season} at={next}>

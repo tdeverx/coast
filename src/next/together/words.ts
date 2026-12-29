@@ -7,6 +7,12 @@ export const reactions = emojis.map(sign => ({ sign, label: reactionLabels[sign]
 export const face = (speaker: Speaker): Face => ({ name: speaker.username, art: speaker.avatar ?? undefined });
 export const faces = (speakers: Speaker[]) => [...new Map(speakers.map(who => [who.username, face(who)])).values()];
 
+/** What friends gave it together. One alone is no score, that is their review. */
+export function friendsGave(words: Word[]) {
+  const stars = words.flatMap((word) => word.stars ?? []);
+  return stars.length > 1 ? { score: String(Math.round((stars.reduce((sum, one) => sum + one, 0) / stars.length) * 10) / 10), line: many(stars.length, 'rating') } : undefined;
+}
+
 const digits = (n: number) => String(n).padStart(2, '0');
 function clock(at: number) {
   const hours = Math.floor(at / 3600);

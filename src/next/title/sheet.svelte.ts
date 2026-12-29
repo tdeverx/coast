@@ -17,6 +17,7 @@ import { meets } from '../makers/leads.svelte';
 import { castHref, personHref } from '../makers/makers';
 import { keep, kept } from '../page/kept';
 import { discussions } from '../together/title.svelte';
+import { outsideOf, outsideScores } from './outside';
 import type { Act, Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
 import { cardOf, picturedAs, picturesOf } from '../pictures';
@@ -184,14 +185,15 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined }] : [])];
   });
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), story = $derived(episode ? episode.overview : plain?.story);
-  const talks = discussions(hands, () => wide && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
+  const talks = discussions(hands, () => wide && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined,
+    { ask: tell, get said() { return outsideOf(tmdb, trakt); }, get scores() { return outsideScores(tmdb, trakt); } });
   const usual = $derived<Record<Row, Spec>>({
     media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
     cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: tell, href: wide && item ? castHref(item.id) : undefined, people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: wide ? personHref(id) : undefined, onclick: wide ? meets({ id, name, art, line: as || undefined }) : undefined })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && wide) others.show([item.id]); }, friends: item && wide ? friendsOf(others.social[item.id], item.kind === 'movie' && moment !== 'seen') : [], art: item && picturesOf(item, true)[0] },
     set: { key: 'sets', name: 'Collections', as: 'decks', decks: sets.map((one) => ({ id: one.id, name: nameOf({ kind: 'collection', title: one.title }), line: `${one.items.length} titles`, arts: one.items.flatMap((title) => picturesOf(title, false).slice(0, 1)).slice(0, 3), href: `/media/${one.id}` })) },
-    about: { key: 'about', as: 'about', ask: tell, id: episode?.id ?? item?.id ?? '', story: story ?? undefined, rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, scores: known ? scoresOf(tmdb, trakt) : [], reviews: known ? reviewsOf(tmdb, trakt) : [], details },
+    about: { key: 'about', as: 'about', ask: tell, id: episode?.id ?? item?.id ?? '', story: story ?? undefined, rates: known && item && rates ? { title: shownOf(item), facts: own } : undefined, /* Who came by a link has no side to read them in. */ scores: visits && known ? scoresOf(tmdb, trakt) : [], reviews: visits && known ? reviewsOf(tmdb, trakt) : [], details },
   });
   const rows = $derived.by((): Spec[] => {
     if (stage !== 'ready' || !item) return [];
