@@ -1,6 +1,6 @@
 // Everything the old lab keeps for its eight awards, with the same names, the same starting values and the same rules. Only what draws the controls is new.
 import { untrack } from 'svelte';
-import { dayKey, editions, ticketShapes, ticketStyles, type Art, type Design, type Face, type Maps, type Ticket } from '../../renderers/awards/index.js';
+import { dayKey, editions, startLook, ticketShapes, ticketStyles, type Art, type Design, type Face, type Look, type Maps, type Ticket } from '../../renderers/awards/index.js';
 import { startPattern, type Pattern } from '../../coastal/studio';
 import type { IconName } from '../../coastal';
 import { awardDiary } from '../../src/routes/(classic)/ui-preview/awards/diary.svelte';
@@ -53,6 +53,9 @@ export class Lab {
   strike = () => { this.inscription = { name: this.username, date: this.date, achievement: this.label === 'custom' ? this.custom : this.label }; };
 
   moving = $state(!quiet.matches);
+  /** How it is lit, and what glitters on it. The same for all of them, so they can be compared. */
+  look = $state.raw<Look>(startLook);
+  set = (part: Partial<Look>) => { this.look = { ...this.look, ...part }; };
   maps = $state.raw<Pick<Maps, 'normal' | 'height'>[]>();
   processing = $state('');
   retry = $state(0);

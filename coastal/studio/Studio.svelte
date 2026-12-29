@@ -8,6 +8,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
+  import { drew, vouchFor } from '../materials/liquid-glass/vendor/capture/media';
   import { resized } from '../materials/resized';
   import Segmented from '../elements/Segmented.svelte';
   import Title from '../elements/Title.svelte';
@@ -61,7 +62,8 @@
     untrack(() => onbeside(beside));
   });
   $effect(() => () => untrack(() => onbeside(undefined)));
-  const painted: Attachment<HTMLCanvasElement> = (node) => { const now = pattern; if (now) return resized(() => paint(node, now), node); };
+  /** The glass reads it again only once it was drawn again, and never has to ask whether it may. */
+  const painted: Attachment<HTMLCanvasElement> = (node) => { const now = pattern; vouchFor(node); if (now) return resized(() => { paint(node, now); drew(node); }, node); };
 </script>
 
 {#snippet content(_: boolean, { id }: { id: string })}

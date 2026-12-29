@@ -1,4 +1,4 @@
-// The award studio with the awards Coast has today, exactly as they are.
+// The award studio with the awards Coast has today, in their own designs, with light, sparkle, weight and a reveal.
 //   bun run --bun vite --config coast-next/award-studio-classic/vite.config.mjs          (try it, port 4392)
 //   bun run --bun vite build --config coast-next/award-studio-classic/vite.config.mjs    (static copy in coast-next/award-studio-classic/.preview)
 import { resolve } from 'node:path';

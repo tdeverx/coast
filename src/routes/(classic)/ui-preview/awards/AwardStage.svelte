@@ -5,9 +5,9 @@
     estimateDepth
   } from '../../../../../renderers/awards/index.js';
   import {untrack} from 'svelte';
-  import type {AwardView, Design, Inscription, Maps,Face} from '../../../../../renderers/awards/index.js';
+  import type {AwardView, Design, Extend, Inscription, Maps,Face} from '../../../../../renderers/awards/index.js';
   type PreviewMap = Pick<Maps,'height'|'normal'>;
-  let {form, design, inscription, moving, side, maps=$bindable(), processing=$bindable(), retry=0}:{form:string;design?:Design;inscription:Inscription;moving:boolean;side?:Face;maps?:PreviewMap[];processing?:string;retry?:number}=$props();
+  let {form, design, inscription, moving, side, maps=$bindable(), processing=$bindable(), retry=0, extend, onready}:{form:string;design?:Design;inscription:Inscription;moving:boolean;side?:Face;maps?:PreviewMap[];processing?:string;retry?:number;extend?:Extend;onready?:(view:AwardView|undefined,stage?:HTMLElement)=>void}=$props();
   let stage=$state<HTMLDivElement>(), view=$state.raw<AwardView>(), marks=$state.raw<ReturnType<typeof strike>>(), message=$state('');
   const coin=$derived(form==='coin');
   const finish={base:1,rim:.5,inscription:1,front:.4,back:.6};
@@ -21,14 +21,14 @@
     maps=mint ? bases : undefined;
     let instance:AwardView|undefined;
     try {
-      instance=coinView(host,bases);
+      instance=coinView(host,bases,extend);
       instance.illuminate(20);
       if (mint) instance.setWear([.05,.03]);
       for (const [target,matte] of Object.entries(finish)) instance.setFinish(target,target==='rim'?'reverse':'proof',matte,1);
       message='';
       view=instance;
     } catch {message='This award needs WebGL 2 to display its 3D preview.';}
-    return ()=>{instance?.destroy();view=undefined;};
+    return ()=>{onready?.(undefined);instance?.destroy();view=undefined;};
   });
   const front=$derived(design?.front), back=$derived(design?.scene);
   let applied:Inscription|undefined;
@@ -45,6 +45,7 @@
   $effect(()=>{
     if (view && design) {
       view.setStyle(form,design);
+      onready?.(view,stage);
     }
   });
   $effect(()=>{if (view) view.setMotion(moving);});

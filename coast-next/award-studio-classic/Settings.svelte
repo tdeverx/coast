@@ -1,11 +1,11 @@
 <!-- Everything one award can be set to: every option of the old lab, in its order, as lines of the kit. -->
 <script lang="ts">
-  import { coinMetals, designs, editions, finishNames, layers, milestones, ticketShapes } from '../../renderers/awards/index.js';
+  import { coinMetals, designs, editions, finishNames, layers, lightMoves, lights, milestones, sparkColours, startLook, ticketShapes, type Look } from '../../renderers/awards/index.js';
   import { Button, Cell, Cells, Field, Picker, Slider, Stack, Swap, Switch, Text, type IconName } from '../../coastal';
   import type { Face } from '../../renderers/awards/index.js';
   import type { Lab } from './lab.svelte';
   import { small, titles, type Kind, type Slot } from './pictures';
-  let { lab, onreset, onflip }: { lab: Lab; onreset: () => void; onflip: () => void } = $props();
+  let { lab, onreset, onflip, onreveal, onburst }: { lab: Lab; onreset: () => void; onflip: () => void; onreveal: () => void; onburst: () => void } = $props();
   const { artwork, diary } = $derived(lab), form = $derived(lab.form), side = $derived(lab.side);
 
   type Entries = Record<string, string | { name: string }>;
@@ -25,10 +25,14 @@
 {#snippet pick(icon: IconName, label: string, all: Entries, value: string, change: (value: string) => void, disabled = false)}
   <Picker {icon} {label} options={choices(all)} {value} {disabled} onchange={(to) => change(to as string)} />
 {/snippet}
+{#snippet much(icon: IconName, label: string, key: 'turn' | 'height' | 'strength' | 'warmth' | 'stars' | 'glitter' | 'dust', min: number, max: number, unit: '%' | '°', disabled = false)}
+  <Cell {icon} {label} value={`${lab.look[key]}${unit}`}><Slider {min} {max} {disabled} value={lab.look[key]} says={(value) => `${value} ${unit === '%' ? 'percent' : 'degrees'}`} onchange={(value) => lab.set({ [key]: value } as Partial<Look>)} /></Cell>
+{/snippet}
 {#snippet face()}{@render pick('refresh', 'Face', { front: 'Front', back: 'Back' }, side ?? 'front', (to) => (lab.sides[form] = to as Face))}{/snippet}
 {#snippet stock()}{#if Object.hasOwn(editions, form)}{@render pick(form === 'coin' ? 'trophy' : 'file', stocks[form]!, editions[form]!, lab.edition[form]!, (to) => (lab.edition[form] = to))}{/if}{/snippet}
 
 <Stack>
+  <Button wide icon="trophy" label="Reveal" disabled={!lab.design} onclick={onreveal} />
   {#if form === 'coin'}
     <Cells title="Metal">
       {@render stock()}
@@ -94,6 +98,24 @@
       <Cell icon={lab.logged ? 'check' : 'plus'} label={lab.logged ? 'Watch already logged' : 'Log preview watch'} disabled={!artwork.sample || !diary.validDate() || lab.logged || diary.busy || (lab.isTravel && !artwork.sample.country)} onclick={lab.log} />
     </Cells>
   {/if}
+
+  <Cells title="Light">
+    {@render pick('moon', 'Light', lights, lab.look.light, (light) => lab.set({ light }))}
+    {@render pick('orbit', 'Movement', lightMoves, lab.look.moves, (moves) => lab.set({ moves }))}
+    {@render much('refresh', 'Direction', 'turn', 0, 360, '°', lab.look.moves !== 'still')}
+    {@render much('ruler', 'Height', 'height', 0, 90, '°', lab.look.moves === 'hand')}
+    {@render much('sliders', 'Strength', 'strength', 30, 200, '%')}
+    {@render much('fire', 'Warmth', 'warmth', -100, 100, '%')}
+  </Cells>
+  <Cells title="Sparkle">
+    {@render much('star', 'Stars', 'stars', 0, 100, '%')}
+    {@render much('sparkle', 'Glitter', 'glitter', 0, 100, '%')}
+    {@render much('wave', 'Dust in the air', 'dust', 0, 100, '%')}
+    {@render pick('layers', 'Colour', sparkColours, lab.look.colour, (colour) => lab.set({ colour }))}
+    <Cell icon="film" label="Passing shine"><Switch bind:on={() => lab.look.sweep, (sweep) => lab.set({ sweep })} /></Cell>
+    <Cell icon="play" label="Set off a burst" onclick={onburst} />
+  </Cells>
+  <Button icon="undo" label="Reset light and sparkle" disabled={lab.look === startLook} onclick={() => (lab.look = startLook)} />
 
   <Cells title="Artwork" message={artwork.busy ? 'Loading artwork…' : artwork.notice || undefined}>
     {#if form === 'ticket' || form === 'stamp'}{@render pick('layers', 'Artwork slot', { logo: 'Logo', scene: 'Scene' }, lab.slot, (to) => (lab.slot = to as Slot))}{/if}

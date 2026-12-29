@@ -69,3 +69,11 @@ export function small(source: HTMLCanvasElement) {
   canvas.getContext('2d')!.drawImage(source, 0, 0, 96, 96);
   return canvas.toDataURL();
 }
+/** Only the picture itself, without the see-through room round it. */
+export function cropped({ frame, widthFraction, heightFraction }: Art) {
+  const canvas = document.createElement('canvas'), wide = frame.width * widthFraction, high = frame.height * heightFraction;
+  canvas.width = Math.round(wide);
+  canvas.height = Math.round(high);
+  canvas.getContext('2d')!.drawImage(frame, (frame.width - wide) / 2, (frame.height - high) / 2, wide, high, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
