@@ -6,9 +6,9 @@
   import { untrack } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
-  import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { resized } from '../materials/resized';
   import { filled, type Part } from './crop';
+  import Mirror from './Mirror.svelte';
   let { src, part, wait = false, from = 0, play = false, stays = false, sound = false, onplay, onend, onfail, onplace, ongone }: {
     src: string;
     /** The part of it that is film, in px of the video itself. The rest are black bars, and stays outside. */
@@ -32,7 +32,7 @@
     /** It is out of sight again. */
     ongone?: () => void;
   } = $props();
-  const { fade } = useMotion(), scene = useMaterialScene();
+  const { fade } = useMotion();
   let video = $state.raw<HTMLVideoElement>(), size = $state.raw({ width: 0, height: 0 }), room = $state.raw({ width: 0, height: 0 }), runs = $state(false), seen = $state(false);
   const place = $derived(filled(size, room, part)), ready = $derived(!!place && !wait);
   const shows = $derived((play && runs) || (stays && seen));
@@ -51,7 +51,7 @@
       video = undefined;
     };
   };
-  const stand: Attachment<HTMLVideoElement> = (node) => {
+  const stand: Attachment<HTMLElement> = (node) => {
     if (!place) return;
     for (const side of ['width', 'height', 'left', 'top'] as const) node.style[side] = `${place[side].toFixed(2)}px`;
   };
@@ -66,18 +66,22 @@
     untrack(() => void node.play().catch(() => { if (here) onfail?.(); }));
     return () => { here = false; };
   });
-  // Its frames go to the glass only while there is something to see.
-  $effect(() => { const glass = scene?.(); if (glass && video && seen) return glass.addSource(video); });
 </script>
 
 <div class="trailer" aria-hidden="true" {@attach measure} {@attach fade(() => shows, 'refocus', { gone: () => { seen = false; ongone?.(); } })}>
-  <video muted playsinline preload="auto" disablepictureinpicture tabindex="-1" {@attach load} {@attach stand}
-    onloadedmetadata={({ currentTarget: node }) => { size = { width: node.videoWidth, height: node.videoHeight }; if (from > 0 && from < node.duration - 1) node.currentTime = from; }}
-    onplaying={() => { runs = seen = true; onplay?.(); }} ontimeupdate={tell} onpause={() => { tell(); runs = false; }} onended={() => { tell(); runs = false; onend?.(); }} onerror={() => { if (video?.getAttribute('src')) onfail?.(); }}></video>
+  <!-- A browser shows a film by itself, ahead of the page while that is busy, and the glass is drawn with the page. So a mirror over it shows it, drawn together with the glass. The film stays in sight under it: a browser may stop one that is hidden. -->
+  <div class="film" {@attach stand}>
+    <video data-lg-ignore muted playsinline preload="auto" disablepictureinpicture tabindex="-1" {@attach load}
+      onloadedmetadata={({ currentTarget: node }) => { size = { width: node.videoWidth, height: node.videoHeight }; if (from > 0 && from < node.duration - 1) node.currentTime = from; }}
+      onplaying={() => { runs = seen = true; onplay?.(); }} ontimeupdate={tell} onpause={() => { tell(); runs = false; }} onended={() => { tell(); runs = false; onend?.(); }} onerror={() => { if (video?.getAttribute('src')) onfail?.(); }}></video>
+    {#if seen}<div class="over"><Mirror of={video} /></div>{/if}
+  </div>
 </div>
 
 <style>
   /* Nothing under the film: the glass fades each layer by itself, so a black one would darken it halfway. The film fills it. */
   .trailer { position: absolute; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; }
-  video { position: absolute; display: block; max-width: none; }
+  .film { position: absolute; }
+  .over { position: absolute; inset: 0; }
+  video { display: block; width: 100%; height: 100%; }
 </style>
