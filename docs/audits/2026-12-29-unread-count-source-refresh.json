@@ -1,0 +1,19 @@
+{
+  "epoch": "unread-count-2026-12-29",
+  "baseline": "9dd6b7e1df8c3a7727f2255217cc1a14ae0f9e88",
+  "blanketAcceptance": false,
+  "review": [
+    "Use the existing unread-only policy query before evaluating visibility for the layout count. Full inbox filtering, paging, marks and the read-all watermark are unchanged.",
+    "See 2026-12-29-unread-count.md for matched PostgreSQL 19 reads. The notification, notification-source and Social database suites cover marks, hidden senders and removed friendships."
+  ],
+  "files": {
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "8b578888133fb35048a1568d2f01d7f7aaac1a2ba4ed67ebedf91e768bde3fcd",
+      "current": "d7a82407650d2603b103044a0c9ce3e0f709b83d5cb4bd3d7c0d8ab239e646fa"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "19f029051f66b653bc31099bb8d663b2d27a5d1ba4490f1fc5fa396183ba313c",
+      "current": "91d226f8acc471617c1fa94789d537e6469c518c40961fbef1449e8649c387e6"
+    }
+  }
+}

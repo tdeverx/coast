@@ -84,11 +84,12 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  and (${filters.period}='all' or n.created_at>=now()-case when ${filters.period}='week' then interval '7 days' else interval '30 days' end)
  )`;
 }
-async function notificationSummary(actor:SessionUser|null){
- const user=requireUser(actor);const [row]=await getSql()`${visible(user)} select count(*) filter(where read_at is null)::int as count,to_char(clock_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible`;
- return {unread:Number(row.count),snapshot:String(row.snapshot)};
+/** The layout needs only the unread count. Leave read history out before checking each notice's audience. */
+export async function notificationUnread(actor:SessionUser|null){
+ const user=requireUser(actor);
+ const [row]=await getSql()`${visible(user,{...defaultNotificationFilters,unread:true})} select count(*)::int as count from visible`;
+ return Number(row.count);
 }
-export async function notificationUnread(actor:SessionUser|null){return (await notificationSummary(actor)).unread;}
 /** Whose episode can be joined right now: they are Open, and it is in the library of whoever looks. */
 async function joinable(userId:string,rows:any[]){
  const near=rows.filter(row=>row.kind==='friend-near'&&row.work_id);
