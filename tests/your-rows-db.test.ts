@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { and, eq } from 'drizzle-orm';
 import { closeDb, getDb, getSql } from '../src/lib/server/db';
 import * as s from '../src/lib/server/db/schema';
 import { getConfig } from '../src/lib/server/config';
@@ -77,6 +78,13 @@ run('on tonight has what starts between the two moments, on the network of its s
   }
   const { airing } = await ask<TonightAnswer>('tonight', { from: '2026-03-02T20:00:00.000Z', to: '2026-03-02T23:00:00.000Z' });
   expect(airing.map(({ network, at, item }) => [network, at, item.title])).toEqual([['Lantern', '2026-03-02T20:00:00.000Z', 'Part 1']]);
+  const mine = async () => (await ask<TonightAnswer>('tonight', { from: '2026-03-02T20:00:00.000Z', to: '2026-03-02T23:00:00.000Z', mine: '' })).airing.map(({ item }) => item.title), of = and(eq(s.trackingState.userId, me), eq(s.trackingState.mediaId, show));
+  await db.insert(s.trackingState).values({ userId: friend, mediaId: show, watchlist: true });
+  expect(await mine()).toEqual([]);
+  await db.insert(s.trackingState).values({ userId: me, mediaId: show, watchlist: true });
+  expect(await mine()).toEqual(['Part 1']);
+  await db.update(s.trackingState).set({ dropped: true }).where(of);
+  expect(await mine()).toEqual([]);
 });
 run('before the next one has the ones that came before it, in order, once there are enough', async () => {
   const next = await add('movie', 'Third Tide', { releaseDate: day(12) }, false), other = await add('movie', 'Lonely', { releaseDate: day(3) }, false), db = getDb();

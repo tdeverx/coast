@@ -31,6 +31,7 @@ A card someone stays on, that has something to show which needs more room than i
 {/if}
 ```
 
+- It grows from the middle of its card and keeps to it. Sideways it only moves as far as the screen makes it. Up or down it moves to be seen whole, but its top never goes below the tops of the cards beside it, nor its foot above theirs. In a row that is itself partly off the screen, a part of it stays off too.
 - It goes in the content of the page, after the rows, so it scrolls along and lies under everything that lies over the page.
 - `hushed` and `play` wait for `there`: words and buttons come once there is room for them, and a trailer never starts in a card that is still growing.
 - Close it when the pointer has been off it for `waits.pauses`, and at Escape. `element` is there to know that by.

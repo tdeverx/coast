@@ -44,6 +44,8 @@ The switch has the timing of the reference's segmented control, the slower of it
 
 That movement is the second of the two physics, jelly, in `materials/jelly.svelte.ts`. The words seen in the clear glass stretch with it. Whatever else gets clear glass that travels, like a row of tabs, uses it from there. `Switch` and `Slider` have the reference's own, for a thumb.
 
+The words and icons always go along with the bar, as it grows under a pointer and as it is pulled. Glass of its own takes them along itself. When the bar is plain, or its `Group` draws it while it is `connected`, `materials/carried.ts` does.
+
 The bar is the secondary material and what travels in it is the one for controls (`theme`, see the README). Either can be plain: it moves and gives in the same way. On a plain bar the chosen words take their colour as a whole, and a plain one that travels lies under the words.
 
 `upright` stands them under each other, all as wide as the widest. With less room they stand closer, down to the height of their words, and then they flow. `live` is for a place in a list: a hand anywhere on it brings the glass there at once and each one it comes to is chosen right away, where without it only letting go chooses. The glass stands on one of them at a time, never between two. What is chosen from outside then slides there flat, since that is only the list scrolling. [Letters](Letters.md) is both.
