@@ -31,10 +31,23 @@ With **Pause together**, which every new party has, nobody misses anything and n
 - **A device whose jumps are slow.** On an iPhone it can take seconds from a jump until the picture moves, and by then the party is that much further. So a player times its jumps and aims the next one ahead by what the last one cost. For a minute after a jump it does not jump again for a gap of up to six seconds, but plays 12% faster until it is there, and one that landed too far ahead holds until the party arrives. A place somebody chose, and one where the party stands still, is taken exactly.
 - **A line that is too slow.** Three stops within three minutes because of one person, not counting the ten seconds after a jump and not when everyone loads at once, mean that this person gets a stream of their own at half the bitrate, between 0.7 and 4 Mbps, for the rest of the party. The others play on while it loads. After three more stops nobody waits for them for five minutes, and they catch up alone. Without permission to convert video there is no lower stream, and only the second part applies.
 - **The host leaves**, or goes to another party. The party goes to someone else in it and plays on: someone who is friends with everyone, whose browser was heard from in the last 15 seconds, and preferably whose player works. The list is in order of name. When there is nobody like that, the party ends.
-- **The host drops out.** After 15 seconds the party is handed on the same way (`hostDisconnect: 'transfer'`). When nobody can have it, it plays on without a host until they are back. The other two choices, waiting for the host and playing on for a minute, are in the classic interface.
+- **The host drops out.** After 15 seconds the party is handed on the same way (`hostDisconnect: 'transfer'`). When nobody can have it, it plays on without a host until they are back. The other two choices are waiting for the host and playing on for a minute.
 - **The ready check.** Turning it on asks everyone. Someone who joins while the film runs counts as ready.
 
-**Continue and catch up** lets each person catch up alone. Only the classic interface has a button for it.
+**Continue and catch up** lets each person catch up alone.
+
+## What people can set
+
+The new interface has it on the party's page, under Advanced, and nothing there changes what a party does by itself.
+
+- **Yourself**, kept in the browser: how far ahead or behind the others you play (up to five seconds), and whether it plays on when you leave. You also see how far you are from the party and how everyone is doing, and can sync again.
+- **The host, for everyone:** who can pause and skip, who can change the queue, whether new people can join, who can invite, the ready check, what happens when someone lags or the host drops out, and ending the party. On a friend's page the host can make them the host, take them out or take back the invitation. A change of settings always sends all of them, so the page sends one after the other.
+- **While the ready check is on**, everyone who isn't ready yet is asked in a note, over a film as well.
+- **The queue of a music party** is changed in the player by whoever may: add songs from your saved queue, move them, take them out.
+
+A new party is planned in four steps: how it goes, who comes, what is on, and when. What is on can be anything people can play or read together here: movies, shows (from where the host is in them), albums, songs, books and comics. Games are left out, as a party can't hold them. When a title doesn't start, nobody is invited to it.
+
+It has the ready check, lagging and the host dropping out under Advanced on its first page (`ready`, `waits` and `drops` in `media_plans.lets`, with the defaults for older plans). They are applied when the host starts it. What the host changes while it is on stays for the titles after the first.
 
 ## The open line
 

@@ -146,6 +146,9 @@ export function hasPermittedWorkSource(userId: string, category?: string) {
   return category && category !== 'screen' ? source : or(hasPermittedMediaSource(userId), source);
 }
 
+/** The same, but only by what can be played or opened itself: a recording of a book is not its text. */
+export const hasPermittedCopy = (userId: string) => or(sql`${s.works.id} in (select permitted.media_id from (${permittedMediaSources(userId)}) permitted)`, workSource(userId, 'copy'))!;
+
 /** The same answer as `hasPermittedWorkSource`, for a few titles at a time: it looks from each title, not through all the viewer can play. */
 export async function permittedWorkSources(userId: string, ids: string[], category?: string): Promise<Set<string>> {
   if (!ids.length) return new Set();

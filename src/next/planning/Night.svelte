@@ -1,12 +1,12 @@
 <!-- What is on, one after another, each with when it starts once that is known, and the break between them. -->
 <script lang="ts">
   import { Cell, Lineup } from 'coastal';
-  import type { MediaView } from '#lib/ui/types.js';
+  import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { minutesOf } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
   import { clock, spoken } from './moments';
   import { breakSays } from './planning.svelte';
-  let { titles, pause, startsAt, onpause, onmove, onout, onopen }: { titles: MediaView[]; pause: number; startsAt?: string | null; /** Another length for all of the breaks. */ onpause?: (minutes: number) => void; onmove?: (id: string, by: number) => void; onout?: (id: string) => void; onopen?: (id: string) => void } = $props();
+  let { titles, pause, startsAt, onpause, onmove, onout, onopen }: { titles: ShelfItem[]; pause: number; startsAt?: string | null; /** Another length for all of the breaks. */ onpause?: (minutes: number) => void; onmove?: (id: string, by: number) => void; onout?: (id: string) => void; onopen?: (id: string) => void } = $props();
   /** by hand: from none to an hour, closer together where they are short */
   const lengths = [0, 5, 10, 15, 20, 30, 45, 60];
   const all = $derived(titles.map((title, i) => {
