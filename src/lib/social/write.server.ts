@@ -16,6 +16,32 @@ const inputSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('review'), workId: id, stars: v.nonNullable(ratingValueSchema), body: v.optional(text) }),
 ]);
 
+/** Erase the words. Keep a root only for the rating or for other lines at its original place and audience. */
+export function removeWord(userId: string, wordId: string) {
+  return getDb().transaction(async (tx) => {
+    await requireFeatureInTransaction(tx, userId, 'social');
+    const [word] = await tx.execute<{ kind: string; parent_id: string | null }>(sql`
+      select kind, parent_id from social_words
+      where id = ${wordId} and user_id = ${userId} and body is not null for update`);
+    if (!word) throw new AppError(404, 'This message is unavailable.');
+    if (word.kind === 'review') {
+      await tx.execute(sql`update social_words set body = null, edited_at = now() where id = ${wordId}`);
+    } else {
+      const [removed] = await tx.execute(sql`delete from social_words where id = ${wordId}
+        and not exists (select from social_words where parent_id = ${wordId}) returning id`);
+      if (!removed) {
+        await tx.execute(sql`update social_words set body = null, edited_at = now() where id = ${wordId}`);
+        await tx.execute(sql`delete from social_reactions where target_kind = 'word' and target_id = ${wordId}`);
+      }
+      if (word.parent_id) {
+        await tx.execute(sql`delete from social_words where id = ${word.parent_id} and kind = 'comment'
+          and body is null and not exists (select from social_words where parent_id = ${word.parent_id})`);
+      }
+    }
+    return { id: wordId };
+  });
+}
+
 /** Only the signed-in account and its actual progress decide who spoke and where. */
 export async function writeWord(userId: string, raw: unknown) {
   const input = v.parse(inputSchema, raw);

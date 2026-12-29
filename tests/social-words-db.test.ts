@@ -182,7 +182,66 @@ run('moving a rating to a shared game preserves its text until the shared stars 
   expect(await text()).toBeNull();
 });
 
-run('removing a parent also removes reactions to its answers without changing viewing history', async () => {
+async function remove(user: string, id: string) {
+  const { handler } = await import('../src/lib/server/api/index.server');
+  const path = 'social/words/' + id;
+  const url = new URL('https://example.invalid/api/v1/' + path);
+  const request = new Request(url, { method: 'DELETE' });
+  return handler({ request, url, params: { path },
+    locals: { user: { id: user, username: 'critic', role: 'user', settings: {} } } } as Parameters<typeof handler>[0]);
+}
+
+run('deleting a comment erases only its words and reactions, keeping answers at the same place and audience', async () => {
+  const db = getSql();
+  const workId = crypto.randomUUID();
+  await db`insert into media(id, kind, title) values (${workId}, 'movie', 'The last scene')`;
+  await db`insert into movies(media_id) values (${workId})`;
+  await db`insert into tracking_state(user_id, media_id, position_seconds)
+    values (${author}, ${workId}, 27), (${reader}, ${workId}, 65), (${third}, ${workId}, 48)`;
+  const say = (who: string, body: string, parentId?: string) => writeWord(who, { workId, kind: 'comment', body, parentId });
+  const read = (who: string) => conversation(who, workId, { view: 'comments' });
+  const root = await say(author, 'Erase this');
+  const reply = await say(reader, 'Keep my answer', root.id);
+  await feel(reader, root.id, '😂');
+  await feel(author, reply.id, '❤️');
+  expect((await remove(reader, root.id)).status).toBe(404);
+  expect((await remove(author, 'invalid')).status).toBe(400);
+  expect((await read(author)).words.map(word => word.body)).toEqual(['Erase this', 'Keep my answer']);
+  expect((await remove(author, root.id)).ok).toBe(true);
+  expect(await db`select from social_words where body = 'Erase this'`).toHaveLength(0);
+  expect(await db`select from social_reactions where target_id = ${root.id}`).toHaveLength(0);
+  for (const result of [await read(author), await read(reader), await title(author, workId)]) {
+    expect(result.words).toHaveLength(1);
+    expect(result.words[0]).toMatchObject({ id: reply.id, body: 'Keep my answer', place: { at: 27 }, reactions: [{ emoji: '❤️' }] });
+  }
+  expect((await wordCards(reader, { ownerId: author })).words.some(word => word.id === root.id)).toBe(false);
+  expect((await read(third)).words).toHaveLength(0);
+  await expect(feel(reader, root.id, '🔥')).rejects.toThrow('unavailable');
+  await expect(say(reader, 'Answer to deleted words', root.id)).rejects.toThrow('unavailable');
+  const another = await say(author, 'A second answer', reply.id);
+  await db`update tracking_state set position_seconds = 26 where media_id = ${workId} and user_id = ${reader}`;
+  const before = await read(reader);
+  expect(before.words).toHaveLength(0);
+  expect(before.waiting).toEqual({ [workId]: 1 });
+  expect(JSON.stringify(before)).not.toContain('A second answer');
+  expect((await remove(reader, reply.id)).ok).toBe(true);
+  expect((await read(author)).words[0]).toMatchObject({ id: another.id, body: 'A second answer', place: { at: 27 } });
+  expect((await remove(author, another.id)).ok).toBe(true);
+  expect(await db`select from social_words where work_id = ${workId}`).toHaveLength(0);
+  expect((await read(reader)).waiting).toEqual({});
+});
+
+run('an author can erase review text without changing stars or deleting another person’s reply', async () => {
+  const saved = await review(author, 4, 'Retire these words');
+  const answer = await comment(reader, 'Still here', saved.id);
+  expect((await remove(reader, saved.id)).status).toBe(404);
+  expect((await remove(author, saved.id)).ok).toBe(true);
+  const after = await conversation(reader, movie, { view: 'review', reviewId: saved.id });
+  expect(after.words[0]).toMatchObject({ body: null, stars: 4, sealed: false });
+  expect(after.words.find(word => word.id === answer.id)?.body).toBe('Still here');
+});
+
+run('cascading account or title cleanup also removes reactions to answers without changing viewing history', async () => {
   const db = getSql();
   const word = await comment(reader, 'Another comment');
   const reply = await comment(author, 'Another reply', word.id);

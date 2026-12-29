@@ -1,7 +1,7 @@
 import * as v from 'valibot';
 import { readJsonBody } from '#lib/server/security/request-body.js';
 import { conversation, wordCards } from '#lib/social/words.server.js';
-import { writeWord } from '#lib/social/write.server.js';
+import { removeWord, writeWord } from '#lib/social/write.server.js';
 
 const id = v.pipe(v.string(), v.uuid());
 const page = v.optional(v.pipe(v.string(), v.toNumber(), v.integer(), v.minValue(1), v.maxValue(100000)));
@@ -14,8 +14,11 @@ const reading = v.variant('view', [
 ]);
 
 /** The authenticated account is always the reader, even on another person's profile. */
-export async function handleWords(viewer: string, request: Request, params: URLSearchParams) {
+export async function handleWords(viewer: string, request: Request, params: URLSearchParams, wordId?: string) {
   const headers = { 'Cache-Control': 'private, no-store' };
+  if (request.method === 'DELETE') {
+    return Response.json(await removeWord(viewer, v.parse(id, wordId)), { headers });
+  }
   if (request.method === 'POST') {
     return Response.json(await writeWord(viewer, await readJsonBody(request)), { headers });
   }

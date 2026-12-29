@@ -29,6 +29,7 @@ export function visibleLines(viewer: string, lines: SQL) {
 
 /**
  * Only the roots carry a place. Decide who is in the audience before counting anything.
+ * For a deleted root, only a visible answer can stand in for it in the title preview.
  * Never select the body here. The final read may return it only for a reached root.
  */
 export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: number) {
@@ -37,14 +38,19 @@ export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: 
     : sql`select distinct work_id as id, medium as kind from roots`;
   const candidates = sql`
     select w.id, w.user_id, w.work_id, w.kind, w.place_id, w.at, w.finished, w.created_at,
-      t.category, t.kind as medium, r.value as stars
+      t.category, t.kind as medium, r.value as stars,
+      case when w.kind = 'comment' and w.body is null then (
+        select l.id from social_words l where l.parent_id = w.id and l.work_id = w.work_id
+          and social_word_visible(l.user_id, ${viewer}, 'comment', t.category)
+        order by l.created_at, l.id limit 1
+      ) else w.id end as first_id
     from social_words w join works t on t.id = w.work_id
     left join ratings r on w.kind = 'review' and r.media_id = w.work_id and r.user_id = w.user_id
     where w.parent_id is null and (${where}) and (w.kind = 'comment' or r.value is not null)
   `;
   const newest = sql`order by created_at desc, id desc`;
   return sql`scoped as materialized (
-    ${visibleLines(viewer, candidates)}
+    select * from (${visibleLines(viewer, candidates)}) visible where first_id is not null
     ${page ? sql`${newest} limit ${PAGE_SIZE + 1} offset ${(page - 1) * PAGE_SIZE}` : sql``}
   ), roots as (
     select * from scoped ${page ? sql`${newest} limit ${PAGE_SIZE}` : sql``}
@@ -62,9 +68,9 @@ export async function requireReadableWord(db: Store, viewer: string, id: string)
     with ${wordAccess(viewer, root)}
     select a.work_id as "workId", a.id as "rootId"
     from allowed a join social_words l on coalesce(l.parent_id, l.id) = a.id and l.work_id = a.work_id
-    where l.id = ${id} and a.reached
+    where l.id = ${id} and a.reached and (l.kind = 'review' or l.body is not null)
       and (l.id = a.id or social_word_visible(l.user_id, ${viewer}, 'comment', a.category))
-    for key share of l`);
+    for share of l`);
   if (!target) throw new AppError(404, 'This message is unavailable.');
   return target;
 }

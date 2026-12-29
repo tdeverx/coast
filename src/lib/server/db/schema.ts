@@ -1687,7 +1687,8 @@ export const socialWords = pgTable('social_words', {
   index('social_words_user_idx').on(t.userId, t.createdAt, t.id).where(sql`${t.parentId} is null`),
   index('social_words_parent_idx').on(t.parentId, t.createdAt, t.id).where(sql`${t.parentId} is not null`),
   check('social_words_kind', sql`${t.kind} in ('comment','review')`),
-  check('social_words_body', sql`case when ${t.body} is null then ${t.kind} = 'review'
+  // A root can hold stars alone, or just the place and access rules for surviving answers.
+  check('social_words_body', sql`case when ${t.body} is null then ${t.parentId} is null
     else char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> '' end`),
   check('social_words_at', sql`${t.at} >= 0 and not ${t.finished} or ${t.at} is null`),
   check('social_words_reply', sql`${t.parentId} is null or ${t.kind} = 'comment' and ${t.parentId} <> ${t.id}`),

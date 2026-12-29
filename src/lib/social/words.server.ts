@@ -38,7 +38,7 @@ function here(viewer: string, title: Title) {
 /** Limit before fetching bodies and faces. A title preview takes just the newest three comments. */
 function selection(viewer: string, read: Read) {
   const place = sql`a.id, a.work_id, a.category, a.medium, a.place_id, a.at, a.finished, a.created_at, a.stars, a.reached`;
-  const roots = sql`select ${place}, a.id as line_id, a.created_at as sent from allowed a`;
+  const roots = sql`select ${place}, a.first_id as line_id, a.created_at as sent from allowed a`;
   if (read.preview) return sql`
     (${roots} where a.kind = 'comment' and a.reached order by a.created_at desc, a.id desc limit 3)
     union all
@@ -51,7 +51,7 @@ function selection(viewer: string, read: Read) {
     from allowed a join social_words l on l.parent_id = a.id and l.work_id = a.work_id
     where a.reached`);
   return sql`with lines as (
-    ${roots} where a.reached or a.kind = 'review'
+    ${roots} where a.first_id = a.id and (a.reached or a.kind = 'review')
     union all select ${place}, line_id, sent from (${replies}) a
   )
     select a.* from lines a
@@ -136,7 +136,9 @@ export async function wordCards(viewer: string, options: { ownerId?: string; pag
     const where = options.ownerId ? sql`w.user_id = ${options.ownerId}` : sql`w.user_id in (
       select case when user_a = ${viewer} then user_b else user_a end from friendships
       where state = 'accepted' and ${viewer}::uuid in (user_a, user_b))`;
-    const { words, waiting, more } = await readWords(viewer, { where, page });
+    const { words, waiting, more } = await readWords(viewer, {
+      where: sql`(${where}) and (w.kind = 'review' or w.body is not null)`, page,
+    });
     const ids = [...new Set([...words.map(word => word.workId), ...Object.keys(waiting)])];
     const titles = await workCardsById(viewer, viewer, ids);
     return { words, waiting, more, titles: Object.fromEntries(titles) };
