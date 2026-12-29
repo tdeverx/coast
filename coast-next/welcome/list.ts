@@ -1,0 +1,51 @@
+// What happened while you were away. One list, which both forms tell. The most pressing first, since the sidebar starts with the first few. All made up.
+export type Away = 'day' | 'week' | 'quiet';
+/** A name in a sentence. It opens who or what it is. */
+export type Word = { text: string; who?: string; title?: string };
+export type Act = 'party' | 'friend' | 'play' | 'save' | 'remind' | 'backstage';
+export type Story = {
+  id: string;
+  /** The picture of what it is about, for behind the sentence. */
+  art: string;
+  says: (string | Word)[];
+  /** What it says once you have answered yes, or no. */
+  after?: { yes: string; no: string };
+  act?: Act;
+  when: Away[];
+  /** Only for whoever looks after the server. */
+  admin?: boolean;
+};
+const who = (name: string): Word => ({ text: name, who: name }), what = (title: string, text: string): Word => ({ text, title });
+
+export const stories: Story[] = [
+  { id: 'party', art: 'night-ferry', says: [who('Joss'), ' saved you a seat for ', what('night-ferry', 'Night Ferry'), '.'], after: { yes: 'You’re in. Joss will press play.', no: 'Joss knows you can’t make it.' }, act: 'party', when: ['day', 'week'] },
+  { id: 'friend', art: 'low-sun', says: [who('Bea'), ' wants to be friends. You both know Mira and Ana.'], after: { yes: 'You and Bea are friends now.', no: 'You said no to Bea.' }, act: 'friend', when: ['day', 'week'] },
+  { id: 'ready', art: 'winterkeep', says: [what('winterkeep', 'Winterkeep'), ' is ready. You asked for it on Monday.'], act: 'play', when: ['day', 'week'] },
+  { id: 'server', art: 'parallax-motel', says: ['The server was fine without you. Requests are waiting for you.'], act: 'backstage', when: ['day', 'week'], admin: true },
+  { id: 'soon', art: 'kestrel-station', says: [what('kestrel-station', 'Kestrel Station'), ' is back tonight at 9.'], act: 'remind', when: ['day', 'week', 'quiet'] },
+  { id: 'mira', art: 'saltglass', says: [who('Mira'), ' is only one episode behind you on ', what('saltglass', 'Saltglass'), '.'], when: ['day', 'week'] },
+  { id: 'ana', art: 'paper-astronomers', says: [who('Ana'), ' started ', what('paper-astronomers', 'Paper Astronomers'), ' because you loved it.'], when: ['day', 'week'] },
+  { id: 'theo', art: 'understory', says: [who('Theo'), ' thinks you’d like ', what('understory', 'Understory'), '.'], act: 'save', when: ['week'] },
+  { id: 'oskar', art: 'emberline', says: [who('Oskar'), ' put 19 hours into ', what('emberline', 'Emberline'), '.'], when: ['week'] },
+  { id: 'wren', art: 'hollow-tide', says: [who('Wren'), ' has had ', what('hollow-tide', 'Hollow Tide'), ' on repeat.'], act: 'save', when: ['week'] },
+];
+export const since: Record<Away, string> = { day: 'You were away a day.', week: 'You were away a week.', quiet: 'It was quiet without you.' };
+
+/** Your last seven days: what you watched most on each, and for how many minutes. */
+export const week = [
+  { day: 'Wednesday', title: 'saltglass', minutes: 96 }, { day: 'Thursday', title: 'low-sun', minutes: 131 }, { day: 'Friday', title: 'night-ferry', minutes: 214 }, { day: 'Saturday', title: 'emberline', minutes: 248 },
+  { day: 'Sunday', title: 'hollow-tide', minutes: 172 }, { day: 'Monday', title: 'kestrel-station', minutes: 62 }, { day: 'Tuesday', title: 'understory', minutes: 28 },
+];
+export const yours = [
+  { name: 'Later', count: 12, title: 'amber-route' }, { name: 'Lists', count: 7, title: 'glasshouse-nine' },
+  { name: 'Requests', count: 3, title: 'winterkeep' }, { name: 'Coming up', count: 3, title: 'kestrel-station' },
+];
+export const passed = [{ title: 'understory', by: 'Theo' }, { title: 'paper-astronomers', by: 'Ana' }, { title: 'amber-route', by: 'Mira' }, { title: 'glasshouse-nine', by: 'Wren' }];
+/** Who is watching from the server. `rate` is what it takes, in megabits a second. */
+export const streams = [
+  { who: 'Mira', title: 'saltglass', where: 'Living room', how: 'Plays as it is', rate: 18, done: 0.62 },
+  { who: 'Joss', title: 'night-ferry', where: 'Chrome', how: 'Being converted', rate: 9, done: 0.37 },
+  { who: 'Pip', title: 'glasshouse-nine', where: 'iPad', how: 'Plays as it is', rate: 2, done: 0.2 },
+];
+/** What the line out of the house can carry. */
+export const room = 100;
