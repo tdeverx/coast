@@ -57,8 +57,10 @@
       const page = [...show.ledges.values()].filter(({ layer, box, share }) => layer === PAGE && share && box.width && box.y < show.height && box.y + box.height > 0 && box.x < show.width && box.x + box.width > 0).map((ledge) => ({ ...ledge, share: 1 }));
       card.draw(show, page, covers, Math.min(devicePixelRatio, 2));
       if (!show.dark) return;
+      // Stopped here and not a picture later, or that one would ask for the next few a second time. Two at once turn the probe there and back, and everything stands still.
+      stop();
       edges.stop();
-      if (on) wait = setTimeout(go, show.pause * 1000); else made = false;
+      if (on) wait ??= setTimeout(go, show.pause * 1000); else made = false;
     }, probe);
     $effect(() => { show.strength = strength / 100; });
     $effect(() => { on = burns; if (!on && wait) { clearTimeout(wait); wait = undefined; made = false; } });
