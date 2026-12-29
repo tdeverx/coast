@@ -907,9 +907,9 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
       const externalId=String(part.request.id), state=seerrRequestState(part.request);
       // Someone who joined it before for other seasons has one entry for it.
       const before = part.joined ? await tx.delete(mediaRequests).where(and(eq(mediaRequests.userId,request.userId),eq(mediaRequests.instanceId,request.instanceId),
-        eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons}) : [];
+        eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons,removeWatched:mediaRequests.removeWatched}) : [];
       const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...here(part.seasons)])].sort((a,b) => a-b);
-      const next = {externalId,seasons,joined:part.joined,state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
+      const next = {externalId,seasons,joined:part.joined,removeWatched:request.removeWatched||before.some(one => one.removeWatched),state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
       if (!index) await tx.update(mediaRequests).set(next).where(eq(mediaRequests.id,request.id));
       else await tx.insert(mediaRequests).values({userId:request.userId,mediaId:request.mediaId,instanceId:request.instanceId,serverId:request.serverId,is4k:request.is4k,createdAt:request.createdAt,...next});
     }
@@ -996,10 +996,10 @@ async function askInstead(tx: Pick<Database,'execute'|'update'|'insert'>, id: st
     where user_id=${mine.userId} and instance_id=${mine.instanceId} and status='connected' order by created_at limit 1`);
 }
 
-/** How the requests of others that this person joined stand now. Seerr shows them only to whoever may see all, so the server looks itself. */
+/** How the requests of others that this person joined stand now. Seerr shows them only to whoever may see all, so the server looks itself: a hundred at a time, any of them, so that with more than that each has its turn. */
 async function joinedRequests(userId: string, instanceId: string, own: ReadonlySet<string>) {
   const all = (await getDb().select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),eq(mediaRequests.instanceId,instanceId),eq(mediaRequests.joined,true),
-    sql`${mediaRequests.externalId} is not null`,sql`${mediaRequests.state} in ('pending','approved','processing')`)).orderBy(asc(mediaRequests.createdAt)).limit(100)).filter(row => !own.has(row.externalId!));
+    sql`${mediaRequests.externalId} is not null`,sql`${mediaRequests.state} in ('pending','approved','processing')`)).orderBy(sql`random()`).limit(100)).filter(row => !own.has(row.externalId!));
   if (!all.length) return [];
   const reader = await readerOf(instanceId), found: SeerrRequest[] = [];
   for (const row of all) {
