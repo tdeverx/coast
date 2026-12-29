@@ -167,13 +167,22 @@ export async function notificationInbox(actor:SessionUser|null,input:unknown={})
  if(!!cursor.before!==!!cursor.beforeId)throw new AppError(400,'Choose a complete notification cursor.');
  // Count and page the same permission-filtered snapshot. The outer join
  // preserves the count and read-all watermark even on an empty cursor page.
- const rows=await getSql()`${visible(user,filters)}, totals as (
+ // Count every visible unread notice, even above the cursor. The read history
+ // can contribute at most one page and the extra row that says there is more.
+ const earlier=getSql()`(${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid))`;
+ const rows=await getSql()`${visible(user,filters)}, needed as (
+   select batch.* from (values (true), (false)) as part(is_unread)
+   cross join lateral (
+     select * from visible n where (n.read_at is null)=part.is_unread and (part.is_unread or ${earlier})
+     order by n.created_at desc,n.id desc limit case when part.is_unread then null else 61 end
+   ) batch
+ ), totals as (
    select count(*) filter(where read_at is null)::int as unread,
-     to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from visible
+     to_char(statement_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as snapshot from needed
  )
  select page.*,totals.* from totals left join lateral (
-   select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from visible n
-   where (${cursor.before??null}::timestamptz is null or (n.created_at,n.id)<(${cursor.before??null}::timestamptz,${cursor.beforeId??null}::uuid))
+   select n.*,to_char(n.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_at from needed n
+   where ${earlier}
    order by n.created_at desc,n.id desc limit 61
  ) page on true order by page.created_at desc,page.id desc`;
  const page=rows[0].id ? Array.from(rows).slice(0,60) as any[] : [],last=page.at(-1);
