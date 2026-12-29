@@ -194,19 +194,24 @@ type Sent = { path: string; body?: unknown; method: string };
 const coast = { sent: [] as Sent[], answer: (_: Sent): unknown => ({}) };
 const call = async (path: string, body?: unknown, method = 'POST') => { const one = { path, body, method }; coast.sent.push(one); return coast.answer(one); };
 const root = new URL('../', import.meta.url);
-Object.assign(globalThis, { nextCatalogueCoast: { api: call, change: call, refreshAfterChange: async () => {}, message: (cause: unknown) => (cause as Error).message, ApiError: class extends Error {} } });
+Object.assign(globalThis, { nextCatalogueCoast: { api: call, change: call, refreshAfterChange: async () => {}, message: (cause: unknown) => (cause as Error).message, ApiError: class extends Error { constructor(why: string, public status: number) { super(why); } } } });
+const asked = { now: undefined as { run: () => void } | undefined };
+Object.assign(globalThis, { nextCatalogueAsker: asked });
 const url = (code: string) => `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
 const client = url('const all = globalThis.nextCatalogueCoast; export const { api, change, refreshAfterChange, message, ApiError } = all;');
+/** The question before stars go is the real one, with a place to put it that a test can look at. */
+const unrate = url(new Bun.Transpiler({ loader: 'ts' }).transformSync(await Bun.file(new URL('src/next/together/unrate.ts', root)).text())
+  .replace(/(['"])#lib\/ui\/client\.js\1/, JSON.stringify(client)).replace(/(['"])\.\.\/ask\.svelte\1/, JSON.stringify(url('export const asker = globalThis.nextCatalogueAsker;'))));
 async function built() {
   const source = await Bun.file(new URL('src/next/card/menu/catalogue.svelte.ts', root)).text();
-  const elsewhere: Record<string, string> = { '#lib/ui/client.js': client, './changed.svelte': url('export const changed = { set() {} };'), '#lib/ui/controls/menu-read-retry.js': url('export const retryMenuRead = (read) => read();') };
+  const elsewhere: Record<string, string> = { '#lib/ui/client.js': client, './changed.svelte': url('export const changed = { set() {} };'), '#lib/ui/controls/menu-read-retry.js': url('export const retryMenuRead = (read) => read();'), '../../notes/told': url('export const told = { failed() {} };'), '../../together/unrate': unrate };
   const at = (what: string) => elsewhere[what] ?? (what.startsWith('./') ? new URL(`src/next/card/menu/${what.slice(2)}.ts`, root).href : what.startsWith('#lib/') ? new URL(`src/lib/${what.slice(5).replace(/\.js$/, '.ts')}`, root).href : import.meta.resolve(what));
   const code = compileModule(new Bun.Transpiler({ loader: 'ts' }).transformSync(source), { filename: 'catalogue.svelte.js', generate: 'client' }).js.code;
   return (await import(url(code.replace(/(from\s+|import\s+)(['"])([^'"]+)\2/g, (_, word, __, what) => `${word}${JSON.stringify(at(what))}`)))) as typeof import('../src/next/card/menu/catalogue.svelte');
 }
 const { Catalogue } = await built();
 const writes = () => coast.sent.filter(({ method }) => method !== 'GET');
-afterEach(() => { coast.sent = []; coast.answer = () => ({}); });
+afterEach(() => { coast.sent = []; coast.answer = () => ({}); asked.now = undefined; });
 /** Answers reads with `now`, and anything else with `then`. */
 const answers = (now: Partial<WorkActionState>, then: (sent: Sent) => unknown = () => ({})) => {
   coast.answer = (sent) => (sent.method !== 'GET' ? then(sent) : sent.path.startsWith('collection/') ? state(now) : sent.path.includes('playthroughs?') ? { items: [], hasMore: false } : sent.path.startsWith('games/') ? detail : sent.path.includes('/history') ? { items: [], pages: 1 } : {});
@@ -224,6 +229,29 @@ describe('the menu itself', () => {
     expect(writes().map(({ body }) => body)).toEqual([{ mediaId: id(1), value: 4 }, { mediaId: id(1), value: null }]);
     expect(coast.sent.filter(({ path }) => path === `collection/${id(1)}`)).toHaveLength(3);
     expect(menu.busy).toBe(false);
+  });
+  test('stars that have words with them only go after a yes', async () => {
+    answers({ rating: 3 });
+    const read = coast.answer, said = (word: object) => (sent: Sent) => (sent.path.startsWith('social/words') ? { workId: id(1), words: [{ kind: 'review', mine: true, body: 'Loved it.', ...word }] } : read(sent));
+    const menu = new Catalogue(thing('book'), { viewer });
+    coast.answer = said({});
+    expect(await menu.rate(0)).toEqual({ ok: false, why: '' });
+    expect(writes()).toEqual([]);
+    asked.now!.run();
+    await Bun.sleep(0);
+    expect(writes().map(({ body }) => body)).toEqual([{ mediaId: id(1), value: null }]);
+    asked.now = undefined;
+    for (const word of [{ body: '' }, { mine: false }, { kind: 'comment' }]) {
+      coast.answer = said(word);
+      expect((await menu.rate(0)).ok).toBe(true);
+    }
+    expect(asked.now).toBeUndefined();
+  });
+  test('stars stay when Coast cannot say whether words go with them', async () => {
+    coast.answer = (sent) => { if (sent.path.startsWith('social/words')) throw new Error('Coast is busy.'); return {}; };
+    const menu = new Catalogue(thing('book'), { viewer });
+    expect(await menu.rate(0)).toEqual({ ok: false, why: 'Coast is busy.' });
+    expect(writes()).toEqual([]);
   });
   test('finds out what it is about before it changes it, and goes on with what was made', async () => {
     answers({ game: game('completed') }, () => ({ id: id(20) }));
