@@ -2,7 +2,7 @@ import { untrack } from 'svelte';
 import { page } from '$app/state';
 import { RETAINED_PAGE_LIMIT } from '#lib/page-window.js';
 import type { Conversation, Word, WordInput } from '#lib/social/words.js';
-import { api, ApiError, change } from '#lib/ui/client.js';
+import { api, ApiError, change, message } from '#lib/ui/client.js';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
@@ -22,6 +22,8 @@ export function conversation(topic: Talk) {
   let failed = $state(false);
   let missing = $state(false);
   let sending = $state(false);
+  /** Why the last thing was not kept. The side is open, and what the pill would say waits until it is closed. */
+  let wrong = $state<string>();
   let loading = $state(false);
   let reading: AbortController | undefined;
   let number = 0;
@@ -76,10 +78,12 @@ export function conversation(topic: Talk) {
   async function save(what: string, run: () => Promise<unknown>) {
     if (sending) return false;
     sending = true;
+    wrong = undefined;
     try {
       await run();
       return true;
     } catch (error) {
+      wrong = message(error);
       told.failed(what, error);
       return false;
     } finally {
@@ -105,7 +109,7 @@ export function conversation(topic: Talk) {
     if (!data) return false;
     if (topic.view === 'write') {
       if (stars) return rate(stars, body);
-      told.failed('Your review', new Error('Choose your stars first.'));
+      wrong = 'Choose your stars first.';
       return false;
     }
     const input: WordInput = {
@@ -135,6 +139,7 @@ export function conversation(topic: Talk) {
     get failed() { return failed; },
     get missing() { return missing; },
     get sending() { return sending; },
+    get wrong() { return wrong; },
     get review() { return review; },
     get stars() { return stars; },
     send, rate, react, edit, remove, more: () => void load(), again: () => void load(true),
