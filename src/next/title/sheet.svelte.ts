@@ -113,8 +113,6 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     from.scenes(which, going.signal).then((answer) => { if (!going.signal.aborted) scenes = answer; }, () => {});
     return () => going.abort();
   });
-  // How well it fits stands at the top of what someone has yet to see. What friends made of it waits for its row.
-  $effect(() => (known && !visits && moment === 'new' && hands.taste ? others.show([known]) : undefined));
 
   // What others know about it, and its trailers, are asked for as their rows come near.
   let tmdb = $state.raw<MediaInsights | null>(), trakt = $state.raw<MediaInsights | null>(), clips = $state.raw<Clip[]>([]), told: Promise<unknown> | undefined;
@@ -136,7 +134,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const own = $derived(item ? { ...factsOf(item), ...changed.of(item.id) } : {});
   // A movie: before you see it, in the middle of it, or after.
   const moment = $derived(item?.kind === 'movie' && item.available ? (visits ? 'new' : momentOf(own)) : undefined), here = $derived(item?.progress ?? 0), length = $derived(item?.duration || (item?.runtimeMinutes ?? 0) * 60);
-  const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined), match = $derived(item && others.matches[item.id]);
+  const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined);
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(hands.can.use && !own.comes && moment !== 'seen');
   const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
@@ -155,7 +153,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
+    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : 'What did you think?') : noteOf(detail) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
       id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
@@ -225,7 +223,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   return {
     get name() { return book && reading ? book.name : item && nameOf(item); }, get lives() { return reading?.item.kind ?? item?.kind; },
     get waits() { return stage === 'ready' ? undefined : { stage, what: 'title', again: () => void load() }; },
-    get top() { return book && reading ? book.top : lead && [lead]; }, get hold() { return clip ? 0 : undefined; },
+    get top() { return book && reading ? book.top : lead && [lead]; }, get fits() { return book && reading ? book.fits : visits || picture || clip || look !== undefined || (episode && episode !== item) ? undefined : item?.id; }, get hold() { return clip ? 0 : undefined; },
     acts, along, get rows() { return book && reading ? book.rows : rows; },
   };
 };

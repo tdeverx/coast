@@ -9,6 +9,7 @@
   import { Button, Cell, Divider, Rating, written } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
   import type { MediaView } from '#lib/ui/types.js';
+  import InMenu from '../../taste/InMenu.svelte';
   import Reactions from './Reactions.svelte';
   import { asker } from '../../ask.svelte';
   import { Subtitles } from '../asks/subtitles.svelte';
@@ -64,6 +65,7 @@
     said: (text, wrong) => (wrong ? told.failed('Those subtitles', new Error(text)) : told.say({ icon: 'subtitles', title: 'Subtitles added', line: it.active.title })),
   }) : undefined);
 
+  const about = $derived({ id: title.id, name: title.name, kind: title.kind, href: title.href });
   let ask = $state.raw<{ what: Ask; tongue?: string }>();
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
   const day = (date?: string | Date | null) => (date ? written(new Date(date), { day: 'numeric', month: 'short' }) : undefined);
@@ -244,7 +246,7 @@
   {#snippet stars()}<Cell only label="Your rating"><Rating value={active.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} /></Cell>{/snippet}
   {#snippet keeps()}<Cell icon="bookmark" label="Keep for later" pressed={active.watchlist} disabled={it.busy} onclick={() => it.keep('watchlist')} />{/snippet}
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
-  {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><Cell icon="sparkle" label="Matches your taste" value={`${now.match}%`} opens onclick={() => open('match')} />{@render stars()}{/snippet}
+  {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><InMenu {about} match={now.match} only />{@render stars()}{/snippet}
   {#snippet seenBy()}
     {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
@@ -272,6 +274,7 @@
       {:else}<Cell icon="download" label="Request" hint={it.unaskable} disabled onclick={() => {}} />{/if}
     {/if}
     <Cell icon="sliders" label="Manage" disabled={it.loading} menu={manage} />
+    {#if can.suggest}<InMenu {about} match={now.match} />{/if}
     <Divider />
     <Cell only label="Keep">
       <Button bare material="none" icon="bookmark" label="Keep for later" pressed={active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.busy} onclick={() => it.keep('watchlist')} />
@@ -298,5 +301,5 @@
   {@render children(can.use ? menu : undefined,
     can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
     can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
-  {#if ask}<TitleAsk {it} {ask} {now} {subs} onclose={() => (ask = undefined)} />{/if}
+  {#if ask}<TitleAsk {it} {ask} {subs} onclose={() => (ask = undefined)} />{/if}
 {:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}

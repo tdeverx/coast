@@ -4,6 +4,7 @@ import { profilePath } from '#lib/profile/url.js';
 import { titleOf } from '../settings/yours/tabs';
 import { runningOf } from '../settings/backstage/running.svelte';
 import { personHref } from '../makers/makers';
+import { taste } from '../taste/taste.svelte';
 import { making } from '../lists/making.svelte';
 import { talkId } from '../together/model';
 import type { Hub } from './hub.svelte';
@@ -31,6 +32,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'friends': return { id: 'friends', title: 'Friends' };
     // The page that sends a request has the title's name on top.
     case 'requests': { const at = hub.at.at(-1)!; return { id: `requests/${at}`, title: askedOf(hub, at), named: at.startsWith('pick:') || at === `ask:${hub.requests.only}` }; }
+    case 'taste': { const { about } = taste, at = hub.at.at(-1)!; return about && { id: `taste/${at}`, title: at.startsWith('less:') ? 'Less like this' : about.name, href: about.href, named: !at.startsWith('less:') }; }
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
     case 'backstage': { const at = hub.at.at(-1); return hub.feed ? { id: 'backstage/activity', title: 'Backstage activity' } : at ? { id: `backstage/${at}`, title: runningOf(hub).titleOf(at) } : { id: 'backstage', title: 'Backstage' }; }

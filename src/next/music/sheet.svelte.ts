@@ -71,6 +71,7 @@ export const music = (id: string): Fill => (hands) => {
     get name() { return one?.name; }, lives: 'album',
     get waits() { return one ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'music', again: () => void asked.load() }; },
     get top() { if (!one) return undefined; const own = one.kind === 'album' ? albumHero(one) : artistHero(one); return [picture ? picturedTop(own, picture) : own]; },
+    get fits() { return picture ? undefined : one?.id; },
     acts: () => ({ ...made?.acts, ...(picture && { back: { icon: 'close', label: `Back to ${one?.name}`, onclick: () => { picked = undefined; } } }) }), get rows() { return made?.rows ?? []; },
   };
 };

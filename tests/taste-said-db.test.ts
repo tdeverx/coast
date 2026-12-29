@@ -3,7 +3,7 @@ import {getSql} from '../src/lib/server/db';
 import {recommendationRows} from '../src/lib/recommendations/query.server';
 import {dynamicFeed} from '../src/lib/recommendations/feed.server';
 import {yourRows} from '../src/lib/recommendations/your-rows.server';
-import {findTaste,keepTaste,personTaste,refuse,sayTaste,suggested,tasteOffers,tastePage,withSaid,workTraits} from '../src/lib/social/taste-said.server';
+import {findTaste,keepTaste,personTaste,refusals,refuse,sayTaste,suggested,tasteOffers,tastePage,withSaid,workTraits} from '../src/lib/social/taste-said.server';
 import {selectedItemMatches} from '../src/lib/social/taste-personal-match.server';
 import {handleProfile} from '../src/lib/server/api/profile.server';
 import type {ApiContext} from '../src/lib/server/api/context.server';
@@ -78,7 +78,7 @@ run('one love is enough for suggestions, a row and the plan',async()=>{
  expect(rows.some(row=>row.surface==='genre'&&row.genre==='Fantasy')).toBe(true);
  expect((await yourRows(user,'plan',at({}),new AbortController().signal) as {genres:string[]}).genres).toContain('Fantasy');
  await sayTaste(user,'genre:fantasy',-1);
- expect((await dynamicFeed(user,at({category:'screen'}))).rows.some(row=>row.genre==='Fantasy')).toBe(false);
+ expect((await dynamicFeed(user,at({category:'screen'}))).rows.some(row=>row.surface==='genre'&&row.genre==='Fantasy')).toBe(false);
 });
 run('turning one title down only takes that one out, and it can come back',async()=>{
  await rate('spirited',5);
@@ -87,7 +87,11 @@ run('turning one title down only takes that one out, and it can come back',async
  expect(await shown()).not.toContain('Ponyo');
  expect((await personTaste(user)).statements).toEqual([]);
  expect((await withSaid(user,[{id:ids.ponyo,root:ids.ponyo,score:80}])).get(ids.ponyo)!.score).toBe(80);
+ const no=await refusals(user);
+ expect([no.ids,no.items.map(item=>item.id)]).toEqual([[ids.ponyo],[ids.ponyo]]);
+ expect(await refusals(other)).toEqual({ids:[],items:[]});
  await refuse(user,ids.ponyo,false);
+ expect((await refusals(user)).ids).toEqual([]);
  expect(await shown()).toContain('Ponyo');
  await expect(refuse(user,crypto.randomUUID(),true)).rejects.toThrow('not found');
 });
@@ -95,7 +99,7 @@ run('it says how many others would go before anything is said',async()=>{
  const sql=getSql();
  for(const name of ['name','suzume','saw','arrival'] as const)await sql`insert into user_taste_scores(user_id,work_id,score,confidence,revision,breakdown) values(${user},${ids[name]},70,80,'x','{}')`;
  const offers=await tasteOffers(user,ids.ponyo);
- expect(offers.find(({trait})=>trait==='tag:anime')).toEqual({trait:'tag:anime',word:'anime',gone:2});
+ expect(offers.find(({trait})=>trait==='tag:anime')).toEqual({trait:'tag:anime',name:'Anime',word:'anime',gone:2});
  expect(offers.find(({trait})=>trait==='studio:studio ghibli')).toMatchObject({word:'Studio Ghibli',gone:0});
  expect((await personTaste(user)).statements).toEqual([]);
  await sql`delete from user_taste_scores where user_id=${user}`;

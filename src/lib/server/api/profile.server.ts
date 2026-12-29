@@ -37,7 +37,7 @@ async function cardTasteResponse({ uid, url, request }: ApiContext) {
      if(match.score!==null){scores[id]=match.score;const why=shortReason(match.score,match.reasons??[]);if(why)whys[id]=why;}
      if(match.pending)pending.push(id);
    }
-   return Response.json({ scores, whys, ...(pending.length ? {pending} : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
+   return Response.json({ scores, ...(Object.keys(whys).length && { whys }), ...(pending.length ? {pending} : {}) }, { headers: { 'Cache-Control': 'private, no-store' } });
  });
 }
 
@@ -77,6 +77,7 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
    const said = await import('#lib/social/taste-said.server.js'), kept = { headers: { 'Cache-Control': 'private, no-store' } };
    if (method === 'GET' && path.length === 2) return Response.json(await withReadCancellation(context.request.signal, () => said.tastePage(uid)), kept);
    if (method === 'GET' && path[2] === 'find') return Response.json({ found: await withReadCancellation(context.request.signal, () => said.findTaste(uid, v.parse(v.pipe(v.string(), v.maxLength(100)), url.searchParams.get('query') ?? ''))) }, kept);
+   if (method === 'GET' && path[2] === 'not') return Response.json(await withReadCancellation(context.request.signal, () => said.refusals(uid)), kept);
    if (method === 'GET' && path[2] === 'less') return Response.json({ offers: await withReadCancellation(context.request.signal, () => said.tasteOffers(uid, uuid(url.searchParams.get('workId')))) }, kept);
    if (method === 'POST' && path.length === 2) {
      const { trait, how, name } = v.parse(tasteSaid, body);

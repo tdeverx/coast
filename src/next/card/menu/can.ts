@@ -17,6 +17,8 @@ export type Can = {
   request: boolean;
   /** Links that play without signing in. */
   links: boolean;
+  /** Coast suggests things to them, so they can say what they want less of. */
+  suggest: boolean;
   /** The Admin part: feature, refresh, edit, taste score. */
   admin: boolean;
 };
@@ -24,7 +26,7 @@ export type Can = {
 /** What the page knows about whoever is signed in. */
 export type Signed = {
   user?: { role?: string; access?: { libraryOnly?: boolean } | null } | null;
-  capabilities?: Partial<Record<'playback' | 'social' | 'presence' | 'requests', boolean>>;
+  capabilities?: Partial<Record<'playback' | 'social' | 'presence' | 'requests' | 'personalisation', boolean>>;
   experiments?: { planning?: boolean } | null;
   experimentalParties?: boolean;
   playbackSharing?: boolean;
@@ -36,6 +38,6 @@ export function canOf({ user, capabilities, experiments, experimentalParties, pl
   const plan = use && !!experiments?.planning;
   return {
     use, play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
-    plan, parties: plan && !!experimentalParties, request: on('requests'), links: use && !!playbackSharing, admin: use && user?.role === 'admin',
+    plan, parties: plan && !!experimentalParties, request: on('requests'), links: use && !!playbackSharing, suggest: use && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
   };
 }

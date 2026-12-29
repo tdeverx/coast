@@ -14,6 +14,9 @@
   import type { Hub } from './hub.svelte';
   import PersonSide from '../makers/PersonSide.svelte';
   import Beside from '../lists/Beside.svelte';
+  import Less from '../taste/Less.svelte';
+  import { taste } from '../taste/taste.svelte';
+  import Why from '../taste/Why.svelte';
   import One from './One.svelte';
   import Party from './Party.svelte';
   let { hub, id, whole, strip = false }: {
@@ -40,6 +43,7 @@
   <Top editing={hub.editing} />
 {:else if path[0] === 'talk' && hub.may().social && hub.topic && talkId(hub.topic) === id}
   {#key id}<Talk topic={hub.topic} />{/key}
+{:else if path[0] === 'taste' && taste.about}{#if path[1]!.startsWith('less:')}<Less about={taste.about} />{:else}<Why about={taste.about} onless={() => (hub.at = [...hub.at, `less:${taste.about!.id}`])} />{/if}
 {:else if id === 'list'}<Beside />
 {:else if party}<Party {hub} {party} {strip} />
 {:else if path[0] === 'person'}<PersonSide id={Number(path[1])} someone={hub.someone} {whole} />

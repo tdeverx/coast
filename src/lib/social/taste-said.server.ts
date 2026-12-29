@@ -8,7 +8,7 @@ import type {ShelfItem} from '#lib/ui/shelves/types.js';
 import {BoundedStore} from './taste-store';
 import {isTrait,ofOf,tasteOf,traitsOf,wordOf,type Rated,type Reason,type Said,type Statement,type Taste,type Trait} from './taste-said';
 import {topicOf} from './taste-topics';
-import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer} from './taste-page';
+import type {TasteAnswer,TasteChoice,TasteGroup,TasteOffer,TasteRefused} from './taste-page';
 
 /** by hand: how long what a title is about is held before it is read again, and how many titles stand for what there is to pick from. */
 const FRESH=30*60_000,SAMPLE=6000,RATED=5000,BATCH=1000;
@@ -192,6 +192,15 @@ export async function refuse(userId:string,workId:string,on:boolean){
  if(!work)throw new AppError(404,'This title was not found.');
 }
 
+/** Everything someone turned down, the latest first. */
+export async function refusals(userId:string):Promise<TasteRefused>{
+ await requireFeature(userId,'personalisation');
+ const rows=await trackReadQuery(()=>getSql()<{id:string}[]>`select work_id as id from not_interested where user_id=${userId} order by created_at desc,work_id`),ids=Array.from(rows,({id})=>id);
+ // by hand: as many as one looks through to take one back
+ const latest=ids.slice(0,40),cards=await workCardsById(userId,userId,latest);
+ return {ids,items:latest.flatMap(id=>(cards.get(id) as ShelfItem|undefined)??[])};
+}
+
 /** What someone could want less of after turning one title down, and how many other suggestions would go with it. Nothing is said for them. */
 export async function tasteOffers(userId:string,workId:string):Promise<TasteOffer[]>{
  await requireFeature(userId,'personalisation');
@@ -204,6 +213,6 @@ export async function tasteOffers(userId:string,workId:string):Promise<TasteOffe
  const open=Array.from(scored,({id,score})=>({id,score:Number(score),traits:traits.get(id)??[]})).filter(one=>!refused.has(one.id)&&now.suggests(now.matchOf(one,one.score)));
  return own.map(trait=>{
   const then=tasteOf([...statements.filter(one=>one.trait!==trait),{trait,name:nameOf(trait),how:-1,sure:false}],rated,nameOf);
-  return {trait,word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score))).length};
+  return {trait,name:nameOf(trait),word:wordOf(trait,nameOf(trait)),gone:open.filter(one=>one.traits.includes(trait)&&!then.suggests(then.matchOf(one,one.score))).length};
  }).sort((a,b)=>Number(!a.gone)-Number(!b.gone)||a.gone-b.gone||a.word.localeCompare(b.word)).slice(0,6);
 }

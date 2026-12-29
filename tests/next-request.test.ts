@@ -56,7 +56,7 @@ test('nobody signed in, or only looking, can do nothing', () => {
 
 test('what is switched off is not offered, and the rest follows the classic menu', () => {
   const member = canOf({ user: { role: 'user' }, capabilities: { playback: true, social: false, requests: false }, experiments: { planning: true }, experimentalParties: true, playbackSharing: false });
-  expect(member).toEqual({ use: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, links: false, admin: false });
+  expect(member).toEqual({ use: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, links: false, suggest: false, admin: false });
   const admin = canOf({ user: { role: 'admin' }, capabilities: {}, experiments: null, experimentalParties: true, playbackSharing: true });
   expect(admin).toMatchObject({ admin: true, plan: false, parties: false, links: true, request: true });
   expect(canOf({ user: { role: 'user', access: { libraryOnly: true } }, capabilities: {} })).toMatchObject({ play: true, subtitles: false });

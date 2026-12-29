@@ -20,10 +20,10 @@ export class Told {
     const id = `did ${what} ${++this.#made}`;
     this.#say({ id, ...didOf(what, about), stays: undo ? lasts.undo : lasts.brief, actions: undo && [{ text: 'Undo', icon: 'undo', runs: true, run: () => void this.#back(id, undo) }] });
   }
-  /** Something that worked and has words of its own: what was marked, added, started or asked for. With a way back when there is one. */
-  say(words: Words, undo?: Undo) {
+  /** Something that worked and has words of its own: what was marked, added, started or asked for. With a way back when there is one, and before that something more to say about it. */
+  say(words: Words, undo?: Undo, also?: { text: string; run: () => void }) {
     const id = `said ${++this.#made}`;
-    this.#say({ id, ...words, stays: undo ? lasts.undo : lasts.brief, actions: undo && [{ text: 'Undo', icon: 'undo', runs: true, run: () => void this.#back(id, undo) }] });
+    this.#say({ id, ...words, stays: undo ? lasts.undo : lasts.brief, actions: undo && [...(also ? [also] : []), { text: 'Undo', icon: 'undo', runs: true, run: () => void this.#back(id, undo) }] });
   }
   /** Something you did that did not. `what` starts the sentence, like "Your rating". */
   failed(what: string, cause?: unknown, again?: () => unknown) {

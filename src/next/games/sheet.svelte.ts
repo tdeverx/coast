@@ -74,6 +74,7 @@ export const played = (id: string, all = false): Fill => (hands) => {
     get name() { return game && (all ? `Achievements in ${game.name}` : game.name); }, lives: 'game',
     get waits() { return game ? undefined : { stage: asked.stage === 'ready' ? 'loading' as const : asked.stage, what: 'game', again: () => void asked.load() }; },
     get top() { if (!game) return undefined; const own = gameHero(game); return [prize ? { ...own, id: prize.id, logo: undefined, name: prize.name, path: game.name, facts: [], story: prize.line, note: wonAt(prize) ?? 'Still to get' } : picture ? picturedTop(own, picture) : own]; },
+    get fits() { return game && !all && !prize && !picture ? id : undefined; },
     acts, get rows() { return rows; },
     // The same bar as every page has: how far someone is, in hours, of how long it takes most people. Coast starts no games, so it has no button.
     along: () => { if (!game) return undefined; const most = Math.max(game.takes ?? 0, game.minutes) / 60; return wholeLine({ id, name: game.name, one: 'hour', at: game.finished ? most : game.minutes / 60, length: most }); },

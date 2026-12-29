@@ -96,5 +96,5 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     title: card && shownOf(card), stars: !!card?.watched && !picture, back: chosen ? { icon: 'close', label: `Back to ${detail?.item.title}`, onclick: () => { chosen = looked = undefined; } } : undefined,
     main: [...(may ? [{ icon: 'book' as const, label, bare: ears, onclick: open }] : []), ...(heard && hands.can.play ? [{ ...hears(heard, playing), bare: may && !ears }] : [])],
   });
-  return { get name() { return detail?.item.title; }, get lives() { return detail?.item.kind; }, get top() { return hero && [picture ? picturedTop(hero, picture) : hero]; }, acts, along, get rows() { return rows; } };
+  return { get name() { return detail?.item.title; }, get lives() { return detail?.item.kind; }, get top() { return hero && [picture ? picturedTop(hero, picture) : hero]; }, get fits() { return picture ? undefined : on || undefined; }, acts, along, get rows() { return rows; } };
 };
