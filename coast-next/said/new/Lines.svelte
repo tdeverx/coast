@@ -8,7 +8,7 @@
 </script>
 
 <button type="button" data-corner class:aside={here.aside} {onclick} {@attach here.watch}>
-  <Avatar {...from} /><span class="words"><Text lines={2}>{text}</Text><Text quiet lines={1}>{place}</Text></span><img src={art} alt="" draggable="false" />
+  <Avatar {...from} /><span class="words"><Text lines={3}>{text}</Text><Text quiet lines={1}>{place}</Text></span><img src={art} alt="" draggable="false" />
 </button>
 
 <style>

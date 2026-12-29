@@ -1,6 +1,7 @@
 <!-- Concept piece, not in the kit: 5. Everyone who rated one title, each where their stars put them. Whoever is picked says why. -->
 <script lang="ts">
   import { Avatar, Icon, Shade, Swap, Text, Title } from '../../../coastal';
+  import { pointed } from '../../../coastal/materials/pointed';
   import { starsOf, still, type Review } from '../said';
   let { all, onclick }: { all: Review[]; onclick: () => void } = $props();
   let at = $state(2);
@@ -14,7 +15,7 @@
   <div class="scale" role="group" aria-label="Where everyone landed">
     <span class="line"></span>
     {#each { length: 5 } as _, i (i)}<span class="step" style:--at={i + 1}><Icon name="star" size="small" on={i + 1 <= one.stars} tone={i + 1 <= one.stars ? 'warning' : undefined} /></span>{/each}
-    {#each all as { id, from, stars }, i (id)}<button class="face" type="button" style:--at={stars} aria-label={`${from.name}, ${starsOf(stars)}`} aria-pressed={i === at} onclick={() => (at = i)} onpointerenter={(event) => { if (event.pointerType === 'mouse') at = i; }}><Avatar {...from} /></button>{/each}
+    {#each all as { id, from, stars }, i (id)}<button class="face" type="button" style:--at={stars} aria-label={`${from.name}, ${starsOf(stars)}`} aria-pressed={i === at} onclick={() => (at = i)} {@attach (node) => pointed(node, (is) => { if (is) at = i; })}><Avatar {...from} /></button>{/each}
   </div>
 </div>
 

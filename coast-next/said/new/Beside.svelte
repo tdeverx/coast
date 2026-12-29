@@ -7,6 +7,6 @@
 <div class="all"><div class="card">{@render card()}</div><div class="said">{@render children()}</div></div>
 
 <style>
-  .all { display: grid; grid-template-columns: minmax(0, 3fr) minmax(var(--size-panel), 2fr); align-items: center; gap: var(--space-section); }
+  .all { display: grid; grid-template-columns: minmax(0, 1fr) var(--size-panel); align-items: center; gap: var(--space-edge); }
   .said { container-type: inline-size; min-width: 0; }
 </style>

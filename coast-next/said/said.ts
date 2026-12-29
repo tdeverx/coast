@@ -19,11 +19,11 @@ export const reviews: Review[] = [
   { id: 'r3', title: film(2), from: who('Ana'), stars: 3, words: 'Fun, but it keeps explaining itself. Great with popcorn, gone by Monday.' },
   { id: 'r4', title: film(3), from: who('Theo'), stars: 4, sealed: true },
   { id: 'r5', title: film(4), from: who('Devi'), stars: 5, words: 'Third time. Still cried at the same second.' },
-  { id: 'r6', title: film(5), from: who('Oskar'), stars: 2.5, words: 'Beautiful to look at. I could not tell you what happened in it.' },
+  { id: 'r6', title: film(5), from: who('Wren'), stars: 2.5, words: 'Beautiful to look at. I could not tell you what happened in it.' },
 ];
 /** Everyone who rated the same one. */
 export const shared: Review[] = [
-  { ...reviews[1]!, id: 's1', from: who('Oskar'), stars: 2, words: 'Everybody talks at once. I counted.' },
+  { ...reviews[1]!, id: 's1', from: who('Wren'), stars: 2, words: 'Everybody talks at once. I counted.' },
   { ...reviews[1]!, id: 's2', from: who('Ana'), stars: 3.5, words: 'Good, but I would have cut the middle.' },
   { ...reviews[1]!, id: 's3', from: who('Mira'), stars: 4.5, words: 'I held my breath for the whole last scene and only noticed after.' },
   { ...reviews[1]!, id: 's4' },

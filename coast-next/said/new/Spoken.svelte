@@ -1,6 +1,7 @@
 <!-- Concept piece, not in the kit: 6 and 7. The episode itself, and what friends said while it ran. `spoken` says it like a subtitle, `line` stands it over its minute. -->
 <script lang="ts">
   import { Avatar, Bubble, Group, Media, Shade, Swap, Text } from '../../../coastal';
+  import { pointed } from '../../../coastal/materials/pointed';
   import { line, MINUTES, type Episode } from '../said';
   let { episode, as, onclick }: { episode: Episode; as: 'spoken' | 'line'; onclick: () => void } = $props();
   let at = $state(0);
@@ -16,19 +17,20 @@
   {/if}
   <div class="faces" role="group" aria-label="Who said something">
     {#if as === 'line'}<span class="track"></span>{/if}
-    {#each episode.comments as { id, from, at: minute }, i (id)}<button class="face" type="button" style:--at={minute / MINUTES} aria-label={`${from.name}, minute ${minute}`} aria-pressed={i === at} onclick={() => (at = i)} onpointerenter={(event) => { if (event.pointerType === 'mouse') at = i; }}><Avatar {...from} /></button>{/each}
+    {#each episode.comments as { id, from, at: minute }, i (id)}<button class="face" type="button" style:--at={minute / MINUTES} aria-label={`${from.name}, minute ${minute}`} aria-pressed={i === at} onclick={() => (at = i)} {@attach (node) => pointed(node, (is) => { if (is) at = i; })}><Avatar {...from} /></button>{/each}
   </div>
 </div>
 <div class="under"><Text>{episode.n}. {episode.name}</Text><Text quiet counts>{one.from.name}, {one.at} min in</Text></div>
 
 <style>
-  .all { --corner: var(--radius); --side: var(--size-panel); --outer-height: var(--size-control-small); position: relative; flex: none; width: calc(1.5 * var(--size-panel)); aspect-ratio: var(--shape-wide); overflow: hidden; }
+  .all { --corner: var(--radius); --side: var(--size-panel); position: relative; flex: none; width: calc(1.5 * var(--size-panel)); aspect-ratio: var(--shape-wide); overflow: hidden; }
   [data-as='line'] { width: 100%; height: var(--size-panel); aspect-ratio: auto; }
-  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  [data-as="line"] > img { object-position: top; }
+  .all > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
   .says { position: absolute; inset: auto var(--space-section) calc(var(--space-edge) + var(--size-control)); }
   .words { display: block; text-align: center; text-wrap: balance; text-shadow: 0 0 var(--space-nest) var(--canvas); }
-  .faces { position: absolute; }
+  .faces { --outer-height: var(--size-control-small); position: absolute; }
   [data-as='spoken'] .faces { inset: auto 0 var(--space-gap); display: flex; justify-content: center; gap: var(--space-nest); }
   [data-as='line'] .faces { inset: auto var(--space-section) var(--space-edge); height: var(--size-control-small); }
   .track { position: absolute; inset: calc(50% - var(--size-thread) / 2) calc(-1 * var(--space-edge)) auto; height: var(--size-thread); border-radius: var(--radius-round); background: var(--fill-ahead); }

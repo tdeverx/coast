@@ -7,6 +7,6 @@
 <div class="all"><div>{@render card()}</div><div class="said">{@render children()}</div></div>
 
 <style>
-  .all { display: grid; align-content: start; gap: var(--space-gap); width: calc(var(--size-card) * var(--shape-wide)); }
+  .all { align-self: start; flex: none; display: grid; align-content: start; gap: var(--space-gap); width: calc(var(--size-card) * var(--shape-wide)); }
   .said { display: grid; gap: var(--space-nest); width: 100%; }
 </style>

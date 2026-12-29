@@ -25,7 +25,7 @@
   .ground { position: absolute; inset: 0; }
   .ground::after { content: ''; position: absolute; inset: 0; background: var(--fill-shade); }
   img { position: relative; display: block; width: var(--thin); height: 100%; object-fit: cover; }
-  .mark { --outer-height: var(--size-control-small); position: absolute; left: 0; bottom: 0; width: var(--thin); padding: var(--space-section) var(--space-gap) var(--space-gap); display: grid; gap: var(--space-nest); background: linear-gradient(transparent, var(--fill-shade)); }
+  .mark { visibility: hidden; opacity: 0; --outer-height: var(--size-control-small); position: absolute; left: 0; bottom: 0; width: var(--thin); padding: var(--space-section) var(--space-gap) var(--space-gap); display: grid; gap: var(--space-nest); background: linear-gradient(transparent, var(--fill-shade)); }
   .says { --outer-height: var(--size-control-small); position: absolute; left: var(--thin); top: 0; width: var(--size-panel); height: 100%; padding: var(--space-edge); display: flex; flex-direction: column; justify-content: space-between; gap: var(--space-gap); visibility: hidden; opacity: 0; }
   .who { display: flex; align-items: center; gap: var(--space-nest); }
 </style>
