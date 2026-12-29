@@ -134,3 +134,9 @@ test('what only this page knows', () => {
   expect(didOf('saved', { title: 'Night Ferry' })).toMatchObject({ title: 'Saved for later', line: 'Night Ferry' });
   expect(noteWords.failed('Your rating', 'No answer')).toMatchObject({ title: 'Your rating didn’t save', line: 'No answer' });
 });
+
+test('a bump says who still wants it, also for whoever is not their friend, and opens where it is answered', () => {
+  const can = { friends: true, plays: true, runs: true } as never, bump = (more: Partial<NotificationEntry>) => noteOf(entry('request-bump', 'June still wants Night Ferry', { media: film, subjectId: 'r1', ...more }), can);
+  expect(bump({ actor: null })).toMatchObject({ side: 'backstage', open: '/requests?answer=r1', words: { title: 'June still wants Night Ferry' } });
+  expect(bump({ actor: { ...wren, username: 'june' } })!.words.title).toContain('still wants Night Ferry');
+});
