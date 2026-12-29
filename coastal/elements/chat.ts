@@ -25,3 +25,6 @@ export const reactions: Reaction[] = [
   { sign: '❤️', label: 'Love' }, { sign: '😂', label: 'Laugh' }, { sign: '😮', label: 'Wow' },
   { sign: '😢', label: 'Sad' }, { sign: '👏', label: 'Applause' }, { sign: '🔥', label: 'Fire' },
 ];
+
+/** Whether this key sends what is written. With shift it is a new line, and while a word is still being put together it belongs to that. */
+export const sent = (event: KeyboardEvent) => event.key === 'Enter' && !event.shiftKey && !event.isComposing;

@@ -3,12 +3,13 @@ import type { Airing, Coming } from '#lib/recommendations/your-rows.js';
 import type { Slot } from '../for-you/cards';
 import { byDay, dayAt, type Out } from '../library/dates';
 import { isOf } from '../narrow';
+import { written } from 'coastal/plain';
 
 export type Next = Omit<Slot, 'at' | 'minutes'> & { day: number; out: Out };
 export type Line = { name: string; network: boolean; later: Next[] };
 
 /** What a day is called. Within a week its weekday is enough. */
-export const dayWord = (first: Date, day: number, today: number) => (day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : dayAt(first, day).toLocaleDateString('en-GB', day < today + 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }));
+export const dayWord = (first: Date, day: number, today: number) => (day === today ? 'Today' : day === today + 1 ? 'Tomorrow' : written(dayAt(first, day), day < today + 7 ? { weekday: 'long' } : { day: 'numeric', month: 'long' }));
 const small = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 export const lineOn = (first: Date, day: number, today: number, line: string) => `${dayWord(first, day, today)}, ${small(line)}`;
 

@@ -13,6 +13,7 @@
   import Password from './Password.svelte';
   import RightLine from './RightLine.svelte';
   import Speed from './Speed.svelte';
+  import { fullDay } from '../when';
   let { who, people, busy, hours, onmove, onpath, ongone }: {
     who: Someone; people: People; busy: boolean;
     /** Draws the hours someone can play in, for whoever has a way to change them. */
@@ -99,7 +100,7 @@
     </Cells>
   {/if}
   <Cells title="Account">
-    <Cell icon="calendar" label="Here since" value={new Date(who.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })} />
+    <Cell icon="calendar" label="Here since" value={fullDay(who.createdAt)} />
     {#if details}<Cell icon="mail" label="Came by" value={details.source === 'Invitation' ? (details.inviter ? `Invite from ${details.inviter}` : 'Invite') : details.source === 'Registration' ? 'Signing up' : 'Made by hand'} />{/if}
     {#each details?.connections ?? [] as one, i (i)}<Cell icon="link" label={one.name} line={one.username ?? undefined} value={one.status === 'connected' ? 'Connected' : 'Not connected'} />{/each}
     {#if behind && !home}

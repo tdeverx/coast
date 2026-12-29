@@ -2,8 +2,12 @@ import { expect, test } from 'bun:test';
 import type { DynamicRow } from '../src/lib/recommendations/model';
 import type { Airing, RowPlan, RowSeed } from '../src/lib/recommendations/your-rows';
 import type { MediaView } from '../src/lib/ui/types';
-import { channelsOf, clock, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
+import { channelsOf, daysOf, endings, shares, untilOf, watchedIn, dateOf } from '../src/next/for-you/cards';
 import { aboutOf, heard, idOf, keyOf, listened, mixedOf, onward, shared, soon, spread } from '../src/next/for-you/spread';
+import { clock } from '../src/next/when';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const item = (id: string, more: Partial<MediaView> = {}) => ({ id, title: id, kind: 'movie', genres: [], poster: `/${id}.webp`, backdrop: `/${id}-wide.webp`, progress: 0, duration: 0, ...more }) as unknown as MediaView;
 const seeds: RowSeed[] = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ item: item(id), liked: true }));

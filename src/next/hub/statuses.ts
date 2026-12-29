@@ -1,5 +1,7 @@
 // How someone says they are, and how a friend is seen, in the words and colours the kit shows.
 import type { ActivityStatus, StatusPreference } from '#lib/social/status.js';
+import { weekday } from '../when';
+import { written } from 'coastal/plain';
 
 type Shown = { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' };
 /** What you can set for yourself. Online is Coast working it out. */
@@ -26,6 +28,6 @@ export function seen(at: string | null | undefined, now: number): string | undef
   if (ago < 2 * hour) return 'Here an hour ago';
   if (ago < day) return `Here ${Math.floor(ago / hour)} hours ago`;
   if (ago < 2 * day) return 'Here yesterday';
-  if (ago < 7 * day) return `Here on ${new Intl.DateTimeFormat(undefined, { weekday: 'long' }).format(new Date(at))}`;
-  return `Here on ${new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' }).format(new Date(at))}`;
+  if (ago < 7 * day) return `Here on ${weekday(at)}`;
+  return `Here on ${written(new Date(at), { day: 'numeric', month: 'short' })}`;
 }

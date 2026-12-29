@@ -27,6 +27,7 @@
   import NoneLike from './NoneLike.svelte';
   import Nothing from './Nothing.svelte';
   import { requestAll } from './request-all';
+  import { many } from '../when';
   let { known, screen = true, children, bare = false }: {
     known?: Known;
     /** There are movies or shows at all. */
@@ -67,12 +68,12 @@
   $effect(() => { const near = fit.slice(0, AHEAD); untrack(() => cards.want(near)); });
   const another = () => { at += 1; cards.want(Array.from({ length: Math.min(AHEAD, fit.length) }, (_, i) => fit[(at + i) % fit.length]!)); };
 
-  let many = $state<Record<string, number>>({});
+  let upTo = $state<Record<string, number>>({});
   const rows = $derived([
     { id: 'movies', name: named ? 'Movies' : 'A movie, by how long you have', all: parts.movies }, { id: 'shows', name: named ? 'Shows' : 'One episode, by how long you have', all: parts.shows },
     { id: 'coming', name: 'On its way', all: parts.coming }, { id: 'soon', name: 'Not out yet', all: parts.soon }, { id: 'away', name: 'Not in your library', all: parts.away },
   ].filter(({ all }) => all.length));
-  const shown = (id: string, all: Kept[]) => all.slice(0, many[id] ?? FIRST), ids = (all: Kept[]) => all.map(({ id }) => id);
+  const shown = (id: string, all: Kept[]) => all.slice(0, upTo[id] ?? FIRST), ids = (all: Kept[]) => all.map(({ id }) => id);
   $effect(() => { const need = rows.flatMap(({ id, all }) => ids(shown(id, all))); untrack(() => cards.want(need)); });
   $effect(() => known?.show(rows.flatMap(({ id, all }) => ids(shown(id, all)))));
   const none = $derived((!screen || (!!all && !all.titles.length && befores.known && !befores.lines.length)) && bare);
@@ -85,7 +86,7 @@
     asking = true;
     const { asked, full } = await requestAll(missing.map(({ id }) => ({ id, series: kinds.get(id) === 'show' })), (id) => { done = [...done, id]; });
     asking = false;
-    told.say(asked ? { icon: 'check', title: `Requested ${asked} ${asked === 1 ? 'title' : 'titles'}`, line: full ? 'No requests left for now' : 'They come here once they are in' } : { icon: 'close', title: 'Nothing could be requested', line: full ? 'No requests left for now' : 'Try one from its own menu' });
+    told.say(asked ? { icon: 'check', title: `Requested ${many(asked, 'title')}`, line: full ? 'No requests left for now' : 'They come here once they are in' } : { icon: 'close', title: 'Nothing could be requested', line: full ? 'No requests left for now' : 'Try one from its own menu' });
   };
 </script>
 
@@ -104,7 +105,7 @@
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{/snippet}
 {#snippet row({ id, name, all }: { id: string; name: string; all: Kept[] })}
   {@const near = shown(id, all)}
-  <Section title={name} steps end={id === 'away' && can.request ? every : undefined} instead={cards.of(ids(near.slice(0, 1))).length || cards.has(ids(near)) ? undefined : cards.failed ? away : waiting} onend={near.length < all.length && cards.has(ids(near)) ? () => (many[id] = near.length + FIRST) : undefined}>
+  <Section title={name} steps end={id === 'away' && can.request ? every : undefined} instead={cards.of(ids(near.slice(0, 1))).length || cards.has(ids(near)) ? undefined : cards.failed ? away : waiting} onend={near.length < all.length && cards.has(ids(near)) ? () => (upTo[id] = near.length + FIRST) : undefined}>
     {#each near as kept (kept.id)}{@const item = cards.of([kept.id])[0]}{#if item}
       {#snippet card()}{@const title = shownOf(item)}<Title caption title={{ ...title, line: kept.line ?? (item.runtimeMinutes && (id === 'movies' || id === 'shows') ? long(item.runtimeMinutes) : title.line) }} {known} />{/snippet}
       {#if kept.mark}<Rank {...kept.mark} art={shownOf(item).wide}>{@render card()}</Rank>{:else}{@render card()}{/if}

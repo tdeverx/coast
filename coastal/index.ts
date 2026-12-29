@@ -27,7 +27,6 @@ export { default as FullPlayer } from './layout/FullPlayer.svelte';
 export { default as Controls } from './layout/Controls.svelte';
 export { Hands, type Held } from './layout/hands.svelte';
 export { default as Search } from './layout/Search.svelte';
-export { default as Fold } from './layout/Fold.svelte';
 export { default as Menu } from './layout/Menu.svelte';
 export { default as Stack } from './layout/Stack.svelte';
 export { default as Scene } from './layout/Scene.svelte';
@@ -112,6 +111,7 @@ export { clock, saying, type By, type Face, type NoteAction, type NoteContent } 
 export { toGo } from './elements/playing';
 export type { Chapter, Going, Place, Playing, Segment } from './elements/playing';
 export { since, type Moment } from './elements/timeline';
+export { timed, written, writtenFrom } from './elements/written';
 export type { IconName } from './elements/Icon.svelte';
 export { default as Shimmer } from './effects/Shimmer.svelte';
 export { default as Weather } from './effects/Weather.svelte';

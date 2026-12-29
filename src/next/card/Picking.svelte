@@ -4,9 +4,10 @@
   import type { Relationship } from '#lib/ui/relationships.js';
   import { asker } from '../ask.svelte';
   import { picks } from './picks.svelte';
+  import { many } from '../when';
   let { above = false }: { /** Leaves the strip along the bottom free, for the player. */ above?: boolean | number } = $props();
   const keeps: { what: Exclude<Relationship, 'queued'>; icon: IconName; label: string }[] = [{ what: 'watchlist', icon: 'bookmark', label: 'Kept for later' }, { what: 'collected', icon: 'collection', label: 'Collection' }, { what: 'favourite', icon: 'heart', label: 'Liked' }];
-  const titles = (count: number) => `${count} ${count === 1 ? 'title' : 'titles'}`;
+  const titles = (count: number) => many(count, 'title');
   const watch = () => { asker.now = { title: `Mark ${titles(picks.count)} as watched?`, message: 'All of a show or a collection counts. What you watched before stays in your history.', yes: 'Mark as watched', run: () => void picks.watched() }; };
   const forget = () => { asker.now = { title: `Forget your place in ${titles(picks.count)}?`, message: 'Each starts from the beginning again. What you watched and your history stay.', yes: 'Forget', danger: true, run: () => void picks.forget() }; };
 </script>

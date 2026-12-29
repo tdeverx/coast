@@ -44,7 +44,7 @@ Give a surface in the group `connected`. On, it is one with the nearest surface 
 - `onjoin` tells when it has flowed in and is out of sight. That is when to change what is in it, before it pulls away again.
 - It can be turned round halfway. With reduced motion it is simply there or not.
 
-A group inside a group is part of it, so a [Fold](Fold.md) before a [Search](Search.md) can flow into it. Only the outer one counts for the finish.
+A group inside a group is part of it, so a [Button](Button.md) before a [Search](Search.md) can flow into it. Only the outer one counts for the finish.
 
 Glass that stands inside a surface of the group, like a button in a pill, lies on it as glass of its own. It does not flow into the group and nothing connects with it.
 

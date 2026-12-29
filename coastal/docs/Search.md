@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left, like that of a `Fold`. Open, this takes that in too. What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place. What stands before it, like a `Fold`, is one group with it: open it takes that in, and that can open over it. It decides nothing: what is found, and what the keys do, is up to the page.
+The search of an app, on the left of the top: the line you type in, made like the one of a `Chat`. At rest it is one button, as high as any and only as wide as what it is for. Pressed, it opens to the line you type in, and a button of glass comes up at its end that clears and closes it. What is found splits off below it. Away from where you started, a way back splits off on its left. Open, this takes that in too. What stands `aside` is about the page, like a `Segmented` with the ways to see it. Open, this takes all of that in and has its place. What stands before it is one group with it: open it takes that in. It decides nothing: what is found, and what the keys do, is up to the page.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -26,7 +26,6 @@ The search of an app, on the left of the top: the line you type in, made like th
 | `aside` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What the page itself has, between the way back and this, like a `Segmented` and a `Button`. Its place goes while this is open. Hears whether it is taken in, and the glass that does, for their `connected` and `from`. |
 | `tools` | `Snippet` |  | Bare `Button`s for the page behind it, before the one that closes it, and only there while this is open. A menu of theirs leaves this open. |
 | `start` | `Snippet<[taken: boolean, glass: HTMLElement \| undefined]>` |  | What stands before it, on its left. Hears whether this takes it in, open or small, and the glass that does. |
-| `over` | `boolean` | `false` | That has opened over this, like a `Fold`. Then this flows into it, and comes back out to its place after. |
 | `input` | `HTMLInputElement` | `$bindable()` |  |
 | `element` | `HTMLElement` | `$bindable()` | The button it is at rest, to hand the keys back to. |
 | `onopen` | `() => void` | required |  |
@@ -59,7 +58,7 @@ Open it is as wide as a line can be, or as the `room` its `Dock` hands it. Then 
 
 Leave out `list` until there is something to show, and nothing opens below the line. Given one, a panel as wide as the line splits off and flows back in the way everything in a [Group](Group.md) does, as far under it as what splits off from the [Pill](Pill.md). On the way back a long list gets lower too, so it goes up into the line. Give `view` a new name when the list becomes another one, like when someone goes further in. While they type it keeps its name, and only what is new comes into focus.
 
-The ways to the pages go in its `start`, in a [Fold](Fold.md). The two are one [Group](Group.md): open, or `small`, this takes that button in and stands in its place. Hand on what `start` hears as `taken` and `into`. While that is open over this, set `over`, and it is the other way round.
+The ways to the pages go in its `aside`, as a [Button](Button.md) with a `menu`. The two are one [Group](Group.md): open, this takes that button in and stands in its place. Hand on what `aside` hears as its `connected` and `from`.
 
 It can stand further down as well, like in the `preview` of a [Side](Side.md), in the middle of a `Stack`. Say `foot`, and it is as wide as that has room for, and what it finds ends over the foot.
 
@@ -69,4 +68,4 @@ There is no blur and no darkening behind any of it.
 
 On a phone the open line takes the whole width: `whole` on the `Dock` has the rest of the strip step aside.
 
-`small` leaves only a round button with its `icon` at rest, for where something else stands beside it on a phone. What stands before it goes in, unless it is `small="beside"`: then a [Fold](Fold.md) that says where you are stays next to it.
+`small` leaves only a round button with its `icon` at rest, for where something else stands beside it on a phone. What stands before it goes in, unless it is `small="beside"`: then a button that says where you are stays next to it.

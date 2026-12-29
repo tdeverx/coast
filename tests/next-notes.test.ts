@@ -3,6 +3,9 @@ import type { NotificationEntry } from '#lib/notifications/model.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import { askOf, names, noteOf, together, type Told } from '../src/next/notes/kinds';
 import { didOf, noteWords } from '../src/next/notes/local';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const film = { id: 'w1', title: 'Night Ferry', href: '/media/w1', artwork: '/a.jpg', availability: 'available', stale: false, card: {} as never };
 const wren = { username: 'wren', avatar: null, status: 'offline' as const };
@@ -87,7 +90,7 @@ describe('what the server says', () => {
     const { words } = noteOf(entry('planning', 'wren planned a party', { media: film, body: '5 Sept 2026, 20:00 UTC. You’ll get a separate invitation when the party starts.' }));
     const at = new Date('2026-09-05T20:00:00Z');
     expect(words.title).toBe('wren planned a party');
-    expect(words.line).toBe(`Night Ferry, ${at.toLocaleDateString(undefined, { weekday: 'long' })} at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`);
+    expect(words.line).toBe(`Night Ferry, ${at.toLocaleDateString('en-GB', { weekday: 'long' })} at ${at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`);
   });
   test('a rating someone loved says which', () => {
     const activity = { captionActivity: { id: 'a', occurredAt: '', dateKnown: true, kind: 'rating', detail: '4.5/5' } } as never;

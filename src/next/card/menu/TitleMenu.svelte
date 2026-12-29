@@ -6,7 +6,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Cell, Divider, Rating } from 'coastal';
+  import { Button, Cell, Divider, Rating, written } from 'coastal';
   import { requestStatusLabel } from '#lib/library-feed.js';
   import type { MediaView } from '#lib/ui/types.js';
   import Reactions from './Reactions.svelte';
@@ -66,7 +66,7 @@
 
   let ask = $state.raw<{ what: Ask; tongue?: string }>();
   const open = (what: Ask, more: Omit<NonNullable<typeof ask>, 'what'> = {}) => { ask = { what, ...more }; };
-  const day = (date?: string | Date | null) => (date ? new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : undefined);
+  const day = (date?: string | Date | null) => (date ? written(new Date(date), { day: 'numeric', month: 'short' }) : undefined);
   /** What everyone would watch: this, or for a show and a collection whatever is next in it. */
   const shared = $derived(it && can.parties ? [it.group || it.active.kind === 'collection' ? it.playable : it.active].filter((one) => !!one && ['movie', 'episode'].includes(one.kind) && one.available) as MediaView[] : []);
   /** How much of it, on the page in the sidebar. A season begins with its own poster picked. */

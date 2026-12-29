@@ -11,7 +11,7 @@
   import { nameOf } from '../titles';
   import { Asked } from './asked.svelte';
   import { meets } from './leads.svelte';
-  import Lost from './Lost.svelte';
+  import Lost from '../Lost.svelte';
   import { personHref } from './makers';
   let { id, onname }: { id: string; onname?: (name: string) => void } = $props();
   /** by hand: as many as fill a large screen, and each time its end comes near as many again */

@@ -5,11 +5,12 @@
   import type { WorldTitle } from '#lib/worlds/model.js';
   import Actions from './Actions.svelte';
   import Ahead from './Ahead.svelte';
-  import { plural, yearOf } from './lines';
+  import { yearOf } from './lines';
   import { featuredOf } from './shown';
   import Titled from './Titled.svelte';
   import type { Trip } from './trip.svelte';
   import type { Verse } from './verse.svelte';
+  import { many } from '../when';
   let { verse, trip }: { verse: Verse; trip: Trip } = $props();
   type Stretch = { id: string; kind: 'part' | 'here' | 'ahead' | 'joins'; name?: string; line?: string; when?: string; list: WorldTitle[]; colour?: string; passed: boolean };
   const at = $derived(verse.at(verse.next));
@@ -17,7 +18,7 @@
     const all: Stretch[] = [];
     for (const part of verse.parts) {
       const past = part.list.filter((one) => verse.at(one) < at), ahead = part.list.filter((one) => verse.at(one) >= at), seen = verse.seen(part.list), count = part.list.length;
-      if (past.length || ahead[0] !== verse.next) all.push({ id: part.id, kind: 'part', name: part.name, line: seen === count ? 'All seen' : seen ? `${seen} of ${count} seen` : plural(count, 'title'), when: yearOf(part.list[0]!), list: past, passed: past.length > 0 });
+      if (past.length || ahead[0] !== verse.next) all.push({ id: part.id, kind: 'part', name: part.name, line: seen === count ? 'All seen' : seen ? `${seen} of ${count} seen` : many(count, 'title'), when: yearOf(part.list[0]!), list: past, passed: past.length > 0 });
       for (const title of ahead) {
         for (const { id, name, strand, list } of verse.joins(title)) all.push({ id: `${title.key} ${id}`, kind: 'joins', name, list, colour: verse.rails.find((rail) => rail.id === strand)?.colour ?? 'var(--ink)', passed: false });
         all.push({ id: title.key, kind: title === verse.next ? 'here' : 'ahead', list: [title], passed: false });

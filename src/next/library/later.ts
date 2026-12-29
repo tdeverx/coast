@@ -1,6 +1,7 @@
 // What was kept for later, by what someone can do with it now: watch it in the time there is, wait for it, or ask for it. No questions and no looks in here.
 import { byName, type LaterTitle } from '#lib/screen-pages.js';
 import { dateOf } from '../for-you/cards';
+import { month } from '../when';
 
 export type Mark = { place: string | number; label: string };
 /** One card. `mark` stands before the first of those that are alike. */
@@ -19,7 +20,7 @@ export function laterOf(titles: LaterTitle[], now = new Date(), named = false) {
   return {
     movies: by('movie', film), shows: by('show', episode),
     coming: gone.filter((one) => one.asked).map(({ id, asked: how }): Kept => ({ id, line: asked[how!] })),
-    soon: [...firsts(dated.map(({ id, date }) => ({ id, mark: { place: date.getDate(), label: date.toLocaleDateString('en-GB', { month: 'long', ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }) } }))), ...soon.filter(({ on }) => !on).map(({ id }): Kept => ({ id, line: 'No date yet' }))],
+    soon: [...firsts(dated.map(({ id, date }) => ({ id, mark: { place: date.getDate(), label: month(date, now) } }))), ...soon.filter(({ on }) => !on).map(({ id }): Kept => ({ id, line: 'No date yet' }))],
     away: gone.filter((one) => !one.asked).sort(named ? byName : () => 0).map(({ id }): Kept => ({ id })),
   };
 }

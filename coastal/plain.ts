@@ -6,3 +6,4 @@ export { tints } from './tokens/tints';
 export { wording } from './tokens/words';
 export { lasts } from './tokens/hands';
 export { greyed, isMarked, unmarked } from './materials/grey';
+export { timed, writeAs, written, writtenFrom } from './elements/written';

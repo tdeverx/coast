@@ -3,9 +3,8 @@ import type { Step } from 'coastal';
 import { bumpHours, lastOut, type FollowMode, type RequestAbout, type RequestEntry, type RequestMoves, type RequestPerson } from '#lib/media/request-pages.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import { seasonsOf, serversFor, startOf, stateOf } from '../card/menu/request';
-import { day } from '../title/pages';
+import { day, many, time } from '../when';
 
-export const many = (count: number, of: string) => `${count} ${of}${count === 1 ? '' : 's'}`;
 /** Season 4. Seasons 4 and 5. Seasons 1 to 6, once naming each is more to read than it says. */
 export function said(seasons: readonly number[]): string {
   const all = [...seasons].sort((a, b) => a - b), last = all.at(-1)!;
@@ -26,13 +25,12 @@ export const isOut = ({ state }: Known) => state === 'declined' || state === 'fa
 export const clearOf = (one: Known, moves?: RequestMoves) => (isOut(one) ? 0 : [0, 0.3, 0.45 + (moves?.done ?? 0) * 0.4, 1][stageOf(one, moves)]!);
 export const percent = (done: number) => `${Math.floor(done * 100)}%`;
 
-const clock = (at: Date) => at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const dayOf = (at: Date) => new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime();
 /** Just now. Today at 14:02. Yesterday at 9:10. 12 March. */
 export function when(text: string, now = new Date()): string {
   const at = new Date(text), back = Math.round((dayOf(now) - dayOf(at)) / 86_400_000);
   if (Math.abs(now.getTime() - at.getTime()) < 60_000) return 'Just now';
-  return back === 0 ? `Today at ${clock(at)}` : back === 1 ? `Yesterday at ${clock(at)}` : day(at, now);
+  return back === 0 ? `Today at ${time(at)}` : back === 1 ? `Yesterday at ${time(at)}` : day(at, now);
 }
 /** About 20 minutes. About 3 hours. Rounded, since it is a guess. */
 export function untilOf(ends: string | undefined, now = new Date()): string | undefined {
@@ -64,9 +62,9 @@ export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()
   if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
   const from = new Date(one.bumps);
   if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
-  return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${clock(from)}` };
+  return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${time(from)}` };
 }
-const low = (text: string) => (/^\d/.test(text) ? `on ${text}` : text.charAt(0).toLowerCase() + text.slice(1));
+const low = (text: string) => (/^(Just|Today|Yesterday)/.test(text) ? text.charAt(0).toLowerCase() + text.slice(1) : `on ${text}`);
 /** Ann. Ann and Ben. Ann and 3 others. */
 export const everyone = (first: string, also: readonly RequestPerson[] = []) => (!also.length ? first : also.length === 1 ? `${first} and ${also[0]!.name}` : `${first} and ${also.length} others`);
 /** How a show asks by itself. */
@@ -120,7 +118,7 @@ export function seasonLine(season: RequestAbout['seasons'][number], why: string 
   if (joins && !own) return season.by ? `${season.by.name} asked` : 'Asked for already';
   if (why && !own) return season.by && why.startsWith('Requested') ? `${season.by.name} asked` : why === 'Requested by you' ? 'You asked' : why === 'Requested by someone else' ? 'Asked for' : why;
   const airs = season.airs ? new Date(season.airs) : undefined;
-  return airs && airs > now ? airs.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: airs.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) : season.episodes ? many(season.episodes, 'episode') : 'No date yet';
+  return airs && airs > now ? day(airs, now, 'short') : season.episodes ? many(season.episodes, 'episode') : 'No date yet';
 }
 
 /** 38 GB. 1.2 TB. */

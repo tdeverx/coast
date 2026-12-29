@@ -1,6 +1,7 @@
 // How a request is put together: where it goes, in which quality, and which seasons. The same choices Coast's classic dialog makes,
 // without any looks, so they can be tested.
 import { canRequestSeason, requestCost, requestQualityStatus, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
+import { many } from '../../when';
 
 type Quality = 'standard' | 'fourK';
 const qualityOf = (sharp: boolean): Quality => (sharp ? 'fourK' : 'standard');
@@ -42,8 +43,8 @@ export function stateOf(server: RequestDestination | undefined, sharp: boolean, 
   const ready = !!variant?.requestable && (!series || (picked.length > 0 && picked.every((season) => open.has(season)) && !over));
   const says = waits && short && variant?.requestable ? 'No requests left for now. This one waits its turn.'
     : none ? 'No requests left for now.'
-    : over ? `Choose up to ${left} ${left === 1 ? 'season' : 'seasons'}. That is what you have left.`
+    : over ? `Choose up to ${many(left, 'season')}. That is what you have left.`
     : !variant?.requestable ? `${requestQualityStatus(server ? [server] : [], qualityOf(sharp)) || 'Unavailable'}. Nothing is left to ask for in this quality here.`
-    : left !== undefined ? `${left} ${left === 1 ? 'request' : 'requests'} left.` : undefined;
+    : left !== undefined ? `${many(left, 'request')} left.` : undefined;
   return { ready, wrong: (none && !waits) || over || !variant?.requestable, says };
 }

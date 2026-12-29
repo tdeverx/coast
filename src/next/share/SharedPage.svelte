@@ -6,12 +6,13 @@
   import { onMount, untrack } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { page } from '$app/state';
-  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Stage, Waiting, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
+  import { Avatar, Button, Caption, Edge, Frame, Hero, Page, Pill, Reel, Stage, lasts, screen, softer, theme, watchDevice, type Featured, type NoteContent } from 'coastal';
   import type { VideoCrop } from '#lib/playback/crop.js';
   import type { MediaInsights } from '#lib/media/details.js';
   import { reader } from '#lib/reading/client.svelte.js';
   import { actionFeedback } from '#lib/ui/action-feedback.svelte.js';
   import { partOf } from '../card/film';
+  import Lost from '../Lost.svelte';
   import { told } from '../notes/told';
   import { softerOf } from '../pictures';
   import { Playback } from '../player/playback.svelte';
@@ -125,7 +126,7 @@
     {/snippet}
   </Hero>
   {:else if card && link.ready}<Hero full titles={[shownOf(card, note)]} covered={over || link.asks}>{#snippet actions(_: Featured)}<Top acts={{ main: [main] }} />{/snippet}</Hero>
-  {:else}<Hero full titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>{/if}
+  {:else}<Lost stage="loading" />{/if}
 {/snippet}
 {#snippet content()}{#if link.ready && card?.kind === 'movie'}<Sheet fill={titled(card.id, yours)} />{:else}<Page {hero} />{/if}{/snippet}
 

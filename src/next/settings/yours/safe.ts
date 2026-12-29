@@ -2,6 +2,7 @@
 import type { IconName } from 'coastal';
 import type { DeviceKind, SignInMethod } from '#lib/auth/sign-in.js';
 import type { security } from '#lib/server/auth/security.server.js';
+import { day, time } from '../../when';
 
 /** What the server hands over, as it arrives: a moment is text. */
 type Sent<T> = T extends Date ? string : T extends (infer U)[] ? Sent<U>[] : T extends object ? { [K in keyof T]: Sent<T[K]> } : T;
@@ -17,12 +18,7 @@ export function moment(at: string | null, now = new Date()): string {
   // by hand: a device says it is still there about once a minute
   if (ago < 120_000) return 'Now';
   before.setDate(now.getDate() - 1);
-  const time = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(then);
-  return sameDay(then, now) ? `Today, ${time}` : sameDay(then, before) ? `Yesterday, ${time}` : day(at, now);
-}
-export function day(at: string, now = new Date()): string {
-  const then = new Date(at);
-  return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', ...(then.getFullYear() !== now.getFullYear() && { year: 'numeric' }) }).format(then);
+  return sameDay(then, now) ? `Today, ${time(then)}` : sameDay(then, before) ? `Yesterday, ${time(then)}` : day(at, now);
 }
 /** In the middle of a sentence. The name of a month keeps its capital. */
 export const inside = (words: string) => words.replace(/^(Now|Today|Yesterday|Not)\b/, (first) => first.toLowerCase());

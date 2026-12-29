@@ -12,7 +12,7 @@
   import Badge from '../elements/Badge.svelte';
   import Bubble from '../elements/Bubble.svelte';
   import Button from '../elements/Button.svelte';
-  import { reactions as usual, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
+  import { reactions as usual, sent, type ChatLine, type Felt, type Reaction, type Who } from '../elements/chat';
   import Icon from '../elements/Icon.svelte';
   import Media from '../elements/Media.svelte';
   import { placeIn, skippable } from '../elements/playing';
@@ -245,7 +245,7 @@
   }
   const press = () => (sends ? send() : view === 'pick' ? write() : pick());
   function key(event: KeyboardEvent) {
-    if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
+    if (!sent(event)) return;
     event.preventDefault();
     if (text) send(); else close();
   }
@@ -300,7 +300,7 @@
             <Swap id={form === 'basic' && past ? 'past' : form} what={{ form, past: form === 'basic' || form === 'all' ? past : undefined }} fit shareWidth={!!player} stands={place}>{#snippet children({ form, past })}
               {#if form === 'all' || form === 'basic'}{#if player && kept}<Controls player={kept} all={form === 'all'} {past} at={place} social={!alone} {leaves} />{/if}
               {:else if form === 'rest'}<div class="rest" data-ends>{#if feed.unseen}<Badge icon="chat" count={feed.unseen} />{:else}<Icon name="chat" />{/if}</div>
-              {:else if form === 'write'}<div class="write" data-ends><textarea rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
+              {:else if form === 'write'}<div class="write" data-ends><textarea data-line rows="1" aria-label={hint} placeholder={hint} enterkeyhint="send" bind:value={draft} bind:this={input} onkeydown={key}></textarea></div>
               {:else}<div class="pick" role="group" aria-label="React">{#each reactions as { sign, label } (sign)}<span>{@render one(sign, label)}</span>{/each}</div>{/if}
             {/snippet}</Swap>
             {#if player && (going ? player.play : player.playing.kind !== 'book')}{@const still = player.playing.kind === 'page' || player.playing.paused}<div class="play" inert={!plays || !!player.host} {@attach share('--end', () => open || all, 'push')} {@attach focus(() => plays && !player.host, 'push')}><Button bare icon={still ? 'play' : 'pause'} label={still ? player.play ?? 'Play' : 'Pause'} disabled={!!player.host || player.off} onclick={player.onplay} /></div>{/if}
@@ -414,6 +414,6 @@
   /* The picture says how wide it is, whatever the part is called. */
   .shot + .when { contain: inline-size; }
   .short { padding-block-end: var(--space-nest); }
-  textarea { flex: 1; min-width: 0; max-height: var(--width-least); margin-block: 0; padding: 0; border: 0; outline: none; background: none; color: inherit; font: var(--text-body); appearance: none; resize: none; field-sizing: content; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
+  textarea { pointer-events: auto; }
   ::placeholder { color: inherit; opacity: 1; }
 </style>

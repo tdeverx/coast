@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
   import { tick, untrack } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Divider, Dock, Edge, Fold, Frame, Icon, Lazy, Marked, Page, Pill, Section, Segmented, Side, Stack, Surface, Swap, Text, screen, type SidePage } from '../../coastal';
+  import { Button, Cell, Cells, Dialog, Divider, Dock, Edge, Frame, Icon, Lazy, Marked, Page, Pill, Section, Segmented, Side, Stack, Surface, Swap, Text, screen, type SidePage } from '../../coastal';
   import { partsOf, viewsOf, type View } from '../progress/views';
   import * as pool from '../row-styles/pool';
   import Row from '../row-styles/Row.svelte';
@@ -15,7 +15,7 @@
 
   const clean = new URLSearchParams(location.search).has('clean');
   const read = () => { const [, n, all] = /^#(\d+)(?:-(all|page))?$/.exec(location.hash) ?? []; return { n: ways.some((way) => way.n === Number(n)) ? Number(n) : 1, seen: all as 'all' | 'page' | undefined }; };
-  let at = $state.raw(read()), part = $state<View>('continue'), of = $state<Of>('all'), order = $state<Order>('last'), telling = $state(false), menu = $state(false), narrow = $state(false), setting = $state<'of' | 'order'>();
+  let at = $state.raw(read()), part = $state<View>('continue'), of = $state<Of>('all'), order = $state<Order>('last'), telling = $state(false);
   const way = $derived(ways.find(({ n }) => n === at.n)!), all = $derived(!!at.seen);
   /** What the page is: For You, or what that way opens in its place. */
   const place = $derived(!at.seen || (way.stays && at.seen !== 'page') ? 'home' : at.seen === 'page' ? '1' : String(at.n));
@@ -31,7 +31,7 @@
   const hear = () => {
     const next = read(), before = place;
     if (before === 'home') was = scrollY;
-    at = next; setting = undefined;
+    at = next;
     if (place !== before) void tick().then(() => scrollTo({ top: place === 'home' ? was : 0, behavior: 'instant' }));
   };
 
@@ -115,23 +115,18 @@
   </Stack>
 {/snippet}
 
-{#snippet pages()}<Fold icon={later ? 'bookmark' : 'home'} label="Pages" says={later ? 'Later' : 'For You'} bind:open={menu} before={place === 'home' ? undefined : 'For You'} onreturn={back}>{#snippet children(leave)}<Stack gap="tight"><Cell icon="home" label="For You" pressed={!later} onclick={() => { leave(); back(); }} /><Cell icon="bookmark" label="Later" disabled /><Cell icon="calendar" label="Calendar" disabled /></Stack>{/snippet}</Fold>{/snippet}
-{#snippet choose()}
-  <Fold icon="sliders" label="Sort and filter" pressed={set} bind:open={narrow} onback={setting ? () => (setting = undefined) : undefined}>{#snippet children()}
-    <Swap id={setting ?? 'all'} what={{ setting }}>{#snippet children({ setting: which }: { setting?: 'of' | 'order' })}<Stack gap="tight">
-      {#if which}
-        <Cell icon="left" label={which === 'of' ? 'Kind' : 'Order'} onclick={() => (setting = undefined)} />
-        {#if which === 'of'}{#each kinds as { value, label } (value)}<Cell {label} pressed={of === value} onclick={() => { of = value; setting = undefined; }} />{/each}
-        {:else}{#each orders as { value, label } (value)}<Cell {label} pressed={order === value} onclick={() => { order = value; setting = undefined; }} />{/each}{/if}
-      {:else}
-        <Cell icon="film" label="Kind" value={kinds.find(({ value }) => value === of)!.label} opens onclick={() => (setting = 'of')} />
-        {#if ordered}<Cell icon="sliders" label="Order" value={orders.find(({ value }) => value === order)!.label} opens onclick={() => (setting = 'order')} />{/if}
-        {#if set}<Divider /><Cell icon="refresh" label="Back to normal" onclick={() => { of = 'all'; order = 'last'; }} />{/if}
-      {/if}
-    </Stack>{/snippet}</Swap>
-  {/snippet}</Fold>
+{#snippet places()}<Cell icon="home" label="For You" pressed={!later} onclick={back} /><Cell icon="bookmark" label="Later" disabled /><Cell icon="calendar" label="Calendar" disabled />{/snippet}
+{#snippet kind()}{#each kinds as { value, label } (value)}<Cell {label} pressed={of === value} onclick={() => (of = value)} />{/each}{/snippet}
+{#snippet sorts()}{#each orders as { value, label } (value)}<Cell {label} pressed={order === value} onclick={() => (order = value)} />{/each}{/snippet}
+{#snippet choices()}
+  <Cell icon="film" label="Kind" value={kinds.find(({ value }) => value === of)!.label} menu={kind} />
+  {#if ordered}<Cell icon="sliders" label="Order" value={orders.find(({ value }) => value === order)!.label} menu={sorts} />{/if}
+  {#if set}<Divider /><Cell icon="refresh" label="Back to normal" onclick={() => { of = 'all'; order = 'last'; }} />{/if}
 {/snippet}
-{#snippet start()}<Stack across>{@render pages()}{@render choose()}</Stack>{/snippet}
+{#snippet start()}<Stack across>
+  {#if place !== 'home'}<Button bare icon="left" label="Back to For You" onclick={back} />{/if}
+  <Button icon={later ? 'bookmark' : 'home'} label={later ? 'Later' : 'For You'} menu={places} /><Button bare icon="sliders" label="Sort and filter" pressed={set || undefined} menu={choices} />
+</Stack>{/snippet}
 {#snippet jumps()}<Segmented label="Go to a part" options={parts} bind:value={() => stands, (value) => { stands = value; list?.show(value); }} />{/snippet}
 {#snippet bar()}<Dock at="top" shown={!(screen.narrow && !!beside)} {start} end={place === '2' && !screen.phone ? jumps : undefined} />{/snippet}
 

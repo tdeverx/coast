@@ -9,6 +9,7 @@ import { selectedRuleLabels } from '#lib/social/taste-selected.js';
 import { tasteSignalLabel } from '#lib/social/taste.js';
 import { displayLabel } from '#lib/ui/labels.js';
 import type { Made } from '../badges';
+import { fullDay, many, time } from '../../when';
 
 export const heard = (kind: Made) => kind === 'album' || kind === 'track' || kind === 'artist';
 export const paged = (kind: Made) => kind === 'book' || kind === 'comic';
@@ -82,7 +83,6 @@ export function tastePath(id: string, kind: Made, admin: boolean) {
 }
 const round = (value: number) => Math.round(value * 10) / 10;
 const points = (value: number) => { const much = round(value); return `${much > 0 ? '+' : much < 0 ? '−' : ''}${Math.abs(much).toLocaleString('en-GB')}`; };
-const titles = (count: number) => `${count} ${count === 1 ? 'title' : 'titles'}`;
 /** What the score adds up from, from where it starts to where it ends. */
 export function partsOf(match: Match, kind: Made): Line[] {
   if (match.score === null) return [];
@@ -90,7 +90,7 @@ export function partsOf(match: Match, kind: Made): Line[] {
     const { breakdown } = match;
     return !breakdown ? [] : [
       { id: 'average', label: 'Average of scored titles', value: breakdown.average === null ? '—' : `${round(breakdown.average)}%` },
-      ...(kind === 'collection' ? [{ id: 'bonus', label: 'What you watched of it', value: points(breakdown.bonus), line: titles(breakdown.watched) }] : []),
+      ...(kind === 'collection' ? [{ id: 'bonus', label: 'What you watched of it', value: points(breakdown.bonus), line: many(breakdown.watched, 'title') }] : []),
     ];
   }
   const medium = mediumForTasteKind(rated[kind] ?? kind);
@@ -98,7 +98,7 @@ export function partsOf(match: Match, kind: Made): Line[] {
     ...(match.base == null ? [] : [{ id: 'base', label: 'Starts at', value: `${round(match.base)}%`, line: match.reason || undefined }]),
     ...match.signals.map(({ id, dimension, name, groupExample, contribution, works, rated, affinity }) => {
       const family = dimension === 'combination' ? 'Combination' : dimension === 'creators' ? 'Creators' : tasteSignalLabel(dimension, medium);
-      return { id: `${dimension} ${id} ${groupExample ?? ''}`, label: groupExample ? `${family} overall` : name, value: points(contribution), line: join([family, titles(works), `${rated} rated`, `${Math.round(affinity)}% affinity`, groupExample && `Strongest: ${groupExample}`]) };
+      return { id: `${dimension} ${id} ${groupExample ?? ''}`, label: groupExample ? `${family} overall` : name, value: points(contribution), line: join([family, many(works, 'title'), `${rated} rated`, `${Math.round(affinity)}% affinity`, groupExample && `Strongest: ${groupExample}`]) };
     }),
     ...(match.native != null && match.rule && match.rule !== 'personal' ? [{ id: 'native', label: 'Before adjustment', value: `${match.native}%`, line: `Then: ${selectedRuleLabels[match.rule]}` }] : []),
   ];
@@ -136,14 +136,14 @@ export const screened = ({ items, page, pages }: Screened, whole: boolean): Past
 export const listened = ({ items, page, pages }: Listened): PastPage => ({ page, pages, items: items.map((one) => ({ id: one.id, what: one.title, when: one.dateKnown ? one.occurredAt : undefined, from: displayLabel(one.source) })) });
 export const opened = ({ items, page, pages }: Opened): PastPage => ({ page, pages, items: items.map((one) => ({ id: one.id, what: join([displayLabel(one.state), !!one.page && `Page ${one.page}${one.totalPages ? ` of ${one.totalPages}` : ''}`]), when: one.occurredAt })) });
 export const played = ({ sessions, page, pages }: Played): PastPage => ({ page, pages, items: sessions.map((one) => ({ id: one.id, what: `${one.minutesPlayed} minutes played`, when: one.playedAt, note: one.note ?? undefined })) });
-export const pastLine = ({ when, from, note }: Past) => join([when ? new Date(when).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'Date unknown', from, note]);
+export const pastLine = ({ when, from, note }: Past) => join([when ? `${fullDay(when, 'short')}, ${time(when)}` : 'Date unknown', from, note]);
 /** Where one entry is taken out, and what goes along. `before` is when the server read the history: it refuses when that changed. */
 export function removalOf(kind: PastKind, target: string, entry: string, before: string): [path: string, body: object] {
   if (kind === 'screen') return [`media/${target}/history`, { eventIds: [entry], all: false, excludedIds: [], expectedCount: 1, before }];
   return [kind === 'game' ? `game-playthroughs/${target}/sessions/${entry}` : `${kind}/${target}/history/${entry}`, {}];
 }
 export type Removed = { removed?: number | boolean; queued?: number };
-export const removedSays = (kind: PastKind, { removed, queued }: Removed) => (kind === 'screen' ? `Removed ${removed} ${removed === 1 ? 'entry' : 'entries'} from history.${queued ? ' Connected-service updates queued.' : ''}` : 'History entry removed. Current progress is preserved.');
+export const removedSays = (kind: PastKind, { removed, queued }: Removed) => (kind === 'screen' ? `Removed ${many(Number(removed ?? 0), 'entry', 'entries')} from history.${queued ? ' Connected-service updates queued.' : ''}` : 'History entry removed. Current progress is preserved.');
 
 // Subtitles that are not there yet.
 type Language = (typeof subtitleLanguages)[number];

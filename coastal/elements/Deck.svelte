@@ -44,7 +44,7 @@
       {#if arts[2]}<span class="film after"><Look {aside}><Media art={arts[2]} name="" /></Look></span>{/if}
       <span class="face"><Look shape="circle" {near} {held} {aside}><Media art={arts[0]} {name} shape="circle" /></Look></span>
     {:else if as === 'record'}
-      <span class="disc"><span class="grooves"></span><span class="label"><img data-cover="out" src={arts[0]} alt="" draggable="false" onerror={gone} /></span></span>
+      <span class="disc" data-record><span data-grooves></span><span data-label><img data-cover="out" src={arts[0]} alt="" draggable="false" onerror={gone} /></span></span>
       <Look shape="square" {near} {held} {aside}><Media art={arts[0]} name="" shape="square" /></Look>
     {:else}
       <Look shape="wide" {near} {held} {aside}><span class="both" data-corner><span class="half first"><img data-cover="out" src={arts[0]} alt="" draggable="false" onerror={gone} /></span><span class="half then"><img data-cover="out" src={arts[1]} alt="" draggable="false" onerror={gone} /></span></span></Look>
@@ -80,9 +80,7 @@
 
   /* The record rolls out of its sleeve, so it turns as far as it goes. by hand: a fifth of it is always out, half at most */
   [data-as='record'] { padding-block: 0; margin-inline-end: calc(var(--tall) * 0.42); }
-  .disc { --out: calc(0.2 + 0.22 * var(--near)); position: absolute; inset: calc(var(--space-nest) / 2); border-radius: var(--radius-round); background: var(--canvas); transform: translateX(calc(var(--tall) * var(--out))) rotate(calc(var(--near) * 0.14turn)); } /* by hand: as said above */
-  .grooves { position: absolute; inset: 0; border-radius: var(--radius-round); background: conic-gradient(var(--fill-quiet), transparent, var(--fill-quiet), transparent, var(--fill-quiet)), repeating-radial-gradient(var(--fill-quiet) 0, transparent var(--size-line), var(--fill-quiet) var(--space-tight)); }
-  .label { position: absolute; inset: 0; margin: auto; width: calc(100% / 3); height: calc(100% / 3); border-radius: var(--radius-round); overflow: hidden; } /* by hand: the label of a real one */
+  .disc { --out: calc(0.2 + 0.22 * var(--near)); position: absolute; inset: calc(var(--space-nest) / 2); transform: translateX(calc(var(--tall) * var(--out))) rotate(calc(var(--near) * 0.14turn)); } /* by hand: as said above */
 
   /* Two pictures in one frame, cut on a slant. The one pointed at gives neither more room: they are one evening. by hand: how far the cut leans */
   .both { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); overflow: hidden; }

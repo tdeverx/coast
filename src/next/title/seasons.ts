@@ -5,7 +5,8 @@ import type { Facts } from '../card/badges';
 import { dateOf, overDay } from '../for-you/cards';
 import { cardOf, picturesOf } from '../pictures';
 import { factsOf } from '../titles';
-import { day, placeOf, seasonName, type Detail } from './pages';
+import { placeOf, seasonName, type Detail } from './pages';
+import { day } from '../when';
 
 export type Before = { place: number | string; label?: string; art?: string };
 export type One = {
