@@ -35,17 +35,17 @@
 {:else if piece.as === 'words'}
   {@const { review, said, name, on } = piece}
   {#snippet write()}<Button icon="star" label={said.some(one => one.word.mine) ? 'Your review' : 'Review'} onclick={() => hub.talk({ view: 'write', title: review! })} />{/snippet}
-  <Section title={name} steps onend={piece.more} end={review ? write : undefined} {onnear}>
+  <Section title={name} onend={piece.more} end={review ? write : undefined} {onnear}>
     {#each said as one (one.word.id)}<Thought {one} {on} />{/each}
   </Section>
 {:else if piece.as === 'waiting'}
-  <Section title="Waiting for you" steps {onnear} onend={piece.more}>
+  <Section title="Waiting for you" {onnear} onend={piece.more}>
     {#each piece.items as { title, count } (title.id)}
       <Title title={{ ...title, line: waitingFor(count) }} caption onopen={() => read(about(title))} />
     {/each}
   </Section>
 {:else if piece.as === 'events'}
-  <Section title={piece.name} href={piece.href} steps {onnear}>
+  <Section title={piece.name} href={piece.href} {onnear}>
     {#each piece.items as one (one.id)}
       {@const first = one.rank ? { place: one.rank } : one.day}
       {#if first}<Rank {...first} art={one.title.wide || one.title.tall}>{@render event(one)}</Rank>
@@ -53,18 +53,18 @@
     {/each}
   </Section>
 {:else if piece.as === 'nights'}
-  <Section title={piece.name} steps end={piece.plan ? plan : undefined} {onnear}>
+  <Section title={piece.name} end={piece.plan ? plan : undefined} {onnear}>
     {#each piece.nights as night (night.id)}
       <Ticket party={night} when={whenOf(night)} startsAt={night.startsAt} wide={false}
         faces={[night.host, ...night.asked.filter(one => one.answer !== 'no')].map(faceOf)} onclick={() => hub.plan(`party:${night.id}`)} />
     {/each}
   </Section>
 {:else if piece.as === 'been'}
-  <Section title={piece.name} steps {onnear}>
+  <Section title={piece.name} {onnear}>
     {#each piece.nights as { key, title, day = '', hour, faces } (key)}<Stub {day} line={hour} {faces} art={title.wide} onclick={() => void goto(title.href)}><Title {title} wide caption="inside" still /></Stub>{/each}
   </Section>
 {:else if piece.as === 'keeps'}
-  <Section title={piece.name} steps {onnear}>{#each piece.keeps as keep (keep.name)}<Kept {...keep} />{/each}</Section>
+  <Section title={piece.name} {onnear}>{#each piece.keeps as keep (keep.name)}<Kept {...keep} />{/each}</Section>
 {:else if piece.as === 'prompt'}
   <Prompt ask={piece.ask} />
 {:else if piece.as === 'empty'}

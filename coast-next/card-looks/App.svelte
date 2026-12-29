@@ -37,7 +37,7 @@
 {#snippet content()}
   <Page>
     {#each groups as group, i (group.title)}
-      <Section title={group.title} mark={group.line} steps end={i ? undefined : drag} bind:this={rows[group.title]}>
+      <Section title={group.title} mark={group.line} end={i ? undefined : drag} bind:this={rows[group.title]}>
         {#each group.all as one (one.number)}<Card caption name={`${one.number}. ${one.name}`} line={says[one.data]} art={one.art} shape={one.shape} badges={one.badges(far / 100)} {corners} as={lit === one.number ? 'near' : undefined} onpoint={point} {menu} onclick={none} />{/each}
       </Section>
     {/each}

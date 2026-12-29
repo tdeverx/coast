@@ -9,7 +9,7 @@
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
-  import Button from '../elements/Button.svelte';
+  import Arrow from '../elements/Arrow.svelte';
   import Text from '../elements/Text.svelte';
   import Link from '../elements/Link.svelte';
   import Stack from './Stack.svelte';
@@ -30,7 +30,7 @@
   const side = useAside(), { share, scroll } = useMotion();
   const sided = useSided();
   provideRow();
-  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, steps = false, size = 'normal', mark, foot = false, high = 1, instead, onnear, onend, children: content }: {
+  let { title, href, list = false, shown = '', at = 0, end, alone = false, aside = false, says, size = 'normal', mark, foot = false, high = 1, instead, onnear, onend, children: content }: {
     title: string;
     /** The whole of it is there, and the title leads to it. */
     href?: string;
@@ -48,8 +48,6 @@
     aside?: boolean;
     /** The title drawn in another way, with what the row is there for in it: a cover, faces, a `Cutout`. `title` is still what a screen reader says. */
     says?: Snippet;
-    /** Two arrows at the end of the title that go on by as much as is in view. They are there while the row is pointed at or has the keyboard, and never for a finger, which does it itself. */
-    steps?: boolean;
     /** How high its cards are. `large` is as high as a panel, as a large card is. With `list="cards"` they are as large in a `Side` as they are on a page. */
     size?: 'normal' | 'large';
     /** A small number after the title, to speak of it by, and its first one is where a link can go. Only for trying things out. */
@@ -84,7 +82,6 @@
   let row = $state<HTMLElement>(), before = $state(false), after = $state(false), stop = () => {};
   const ends: Attachment<HTMLElement> = (node) => {
     row = node;
-    if (!untrack(() => steps)) return;
     const read = () => {
       before = node.scrollLeft > 1; after = node.scrollLeft < node.scrollWidth - node.clientWidth - 1; // by hand: less than one px is a rounding
     };
@@ -92,12 +89,12 @@
     node.addEventListener('scroll', read, { passive: true });
     return () => { off(); stop(); node.removeEventListener('scroll', read); };
   };
-  // The arrows are glass over the page, so they only come for someone who is at the row.
+  // Every row has two arrows that go on by as much as is in view. They come for someone who is at the row, and never for a finger, which does it itself.
   const finger = new MediaQuery('hover: none');
   let over = $state(false), keyed = $state(false);
-  const along = $derived(steps && !finger.current && (before || after) && (over || keyed));
+  const along = $derived(!list && !instead && !finger.current && (before || after) && (over || keyed));
   const attend: Attachment<HTMLElement> = (node) => {
-    if (!untrack(() => steps)) return;
+    if (untrack(() => list)) return;
     const past = pointed(node, (is) => { over = is; }), off = new AbortController(), { signal } = off;
     node.addEventListener('focusin', (event) => { keyed = (event.target as Element).matches(':focus-visible'); }, { signal });
     // The browser also says this while what has the keyboard is taken off the page, and nothing may change just then.
@@ -128,7 +125,7 @@
 {/snippet}
 
 <section id={mark?.split(',')[0]} class:railed={side.rail} aria-label={title} {@attach first} {@attach attend} {@attach share('--beside', () => aside, 'push')}>
-  {#if !alone || end || steps}<div class="title" class:over={list === 'whole'}>{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}{#if steps && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Button bare icon="left" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Button bare icon="right" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>{/if}
+  {#if !alone || end}<div class="title" class:over={list === 'whole'}><div class="named">{#if end && alone}{:else if says}<h2 aria-label={title}><span class="says">{@render says()}{@render marked()}</span></h2>{:else if href}<h2><Link role="title" label={title} {href} /></h2>{:else}<Text as="h2" role="title">{title}</Text>{/if}{#if !says}{@render marked()}{/if}{#if end}<div class="end">{@render end()}</div>{/if}</div>{#if !list && !finger.current}<div class="steps"><Swap id="steps" what={along || undefined}>{#snippet children()}<Stack across><Arrow way="back" label={`Back in ${title}`} disabled={!before} onclick={() => turn(-1)} /><Arrow way="on" label={`On in ${title}`} disabled={!after} onclick={() => turn(1)} /></Stack>{/snippet}</Swap></div>{/if}</div>{/if}
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards', '', size === 'large')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
@@ -141,7 +138,8 @@
   section { scroll-margin-block-start: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --beside: 0; --clear: 0px; --end: calc(var(--space-edge) + var(--clear) + var(--beside) * clamp(0px, (100vw - 2 * var(--width-side)) * 1000, var(--width-side) - var(--clear))); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-gap); }
   .railed { --clear: calc(var(--space-edge) + var(--size-control)); }
   h2 { margin: 0; font: inherit; }
-  .title { container-type: inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
+  .title { display: flex; align-items: end; gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
+  .named { container-type: inline-size; flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: var(--space-gap); }
   /* What is as wide as the page may go on under it, so it stands over that and lets every press past. */
   .over { position: relative; pointer-events: none; }
   .end { min-width: 0; max-width: 100%; pointer-events: auto; }
@@ -149,7 +147,9 @@
   .says { pointer-events: auto; --outer-corner: var(--space-nest); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-nest); }
   /* Words that change in it go on to the next line too, where all of the page is not wide enough. */
   .says :global(.fit > .slot) { max-width: 100cqi; }
-  .steps { min-height: var(--size-control); margin-inline-start: auto; pointer-events: auto; }
+  /* Its room is there without the arrows too, so nothing moves when they come. They stand beside the last line of the title. */
+  .steps { flex: none; min-width: calc(2 * var(--size-control) + var(--space-gap)); min-height: var(--size-control); pointer-events: auto; }
+  .named:has(+ .steps) { min-height: var(--size-control); }
   .instead { padding-inline: var(--space-edge) var(--end); }
   .list { display: grid; align-items: start; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-panel)), 1fr)); gap: var(--space-gap); padding-inline: var(--space-edge) var(--end); }
   .cards { display: flex; flex-wrap: wrap; }

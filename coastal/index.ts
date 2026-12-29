@@ -66,6 +66,7 @@ export { default as Empty } from './elements/Empty.svelte';
 export { default as Waiting } from './elements/Waiting.svelte';
 export { default as Timeline } from './elements/Timeline.svelte';
 export { default as Rows } from './elements/Rows.svelte';
+export { default as Arrow } from './elements/Arrow.svelte';
 export { default as Avatar } from './elements/Avatar.svelte';
 export { default as Profile } from './elements/Profile.svelte';
 export { default as Crowd } from './elements/Crowd.svelte';

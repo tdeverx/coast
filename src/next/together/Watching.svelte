@@ -29,7 +29,7 @@
 {#snippet party()}
   <Button icon="party" label={active ? 'Your party' : 'Start a party'} tinted={!!active} busy={busy || syncedPlayer.busy} onclick={start} />
 {/snippet}
-<Section title="Watching now" steps end={!onProfile && hub.may().parties ? party : undefined} {onnear}>
+<Section title="Watching now" end={!onProfile && hub.may().parties ? party : undefined} {onnear}>
   {#each people as friend (friend.id)}
     {@const doing = friend.doing!}
     {@const join = () => friend.joins ? void hub.going.along(friend.id) : hub.meet(friend.id)}

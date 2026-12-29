@@ -47,25 +47,25 @@
 {#snippet card(it: One, row: Is<'cards'>)}<Title title={it.title} {known} large={row.large} caption={row.caption} still={row.still} guide={row.guide} here={!!row.here && row.here === it.title.id} onpoint={row.onlook && ((is) => { if (is) row.onlook!(it.title.id); })} onopen={row.onpick && (() => row.onpick!(it.title.id))} />{/snippet}
 
 {#if one.as === 'cards'}
-  <Section title={one.name} href={one.href} bind:this={row} at={one.at} size={one.large ? 'large' : 'normal'} steps instead={one.cards.length ? undefined : waiting} onnear={near}>
+  <Section title={one.name} href={one.href} bind:this={row} at={one.at} size={one.large ? 'large' : 'normal'} instead={one.cards.length ? undefined : waiting} onnear={near}>
     {#each one.cards as it, i (it.key ?? `${it.title.id} ${i}`)}{#if it.place === undefined}{@render card(it, one)}{:else}<Rank place={it.place} label={it.label} art={it.title.wide || it.title.tall}>{@render card(it, one)}</Rank>{/if}{/each}
   </Section>
 {:else if one.as === 'episodes'}{@const { onopened } = one}
   <Episodes bind:this={parts} all={one.all} from={one.at} chosen={one.here} bind:opened={() => one.opened, onopened} onlook={one.onlook} onchoose={one.onpick} onnear={near} />
 {:else if one.as === 'best'}
-  <Section title={one.name} size="large" high={4} steps onnear={near}>
+  <Section title={one.name} size="large" high={4} onnear={near}>
     <Rank as="step" spans><Title title={one.titles[0]!} large {known} /></Rank>
     {#each one.titles.slice(1) as title, i (title.id)}
       <Rank as="line" place={i + 2}><Title {title} place="side" {known} /></Rank>
     {/each}
   </Section>
 {:else if one.as === 'people'}
-  <Section title={one.name} href={one.href} steps onnear={near}>{#each one.people as { id, name, line, art, href, onclick } (id)}<Card shape="circle" caption icon="user" {name} {line} {art} {href} {onclick} />{/each}</Section>
+  <Section title={one.name} href={one.href} onnear={near}>{#each one.people as { id, name, line, art, href, onclick } (id)}<Card shape="circle" caption icon="user" {name} {line} {art} {href} {onclick} />{/each}</Section>
 {:else if one.as === 'pictures'}<Pictures {one} onnear={near} />
 {:else if one.as === 'decks' || one.as === 'records'}{@const as = one.as === 'records' ? 'record' : 'pile'}
-  <Section title={one.name} href={one.href} foot steps onnear={near}>{#each one.decks as { id, href, ...deck } (id)}<Deck {as} {...deck} onclick={() => open(href)} />{/each}</Section>
+  <Section title={one.name} href={one.href} foot onnear={near}>{#each one.decks as { id, href, ...deck } (id)}<Deck {as} {...deck} onclick={() => open(href)} />{/each}</Section>
 {:else if one.as === 'ranked'}
-  <Section title={one.name} href={one.href} high={4} steps onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
+  <Section title={one.name} href={one.href} high={4} onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
 {:else if one.as === 'together'}<Together piece={one.piece} {known} onnear={near} />
@@ -83,7 +83,7 @@
   <Hero place="across" titles={[heroOf(item)]} onopen={() => open(`/media/${item.id}`)}>{#snippet actions()}<Top acts={{ title: shownOf(item), main: [{ icon: 'info', label: 'Learn more', onclick: () => open(`/media/${item.id}`) }] }} />{/snippet}</Hero>
 {:else if one.as === 'list'}{@const { list, shown, mark, onfilled: hears, waits } = one}
   {#snippet marked(drawn: import('svelte').Snippet, item: import('#lib/ui/shelves/types.js').ShelfItem, before: import('#lib/ui/shelves/types.js').ShelfItem | undefined)}{@const now = mark!(item)}{#if now && (!before || mark!(before) !== now)}<Rank place={now} art={shownOf(item).wide || shownOf(item).tall}>{@render drawn()}</Rank>{:else}{@render drawn()}{/if}{/snippet}
-  <ListOf {list} {known} quiet={!waits} steps as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />
+  <ListOf {list} {known} quiet={!waits} as={shown} one={mark && marked} onnear={near} onfilled={(is, items) => { onfilled?.(is); if (is) hears?.(items); }} />
 {:else if one.as === 'progress'}{@const { filter, onfilled: hears } = one}
   <Progress who={page.data.user?.id ?? ''} username={one.username} {known} {revision} {filter} onnear={near} onfilled={(is) => { onfilled?.(is); hears?.(is); }} />
 {:else if one.as === 'places'}<Places onnear={near} {onfilled} />
