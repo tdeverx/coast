@@ -1,5 +1,6 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { setRewatch } from '../src/lib/core/tracking/rewatch.server';
+import { contentRevision } from '../src/lib/server/content-revision.server';
 import { getSql } from '../src/lib/server/db';
 import { react } from '../src/lib/social/service.server';
 import { conversation, wordCards } from '../src/lib/social/words.server';
@@ -31,6 +32,22 @@ beforeAll(async () => {
   }
   await db`insert into media(id, kind, title) values (${movie}, 'movie', 'First film'), (${other}, 'movie', 'Another film')`;
   await db`insert into movies(media_id) values (${movie}), (${other})`;
+});
+
+run('an open conversation refreshes for accepted friends on insert, edit and removal', async () => {
+  const db = getSql();
+  const revision = async (id: string) => (await contentRevision(id)).social;
+  const before = await revision(author);
+  const stranger = await revision(third);
+  const { id } = await comment(reader, 'Near the start');
+  const added = await revision(author);
+  expect(added).not.toBe(before);
+  await db`update social_words set body = 'At the start' where id = ${id}`;
+  const edited = await revision(author);
+  expect(edited).not.toBe(added);
+  await db`delete from social_words where id = ${id}`;
+  expect(await revision(author)).not.toBe(edited);
+  expect(await revision(third)).toBe(stranger);
 });
 
 run('only reached words cross the HTTP boundary, including answers, profiles and Friends', async () => {
