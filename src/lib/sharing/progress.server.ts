@@ -17,7 +17,7 @@ export async function completeShare(ownerId: string, shareId: string, playbackId
       join provider_connections c on c.id=p.connection_id and c.user_id=p.user_id
       join provider_instances i on i.id=c.instance_id join users owner on owner.id=p.user_id
       where s.id=${shareId} and s.owner_id=${ownerId} and p.id=${playbackId} and p.share_id=s.id
-        and s.completed_at is null and s.revoked_at is null and s.expires_at>now()
+        and s.completed_at is null and s.revoked_at is null
         and (s.auto_revoke or s.track_progress) and v.ended_at is null and p.expires_at>now()
         and p.duration_seconds>0 and p.played_seconds>=p.duration_seconds*${completionFraction}
         and coast_feature_enabled(s.owner_id,'sharing')
@@ -46,7 +46,7 @@ export async function recordShareSegment(ownerId: string, shareId: string, playb
     from playback_sessions p join share_viewers v on v.id=p.share_viewer_id and v.playback_id=p.id
       join playback_shares s on s.id=p.share_id
     where p.id=${playbackId} and s.id=${shareId} and s.owner_id=${ownerId} and v.ended_at is null
-      and s.revoked_at is null and s.expires_at>now() and p.expires_at>now() and p.state<>'stopped'
+      and s.revoked_at is null and p.expires_at>now() and p.state<>'stopped'
       and ${startMs}<round(p.duration_seconds::double precision*1000)
     for update of p
   ) update playback_sessions p set share_segment_coverage=segment.coverage,

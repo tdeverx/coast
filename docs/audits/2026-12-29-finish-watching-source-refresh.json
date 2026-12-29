@@ -1,0 +1,73 @@
+{
+  "epoch": "finish-watching-2026-12-29",
+  "baseline": "76a2a2aa8ffc91d474d1e6e750d9de230127ddbf",
+  "blanketAcceptance": false,
+  "review": [
+    "A shared link that ran out starts nothing new, and what already plays through it goes on in that one playback session of that one viewer. Its limit is the end of the link, the length of the title and one hour for pauses, 23 hours at most.",
+    "Revocation, permissions, the source account and the viewer binding are checked on every request as before. Claims, new playback, presentation, trailers, insights and reading stay closed after the end.",
+    "The owner still sees a link that ran out while someone watches, and can take it back.",
+    "Checked with new database tests against a made-up Jellyfin. A real one, and a real browser, were not used."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "b9eb92644078121be07ad720ed79ffcca4316683111201b103d1c815cfc79c57",
+      "current": "2e6689752168feb13c83b7d8357c2392c503bd75276bdd0af04d9f923c0b13f4"
+    },
+    "src/lib/playback/service.server.ts": {
+      "previous": "44d3225fe0db17ac03d81ccc2a8e27ed5176ffec0724bdd0a5cc29042b76a05c",
+      "current": "4d0c3936e0c755ae28c81ad05289ab5e206a01b851ea3f25953262d769cb5170"
+    },
+    "src/lib/sharing/external.server.ts": {
+      "previous": "ebc47c8a32def8684eb0cf35a871c96674cf7df7bda7d4d985404f0eacabb424",
+      "current": "35ce4ef19dd39c4cc1aaf454c3243a449b98cea006852331462abb9cc0671453"
+    },
+    "src/lib/sharing/leases.server.ts": {
+      "previous": "5cdf029a6025e3a4b855b079ecca2879f496f9c89c9fc8e8dfa82490ae2ed6aa",
+      "current": "602b6c5787213f82925592ee714a40bb21f0a135cc55689f17e5298db4dd406e"
+    },
+    "src/lib/sharing/links.server.ts": {
+      "previous": "1318f9c6003d1a67e85689047cedc30aebcd7c1c3491ad5ceb2d574c5c672529",
+      "current": "487371913d0ab8ca388bd863d81ba737bb6e3619efc08bef4fc105ee81411afb"
+    },
+    "src/lib/sharing/policy.ts": {
+      "previous": "032ca0c30d2fbc6f6924ca66a3b24d0a66d3f5559da291197a981f1846714291",
+      "current": "301f1430bbf70b13c7671bbaf6f25b6c93e0016e2120e31f70985d83bc09246f"
+    },
+    "src/lib/sharing/progress.server.ts": {
+      "previous": "8e4e878f42c2f566a49b34884aceb89e23638eab76442442703c16e56db89bf8",
+      "current": "a99ffa48ccf8a600c42dfdb6c658d34355ded12ce3ee13d9e1b31e689127cbda"
+    },
+    "src/lib/sharing/service.server.ts": {
+      "previous": "019ca3a683a80b1f57776d40dbc0f622b8c01f17b8b2cbbc9d080a31556d1d0f",
+      "current": "61bc9ea19eef5c0ff3fed264ed69d757d39c9d2ba29655e24bada4c0c21650ec"
+    },
+    "src/lib/sharing/streams.server.ts": {
+      "previous": "325e3064c4f0bd6c7b58f511a93438b8a7bdc2b04a3171dedaea5cc2ac0350e5",
+      "current": "0957c7a034a0ea0d00fcb49b901db699e903e4ee00fe5b6e2ffd1d9f24ad49fe"
+    },
+    "src/lib/social/presence.server.ts": {
+      "previous": "9735c96adb98de5077befb7aa985167058d447838f729800c86f2c957edf0746",
+      "current": "a25cc20d79d008b07e5ad3a0a830c4ec6c2bba760c520cc1ab0ad2291fbdb749"
+    },
+    "src/routes/api/share/[...path]/+server.ts": {
+      "previous": "c617f26045dcf14d4720ce826292af4da71d6b3f79f8fbe9b4c2b5c4a00678f0",
+      "current": "cf5d1783e40417557f943c436b363c71b97f2d2b2d71066c7c1ded55eb9e4ad4"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "1ac2b5e62dcb7b6d416cf653b093ebfd1a8898b4fa178cc3509d6bb68a5ee3e4",
+      "current": "e6bfa4e1e9cf1998deca798a9e38ea59b0357907d32fac4c6414fd064e686083"
+    },
+    "tests/playback-generation-db.test.ts": {
+      "previous": "e29fb8246fced52940253151343cec74c6d042582c9d9ddc94df27d394bd16f2",
+      "current": "b16f3275d678c62dd249f21474b0d79e91d836d92b77cb8c673915ba63599a96"
+    },
+    "tests/sharing-db.test.ts": {
+      "previous": "a36f87155c5cb96f874297ed699e65253e3d35799424878c339924d7f11e25b6",
+      "current": "5f44ee00a6d1a8517a8bb9995352172362504cc31f5c0095c107dd9bb46b1562"
+    },
+    "tests/sharing.test.ts": {
+      "previous": "bcfe598a2c8e447c216bc4708fe2c5739e31ebf8322e408324f56d8f84697b6b",
+      "current": "2e618ea89f445ad0617ef5b0a60a4d5c3969a3a79ebba62bc11019b53fe27a51"
+    }
+  }
+}
