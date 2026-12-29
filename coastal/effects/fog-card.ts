@@ -30,21 +30,29 @@ float bank(vec2 p, float wide, float pace, float seed) {
   vec2 fold = vec2(cloud(q * .8 + vec2(0., time * .035), 2), cloud(q * .8 + vec2(5.2, -time * .028), 2));
   return cloud(q + 1.5 * fold + vec2(0., time * .02), 4);
 }
+/* Fog comes neither from far, or a thick bank would land in the clear, nor from beyond the edge of the screen, where nobody saw how thick it was. */
+vec2 within(vec2 taken) { vec2 most = max(min(vec2(140.), .6 * mix(screen - at, at, step(0., taken))), 1.); return taken / sqrt(1. + taken * taken / (most * most)); }
 float rounded(vec2 p, vec4 box, float r) { vec2 q = abs(p - box.xy - box.zw * .5) - box.zw * .5 + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
+/* How thick it is on the page, and how far into a near bank. Far banks go as far up as it goes, nearer ones lie low down, and the finest strands over those. */
+vec2 lying(vec2 p, float down) {
+  float near = bank(p, 210., 1., 0.), far = bank(p, 400., .55, 31.);
+  float lies = smoothstep(1. - rises, 1. - rises * .1 + .12, down), high = smoothstep(1. - 1.7 * rises, 1. - .3 * rises, down);
+  return vec2(.5 * high * smoothstep(.4, .82, far) + lies * (.12 + .62 * smoothstep(.38, .78, near)) + .3 * high * smoothstep(.16, .0, abs(near - far - .02)) * smoothstep(.42, .62, far), near);
+}
 void main() {
   if (part == 1) { colour = vec4(0., 0., 0., 1. - .62 * smoothstep(10., -16., rounded(at, card, 20.))); return; }
   // Where the fog that is here now came from, and how thin it was swept.
-  vec3 taken = stirred > 0. ? texture(swirl, at / screen).xyz : vec3(0.); vec2 p = at - taken.xy;
-  float down = p.y / screen.y, thick;
-  float near = bank(p, 210., 1., 0.);
-  // Low down it is dense, and on its way up it comes apart.
-  float lies = smoothstep(1. - rises, 1. - rises * .1 + .12, down);
+  vec3 taken = stirred > 0. ? texture(swirl, at / screen).xyz : vec3(0.); vec2 p = at - within(taken.xy);
+  // It takes its shape along, but how thick it can be goes mostly by where it is now: up in the clear it comes apart.
+  float down = mix(at.y, p.y, .3) / screen.y, thick, near;
   if (part == 0) {
-    float far = bank(p, 400., .55, 31.);
-    float high = smoothstep(1. - 1.7 * rises, 1. - .3 * rises, down);
-    // Far banks as far up as it goes, nearer ones low down, and the finest strands over those.
-    thick = .5 * high * smoothstep(.4, .82, far) + lies * (.12 + .62 * smoothstep(.38, .78, near)) + .3 * high * smoothstep(.16, .0, abs(near - far - .02)) * smoothstep(.42, .62, far);
+    vec2 now = lying(p, down);
+    // Stirred up it stays about as thick as it was there, and only part of what a thick bank brings shows in the clear.
+    if (dot(taken.xy, taken.xy) > 4.) { vec2 was = lying(at, at.y / screen.y), more = max(now - was, 0.); now = min(now, was) + more / (1. + more / vec2(.42, .3)); }
+    thick = now.x; near = now.y;
   } else {
+    near = bank(p, 210., 1., 0.);
+    float lies = smoothstep(1. - rises, 1. - rises * .1 + .12, down);
     // What lies on a card: thickest along its edge, and running down over it here and there.
     float under = at.y - card.y, side = smoothstep(-40., 24., at.x - card.x) * smoothstep(-40., 24., card.x + card.z - at.x);
     thick = side * (under < 0. ? smoothstep(-40., 0., under) : smoothstep(12. + 44. * near, 0., under)) * smoothstep(.3, .75, near) * .5 * smoothstep(.0, .3, lies + .12);

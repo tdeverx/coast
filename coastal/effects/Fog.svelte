@@ -63,8 +63,10 @@
       if (last && time > 0 && time < 0.1) fog.stir(last.clientX, last.clientY, event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
-    addEventListener('pointermove', move, { passive: true });
-    return () => { stop(); quiet(); ledges.stop(); card.stop(); removeEventListener('pointermove', move); };
+    // Back in over another edge it would seem to have jumped across.
+    const out = () => { last = undefined; }, all = document.documentElement;
+    addEventListener('pointermove', move, { passive: true }); all.addEventListener('pointerleave', out);
+    return () => { stop(); quiet(); ledges.stop(); card.stop(); removeEventListener('pointermove', move); all.removeEventListener('pointerleave', out); };
   };
 </script>
 

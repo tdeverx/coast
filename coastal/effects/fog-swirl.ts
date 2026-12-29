@@ -34,7 +34,7 @@ void main() {
   vec2 now = v(vec2(0.)); vec4 was = texture(other, at - (now + vec2(pace, 0.)) * dt / screen);
   vec2 far = (was.xy + now * dt) * exp(-dt * .42 * keep);
   // Thinner where the pointer went, and thicker beside that: what it swept away piles up there, and the curls show.
-  float mid = near(18.), thin = clamp(was.z * exp(-dt * .5 * keep) + push.z * (.22 * mid - .11 * (near(52.) - mid)), -.7, .8);
+  float mid = near(18.), thin = clamp(was.z * exp(-dt * .5 * keep) + push.z * (.22 * mid - .05 * (near(52.) - mid)), -.2, .8);
   colour = vec4(far, thin, 1.);
 }`;
 /** How often it looks for a flow that neither piles up nor leaves a hole. */

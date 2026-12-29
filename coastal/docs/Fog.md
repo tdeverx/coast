@@ -25,7 +25,7 @@ Once per screen, in the same layer as [Weather](Weather.md), and it can go with 
 
 - It is thick at the foot of the screen and comes apart on its way up, and drifts slowly even without any wind. Over what stands on the page it is thinner, and it rests on the top edge of it.
 - Glass is in front of it: only a little of it is seen there, so a label stays easy to read. The words of the page are behind it. At full `strength` they get paler low on the screen.
-- It curls and swirls round a pointer that goes through it, like smoke behind a hand: more the faster that goes. After some seconds it has settled. `air.linger` says how long that takes, `air.wind` where it goes, and `air.gravity` keeps it down.
+- It curls and swirls round a pointer that goes through it, like smoke behind a hand: more the faster that goes. Stirred, it stays about as thick as it was in that spot, and none comes in from beyond the edge of the screen. After some seconds it has settled. `air.linger` says how long that takes, `air.wind` where it goes, and `air.gravity` keeps it down.
 - The swirl is air worked out in a coarse grid (`effects/fog-swirl.ts`), only while something stirs it. Left alone it costs nothing.
 - With several `colours` each bank takes another and they run into each other: green and violet, for a Halloween night.
 - With `shown` off it thins out, and then all of it is gone. Do that while a film plays.
