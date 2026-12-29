@@ -1,12 +1,15 @@
 <!-- Welcome back: the sidebar opens with a greeting, and Skip leads to the sidebar as it always is. The page beside it stands in for For You. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { Button, Cell, Card, Dock, Edge, Frame, Hero, Page, Picker, Section, Swap, screen } from '../../coastal';
+  import { Button, Cell, Card, Dock, Edge, Frame, Hero, Page, Picker, Section, Swap, screen, type SidePage } from '../../coastal';
+  import { opens } from '../card/opens';
   import { from } from '../for-you/media';
   import HubPill from '../hub/HubPill.svelte';
   import HubSide from '../hub/HubSide.svelte';
   import { Hub } from '../hub/sidebar.svelte';
   import type { Away } from './list';
+  import Backstage from './new/Backstage.svelte';
+  import Yours from './new/Page.svelte';
   import Side from './Side.svelte';
   import { Welcome } from './welcome.svelte';
 
@@ -17,8 +20,12 @@
   hub.along = 'welcome';
   /** What the page shows: a title someone pressed, or everything. */
   let title = $state<string>();
+  opens.title = (id) => hub.shows?.(id);
   hub.shows = (id) => { title = id; scrollTo({ top: 0 }); if (screen.narrow) hub.open = false; };
   $effect(() => () => { hub.stop(); welcome.end(); });
+
+  // Anything else the sidebar opens leaves the page it was on.
+  $effect(() => { if (hub.place || !hub.open || hub.who) untrack(() => welcome.into()); });
 
   // `#week` or `#quiet` is how long you were away, `#skipped` is past the greeting.
   const read = () => { const at = location.hash.slice(1); if (['day', 'week', 'quiet'].includes(at)) welcome.away = at as Away; welcome.show(); if (at === 'skipped') welcome.skip(); };
@@ -44,7 +51,9 @@
 {#snippet bar()}<Dock at="top" shown={!hub.over}>{#snippet start()}{#if title}<Button bare icon="left" label="Back to For You" onclick={() => { title = undefined; }} />{/if}{/snippet}</Dock><Dock at="bottom"><Button icon="sliders" label="Try it" menu={choices} /></Dock>{/snippet}
 {#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet brief()}<Side {welcome} {hub} />{/snippet}
-{#snippet side()}<HubSide {hub} instead={{ rows: brief }} foot={{ shown: welcome.greets, content: past }} />{/snippet}
+{#snippet mine(_: boolean, page: SidePage)}<Yours id={page.id} {welcome} {hub} />{/snippet}
+{#snippet behind()}<Backstage {welcome} {hub} />{/snippet}
+{#snippet side()}<HubSide {hub} backstage={behind} also={{ page: welcome.page ? { ...welcome.page, content: mine } : undefined, out: welcome.out }} instead={{ rows: brief }} foot={{ shown: welcome.greets, content: past }} />{/snippet}
 {#snippet past()}<Button label="Skip" onclick={welcome.skip} />{/snippet}
 {#snippet pill()}<HubPill {hub} />{/snippet}
 

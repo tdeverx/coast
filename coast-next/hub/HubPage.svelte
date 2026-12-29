@@ -1,5 +1,6 @@
 <!-- What a page of the hub has in it, wherever it stands. The two timelines are drawn by who scrolls them. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { screen, Stack } from '../../coastal';
   import Everyone from '../friends/Everyone.svelte';
   import One from '../friends/One.svelte';
@@ -8,7 +9,7 @@
   import Quick from '../settings/server/Quick.svelte';
   import Yours from '../settings/yours/Yours.svelte';
   import type { Hub } from './sidebar.svelte';
-  let { hub, id, whole, strip = false }: {
+  let { hub, id, whole, strip = false, backstage }: {
     hub: Hub;
     /** Of `pageOf`. One that leaves goes on showing what it was, so it goes by its own. */
     id: string;
@@ -16,6 +17,8 @@
     whole?: string;
     /** Beside the strip, not in the sidebar. */
     strip?: boolean;
+    /** What stands first on the page of Backstage. */
+    backstage?: Snippet;
   } = $props();
   const path = $derived(id.split('/')), friend = $derived(path[0] === 'friends' && path[1] ? hub.friends.of(path[1]) : undefined), party = $derived(path[0] === 'party' ? hub.going.page(path[1]!) : undefined);
 </script>
@@ -25,4 +28,4 @@
 {:else if party}<Party {hub} {party} {strip} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />
 {:else if friend}<One {friend} {whole} friends={hub.friends} going={hub.going} ongone={hub.out} />
-{:else if id === 'backstage'}<Quick running={hub.running} news={hub.news.backstage} onactivity={() => (hub.at = ['activity'])} />{/if}
+{:else if id === 'backstage'}<Stack>{@render backstage?.()}<Quick running={hub.running} news={hub.news.backstage} onactivity={() => (hub.at = ['activity'])} /></Stack>{/if}

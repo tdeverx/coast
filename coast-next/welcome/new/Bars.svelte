@@ -1,6 +1,6 @@
 <!--
   Concept piece, not in the kit: how much of something, each part in the picture of what it was.
-  Standing, they are days beside each other, each as high as its share of the most. Lying, they are people in one line, each as wide as their share of all the room, and the rest of it is free.
+  Standing, they are days beside each other, each as high as its share of the most, with its day on top, so the bars themselves stand as far from the foot of the glass as from its sides. Lying, they are people in one line, each as wide as their share of all the room, and the rest of it is free.
 -->
 <script lang="ts" module>
   export type Bar = { id: string; label: string; art: string; /** From 0 to 1. */ much: number; short?: string };
@@ -25,8 +25,8 @@
 <div class="bars" class:lying data-corner={lying ? '' : undefined} role="group" aria-label={label}>
   {#each bars as bar, i (bar.id)}{@const answer = answerOf(bar.id)}
     <button type="button" aria-label={bar.label} aria-pressed={onpick ? picked === bar.id : undefined} onclick={() => onpick?.(bar.id)} onfocusin={() => onpoint(bar.id)} onfocusout={() => onpoint()} {@attach answer.watch} {@attach (node) => pointed(node, (over) => onpoint(over ? bar.id : undefined))} {@attach follow('--much', () => (i < grown ? bar.much : 0), 'push', '')}>
-      <span class="bar" data-corner><img data-cover {@attach unbroken} src={bar.art} alt="" draggable="false" /><span class="tint" data-tint data-answer={answer.steps}></span></span>
       {#if bar.short}<Text role="small" quiet>{bar.short}</Text>{/if}
+      <span class="bar" data-corner><img data-cover {@attach unbroken} src={bar.art} alt="" draggable="false" /><span class="tint" data-tint data-answer={answer.steps}></span></span>
     </button>
   {/each}
 </div>

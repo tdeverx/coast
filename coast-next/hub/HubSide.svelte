@@ -10,7 +10,7 @@
   import type { Hub, HubPlace } from './sidebar.svelte';
   import { statuses } from '../settings/list.svelte';
   import { people, unlock } from './people';
-  let { hub, first = [], rows, instead, foot: own }: {
+  let { hub, first = [], rows, instead, foot: own, also, backstage }: {
     hub: Hub;
     /** What stands before the rest of what is going on, like what is playing. */
     first?: NoteContent[];
@@ -20,6 +20,10 @@
     instead?: Partial<Record<'rows' | 'activity', Snippet>>;
     /** Stays put at the foot under what is going on while it is `shown`, like a way past a greeting. */
     foot?: { shown: boolean; content: Snippet };
+    /** A page the hub does not know itself, and the way out of it. It is there while the hub is on its own rows. */
+    also?: { page?: SidePage; out: () => void };
+    /** What stands first on the page of Backstage. */
+    backstage?: Snippet;
   } = $props();
   // What someone chose for a slow device reaches every blur in the kit. Until then there is none. On Automatic a device held in the hand fades what scrolls away and keeps every blur that stands, and so does one that struggles.
   const held = new MediaQuery('pointer: coarse');
@@ -47,18 +51,21 @@
   };
   /** What takes the place of the rows: that, or the party whose row was pressed. */
   const inPlace = $derived.by((): SidePage | undefined => { if (!hub.open) return; if (hub.place !== 'party') return hub.place ? pages[hub.place] : beside; const page = pageOf(hub); return page && { ...page, content: drawn }; });
+  const theirsToo = $derived(hub.open && !hub.place ? also?.page : undefined);
+  const out = () => (theirsToo ? also!.out() : hub.out());
   /** What a line in the sidebar leads to. */
   const deeper = $derived.by((): SidePage | undefined => {
+    if (theirsToo) return theirsToo;
     const page = hub.open ? pageOf(hub) : undefined;
     return page && hub.place !== 'party' && !(page.id in pages) ? { ...page, content: hub.feed === 'backstage' ? theirs : drawn } : undefined;
   });
   /** Activity and Settings close with their own button, a party and what is deeper have a way back. */
-  const back = $derived(deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return);
+  const back = $derived(deeper || (hub.open && hub.place === 'party') ? out : hub.return);
 </script>
 
-<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); hub.out(); } }} />
+<svelte:window onkeydown={(event) => { if (event.key === 'Escape' && hub.open) { event.preventDefault(); out(); } }} />
 
-{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} whole={page.href} />{/snippet}
+{#snippet drawn(_: boolean, page: SidePage)}<HubPage {hub} id={page.id} whole={page.href} {backstage} />{/snippet}
 {#snippet yours(here: boolean)}{#if instead}<Swap fit="high" id={instead.activity ? 'instead' : 'activity'} what={{ now: instead.activity }}>{#snippet children({ now }, counts)}{#if now}{@render now()}{:else}{@render line(here && counts)}{/if}{/snippet}</Swap>{:else}{@render line(here)}{/if}{/snippet}
 {#snippet line(here: boolean)}<Timeline bind:this={feeds.activity} label="Activity" moments={hub.history.own} now={hub.history.now} bind:looked={hub.looked.activity} bind:ahead={ahead.activity} shown={here && hub.open} />{/snippet}
 {#snippet theirs(here: boolean)}<Timeline bind:this={feeds.backstage} label="Backstage activity" moments={hub.history.backstage} now={hub.history.now} bind:looked={hub.looked.backstage} bind:ahead={ahead.backstage} shown={here && hub.open} />{/snippet}
