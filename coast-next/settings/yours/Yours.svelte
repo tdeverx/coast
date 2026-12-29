@@ -34,7 +34,7 @@
   } = $props();
   const tab = $derived(yours.find(({ id }) => id === path[0])!), in1 = $derived(path[1]);
   const into = (id: string) => onopen([...path, id]);
-  const who = $derived(path[0] === 'account' ? running.people.one(in1) : undefined), service = $derived(path[0] === 'services' ? logins.find(({ id }) => id === in1) : undefined);
+  const who = $derived(path[0] === 'profile' ? running.people.one(in1) : undefined), service = $derived(path[0] === 'services' ? logins.find(({ id }) => id === in1) : undefined);
 </script>
 
 {#snippet history()}<Cell icon="download" label="Bring everything over again" onclick={() => (asker.now = { title: `Bring everything over again?`, message: 'Coast looks through all of it once more. What is already here stays as it is.', yes: 'Start', run: () => {} })} />{/snippet}
@@ -47,7 +47,7 @@
 {:else if in1 === 'material'}<Theme {themes} art={from(0)[0]!.wide} path={path.slice(2)} onopen={into} />
 {:else if in1 === 'said'}<Said {settings} />
 {:else if in1 === 'credits'}<Credits />
-{:else if path[0] === 'account'}<Account {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
+{:else if ['profile', 'security', 'about'].includes(path[0]!)}<Account part={path[0]!} {me} {mine} {running} {settings} {managed} onopen={(id) => into(id === 'new' ? running.people.born(running.people.one(me)!) : id)} />
 {:else if path[0] === 'requests'}<Requested {me} {running} />
 {:else if path[0] === 'automations'}<Automatic {me} {running} {along} onopen={onautomation} />
 {:else if path[0] === 'services'}<Services {mine} {settings} onopen={into} />

@@ -23,7 +23,7 @@
   const path = $derived(id.split('/')), friend = $derived(path[0] === 'friends' && path[1] ? hub.friends.of(path[1]) : undefined), party = $derived(path[0] === 'party' ? hub.going.page(path[1]!) : undefined);
 </script>
 
-{#if id === 'settings'}<Mini settings={hub.settings} managed={hub.managed} onopen={(tab) => (hub.at = [tab])} />
+{#if id === 'settings'}<Mini settings={hub.settings} managed={hub.managed} says={hub.says} onopen={(tab) => (hub.at = [tab])} />
 {:else if path[0] === 'settings'}<Stack><Yours path={path.slice(1)} me={hub.me} mine={hub.mine} running={hub.running} settings={hub.settings} themes={hub.themes} managed={hub.managed} onopen={(at) => (hub.at = at)} onback={hub.out} onmake={hub.makes} along={hub.along} onautomation={hub.opens && ((id) => { hub.opens?.(id); if (screen.narrow) hub.open = false; })} /></Stack>
 {:else if party}<Party {hub} {party} {strip} />
 {:else if id === 'friends'}<Everyone friends={hub.friends} />

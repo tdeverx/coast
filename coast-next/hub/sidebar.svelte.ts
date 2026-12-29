@@ -70,6 +70,8 @@ export class Hub {
   /** What always stands first, and the rest of what is going on. */
   readonly pinned = $derived(this.going.pinned(this.running.people.me.role, this.behind, () => this.go('backstage')));
   readonly rows = $derived(this.going.notes(this.running.people.me.role, () => this.into(['requests'])));
+  /** What the rows of the settings say at their end, beside what is set there. */
+  get says() { return { appearance: this.themes.now?.name ?? 'Your own', services: this.mine.differs.length ? `${this.mine.differs.length} don’t match` : 'All match' }; }
   readonly managed = $derived(people.find((person) => person.id === this.me)?.line === 'Managed');
   /** An invite nobody answered. The pill keeps its clock. */
   readonly invite = $derived.by((): NoteContent | undefined => this.history.moments.find(({ note }) => note.left && !this.history.notes.some(({ id }) => id === note.id))?.note);
@@ -118,6 +120,10 @@ export class Hub {
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
   /** Back to its own rows. */
   home = () => { this.place = undefined; this.at = []; };
+  /** Set while the settings stand among its own rows. The settings button then leads there, and back from one of them does too. */
+  inline = $state.raw<() => void>();
+  /** What the settings button does. */
+  set = () => { if (!this.inline) return this.go('settings'); this.home(); this.who = false; this.inline(); };
   /** Straight to somewhere in the settings. */
   into = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** The page of a friend, or without an id the one with everyone. */
@@ -131,6 +137,6 @@ export class Hub {
   /** From what is beside the page back to where the hub was. */
   readonly return = $derived(this.#beside && !this.place && this.#was?.open ? () => { const it = this.#beside; this.beside = undefined; it?.gone?.(); } : undefined);
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
+  out = () => { if (this.inline && this.place === 'settings' && this.at.length === 1) this.home(); else if (this.at.length > (this.place === 'party' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.place) this.home(); else if (this.return) this.return(); else this.open = false; };
   stop() { this.history.stop(); }
 }

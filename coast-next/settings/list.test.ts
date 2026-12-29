@@ -46,7 +46,7 @@ test('what starts chosen is there to choose', () => {
   }
 });
 test('the sidebar keeps the few at hand, under the name of their tab', () => {
-  expect(groups.map(({ name, settings }) => [name, settings.map(({ id }) => id)])).toEqual([['Playback', ['next', 'original', 'subtitles']], ['Friends', ['audience', 'notify']], ['Look', ['weather', 'strength']]]);
+  expect(groups.map(({ name, settings }) => [name, settings.map(({ id }) => id)])).toEqual([['Playback', ['next', 'original', 'subtitles']], ['Privacy', ['audience']], ['Notifications', ['notify']], ['Appearance', ['weather', 'strength']]]);
 });
 test('what needs something is off without it, however far up', () => {
   const settings = new Settings(), rain = all.find(({ id }) => id === 'mix-rain')!;

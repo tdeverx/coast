@@ -72,7 +72,7 @@
 
 <Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={screen.narrow ? beside?.preview : undefined} {deeper} {back} footed={standing || (!!hub.feed && ahead[hub.feed] !== undefined)}>
   {#snippet foot()}{#if own && !ours}{@render own.content()}{:else}{@const more = hub.feed && ahead[hub.feed]}<Button icon="down" label={more ? `${more} new` : 'Now'} onclick={() => hub.feed && feeds[hub.feed]?.forward()} />{/if}{/snippet}
-  {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
+  {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={hub.set} />{/snippet}
   {#snippet header()}
     <Switcher {people} bind:value={hub.me} bind:open={hub.who} {unlock} bind:status={hub.status} {statuses} leave={hub.room}>
       <Cells>

@@ -1,4 +1,4 @@
-<!-- Who you are, how you sign in, who lives with you, and what else may use your account. -->
+<!-- Profile: who you are, who lives with you and whom you invite. Security: how you sign in, and what else may use your account. About: which Coast this is, and starting over. -->
 <script lang="ts">
   import { Button, Cell, Cells, Dialog, Field, Picker, Stack } from '../../../coastal';
   import { apiScopeLabels, apiScopes } from '../../../src/lib/public-api';
@@ -8,7 +8,7 @@
   import Lines from '../Lines.svelte';
   import { another, type Mine } from '../mine.svelte';
   import type { Running } from '../running.svelte';
-  let { me, mine, running, settings, managed, onopen }: { me: string; mine: Mine; running: Running; settings: Settings; managed: boolean; onopen: (id: string) => void } = $props();
+  let { part, me, mine, running, settings, managed, onopen }: { /** Which of the three. */ part: string; me: string; mine: Mine; running: Running; settings: Settings; managed: boolean; onopen: (id: string) => void } = $props();
   const face = $derived(faces.find(({ id }) => id === me)!), about = $derived(mine.about[me] ?? {}), someone = $derived(running.people.one(me));
   const say = (what: { name?: string; username?: string; email?: string }) => { mine.about[me] = { ...about, ...what }; };
   /** The profiles in your home, which have no account of their own. */
@@ -30,7 +30,7 @@
   };
 </script>
 
-<Stack>
+{#if part === 'profile'}<Stack>
   <Cells title="You">
     <Cell art={face.face} label="Picture"><Field kind="file" accept="image/*" placeholder="Choose" /></Cell>
     <Cell icon="user" label="Name"><Field required value={about.name ?? face.name} ondone={(name) => name.trim() && say({ name })} /></Cell>
@@ -39,10 +39,7 @@
       <Cell icon="mail" label="Email"><Field kind="email" note="Optional" value={about.email ?? ''} ondone={(email) => say({ email })} /></Cell>
     {/if}
   </Cells>
-  <Lines of="sign-in" {settings} {managed}>
-    {#snippet first()}<Cell icon="key" label="Password" opens onclick={() => start('password')} />{/snippet}
-    <Cell icon="logout" label="Sign out everywhere else" onclick={() => (asker.now = { title: 'Sign out everywhere else?', message: 'Every other device asks for your password again.', yes: 'Sign out', run: () => {} })} />
-  </Lines>
+  <Lines of="watching" {settings} {managed} />
 </Stack>
 {#if !managed}
   <Stack>
@@ -62,7 +59,11 @@
     </Cells>
   </Stack>
 {/if}
-<Stack>
+{:else if part === 'security'}<Stack>
+  <Cells title="Signing in">
+    <Cell icon="key" label="Password" opens onclick={() => start('password')} />
+    <Cell icon="logout" label="Sign out everywhere else" onclick={() => (asker.now = { title: 'Sign out everywhere else?', message: 'Every other device asks for your password again.', yes: 'Sign out', run: () => {} })} />
+  </Cells>
   <Lines of="apps" {settings} {managed}>
     {#each mine.tokens as one (one.id)}
       {#snippet menu()}<Cell icon="trash" label="Take its key" danger onclick={() => { mine.tokens = mine.tokens.filter(({ id }) => id !== one.id); }} />{/snippet}
@@ -70,13 +71,14 @@
     {/each}
     <Cell icon="plus" label="Let an app in" opens disabled={!settings.now.api} onclick={() => start('token')} />
   </Lines>
+</Stack>{:else}<Stack>
   <Cells title="Start over"><Cell icon={settings.before ? 'undo' : 'retry'} label={settings.before ? 'Bring back what you had' : 'Everything as it was at first'} line="Only your settings" onclick={() => (settings.before ? settings.over() : (asker.now = { title: 'Set everything back?', message: 'All your settings go back to how they started. What you watched, rated and kept stays. You can undo this until you leave.', yes: 'Set back', run: settings.over }))} /></Cells>
   <Cells title="About" message="Coast sends nothing about you to its makers.">
     <Cell icon="info" label="Coast" value="0.1.0" />
     <Cell icon="heart" label="Credits" opens onclick={() => onopen('credits')} />
     <Cell icon="file" label="Source and licence" href="https://github.com/tdeverx/coast" away />
   </Cells>
-</Stack>
+</Stack>{/if}
 
 {#snippet add()}
   <Cell icon="user" label="A new profile" line="Without an account" onclick={() => onopen('new')} />
