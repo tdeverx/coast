@@ -6,7 +6,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | --- | --- |
 | `tokens/` | Every value: `tokens.css` for the sizes, colours, text and motion, `motion.ts` for the springs, `layers.ts` for what sits on what, `parts.css` for what several pieces draw in the same way, `hands.ts` for how long something waits and how far a hand goes, `screen.ts` for where a phone begins, `materials.ts` for the glass and the blur |
 | `materials/` | Liquid glass and progressive blur, what fades, darkens and veils on their curve, and `Swap`, the one way what stands in glass changes. Any surface can be made of either |
-| `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Fireworks`, `Sky`, `Rise` |
+| `effects/` | What is drawn over or into the page and is no material: `Shimmer`, `Weather`, `Fog`, `Fireworks`, `Sky`, `Rise` |
 | `layout/` | The bones. They own every distance |
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
@@ -31,7 +31,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 
 What an app already uses, but Taylor has not approved for the system. It may still change or go, so nothing new is built on it, and an entry leaves this list only with Taylor's yes.
 
-- **Fireworks, since 29 December 2026.** Only on `coast-next/seasons/`, where the season effects are tried one by one. No app uses it.
+- **Fireworks and Fog, since 29 December 2026.** Only on `coast-next/seasons/`, where the season effects are tried one by one. No app uses it.
 - **Reading, since 26 December 2026.** A `book` as what a `Player`, a `Scrubber` and the pill of a `Chat` show, with its lines of pages and its upright picture. `Stage` with `draw`, `light`, `aside` and `over`, and the shade all glass keeps over something light. The paper colours and typefaces of a book belong to the app and are not approved either.
 
 ## Reference

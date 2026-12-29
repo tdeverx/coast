@@ -10,7 +10,7 @@ Fireworks far behind the page. They burst behind the cards and the glass, light 
 | `often` | `number` | `65` | How soon the next few come, from 0 to 100. |
 | `size` | `number` | `100` | How large they are, from 50 to 150. |
 | `sparks` | `number` | `100` | How many loose sparks come down and jump off things, from 0 to 200. |
-| `colours` | `readonly FireworkInk[]` | `fireworkInks` | What they burn in, for a date that has colours of its own. All of them if left out. |
+| `colours` | `readonly EffectInk[]` | `effectInks` | What they burn in, for a date that has colours of its own. All of them if left out. |
 | `kinds` | `readonly FireworkKind[]` | `every` | Which kinds of it go up: `willow`, `peony`, `ring`, `palm`, `crackle`. |
 | `shown` | `boolean` | `true` | Lets them come and go. What is in the air burns out first. Gone, it costs nothing. |
 

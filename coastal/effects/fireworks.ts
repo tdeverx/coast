@@ -1,4 +1,5 @@
 import type { Landing } from './ledges';
+import { effectInks, type EffectInk } from './inks';
 import type { Blown } from './settings';
 import { outline, type Ledge } from './weather';
 
@@ -20,25 +21,9 @@ export const kinds = {
   crackle: { drag: 2.3, fall: 0.07, tail: 0.3, glitter: 0.4, lasts: 2.7, stars: 120, wide: 0.9, pops: 1, often: 2, size: [0.2, 0.28], sheds: 18 },
 } as const;
 export type FireworkKind = keyof typeof kinds;
-export const fireworkInks = ['gold', 'silver', 'blue', 'red', 'green', 'violet', 'pink', 'orange', 'teal'] as const;
-export type FireworkInk = (typeof fireworkInks)[number];
-
-type Colour = readonly number[];
-/** All of them out of the five colours a page has, 0 to 255: some mixed, and some taken further from the ink, or they burn too pale. */
-export function inksOf({ ink, warning, accent, success, danger }: Record<'ink' | 'warning' | 'accent' | 'success' | 'danger', Colour>): Record<FireworkInk, Colour> {
-  const mix = (one: Colour, other: Colour, much: number) => one.map((part, i) => part + much * (other[i]! - part));
-  // Further from the ink, and then as bright again as light can be.
-  const deep = (colour: Colour, much: number) => { const far = mix(colour, ink, -much).map((part) => Math.max(0, part)), top = Math.max(...far) || 1; return far.map((part) => (part * 255) / top); };
-  const blue = deep(accent, 1);
-  return {
-    gold: mix(warning, ink, 0.25), silver: ink, blue, red: deep(danger, 0.3), green: deep(success, 0.1),
-    violet: deep(mix(blue, danger, 0.35), 0.8), pink: deep(mix(danger, accent, 0.5), 0.8), orange: deep(mix(warning, danger, 0.45), 0.2), teal: deep(mix(success, blue, 0.5), 0.2),
-  };
-}
-
 /** `heart` is the colour of what is inside it, and with `turns` all of it burns out in that one. */
-export type Shell = { kind: FireworkKind; ink: FireworkInk; heart: FireworkInk; turns: boolean; x: number; y: number; radius: number; spin: number; tilt: number; start: number; age: number; shed: boolean; lit: boolean; air: Blown };
-export type Spark = { x: number; y: number; vx: number; vy: number; r: number; ink: FireworkInk; left: number; of: number; turn: number; front: boolean };
+export type Shell = { kind: FireworkKind; ink: EffectInk; heart: EffectInk; turns: boolean; x: number; y: number; radius: number; spin: number; tilt: number; start: number; age: number; shed: boolean; lit: boolean; air: Blown };
+export type Spark = { x: number; y: number; vx: number; vy: number; r: number; ink: EffectInk; left: number; of: number; turn: number; front: boolean };
 
 /** How long one is on its way up. */
 export const RISE = 1.15;
@@ -73,7 +58,7 @@ export class Fireworks implements Landing, Blown {
   gravity = 1;
   linger = 1;
   /** What they burn in. */
-  colours: readonly FireworkInk[] = fireworkInks;
+  colours: readonly EffectInk[] = effectInks;
   kinds: readonly FireworkKind[] = Object.keys(kinds) as FireworkKind[];
   width = 0;
   height = 0;
@@ -82,7 +67,7 @@ export class Fireworks implements Landing, Blown {
   sparks: Spark[] = [];
   ledges = new Map<unknown, Ledge>();
   #last = 0.5;
-  #before: { kind?: FireworkKind; ink?: FireworkInk } = {};
+  #before: { kind?: FireworkKind; ink?: EffectInk } = {};
   #chance: () => number;
   constructor(chance: () => number = Math.random) { this.#chance = chance; }
   #between = (low: number, high: number) => low + this.#chance() * (high - low);
@@ -111,7 +96,7 @@ export class Fireworks implements Landing, Blown {
       this.#last = x;
       // Never the same kind or the same colour twice in a row.
       const kind = this.#pick(this.kinds.length ? this.kinds : (Object.keys(kinds) as FireworkKind[]), this.#before.kind, (one) => kinds[one].often), { size } = kinds[kind], unit = Math.min(this.height, 1.35 * this.width);
-      const all = this.colours.length ? this.colours : fireworkInks;
+      const all = this.colours.length ? this.colours : effectInks;
       // A willow is at its best in gold.
       const ink = this.#pick(all, this.#before.ink, (one) => (kind === 'willow' && one === 'gold' ? 8 : 1));
       this.#before = { kind, ink };

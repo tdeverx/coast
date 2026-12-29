@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { fireworkInks, Fireworks, kinds, lightOf, RISE, type FireworkKind } from './fireworks';
+import { Fireworks, kinds, lightOf, RISE, type FireworkKind } from './fireworks';
+import { effectInks } from './inks';
 import { airSettings, blown, effectSettings, fit } from './settings';
 import { makeLedge } from './weather';
 
@@ -59,7 +60,7 @@ test('it goes up in the colours and kinds it is given, and never the same twice 
     if (i) { expect(ink).not.toBe(it.shells[i - 1]!.ink); expect(kind).not.toBe(it.shells[i - 1]!.kind); }
   });
   it.colours = []; it.shells = []; it.volley();
-  expect(fireworkInks).toContain(it.shells[0]!.ink);
+  expect(effectInks).toContain(it.shells[0]!.ink);
 });
 
 test('wind takes sparks along, and what lingers takes longer to go', () => {
@@ -74,8 +75,8 @@ test('wind takes sparks along, and what lingers takes longer to go', () => {
 
 test('no value gets past its ends, and each piece starts at the usual one', async () => {
   expect(fit(airSettings.wind, 5000)).toBe(100); expect(fit(airSettings.gravity, 0)).toBe(25); expect(fit(airSettings.linger, NaN)).toBe(100);
-  for (const [file, name] of [['Fireworks', 'fireworks'], ['Weather', 'snow'], ['Weather', 'rain']] as const) {
+  for (const [file, name] of [['Fireworks', 'fireworks'], ['Weather', 'snow'], ['Weather', 'rain'], ['Fog', 'fog']] as const) {
     const source = await Bun.file(new URL(`./${file}.svelte`, import.meta.url)).text();
-    for (const [key, set] of Object.entries(effectSettings[name])) if ('usual' in set) expect(source).toContain(`${key} = ${set.usual}`);
+    for (const [key, set] of Object.entries(effectSettings[name])) if ('min' in set) expect(source).toContain(`${key} = ${set.usual}`);
   }
 });

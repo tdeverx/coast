@@ -1,4 +1,5 @@
-import { fireworkInks, kinds } from './fireworks';
+import { kinds } from './fireworks';
+import { effectInks } from './inks';
 
 /**
  * Everything about an effect that can be set from outside, as plain values: a number between two others, or some out of a list. A page
@@ -6,7 +7,7 @@ import { fireworkInks, kinds } from './fireworks';
  * inside by `fit`, so no value makes an effect slow.
  */
 export type Amount = { label: string; min: number; max: number; step: number; usual: number };
-export type Several = { label: string; of: readonly string[] };
+export type Several = { label: string; of: readonly string[]; usual: readonly string[] };
 
 const percent = { min: 0, max: 100, step: 5 }, size = { label: 'Size', min: 50, max: 150, step: 5, usual: 100 };
 /** What all effects share, see `air`. */
@@ -26,11 +27,17 @@ export const effectSettings = {
     often: { label: 'How often', ...percent, usual: 65 },
     size,
     sparks: { label: 'Falling sparks', min: 0, max: 200, step: 10, usual: 100 },
-    colours: { label: 'Colours', of: fireworkInks },
-    kinds: { label: 'Kinds', of: Object.keys(kinds) },
+    colours: { label: 'Colours', of: effectInks, usual: effectInks },
+    kinds: { label: 'Kinds', of: Object.keys(kinds), usual: Object.keys(kinds) },
   },
   snow: falls,
   rain: falls,
+  fog: {
+    strength: { label: 'Amount', ...percent, usual: 65 },
+    size,
+    height: { label: 'Height', ...percent, usual: 60 },
+    colours: { label: 'Colours', of: effectInks, usual: ['silver'] },
+  },
 } as const satisfies Record<string, Record<string, Amount | Several>>;
 export type EffectName = keyof typeof effectSettings;
 

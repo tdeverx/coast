@@ -9,14 +9,16 @@
   import { useLink } from '../materials/linked.svelte';
   import { cssRgba } from '../materials/liquid-glass/vendor/core/color';
   import { resized } from '../materials/resized';
-  import { fireworkInks, Fireworks, inksOf, kinds as kindsOf, lightOf, type FireworkInk, type FireworkKind } from './fireworks';
-  import { fireworksCard, type Rgb } from './fireworks-card';
+  import { Fireworks, kinds as kindsOf, lightOf, type FireworkKind } from './fireworks';
+  import { fireworksCard } from './fireworks-card';
   import { PAGE, watchLedges } from './ledges';
+  import { effectInks, inksAt, type EffectInk } from './inks';
   import { lit } from './lit';
+  import type { Rgb } from './loose';
   import { air } from './air.svelte';
   import { blown, effectSettings, fit } from './settings';
   const every = Object.keys(kindsOf) as FireworkKind[];
-  let { strength = 65, often = 65, size = 100, sparks = 100, colours = fireworkInks, kinds = every, shown = true }: {
+  let { strength = 65, often = 65, size = 100, sparks = 100, colours = effectInks, kinds = every, shown = true }: {
     /** How many go up close after each other, from 0 to 100. */
     strength?: number;
     /** How soon the next few come, from 0 to 100. */
@@ -26,7 +28,7 @@
     /** How many loose sparks come down and jump off things, from 0 to 200. */
     sparks?: number;
     /** What they burn in, for a date that has colours of its own. All of them if left out. */
-    colours?: readonly FireworkInk[];
+    colours?: readonly EffectInk[];
     /** Which kinds of it go up: `willow`, `peony`, `ring`, `palm`, `crackle`. */
     kinds?: readonly FireworkKind[];
     /** Lets them come and go. What is in the air burns out first. Gone, it costs nothing. */
@@ -37,15 +39,10 @@
   let made = $state(false);
   $effect(() => { if (burns) made = true; });
 
-  const part = (colour: readonly number[]) => colour.map((one) => one / 255) as unknown as Rgb;
-  const css = ([red = 0, green = 0, blue = 0]: readonly number[]) => cssRgba([red / 255, green / 255, blue / 255, 1]);
+  const css = ([red, green, blue]: Rgb) => cssRgba([red, green, blue, 1]);
   const run: Attachment<HTMLElement> = (node) => {
     const canvas = node.querySelector('canvas')!, probe = node.querySelector<HTMLElement>('.probe')!, frame = node.closest('.coastal-frame');
-    // The colours of the page itself, as the card and the edges take them. 
-    const read = (name: string) => { probe.style.color = `var(--${name})`; return getComputedStyle(probe).color.match(/[\d.]+/g)!.slice(0, 3).map(Number); };
-    const all = inksOf({ ink: read('ink'), warning: read('warning'), accent: read('accent'), success: read('success'), danger: read('danger') });
-    const each = <To,>(make: (colour: readonly number[]) => To) => Object.fromEntries(fireworkInks.map((ink) => [ink, make(all[ink])])) as Record<FireworkInk, To>;
-    const card = fireworksCard(canvas, { ...each(part), hot: part(all.silver) }), inks = each(css);
+    const inks = inksAt(probe), card = fireworksCard(canvas, { ...inks, hot: inks.silver });
     if (!card || !frame) return;
     const show = new Fireworks(), ledges = watchLedges(frame, node, show), edges = lit();
     let passed = 0, turn = false, on = untrack(() => burns), stop = () => {}, wait: ReturnType<typeof setTimeout> | undefined;
@@ -66,7 +63,7 @@
       passed = 0;
       for (const shell of show.shells) if (shell.age >= 0 && !shell.lit) {
         shell.lit = true;
-        edges.shine({ x: shell.x, y: shell.y, reach: 3.4 * shell.radius, ink: inks[shell.ink], bright: () => lightOf(shell) }, show.ledges as Map<HTMLElement, never>, show);
+        edges.shine({ x: shell.x, y: shell.y, reach: 3.4 * shell.radius, ink: css(inks[shell.ink]), bright: () => lightOf(shell) }, show.ledges as Map<HTMLElement, never>, show);
       }
       edges.step();
       const page = [...show.ledges.values()].filter(({ layer, box, share }) => layer === PAGE && share && box.width && box.y < show.height && box.y + box.height > 0 && box.x < show.width && box.x + box.width > 0).map((ledge) => ({ ...ledge, share: 1 }));

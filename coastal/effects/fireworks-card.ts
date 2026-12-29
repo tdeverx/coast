@@ -1,5 +1,6 @@
-import { closeCard, openCard } from '../materials/liquid-glass/vendor/scene/cards';
-import { kinds, RISE, rising, lightOf, type FireworkInk, type Fireworks, type FireworkKind, type Shell } from './fireworks';
+import { kinds, RISE, rising, lightOf, type Fireworks, type FireworkKind, type Shell } from './fireworks';
+import type { EffectInk } from './inks';
+import { loose, onCard, program, rowsOf, type Program, type Rgb } from './loose';
 import type { Cover } from './marks';
 
 /** The stars of a burst never leave the graphics card: where each one is follows from how it started and how old it is. */
@@ -79,35 +80,6 @@ void main() {
   much *= fade;
   colour = vec4(paint * much, much * max(paint.r, max(paint.g, paint.b)));
 }`;
-/** Loose sparks, and what stands in front of all of it and takes it away. */
-const loose = `#version 300 es
-precision highp float; precision highp int;
-layout(location=0) in vec4 a; layout(location=1) in vec4 b; layout(location=2) in vec4 c;
-uniform vec2 screen; out vec2 at; flat out vec4 box; flat out vec4 more; flat out vec4 paint;
-void main() {
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
-  box = a; more = b; paint = c; at = corner * (a.zw + 1.);
-  vec2 spot = a.xy + (b.w > 0. ? at : mat2(b.x, -b.y, b.y, b.x) * at);
-  gl_Position = vec4((spot / screen * 2. - 1.) * vec2(1., -1.), 0., 1.);
-}`;
-const loosePaint = `#version 300 es
-precision highp float; precision highp int;
-in vec2 at; flat in vec4 box; flat in vec4 more; flat in vec4 paint; uniform float dot; out vec4 colour;
-float rounded(vec2 p, vec2 half_, float r) { vec2 q = abs(p) - half_ + r; return min(max(q.x, q.y), 0.) + length(max(q, 0.)) - r; }
-void main() {
-  if (more.w == 0.) {
-    vec2 p = at / box.zw; float much = paint.a * exp(-3.2 * dot(p, p));
-    colour = vec4(paint.rgb * much, much * max(paint.r, max(paint.g, paint.b))); return;
-  }
-  float much = paint.a * clamp(.5 - rounded(at, box.zw, more.x) / DOT, 0., 1.);
-  if (more.w == 2.) {
-    vec2 p = at / box.zw * .5 + .5; int to = int(more.y);
-    much *= smoothstep(0., .2, to == 1 ? 1. - p.x : to == 2 ? p.x : to == 3 ? 1. - p.y : p.y);
-  }
-  colour = vec4(0., 0., 0., much);
-}`.replace('uniform float dot', 'uniform float DOT');
-
-export type Rgb = readonly [number, number, number];
 /** One mould for each kind, made once. Every burst turns it another way, so nothing is sent to the card for it. */
 function mould(kind: FireworkKind) {
   const { stars, lasts } = kinds[kind], rows = new Float32Array(stars * 8);
@@ -129,47 +101,26 @@ function mould(kind: FireworkKind) {
 }
 
 /** Draws them on a canvas of its own. Nothing without WebGL 2. */
-export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<FireworkInk | 'hot', Rgb>) {
+export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<EffectInk | 'hot', Rgb>) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return;
-  openCard(gl);
-  const build = (vertex: string, fragment: string, names: string[]) => {
-    const program = gl.createProgram()!;
-    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]] as const) {
-      const shader = gl.createShader(type)!;
-      gl.shaderSource(shader, source); gl.compileShader(shader);
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(`fireworks: ${gl.getShaderInfoLog(shader)}`);
-      gl.attachShader(program, shader); gl.deleteShader(shader);
-    }
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`fireworks: ${gl.getProgramInfoLog(program)}`);
-    return { program, at: Object.fromEntries(names.map((name) => [name, gl.getUniformLocation(program, name)])) as Record<string, WebGLUniformLocation | null> };
-  };
-  const rowsOf = (size: number) => { for (let i = 0; i < size; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); } };
   const make = () => {
     const moulds = Object.fromEntries((Object.keys(kinds) as FireworkKind[]).map((kind) => {
       const array = gl.createVertexArray(), buffer = gl.createBuffer();
       gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, mould(kind), gl.STATIC_DRAW);
-      rowsOf(2);
+      rowsOf(gl, 2);
       for (const i of [0, 1]) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16);
       return [kind, array];
     })) as Record<FireworkKind, WebGLVertexArrayObject>;
-    const array = gl.createVertexArray(), buffer = gl.createBuffer();
-    gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, rows.byteLength, gl.DYNAMIC_DRAW); rowsOf(3);
     gl.enable(gl.BLEND);
     return {
-      moulds, array, buffer,
-      stars: build(burst, burstPaint, ['screen', 'centre', 'radius', 'age', 'drag', 'fall', 'tail', 'wide', 'dot', 'turned', 'part', 'glitter', 'light', 'hot', 'ink', 'heart', 'ember', 'turns', 'pops', 'wind', 'linger']),
-      rest: build(loose, loosePaint, ['screen', 'DOT']),
+      moulds,
+      stars: program(gl, burst, burstPaint, ['screen', 'centre', 'radius', 'age', 'drag', 'fall', 'tail', 'wide', 'dot', 'turned', 'part', 'glitter', 'light', 'hot', 'ink', 'heart', 'ember', 'turns', 'pops', 'wind', 'linger']),
+      rest: loose(gl),
     };
   };
-  const SPAN = 12, MOST = 512, rows = new Float32Array(SPAN * MOST);
-  let have = make(), count = 0;
-  const lost = (event: Event) => event.preventDefault(), back = () => { have = make(); };
-  canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back);
-  const row = (...one: number[]) => { if (count < MOST) rows.set(one, SPAN * count++); };
-  const cover = ({ box, corner, share, to }: Cover) => row(box.x + box.width / 2, box.y + box.height / 2, box.width / 2, box.height / 2, Math.min(corner, box.width / 2, box.height / 2), to === 'left' ? 1 : to === 'right' ? 2 : to === 'top' ? 3 : 4, 0, to ? 2 : 1, 0, 0, 0, share);
-  const streak = (x: number, y: number, vx: number, vy: number, r: number, long: number, ink: Rgb, much: number) => { const speed = Math.hypot(vx, vy) || 1; row(x, y, r, r + long, vy / speed, vx / speed, 0, 0, ...ink, much); };
+  let have = make();
+  const card = onCard(canvas, gl, () => { have = make(); });
 
   return {
     /** What burns, and then what stands in front of it: `page` is what stands on the page, `over` the glass on top of that. */
@@ -185,38 +136,23 @@ export function fireworksCard(canvas: HTMLCanvasElement, colours: Record<Firewor
       gl.uniform3f(stars.at.hot!, ...colours.hot);
       for (const shell of show.shells) if (shell.age >= 0) one(stars, shell, thick);
 
-      count = 0;
+      rest.clear();
       const life = ({ left, of }: { left: number; of: number }) => Math.min(1, left * 2.2, (of - left) * 12 + 0.2);
-      const loosely = (front: boolean) => { for (const spark of show.sparks) if (spark.front === front) streak(spark.x, spark.y, spark.vx, spark.vy, spark.r * 1.5, Math.hypot(spark.vx, spark.vy) * 0.012, colours[spark.ink], life(spark) * (0.55 + 0.45 * Math.sin(spark.turn * 9 + spark.left * 31))); };
+      const loosely = (front: boolean) => { for (const spark of show.sparks) if (spark.front === front) rest.streak(spark.x, spark.y, spark.vx, spark.vy, spark.r * 1.5, Math.hypot(spark.vx, spark.vy) * 0.012, colours[spark.ink], life(spark) * (0.55 + 0.45 * Math.sin(spark.turn * 9 + spark.left * 31))); };
       for (const shell of show.shells) if (shell.age < 0 && shell.age > -RISE) {
         const foot = height + 20, now = rising(shell, shell.age, foot), was = rising(shell, shell.age - 0.02, foot), vx = (now.x - was.x) / 0.02, vy = (now.y - was.y) / 0.02;
-        streak(now.x, now.y, vx, vy, 1.5, Math.hypot(vx, vy) * 0.03, colours.gold, 0.9 * Math.min(1, -shell.age * 9));
+        rest.streak(now.x, now.y, vx, vy, 1.5, Math.hypot(vx, vy) * 0.03, colours.gold, 0.9 * Math.min(1, -shell.age * 9));
       }
       loosely(false);
-      const first = count;
-      for (const one of page) cover(one);
-      const second = count;
+      for (const one of page) rest.cover(one);
       loosely(true);
-      const third = count;
-      for (const one of over) cover(one);
-      gl.useProgram(rest.program); gl.bindVertexArray(have.array); gl.bindBuffer(gl.ARRAY_BUFFER, have.buffer);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, count * SPAN);
-      gl.uniform2f(rest.at.screen!, width, height); gl.uniform1f(rest.at.DOT!, 1 / density);
-      for (const [from, to, takes] of [[0, first, false], [first, second, true], [second, third, false], [third, count, true]] as const) {
-        if (to === from) continue;
-        for (const i of [0, 1, 2]) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, SPAN * 4, from * SPAN * 4 + i * 16);
-        if (takes) gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA); else gl.blendFunc(gl.ONE, gl.ONE);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, to - from);
-      }
+      for (const one of over) rest.cover(one);
+      rest.draw(width, height, density);
     },
-    stop() {
-      canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back);
-      closeCard(gl);
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-    },
+    stop: card.stop,
   };
 
-  function one({ at }: ReturnType<typeof build>, shell: Shell, thick: number) {
+  function one({ at }: Program, shell: Shell, thick: number) {
     const { drag, fall, tail, glitter, stars, wide, pops } = kinds[shell.kind], ink = colours[shell.ink];
     gl!.bindVertexArray(have.moulds[shell.kind]);
     gl!.uniform2f(at.centre!, shell.x, shell.y); gl!.uniform1f(at.radius!, shell.radius); gl!.uniform1f(at.age!, shell.age);
