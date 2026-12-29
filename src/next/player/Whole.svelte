@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { Cell, Chat, FullPlayer, screen, type Held, type Who } from 'coastal';
+  import { page as site } from '$app/state';
+  import { canOf } from '../card/menu/can';
   import { setPlaybackMuted } from '#lib/playback/client.svelte.js';
   import type { Playback } from './playback.svelte';
   import Contents from '../reading/Contents.svelte';
@@ -18,6 +20,8 @@
   import Queue from './Queue.svelte';
   import Sets from './Sets.svelte';
   import { choicesFor } from './sets';
+  import { stillOf } from './still';
+  import { telling } from '../reports/telling';
   import type { Sleep } from './sleep.svelte';
   import type { along as bar } from '../foot.svelte';
   import Ends from '../title/Ends.svelte';
@@ -57,6 +61,15 @@
   // Each has its own button and its own menu. A phone has no room for three, so there one menu leads to them.
   const choices = $derived(screen.phone ? [{ id: 'set', icon: 'sliders' as const, label: sleep?.can ? 'Subtitles, sound, quality and sleep timer' : 'Subtitles, sound and quality', menu: sets }]
     : [{ id: 'subtitles', icon: 'subtitles' as const, label: 'Subtitles', menu: subtitles }, ...(tracks ? [{ id: 'sound', icon: 'headphones' as const, label: 'Sound', menu: sound }] : []), ...(sharp ? [{ id: 'quality', icon: 'hd' as const, label: 'Quality', menu: sharpness }] : [])]);
+  /** Something is wrong with what plays: it waits, and the very moment goes along. In a party it plays on, as a pause is one for everybody there. */
+  const flags = () => {
+    const { session, paused } = engine.player, at = playback.last?.at;
+    if (!session || at === undefined) return;
+    const still = stillOf(engine.video);
+    if (!paused && !engine.partyRoom) playback.flip();
+    telling.open(session.mediaId, { moment: Math.floor(at), still });
+  };
+  const flag = $derived(canOf(site.data).report && !engine.sharedMode ? [{ id: 'flag', icon: 'flag' as const, label: 'Report a problem', onclick: flags }] : []);
   const read = $derived.by((): Held | undefined => {
     if (!reading?.there || !reading.playing) return;
     const parts = reading.chapters.length > 0, { host } = reading;
@@ -70,7 +83,7 @@
     return { hands, playing: now, host: playback.host, volume: screen.phone ? undefined : volume, muted: engine.player.muted, onplay: playback.flip, onstop: playback.stop, onseek: playback.seek,
       onback: song ? playback.back : undefined, // While the next one has the screen, that has the button to go on.
       onskip: song || (playback.next?.available && !playback.upNext) ? playback.skip : undefined, onvolume: loud, onmute: () => setPlaybackMuted(!engine.player.muted),
-      pages: song ? (engine.sharedMode ? [] : [...(table.has ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), { id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }, ...naps]) : [...choices, ...(screen.phone ? [] : naps), ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
+      pages: song ? (engine.sharedMode ? [] : [...(table.has ? [{ id: 'lyrics', icon: 'subtitles' as const, label: 'Lyrics', pressed: table.wanted, onclick: table.flip }] : []), { id: 'queue', icon: 'list' as const, label: 'Queue', content: queue }, ...naps]) : [...flag, ...choices, ...(screen.phone ? [] : naps), ...(playback.among && !playback.host ? [{ id: 'list', icon: 'list' as const, label: 'Episodes', content: list }] : [])] };
   });
   const book = $derived.by((): Held | undefined => {
     if (!listening?.whole || !listening.playing) return;

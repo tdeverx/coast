@@ -66,6 +66,7 @@ const labels: Record<string, string> = {
   'seerr.sync': 'Update request status',
   'seerr.request': 'Send request',
   'seerr.manage': 'Update request',
+  'seerr.report': 'Send report',
   'history.remove': 'Remove matching history',
   'benchmark.run': 'Local performance benchmark',
 };

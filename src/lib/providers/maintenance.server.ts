@@ -359,6 +359,15 @@ function runEmails() {
     if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'mail',stage:'emails',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   }).finally(() => { mailing = null; });
 }
+/** What was said and done in Seerr about problems people reported here. */
+let following: Promise<void> | null = null;
+function runReports() {
+  following ??= import('#lib/reports/seerr.server.js').then(({ followIssues }) => followIssues()).then(count => {
+    if (count) void logDiagnostic('info', 'job.complete', {operation:'reports',stage:'reports',count});
+  }).catch(cause => {
+    if (classifyFailure(cause) !== 'aborted') void logDiagnostic('warn', 'job.failed', {operation:'reports',stage:'reports',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  }).finally(() => { following = null; });
+}
 async function maintenanceTick() {
   if (!sharedCleanup) sharedCleanup = Promise.resolve().then(()=>expireSharedViewers()).then(()=>{},cause=>{
     void logDiagnostic('warn','job.failed',{operation:'sharing',stage:'share-cleanup',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
@@ -372,6 +381,7 @@ async function maintenanceTick() {
   runWorlds();
   runWebhooks();
   runEmails();
+  runReports();
   await expireMemberships();
   await (await import('#lib/server/notifications/rounds.server.js')).noticeRounds().catch(cause => {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});

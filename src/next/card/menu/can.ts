@@ -24,6 +24,8 @@ export type Can = {
   parties: boolean;
   /** Ask for a title. Whether this one can be asked for, and how many more this week, comes with the title. */
   request: boolean;
+  /** Say that something is wrong with it. A profile in someone's home tells whoever runs that. */
+  report: boolean;
   /** Links that play without signing in. */
   links: boolean;
   /** Coast suggests things to them, so they can say what they want less of. */
@@ -49,6 +51,6 @@ export function canOf({ user, capabilities, experiments, experimentalParties, pl
   const plan = use && !!experiments?.planning, all = use && !user?.access?.libraryOnly, part = (which: keyof HomeParts) => all || use && !!homeParts?.[which];
   return {
     use, all, keep: part('later'), rate: part('ratings'), lists: part('lists'), trailers: part('trailers'), play: on('playback'), subtitles: on('playback') && !user?.access?.libraryOnly, checkIn: on('presence'), social: on('social'),
-    plan, parties: plan && !!experimentalParties, request: on('requests'), links: use && !!playbackSharing, suggest: part('taste') && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
+    plan, parties: plan && !!experimentalParties, request: on('requests'), report: all, links: use && !!playbackSharing, suggest: part('taste') && capabilities?.personalisation === true, admin: use && user?.role === 'admin',
   };
 }

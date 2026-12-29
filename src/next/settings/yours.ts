@@ -97,7 +97,7 @@ export const yours: Tab[] = [
       hears('reactions', 'Reactions', 'heart'), hears('tips', 'Recommendations', 'sparkle'), hears('friends', 'New friends', 'friends'), hears('plans', 'Plans', 'calendar'), hears('near', 'On your episode', 'broadcast'),
       onOff('hear-invites', 'Party invites', 'party', true, { keeps: 'socialNotifications', own, also: 'notify seat join' }),
     ] },
-    { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
+    { id: 'hear-library', name: 'Library', settings: [hears('requests', 'Your requests', 'ticket'), hears('reports', 'Your reports', 'flag'), hears('new', 'New on your list', 'bookmark'), hears('episodes', 'New episodes', 'tv')] },
     { id: 'hear-coast', name: 'Coast', settings: [hears('sync', 'Trakt', 'refresh'), hears('notices', 'From whoever runs it', 'shield')] },
     { id: 'hear-less', name: 'Only in Activity', settings: [several('fewer', 'Fewer from', 'friends', [], { keeps: 'notices.fewer', own, also: 'notify less person mute' })] },
     { id: 'emails', name: 'By email', settings: [

@@ -50,7 +50,7 @@ The owner decides what else it has, with a switch each under **They can use** on
 | Friends at home | Being friends with the people of its home, and seeing what they are on | On |
 | Discover | Discover for movies and shows | Off |
 
-Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties and sending titles need an account.
+Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties, sending titles and reporting a problem need an account.
 
 **Friends at home** is only for the home: its owner, the linked accounts in it and the other managed profiles. One of them asks and the other accepts, in Friends. Nobody outside the home finds a managed profile, and it finds nobody outside. The owner sees it by the name it has at home, in their friends in the sidebar, and there is no page, party or comparison with it. It needs the owner to have friends switched on themselves. A profile sees that a friend is on something only when it may see that title. When it gets an account, they stay friends as any two accounts are.
 

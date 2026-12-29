@@ -19,6 +19,7 @@
   import { planning } from '../../planning/opening';
   import { nameOf, shownOf, type Shown } from '../../titles';
   import { entryOf, making } from '../../lists/making.svelte';
+  import { telling } from '../../reports/telling';
   import { asking } from '../../requests/asking';
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
@@ -296,8 +297,9 @@
       {@render marks()}
       <Button bare material="none" icon="image" label="Set as profile background" pressed={it.behind} whenOn={{ icon: 'check', label: 'Your profile background' }} disabled={it.busy} onclick={() => it.background()} />
     </Cell>
-    {#if linked || can.social || can.plan || can.admin}<Divider />{/if}
+    {#if linked || can.social || can.plan || can.report || can.admin}<Divider />{/if}
     {#if linked || can.social || can.plan}<Cell icon="share" label="Share" menu={share} />{/if}
+    {#if can.report && active.kind !== 'collection'}<Cell icon="flag" label="Report a problem" opens onclick={() => telling.open(active.id)} />{/if}
     {#if can.admin}<Cell icon="shield" label="Admin" menu={admin} />{/if}
     {/if}
   {/snippet}

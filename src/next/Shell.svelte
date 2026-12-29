@@ -25,6 +25,7 @@
   import { places as cards } from './card/places.svelte';
   import { planning } from './planning/opening';
   import { taste } from './taste/taste.svelte';
+  import { telling } from './reports/telling';
   import { asking } from './requests/asking';
   import { Hub, provideHub } from './hub/hub.svelte';
   import { Yours } from './settings/yours.svelte';
@@ -118,13 +119,14 @@
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, reports: !!user && !restricted, looks: admin && !restricted && levelOf(user, user?.areas ?? openAreas, 'requests') !== 'hidden', admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte');
   $effect(() => hub.take(user?.settings));
   planning.open = (begins) => hub.planning.begin(begins); planning.going = () => hub.planning.going; planning.see = (id) => hub.plan(`party:${id}`);
   asking.open = (id, more) => { hub.requests.meant = { id, ...more }; hub.ask(...(more?.seasons ? [`ask:${id}`, `pick:${id}`] : [`ask:${id}`])); };
+  telling.open = (id, caught) => { hub.reports.begin(id, caught); hub.report(`tell:${id}`); };
   taste.open = (what, about) => { taste.about = about; hub.weigh(`${what}:${about.id}`); };
   // Something new came in, and it may be an invite to a party: the hub looks at once, and not at its next half minute.
   $effect(() => { if (hub.open) untrack(() => hub.fresh()); });
@@ -134,6 +136,11 @@
     if (first === 'requests' && hub.may().requests) {
       const ask = searchParams.get('ask'), one = searchParams.get('one'), answer = searchParams.get('answer'), mine = searchParams.has('mine');
       if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else if (answer) hub.ask('people', `answer:${answer}`); else hub.ask(admin && !mine ? 'people' : 'list');
+      return true;
+    }
+    if (first === 'reports' && hub.may().reports) {
+      const tell = searchParams.get('tell'), one = searchParams.get('one'), answer = searchParams.get('answer'), looks = hub.may().looks;
+      if (tell) telling.open(tell); else if (one) hub.report('list', `one:${one}`); else if (answer && looks) hub.report('waits', `answer:${answer}`); else hub.report('list');
       return true;
     }
     // The search has no page: it opens over the one someone is on.
@@ -183,7 +190,7 @@
   onMount(() => { void switching.arrive(); });
   // Whatever else there is to open is found by the search as well.
   search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, lists: !restricted || !!data.homeParts?.lists, media: data }), {
-    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), plan: () => hub.planning.begin(), list: () => making.begin(),
+    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), told: () => hub.report('list'), reports: () => hub.report('waits'), plan: () => hub.planning.begin(), list: () => making.begin(),
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 

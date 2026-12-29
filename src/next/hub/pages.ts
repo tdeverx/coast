@@ -15,6 +15,12 @@ function askedOf({ requests }: Hub, at: string) {
   return { ask: requests.only === id ? 'Request' : 'How much?', pick: requests.meant?.items ? 'Pick movies' : 'Pick seasons', change: 'Change', list: 'Your requests', one: mine?.item.title ?? 'Your request', people: 'Requests', answer: theirs?.item.title ?? 'Request', why: 'Say why' }[what!] ?? '';
 }
 
+/** What a page about reports is called. One of them goes by its title. */
+function reportedOf({ reports }: Hub, at: string) {
+  const [what, id = ''] = at.split(':'), one = reports.one(id);
+  return { tell: 'What’s wrong?', list: 'Your reports', one: one?.item.title ?? 'Your report', waits: 'Reports', answer: one?.item.title ?? 'Report', find: 'Other subtitles', why: 'Say why' }[what!] ?? '';
+}
+
 export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
 export function pageOf(hub: Hub): HubPageOf | undefined {
   if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && !friend.home ? profilePath(friend.name) : undefined, named: true }; }
@@ -32,6 +38,7 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'friends': return { id: 'friends', title: 'Friends' };
     // The page that sends a request has the title's name on top.
     case 'requests': { const at = hub.at.at(-1)!; return { id: `requests/${at}`, title: askedOf(hub, at), named: at.startsWith('pick:') || at === `ask:${hub.requests.only}` }; }
+    case 'reports': { const at = hub.at.at(-1)!; return { id: `reports/${at}`, title: reportedOf(hub, at) }; }
     case 'taste': { const { about } = taste, at = hub.at.at(-1)!; return about && { id: `taste/${at}`, title: at.startsWith('less:') ? 'Less like this' : about.name, href: about.href }; }
     case 'planning': return { id: hub.planning.pageOf(hub.at), title: hub.planning.titleOf(hub.at), named: !hub.planning.asks(hub.at) };
     case 'activity': return { id: 'activity', title: 'Activity' };
