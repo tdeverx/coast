@@ -153,6 +153,8 @@ export function there(one: Spec): boolean {
     case 'friends': return one.friends.length > 0;
     case 'mosaic': return one.pieces.length > 0;
     case 'guide': return one.days.length > 0;
+    // What friends or anyone else said, or room to be the first.
+    case 'together': return one.piece.as !== 'quotes' || one.piece.own || !!(one.piece.words.length || one.piece.scores?.length || one.piece.outside?.length);
     default: return true;
   }
 }

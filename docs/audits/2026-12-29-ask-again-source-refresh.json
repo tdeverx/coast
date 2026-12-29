@@ -1,0 +1,30 @@
+{
+  "epoch": "ask-again-2026-12-29",
+  "baseline": "0308c25eb213713b9f14d63f665901427892eb3d",
+  "blanketAcceptance": false,
+  "review": [
+    "A failed request got its yes already and Seerr takes no second one beside it, so Ask again sends the same one through Seerr's own retry",
+    "Seerr leaves the retry to managers, so it goes with the server's own key, only for the person whose row it is, who may still request that quality, and for a managed profile only within what it may see",
+    "Seerr is read first: one that is on its way, is there or is gone isn't sent; a second press is refused while the first one waits",
+    "Everyone who wants that request moves along with it, and the old note that it failed goes, so a new failure is told",
+    "Checked on PostgreSQL 16 against a stand-in that follows the retry and duplicate rules read in Seerr 3.5.2; no real Seerr was asked"
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "afcb82193a75372416b4fce18d7c8c423cab552ae03eb07b22c66aeabd11d6f8",
+      "current": "e3587010fdc5d8561e2dfd8930a57b526c83a03dd30c823bcb591c985a7eb54d"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "c1f8b1e833ad9c897170296651cf62e086dc6c57715983877ef718921127d474",
+      "current": "e9d8807db961800f61a4098e74ec08783d061361f85904d9ccd873590423bc52"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "9cfb0f10daa0284f92d631b1d64bc6e655ef0b7371fef1086b09739f0052f99f",
+      "current": "052df791f461c5a5fc0b93f3089f15373ba23a451105963286c142cedb55c5bc"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c646696ed488f1d161cd8a9b490df56fea2d3b754cb146f727be3e0d32e93804",
+      "current": "bf26f9b949b15e5a6a088d02d951380756e345b8be146ad0e87eb5d47248eb64"
+    }
+  }
+}

@@ -20,4 +20,4 @@ For the values in the reference. The name comes from `tokens/tokens.css`.
 <Token name="success" as="colour" />
 ```
 
-Text and card shapes are shown with [Text](Text.md) and [Media](Media.md), which already draw them.
+Text and card shapes are shown with [Text](Text.md), [Media](Media.md) and, for the wall, [World](World.md), which already draw them.

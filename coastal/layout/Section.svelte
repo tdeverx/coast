@@ -86,8 +86,11 @@
       before = node.scrollLeft > 1; after = node.scrollLeft < node.scrollWidth - node.clientWidth - 1; // by hand: less than one px is a rounding
     };
     const off = resized(read, node);
+    // The browser keeps hold of the card a row rests on. One nobody has moved stays at its start, so what comes in before the first card is seen.
+    const comes = new MutationObserver(() => { if (!before && node.scrollLeft > 1) node.scrollLeft = 0; }); // by hand: the same
+    if (!untrack(() => at)) comes.observe(node, { childList: true });
     node.addEventListener('scroll', read, { passive: true });
-    return () => { off(); stop(); node.removeEventListener('scroll', read); };
+    return () => { off(); stop(); comes.disconnect(); node.removeEventListener('scroll', read); };
   };
   // Every row has two arrows that go on by as much as is in view. They come for someone who is at the row, and never for a finger, which does it itself.
   const finger = new MediaQuery('hover: none');

@@ -48,6 +48,10 @@ Available media has Play/Resume as primary action. Unavailable requestable media
 
 A title or season that others have in Seerr already can still be requested. Whoever does joins that request: it takes none of their quota, never waits in the queue, moves along with the original, and one answer is for everyone. Seasons nobody asked for go to Seerr as a request of their own. Whoever joined can leave, which changes nothing in Seerr, and can't change its seasons. When the first person takes it back, the others ask for it themselves. When someone who answers requests takes it back, that is for everyone. Whoever answers sees it once, with everyone who wants it.
 
+### Asking again
+
+One that was declined is asked for anew: Ask again opens the page with the same choice filled in. One that failed got its yes already, and Seerr takes no second request beside it, so Ask again sends that same request on its way once more, right away. It takes no quota and needs no new answer, and it counts for everyone who wants it. Seerr leaves this to whoever manages requests, so Coast does it with the server's own key, only for someone who asked for it and may still ask. When it fails again, that is told again.
+
 ### Bump
 
 Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. Where several people want the same, a bump by any of them counts for the one request they share, and the note says how many want it. A newer bump replaces the note of the one before. Seerr itself isn't told.
