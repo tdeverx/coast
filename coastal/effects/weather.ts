@@ -76,6 +76,8 @@ export class Weather implements Blown {
   size = 1;
   /** How much of it stays on what it lands on, 0 to 1. */
   settles = 1;
+  /** A downpour: twice as much rain, and faster. */
+  pours = false;
   /** The air it falls through, see `blown`. */
   wind = 0;
   gravity = 1;
@@ -175,7 +177,7 @@ export class Weather implements Blown {
 
   #flake(): Flake {
     const chance = this.#chance, depth = chance() ** 1.3;
-    if (this.kind === 'rain') return { x: 0, y: 0, vx: 0, vy: (520 + 620 * depth) * this.gravity, depth, r: this.size * this.sizes.line * (0.28 + 0.3 * depth), turn: 0, sway: 0, age: 0, here: 0, kind: 'rain', loose: false };
+    if (this.kind === 'rain') return { x: 0, y: 0, vx: 0, vy: (520 + 620 * depth) * (this.pours ? 1.3 : 1) * this.gravity, depth, r: this.size * this.sizes.line * (0.28 + 0.3 * depth), turn: 0, sway: 0, age: 0, here: 0, kind: 'rain', loose: false };
     return { x: 0, y: 0, vx: 0, vy: (20 + 58 * depth) * this.gravity * between(0.85, 1.15, chance), depth, r: this.size * this.sizes.line * (0.45 + 1.5 * depth ** 2.2) * between(0.8, 1.2, chance), turn: chance() * 7, sway: between(0.5, 1.3, chance), age: chance() * 9, here: 0, kind: 'snow', loose: false };
   }
   /** One more: from above the screen, or anywhere on it for snow that has just begun. */
@@ -197,7 +199,7 @@ export class Weather implements Blown {
     this.now += dt;
     stepSpring(this.#here, dt);
     const { wind, sizes, kind } = this, chance = this.#chance;
-    const wanted = Math.min(MOST, Math.round((MANY[kind] * this.strength * this.width * this.height) / 1e6));
+    const wanted = Math.min(MOST, Math.round((MANY[kind] * (this.pours && kind === 'rain' ? 2 : 1) * this.strength * this.width * this.height) / 1e6));
     let have = 0;
     for (const flake of this.flakes) if (flake.kind === kind && !flake.loose) have++;
     // For one that is down another comes in from above. More than that are new: rain is over the screen in a moment, snow would take half a minute.

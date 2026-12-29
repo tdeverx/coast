@@ -1,9 +1,7 @@
+import { whole } from './coarse';
 import type { Fog } from './fog';
 import { program } from './loose';
 
-/** Fills all of what is drawn into. */
-export const whole = `#version 300 es
-precision highp float; out vec2 at; void main() { at = vec2(gl_VertexID & 1, gl_VertexID >> 1); gl_Position = vec4(at * 2. - 1., 0., 1.); }`;
 /**
  * Air that is pushed, in a grid over the screen: how fast it moves in each spot, in px a second. It gives way round what pushes it, so it
  * curls in behind. `carried` is how far that has taken the fog, in px, and how thin it was swept there, or how thick below 0. The first row is the top of the screen.

@@ -1,11 +1,11 @@
+import { cloudy, coarse } from './coarse';
 import type { Fog } from './fog';
-import { swirls, whole } from './fog-swirl';
+import { swirls } from './fog-swirl';
 import type { EffectInk } from './inks';
 import { loose, onCard, program, rowsOf, type Rgb } from './loose';
 import type { Cover } from './marks';
 
-/** Fog has no edges, so it is worked out in few points and spread over the screen: one for so many px each way. */
-const COARSE = 6, CARDS = 96, INKS = 9;
+const CARDS = 96, INKS = 9;
 const place = `#version 300 es
 precision highp float; precision highp int;
 layout(location=0) in vec4 box; uniform vec2 screen; uniform int part; out vec2 at; flat out vec4 card;
@@ -21,9 +21,7 @@ precision highp float; precision highp int;
 in vec2 at; flat in vec4 card;
 uniform int part, many; uniform vec2 screen; uniform float time, drift, size, much, rises; uniform sampler2D swirl; uniform float stirred; uniform vec3 inks[${INKS}];
 out vec4 colour;
-float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float cloud(vec2 p, int fine) { float v = 0., a = .5, all = 0.; for (int i = 0; i < fine; i++) { v += a * noise(p); all += a; p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.; a *= .5; } return v / all; }
+${cloudy}
 /* A bank of it: wide and low, folded into itself, and slowly turning over. */
 float bank(vec2 p, float wide, float pace, float seed) {
   vec2 q = vec2((p.x - drift * pace) * .5, p.y) / (wide * size) + seed;
@@ -65,29 +63,17 @@ void main() {
   colour = vec4(ink * (.42 + .55 * smoothstep(.25, .8, near)) * alpha, alpha);
   colour += (hash(at + fract(time)) - .5) / 255. * step(.004, alpha);
 }`;
-const spreadPaint = `#version 300 es
-precision highp float; in vec2 at; uniform sampler2D fog; uniform vec2 texel; out vec4 colour;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main() {
-  // Four looks beside each other round off the few points it was worked out in. A hair of noise, or so soft a thing shows its steps.
-  colour = .25 * (texture(fog, at + texel * vec2(-.5, -.25)) + texture(fog, at + texel * vec2(.25, -.5)) + texture(fog, at + texel * vec2(.5, .25)) + texture(fog, at + texel * vec2(-.25, .5)));
-  colour += (hash(gl_FragCoord.xy) - .5) / 255. * step(.004, colour.a);
-}`;
-
 /** Draws it on a canvas of its own. Nothing without WebGL 2. */
 export function fogCard(canvas: HTMLCanvasElement, colours: Record<EffectInk, Rgb>) {
   const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
   if (!gl) return;
   const cards = new Float32Array(4 * CARDS), inks = new Float32Array(3 * INKS);
   const make = () => {
-    const array = gl.createVertexArray(), buffer = gl.createBuffer(), picture = gl.createTexture(), into = gl.createFramebuffer();
+    const array = gl.createVertexArray(), buffer = gl.createBuffer();
     gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, cards.byteLength, gl.DYNAMIC_DRAW); rowsOf(gl, 1);
     gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, picture);
-    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, name, value);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.enable(gl.BLEND);
-    return { array, buffer, picture, into, wide: 0, high: 0, rest: loose(gl), all: program(gl, whole, spreadPaint, ['fog', 'texel']), bank: program(gl, place, paint, ['screen', 'part', 'many', 'time', 'drift', 'size', 'much', 'rises', 'swirl', 'stirred', 'inks']), swirl: swirls(gl) };
+    return { array, buffer, few: coarse(gl), rest: loose(gl), bank: program(gl, place, paint, ['screen', 'part', 'many', 'time', 'drift', 'size', 'much', 'rises', 'swirl', 'stirred', 'inks']), swirl: swirls(gl) };
   };
   let have = make();
   const card = onCard(canvas, gl, () => { have = make(); });
@@ -96,18 +82,16 @@ export function fogCard(canvas: HTMLCanvasElement, colours: Record<EffectInk, Rg
     /** The fog, thinner over what stands on the `page` and lying along the top of it, and then the glass that takes it away. */
     draw(fog: Fog, time: number, page: Cover[], over: Cover[], density: number) {
       if (gl.isContextLost()) return;
-      const { width, height } = fog, wide = Math.round(width * density), high = Math.round(height * density), few = Math.ceil(width / COARSE), low = Math.ceil(height / COARSE);
+      const { width, height } = fog, wide = Math.round(width * density), high = Math.round(height * density);
       if (canvas.width !== wide || canvas.height !== high) { canvas.width = wide; canvas.height = high; }
-      const { array, buffer, picture, into, bank: { program: bank, at }, all, rest, swirl } = have;
+      const { array, buffer, few, bank: { program: bank, at }, rest, swirl } = have;
       gl.clearColor(0, 0, 0, 0);
       const taken = swirl?.step(fog, time);
-      gl.bindTexture(gl.TEXTURE_2D, picture);
-      if (have.wide !== few || have.high !== low) { have.wide = few; have.high = low; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, few, low, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); }
 
       const many = Math.min(page.length, CARDS);
       for (let i = 0; i < many; i++) { const { x, y, width, height } = page[i]!.box; cards.set([x, y, width, height], 4 * i); }
       fog.inks.forEach((ink, i) => { if (i < INKS) inks.set(colours[ink], 3 * i); });
-      gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, few, low); gl.clear(gl.COLOR_BUFFER_BIT);
+      few.begin(width, height);
       gl.useProgram(bank); gl.bindTexture(gl.TEXTURE_2D, taken ?? null); gl.uniform1f(at.stirred!, taken ? 1 : 0); gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, cards, 0, 4 * many);
       gl.uniform2f(at.screen!, width, height); gl.uniform1i(at.many!, Math.min(fog.inks.length, INKS)); gl.uniform1f(at.time!, fog.now); gl.uniform1f(at.drift!, fog.drift); gl.uniform1f(at.size!, fog.size);
       gl.uniform1f(at.much!, 0.98 * fog.strength * fog.here); gl.uniform1f(at.rises!, fog.rises); gl.uniform3fv(at.inks!, inks);
@@ -116,8 +100,7 @@ export function fogCard(canvas: HTMLCanvasElement, colours: Record<EffectInk, Rg
       gl.blendFunc(gl.ZERO, gl.SRC_ALPHA); lay(1, many);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); lay(2, many);
 
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, wide, high); gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.useProgram(all.program); gl.bindVertexArray(null); gl.bindTexture(gl.TEXTURE_2D, picture); gl.uniform2f(all.at.texel!, 1 / few, 1 / low); gl.blendFunc(gl.ONE, gl.ZERO); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      few.end(wide, high); gl.clear(gl.COLOR_BUFFER_BIT); few.spread();
       rest.clear();
       // Glass is clear, so a little of it is seen through it. The labels on it stay easy to read.
       for (const one of over) rest.cover({ ...one, share: 0.82 * one.share });

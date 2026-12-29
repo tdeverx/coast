@@ -117,6 +117,7 @@ export { default as Shimmer } from './effects/Shimmer.svelte';
 export { default as Weather } from './effects/Weather.svelte';
 export { default as Fireworks } from './effects/Fireworks.svelte';
 export { default as Fog } from './effects/Fog.svelte';
+export { default as Storm } from './effects/Storm.svelte';
 export type { FireworkKind } from './effects/fireworks';
 export type { EffectInk } from './effects/inks';
 export { air, usualAir } from './effects/air.svelte';

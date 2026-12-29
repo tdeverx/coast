@@ -10,6 +10,7 @@ Rain or snow over the page. It lands on whatever has a body: snow comes to lie o
 | `strength` | `number` | `65` | How much of it there is, from 0 to 100. |
 | `size` | `number` | `100` | How large a flake or a drop is, from 50 to 150. |
 | `settles` | `number` | `100` | How much of it stays on what it lands on, from 0 to 100. |
+| `pours` | `boolean` | `false` | A downpour: twice as much rain, and faster. |
 | `shown` | `boolean` | `true` | Lets it come and go. Gone, it costs nothing. |
 
 <!-- /options -->

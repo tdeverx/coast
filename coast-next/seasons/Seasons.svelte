@@ -1,10 +1,10 @@
 <!-- For You with the season effects, one at a time, and a panel to pick which and to set it. What can be set comes from the kit (`effectSettings`, `airSettings`), so a new setting shows up here by itself. Nothing in the app uses this page. -->
 <script lang="ts">
   import { untrack } from 'svelte';
-  import { air, airSettings, Button, Cell, Cells, Dock, effectSettings, Fireworks, Fog, screen, Scroll, Segmented, Slider, Stack, Surface, Swap, theme, untouched, Weather, type Air, type Amount, type EffectName, type EffectInk, type FireworkKind, type Several } from '../../coastal';
+  import { air, airSettings, Button, Cell, Cells, Dock, effectSettings, Fireworks, Fog, screen, Scroll, Segmented, Slider, Stack, Storm, Surface, Swap, theme, untouched, Weather, type Air, type Amount, type EffectName, type EffectInk, type FireworkKind, type Several } from '../../coastal';
   import ForYou from '../for-you/ForYou.svelte';
   import { review } from '../for-you/review/state.svelte';
-  const choices = [{ value: 'fireworks', label: 'Fireworks' }, { value: 'snow', label: 'Snow' }, { value: 'rain', label: 'Rain' }, { value: 'fog', label: 'Fog' }, { value: 'none', label: 'None' }];
+  const choices = [{ value: 'fireworks', label: 'Fireworks' }, { value: 'snow', label: 'Snow' }, { value: 'rain', label: 'Rain' }, { value: 'fog', label: 'Fog' }, { value: 'storm', label: 'Storm' }, { value: 'none', label: 'None' }];
   const surfaces = [{ value: 'glass', label: 'Glass' }, { value: 'plain', label: 'Plain' }];
   let picked = $state<EffectName | 'none'>('fireworks'), surface = $state('glass'), open = $state(false), view = $state('effect');
   $effect(() => {
@@ -44,6 +44,7 @@
     <Weather {...amounts(fell)} kind={fell} shown={shown && !!falls} />
     <Fireworks {...amounts('fireworks')} colours={set.fireworks.colours as readonly EffectInk[]} kinds={set.fireworks.kinds as readonly FireworkKind[]} shown={shown && picked === 'fireworks'} />
     <Fog {...amounts('fog')} colours={set.fog.colours as readonly EffectInk[]} shown={shown && picked === 'fog'} />
+    <Storm {...amounts('storm')} colours={set.storm.colours as readonly EffectInk[]} shown={shown && picked === 'storm'} />
   {/snippet}
   {#snippet panel()}
     <Dock at="left" wide={!open} above={screen.phone}>

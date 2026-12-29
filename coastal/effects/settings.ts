@@ -38,6 +38,14 @@ export const effectSettings = {
     height: { label: 'Height', ...percent, usual: 60 },
     colours: { label: 'Colours', of: effectInks, usual: ['silver'] },
   },
+  storm: {
+    rain: { label: 'Rain', ...percent, usual: 90 },
+    clouds: { label: 'Clouds', ...percent, usual: 65 },
+    often: { label: 'How often it strikes', ...percent, usual: 50 },
+    bright: { label: 'How bright', ...percent, usual: 60 },
+    gale: { label: 'Wind it brings', ...percent, usual: 50 },
+    colours: { label: 'Colours', of: effectInks, usual: ['blue'] },
+  },
 } as const satisfies Record<string, Record<string, Amount | Several>>;
 export type EffectName = keyof typeof effectSettings;
 
@@ -51,8 +59,10 @@ export type Blown = {
   gravity: number; linger: number;
 };
 /** Slow swells that never repeat themselves, with a gust now and then. It hangs on the time alone, so everything is blown the same way at once. */
-export function blown(air: Air, seconds: number): Blown {
+export function blown(air: Air & { gale?: number }, seconds: number): Blown {
   const wind = fit(airSettings.wind, air.wind), gusts = fit(airSettings.gusts, air.gusts) / 50, t = seconds;
   const swell = 9 * Math.sin(t * 0.13) + 7 * Math.sin(t * 0.31 + 2), gust = 26 * Math.max(0, Math.sin(t * 0.17 + 1) * Math.sin(t * 0.41)) ** 3;
-  return { wind: wind * 1.6 + (swell + (wind < 0 ? -gust : gust)) * gusts * (1 + Math.abs(wind) / 40), gravity: fit(airSettings.gravity, air.gravity) / 100, linger: fit(airSettings.linger, air.linger) / 100 };
+  // What a storm brings goes the way the wind goes, and never lets up quite.
+  const gale = (air.gale ?? 0) * (190 + (30 * Math.sin(t * 0.47) + 80 * Math.max(0, Math.sin(t * 0.29 + 2) * Math.sin(t * 0.83)) ** 2) * gusts);
+  return { wind: wind * 1.6 + (wind < 0 ? -gale : gale) + (swell + (wind < 0 ? -gust : gust)) * gusts * (1 + Math.abs(wind) / 40), gravity: fit(airSettings.gravity, air.gravity) / 100, linger: fit(airSettings.linger, air.linger) / 100 };
 }
