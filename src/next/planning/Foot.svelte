@@ -15,8 +15,8 @@
 </script>
 
 {#if isStep(at)}
-  {#if next}<Button label={ready || at === 'how' ? 'Next' : at === 'what' ? 'Pick something' : 'Pick a time'} disabled={!ready} onclick={() => (hub.at = [...hub.at, next])} />
-  {:else}<Button tinted tone="success" label={!ready ? 'Pick who comes' : draft?.of ? 'Save' : `Ask ${and(names)}`} disabled={!ready} busy={planning.busy} onclick={() => void planning.ask()} />{/if}
+  {#if next}<Button label={ready || at === 'how' ? 'Next' : at === 'what' ? 'Pick something' : 'Pick who comes'} disabled={!ready} onclick={() => (hub.at = [...hub.at, next])} />
+  {:else}<Button tinted tone="success" label={!ready ? 'Pick a time' : !names.length ? 'Pick who comes' : !draft?.titles.length ? 'Pick something' : draft.of ? 'Save' : `Ask ${and(names)}`} disabled={!draft?.whole} busy={planning.busy} onclick={() => void planning.ask()} />{/if}
 {:else if party && planning.mine(party)}
   {#if party.slots.length}<Button tinted tone="success" label={top ? `Make it ${amid(says(top))}` : 'Waiting for answers'} disabled={!top} busy={planning.busy} onclick={() => top && void planning.tell(party, { action: 'settle', at: top }, 'Picking the time')} />
   {:else}<Button icon="play" label="Start now" onclick={() => void planning.start(party, 0, hub.going.invite, hub.going.with)} />{/if}

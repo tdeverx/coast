@@ -34,7 +34,7 @@ export type Ask = {
 export type Piece =
   | { as: 'comments'; round: Round }
   | { as: 'words'; name: string; said: Said[]; on?: 'person' | 'thing'; review?: Topic; more?: () => void }
-  | { as: 'events'; name: string; items: EventCard[] }
+  | { as: 'events'; name: string; /** Where all of them are. */ href?: string; items: EventCard[] }
   | { as: 'watching'; people: Known[]; onProfile?: boolean }
   | { as: 'nights'; name: string; nights: PlannedParty[]; plan?: boolean }
   | { as: 'been'; name: string; nights: One[] }

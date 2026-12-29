@@ -2,15 +2,16 @@
 import * as v from 'valibot';
 import { workCardsById } from '#lib/collection/query.server.js';
 import { categoryEnabled } from '#lib/experimental.js';
+import { enabledCategories } from '#lib/server/experimental.js';
 import { getDb, getSql } from '#lib/server/db/index.js';
 import { requireFeature } from '#lib/server/features.js';
 import { notify, notifyMany, resolveNotification, type NotificationInput } from '#lib/server/notifications/index.js';
-import { hasPermittedMediaSource } from '#lib/server/queries/media.js';
+import { hasPermittedCopy } from '#lib/server/queries/media.js';
 import * as s from '#lib/server/db/schema.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { requireFriends } from '#lib/social/service.server.js';
-import { and, desc, eq, sql } from 'drizzle-orm';
-import { lets, most, reminders, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
+import { inArray, sql } from 'drizzle-orm';
+import { kinds, lets, most, reminders, type PartyAnswer, type PartyChoices, type PlannedParty } from './parties';
 
 type Tx = ReturnType<typeof getSql>;
 const YEAR = 365 * 86400000, LISTED = 24;
@@ -26,7 +27,9 @@ const plan = {
   pause: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(most.pause)), 15),
   note: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(most.note), v.transform((note) => note || null))), null),
   look: v.optional(v.nullable(uuid), null),
-  lets: v.optional(v.strictObject({ bring: v.boolean(), suggest: v.boolean(), control: v.boolean() }), lets),
+  lets: v.optional(v.strictObject({ bring: v.boolean(), suggest: v.boolean(), control: v.boolean(),
+    // A browser from before these were there leaves them as every party has them.
+    ready: v.optional(v.boolean(), lets.ready), waits: v.optional(v.boolean(), lets.waits), drops: v.optional(v.picklist(['wait', 'continue', 'transfer']), lets.drops) }), lets),
   remind: v.optional(v.picklist(reminders), 15),
 };
 const planSchema = v.union([
@@ -60,38 +63,42 @@ async function requireAskable(tx: Tx, userId: string, friends: string[]) {
   if (other) throw new AppError(409, 'Someone you picked can’t be asked to a party.');
 }
 async function requireTitles(tx: Tx, config: Awaited<ReturnType<typeof enabled>>, titles: string[]) {
-  const works = await tx<{ id: string; category: string }[]>`select w.id,w.category from works w join media m on m.id=w.id where w.id=any(${tx.array(titles, 'UUID')}::uuid[]) and w.kind in ('movie','episode') and not m.catalogue_excluded`;
-  if (works.length !== titles.length || works.some(({ category }) => !categoryEnabled(config, category as Parameters<typeof categoryEnabled>[1]))) throw new AppError(404, 'Pick movies or episodes that are in Coast.');
+  const works = await tx<{ id: string; category: string }[]>`select w.id,w.category from works w where w.id=any(${tx.array(titles, 'UUID')}::uuid[]) and w.kind=any(${tx.array([...kinds], 'TEXT')}) and not exists(select 1 from media m where m.id=w.id and m.catalogue_excluded)`;
+  if (works.length !== titles.length || works.some(({ category }) => !categoryEnabled(config, category as Parameters<typeof categoryEnabled>[1]))) throw new AppError(404, 'Pick something that is in Coast.');
 }
 
 /** Who can be asked, and what is on the lists of those who are picked. With nobody picked it is your own list. `q` looks through everything that can be watched here instead. For someone who is asked to `party`, only friends of the host can be asked too. */
 export async function partyChoices(userId: string, url: URL): Promise<PartyChoices> {
-  await enabled(userId);
+  const config = await enabled(userId);
   const picked = once(v.parse(v.pipe(v.array(uuid), v.maxLength(most.asked)), url.searchParams.getAll('friend'))), db = getDb();
   const words = v.parse(v.pipe(v.string(), v.trim(), v.maxLength(100)), url.searchParams.get('q') ?? '');
   const party = url.searchParams.get('party'), host = party ? (await plannedParty(userId, party)).host.id : userId;
   await requireFriends(userId, picked);
   const who = picked.length ? picked : [userId], ids = sql`array[${sql.join(who.map((id) => sql`${id}::uuid`), sql`,`)}]`;
   const like = (text: string) => sql`${text.replace(/[\\%_]/g, '\\$&')}`;
-  const wanted = sql`(${s.trackingState.userId}=${userId}::uuid or social_visible(${s.trackingState.userId},${userId}::uuid,'collection','screen'))`;
+  // What is on a list: kept for later, and for a book or a comic also planned to read. Only what they let you see.
+  const listed = sql`select k.user_id,k.media_id from (select user_id,media_id from tracking_state where watchlist and user_id=any(${ids})
+    union select user_id,work_id from reading_progress where state='planned' and user_id=any(${ids})) k join works kept on kept.id=k.media_id
+    where k.user_id=${userId}::uuid or social_visible(k.user_id,${userId}::uuid,'collection',kept.category)`;
+  // Only what can be played or opened here, a show as a whole. A recording alone is no book to read together.
+  const here = sql`${inArray(s.works.kind, kinds.filter((kind) => kind !== 'episode'))} and ${enabledCategories(sql`${s.works.category}`, config)} and not exists(select 1 from media m where m.id=${s.works.id} and m.catalogue_excluded) and ${hasPermittedCopy(userId)}`;
+  const title = sql`coalesce((select m.title from media m where m.id=${s.works.id}),(select m.title from music_works m where m.id=${s.works.id}),(select r.title from reading_works r where r.id=${s.works.id}))`;
   const [friends, rows] = await Promise.all([
     db.execute<PartyChoices['friends'][number]>(sql`select u.id,u.username as name,case when social_visible(u.id,${userId}::uuid,'details') then u.settings->'profile'->>'avatar' end as avatar
       from friendships f join users u on u.id=case when f.user_a=${userId}::uuid then f.user_b else f.user_a end
       where (f.user_a=${userId}::uuid or f.user_b=${userId}::uuid) and f.state='accepted' and not u.disabled and ${both('u.id')}
         and (${host}::uuid=${userId}::uuid or exists(select 1 from friendships k where k.user_a=least(u.id,${host}::uuid) and k.user_b=greatest(u.id,${host}::uuid) and k.state='accepted')) order by lower(u.username),u.id`),
-    words ? db.select({ id: s.media.id, wants: sql<string[]>`array(select t.user_id::text from tracking_state t where t.media_id=${s.media.id} and t.watchlist and t.user_id=any(${ids}) and (t.user_id=${userId}::uuid or social_visible(t.user_id,${userId}::uuid,'collection','screen')) order by array_position(${ids},t.user_id))` }).from(s.media)
-      .where(and(sql`${s.media.title} ilike '%'||${like(words)}||'%'`, eq(s.media.kind, 'movie'), sql`not ${s.media.catalogueExcluded}`, hasPermittedMediaSource(userId)))
-      .orderBy(desc(sql`${s.media.title} ilike ${like(words)}||'%'`), s.media.title, s.media.id).limit(LISTED)
-    // Only what they let you see, and only what can be played here.
-    : db.select({ id: s.media.id, wants: sql<string[]>`array_agg(${s.trackingState.userId}::text order by array_position(${ids},${s.trackingState.userId}))` }).from(s.trackingState).innerJoin(s.media, eq(s.media.id, s.trackingState.mediaId))
-      .where(and(sql`${s.trackingState.userId}=any(${ids})`, eq(s.trackingState.watchlist, true), eq(s.media.kind, 'movie'), sql`not ${s.media.catalogueExcluded}`,
-        wanted, hasPermittedMediaSource(userId)))
-      .groupBy(s.media.id).orderBy(desc(sql`count(*)`), desc(sql`bool_or(exists(select 1 from tracking_state mine where mine.user_id=${userId}::uuid and mine.media_id=${s.media.id} and mine.watchlist))`), s.media.title, s.media.id).limit(LISTED),
+    db.execute<{ id: string; wants: string[] }>(words
+      ? sql`select ${s.works.id} as id,array(select l.user_id::text from (${listed}) l where l.media_id=${s.works.id} order by array_position(${ids},l.user_id)) as wants from ${s.works}
+        where ${title} ilike '%'||${like(words)}||'%' and ${here} order by ${title} ilike ${like(words)}||'%' desc,${s.works.kind}='track',${title},${s.works.id} limit ${LISTED}`
+      : sql`select ${s.works.id} as id,array_agg(l.user_id::text order by array_position(${ids},l.user_id)) as wants from ${s.works} join (${listed}) l on l.media_id=${s.works.id}
+        where ${here} group by ${s.works.id} order by count(*) desc,exists(select 1 from tracking_state mine where mine.user_id=${userId}::uuid and mine.media_id=${s.works.id} and mine.watchlist) desc,${title},${s.works.id} limit ${LISTED}`),
   ]);
-  const cards = await workCardsById(userId, userId, rows.map(({ id }) => id));
-  const titles = rows.flatMap(({ id }) => (cards.get(id) as PlannedParty['titles'][number] | undefined) ?? []);
-  return { friends: Array.from(friends as Iterable<PartyChoices['friends'][number]>), titles, wants: Object.fromEntries(rows.map(({ id, wants }) => [id, wants])) };
+  const cards = await workCardsById(userId, userId, Array.from(rows, ({ id }) => id)), titles = Array.from(rows).flatMap(({ id }) => cardOf(cards, id));
+  return { friends: Array.from(friends as Iterable<PartyChoices['friends'][number]>), titles, wants: Object.fromEntries(Array.from(rows, ({ id, wants }) => [id, wants])) };
 }
+/** Music goes by the name its server gave it. Here everything goes by the one Coast knows it by. */
+const cardOf = (cards: Awaited<ReturnType<typeof workCardsById>>, id: string): PlannedParty['titles'] => { const card = cards.get(id); return card ? ['href' in card ? { ...card, id, workId: id } : card] : []; };
 
 type Row = { id: string; name: string | null; userId: string; host: string; avatar: string | null; startsAt: Date; titles: string[]; pause: number; slots: string[] } & Pick<PlannedParty, 'look' | 'note' | 'lets' | 'remind'> & { ideas: Record<string, string[]> };
 type Guest = { planId: string; id: string; name: string; avatar: string | null; answer: PartyAnswer; slots: string[]; wish: Date | null };
@@ -113,11 +120,11 @@ export async function plannedParties(userId: string, one?: string): Promise<Plan
       from media_plan_guests g join users u on u.id=g.user_id where g.plan_id=any(${db.array(rows.map(({ id }) => id), 'UUID')}::uuid[]) and not u.disabled order by g.created_at,lower(u.username),u.id`,
     workCardsById(userId, userId, once(rows.flatMap(({ titles, ideas }) => [...titles, ...Object.keys(ideas)]))),
   ]);
-  const card = (id: string) => (cards.get(id) as PlannedParty['titles'][number] | undefined) ?? [];
+  const card = (id: string) => cardOf(cards, id);
   return rows.map((row) => ({
     id: row.id, name: row.name, host: { id: row.userId, name: row.host, avatar: row.avatar }, pause: row.pause, slots: row.slots, startsAt: row.slots.length ? null : new Date(row.startsAt).toISOString(),
-    titles: row.titles.flatMap(card), look: row.look && row.titles.includes(row.look) ? row.look : null, note: row.note, lets: row.lets, remind: row.remind,
-    ideas: Object.entries(row.ideas).filter(([id]) => !row.titles.includes(id)).toSorted(([, one], [, other]) => other.length - one.length).flatMap(([id, likes]) => [card(id)].flat().map((title) => ({ title, likes }))),
+    titles: row.titles.flatMap(card), look: row.look && row.titles.includes(row.look) ? row.look : null, note: row.note, lets: { ...lets, ...row.lets }, remind: row.remind,
+    ideas: Object.entries(row.ideas).filter(([id]) => !row.titles.includes(id)).toSorted(([, one], [, other]) => other.length - one.length).flatMap(([id, likes]) => card(id).map((title) => ({ title, likes }))),
     // Why someone would rather have another time is between them and the host.
     asked: guests.filter(({ planId }) => planId === row.id).map(({ planId: _, wish, ...guest }) => ({ ...guest, wish: wish && (row.userId === userId || guest.id === userId) ? new Date(wish).toISOString() : null })),
   }));
@@ -214,7 +221,7 @@ export async function partyCommand(userId: string, id: string, input: unknown) {
         await requireTitles(tx, config, [data.titleId]);
         await thinks({ ...row.ideas, [data.titleId]: [...likes, userId] });
         // Who else would like it stands on it. Only something new is worth a note.
-        if (first) await tell(`idea:${data.titleId}`, `${name} suggests something`, (await tx<{ title: string }[]>`select title from media where id=${data.titleId}`)[0]?.title);
+        if (first) await tell(`idea:${data.titleId}`, `${name} suggests something`, (await tx<{ title: string }[]>`select title from media where id=${data.titleId} union all select title from music_works where id=${data.titleId} union all select title from reading_works where id=${data.titleId}`)[0]?.title);
         return;
       }
       if (data.action === 'wish') {

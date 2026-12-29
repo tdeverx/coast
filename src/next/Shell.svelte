@@ -193,8 +193,8 @@
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
   // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts.
-  const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []));
-  const leave = (note: NoteContent, sent?: boolean) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
+  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
+  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
   /** The foot of the page is there for what the page has there. */

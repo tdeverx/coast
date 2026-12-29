@@ -13,7 +13,8 @@ import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
 import type { Maker, MakersAnswer } from '#lib/recommendations/your-rows.js';
-import { genreOf, genresOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
+import { historyPath } from '../history/words';
+import { genreOf, genresOf, historyOf, shelfOf, worksOf, type Shelf } from '../library/shelf.svelte';
 import { picturesOf } from '../pictures';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { changed, wordsOf, type Narrow } from '../narrow';
@@ -40,6 +41,8 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>((done, stop)
 const fine = () => matchMedia('(pointer: fine)').matches;
 /** by hand: more than anyone scrolls through before typing */
 const MOST = 40;
+/** The parts of music that are lists of their own beside the albums. */
+const musicPages: Item[] = [{ id: 'all-artists', name: 'Artists', icon: 'user', kind: 'page', fit: 'row', to: '/library?kind=artist' }, { id: 'all-songs', name: 'Songs', icon: 'music', kind: 'page', fit: 'row', to: '/library?kind=track' }];
 
 export class Bar {
   open = $state(false);
@@ -196,8 +199,10 @@ export class Bar {
   readonly listed = $derived(this.path.length > 0 && !this.path.at(-1)!.bare);
   /** Someone on the page, said by it once it knows who. */
   person = $state<string>();
+  /** Whose history this page is. */
+  readonly past = $derived(page.url.searchParams.get('view') === 'history' ? /^\/profile\/([^/]+)$/.exec(page.url.pathname)?.[1] : undefined);
   /** Where someone is, in words: the place, or the one genre, studio, network or person. A title's page says its own name. */
-  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : undefined);
+  readonly where = $derived(this.spot ? this.spot : this.thing?.home || this.here ? this.here?.name : this.thing ? nameAt(page.url.pathname) ?? this.person : page.url.pathname.startsWith('/progress') ? 'Progress' : this.past ? 'History' : undefined);
   /** What the library is sorted and filtered by, when that is not how it comes. */
   readonly set = $derived(this.narrow && changed(this.narrow.settings).length ? wordsOf(this.narrow.settings) : '');
   /** Just before another page comes: what this one is called and how far down it is. */
@@ -435,17 +440,24 @@ export class Bar {
     return shelf;
   }
   /** What of a list of the library has that name, as cells. Each is its card once that is there, and until then its name. */
-  #held = (shelf: Shelf<ShelfItem>, text: string, icon: Item['icon']): Item[] => (shelf.all?.titles ?? []).filter(({ name }) => !text || matches(name, text)).slice(0, MOST)
-    .map(({ id, name, year }): Item => { const card = shelf.cards.at(id); return card ? this.asTitle(titleOf(card)) : { id, name, note: year ? String(year) : undefined, icon, kind: 'title', fit: 'row', needs: () => shelf.cards.want([id]) }; });
+  #held = (shelf: Shelf<ShelfItem>, text: string, icon: Item['icon']): Item[] => [...new Map((shelf.all?.titles ?? []).filter(({ name }) => !text || matches(name, text)).map((one) => [one.work ?? one.id, one])).entries()].slice(0, MOST)
+    .map(([id, { name, year }]): Item => { const card = shelf.cards.at(id); return card ? this.asTitle(titleOf(card)) : { id, name, note: year ? String(year) : undefined, icon, kind: 'title', fit: 'row', needs: () => shelf.cards.want([id]) }; });
   /** What the server found that is not in the library, of these kinds. */
   #away = (text: string, kinds: readonly string[]) => (this.#answer?.text === text.slice(0, 200) ? this.#answer.titles.filter(({ here, kind }) => !here && kinds.includes(kind)).map(this.asOutside) : []);
+  /** The artists and songs of the library. Those are lists of their own, too long to read for a word, so the server looks through them. */
+  #sung = (text: string) => (this.#answer?.text === text.slice(0, 200) ? this.#answer.titles.filter(({ here, kind }) => here && (kind === 'artist' || kind === 'track')).map(this.asTitle) : []);
+  /** What someone did, as a place to look in. */
+  inPast = (username: string): Item => {
+    const shelf = historyOf(username, page.data.user?.id ?? '') as unknown as Shelf<ShelfItem>;
+    return { id: `in-history-${username}`, name: 'History', icon: 'history', kind: 'page', fit: 'row', enter: () => { if (!shelf.all) void shelf.load(); }, find: (text) => this.#held(shelf, text, 'history') };
+  };
   /** A type, as a place to look in: the page of all of it first, then what the library has of it, and with a word also what it has not. */
   inType = (place: Place & { type: LibraryType }): Item => {
     const shelf = this.#shelf(place.type), sum = this.counts[place.type], kinds = place.type === 'music' ? ['album', 'artist', 'track'] : [place.type];
     return {
       id: `in-${place.id}`, name: place.name, icon: place.icon, also: place.also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row',
       enter: () => { if (!shelf.all) void shelf.load(); },
-      find: (text) => [...(text ? [] : [{ id: `all-${place.id}`, name: `All ${place.name.toLowerCase()}`, icon: place.icon, kind: 'page', fit: 'row', art: sum?.item && picturesOf(sum.item, true)[0], to: `/discover?kind=${place.type}` } satisfies Item]), ...this.#held(shelf, text, place.icon), ...(text ? this.#away(text, kinds) : [])],
+      find: (text) => [...(text ? [] : [{ id: `all-${place.id}`, name: `All ${place.name.toLowerCase()}`, icon: place.icon, kind: 'page', fit: 'row', art: sum?.item && picturesOf(sum.item, true)[0], to: `/discover?kind=${place.type}` } satisfies Item]), ...(text || place.type !== 'music' ? [] : musicPages), ...this.#held(shelf, text, place.icon), ...(text && place.type === 'music' ? this.#sung(text) : []), ...(text ? this.#away(text, kinds) : [])],
     };
   };
   /** One genre, as a place to look in. */
@@ -484,6 +496,7 @@ export class Bar {
   /** Where someone is, as a place to look in, when it is one. */
   inside = (): Item | undefined => {
     const { thing, here } = this, { pathname } = page.url, [, of, name] = /^\/(genres|studios|networks|people)\/([^/]+)$/.exec(pathname) ?? [];
+    if (this.past) return this.inPast(decodeURIComponent(this.past));
     if (!thing || thing.home) return undefined;
     if (here?.type) return this.inType({ ...here, type: here.type });
     if (!of || !name) return undefined;
@@ -504,7 +517,8 @@ export class Bar {
   want = () => { for (const item of this.list.slice(0, MOST)) item.needs?.(); };
 
   /** Home, what is upcoming, every type and the other pages there are, each the same cell with its picture where it has one. */
-  pages = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
+  pages = (): Item[] => [...this.#places(), ...(page.data.user ? [{ id: 'page-history', name: 'History', icon: 'history', also: 'watched seen heard listened read played activity', kind: 'page', fit: 'row', to: historyPath(page.data.user.username) } satisfies Item] : [])];
+  #places = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
   /** The lists of genres, studios and networks, a step in, and each one of them. */
   spots = (): Item[] => [
     ...(['genres', 'studios', 'networks'] as const).flatMap((of) => this.inList(of) ?? []),

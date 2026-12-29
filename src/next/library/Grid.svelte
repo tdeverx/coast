@@ -8,11 +8,12 @@
   import type { Setting } from '../narrow';
   import { narrows } from '../narrows.svelte';
   import { plays } from '../plays.svelte';
+  import type { Shown } from '../titles';
   import Group from './Group.svelte';
   import NoneLike from './NoneLike.svelte';
   import { marksOf } from './sentence';
   import type { Known, Shelf } from './shelf.svelte';
-  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known }: {
+  let { shelf, name, settings, all = `Show all ${name.toLowerCase()}`, known, as, draws = true, none, onclear }: {
     shelf: Shelf<Item, All>;
     /** What it is, for a screen reader. */
     name: string;
@@ -21,23 +22,32 @@
     /** What brings all of them back. */
     all?: string;
     known?: Knows;
+    /** What a card says, see `Group`. */
+    as?: (item: Item, id: string) => Shown;
+    /** One of them can be picked blindly. */
+    draws?: boolean;
+    /** What it says when there is nothing to choose from at all, where the page has nothing else for that. */
+    none?: string;
+    /** Hears that everything goes back to how it comes, for what is set outside the shelf. */
+    onclear?: () => void;
   } = $props();
   let list = $state<ReturnType<typeof Lazy>>(), at = $state<string>();
-  const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), able = $derived(shelf.found.filter(({ here }) => here !== false));
+  const can = $derived(canOf(page.data)), lots = $derived(shelf.lots), music = $derived(shelf.kind === 'music');
   /** Picking a book or a game blindly is no way to begin one. */
-  const draws = $derived(shelf.kind === 'music' || shelf.kind === 'movie' || shelf.kind === 'show');
-  const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void (shelf.kind === 'music' ? plays.music({ kind: 'album', workId: one.id }) : plays.media(one.work ?? one.id)); };
-  narrows(() => (shelf.all ? { settings, clear: () => shelf.say(shelf.begins), any: draws && can.play && able.length ? any : undefined } : undefined));
+  const able = $derived(draws && can.play ? shelf.found.filter(({ here, kind = shelf.kind }) => here !== false && (music || kind === 'movie' || kind === 'show')) : []);
+  const any = () => { const one = able[Math.floor(Math.random() * able.length)]; if (one) void (music ? plays.music({ kind: shelf.source.part ?? 'album', workId: one.id }) : plays.media(one.work ?? one.id)); };
+  const clear = () => { shelf.say(shelf.begins); onclear?.(); };
+  narrows(() => (shelf.all ? { settings, clear, any: able.length ? any : undefined } : undefined));
 </script>
 
-{#snippet waiting()}<Waiting shape={shelf.kind === 'music' ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={music ? 'square' : 'poster'} caption />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void shelf.load()} /></Empty>{/snippet}
-{#snippet nothing()}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, order: shelf.said.order })} />{/snippet}
+{#snippet nothing()}{#if none && shelf.none}<Empty sky="clear" title={none} />{:else}<NoneLike {all} onclear={() => shelf.say({ ...shelf.begins, which: shelf.said.which, order: shelf.said.order })} />{/if}{/snippet}
 
-<Section title={name} alone list="whole" shown={shelf.as} instead={shelf.failed && !shelf.all ? away : !shelf.all ? waiting : lots.length ? undefined : nothing}>
+<Section title={name} alone list="whole" shown={shelf.as} instead={shelf.failed && !shelf.now ? away : !shelf.now ? waiting : lots.length ? undefined : nothing}>
   <Letters label="Go to" marks={marksOf(lots, shelf.said.order)} {at} onto={(key) => list?.show(key)}>
     <Lazy bind:this={list} label={name} gap="section" items={lots} key={({ key }) => key} heights={shelf.heights} onat={(key) => (at = key)}>{#snippet children(lot)}
-      <Group {shelf} {lot} {known} />
+      <Group {shelf} {lot} {known} {as} />
     {/snippet}</Lazy>
   </Letters>
 </Section>
