@@ -234,6 +234,16 @@ run('deleting a comment erases only its words and reactions, keeping answers at 
   expect((await remove(author, another.id)).ok).toBe(true);
   expect(await db`select from social_words where work_id = ${workId}`).toHaveLength(0);
   expect((await read(reader)).waiting).toEqual({});
+
+  // A friend of the replier alone cannot discover even a count at the erased place.
+  const privateRoot = await say(reader, 'Only for my audience');
+  await say(author, 'My answer stays in the same audience', privateRoot.id);
+  await remove(reader, privateRoot.id);
+  expect((await title(reader, workId)).words[0]?.body).toBe('My answer stays in the same audience');
+  for (const result of [await read(third), await title(third, workId)]) {
+    expect(result.words).toEqual([]);
+    expect(result.waiting).toEqual({});
+  }
 });
 
 run('an author can erase review text without changing stars or deleting another person’s reply', async () => {

@@ -59,7 +59,7 @@ export async function writeWord(userId: string, raw: unknown) {
   const input = v.parse(inputSchema, raw);
   return getDb().transaction(async (tx) => {
     await requireFeatureInTransaction(tx, userId, 'social');
-    const { id: workId } = await conversationTitle(tx, userId, input.workId);
+    const { id: workId, kind } = await conversationTitle(tx, userId, input.workId);
     if (input.kind === 'review') {
       // Use the same stars as the title, with its normal history and export transaction.
       await rateWithExports(userId, { mediaId: workId, value: input.stars }, tx);
@@ -93,12 +93,11 @@ export async function writeWord(userId: string, raw: unknown) {
       return saved;
     }
 
-    const titles = sql`select id, kind from works where id = ${workId}`;
     const [saved] = await tx.execute<{ id: string }>(sql`
-      with ${wordPlaces(userId, titles)}
+      with ${wordPlaces(userId, { workId, kind })}
       insert into social_words (user_id, work_id, kind, body, place_id, at, finished)
       select ${userId}, ${workId}, 'comment', ${input.body}, here.place_id, here.at, coalesce(here.finished, false)
-      from (${titles}) t left join lateral (${currentPlace(sql`t.id`)}) here on true
+      from titles t left join lateral (${currentPlace(sql`t.id`)}) here on true
       returning id`);
     if (!saved) throw new AppError(404, 'This title is unavailable.');
     return saved;

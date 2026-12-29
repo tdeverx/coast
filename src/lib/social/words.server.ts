@@ -7,11 +7,10 @@ import { requireFeature } from '#lib/server/features.js';
 import { PAGE_SIZE, pageNumberSchema } from '#lib/server/queries/pagination.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { conversationTitle, visibleLines, wordAccess } from './word-access.server';
-import { currentPlace } from './word-place.server';
+import { currentPlace, type WordTitle } from './word-place.server';
 import type { Conversation, WordCards, WordPage, WordPlace } from './words';
 
-type Title = { workId: string; kind: string };
-type Read = { where: SQL; page: number; title?: Title; preview?: boolean; replies?: boolean };
+type Read = { where: SQL; page: number; title?: WordTitle; preview?: boolean; replies?: boolean };
 const speaker = (viewer: string) => sql`jsonb_build_object(
   'username', u.username, 'avatar', u.settings->'profile'->>'avatar', 'mine', u.id = ${viewer})`;
 
@@ -28,7 +27,7 @@ const part = (place: SQL, work: SQL) => sql`
   left join episodes episode on episode.media_id = ${place}.place_id and episode.show_id = ${work}
   left join tracks track on track.part = ${place}.place_id and track.work_id = ${work}`;
 
-function here(viewer: string, title: Title) {
+function here(viewer: string, title: WordTitle) {
   return sql`select ${label(sql`p`, sql`${title.kind}::text`)} as here,
     (select value from ratings where user_id = ${viewer} and media_id = ${title.workId}) as stars
     from (values (${title.workId}::uuid)) t(id)
@@ -79,7 +78,7 @@ async function readWords(viewer: string, read: Read): Promise<Answer> {
   const { title, where, page } = read;
   const order = read.replies || read.preview ? sql`${placeOrder}, l.parent_id is not null, l.created_at, l.id` : sql`a.created_at desc, a.id desc`;
   const [result] = await getDb().execute<Answer>(sql`
-    with ${wordAccess(viewer, where, title?.workId, title ? undefined : page)},
+    with ${wordAccess(viewer, where, title, title ? undefined : page)},
     selected as materialized (${selection(viewer, read)}),
     chosen as materialized (
       select l.id, a.category, a.reached, l.user_id, l.kind, l.work_id, l.created_at, l.parent_id,

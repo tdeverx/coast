@@ -2,13 +2,20 @@ import { sql, type SQL } from 'drizzle-orm';
 import { rewatchBoundary, rewatchFields } from '#lib/core/tracking/rewatch.server.js';
 import { musicAlbumMembersSql } from '#lib/music/editions.server.js';
 
+export type WordTitle = { workId: string; kind: string };
+
 /**
  * A rewatch moves the pen, never the reader's limit. Only current places have a timestamp
  * for writing. Retained history contributes to reading, separately for each episode or edition.
  */
-export function wordPlaces(reader: string, titles: SQL) {
+export function wordPlaces(reader: string, titles: SQL | WordTitle) {
   const screen = rewatchFields(reader, sql`s.media_id`, sql`s`, sql`again.since`);
-  return sql`titles as materialized (${titles}),
+  // On a title the kind was resolved with its access check. Let PostgreSQL
+  // discard unrelated progress sources. Mixed feeds share their title set.
+  const scope = 'workId' in titles
+    ? sql`not materialized (select ${titles.workId}::uuid as id, ${titles.kind}::text as kind)`
+    : sql`materialized (${titles})`;
+  return sql`titles as ${scope},
     screens as (
       select id as work_id, id as part from titles where kind in ('movie','show')
       union all
@@ -45,6 +52,7 @@ export function wordPlaces(reader: string, titles: SQL) {
       select t.id as work_id, b.id as part, a.seconds, a.finished_at, a.updated_at, a.furthest_seconds, a.heard_through
       from titles t join audiobooks b on b.work_id = t.id
       join audiobook_progress a on a.audiobook_id = b.id and a.user_id = ${reader}
+      where t.kind in ('book','comic')
     ), places as materialized (
     select work_id, place_id, mark, finished, updated_at as touched from viewing
     union all
@@ -58,10 +66,11 @@ export function wordPlaces(reader: string, titles: SQL) {
     union all
     select t.id, null, r.page, r.state = 'completed', r.updated_at
     from titles t join reading_progress r on r.work_id = t.id and r.user_id = ${reader}
+    where t.kind in ('book','comic')
     union all
     select t.id, null, max(h.page), bool_or(h.state = 'completed'), null
     from titles t join reading_history h on h.work_id = t.id and h.user_id = ${reader}
-    group by t.id
+    where t.kind in ('book','comic') group by t.id
     union all
     select work_id, part, floor(seconds)::int, finished_at is not null, updated_at from recordings
     union all
@@ -71,7 +80,7 @@ export function wordPlaces(reader: string, titles: SQL) {
     select t.id, null, coalesce(sum(s.minutes_played), 0)::int, bool_or(p.status = 'completed'), max(p.updated_at)
     from titles t join games g on g.id = t.id or g.group_root_id = t.id
     join game_playthroughs p on p.game_id = g.id and p.user_id = ${reader}
-    left join game_sessions s on s.playthrough_id = p.id group by t.id
+    left join game_sessions s on s.playthrough_id = p.id where t.kind = 'game' group by t.id
     union all
     select work_id, part, floor(position_seconds)::int, play_count > 0 and position_seconds = 0, updated_at
     from tracks where updated_at is not null

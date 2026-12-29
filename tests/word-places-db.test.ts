@@ -57,12 +57,18 @@ run('the author and current friends still need both Social permissions and the s
 });
 
 async function position(work: string, at: number | null, part: string | null = null) {
-  const [row] = await getDb().execute(sql`
-    with ${wordPlaces(reader, sql`select id, kind from works where id = ${work}`)}
+  const db = getDb();
+  const titles = sql`select id, kind from works where id = ${work}`;
+  const [{ kind }] = await db.execute<{ kind: string }>(titles);
+  const read = (places: ReturnType<typeof wordPlaces>) => db.execute(sql`
+    with ${places}
     select ${reachedPlace(sql`w`)} as reached, here.place_id as part, here.at, here.finished
     from (values (${work}::uuid, ${part}::uuid, ${at}::int, ${at === null}::boolean, 'comment'))
       w(work_id, place_id, at, finished, kind)
     left join lateral (${currentPlace(sql`w.work_id`)}) here on true`);
+  const [row] = await read(wordPlaces(reader, titles));
+  const [single] = await read(wordPlaces(reader, { workId: work, kind }));
+  expect(single).toEqual(row);
   return row;
 }
 

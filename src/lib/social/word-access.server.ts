@@ -3,7 +3,7 @@ import type { Database } from '#lib/server/db/index.js';
 import { PAGE_SIZE } from '#lib/server/queries/pagination.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { tasteRootJoin } from './taste-root.server';
-import { reachedPlace, wordPlaces } from './word-place.server';
+import { reachedPlace, wordPlaces, type WordTitle } from './word-place.server';
 
 type Store = Pick<Database, 'execute'>;
 
@@ -32,25 +32,33 @@ export function visibleLines(viewer: string, lines: SQL) {
  * For a deleted root, only a visible answer can stand in for it in the title preview.
  * Never select the body here. The final read may return it only for a reached root.
  */
-export function wordAccess(viewer: string, where: SQL, titleId?: string, page?: number) {
-  const titles = titleId
-    ? sql`select id, kind from works where id = ${titleId}`
-    : sql`select distinct work_id as id, medium as kind from roots`;
+export function wordAccess(viewer: string, where: SQL, title?: WordTitle, page?: number) {
+  const titles = title ?? sql`select distinct work_id as id, medium as kind from roots`;
   const candidates = sql`
     select w.id, w.user_id, w.work_id, w.kind, w.place_id, w.at, w.finished, w.created_at,
-      t.category, t.kind as medium, r.value as stars,
-      case when w.kind = 'comment' and w.body is null then (
-        select l.id from social_words l where l.parent_id = w.id and l.work_id = w.work_id
-          and social_word_visible(l.user_id, ${viewer}, 'comment', t.category)
-        order by l.created_at, l.id limit 1
-      ) else w.id end as first_id
+      t.category, t.kind as medium, r.value as stars, w.kind = 'comment' and w.body is null as erased
     from social_words w join works t on t.id = w.work_id
     left join ratings r on w.kind = 'review' and r.media_id = w.work_id and r.user_id = w.user_id
     where w.parent_id is null and (${where}) and (w.kind = 'comment' or r.value is not null)
   `;
+  const readable = visibleLines(viewer, candidates);
+  // Only a title needs an answer to stand in for the erased line. Profile cards
+  // exclude it and a write checks the specific line that was selected.
+  const answers = visibleLines(viewer, sql`
+    select l.id, l.parent_id, l.created_at, l.user_id, l.kind, r.category
+    from visible_roots r join social_words l on l.parent_id = r.id and l.work_id = r.work_id
+    where r.erased`);
+  const lines = title ? sql`
+    with visible_roots as materialized (${readable}), surviving as (
+      select distinct on (parent_id) parent_id, id as answer_id from (${answers}) lines
+      order by parent_id, created_at, id
+    )
+    select r.*, coalesce(s.answer_id, r.id) as first_id from visible_roots r
+    left join surviving s on s.parent_id = r.id where not r.erased or s.answer_id is not null`
+    : sql`select r.*, r.id as first_id from (${readable}) r`;
   const newest = sql`order by created_at desc, id desc`;
   return sql`scoped as materialized (
-    select * from (${visibleLines(viewer, candidates)}) visible where first_id is not null
+    ${lines}
     ${page ? sql`${newest} limit ${PAGE_SIZE + 1} offset ${(page - 1) * PAGE_SIZE}` : sql``}
   ), roots as (
     select * from scoped ${page ? sql`${newest} limit ${PAGE_SIZE}` : sql``}
