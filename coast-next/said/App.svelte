@@ -2,6 +2,7 @@
 <script lang="ts">
   import { Bubble, Button, Card, Cell, Cells, Dock, Edge, Frame, Group, Named, Page, Pill, Rank, Section, Segmented, Side, Stack, Text, Write } from '../../coastal';
   import Beside from './new/Beside.svelte';
+  import Crowd from './new/Crowd.svelte';
   import Landed from './new/Landed.svelte';
   import Lines from './new/Lines.svelte';
   import Opens from './new/Opens.svelte';
@@ -20,6 +21,8 @@
   const all = episodes.flatMap(({ comments }) => comments), first = episodes[0]!;
   /** What Trakt has on the same episodes, and one of those after what friends said. */
   const theirs = episodes.map((episode, i) => ({ ...episode, comments: heard[i]! })), both = { ...first, comments: [...first.comments, heard[0]![0]!] };
+  /** Made up: how much 493 people said in each minute of it. */
+  const crowd = [2, 3, 5, 4, 3, 2, 9, 5, 3, 2, 3, 2, 3, 4, 6, 8, 9, 14, 22, 31, 18, 11, 7, 5, 4, 4, 3, 5, 5, 6, 7, 9, 13, 10, 6, 5, 4, 5, 6, 12, 26, 38, 29, 19, 12, 9, 7, 9, 14, 20, 17, 8];
   const talk = () => { reading = { name: show.name, lines: all }; };
   const listen = (lines: Comment[]) => () => { reading = { name: show.name, lines, from: ['trakt'] }; };
   const review = (one: Review) => { reading = { name: `${one.title.name}, ${gave(one)}`, from: one.on && [one.on], lines: [{ id: one.id, from: one.from, text: one.words ?? wait, at: 0 }] }; };
@@ -109,6 +112,7 @@
   <Section title="5. Where everyone landed" list="whole"><Landed all={onMovie} bare onclick={everyone(onMovie)} /></Section>
   <Section title="6. Said like a subtitle" list="whole"><Spoken episode={whole} as="spoken" bare onclick={talk} /></Section>
   <Section title="7. At its minute" list="whole"><Spoken episode={both} as="line" bare onclick={talk} /></Section>
+  <Section title="7. With a lot of people" list="whole"><Crowd friends={first.comments} others={episodes.slice(1).flatMap(({ comments }) => comments)} many={crowd} onclick={(lines) => { reading = { name: show.name, lines }; }} /></Section>
   <Section title="8. Side by side" list>
     <Stack><Text>Friends</Text><Group down>{#each all.slice(2, 6) as one (one.id)}{@render bubble(one, talk)}{/each}</Group><Write hint="Say something" onsend={() => true} /></Stack>
     <Stack><Text>Trakt</Text><Group down>{#each heard.flat().slice(0, 4) as one (one.id)}{@render bubble(one, listen(heard.flat()))}{/each}</Group><Button icon="external" label="Open on Trakt" onclick={() => {}} /></Stack>
