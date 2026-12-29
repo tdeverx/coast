@@ -8,6 +8,7 @@ import { SeerrAdapter, SeerrPermission } from '../src/lib/providers/seerr/adapte
 import * as accounts from '../src/lib/providers/seerr/connection.server';
 import type { getSeerr, SeerrAccountScope } from '../src/lib/providers/seerr/connection.server';
 import { bumpRequest } from '../src/lib/providers/seerr/bumps.server';
+import { tellRemovals } from '../src/lib/providers/seerr/removals.server';
 import { askAhead, followShow, seasonNeeded } from '../src/lib/providers/seerr/follows.server';
 import { executeSeerrManagement, executeSeerrRequest, manageRequest, requestMedia, requestOptions } from '../src/lib/providers/seerr/requests.server';
 import { ownFollows, ownRequests, requestAbout, waitingRequests } from '../src/lib/server/queries/request-pages';
@@ -235,4 +236,42 @@ run('automatic skips a season that is there, and tries again in an hour when non
   await getSql()`update request_follows set checked_at = checked_at - interval '61 minutes'`;
   await askAhead(undefined, refuse);
   expect(tries).toBe(2);
+});
+
+run('admins hear once that something may go, when everyone who asked has watched it, and nothing is removed', async () => {
+  const db = getSql(), seen = async (who: Who, media: string, watched = true, at = 'now()') => db.unsafe(`insert into tracking_state(user_id, media_id, watched, position_seconds, last_watched_at) values('${who.user.id}', '${media}', ${watched}, ${watched ? 0 : 60}, ${at})
+    on conflict (user_id, media_id) do update set watched = excluded.watched, last_watched_at = excluded.last_watched_at`);
+  const may = (who: Who, seasons: number[], mediaId = show) => requestMedia(who.user.id, { mediaId, instanceId: seerr.id, seasons, addToWatchlist: false, removeWatched: true }), here = () => db`update media_requests set state = 'available', ready_at = now()`;
+  // Seen before it was asked for doesn't count.
+  await seen(ann, movie, true, "now() - interval '1 year'"); await may(ann, [], movie); await deliver(); await want(ben, [], movie); await deliver(); await here(); calls = [];
+  expect(await tellRemovals()).toBe(0);
+  await seen(ann, movie); expect(await tellRemovals()).toBe(0);
+  // Ben wants it too, and has begun.
+  await seen(ben, movie, false); expect(await tellRemovals()).toBe(0);
+  await seen(ben, movie);
+  // Someone who never asked is in the middle of it.
+  await seen(boss, movie, false); expect(await tellRemovals()).toBe(0);
+  await seen(boss, movie, false, "now() - interval '15 days'"); expect(await tellRemovals()).toBe(1);
+  expect(await tellRemovals()).toBe(0);
+  expect(await notes(boss, 'request-remove')).toEqual(['Glass Harbour can be removed']);
+  expect([...await notes(ann, 'request-remove'), ...await notes(ben, 'request-remove')]).toEqual([]);
+  // Once an admin removed it, anyone who had it can ask again.
+  held[0]!.status = 5; await want(ben, [], movie); expect((await theirs(ben)).map(({ state }) => state).sort()).toEqual(['available', 'pending']);
+  await db`delete from outbox_actions`; await db`delete from media_requests where media_id = ${movie}`;
+  // A season has to be watched in full, and one that isn't out yet can't be.
+  await may(ann, [1, 3]); await deliver(); await here();
+  for (const [name, id] of Object.entries(episodes)) if (name.startsWith('1.') && name !== '1.6') await seen(ann, id);
+  await seen(ann, episodes['1.6']!); expect(await tellRemovals()).toBe(0);
+  await db`update media_requests set seasons = '{1}' where media_id = ${show}`; expect(await tellRemovals()).toBe(1);
+  expect((await db<{ body: string }[]>`select body from notifications where kind = 'request-remove' and title like 'Tidefall%'`)[0]!.body).toBe('Season 1. Everyone who asked has watched it');
+  expect(calls.filter((call) => call.startsWith('DELETE'))).toEqual([]);
+});
+
+run('without the switch nobody is told, and what asks by itself takes the switch along', async () => {
+  await want(ann, [], movie); await deliver();
+  await getSql()`update media_requests set state = 'available', ready_at = now()`;
+  await getSql()`insert into tracking_state(user_id, media_id, watched, last_watched_at) values(${ann.user.id}, ${movie}, true, now())`;
+  expect(await tellRemovals()).toBe(0);
+  await followShow(ann.user.id, { mediaId: show, on: true, mode: 'auto', removeWatched: true }); await askAhead();
+  expect([...await getSql()`select remove_watched as may from media_requests where media_id = ${show}`]).toMatchObject([{ may: true }]);
 });

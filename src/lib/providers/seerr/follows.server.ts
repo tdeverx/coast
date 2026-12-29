@@ -36,7 +36,7 @@ export async function seasonNeeded(userId: string, show: string): Promise<number
 /** Turns it on or off for a show, or from one way to the other. */
 export async function followShow(userId: string, raw: unknown) {
   const { homeOwnerId } = await requireFeature(userId, 'requests');
-  const { mediaId, on, mode, instanceId, is4k, watchlist } = v.parse(v.object({ mediaId: uuid, on: v.boolean(), mode: v.optional(v.picklist(['new', 'auto']), 'new'), instanceId: v.optional(uuid), is4k: v.optional(v.boolean(), false), watchlist: v.optional(v.boolean(), false) }), raw), db = getSql();
+  const { mediaId, on, mode, instanceId, is4k, watchlist, removeWatched } = v.parse(v.object({ mediaId: uuid, on: v.boolean(), mode: v.optional(v.picklist(['new', 'auto']), 'new'), instanceId: v.optional(uuid), is4k: v.optional(v.boolean(), false), watchlist: v.optional(v.boolean(), false), removeWatched: v.optional(v.boolean(), false) }), raw), db = getSql();
   if (!on) { await db`delete from request_follows where user_id = ${userId} and media_id = ${mediaId}`; return { follows: false }; }
   const [show] = await db`select 1 from media where id = ${mediaId} and kind = 'show'`;
   const [instance] = await db<{ id: string }[]>`select i.id from provider_instances i join provider_connections c on c.instance_id = i.id and c.user_id = ${userId} and c.status = 'connected'
@@ -45,8 +45,8 @@ export async function followShow(userId: string, raw: unknown) {
   const seasons = await db<{ number: number; airs: string | null }[]>`select s.season_number as number, coalesce(min(m.release_date), own.release_date)::text as airs from seasons s join media own on own.id = s.media_id and not own.catalogue_excluded
     left join episodes e on e.season_id = s.media_id left join media m on m.id = e.media_id where s.show_id = ${mediaId} and s.season_number > 0 group by s.season_number, own.release_date`;
   // The first look comes with the next scan: a season that is announced already is new too.
-  await db`insert into request_follows(user_id, media_id, instance_id, is_4k, mode, after_season, checked_at) values(${userId}, ${mediaId}, ${instance.id}, ${is4k}, ${mode}, ${lastOut(seasons)}, now() - make_interval(hours => ${every}))
-    on conflict (user_id, media_id) do update set instance_id = excluded.instance_id, is_4k = excluded.is_4k, mode = excluded.mode, after_season = excluded.after_season, looked_for = null, checked_at = excluded.checked_at, created_at = now()`;
+  await db`insert into request_follows(user_id, media_id, instance_id, is_4k, mode, remove_watched, after_season, checked_at) values(${userId}, ${mediaId}, ${instance.id}, ${is4k}, ${mode}, ${removeWatched}, ${lastOut(seasons)}, now() - make_interval(hours => ${every}))
+    on conflict (user_id, media_id) do update set instance_id = excluded.instance_id, is_4k = excluded.is_4k, mode = excluded.mode, remove_watched = excluded.remove_watched, after_season = excluded.after_season, looked_for = null, checked_at = excluded.checked_at, created_at = now()`;
   // With nothing asked for yet there is no request that would bring it to Later.
   if (watchlist && !homeOwnerId) await track(userId, { mediaId, action: 'watchlist', value: true });
   return { follows: mode };
@@ -59,15 +59,15 @@ const variantOf = async (options: typeof requestOptions, userId: string, mediaId
 const failed = (cause: unknown) => logDiagnostic('warn', 'application.failed', { operation: 'requests', stage: 'request-options', provider: 'seerr', failure: classifyFailure(cause), errorCode: diagnosticErrorCode(cause) });
 
 export async function askNewSeasons(userId: string, instanceId: string, options: typeof requestOptions = requestOptions, ask: typeof requestMedia = requestMedia) {
-  const db = getSql(), due = await db<{ mediaId: string; is4k: boolean; after: number | null }[]>`update request_follows set checked_at = now() where (user_id, media_id) in (select user_id, media_id from request_follows
-    where user_id = ${userId} and instance_id = ${instanceId} and mode = 'new' and checked_at <= now() - make_interval(hours => ${every}) order by checked_at limit ${some}) returning media_id as "mediaId", is_4k as "is4k", after_season as after`;
-  for (const { mediaId, is4k, after } of due) try {
+  const db = getSql(), due = await db<{ mediaId: string; is4k: boolean; after: number | null; removeWatched: boolean }[]>`update request_follows set checked_at = now() where (user_id, media_id) in (select user_id, media_id from request_follows
+    where user_id = ${userId} and instance_id = ${instanceId} and mode = 'new' and checked_at <= now() - make_interval(hours => ${every}) order by checked_at limit ${some}) returning media_id as "mediaId", is_4k as "is4k", after_season as after, remove_watched as "removeWatched"`;
+  for (const { mediaId, is4k, after, removeWatched } of due) try {
     const variant = await variantOf(options, userId, mediaId, instanceId, is4k);
     if (!variant?.requestable) continue;
     const before = await db<{ seasons: number[] }[]>`select seasons from media_requests where user_id = ${userId} and media_id = ${mediaId}`;
     const open = variant.seasons.filter((season) => canRequestSeason(variant, season)).map(({ number }) => number), here = variant.seasons.filter(({ number }) => !open.includes(number)).map(({ number }) => number);
     const seasons = newSeasons(open, [after ?? 0, ...before.flatMap((one) => [...one.seasons]), ...here]);
-    if (seasons.length) await ask(userId, { mediaId, instanceId, is4k, seasons, addToWatchlist: false });
+    if (seasons.length) await ask(userId, { mediaId, instanceId, is4k, seasons, addToWatchlist: false, removeWatched });
   } catch (cause) {
     // No quota left, or Seerr away: it is looked at again tomorrow.
     void failed(cause);
@@ -77,18 +77,18 @@ export async function askNewSeasons(userId: string, instanceId: string, options:
 /** Asks for the next season of whoever is nearly through theirs. A season that is there or was asked for costs one read here, and Seerr only hears of what is needed. */
 export async function askAhead(options: typeof requestOptions = requestOptions, ask: typeof requestMedia = requestMedia) {
   const db = getSql(), user = () => db`f.user_id`, show = () => db`f.media_id`;
-  const due = await db<{ userId: string; mediaId: string; instanceId: string; is4k: boolean; season: number }[]>`with wanted as materialized (
+  const due = await db<{ userId: string; mediaId: string; instanceId: string; is4k: boolean; season: number; removeWatched: boolean }[]>`with wanted as materialized (
       select f.*, ${needed(db, user(), show())} as season from request_follows f join provider_instances i on i.id = f.instance_id and i.enabled join users u on u.id = f.user_id and not u.disabled
       where f.mode = 'auto' and coast_feature_enabled(f.user_id, 'requests')), due as (
       select f.user_id, f.media_id, f.season from wanted f where (f.season is distinct from f.looked_for or f.checked_at <= now() - make_interval(hours => ${every})) and not ${has(db, user(), show(), db`f.season`)}
         and not exists(select 1 from media_requests r where r.user_id = f.user_id and r.media_id = f.media_id and f.season = any(r.seasons) and (r.created_at >= f.created_at or r.state in ('pending', 'approved', 'processing', 'available')))
       order by f.checked_at limit ${some})
     update request_follows f set checked_at = now(), looked_for = due.season from due where f.user_id = due.user_id and f.media_id = due.media_id
-    returning f.user_id as "userId", f.media_id as "mediaId", f.instance_id as "instanceId", f.is_4k as "is4k", due.season`;
-  for (const { userId, mediaId, instanceId, is4k, season } of due) try {
+    returning f.user_id as "userId", f.media_id as "mediaId", f.instance_id as "instanceId", f.is_4k as "is4k", due.season, f.remove_watched as "removeWatched"`;
+  for (const { userId, mediaId, instanceId, is4k, season, removeWatched } of due) try {
     const variant = await variantOf(options, userId, mediaId, instanceId, is4k), one = variant?.seasons.find(({ number }) => number === season);
     // Not there to ask for yet, or on its way already: it is looked at again tomorrow.
-    if (one && canRequestSeason(variant, one)) await ask(userId, { mediaId, instanceId, is4k, seasons: [season], addToWatchlist: false });
+    if (one && canRequestSeason(variant, one)) await ask(userId, { mediaId, instanceId, is4k, seasons: [season], addToWatchlist: false, removeWatched });
   } catch (cause) {
     // No quota left, or Seerr away. It is tried again in an hour.
     await db`update request_follows set checked_at = now() - make_interval(hours => ${every - 1}) where user_id = ${userId} and media_id = ${mediaId}`;

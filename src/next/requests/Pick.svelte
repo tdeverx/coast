@@ -12,7 +12,7 @@
   let { id, change, requests, onsent }: { /** Of the title. */ id: string; /** The request that becomes another one. */ change?: RequestEntry; requests: Requests; onsent: () => void } = $props();
   let about = $state.raw<RequestAbout>(), servers = $state.raw<RequestDestination[]>([]), failed = $state(false), busy = $state(false);
   // svelte-ignore state_referenced_locally
-  let server = $state(''), sharp = $state(change?.is4k ?? false), picks = $state<number[]>(change ? [...change.seasons] : []), movies = $state<string[]>([]), follow = $state<FollowMode>();
+  let server = $state(''), sharp = $state(change?.is4k ?? false), picks = $state<number[]>(change ? [...change.seasons] : []), movies = $state<string[]>([]), follow = $state<FollowMode>(), leaves = $state(false);
   const read = async () => {
     failed = false;
     try {
@@ -47,12 +47,12 @@
   const send = async () => {
     busy = true;
     try {
-      if (!(change ? same || await requests.save(change.id, { server, sharp, seasons: picks }) : await requests.send(about!, { server, sharp, seasons: picks }, { items: wanted, follow: turned ? follow : undefined }))) return;
+      if (!(change ? same || await requests.save(change.id, { server, sharp, seasons: picks }) : await requests.send(about!, { server, sharp, seasons: picks }, { items: wanted, follow: turned ? follow : undefined, leaves }))) return;
       if (turned && !follow) await requests.unfollow(about!.item.id);
       onsent();
     } finally { busy = false; }
   };
-  const says = $derived(change ? 'Save' : wanted ? wanted.length ? `Request ${many(wanted.length, 'movie')}` : 'Pick a movie' : !series ? 'Request' : picks.length ? `Request ${many(picks.length, 'season')}` : !turned ? 'Pick a season' : !follow ? 'Save' : follow === 'new' ? 'Request new seasons' : 'Turn on Automatic');
+  const says = $derived(change ? 'Save' : wanted ? wanted.length ? `Request ${many(wanted.length, 'movie')}` : 'Pick a movie' : !series ? 'Request' : picks.length ? `Request ${many(picks.length, 'season')}` : !turned ? 'Pick a season' : !follow ? 'Save' : follow === 'new' ? 'Request new seasons' : 'Turn on Automatic request');
 </script>
 
 {#if failed}<Stack><Empty icon="warning" title="Requests can’t be reached" line="Coast or Seerr did not answer."><Button icon="retry" label="Try again" onclick={read} /></Empty></Stack>
@@ -62,7 +62,7 @@
   {:else if group}<Section title={group.title} list="cards">{#each group.items as one (one.id)}{@const title = shownOf(one)}{@const free = set.includes(one.id)}<Card art={title.talls} name={title.name} caption line={one.available ? 'In your library' : one.id === about.item.id && variant?.joins ? joined : title.line} aside={!free} picked={free ? movies.includes(one.id) : undefined} onclick={() => flip(one.id)} />{/each}</Section>
   {:else}{@const title = shownOf(about.item)}<Section title={title.name} list="cards"><Card art={title.talls} name={title.name} caption line={!change && variant?.joins ? joined : title.line} /></Section>{/if}
   <Stack>
-    <Where {servers} bind:server bind:sharp fixed={!!change} follows={series && !change ? { mode: follow, put } : undefined} later={change ? undefined : requests.laterOf(about)} {left} message={short ? 'That is more than you have left.' : undefined} onchange={refresh} />
+    <Where {servers} bind:server bind:sharp fixed={!!change} follows={series && !change ? { mode: follow, put } : undefined} leaves={change ? undefined : { on: leaves, put: (on) => { leaves = on; } }} later={change ? undefined : requests.laterOf(about)} {left} message={short ? 'That is more than you have left.' : undefined} onchange={refresh} />
     <Button tinted wide label={says} disabled={!free || short} {busy} onclick={() => void send()} />
   </Stack>
 {/if}

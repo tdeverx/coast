@@ -33,6 +33,8 @@ export type Ways = {
   holds?: () => Meanwhile | undefined;
   /** When they were last Busy, also while they still are. */
   quiet?: () => Busy | null | undefined;
+  /** The pill is away for the open sidebar, so what someone just did there is said by Caption. */
+  away?: () => boolean;
   /** Opens Activity, or the one of Backstage. */
   show?: (side: Side) => void;
   /** Says less of something from now on, or as much as before. */
@@ -65,6 +67,8 @@ export class History {
   #local = $state.raw<NoteContent[]>([]);
   /** The ones of those that are about the server. */
   #served = new Set<string>();
+  /** The ones of those that Caption says, to the end, also when the pill is back by then. */
+  #aloud = $state.raw<ReadonlySet<string>>(new Set());
   /** Being said right now, the newest first. */
   #saying = $state.raw<string[]>([]);
   #seen = $state.raw({ activity: Date.now(), backstage: Date.now() });
@@ -133,8 +137,8 @@ export class History {
   });
   /** What cannot wait, so Caption says it. */
   readonly urgent = $derived(new Set(this.#shown.filter(({ told }) => told.caption).map(({ id }) => id)));
-  /** Whether Caption says this one: what cannot wait, until it is answered in the pill. */
-  loud = ({ id }: Pick<NoteContent, 'id'>) => this.urgent.has(id) && this.answered !== id;
+  /** Whether Caption says this one: what cannot wait, until it is answered in the pill, and what someone just did while the pill is away. */
+  loud = ({ id }: Pick<NoteContent, 'id'>) => this.#aloud.has(id) || (this.urgent.has(id) && this.answered !== id);
   /** A party that asks for you right now. */
   readonly invite = $derived.by((): NoteContent | undefined => this.#shown.find(({ told, moment }) => told.party && moment.waits)?.moment.note);
   /** How many came since you last saw each. What Backstage waits for stands on its row, so that is not in the number. */
@@ -243,6 +247,8 @@ export class History {
     this.now = Date.now();
     if (side === 'backstage') this.#served.add(note.id); else this.#served.delete(note.id);
     if (this.answered === note.id) this.answered = undefined;
+    const aloud = new Set(this.#aloud); if (this.ways.away?.()) aloud.add(note.id); else aloud.delete(note.id);
+    this.#aloud = aloud;
     this.#local = [note, ...this.#local.filter(({ id }) => id !== note.id)];
     this.#saying = [note.id, ...this.#saying.filter((id) => id !== note.id)];
   }

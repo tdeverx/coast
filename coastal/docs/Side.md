@@ -18,6 +18,7 @@ The right side of the screen. No box of its own: it stands on the blur layer. It
 | `covered` | `boolean` | `false` | The header has the whole side, so the content steps out of sight and out of reach. |
 | `page` | `SidePage` |  | Takes the place of the content, in and out of focus, under the same header. The content stays where it was, for when it is taken away again. |
 | `deeper` | `SidePage` |  | One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. |
+| `over` | `Snippet` |  | Over what scrolls and under the header and the foot: the `Edge` that a `Caption` stands on, where the side is over the page. |
 | `children` | `Snippet` | required |  |
 
 <!-- /options -->
@@ -56,6 +57,8 @@ A `preview` is part of the header: it stays put under it, and the content runs o
 A [Card](Card.md) that is pressed in it stays where it is on the screen, whatever comes, grows or goes above it because of that. So picking several, one after another, never moves the next one away.
 
 A `corner` stays put in the right-hand corner of the foot, over the content and the blur, and goes on being the same button whatever page is there, also while the header has the whole side. The `foot` stands in the middle of the same line, so what is in it has to be short enough to leave the corner free: one button of a word or two.
+
+`over` is for the `Edge` a [Caption](Caption.md) stands on, where the side is over the page and covers the one in the blur layer. The words then stay clear of what scrolls, and the header and the foot stay clear of the blur.
 
 `back` puts an arrow in the left-hand corner of the foot for as long as it is there. It is the way out of what is `deeper`: the line that opened that is out of sight by then. A `page` closes with the button that opened it, which stays.
 

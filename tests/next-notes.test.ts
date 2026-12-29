@@ -145,3 +145,8 @@ test('a bump says who still wants it, also for whoever is not their friend, and 
   expect(bump({ body: '3 people want it' })!.words.line).toBe('3 people want it');
   expect(bump({ actor: { ...wren, username: 'june' } })!.words.title).toContain('still wants Night Ferry');
 });
+
+test('what may be removed stands Backstage and opens its title', () => {
+  const note = noteOf(entry('request-remove', 'Night Ferry can be removed', { media: film, subjectId: 'r1', body: 'Everyone who asked has watched it' }), { friends: true, plays: true, runs: true } as never)!;
+  expect(note).toMatchObject({ side: 'backstage', open: film!.href, words: { title: 'Night Ferry can be removed', line: 'Everyone who asked has watched it' } });
+});

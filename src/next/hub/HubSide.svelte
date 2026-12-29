@@ -1,5 +1,6 @@
 <!-- The hub itself: who you are, what is going on, your friends, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { Button, Cell, Cells, Empty, Rows, Side, Stack, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
   import { profilePath } from '#lib/profile/url.js';
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
@@ -13,12 +14,14 @@
   import { pageOf } from './pages';
   import { statuses } from './statuses';
   import type { Switching } from '../switching/switching.svelte';
-  let { hub, you, switching }: {
+  let { hub, you, switching, over }: {
     hub: Hub;
     /** Whoever looks. */
     you: Person;
     /** Who else is in the home, when there is one. */
     switching?: Switching;
+    /** What a `Caption` stands on where the hub is over the page. */
+    over?: Snippet;
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
   /** Whose profile it is. Without the social part there are none. */
@@ -59,7 +62,7 @@
 {/snippet}
 
 {#snippet finds()}<PlanTop planning={hub.planning} />{/snippet}
-<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} back={deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
+<Side label="Your hub" open={hub.open} onclose={stays ? undefined : hub.close} covered={hub.who} page={inPlace} preview={hub.open && hub.place === 'planning' && hub.at.at(-1) === 'what' ? finds : screen.narrow ? beside?.preview : undefined} {deeper} {over} back={deeper || (hub.open && hub.place === 'party') ? hub.out : hub.return} footed={hub.place === 'planning' || (!!hub.feed && ahead !== undefined)}>
   {#snippet foot()}{#if hub.place === 'planning'}<PlanFoot {hub} />{:else}<Button icon="down" label={ahead ? `${ahead} new` : 'Now'} onclick={() => feed?.forward()} />{/if}{/snippet}
   {#snippet corner()}<Button bare icon="settings" label="Settings" pressed={hub.place === 'settings'} onclick={() => hub.go('settings')} />{/snippet}
   {#snippet header()}

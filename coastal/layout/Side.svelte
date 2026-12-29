@@ -43,7 +43,7 @@
   import { handKeys } from './keyboard';
   import Scene from './Scene.svelte';
   import { steady } from './steady';
-  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, children }: {
+  let { open, onclose, label, header, preview, foot, footed = true, corner, back, covered = false, page, deeper, over: on, children }: {
     open: boolean;
     /** Someone wants it closed: a press outside it, a swipe back to the side, or a screen reader. The button for it is one of those `beside` the pill. Without this it stays, and what is beside it can be used meanwhile. */
     onclose?: () => void;
@@ -66,6 +66,8 @@
     page?: SidePage;
     /** One level further in, over the content or the page, which waits under it. Another `id` is further in again, and one it came past goes back. */
     deeper?: SidePage;
+    /** Over what scrolls and under the header and the foot: the `Edge` that a `Caption` stands on, where the side is over the page. */
+    over?: Snippet;
     children: Snippet;
   } = $props();
   const { slide, focus, follow, page: under, swipe } = useMotion(), aside = useAside(), link = useLink();
@@ -142,6 +144,7 @@
     </Fade></Fade></div></Plane>
     <!-- Outside the plane, or they would not see what scrolls on it. -->
     {#if !runs}<Edge at="top" falloff="left" /><Edge at="bottom" falloff="left" />{/if}
+    {@render on?.()}
     <Plane><div class="preview" inert={!preview || covered} {@attach focus(() => !!preview && !covered)} {@attach measure}><Swap fit="high" id={preview ? 'preview' : undefined} what={preview}>{#snippet children(shown)}{@render shown()}{/snippet}</Swap></div></Plane>
     {#if header}<Plane>{@render header()}</Plane>{/if}
     {#if foot}<Plane><div class="foot" inert={!footed || covered} {@attach slide(() => footed && !covered, 'push')}>{@render foot()}</div></Plane>{/if}
