@@ -23,7 +23,7 @@ import type { Talk } from '../together/model';
 
 export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'reports' | 'planning' | 'list' | 'talk' | 'top' | 'taste';
 /** What whoever looks may see and do. */
-export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; /** Say that something is wrong with a title. */ reports: boolean; /** Gets to see what others reported, by what the owner left open. */ looks: boolean; admin: boolean };
+export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; /** Say that something is wrong with a title. */ reports: boolean; /** Gets to see what others reported, by what the owner left open. */ looks: boolean; admin: boolean; /** An admin who came in with a PIN. They see the way Backstage, and say who they are before it opens. */ locked?: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
 
 export class Hub {
@@ -109,6 +109,11 @@ export class Hub {
   get rail() { return this.#kept.miniSidebar ?? true; }
   set rail(on) { this.#keep({ miniSidebar: on }); }
 
+  /** Asks who they are, and goes on once that is certain. */
+  proves?: (run: () => void) => void;
+  /** Everything into Backstage goes by here. The server holds it closed too. */
+  #behind = (run: () => void) => { if (this.may().locked) this.proves?.(() => this.#behind(run)); else run(); };
+
   /** What came since Activity was last seen. */
   get news() { return this.told()?.news.activity ?? 0; }
   /** What always stands first, and the rest of what is going on. */
@@ -152,15 +157,15 @@ export class Hub {
   press = () => { const { inside } = this.going; if (inside && !this.open && this.place !== 'party') this.party(inside.id); else this.flip(); };
   close = () => { this.open = false; this.#shut(); };
   #shut() { this.who = false; this.home(); const it = this.#beside; this.#beside = undefined; it?.gone?.(); }
-  go = (to: HubPlace) => { this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
+  go = (to: HubPlace) => { if (to === 'backstage' && this.may().locked) return this.#behind(() => this.go(to)); this.place = this.place === to ? undefined : to; this.at = []; this.who = false; if (this.place === 'activity' || this.place === 'backstage') void this.told()?.refresh(); };
   /** The same page beside the strip, while the hub stays closed. Pressed again it goes. */
   peek = (to: HubPlace, at: string[] = []) => { const same = this.place === to && this.at[0] === at[0]; this.#through = false; this.place = same ? undefined : to; this.at = same ? [] : at; };
   /** Backstage beside the strip, read again. */
-  serve = () => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); };
+  serve = () => this.#behind(() => { this.peek('backstage'); if (this.place === 'backstage') void this.told()?.refresh(); });
   /** What Coast told them, in the open hub. What it told whoever runs it stands beside the strip, next to its own pill, while that is there. */
-  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side || this.at[0] !== 'activity') { this.peek(side, ['activity']); void this.told()?.refresh(); } return; } this.open = true; this.who = false; this.place = side; this.at = side === 'backstage' ? ['activity'] : []; };
+  hear = (side: 'activity' | 'backstage') => { if (side === 'backstage' && this.may().locked) return this.#behind(() => this.hear(side)); if (side === 'backstage' && this.strip && !this.open) { if (this.place !== side || this.at[0] !== 'activity') { this.peek(side, ['activity']); void this.told()?.refresh(); } return; } this.open = true; this.who = false; this.place = side; this.at = side === 'backstage' ? ['activity'] : []; };
   /** A page of Backstage, by its address there. Back leads through the part it stands in. */
-  see = (address: string) => { this.open = true; this.who = false; this.place = 'backstage'; this.at = trailOf(address, runningOf(this).about); void this.told()?.refresh(); };
+  see = (address: string) => this.#behind(() => { this.open = true; this.who = false; this.place = 'backstage'; this.at = trailOf(address, runningOf(this).about); void this.told()?.refresh(); });
   /** A page of the settings, by where it is in them. */
   set = (at: string[]) => { this.open = true; this.who = false; this.place = 'settings'; this.at = at; };
   /** Back to its own rows. */

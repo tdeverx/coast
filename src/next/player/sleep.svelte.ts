@@ -28,7 +28,7 @@ export class Sleep {
       return () => clearTimeout(timer);
     });
     // At the end of what plays: the next song or episode doesn't come, so there is nothing to pause. A book goes on into its next chapter, and is held there.
-    $effect(() => { if (this.#rest === 'end' && playback.ended) this.#rest = undefined; });
+    $effect(() => { if (this.#rest === 'end' && playback.ended) { playback.slept(); this.#rest = undefined; } });
     let before = 0;
     $effect(() => {
       const { book, at, paused } = listening, from = before;

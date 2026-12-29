@@ -10,6 +10,8 @@ export type Door = { id: string; name: string; note?: string; icon: IconName; al
 /** What whoever looks may see and do, and what the server has. */
 export type Has = {
   friends: boolean; requests: boolean; reports: boolean; looks: boolean; planning: boolean; screen: boolean; admin: boolean;
+  /** An admin who came in with a PIN: only the way Backstage is found, and it asks who they are. */
+  locked?: boolean;
   /** A profile in someone's home, without an account of its own. */
   managed: boolean;
   /** Someone in a home may be without lists. */

@@ -38,6 +38,8 @@ export class Playback {
   rests: () => boolean = $state.raw(() => false);
   /** The song that stayed at its end for that. */
   #rested = $state<string>();
+  /** The movie or episode whoever sleeps let end. Nothing comes after it by itself, also once the timer is over. */
+  #slept = $state<string>();
   /** It has the whole screen. */
   whole = $state(false);
   /** Someone just started it or is stopping it, so it comes and goes where it stands. Between the small player and the whole screen it moves. */
@@ -176,10 +178,12 @@ export class Playback {
   readonly #over = $derived(this.engine.player.role === 'postplay');
   /** What plays came to its end, and nothing came after it. */
   get ended() { const id = this.engine.player.session?.id; return this.#over || (!!id && this.#rested === id); }
+  /** Whoever slept until that end has it, and what is over stays over. */
+  slept = () => { this.#slept = this.engine.player.session?.id; };
   /** The next one starts by itself, when that is how this person has it and enough of this one was seen. */
   readonly #goes = $derived.by(() => {
     const { engine, next } = this, session = engine.player.session;
-    if (!session || !next?.available || next.playbackPending || engine.partyRoom || engine.sharedMode || this.#stays === session.id || this.rests() || !(page.data.user?.settings?.autoplayNext ?? true)) return false;
+    if (!session || !next?.available || next.playbackPending || engine.partyRoom || engine.sharedMode || this.#stays === session.id || this.#slept === session.id || this.rests() || !(page.data.user?.settings?.autoplayNext ?? true)) return false;
     const length = session.durationSeconds ?? engine.duration, { credits } = engine;
     return videoAutoplayReached(Math.max(engine.current, credits.reason === 'terminal' ? credits.autoplayAt : length), length, engine.playedSeconds, credits);
   });

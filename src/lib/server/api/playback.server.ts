@@ -3,6 +3,7 @@ import { AppError } from '#lib/server/security/errors.js';
 import { startPlayback, progressPlayback, recordPlaybackError, verifyPlaybackResume, playbackSegments } from '#lib/playback/service.server.js';
 import {mediaViewsForIds} from '#lib/server/queries/media.js';
 import {playbackContinuation,playbackQueue} from '#lib/playback/continuation.server.js';
+import {visibleTitles} from '#lib/server/auth/home-limits.server.js';
 import {workCards} from '#lib/collection/query.server.js';
 import * as v from 'valibot';
 import { uuid, type ApiContext } from './context.server';
@@ -23,7 +24,7 @@ export async function handlePlayback(context: ApiContext): Promise<Response | un
         return Response.json(item?await playbackQueue(uid,item,session.sequence):[],{headers:{'Cache-Control':'private, no-store'}});
       }
       if(path.length===2&&path[1]==='queued'&&method==='GET')
-        return Response.json(await workCards(uid,uid,v.parse(v.pipe(v.array(v.pipe(v.string(),v.uuid())),v.maxLength(60)),(context.url.searchParams.get('ids')??'').split(',').filter(Boolean))),{headers:{'Cache-Control':'private, no-store'}});
+        return Response.json(await workCards(uid,uid,await visibleTitles(uid,v.parse(v.pipe(v.array(v.pipe(v.string(),v.uuid())),v.maxLength(60)),(context.url.searchParams.get('ids')??'').split(',').filter(Boolean)))),{headers:{'Cache-Control':'private, no-store'}});
       if(path.length===3&&path[2]==='segments'&&method==='GET')return Response.json(await playbackSegments(uid,uuid(path[1]),context.request.signal),{headers:{'Cache-Control':'private, no-store'}});
       if (path.length === 3 && path[2] === 'subtitles') return handleSubtitles(context, true);
       if (path.length === 2 && method === 'GET') {

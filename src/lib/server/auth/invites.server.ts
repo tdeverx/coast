@@ -391,7 +391,7 @@ async function memberInviteCandidate(db:Db,userId:string) {
 
 export async function issueMemberInvite(actor:SessionUser|null, raw:unknown) {
   const user=requireUser(actor);
-  if(user.role==='admin')throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
+  if(user.role==='admin'||user.adminLocked)throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
   const {label,email}=v.parse(v.strictObject({label:v.optional(inviteLabel,''),email:v.optional(emailSchema)}),raw);
   const db=getSql();
   const preset=await memberInviteCandidate(db,user.id);
@@ -413,7 +413,7 @@ export async function issueMemberInvite(actor:SessionUser|null, raw:unknown) {
 
 export async function requestMemberInvite(actor:SessionUser|null, raw:unknown) {
   const user=requireUser(actor);
-  if(user.role==='admin')throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
+  if(user.role==='admin'||user.adminLocked)throw new AppError(409,'Create invites in Backstage, under Server, Joining.','admin_invite_workflow');
   const {note}=v.parse(v.strictObject({note:v.optional(inviteLabel,'')}),raw);
   const db=getSql();
   const asked=await db.begin(async tx=>{

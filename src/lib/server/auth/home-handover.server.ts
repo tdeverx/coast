@@ -37,8 +37,12 @@ async function requireMayOwn(user: SessionUser) {
     throw new AppError(403, `${nameOf(user)} can’t have a home yet. An admin has to allow home profiles for them first.`);
 }
 
-/** Whoever can't be opened from a picker can't stay as a profile: that would be a way around their second step, or into an admin. */
-const staysIn = async (user: SessionUser) => user.role === 'user' && !user.access?.libraryOnly && !(await secondStepsOf(user.id)).length;
+/** Why someone can't stay as a profile, if they can't: a picker must not be a way around their second step, or into an admin without a PIN. */
+async function leavesFor(db: Sql, user: SessionUser): Promise<HandoverPreview['leaves']> {
+  if (user.owner) return 'server';
+  if (user.access?.libraryOnly || (await secondStepsOf(user.id)).length) return 'step';
+  if (user.role === 'admin' && !(await db`SELECT 1 FROM profile_pins WHERE user_id=${user.id}`).length) return 'pin';
+}
 
 /**
  * A profile's libraries are named through its owner's own Jellyfin connection. This finds the same library through the new
@@ -71,14 +75,14 @@ export async function previewHandover(viewer: SessionUser, id: unknown): Promise
   await requireFeature(row.owner_id, 'homeProfiles');
   const [from, to] = await Promise.all([accountOf(db, row.owner_id), accountOf(db, row.member_id)]);
   await requireMayOwn(to);
-  const [profiles, stays, [counts]] = await Promise.all([managedOf(db, from.id), staysIn(from), db<{ linked: number; locked: boolean }[]>`
+  const [profiles, leaves, [counts]] = await Promise.all([managedOf(db, from.id), leavesFor(db, from), db<{ linked: number; locked: boolean }[]>`
     SELECT count(*)::int AS linked,EXISTS(SELECT 1 FROM profile_pins WHERE user_id=${from.id}) AS locked
     FROM home_profiles p JOIN users m ON m.id=p.member_id AND m.password_hash IS NOT NULL WHERE p.owner_id=${from.id} AND p.member_id<>${to.id}`]);
   const carry = await carrier(from.id, to.id, profiles.map(({ libraries }) => libraries));
   return {
     from: nameOf(from), to: nameOf(to), until: row.handover_until && new Date(row.handover_until) > new Date() ? new Date(row.handover_until).toISOString() : null,
     profiles: profiles.map(({ name, libraries }) => ({ name, libraries: libraries.length, kept: carry(libraries).length })),
-    linked: counts.linked, stays, locked: counts.locked,
+    linked: counts.linked, stays: !leaves, leaves, locked: counts.locked,
   };
 }
 
@@ -137,7 +141,7 @@ export async function acceptHandover(asker: Asker, id: unknown) {
     const [current] = await tx`SELECT id FROM home_profiles WHERE id=${profileId} AND owner_id=${ownerId} AND member_id=${member.id} AND handover_until>now() FOR UPDATE`;
     if (!current) throw new AppError(404, noOffer);
     if (!(await getFeatureConfig(ownerId, tx)).features.homeProfiles) throw new AppError(409, 'This home is closed at the moment.');
-    const [from, to] = [await accountOf(tx, ownerId), await accountOf(tx, member.id)], stays = await staysIn(from);
+    const [from, to] = [await accountOf(tx, ownerId), await accountOf(tx, member.id)], stays = !await leavesFor(tx, from);
     await requireMayOwn(to);
     const managed = await managedOf(tx, ownerId);
     if (managed.some(({ libraries }) => libraries.some((library) => !known.has(library)))) throw new AppError(409, 'This home just changed. Look at it again.');
