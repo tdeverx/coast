@@ -1,0 +1,50 @@
+{
+  "epoch": "player-pages-2026-12-29",
+  "baseline": "ea69de6a057c221aa80b20fa8b339e9c19ffcea6",
+  "blanketAcceptance": false,
+  "review": [
+    "The queue of a movie or episode is read for the person who plays it: twenty before it and up to a hundred and thirty after it, and titles by id are only given back when that person may see them",
+    "A party keeps one queue for movies and episodes as it did for songs; only whoever may edit it changes it, what plays has to stay in it, and every entry is checked to be a movie or episode",
+    "A change that meets a newer state of the party is sent again only while its order is still the one it was made from",
+    "How subtitles look stays on the device; nothing new is stored on the server and there is no migration",
+    "Checked with made-up titles in Chromium only, alone, as host and guest, and on a shared link"
+  ],
+  "files": {
+    "src/lib/playback/client.svelte.ts": {
+      "previous": "f006526f30b8915ab7619371953d570b12d6dca50a50ecbd364da3459a6706aa",
+      "current": "40a4a8040ba522a7b09518136ff21600a9fc51e1715ca33474a07be8a3c53502"
+    },
+    "src/lib/playback/continuation.server.ts": {
+      "previous": "ed252d479e62d0ee0f66577c83e5abf02f49fb8b4a0f391488f6cab44cca058e",
+      "current": "88c45e592be2ea51a1d29009113add8b94c2aa58dfe6e5e681533d7b39f45ce9"
+    },
+    "src/lib/playback/synced/client.svelte.ts": {
+      "previous": "2e1a550e76843bdba0e579cf351fbebc07c30e98806ef543d37881ba00c57b03",
+      "current": "8adf4163582ba0b0d7bd27440ab93ede8806a5aa3738c0b7556d2c0a8267e16f"
+    },
+    "src/lib/playback/synced/service.server.ts": {
+      "previous": "e10ae0d3d9e427bce454198a82def77ba6208cefc027bc0dd0950c05f0e42fbf",
+      "current": "b5b0641d7549c84a9773346d2d7e64f4e3888684d62959917413418d1b6e08eb"
+    },
+    "src/lib/server/api/playback.server.ts": {
+      "previous": "3fc0a832487401dac7feca2bdedba2357250d427273d1256117ead8aa5b840ef",
+      "current": "08c28d018586612955bb3c7b9eb5bb204a0dc734d06deb03e4fd845513c7c9a7"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "aa3448d7773add7681cccbdc418f1b2368a2f648de4751cd951b4503189d839d",
+      "current": "043b69ab5ede594026a681781156c668e0d47746d262f14274a658adf2a04b91"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5db936949eac470afdca0b3aa95f90df49d25ee6bcb155c07322340c15b96a6a",
+      "current": "b2e0478c040f82ac502f214a9abbd0c40e4f11921cc1f830954c1895d0a3e00a"
+    },
+    "tests/playback-continuation-db.test.ts": {
+      "previous": "e443d2579fcbf5d86a65ac67fff503721d645a348821d56408b532795560e30b",
+      "current": "e09b71d25226c53e5dee34f95664b8af442ed404bbc7badd4983b7d3be9de4d9"
+    },
+    "tests/synced-onboarding-db.test.ts": {
+      "previous": "e731bdf8ace8c8a887e9683eb90177beacb97e9d8906cf539e05f67ffffd29e0",
+      "current": "e4eb5dd3c772744c6864398dc74ac18f87342c6bb525b0026b5f5133a1b1b972"
+    }
+  }
+}
