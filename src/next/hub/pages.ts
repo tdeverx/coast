@@ -1,5 +1,6 @@
 // Which page the hub is on, for the side and for the strip.
 import type { SidePage } from 'coastal';
+import { profilePath } from '#lib/profile/url.js';
 import { titleOf } from '../settings/yours/tabs';
 import { runningOf } from '../settings/backstage/running.svelte';
 import { personHref } from '../makers/makers';
@@ -15,8 +16,9 @@ function askedOf({ requests }: Hub, at: string) {
 
 export type HubPageOf = Pick<SidePage, 'id' | 'title' | 'href' | 'named' | 'art' | 'faces' | 'from'>;
 export function pageOf(hub: Hub): HubPageOf | undefined {
-  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && `/profile/${encodeURIComponent(friend.name)}`, named: true }; }
+  if (hub.friend) { const friend = hub.friends.of(hub.friend); return { id: `friends/${hub.friend}`, title: friend?.name ?? '', href: friend && profilePath(friend.name), named: true }; }
   switch (hub.place) {
+    case 'top': return hub.editing && hub.may().social ? { id: 'top', title: 'The top of your page' } : undefined;
     case 'talk': {
       const topic = hub.topic;
       if (!topic || !hub.may().social) return;

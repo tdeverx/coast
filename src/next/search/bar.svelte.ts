@@ -8,6 +8,7 @@ import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import type { MediaView } from '#lib/ui/types.js';
+import { profilePath } from '#lib/profile/url.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { LibraryType, LibraryTypeSummary } from '#lib/library-types.js';
@@ -510,11 +511,18 @@ export class Bar {
     ...this.genres.map(this.asGenre), ...this.walls.studios.map(this.asMaker('studios')), ...this.walls.networks.map(this.asMaker('networks')),
   ];
   asWorld = ({ id, name, titles, have, seen }: WorldTile): Item => ({ id: `world-${id}`, name, icon: 'orbit', also: 'world universe timeline watch order', note: worldSays({ titles, have, seen }), kind: 'page', fit: 'half', to: `/worlds/${id}` });
-  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: `/profile/${encodeURIComponent(person.name)}` });
+  /** A direct path to your page, even before you have any friends. */
+  profiles = (): Item[] => {
+    const me = page.data.user;
+    if (!me || !this.places.some(place => place.id === 'friends')) return [];
+    const self = this.asPerson({ id: me.id, name: me.username, on: 'You', art: me.settings.profile?.avatar ?? undefined });
+    return [{ ...self, also: 'me my profile your profile you' }, ...this.#people.map(this.asPerson)];
+  };
+  asPerson = (person: Person): Item => ({ id: `person-${person.id}`, name: person.name, note: person.on, icon: 'user', kind: 'person', fit: 'row', person, to: profilePath(person.name) });
   search(text: string): Item[] {
     const titles = this.#answer?.titles ?? [], { name, find } = sourceOf('watch');
     return arrange(text, {
-      known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.#people.map(this.asPerson), ...this.settings()],
+      known: [...this.pages(), ...this.spots(), ...this.worlds.map(this.asWorld), ...this.profiles(), ...this.settings()],
       here: titles.filter(({ here }) => here).map(this.asTitle), away: titles.filter(({ here }) => !here).map(this.asOutside), before: this.#answer?.text !== text.slice(0, 200), busy: this.busy,
       onward: page.data.capabilities?.screen ? { id: 'elsewhere', name: `Search ${name} for “${text}”`, icon: 'external', kind: 'outside', fit: 'line', href: find(text) } : undefined,
     });

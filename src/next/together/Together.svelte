@@ -29,11 +29,11 @@
 {:else if piece.as === 'words'}
   {@const { review, said, name, on } = piece}
   {#snippet write()}<Button icon="star" label={said.some(one => one.word.mine) ? 'Your review' : 'Review'} onclick={() => hub.talk({ view: 'write', title: review! })} />{/snippet}
-  <Section title={name} steps end={review ? write : undefined} {onnear}>
+  <Section title={name} steps onend={piece.more} end={review ? write : undefined} {onnear}>
     {#each said as one (one.word.id)}<Thought {one} {on} />{/each}
   </Section>
 {:else if piece.as === 'waiting'}
-  <Section title="Waiting for you" steps {onnear}>
+  <Section title="Waiting for you" steps {onnear} onend={piece.more}>
     {#each piece.items as { title, count } (title.id)}
       <Title title={{ ...title, line: waitingFor(count) }} caption onopen={() => read(about(title))} />
     {/each}

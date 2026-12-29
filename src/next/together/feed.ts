@@ -1,4 +1,5 @@
 import type { Face } from 'coastal';
+import { profilePath } from '#lib/profile/url.js';
 import type { PlannedParty } from '#lib/planning/parties.js';
 import type { Highlights } from '#lib/social/highlights.js';
 import type { WordCards } from '#lib/social/words.js';
@@ -8,12 +9,10 @@ import type { Spec } from '../page/sheet';
 import { shownOf } from '../titles';
 import { together, type EventCard, type Said } from './model';
 
-export const profileOf = (name: string) => `/profile/${encodeURIComponent(name)}`;
-
 export function people(all: Known[], name = 'Friends'): Spec {
   return {
     key: 'friends', as: 'people', name, people: all.map(({ id, name, doing, art, status, seen }) => ({
-      id, name, art, href: profileOf(name), line: doing ? `On ${doing.name}` : seen ?? status?.label ?? 'Offline',
+      id, name, art, href: profilePath(name), line: doing ? `On ${doing.name}` : seen ?? status?.label ?? 'Offline',
     })),
   };
 }

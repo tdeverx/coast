@@ -61,6 +61,7 @@ export type Spec = {
   /** Titles side by side. `guide`: the parts of one thing, where what you have seen is worth knowing whichever badges you picked. `onpick`: a press brings one up to the top in place of opening its page. */
   | (Named & { as: 'cards'; cards: One[]; at?: number; large?: boolean; still?: boolean; guide?: boolean; caption?: boolean; here?: string; onpick?: (id: string) => void; onlook?: (id: string) => void; waits?: boolean })
   | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onpick: (id: string) => void; onlook: (id: string) => void }
+  | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
   | (Named & { as: 'clips'; clips: { id: string; name: string; art: string[] }[]; here?: string; onpick: (id: string) => void; onlook?: (id: string) => void })
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
@@ -77,7 +78,7 @@ export type Spec = {
   | { as: 'together'; piece: Piece }
   /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
-  | { as: 'progress'; filter: Filter; onfilled?: (filled: boolean) => void }
+  | { as: 'progress'; filter: Filter; username?: string; onfilled?: (filled: boolean) => void }
   | { as: 'places' } | { as: 'mine' }
   /** Rows one after the other, for as long as someone scrolls or until they are through. `fixed`: the rows only this page has. `had`: someone comes back to it, so it is there at once and as long as it was. */
   | { as: 'visit'; visit: () => Visit; fixed?: (one: Fixed) => Spec | undefined; had?: boolean }
@@ -132,6 +133,7 @@ export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as 
 export function there(one: Spec): boolean {
   switch (one.as) {
     case 'cards': return !!one.waits || one.cards.length > 0;
+    case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
     case 'clips': return one.clips.length > 0;
     case 'decks': case 'records': return one.decks.length > 0;

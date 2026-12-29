@@ -20,11 +20,11 @@ export type Round = { title: Shown; words: Word[]; waiting: number; bare?: boole
 export type EventCard = { id: string; title: Shown; who: Face[]; rank?: number };
 export type Piece =
   | { as: 'comments'; round: Round }
-  | { as: 'words'; name: string; said: Said[]; on?: 'person' | 'thing'; review?: Topic }
+  | { as: 'words'; name: string; said: Said[]; on?: 'person' | 'thing'; review?: Topic; more?: () => void }
   | { as: 'events'; name: string; items: EventCard[]; wide?: boolean }
   | { as: 'watching'; people: Known[]; onProfile?: boolean }
   | { as: 'nights'; name: string; nights: PlannedParty[]; plan?: boolean }
-  | { as: 'waiting'; items: { title: Shown; count: number }[] }
+  | { as: 'waiting'; more?: () => void; items: { title: Shown; count: number }[] }
   | { as: 'prompt'; item: ShelfItem; with?: Known }
   | { as: 'more'; again?: () => void }
   | { as: 'empty' };

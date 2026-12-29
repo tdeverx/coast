@@ -11,11 +11,13 @@
   import Title from '../card/Title.svelte';
   import { Row } from '../rows.svelte';
   import { shownOf } from '../titles';
-  import { partsFor } from './parts.svelte';
+  import { Parts, partsFor } from './parts.svelte';
   import { atEpisode, hrefOf, keyOf, lies, partOf, partsOf, pathOf, typeOf, viewOf, viewsOf, type Filter, type View } from './views';
-  let { who, known, revision, filter, onclear, onnear, onfilled }: {
+  let { who, username, known, revision, filter, onclear, onnear, onfilled }: {
     /** Whose it is. The page behind it opens on the part this is on. */
     who: string;
+    /** A profile has its own parts and never keeps another person's progress across visits. */
+    username?: string;
     known?: Known;
     /** Changes when what you watched, kept or liked has. */
     revision: string;
@@ -27,7 +29,9 @@
     /** Hears whether there is anything in it at all, once that is known. */
     onfilled?: (filled: boolean) => void;
   } = $props();
-  const views = $derived(viewsOf(false, filter.type)), parts = $derived(partsFor(who, filter.type));
+  const personal = new Parts();
+  const views = $derived(viewsOf(!!username, filter.type));
+  const parts = $derived(username ? personal : partsFor(who, filter.type));
   const filtered = $derived(!!onclear && (filter.here || filter.type !== 'all'));
   const shown = $derived(keyOf(parts.view, filter));
 
@@ -38,9 +42,14 @@
   async function load(which: string, now: string) {
     const part = partOf(which), of = `${now} ${which.slice(part.length)}`, asks = filter;
     // Which parts are filled is asked along once, and again when that may have changed.
-    await row.load(pathOf(part, asks, { page: '1', preview: 'true', ...(counted !== of && { segments: 'true' }) }), true);
+    if (username && counted !== of) kept = {};
+    await row.load(pathOf(part, asks, { page: '1', preview: 'true', ...(counted !== of && { segments: 'true' }) }, username), true);
     const answer = row.answer;
-    if (!answer || shown !== which) return;
+    if (shown !== which || row.busy) return;
+    if (!answer) {
+      if (username && !row.failed) { parts.count([], now); onfilled?.(false); }
+      return;
+    }
     if (answer.availableViews) { counted = of; parts.count(answer.availableViews.map(viewOf), now); onfilled?.(answer.availableViews.length > 0); }
     // With nothing in the part that was asked for, the server answers with the first that has something.
     const got = viewOf(answer.view);
@@ -61,7 +70,7 @@
 {/snippet}
 
 {#if !parts.filled || parts.filled.length}
-  <Section title="Progress" href={hrefOf(filter.type)} {onnear} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
+  <Section title="Progress" href={username ? undefined : hrefOf(filter.type)} {onnear} {shown} {end} instead={!items ? (row.failed ? nothing : waiting) : items.length ? undefined : nothing}>
     {#snippet children(which)}
       {@const part = partOf(which)}
       {#each kept[which] ?? [] as item (item.entryId ?? item.id)}<Title title={shownOf(item, atEpisode(part))} wide={lies(part, filter.type)} caption {known} />{/each}

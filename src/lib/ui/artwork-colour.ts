@@ -91,7 +91,20 @@ function artworkColourAction(property: string, sample: (pixels: Uint8ClampedArra
     };
   }
 
-  return (node: HTMLElement, initial: string[]) => {
+  function watch(urls: string[], found: (colour: string) => void) {
+    let dispose = () => {};
+    function load(index: number) {
+      const url = urls[index];
+      if (!url) return;
+      const receive: Listener = colour => colour ? found(colour) : load(index + 1);
+      if (colours.has(url)) receive(colours.get(url) ?? null);
+      else dispose = subscribe(url, receive);
+    }
+    load(0);
+    return () => dispose();
+  }
+
+  function action(node: HTMLElement, initial: string[]) {
     let source = '';
     let dispose = () => {};
     function update(candidates: string[]) {
@@ -101,18 +114,12 @@ function artworkColourAction(property: string, sample: (pixels: Uint8ClampedArra
       dispose();
       source = key;
       node.style.removeProperty(property);
-      function load(index: number) {
-        const url = urls[index];
-        if (!url) return;
-        const receive: Listener = colour => colour ? node.style.setProperty(property, colour) : load(index + 1);
-        if (colours.has(url)) receive(colours.get(url) ?? null);
-        else dispose = subscribe(url, receive);
-      }
-      load(0);
+      dispose = watch(urls, colour => node.style.setProperty(property, colour));
     }
     update(initial);
     return { update, destroy() { dispose(); node.style.removeProperty(property); } };
-  };
+  }
+  return { action, watch };
 }
-export const artworkColour = artworkColourAction('--artwork-colour', prominentColour);
-export const artworkShimmerColour = artworkColourAction('--artwork-shimmer-colour', shimmerColour);
+export const { action: artworkColour, watch: watchArtworkColour } = artworkColourAction('--artwork-colour', prominentColour);
+export const { action: artworkShimmerColour } = artworkColourAction('--artwork-shimmer-colour', shimmerColour);
