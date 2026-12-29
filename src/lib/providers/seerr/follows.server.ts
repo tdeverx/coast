@@ -3,6 +3,7 @@
 // own round. Either way it is a request like any other, so it waits its turn where requests do.
 import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
+import { visibleTitles } from '#lib/server/auth/home-limits.server.js';
 import { requireFeature } from '#lib/server/features.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { track } from '#lib/core/tracking/service.server.js';
@@ -39,6 +40,7 @@ export async function followShow(userId: string, raw: unknown) {
   const { mediaId, on, mode, instanceId, is4k, watchlist, removeWatched } = v.parse(v.object({ mediaId: uuid, on: v.boolean(), mode: v.optional(v.picklist(['new', 'auto']), 'new'), instanceId: v.optional(uuid), is4k: v.optional(v.boolean(), false), watchlist: v.optional(v.boolean(), false), removeWatched: v.optional(v.boolean(), false) }), raw), db = getSql();
   if (!on) { await db`delete from request_follows where user_id = ${userId} and media_id = ${mediaId}`; return { follows: false }; }
   const [show] = await db`select 1 from media where id = ${mediaId} and kind = 'show'`;
+  if (homeOwnerId && !(await visibleTitles(userId, [mediaId])).length) throw new AppError(404, 'This title is unavailable in your library.');
   const [instance] = await db<{ id: string }[]>`select i.id from provider_instances i join provider_connections c on c.instance_id = i.id and c.user_id = ${userId} and c.status = 'connected'
     where i.provider = 'seerr' and i.enabled and (${instanceId ?? null}::uuid is null or i.id = ${instanceId ?? null}::uuid) order by i.created_at limit 1`;
   if (!show || !instance) throw new AppError(409, 'New seasons of this can’t be asked for.');

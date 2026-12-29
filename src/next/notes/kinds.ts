@@ -260,6 +260,8 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     case 'request-bump': return told({ faces, icon: 'ticket', art, title: entry.actor && title ? `${who} still wants ${title}` : entry.title, line: entry.body && entry.body !== title && media ? entry.body : 'They bumped their request' }, { side: 'backstage', from: { kind: 'requests' }, open: subjectId ? `/requests?answer=${subjectId}` : '/requests', same: `bump ${subjectId}`, about: title || undefined });
     // It was asked for with "Automatic removal", and everyone who wanted it is done with it.
     case 'request-remove': return told({ icon: 'trash', art, title: entry.title, line: entry.body ?? undefined }, { side: 'backstage', from: { kind: 'requests' }, open: media?.href, same: `remove ${subjectId}`, about: title || undefined });
+    // A profile in their home wants something, and they answer first.
+    case 'home-request': return told({ faces, icon: 'ticket', art, title: entry.title || 'A request from your home', line: 'Needs your yes' }, { from: { kind: 'requests' }, open: subjectId ? `/requests?answer=${subjectId}` : '/requests', same: `home ${subjectId}`, about: title || undefined });
     case 'availability': {
       const name = media?.title ?? first(/^(.+) was added to your library$/, entry.title) ?? 'Something new';
       return told({ art, icon: 'collection', title: `${name} is here`, line: 'You kept it for later' }, { kin: 'here', about: name, from: { kind: 'new' }, answers: play(entry, name, can) });

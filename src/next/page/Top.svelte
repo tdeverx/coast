@@ -31,14 +31,14 @@
     <TitleMenu {title} now={facts} {can} ahead={title.away && can.request}>
       {#snippet children(menu, behind, request, it, send)}
         {#if main.length}{@render first(main)}
-        {:else if facts.comes && it}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
+        {:else if facts.comes && it && can.keep}<Button material="clear" icon="bell" label="Tell me" pressed={it.active.watchlist} whenOn={{ icon: 'check', label: 'You will hear' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
         {:else if behind.request && title.away}<Button material="clear" icon="download" label={facts.request === 'asked' ? 'Requested' : facts.request === 'coming' ? 'On its way' : 'Request'} onclick={request ?? (() => asking.open(title.id))} />{/if}
-        {#if it && stars}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
+        {#if it && stars && can.rate}<Rating label="Your stars" value={facts.rating ?? 0} disabled={it.working} onchange={(rating) => it.rate(rating || null)} />{/if}
         {@render beside()}
         {#if it && keeps}
-          {#if part}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
-          {:else}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
-          <Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />
+          {#if part && can.all}<Button bare material="none" icon="check" label="Mark as watched" pressed={it.active.watched} whenOn={{ icon: 'checkCircle', label: 'Watched' }} disabled={it.working || !!facts.comes} onclick={() => (it.active.watched ? it.unwatched() : it.watched('now'))} />
+          {:else if can.keep}<Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />{/if}
+          {#if can.keep}<Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />{/if}
         {/if}
         {#if send && keeps}<Button bare material="none" icon="send" label="Send to a friend" onclick={send} />{/if}
         {#if menu}<Button bare material="none" icon="more" label="More" {menu} />{/if}

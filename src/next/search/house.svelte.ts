@@ -21,7 +21,9 @@ export class House {
   ask = () => {
     if (this.#asked) return;
     this.#asked = true;
-    void this.#lists?.load();
+    if (this.has().lists) void this.#lists?.load();
+    // A profile in someone's home has no accounts elsewhere.
+    if (this.has().managed) return;
     void api<Login[]>('providers', undefined, 'GET').then((all) => { this.#accounts = entries(all).map(({ id }) => id); }, () => {});
     if (!this.has().admin) return;
     const running = runningOf(this.hub), of = (area: string) => this.reaches(area);

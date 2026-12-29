@@ -56,10 +56,13 @@ test('nobody signed in, or only looking, can do nothing', () => {
 
 test('what is switched off is not offered, and the rest follows the classic menu', () => {
   const member = canOf({ user: { role: 'user' }, capabilities: { playback: true, social: false, requests: false }, experiments: { planning: true }, experimentalParties: true, playbackSharing: false });
-  expect(member).toEqual({ use: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, links: false, admin: false });
+  expect(member).toEqual({ use: true, all: true, keep: true, rate: true, lists: true, trailers: true, play: true, subtitles: true, checkIn: true, social: false, plan: true, parties: true, request: false, links: false, admin: false });
   const admin = canOf({ user: { role: 'admin' }, capabilities: {}, experiments: null, experimentalParties: true, playbackSharing: true });
   expect(admin).toMatchObject({ admin: true, plan: false, parties: false, links: true, request: true });
-  expect(canOf({ user: { role: 'user', access: { libraryOnly: true } }, capabilities: {} })).toMatchObject({ play: true, subtitles: false });
+  expect(canOf({ user: { role: 'user', access: { libraryOnly: true } }, capabilities: {} })).toMatchObject({ play: true, request: true, subtitles: false, all: false, keep: false, rate: false, lists: false, trailers: false });
+  const home = { user: { role: 'user', access: { libraryOnly: true } }, capabilities: {}, homeParts: { later: true, ratings: false, lists: true, trailers: true, friends: true, discover: false } };
+  expect(canOf(home)).toMatchObject({ all: false, keep: true, rate: false, lists: true, trailers: true });
+  expect(Object.values(canOf(home, true)).some(Boolean)).toBe(false);
 });
 
 test('what was done is said about the title, unless it has a line of its own', () => {

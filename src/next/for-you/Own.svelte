@@ -4,6 +4,8 @@
 -->
 <script lang="ts">
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { canOf } from '../card/menu/can';
   import { Button, Card, Cutout, Deck, Empty, Guide, Heads, Hero, Rank, Rating, Section, Stack, Stub, Swap, Text, Waiting, World } from 'coastal';
   import { makerHref } from '#lib/media/makers.js';
   import { getProviderGenre } from '#lib/recommendations/row-catalog.js';
@@ -82,8 +84,8 @@
       case 'collection': case 'collections': return 'Collections';
     }
   });
-  /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. */
-  const leads = $derived(own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show');
+  /** Only movies and shows have a page for each genre, and only words that lead somewhere are cut out. A profile that only gets what its home allows has neither. */
+  const leads = $derived(canOf(page.data).all && (own.row !== 'genre' || !own.kind || own.kind === 'movie' || own.kind === 'show'));
   const says = $derived(own.row === 'loved' ? (cards.length ? lovedSays : undefined) : own.row === 'like' || own.row === 'because' ? likeSays : own.row === 'before' ? (all?.next ? beforeSays : undefined) : own.row === 'meets' ? (all?.meet ? meetSays : undefined) : own.row === 'genre' || own.row === 'by' ? (cards.length && leads ? genreSays : undefined) : own.row === 'stars' ? starsSay : own.row === 'in-time' ? timeSays : undefined);
   /** People stand in circles. */
   const circles = $derived(own.row === 'music' && own.of === 'artists');

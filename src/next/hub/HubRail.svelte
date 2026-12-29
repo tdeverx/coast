@@ -9,7 +9,7 @@
     /** There is room for it and nothing else has the screen. */
     there?: boolean;
   } = $props();
-  const friends = $derived(hub.may().social ? hub.friends.all.map(({ id, name, note }) => ({ ...note, actions: [hub.friends.pinned({ id }) ? { text: `Unpin ${name}`, icon: 'unpin' as const, run: () => hub.friends.pin({ id }) } : { text: `Pin ${name} to the top`, icon: 'pin' as const, run: () => hub.friends.pin({ id }) }], open: () => hub.peek('friends', [id]) })) : []);
+  const friends = $derived(hub.may().friends ? hub.friends.all.map(({ id, name, note }) => ({ ...note, actions: [hub.friends.pinned({ id }) ? { text: `Unpin ${name}`, icon: 'unpin' as const, run: () => hub.friends.pin({ id }) } : { text: `Pin ${name} to the top`, icon: 'pin' as const, run: () => hub.friends.pin({ id }) }], open: () => hub.peek('friends', [id]) })) : []);
   /** Only whoever runs the server has it. What needs them comes out of it, the rest is its number. */
   const server = $derived(hub.pinned.find(({ id }) => id === 'server')), last = $derived(server && { ...server, open: hub.serve });
   const told = $derived(hub.told());

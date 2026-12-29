@@ -25,8 +25,11 @@ export async function handleRequests(context: ApiContext): Promise<Response | un
         // Everyone's requests are for admins who get into Requests. Another admin sees their own, as a member does.
         const admin=levelOf(context.user,(await getConfig()).adminAreas,'requests')!=='hidden';
         const data=await requestList(uid,options.page,undefined,{...options,pageSize:options.preview?ROW_BATCH_SIZE:PAGE_SIZE,allUsers:admin,summarizeStates:true},context.request.signal);
+        // What the profiles of their home ask for is theirs to answer. An admin has it among the others.
+        const home=options.preview&&!admin?await requestList(uid,1,undefined,{state:'pending',pageSize:ROW_BATCH_SIZE,home:true},context.request.signal):undefined;
         context.request.signal.throwIfAborted();
-        result={page:data.page,pages:data.pages,total:data.total,availableStates:data.availableStates,items:data.requests.flatMap(request=>request.item?[requestFeedCard(request.item,request,admin?request.requester:undefined)]:[])};
+        const cards=(list:typeof data,who:boolean)=>list.requests.flatMap(request=>request.item?[requestFeedCard(request.item,request,who?request.requester:undefined)]:[]);
+        result={page:data.page,pages:data.pages,total:data.total,availableStates:data.availableStates,items:cards(data,admin),home:home?.total?{total:home.total,items:cards(home,true)}:undefined};
       }else if (path[1] === 'options' && method === 'GET') {
         const options = await requestOptions(uid, uuid(url.searchParams.get('mediaId')), context.request.signal);
         result = {

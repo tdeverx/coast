@@ -141,7 +141,7 @@ export const homeProfiles = pgTable('home_profiles', {
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
-  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
+  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'parts'>>().notNull().default({jellyfin:{}}),
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),
@@ -1213,11 +1213,16 @@ export const mediaRequests = pgTable(
     // It may go once it is watched, and when admins were told so.
     removeWatched: boolean('remove_watched').notNull().default(false),
     removeToldAt: timestamp('remove_told_at', { withTimezone: true }),
+    // A managed profile asked for it, and the owner of its home hasn't said yes. Until then nothing sends it and no admin is asked.
+    homeWaits: boolean('home_waits').notNull().default(false),
+    // Which owner said yes to that. An owner who answers requests in Seerr too isn't asked there again.
+    homeYesBy: uuid('home_yes_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     index('requests_user_idx').on(t.userId, t.createdAt),
+    index('requests_home_waits_idx').on(t.userId).where(sql`${t.homeWaits}`),
     index('requests_destination_idx').on(t.mediaId, t.instanceId),
   ]
 );

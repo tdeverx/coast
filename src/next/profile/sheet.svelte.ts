@@ -64,12 +64,12 @@ export const profile = (username: string): Fill => hands => {
     }
   }
   const one = $derived(answer && !answer.closed ? answer : undefined);
-  const friend = $derived(one?.friend && hub.friends.all.find(person => person.id === one?.id) || undefined);
+  const friend = $derived(one?.friend && hub.friends.accounts.find(person => person.id === one?.id) || undefined);
   // The first roster and the profile arrive independently. Only a later change in membership needs a new read.
   let membership: boolean | undefined;
   $effect(() => {
     if (!hub.friends.ready) return;
-    const isFriend = hub.friends.all.some(person => person.name.toLowerCase() === username.toLowerCase());
+    const isFriend = hub.friends.accounts.some(person => person.name.toLowerCase() === username.toLowerCase());
     if (membership !== undefined && membership !== isFriend) {
       pages = [];
       answer = undefined;
@@ -182,7 +182,7 @@ export const profile = (username: string): Fill => hands => {
     if (away) return { main: [{ icon: 'eye', label: 'Back to yours', onclick: () => seeAs(false) }] };
     if (one?.edit) return {
       main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }],
-      more: hub.friends.all.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }] : [],
+      more: hub.friends.accounts.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }] : [],
     };
     if (answer?.closed) return { main: [{
       icon: 'eye', label: answer.asked ? 'Asked' : 'Ask to see it', disabled: answer.asked, busy: asking, whenBusy: { label: 'Asking' }, onclick: () => void ask(),
@@ -225,7 +225,7 @@ export const profile = (username: string): Fill => hands => {
       one!.mine || party.host.id === one!.id || party.asked.some(person => person.id === one!.id && person.answer !== 'no')) : [];
     if (nights.length) rows.push(together('plans', { as: 'nights', name: 'Planned together', nights }));
     if (been.length) rows.push(together('been', { as: 'been', name: one.mine ? 'Nights with friends' : 'Nights together', nights: been }));
-    if (one.mine) rows.push(people(hub.friends.all));
+    if (one.mine) rows.push(people(hub.friends.accounts));
     return rows;
   });
   const waits = $derived<Sheet['waits']>(answer ? undefined : { stage, what: 'profile', again });

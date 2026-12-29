@@ -20,7 +20,7 @@ import type { Talk } from '../together/model';
 
 export type HubPlace = 'settings' | 'activity' | 'friends' | 'party' | 'person' | 'backstage' | 'requests' | 'planning' | 'list' | 'talk' | 'top';
 /** What whoever looks may see and do. */
-export type May = { social: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
+export type May = { social: boolean; /** Has friends in the hub. A profile without an account can have those of its home, and nothing else of `social`. */ friends: boolean; parties: boolean; /** Parties for later, with friends who are asked first. */ planning: boolean; requests: boolean; admin: boolean };
 type Kept = { miniSidebar?: boolean; pinnedFriends?: string[] };
 
 export class Hub {
@@ -174,12 +174,12 @@ export class Hub {
     if (Date.now() - this.#looked < 5000) return;
     this.#looked = Date.now();
     void this.going.read(); void this.planning.read();
-    if (this.may().social) void this.friends.read();
+    if (this.may().friends) void this.friends.read();
   }
   watch = (strip: () => boolean) => {
     this.#looked = Date.now();
-    const seen = () => this.open || strip(), { social } = this.may();
-    const stops = [this.going.watch(seen, () => this.open), this.planning.watch(seen, () => this.open && this.place === 'planning'), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(social ? [this.friends.watch(seen)] : [])];
+    const seen = () => this.open || strip(), { friends } = this.may();
+    const stops = [this.going.watch(seen, () => this.open), this.planning.watch(seen, () => this.open && this.place === 'planning'), ...(this.may().requests ? [this.requests.watch(() => this.open && this.place === 'requests')] : []), ...(friends ? [this.friends.watch(seen)] : [])];
     return () => stops.forEach((stop) => stop());
   };
 }
