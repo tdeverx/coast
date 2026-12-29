@@ -1,0 +1,30 @@
+{
+  "epoch": "award-studio-2026-12-29",
+  "baseline": "ea69de6a057c221aa80b20fa8b339e9c19ffcea6",
+  "blanketAcceptance": false,
+  "review": [
+    "The new interface gets the award studio as a page of Backstage; it loads its page, the 3D library and the awards only when that address is opened",
+    "It is for admins who look after the server, and reads TMDB through the same artwork routes as the old awards lab; it writes nothing on the server",
+    "The award, its artwork and the diary moved out of the old lab so both use one copy; the old lab keeps its look and its handling",
+    "The reference inventory names the moved award stage and counts the one more place that uses it",
+    "Checked with made-up titles in the running app and a database of its own, desktop and phone; no real TMDB connection was used"
+  ],
+  "files": {
+    "docs/design.md": {
+      "previous": "74e3166c8a7ddb4400b3825dbc71b8a458d23745a66d47bb5c5553cac355fe7b",
+      "current": "f367b600717675eed93ad9021d51214f7aab39aafe31f30a5a7eb1b3e4d2b458"
+    },
+    "scripts/ui-inventory.ts": {
+      "previous": "6a3cb994581b314c428cb4de9d06a3c80e38349466346913b354916f291b583a",
+      "current": "4025d9719e59244f74544b90c55ec61d921a846f9c35da22a0cb8a323ba63b7e"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "aa3448d7773add7681cccbdc418f1b2368a2f648de4751cd951b4503189d839d",
+      "current": "ef20aaacc29dba6fe9b172f7221dc5f90d9d224070b95691210d8408d5c426d6"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "5db936949eac470afdca0b3aa95f90df49d25ee6bcb155c07322340c15b96a6a",
+      "current": "decd30eddc9da38c9563d48c06f2298a71ea305d717ff3a02ec316bdce529cf9"
+    }
+  }
+}
