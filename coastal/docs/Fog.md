@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-Fog over the page. It lies low and comes apart on its way up, drifts with the wind, and rests on the top edge of whatever stands on the page. A pointer parts it, and it closes again. Glass is in front of it. The glass never sees it and never redraws for it.
+Fog over the page. It lies low and comes apart on its way up, drifts with the wind, and rests on the top edge of whatever stands on the page. It curls and swirls round a pointer that goes through it, and settles again. Glass is in front of it. The glass never sees it and never redraws for it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -25,9 +25,10 @@ Once per screen, in the same layer as [Weather](Weather.md), and it can go with 
 
 - It is thick at the foot of the screen and comes apart on its way up, and drifts slowly even without any wind. Over what stands on the page it is thinner, and it rests on the top edge of it.
 - Glass is in front of it: only a little of it is seen there, so a label stays easy to read. The words of the page are behind it. At full `strength` they get paler low on the screen.
-- A pointer parts it, and it closes again. `air.linger` says how long that takes, `air.wind` where it goes, and `air.gravity` keeps it down.
+- It curls and swirls round a pointer that goes through it, like smoke behind a hand: more the faster that goes. After some seconds it has settled. `air.linger` says how long that takes, `air.wind` where it goes, and `air.gravity` keeps it down.
+- The swirl is air worked out in a coarse grid (`effects/fog-swirl.ts`), only while something stirs it. Left alone it costs nothing.
 - With several `colours` each bank takes another and they run into each other: green and violet, for a Halloween night.
 - With `shown` off it thins out, and then all of it is gone. Do that while a film plays.
 - With reduced motion there is none at all.
 - It is worked out in one point for every six px each way and spread over the screen, so a large screen costs little more than a small one. It draws with every picture for as long as it is there. The glass never redraws for it, because it is marked `data-lg-ignore`.
-- What can be set is in `effectSettings.fog`. Its shape is in `effects/fog-card.ts`, how it drifts and parts in `effects/fog.ts`.
+- What can be set is in `effectSettings.fog`. Its shape is in `effects/fog-card.ts`, how it drifts in `effects/fog.ts`.

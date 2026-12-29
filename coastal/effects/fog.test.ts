@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { Fog, GAPS } from './fog';
+import { Fog } from './fog';
 
 const fog = () => { const it = new Fog(); Object.assign(it, { width: 1440, height: 900, strength: 0.65 }); it.come(true); return it; };
 const run = (it: Fog, seconds: number) => { for (let t = 0; t < seconds; t += 1 / 60) it.step(1 / 60); };
@@ -11,12 +11,14 @@ test('it rolls in, and thins out until nothing is left', () => {
   it.come(false); run(it, 1); expect(it.here).toBeGreaterThan(0); expect(it.gone).toBe(false);
   run(it, 2); expect(it.gone).toBe(true);
 });
-test('a pointer parts it, never in too many places, and it closes again', () => {
+test('it turns after a push for a while and then sleeps, and what comes between two pictures is one push', () => {
   const it = fog();
-  it.stir(100, 100, 10); expect(it.gaps).toHaveLength(0);
-  for (let i = 0; i < 40; i++) it.stir(100 + 50 * i, 100, 600);
-  expect(it.gaps).toHaveLength(GAPS);
-  run(it, 3); expect(it.gaps).toHaveLength(0);
+  it.stir(100, 100, 100, 101, 0, 5); expect(it.stirred).toBe(false); expect(it.pushed()).toBeUndefined();
+  it.stir(100, 100, 120, 100, 600, 0); it.stir(120, 100, 150, 110, 5000, 300);
+  expect(it.stirred).toBe(true);
+  expect(it.pushed()).toMatchObject({ fromX: 100, fromY: 100, x: 150, y: 110, vx: 1300 });
+  expect(it.pushed()).toBeUndefined();
+  run(it, 20); expect(it.stirred).toBe(false);
 });
 test('wind takes it along, either way, and heavy air keeps it down', () => {
   const [left, right] = [fog(), fog()];

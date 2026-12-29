@@ -3,15 +3,15 @@ import type { Blown } from './settings';
 import type { Ledge } from './weather';
 import { effectInks, type EffectInk } from './inks';
 
-/** Where something went through it: a hole that drifts along and closes again. `left` goes from 1 to 0. */
-export type Gap = { x: number; y: number; r: number; left: number };
-/** The most holes at once, as many as the shader looks at. */
-export const GAPS = 14;
-/** How long one stays open, in seconds. */
-const OPEN = 2.6;
+/** The way something took through it since the last picture, and how fast, in px a second. `much` is how hard it pushes, 0 to 1. */
+export type Push = { fromX: number; fromY: number; x: number; y: number; vx: number; vy: number; much: number };
+/** How long it goes on turning after that, in seconds. */
+const TURNS = 9;
+/** How far apart the curls behind it are, in px, by about three. */
+const CURL = 24;
 const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.max(low, value));
 
-/** What fog does, apart from any page: how far it has drifted, and where it is parted. Its shape is worked out on the graphics card (`fog-card.ts`). */
+/** What fog does, apart from any page: how far it has drifted, and what pushes it. Its shape and how it swirls are worked out on the graphics card (`fog-card.ts`, `fog-swirl.ts`). */
 export class Fog implements Landing, Blown {
   /** 0 to 1, both. */
   strength = 0;
@@ -28,7 +28,11 @@ export class Fog implements Landing, Blown {
   now = 0;
   /** How far the wind has taken it, in px. */
   drift = 0;
-  gaps: Gap[] = [];
+  /** How long it is still turning, in seconds. */
+  #turns = 0;
+  #push?: Push;
+  /** How far whatever stirs it has gone. */
+  #way = 0;
   ledges = new Map<unknown, Ledge>();
   #here = 0;
   #there = false;
@@ -40,24 +44,28 @@ export class Fog implements Landing, Blown {
   place(ledge: Ledge, box: Ledge['box']) { ledge.box = box; }
   /** How far up it stands, as a share of the screen. Heavy air keeps it down. */
   get rises() { return clamp(this.stands / Math.sqrt(this.gravity), 0, 1.2); }
+  /** How fast it drifts. It creeps along by itself, or it would stand like a picture. */
+  get pace() { return 7 + this.wind * 0.6; }
+  get stirred() { return this.#turns > 0; }
   get inks() { return this.colours.length ? this.colours : effectInks.slice(1, 2); }
 
   step(time: number) {
     const dt = Math.min(time, 0.1);
     this.now += dt;
     this.#here = clamp(this.#here + (dt / 2.4) * (this.#there ? 1 : -1));
-    // It creeps along by itself, or it would stand like a picture.
-    const pace = 7 + this.wind * 0.6;
-    this.drift += pace * dt;
-    for (const gap of this.gaps) { gap.left -= dt / (OPEN * this.linger); gap.x += pace * dt; gap.r += 16 * dt; }
-    this.gaps = this.gaps.filter(({ left }) => left > 0);
+    this.drift += this.pace * dt;
+    this.#turns = Math.max(0, this.#turns - dt);
   }
-  /** Something went past here, this fast in px a second. */
-  stir(x: number, y: number, speed: number) {
-    const last = this.gaps.at(-1), much = clamp(speed / 700, 0, 1);
-    if (much < 0.08) return;
-    if (last && Math.hypot(last.x - x, last.y - y) < 38) { last.left = Math.max(last.left, 0.4 + 0.6 * much); return; }
-    if (this.gaps.length >= GAPS) this.gaps.shift();
-    this.gaps.push({ x, y, r: 60 + 60 * much, left: 0.4 + 0.6 * much });
+  /** Something went from there to here, this fast. What comes in between two pictures is one push. */
+  stir(fromX: number, fromY: number, x: number, y: number, vx: number, vy: number) {
+    const much = clamp(Math.hypot(vx, vy) / 260, 0, 0.9);
+    if (much < 0.05) return;
+    // Air comes round behind it now on one side and now on the other, so it leaves a row of curls that turn against each other.
+    this.#way += Math.hypot(x - fromX, y - fromY);
+    const side = 0.75 * Math.sin(this.#way / CURL); [vx, vy] = [vx - side * vy, vy + side * vx];
+    this.#push = { fromX: this.#push?.fromX ?? fromX, fromY: this.#push?.fromY ?? fromY, x, y, vx: clamp(vx, -1300, 1300), vy: clamp(vy, -1300, 1300), much };
+    this.#turns = TURNS * this.linger;
   }
+  /** What pushed it since it was last asked. */
+  pushed() { const push = this.#push; this.#push = undefined; return push; }
 }

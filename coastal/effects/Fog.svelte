@@ -1,5 +1,5 @@
 <!--
-  Fog over the page. It lies low and comes apart on its way up, drifts with the wind, and rests on the top edge of whatever stands on the page. A pointer parts it, and it closes again.
+  Fog over the page. It lies low and comes apart on its way up, drifts with the wind, and rests on the top edge of whatever stands on the page. It curls and swirls round a pointer that goes through it, and settles again.
   Glass is in front of it. The glass never sees it and never redraws for it.
 -->
 <script lang="ts">
@@ -49,16 +49,18 @@
       fog.width = canvas.clientWidth; fog.height = canvas.clientHeight;
       const covers = ledges.read().filter(({ shows }) => !shows);
       Object.assign(fog, blown(air, performance.now() / 1000));
-      fog.step(passed);
+      const time = Math.min(passed, 0.1);
+      fog.step(time);
       passed = 0;
       const page = [...fog.ledges.values()].filter(({ layer, box, share }) => layer === PAGE && share > 0.5 && box.width && box.y < fog.height + 40 && box.y + box.height > -40 && box.x < fog.width && box.x + box.width > 0);
-      card.draw(fog, page, covers, Math.min(devicePixelRatio, 2));
+      // Nothing in it is sharp but where glass takes it away, so one point for each px is enough, on a fine screen too.
+      card.draw(fog, time, page, covers, 1);
       if (fog.gone) made = false;
     }, probe);
     let last: PointerEvent | undefined;
     const move = (event: PointerEvent) => {
       const time = last ? (event.timeStamp - last.timeStamp) / 1000 : 0;
-      if (last && time > 0 && time < 0.1) fog.stir(event.clientX, event.clientY, Math.hypot(event.clientX - last.clientX, event.clientY - last.clientY) / time);
+      if (last && time > 0 && time < 0.1) fog.stir(last.clientX, last.clientY, event.clientX, event.clientY, (event.clientX - last.clientX) / time, (event.clientY - last.clientY) / time);
       last = event;
     };
     addEventListener('pointermove', move, { passive: true });
