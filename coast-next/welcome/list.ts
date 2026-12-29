@@ -5,7 +5,7 @@ export type Word = { text: string; who?: string; title?: string };
 export type Act = 'party' | 'friend' | 'play' | 'save' | 'remind' | 'backstage';
 export type Story = {
   id: string;
-  /** The picture of what it is about, which stands behind the greeting while it is read. */
+  /** The picture of what it is about, which Play opens. */
   art: string;
   says: (string | Word)[];
   /** What it says once you have answered yes, or no. */

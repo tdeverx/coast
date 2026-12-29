@@ -1,6 +1,6 @@
 <!--
   Concept piece, not in the kit: the greeting. Who it greets, how long you were away, and a sentence for each thing, with no box round any of it.
-  It has the sidebar to itself, before what the sidebar always shows. The sentence you read has all of the ink, and its picture stands behind the sidebar (`Behind`).
+  It has the sidebar to itself, before what the sidebar always shows. The sentence you read has all of the ink.
   Each time it opens it is told anew: the greeting first, then the sentences slowly, one after another.
 -->
 <script lang="ts">
@@ -10,6 +10,7 @@
   import type { Hub } from '../../hub/sidebar.svelte';
   import { useMotion } from '../../../coastal/materials/linked.svelte';
   import { pointed } from '../../../coastal/materials/pointed';
+  import { resized } from '../../../coastal/materials/resized';
   import { since } from '../list';
   import type { Welcome } from '../welcome.svelte';
   import Arrives from './Arrives.svelte';
@@ -30,16 +31,17 @@
     if (!column) return;
     const read = () => {
       const box = column.getBoundingClientRect(), far = column.scrollHeight - column.clientHeight, gone = far > 0 ? column.scrollTop / far : 0;
-      // by hand: you read from the middle down, so the first and the last sentence both have their turn
-      const at = box.top + box.height * (0.45 + 0.35 * gone);
+      // by hand: what is read goes down along with how far you are, so the first and the last sentence both have their turn
+      const at = box.top + box.height * (0.25 + 0.55 * gone);
       const away = (node: HTMLElement) => { const { top, height } = node.getBoundingClientRect(); return Math.abs(top + height / 2 - at); };
       near = lines().toSorted((a, b) => away(a) - away(b))[0]?.dataset.story;
-      // by hand: the greeting is about to reach the header by then, so it goes, and the picture steps back for what comes up
-      welcome.deep = column.scrollTop > box.height / 8;
+      // by hand: the greeting is about to reach the header by then, so it goes
+      welcome.deep = column.scrollTop > box.height / 32;
     };
-    read();
+    // The sentences only have their height once they are there.
+    const stop = resized(read, list!);
     column.addEventListener('scroll', read, { passive: true });
-    return () => { column.removeEventListener('scroll', read); welcome.deep = false; };
+    return () => { stop(); column.removeEventListener('scroll', read); welcome.deep = false; };
   });
   const points = (id: string) => (node: Element) => pointed(node, (is) => { if (is) over = id; else if (over === id) over = undefined; });
 </script>
@@ -51,7 +53,6 @@
 
 <style>
   .briefing { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-section); }
-  /* The picture is seen first, and the greeting stands on the foot of it. */
-  .hello { display: grid; gap: var(--space-gap); padding-block-start: var(--size-dial); opacity: 0; visibility: hidden; }
+  .hello { display: grid; gap: var(--space-gap); opacity: 0; visibility: hidden; }
   .lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-edge); }
 </style>

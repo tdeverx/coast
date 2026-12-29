@@ -9,7 +9,6 @@
   import { Hub } from '../hub/sidebar.svelte';
   import type { Away } from './list';
   import Backstage from './new/Backstage.svelte';
-  import Behind from './new/Behind.svelte';
   import Yours from './new/Page.svelte';
   import Side from './Side.svelte';
   import { Welcome } from './welcome.svelte';
@@ -50,7 +49,7 @@
   <Cell icon="replay" label="Start over" onclick={() => welcome.start()} />
 {/snippet}
 {#snippet bar()}<Dock at="top" shown={!hub.over}>{#snippet start()}{#if title}<Button bare icon="left" label="Back to For You" onclick={() => { title = undefined; }} />{/if}{/snippet}</Dock><Dock at="bottom"><Button icon="sliders" label="Try it" menu={choices} /></Dock>{/snippet}
-{#snippet blur()}<Edge at="right" shade shown={hub.open} /><Behind art={titles.find(({ id }) => id === welcome.art)?.tall} shown={hub.open && welcome.greets && !hub.place && !hub.who} deep={welcome.deep} />{/snippet}
+{#snippet blur()}<Edge at="right" shade shown={hub.open} />{/snippet}
 {#snippet brief()}<Side {welcome} {hub} />{/snippet}
 {#snippet mine(_: boolean, page: SidePage)}<Yours id={page.id} {welcome} {hub} />{/snippet}
 {#snippet behind()}<Backstage {welcome} {hub} />{/snippet}
