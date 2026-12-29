@@ -168,7 +168,7 @@
   const listing = $derived(hub.open && hub.place === 'list');
   $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
-  $effect(() => { if (user) return hub.watch(() => rail); });
+  $effect(() => { if (user) return hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends'); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.

@@ -15,6 +15,8 @@ test('the other way to see the same comes from its side of the switch', () => {
   expect(turn('/discover?kind=movie', '/library?kind=movie')).toEqual({ back: false, side: 'right' });
   expect(turn('/library?kind=movie', '/discover?kind=movie')).toEqual({ back: false, side: 'left' });
   expect(turn('/for-you', '/planning?view=releases')).toEqual({ back: false, side: 'right' });
+  expect(turn('/for-you', '/for-you?view=friends')).toEqual({ back: false, side: 'right' });
+  expect(turn('/planning?view=releases', '/for-you?view=friends')).toEqual({ back: false, side: 'left' });
   expect(turn('/planning?view=releases', '/for-you')).toEqual({ back: false, side: 'left' });
   expect(turn('/genres/Drama', '/genres/Drama?view=library')).toEqual({ back: false, side: 'right' });
 });

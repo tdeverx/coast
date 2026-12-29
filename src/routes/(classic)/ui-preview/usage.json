@@ -206,10 +206,11 @@
     "src/next/card/menu/CatalogueAsk.svelte": 1,
     "src/next/card/menu/CatalogueMenu.svelte": 2,
     "src/next/card/menu/Opens.svelte": 22,
+    "src/next/card/menu/Reactions.svelte": 3,
     "src/next/card/menu/TitleAsk.svelte": 1,
     "src/next/card/menu/TitleMenu.svelte": 4,
     "src/next/card/Picking.svelte": 1,
-    "src/next/card/Title.svelte": 23,
+    "src/next/card/Title.svelte": 26,
     "src/next/card/Where.svelte": 2,
     "src/next/for-you/Own.svelte": 2,
     "src/next/for-you/Places.svelte": 1,
@@ -278,7 +279,7 @@
     "src/next/planning/One.svelte": 1,
     "src/next/planning/Page.svelte": 1,
     "src/next/planning/Plan.svelte": 1,
-    "src/next/planning/Ticket.svelte": 2,
+    "src/next/planning/Ticket.svelte": 3,
     "src/next/planning/Top.svelte": 1,
     "src/next/player/Among.svelte": 1,
     "src/next/player/Queue.svelte": 1,
@@ -348,6 +349,12 @@
     "src/next/switching/Face.svelte": 2,
     "src/next/switching/Name.svelte": 1,
     "src/next/title/Episodes.svelte": 1,
+    "src/next/together/Prompt.svelte": 1,
+    "src/next/together/Round.svelte": 1,
+    "src/next/together/Talk.svelte": 1,
+    "src/next/together/Thought.svelte": 1,
+    "src/next/together/Together.svelte": 1,
+    "src/next/together/Watching.svelte": 1,
     "src/next/world/Actions.svelte": 2,
     "src/next/world/Ahead.svelte": 2,
     "src/next/world/EveryLine.svelte": 1,
@@ -801,7 +808,7 @@
     "--white": 58
   },
   "materials": {
-    "clear": 62,
+    "clear": 64,
     "glassDark": 4
   },
   "charts": {
