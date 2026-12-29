@@ -64,10 +64,10 @@ export type Lock = { locked: true; pin: string } | { locked: false };
 export const fresh = (name: string, pin: string) => ({ name: name.trim(), locked: !!pin, ...(pin && { pin }), libraries: [], maximumRating: 'none', hideUnrated: false, access: initialManagedAccess() });
 
 type Use = (typeof homeProfileFeatures)[number];
-const uses: Record<Use | HomePart, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests', later: 'Later and likes', ratings: 'Ratings', lists: 'Lists', trailers: 'Trailers', friends: 'Friends at home', discover: 'Discover' };
+const uses: Record<Use | HomePart, string> = { screen: 'Movies and shows', playback: 'Playing', cardLayouts: 'How cards are laid out', requests: 'Requests', later: 'Later and likes', ratings: 'Ratings', lists: 'Lists', trailers: 'Trailers', taste: 'Taste', friends: 'Friends at home', discover: 'Discover' };
 /** Those of the new interface are nothing in a home that is on the classic one. */
 const partsIn = (scope: HomeAccessScope | null) => (scope?.features.newInterface === false ? [] : homeParts);
-const without = (key: Use | HomePart, scope: HomeAccessScope | null) => (key === 'friends' ? scope?.features.social : (scope?.features as Record<string, boolean> | undefined)?.[key]) === false;
+const without = (key: Use | HomePart, scope: HomeAccessScope | null) => (key === 'friends' ? scope?.features.social : key === 'taste' ? scope?.features.personalisation : (scope?.features as Record<string, boolean> | undefined)?.[key]) === false;
 /** What they may use. Coast keeps apart what they may and what is on: here it is one thing. */
 export const usesOf = ({ permissions, preferences, parts }: Pick<ManagedProfileAccess, 'permissions' | 'preferences' | 'parts'>, scope: HomeAccessScope | null): string[] => [
   ...homeProfileFeatures.filter((key) => { const may = permissions[key] ?? (key === 'screen' || key === 'playback'); return may && (preferences[key] ?? may) && !without(key, scope); }),

@@ -146,6 +146,8 @@
   .both { position: absolute; top: 0; left: calc(-1 * var(--off) / 2); width: 100%; height: 100%; }
 
   /* A wall of posters, leaning. Its name is drawn on it, so the glass over it sees the whole of it. */
-  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; height: var(--tall); aspect-ratio: var(--shape-wide); max-width: var(--width-page); overflow: hidden; }
+  [data-as='wall'] { --tall: calc(var(--outer-card, var(--size-card)) * 0.66); } /* by hand: lower than a card, so a place is not taken for a title */
+  [data-as='wall'] > .body { --outer-card: var(--tall); }
+  .wall { --corner: var(--radius); --side: var(--tall); position: relative; display: block; width: calc(var(--tall) * 3); height: var(--tall); max-width: var(--width-page); overflow: hidden; } /* by hand: three times as wide as it is high */
   canvas { font: var(--text-title); letter-spacing: var(--tracking-tight); display: block; width: 100%; height: 100%; column-gap: var(--space-nest); }
 </style>

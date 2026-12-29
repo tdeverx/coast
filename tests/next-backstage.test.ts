@@ -29,6 +29,7 @@ test('the addresses in emails and notes keep leading somewhere', () => {
 });
 test('only one automation is a page, everything else opens in the sidebar', () => {
   expect(isCanvas(['automations', 'queue'])).toBe(true);
+  expect(isCanvas(['server', 'awards'])).toBe(true);
   for (const path of ['', 'automations', 'automations/waiting', 'people/everyone', 'server/backup']) expect(isCanvas(path.split('/'))).toBe(false);
 });
 test('an admin sees the parts with something in them that the owner left open', () => {

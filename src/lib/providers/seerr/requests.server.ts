@@ -86,7 +86,7 @@ type RequestCache = {
   options: RequestOption[];
 };
 
-async function requestIdentity(mediaId: string) {
+export async function requestIdentity(mediaId: string) {
   const [source] = await getDb().select({
     externalId: externalIds.externalId, kind: externalIds.mediaKind, season: seasons.seasonNumber,
     provider: externalIds.provider,

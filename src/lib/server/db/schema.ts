@@ -1227,6 +1227,67 @@ export const mediaRequests = pgTable(
   ]
 );
 
+/** Something wrong with a title. One row per problem, however many people have it. */
+export const titleReports = pgTable('title_reports', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** The movie, the show, the book, the album, the song or the game itself. */
+  workId: uuid('work_id').notNull().references(() => works.id, { onDelete: 'cascade' }),
+  /** The season or the episode of the show it is about. The numbers stay when that row goes. */
+  partId: uuid('part_id').references(() => media.id, { onDelete: 'set null' }),
+  season: integer('season'),
+  episode: integer('episode'),
+  /** Who told it first. */
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  about: text('about').$type<import('../../reports/model').AboutId>().notNull(),
+  sign: text('sign').notNull(),
+  /** Seconds into it, when it was caught while it played. */
+  moment: integer('moment'),
+  device: text('device'),
+  delivery: text('delivery').$type<'direct' | 'hls' | 'transcode'>(),
+  stage: text('stage').$type<import('../../reports/model').Stage>().notNull().default('told'),
+  reason: text('reason'),
+  stageAt: timestamp('stage_at', { withTimezone: true }).notNull().defaultNow(),
+  stageBy: uuid('stage_by').references(() => users.id, { onDelete: 'set null' }),
+  /** Its issue in Seerr, whether that was open when both last agreed, and Seerr's own time of its last change. */
+  seerrInstanceId: uuid('seerr_instance_id').references(() => providerInstances.id, { onDelete: 'set null' }),
+  seerrIssueId: integer('seerr_issue_id'),
+  seerrOpen: boolean('seerr_open'),
+  seerrUpdated: text('seerr_updated'),
+  /** Seerr has no place for it, or somebody removed it there, so it is only here from now on. */
+  seerrOff: boolean('seerr_off').notNull().default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+}, t => [
+  index('title_reports_work_idx').on(t.workId, t.createdAt),
+  index('title_reports_open_idx').on(t.createdAt).where(sql`${t.stage} in ('told','looking')`),
+  uniqueIndex('title_reports_seerr_unique').on(t.seerrInstanceId, t.seerrIssueId).where(sql`${t.seerrIssueId} is not null`),
+  check('title_reports_about', sql`${t.about} in ('picture','sound','subtitles','pages','lyrics','other')`),
+  check('title_reports_stage', sql`${t.stage} in ('told','looking','fixed','good','no')`),
+  check('title_reports_moment', sql`${t.moment} >= 0`),
+  check('title_reports_reason', sql`char_length(${t.reason}) between 1 and 2000`),
+]);
+/** Everyone who has it. They hear how it goes on. */
+export const titleReportPeople = pgTable('title_report_people', {
+  reportId: uuid('report_id').notNull().references(() => titleReports.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  createdAt: createdAt(),
+}, t => [primaryKey({ columns: [t.reportId, t.userId] }), index('title_report_people_user_idx').on(t.userId)]);
+/** What was said about it, here or in Seerr. */
+export const titleReportWords = pgTable('title_report_words', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  reportId: uuid('report_id').notNull().references(() => titleReports.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  /** Someone in Seerr who has no account here. */
+  name: text('name'),
+  body: text('body').notNull(),
+  seerrCommentId: integer('seerr_comment_id'),
+  createdAt: createdAt(),
+}, t => [
+  index('title_report_words_report_idx').on(t.reportId, t.createdAt, t.id),
+  uniqueIndex('title_report_words_seerr_unique').on(t.reportId, t.seerrCommentId).where(sql`${t.seerrCommentId} is not null`),
+  check('title_report_words_body', sql`char_length(${t.body}) between 1 and 2000 and btrim(${t.body}) <> ''`),
+]);
+
 /** Shows whose seasons ask for themselves: every new one (`new`), or the next one as someone gets near it (`auto`). */
 export const requestFollows = pgTable(
   'request_follows',

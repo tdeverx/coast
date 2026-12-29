@@ -71,13 +71,15 @@
   /** Less of it than this is only the light along its rim, a line. by hand: a share of its height */
   const FLAT = 0.02;
 
-  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false);
+  let corner = $state.raw<InCorner>({ width: 0, saying: false, gone: false }), small = $state(false), near = $state(false), grown = $state(false), moving = $state<number>(), flat = $state(false), inside = $state(true);
   let sizes = $state.raw({ panel: 0, row: 0, nest: 0, gap: 0, edge: 0, tight: 0, control: 0, screen: 0, tall: 0 });
 
   // What was playing stays in sight until it is back in the pill.
   let last = $state.raw<Playing>();
   $effect.pre(() => { if (playing) last = playing; });
   const here = $derived(!!playing && shown && !flight.open && !(besides && screen.narrow)), beside = $derived(here && besides), what = $derived(playing ?? last), song = $derived(what?.kind === 'song'), book = $derived(what?.kind === 'book');
+  /** Back in the pill it stands exactly behind it, where nobody sees it. So it is not drawn there, or it would be drawn anew with every picture of a film. It is there again before it sets off. */
+  const idle = $derived(!here && inside && !flies(flight.out));
   provideCorner({
     tell(now) { if (now.width !== untrack(() => corner.width) || now.saying !== untrack(() => corner.saying) || now.gone !== untrack(() => corner.gone)) corner = now; },
     get full() { return here && !apart; },
@@ -183,10 +185,10 @@
 </script>
 
 <div class="player" class:small class:here {@attach room}>
-  <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: stir, gone: () => { if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
+  <div class="hold" class:held={afloat.held} {@attach whole} {@attach afloat.drags} {@attach listen} {@attach share('--out', () => here, 'push', { hear: (share) => { inside = !share; stir(); }, gone: () => { inside = true; if (!playing) last = undefined; } })} {@attach share('--open', () => open, 'carry', { hear: (share) => { grown = share > ROOM[song ? 'song' : 'film']; stir(); }, carries: () => (here && !apart ? pill : undefined) })} {@attach follow('--apart', () => Number(apart), 'push', '')} {@attach share('--there', () => apart || !corner.gone, 'push', { hear: (share) => { flat = share < FLAT; } })} {@attach follow('--song', () => (here ? Number(song) : undefined), 'push', '')} {@attach follow('--pill', () => corner.width || undefined, 'push')}>
     <div class="frame" {@attach lone}>
     {#if what}
-      <div class="glass" class:flat inert={!here}>
+      <div class="glass" class:flat={flat || idle} inert={!here}>
         <Surface material="glass" size="panel" shape="pill" nest holds interactive={false} pointed={near} label={`Playing: ${what.title}`} expanded={open} onclick={() => { if (opened && onfull) onfull(); else open = true; }}>
           <div class="picture" data-corner data-body bind:this={picture} {@attach fade(() => (flies(flight.out) ? HELD : here), 'push')}>
             <div class="film" bind:this={film}><Swap id={what.sky ? 'sky' : what.id} what={what} by="focus">{#snippet children({ art, sky })}{#if sky}<div class="weather"><Sky weather={sky} /></div>{:else}<img data-cover {@attach unbroken} src={art} alt="" draggable="false" />{/if}{/snippet}</Swap>{#if reel && what.kind === 'film' && !what.sky}<div class="moving"><Mirror of={reel} /></div>{/if}</div>

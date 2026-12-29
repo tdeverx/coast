@@ -1,4 +1,4 @@
-// Seerr with the server's own key, only to look. Whose requests are looked at is settled before, by the rows Coast has of them.
+// Seerr with the server's own key, to look, and to pass on what someone without rights of their own there said about a problem. Whose requests are looked at is settled before, by the rows Coast has of them.
 import * as v from 'valibot';
 import { getInstance, instanceTransport } from '#lib/providers/instances.server.js';
 import { decryptCredential } from '#lib/server/security/credentials.js';

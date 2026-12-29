@@ -1,0 +1,94 @@
+{
+  "epoch": "title-reports-2026-12-29",
+  "baseline": "7023d06a36d4039e13d814766c48ca5839e7f224",
+  "blanketAcceptance": false,
+  "review": [
+    "A report is kept in Coast and only then queued for Seerr, compared both ways each time, so a repeat or a stop halfway does no harm; without rights or a record there it stays here",
+    "Reading issues back is one bounded task every two minutes and only while reports have an issue; opening the hub adds one read of your own reports, and one of all of them for admins who look after requests",
+    "Others who have a problem are named only to people who may see their activity, and a managed home profile can neither report nor read reports",
+    "Another copy of a movie is refused before anything is deleted while an older request stands, needs the admin's own rights in Seerr and is asked about first",
+    "Checked with made-up people and titles and a made-up Seerr only; no real Seerr, Radarr or subtitle search was used"
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "c389e46a38902533dffa8acb54af0a7e3b43cc6be701db4f34c9d727aba72278",
+      "current": "afcb82193a75372416b4fce18d7c8c423cab552ae03eb07b22c66aeabd11d6f8"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "d3c4962892411270973a8d335ff03dd0ce1b8e904c919e40344dc27e21c6a575",
+      "current": "bf02997647d1bfa3f95e43d0d6eb4f82676c7fa1696fb69ce4dbb4150a630909"
+    },
+    "scripts/source-style.ts": {
+      "previous": "cab7fae957116e63203a32f6e96b901db579d218a97fc46ef920127362532d63",
+      "current": "51173e13389da95c8ae1a699ce373621f48ee75f95e5e07f292d3698d07032d6"
+    },
+    "src/lib/diagnostics.ts": {
+      "previous": "1139c6c5a26453ccadaf0c96e59185d7834caa0fd0f11a336b512fa62d96117e",
+      "current": "b67c9a84c21119ff5fef6c67d0127736be64de7c05e4e394d1cccf2ba20d3862"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "48b5a71c1ea7ec848afd306878e968a03e96103309d5937a4ae6156de9251058",
+      "current": "1dd18c104142518849894ac363f2d62e653e22e3ac476b360aa3f447775ccd48"
+    },
+    "src/lib/providers/actions.server.ts": {
+      "previous": "7e41f3eec5c6e8dad5878b96bc8f4ec84febf1d8619d8f2624ec6f02ccc9bd1e",
+      "current": "27ef66e2ba090b907e8c503741d16a764eaa99be6c56519cf899b39fa2aa93ae"
+    },
+    "src/lib/providers/maintenance.server.ts": {
+      "previous": "4029f16bc947974dbc17793b9f14b2a5c664f1f3648249bf61fd46e7ec4dfc1f",
+      "current": "c5ebf2132a80ed3a26a1f15220c27d4322fde62eb5003eb15a59cf365ec5f353"
+    },
+    "src/lib/providers/seerr/adapter.server.ts": {
+      "previous": "61000987c748b4e46b327bb6d3b7a9f5e1a641fb3ee536aa79f8bd5b071eabbf",
+      "current": "c1f8b1e833ad9c897170296651cf62e086dc6c57715983877ef718921127d474"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "09f591bcdd730c4d8adf7d809b40dd09c0a8885c93707a6e036e839a5e2cf788",
+      "current": "9cfb0f10daa0284f92d631b1d64bc6e655ef0b7371fef1086b09739f0052f99f"
+    },
+    "src/lib/providers/tasks.ts": {
+      "previous": "02fd20653b9119cb139ed98de6bf2aa09a6c2cc6c9d14d9017872b496e13f951",
+      "current": "2421027f866d074381c043032f92f7f5490d58ed76152c06b5dde9ba6c3fb2ee"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "e2ec6464de80fb7b8115936aa42b047c2c8c5cbd68b6b16d259c54079f23409d",
+      "current": "c2e0c238a40bab0d96be931d4a36aba3c79b60e1de17500438d87642db5cd655"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "095cd005d1c87b585393b1587a198c95f657a916a4715a3a6742a8a45278480a",
+      "current": "b14806e4f8a0a4bbadc8ca0441ec3f395cd46625c39bd4a0ce7d30c2d16cb406"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "84f73e8d5be981c8c7d1097c7c17b1b9100752dd9b27b39496ada0b19eda3a07",
+      "current": "8112dab1b64d90d02f5f555df7b1d8742b84167444879b6b711d7d2306606d57"
+    },
+    "src/lib/server/queue/dependencies.ts": {
+      "previous": "564fcc1d53cd9ba4d1c623ab81b59ce99881aa198cfc4f934829827f282a70e3",
+      "current": "322bbb398bb403a6e5a94108ecabc7d3fb6184c80557d04dfbe4353b2e484e90"
+    },
+    "src/lib/server/queue/index.ts": {
+      "previous": "919469fe2fa866f9c89a88db76011caca770666fd0f3b91e37bb90a00952726f",
+      "current": "bfc34807a7d62363c60ac72f514171ffe7da145be275ef790cbd1da19c957520"
+    },
+    "src/lib/ui/client.ts": {
+      "previous": "435642b49ffb4b29067b076a4c0254711d7e0e378af459f3a44f8cd4f68f88a7",
+      "current": "42779f3fa55e80333ffa107f5e63a68b5e1b0e47af2c04304b3433031b938cb4"
+    },
+    "src/lib/ui/labels.ts": {
+      "previous": "14b58edceb78af94471903b8f8f1a577018d4d1accfda95ae968604380d84bb4",
+      "current": "c9b79ab34dd3cba43f3fb19a8eadaccd3c3756377a76b8c939b837f04602278b"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "e6a1f64550c43b75e96284ab508e7bba544af1d4995fc197ce5d0613a6a2a902",
+      "current": "3ae529cbaa66865962ee5f7fe7c2ce70e57552904d0ebbcb9af78f8601735eaf"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "8375fb7d55b38126ed1280ca0c309cb716e30b46f4cf9134347f311e55b3b9cc",
+      "current": "aa3448d7773add7681cccbdc418f1b2368a2f648de4751cd951b4503189d839d"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "166eb15550117a07b01b0d06b2a6780921b84d9ac5aad0bd980dda37bc3e1108",
+      "current": "5db936949eac470afdca0b3aa95f90df49d25ee6bcb155c07322340c15b96a6a"
+    }
+  }
+}

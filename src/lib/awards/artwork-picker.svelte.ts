@@ -1,3 +1,4 @@
+import {decodeArtwork} from '../../../renderers/awards/index.js';
 import {coastSample, getArtwork, imageUrl, loadTitle, preferredArtwork, readImage, type ArtworkChoices, type Gallery, type Kind, type Sample, type Title} from './artwork';
 
 import samples from './samples.json';
@@ -46,7 +47,7 @@ export function awardArtworkPicker() {
     get pending(){return pending;},
     get sample(){return sample;},get titles(){return titles;},get gallery(){return gallery;},get selected(){return selected;},
     get notice(){return notice;},get busy(){return busy;},get query(){return query;},set query(value){query=value;},
-    start:(surface:HTMLCanvasElement)=>run(async signal=>{
+    start:(surface?:HTMLCanvasElement)=>run(async signal=>{
       const initial=await coastSample(surface,signal);signal.throwIfAborted();sample=initial;
       const local=samples[Math.floor(Math.random()*samples.length)];
       await preview(local.id,signal);
@@ -88,6 +89,11 @@ export function awardArtworkPicker() {
       const art=await readImage(imageUrl(kind,path),signal);signal.throwIfAborted();
       sample={...sample,title:selected,gallery,country:gallery.country,stats:gallery.stats,[slot]:art,logoPath:slot==='logo'?path:sample.logoPath,scenePath:slot==='scene'?path:sample.scenePath};
       notice='';
+    }),
+    /** A picture of someone's own. It stays in the browser. */
+    own:(file:File,slot:'logo'|'scene')=>run(async signal=>{
+      const art=await decodeArtwork(file).catch(()=>{throw Error('This file could not be read as a picture.');});signal.throwIfAborted();
+      if(sample)sample={...sample,[slot]:art,[slot+'Path']:'own'};
     }),
     destroy(){request?.abort();}
   };

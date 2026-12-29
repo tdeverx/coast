@@ -8,7 +8,6 @@ import type { GameAnswer, Prize } from '#lib/games/pages.js';
 import { change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
-import { sameStory } from '../page/same.svelte';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
@@ -37,7 +36,6 @@ export const played = (id: string, all = false): Fill => (hands) => {
     try { await change(`games/${id}/achievements/${one.id}`, { unlocked: !one.done }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
   }
   const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
-  const same = sameStory(hands, () => game && { id, kind: 'game', title: game.name });
   const talks = discussions(hands, () => game?.card);
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
@@ -56,7 +54,6 @@ export const played = (id: string, all = false): Fill => (hands) => {
       ...talks.rows,
       { key: 'friends', as: 'friends', ask: () => { known.show([id]); }, friends: friendsOf(known.social[id], !game.finished), art },
       pictures.row,
-      same.row,
       { key: 'about', as: 'about', id, story: game.story, details: game.facts.map(({ label, value }) => ({ label, line: value, long: true })) },
       { key: 'alike', name: 'More like it', as: 'cards', cards: game.alike.map((one) => ({ title: shownOf(one) })) },
       under(hands, 'game', id, game.alike.length ? undefined : game.card),

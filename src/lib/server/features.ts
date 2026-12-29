@@ -71,7 +71,9 @@ export async function getFeatureConfig(userId: string | null, database?: ReturnT
     if (user.home_open && !user.disabled && owner.features.homeProfiles && owner.features.newInterface) {
       features.newInterface = true; delete featureDenials.newInterface;
       const said=homePartsOf(user.home_parts);
-      homeParts={...said,friends:said.friends && owner.features.social};
+      // Coast learns what a profile likes and says why something suits it only with its switch, and only where its owner has that too.
+      if (said.taste) for (const key of ['personalisation','cardTasteScores'] as const) if (decisions[key].enabled && owner.features[key]) { features[key]=true; delete featureDenials[key]; }
+      homeParts={...said,friends:said.friends && owner.features.social,taste:features.personalisation};
     }
   }
   if (!features.social) {deny('presence','social');deny('parties','social');}

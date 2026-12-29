@@ -9,6 +9,7 @@
   import Plane from '../materials/Plane.svelte';
   import { moves } from '../tokens/hands';
   import { holds } from './holds';
+  import { outOf } from './out';
   let { from, open, art, through, element = $bindable(), ongone, children }: {
     /** The picture it comes out of. */
     from: HTMLElement;
@@ -32,8 +33,8 @@
   onMount(() => {
     const at = from.getBoundingClientRect(), page = body!.offsetParent!.getBoundingClientRect(), free = room!.getBoundingClientRect();
     const { offsetWidth: width, offsetHeight: height } = inner!;
-    const within = (value: number, low: number, high: number) => Math.max(low, Math.min(value, high));
-    const left = within(at.left + (at.width - width) / 2, free.left, free.right - width), top = within(at.top + (at.height - height) / 2, free.top, free.bottom - height);
+    // As high as it is in its row, like those beside it: under the pointer it is a little larger.
+    const { left, top } = outOf({ left: at.left, top: at.top + (at.height - from.offsetHeight) / 2, width: at.width, height: from.offsetHeight }, { width, height }, free);
     start = { left: at.left - page.left, top: at.top - page.top, width: at.width, height: at.height };
     end = { left: left - page.left, top: top - page.top, width, height };
     // Only its own line, where cards stand in several.
@@ -80,7 +81,7 @@
 </div>
 
 <style>
-  /* As far as it may go: under the strip along the top, and an edge from the other sides. */
+  /* Where it is all to be seen: under the strip along the top, and an edge from the other sides. */
   .room { position: fixed; inset: var(--reach-blur) var(--space-edge) var(--space-edge); visibility: hidden; pointer-events: none; }
   .grows { position: absolute; inset: 0; pointer-events: none; }
   .body { --out: 0; --corner: var(--radius); --side: var(--size-card); position: absolute; background: var(--canvas); overflow: clip; pointer-events: auto; }

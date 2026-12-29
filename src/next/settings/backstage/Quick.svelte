@@ -19,9 +19,9 @@
 
   const trouble = $derived(told?.waiting ?? []), asks = $derived(hub.may().requests && may('requests') === 'change'), wanted = $derived(asks ? hub.going.total : 0);
   /** What each part has waiting. */
-  const waiting = (part: string) => trouble.filter(({ where }) => where?.startsWith('/backstage') && partOf(addressOf(where.split('/').slice(2)), running.about) === part).length + (part === 'library' ? kept.view.held.length + kept.view.asked.filter((one) => forAdmins(one, kept.all)).length : part === 'now' ? wanted : 0);
+  const waiting = (part: string) => trouble.filter(({ where }) => where?.startsWith('/backstage') && partOf(addressOf(where.split('/').slice(2)), running.about) === part).length + (part === 'library' ? kept.view.held.length + kept.view.asked.filter((one) => forAdmins(one, kept.all)).length : part === 'now' ? wanted + hub.reports.total : 0);
   /** The first few things in it. People and services come with the server, so those are said here. */
-  const first: Record<string, [string, AdminArea?][]> = { now: [['Who watches', 'server'], ['Activity'], ['Requests', 'requests']], library: [['Services', 'services']], messages: [['Webhooks', 'services']], upkeep: [['Tasks', 'automations']] };
+  const first: Record<string, [string, AdminArea?][]> = { now: [['Who watches', 'server'], ['Activity'], ['Requests', 'requests'], ['Reports', 'requests']], library: [['Services', 'services']], messages: [['Webhooks', 'services']], upkeep: [['Tasks', 'automations']] };
   const holds = (part: string) => [...(first[part] ?? []).filter(([, area]) => !area || may(area) !== 'hidden').map(([label]) => label), ...every.filter((one) => one.part === part && part !== 'now' && sees(one.id, may)).map(({ label }) => label)].slice(0, 3).join(', ') || 'What runs by itself';
   let all = $state(false);
   // What more there is of requests stands on their own page, so only the rest of the others opens here.

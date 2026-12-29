@@ -65,6 +65,7 @@ export function registerProviderActions(options: { maintenance?: boolean } = {})
   register('trakt.live',async action=>{if(action.connectionId)await (await import('#lib/social/trakt.server.js')).pollLive(action.userId,action.connectionId);});
   register('trakt.checkin',async action=>{if(action.connectionId)await (await import('#lib/social/trakt.server.js')).deliverCheckin(action.userId,action.connectionId,v.parse(uuid,action.payload.checkinId));});
   register('seerr.manage', executeSeerrManagement);
+  register('seerr.report', async (action) => (await import('#lib/reports/seerr.server.js')).executeReport(action));
   register('trakt.list-delete', async (action) => {
     if (!action.connectionId)
       throw new PermanentActionError('The Trakt connection is unavailable.');

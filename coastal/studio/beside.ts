@@ -8,6 +8,8 @@ export type Beside = {
   content: Snippet<[here: boolean, page: { id: string }]>;
   /** The thing itself, for above its options. Only where the side covers the page. */
   preview?: Snippet;
+  /** One page further in it that is open, which comes over the first. `back` leads out of it. */
+  further?: { id: string; title: string; content: Snippet<[here: boolean, page: { id: string }]>; back: () => void };
   /** Someone is done with it: they closed the side, or went back. */
   gone?: () => void;
 };

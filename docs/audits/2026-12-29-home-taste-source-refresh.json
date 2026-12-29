@@ -1,0 +1,56 @@
+{
+  "epoch": "home-taste-2026-12-29",
+  "baseline": "d826b453",
+  "blanketAcceptance": false,
+  "review": [
+    "A managed profile has a taste of its own when its home gives it that, with the same answer in the server and in the database",
+    "Only titles within the limits of the profile count for what it can pick, for its matches and reasons, and for what goes with a title it turns down",
+    "Nothing changes for accounts of their own, for accounts with only the library, or for homes on classic Coast"
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "03dcb1cd072dcdfa30d419ec856a18c5e60948cb2cc9484733017cd55dd73f4c",
+      "current": "d3c4962892411270973a8d335ff03dd0ce1b8e904c919e40344dc27e21c6a575"
+    },
+    "src/lib/features.ts": {
+      "previous": "c7722d77fbcc1e49409cc6a83ba0cf626917453e41ab0318607b6e4df5bb2b16",
+      "current": "4cbff99f006ee23469c2a33aceccf820afa663d8083336b240124a23a90e76cf"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "5b50f9f483139d0b57b0dfa29ab924047e792d6ecdf9afdc20cf7524534dd441",
+      "current": "98f8d1a2e8fcba2ebd280ecfbe8d5900468f8fb66590888fe31684e9e9ff1388"
+    },
+    "src/lib/server/auth/managed-library.server.ts": {
+      "previous": "c4a59a1c001e143ab6fa9330d73bc9e8b74a815be333c5cf99652ab383efb851",
+      "current": "f507d3168fbced377993f6d812d1bd3a34c8e1ec12ae31fe450fe1b953b0fe8c"
+    },
+    "src/lib/server/features.ts": {
+      "previous": "0a700bf3650d91a12b3766eccdfefa7705d777a7b054349706264d2c100e9a2d",
+      "current": "3378a256e9d07b8a2f25bb5ae6d0052a3ec16a39451f22d59ef65c5dd7f14d68"
+    },
+    "src/lib/social/collection-taste.server.ts": {
+      "previous": "9f1d63d33e47c0d4822d80cd9f9c4d01440e3ab6b549b78a0808e8ec882f3262",
+      "current": "d699db62b32924e94c717c4993ec05378cc88f16227f86de647bad4b0119ccd7"
+    },
+    "src/lib/social/service.server.ts": {
+      "previous": "d12b2d5f8374577a40cf0b73ac45561437f5c5ca7ed0a86d1e2d02ad93f488e0",
+      "current": "bbba81b1d199fdd192269f773f9493efbfe9552c5fb242f5d43ffbc22ad29f7d"
+    },
+    "src/lib/social/taste-personal-match.server.ts": {
+      "previous": "c1895b0bc59261b39c89799c4b5b862b64dd7b9d494c1ad669e694b577e44cd9",
+      "current": "3bdd59fac781ed1137a7ed0e405b68c65d1c661e7458113769369658c2dfff22"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "eb477811c4c45bcde583a451f65042b8e34bfcb90396b6a2e51992df3a33a79e",
+      "current": "8375fb7d55b38126ed1280ca0c309cb716e30b46f4cf9134347f311e55b3b9cc"
+    },
+    "src/routes/+layout.server.ts": {
+      "previous": "c0608225ce531eb222b6d3446efee1a859a81be116a7d587a99354230a59a005",
+      "current": "66fde1035eebfce8f7d2ed9168eb1c96af93de0412edd0fe11fcc7ec00f1f439"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "c8e9ffdd2f33ef1ba276c365b2d1bbb7f0e7c337a4b2de0bf6a3fb79ebb0ca54",
+      "current": "166eb15550117a07b01b0d06b2a6780921b84d9ac5aad0bd980dda37bc3e1108"
+    }
+  }
+}

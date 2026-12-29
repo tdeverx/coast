@@ -46,10 +46,11 @@ The owner decides what else it has, with a switch each under **They can use** on
 | Ratings | Giving stars | On |
 | Lists | Making lists, changing them and putting titles on them | On |
 | Trailers | Trailers on cards, at the top of a page and on a title's page | On |
+| Taste | Saying what they love and hate, "Not interested" and "Why this one" | On |
 | Friends at home | Being friends with the people of its home, and seeing what they are on | On |
 | Discover | Discover for movies and shows | Off |
 
-Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties and sending titles need an account.
+Switching one off closes it and keeps what is in it, so it is there again when it is switched back on. Marking as watched, history, the collection, people, genres, comments, parties, sending titles and reporting a problem need an account.
 
 **Friends at home** is only for the home: its owner, the linked accounts in it and the other managed profiles. One of them asks and the other accepts, in Friends. Nobody outside the home finds a managed profile, and it finds nobody outside. The owner sees it by the name it has at home, in their friends in the sidebar, and there is no page, party or comparison with it. It needs the owner to have friends switched on themselves. A profile sees that a friend is on something only when it may see that title. When it gets an account, they stay friends as any two accounts are.
 
@@ -58,6 +59,7 @@ The server holds every page and address to the limits of the profile, so a link 
 - In the library it sees what its home shares with it: the chosen libraries, up to its age limit, and the allowed or blocked tags.
 - Outside the library a title is there only when its rating is known and within the age limit. One without a rating is there only when the profile doesn't hide unrated titles, and one Coast couldn't look up never is. Tags aren't known outside the library, so a profile with allowed or blocked tags finds and asks for nothing there.
 - This counts everywhere, also in Discover, in Later and in lists. A list doesn't say that something in it is out of sight, and keeps it.
+- Taste counts only what the profile may see: no genre, theme, studio or person is offered because of another title, and no reason names one. What the number of a match adds up from isn't told at all while something it was learned from is out of sight. What was rated or turned down before the limit changed is kept and says nothing until it is in sight again. Taste needs recommendations to be on for the owner of the home too.
 - Any other title answers as if it didn't exist. A page or address that isn't open to managed profiles leads back to the library.
 
 What it asks for waits for the owner of the home, see [Requests](behaviour.md#what-a-home-profile-asks-for). A home whose owner uses classic Coast keeps what it had: the library, and requests without this step.

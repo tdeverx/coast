@@ -14,6 +14,8 @@ import { visibleTitles } from '../src/lib/server/auth/home-limits.server';
 import { managedNextRoute, managedRoute } from '../src/lib/server/auth/managed-library.server';
 import { createFirstAdmin, createUser, updateMemberFeatures, type SessionUser } from '../src/lib/server/auth';
 import { getFeatureConfig } from '../src/lib/server/features';
+import { refreshTasteCaches } from '../src/lib/social/taste-cache.server';
+import { personTaste, suggested } from '../src/lib/social/taste-said.server';
 import { jobExecution } from '../src/lib/server/queue/execution';
 import { handler } from '../src/lib/server/api/index.server';
 
@@ -141,7 +143,7 @@ beforeEach(async () => {
 
 run('a home profile follows the interface of its owner, and keeps to movies and shows', async () => {
   const { features } = await getFeatureConfig(child.id);
-  expect(features).toMatchObject({ newInterface: true, screen: true, requests: true, social: false, personalisation: false, parties: false, music: false, game: false });
+  expect(features).toMatchObject({ newInterface: true, screen: true, requests: true, social: false, personalisation: true, parties: false, music: false, game: false });
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: false } } as never);
   expect((await getFeatureConfig(child.id)).features.newInterface).toBe(false);
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
@@ -331,8 +333,71 @@ run('a show that asks for itself waits for the owner too', async () => {
 });
 
 /** Everything the owner of a home can give, each by a switch of its own. */
-const every = { later: true, ratings: true, lists: true, trailers: true, friends: true, discover: true };
+const every = { later: true, ratings: true, lists: true, trailers: true, taste: true, friends: true, discover: true };
 const giving = (parts: Partial<typeof every>) => limits({ policy: { jellyfin: {}, parts } });
+
+run('a taste knows nothing of what is out of sight, also when it was rated before', async () => {
+  await giving(every);
+  await getSql()`insert into system_settings(key, value) values ('coast', '{"experimentalCardTasteScores":true}') on conflict (key) do update set value = system_settings.value || excluded.value`;
+  const sql = getSql(), hidden = ['mature', 'unrated', 'elsewhere', 'outMature', 'outUnrated', 'unseen', 'strange'], shown = ['kept', 'fine'];
+  // Everything out of sight shares a studio, a director, a theme and a genre with nothing in sight.
+  for (const key of [...hidden, ...shown]) {
+    const id = titles[key]!, out = hidden.includes(key);
+    await sql`update media set poster_path = '/p.jpg', genres = ${sql.array([out ? 'Horror' : 'Drama', 'Family'], 'TEXT')}::text[] where id = ${id}`;
+    await sql`insert into work_features(work_id, provider, features) values (${id}, 'tmdb', ${JSON.stringify({ tags: [{ id: out ? 'slasher' : 'space', name: out ? 'slasher' : 'space' }] })}::text::jsonb) on conflict do nothing`;
+    await sql`update metadata_snapshots set raw = raw || ${JSON.stringify({ facts: { studios: [{ name: out ? `${marker} Pictures` : 'Open Pictures' }], credits: [{ id: '1', name: out ? `${marker} Director` : 'Open Director', role: 'Director' }] } })}::text::jsonb where media_id = ${id}`;
+    await sql`insert into ratings(user_id, media_id, value) values (${child.id}, ${id}, 5) on conflict (user_id, media_id) do update set value = 5, updated_at = now()`;
+  }
+  const quiet = async (address: string) => { const { status, text, json } = await call(child, 'GET', address); expect([address, status, /Forbidden|horror|gore|slasher/i.test(text)], text).toEqual([address, 200, false]); return json(); };
+  const page = await quiet('profile/taste');
+  expect(JSON.stringify(page)).toContain('Open Pictures');
+  for (const word of [marker, 'horror', 'slasher', 'pictures', 'director']) await quiet(`profile/taste/find?query=${word}`);
+  // Turned down before there was a limit: kept, and not told.
+  for (const key of ['mature', 'kept']) await sql`insert into not_interested(user_id, work_id) values (${child.id}, ${titles[key]!})`;
+  expect((await quiet('profile/taste/not')).ids).toEqual([titles.kept]);
+  await sql`delete from not_interested`;
+  // Neither what goes with it nor why something suits them counts what they can't see.
+  for (const key of [...hidden, ...shown]) await sql`insert into user_taste_scores(user_id, work_id, score, confidence, revision, breakdown) values (${child.id}, ${titles[key]!}, 90, 1, 'fixture', '{}') on conflict do nothing`;
+  const family = async () => (await quiet(`profile/taste/less?workId=${titles.kept}`)).offers.find((one: { trait: string }) => one.trait === 'genre:family');
+  await sql`delete from ratings where user_id = ${child.id} and media_id = ${titles.fine!}`;
+  await sql`update tracking_state set watched = false, dropped = false where user_id = ${child.id}`;
+  expect((await family()).gone).toBeLessThanOrEqual(1);
+  const scores = await quiet(`profile/card-taste?ids=${[...hidden, ...shown].map((key) => titles[key]).join(',')}`);
+  for (const key of hidden) expect([key, JSON.stringify(scores).includes(titles[key]!)]).toEqual([key, false]);
+  for (const key of hidden) for (const [method, address, body] of [['GET', `profile/taste-match?workId=${titles[key]}`], ['GET', `profile/taste/less?workId=${titles[key]}`], ['POST', 'profile/taste/not', { workId: titles[key], on: true }]] as const) expect([key, address, (await call(child, method, address, body)).status]).toEqual([key, address, 404]);
+  // What a match was learned from is told in its parts, until any of it is out of sight.
+  await sql`update tracking_state set watched = true, last_watched_at = now() where user_id = ${child.id}`;
+  await refreshTasteCaches();
+  const parts = async () => (await quiet(`profile/taste-match?workId=${titles.kept}&breakdown=true`)).match;
+  const part = await parts();
+  expect([part.score === null, part.signals]).toEqual([false, []]);
+  // Discover is made from what they rated and like, so none of its rows is named after what they can't see, or is there for it.
+  for (const address of ['discover/feed?category=screen&seed=a', 'discover/feed?category=screen&seed=b', 'discover?surface=watch', 'discover/recommendations?category=screen&kind=movie', 'discover/row?category=screen&genre=Family&reason=liked&kind=movie']) await quiet(address);
+  // The limit goes up and down again, and what is told goes with it.
+  await limits({ maximumRating: 18 });
+  expect((await call(child, 'GET', 'profile/taste/find?query=forbidden')).text).toContain(`${marker} Pictures`);
+  expect((await personTaste(child.id)).rated.map(({ id }) => id)).toContain(titles.mature!);
+  await limits({ maximumRating: 12 });
+  await quiet('profile/taste/find?query=forbidden');
+  expect((await personTaste(child.id)).rated.map(({ id }) => id)).toEqual([titles.kept!]);
+  // Learned from nothing but what they may see, all of it is told.
+  await sql`create table seen_before as select * from tracking_state where user_id = ${child.id}`;
+  for (const table of ['tracking_state', 'ratings']) await sql.unsafe(`delete from ${table} where user_id = '${child.id}' and media_id not in ('${titles.kept}', '${titles.fine}')`);
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    const [{ id }] = await sql<[{ id: string }]>`insert into media(kind, title, genres, release_date) values ('movie', ${`Plain ${n}`}, '{Drama,Family}', '2020-01-01') returning id`;
+    await sql`insert into metadata_snapshots(media_id, provider, title, certificate, region, genres, raw) values (${id}, 'tmdb', 'Plain', 'PG', 'GB', '{Drama,Family}', '{"detailLoaded":true}')`;
+    await sql`insert into work_features(work_id, provider, features) values (${id}, 'tmdb', '{"tags":[{"id":"space","name":"space"}]}')`;
+    await sql`insert into ratings(user_id, media_id, value) values (${child.id}, ${id}, 5)`;
+  }
+  await refreshTasteCaches();
+  expect((await parts()).signals.length).toBeGreaterThan(0);
+  await sql`delete from tracking_state where user_id = ${child.id}`;
+  await sql`insert into tracking_state select * from seen_before`;
+  await sql`update tracking_state set watched = false where user_id = ${child.id}`;
+  await sql`drop table seen_before`;
+  await sql`delete from media where title like 'Plain %'`;
+  await sql`delete from ratings where user_id = ${child.id}`;
+});
 
 run('each part a home gives is open with its switch, closed without, and all are on but Discover', async () => {
   const id = crypto.randomUUID(), kept = titles.kept!;
@@ -344,6 +409,7 @@ run('each part a home gives is open with its switch, closed without, and all are
     lists: [['GET', 'lists/rows'], ['GET', `lists/cards?ids=${id}`], ['GET', `collection/${kept}/lists`], ['POST', 'lists', { name: 'Mine' }]],
     trailers: [['GET', `media/${kept}/trailer`], ['GET', `media/${kept}/trailers`]],
     friends: [['GET', 'social/friends?state=accepted&home=true'], ['GET', 'social/friends?state=home'], ['GET', 'social/checkins']],
+    taste: [['GET', 'profile/taste'], ['GET', 'profile/taste/find?query=drama'], ['GET', 'profile/taste/not'], ['GET', `profile/taste/less?workId=${kept}`], ['GET', `profile/taste-match?workId=${kept}`], ['GET', `profile/card-taste?ids=${kept}`], ['POST', 'profile/taste', { trait: 'genre:drama', how: null }], ['POST', 'profile/taste/not', { workId: kept, on: false }]],
     discover: [['GET', 'discover?surface=watch'], ['GET', 'discover/feed?category=screen'], ['GET', 'discover/recommendations?category=screen&kind=movie'], ['GET', 'discover/row?category=screen&genre=Drama&reason=liked&kind=movie'], ['GET', 'discover/browse?category=screen&variant=library&kind=movie']],
   };
   for (const part of Object.keys(every) as (keyof typeof every)[]) for (const on of [true, false]) {
@@ -427,6 +493,30 @@ run('Discover has only what is allowed, with every row there is', async () => {
     expect(found).toEqual([]);
     expect(filled.length).toBeGreaterThan(10);
   } finally { fake.mockRestore(); await getDb().delete(s.providerInstances).where(eq(s.providerInstances.provider, 'tmdb')); }
+});
+
+run('a taste goes with the switch and with the owner, the same in the database', async () => {
+  const both = async () => [(await getFeatureConfig(child.id)).features.personalisation, (await getSql()<{ on: boolean }[]>`select coast_feature_enabled(${child.id}, 'personalisation') as on`)[0]!.on, (await getFeatureConfig(child.id)).homeParts?.taste];
+  const cards = async () => [(await getFeatureConfig(child.id)).features.cardTasteScores, (await getSql()<{ on: boolean }[]>`select coast_feature_enabled(${child.id}, 'cardTasteScores') as on`)[0]!.on];
+  await limits({ policy: { jellyfin: {} } });
+  expect([await both(), await cards()]).toEqual([[true, true, true], [true, true]]);
+  await giving({ ...every, taste: false });
+  expect([await both(), await cards()]).toEqual([[false, false, false], [false, false]]);
+  // Nothing they turned down stays away once there is no way to take it back.
+  await getSql()`insert into not_interested(user_id, work_id) values (${child.id}, ${titles.kept!})`;
+  expect(await suggested(child.id, [{ id: titles.kept! }])).toHaveLength(1);
+  await giving(every);
+  expect(await suggested(child.id, [{ id: titles.kept! }])).toEqual([]);
+  await getSql()`delete from not_interested`;
+  await updateMemberFeatures(boss, parent.id, { preferences: { personalisation: false } } as never);
+  expect(await both()).toEqual([false, false, false]);
+  await updateMemberFeatures(boss, parent.id, { preferences: { personalisation: true, newInterface: false } } as never);
+  expect((await both()).slice(0, 2)).toEqual([false, false]);
+  await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: true } } as never);
+  // An account that only has the library is no home profile, and stays without.
+  const [plain] = await getDb().insert(s.users).values({ username: 'home-plain', passwordHash: 'x', accessDefaults: { libraryOnly: true } } as never).returning();
+  expect([(await getFeatureConfig(plain!.id)).features.personalisation, (await getSql()<{ on: boolean }[]>`select coast_feature_enabled(${plain!.id}, 'personalisation') as on`)[0]!.on]).toEqual([false, false]);
+  await getDb().delete(s.users).where(eq(s.users.id, plain!.id));
 });
 
 run('a profile is friends with the people of its home and nobody else', async () => {
