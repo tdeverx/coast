@@ -8,13 +8,13 @@ import type { GalleryAsset, GalleryTarget } from '#lib/media/gallery.js';
 export type Sort = 'scene' | 'poster' | 'logo';
 /** `art` is as large as a card needs it, `whole` is all of it. `behind`: a wide one, for a logo to stand on. */
 export type Picture = { id: string; sort: Sort; name: string; art: string; whole: string; behind?: string };
-export const sorts: Record<Sort, { one: string; many: string }> = { scene: { one: 'Picture', many: 'Pictures' }, poster: { one: 'Poster', many: 'Posters' }, logo: { one: 'Logo', many: 'Logos' } };
+export const sorts: Record<Sort, { one: string; many: string }> = { scene: { one: 'Image', many: 'Images' }, poster: { one: 'Poster', many: 'Posters' }, logo: { one: 'Logo', many: 'Logos' } };
 
 const sortOf = ({ artworkType: type }: GalleryAsset): Sort => (type === 'primary' ? 'poster' : artworkTypes[type].contain ? 'logo' : 'scene');
-/** Each sort by itself, in the order they came. A title nobody else has pictures of has none here: what Coast knows of it stands on its page already. */
+/** Each sort by itself, in the order they came. Any kind of title has them once there is more than its cover, which stands on its page already. */
 export function picturesIn(items: GalleryAsset[]): Record<Sort, Picture[]> {
   const all: Record<Sort, Picture[]> = { scene: [], poster: [], logo: [] };
-  if (items.some(({ kind, source }) => kind === 'image' && source !== 'Coast')) for (const one of items) {
+  if (items.filter(({ kind }) => kind === 'image').length > 1) for (const one of items) {
     if (one.kind !== 'image') continue;
     const sort = sortOf(one), list = all[sort], logo = sort === 'logo';
     list.push({ id: one.id, sort, name: `${sorts[sort].one} ${list.length + 1}`, art: logo ? gameLogoUrl(one.image)! : one.image, whole: logo ? gameLogoUrl(one.url)! : one.url });
@@ -27,6 +27,12 @@ export function picturedTop(top: Featured, { id, sort, name, art, whole }: Pictu
   const said = { ...top, id: `${top.id} ${id}`, note: name, story: undefined, trailer: undefined };
   return sort === 'scene' ? { ...said, cover: undefined, art: [whole, art, ...[top.art ?? []].flat()] } : sort === 'poster' ? { ...said, cover: { art: whole, as: 'comic' } } : { ...said, logo: whole };
 }
+
+/** A video of it. One with an `href` is somewhere else, and opens there. */
+export type Video = { id: string; name: string; art: string[]; href?: string };
+export type Clips = { all: Video[]; onpick: (id: string) => void; onlook?: (id: string) => void };
+/** Those that others have of it, for a title the library has none for. */
+export const videosIn = (items: GalleryAsset[]): Video[] => items.filter(({ kind }) => kind === 'video').map(({ id, label, image, url }) => ({ id, name: label, art: [image], href: url }));
 
 /** Which picture of a title for everyone an admin can put one in place of: those that the pages of Coast show. */
 export const slots = [{ slot: 'primary', label: 'Poster' }, { slot: 'backdrop', label: 'Backdrop' }, { slot: 'thumb', label: 'Thumbnail' }, { slot: 'logo', label: 'Logo' }] as const;
