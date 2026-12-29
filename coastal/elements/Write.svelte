@@ -4,14 +4,17 @@
 -->
 <script lang="ts">
   import { tick } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { MediaQuery } from 'svelte/reactivity';
   import { useLink } from '../materials/linked.svelte';
   import Swap from '../materials/Swap.svelte';
   import Button from './Button.svelte';
   import { reactions as usual, type Reaction } from './chat';
+  import Plane from '../materials/Plane.svelte';
+  import { resized } from '../materials/resized';
   import Surface from './Surface.svelte';
 
-  let { hint = 'Say something', draft = $bindable(''), editing = false, reactions = usual, first = false, onsend, onreact, oncancel }: {
+  let { hint = 'Say something', draft = $bindable(''), editing = false, reactions = usual, first = false, stays = false, onsend, onreact, oncancel }: {
     /** Stands in the empty line, and says what is written to. */
     hint?: string;
     /** What is in the line. Bind it to keep a new message separate from a correction. */
@@ -22,6 +25,8 @@
     reactions?: Reaction[];
     /** Takes the keyboard as soon as it is there, for a line that was opened to write in. Not under a finger, where half the screen would go to the keyboard. Only one in a page. */
     first?: boolean;
+    /** Stays in sight at the foot of what scrolls while there is more of the conversation than fits, and what was said goes on under its glass. Its own place is still the end, so under a short one nothing changes. */
+    stays?: boolean;
     /** Return false if the words could not be saved. They stay in the line for another try. */
     onsend: (text: string) => void | boolean | Promise<void | boolean>;
     /** Someone presses a reaction. Without it there is nothing here to feel something about, and the button is only there to send. */
@@ -63,11 +68,14 @@
   }
   function press() { if (sends) void send(); else picking = !picking; }
   function feel(sign: string) { onreact?.(sign); picking = false; }
+  /** A sheet has no height of its own, so its place takes that of the line, which grows with what is written. */
+  const measure: Attachment<HTMLElement> = (node) => resized(() => node.closest<HTMLElement>('.stays')!.style.setProperty('--high', `${node.offsetHeight}px`), node);
   // As a `Field` does: what it stands in may still be on its way in, and takes no keyboard until it is there.
   const link = useLink(), finger = new MediaQuery('pointer: coarse');
   $effect(() => { if (first && !finger.current) { let left = 1; return link.glide((dt) => { input?.focus({ preventScroll: true }); return document.activeElement !== input && (left -= dt) > 0; }); } });
 </script>
 
+{#snippet line()}
 <Surface material="glass" size="panel" shape="pill" nest holds label={hint} onclick={() => { if (!picking) input?.focus(); }}>
   <div class="in">
     {#if oncancel}<div class="end"><Button bare icon="close" label={editing ? 'Cancel edit' : 'Cancel reply'} onclick={() => { if (!sending) oncancel?.(); }} /></div>{/if}
@@ -78,8 +86,12 @@
     {#if onreact || sends}<div class="end"><Button bare icon={picking ? 'chat' : sends ? editing ? 'check' : 'send' : 'smile'} label={picking ? 'Write' : sends ? editing ? 'Save' : 'Send' : 'React'} tinted={sends} tone={sends ? 'success' : undefined} onclick={press} /></div>{/if}
   </div>
 </Surface>
+{/snippet}
+{#if stays}<div class="stays"><Plane><div class="held" {@attach measure}>{@render line()}</div></Plane></div>{:else}{@render line()}{/if}
 
 <style>
+  .stays { --high: 0px; position: sticky; bottom: 0; height: var(--high); }
+  .held { pointer-events: auto; }
   /* The line takes what room there is, and the button stands at its end, on its last line. */
   .in { display: flex; align-items: end; gap: var(--space-nest); }
   .line { flex: 1; min-width: 0; }

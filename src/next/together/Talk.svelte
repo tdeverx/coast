@@ -112,7 +112,7 @@
     {/if}
     {#if talk.failed}{@render retry()}{/if}
     {#if !theirs || theirs.canReply}
-      <Write bind:this={field} {hint} first {reactions} onsend={send} editing={choice?.edit} oncancel={choice ? cancel : undefined}
+      <Write bind:this={field} {hint} first stays {reactions} onsend={send} editing={choice?.edit} oncancel={choice ? cancel : undefined}
         bind:draft={() => choice?.edit ? choice.draft : draft, value => { if (choice?.edit) choice.draft = value; else draft = value; }}
         onreact={theirs && !choice ? sign => react(theirs, sign) : undefined} />
     {/if}

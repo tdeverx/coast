@@ -14,7 +14,8 @@
     disabled?: boolean;
     /** Sends it along with a form under this name. */
     name?: string;
-    onchange?: (value: number) => void;
+    /** Return false if it was not kept, or something is asked first. Then the stars are what they were. */
+    onchange?: (value: number) => unknown;
   } = $props();
   const line = useLine(), HALF = 0.5;
   const off = $derived(disabled || !!line?.disabled || !!line?.busy);
@@ -33,7 +34,7 @@
     settled = undefined;
     over = at;
   }
-  const put = (next: number) => { const to = Math.min(of, Math.max(0, next)); if (off || to === value) return; value = to; onchange?.(to); };
+  const put = (next: number) => { const to = Math.min(of, Math.max(0, next)); if (off || to === value) return; const was = value; value = to; void Promise.resolve(onchange?.(to)).then((kept) => { if (kept === false && value === to) value = was; }); };
   /** The half star under a point. */
   function under(event: MouseEvent) {
     const { left, width } = element!.getBoundingClientRect(), at = (event.clientX - left) / width;

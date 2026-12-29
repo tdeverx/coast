@@ -17,7 +17,7 @@
   const can = $derived(canOf(page.data)), { main = [], more = [], title, stars, part, back, links = [] } = $derived(acts), facts = $derived(acts.facts ?? title?.facts ?? {});
   /** Beside the stars, or a moment to play from, a narrow screen has no room for these. They are behind the More button too. */
   const keeps = $derived(!(screen.narrow && (stars || acts.tight)));
-  const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); };
+  const run = async (task: ReturnType<Catalogue['save']>) => { const done = await task; if (!done.ok && done.why) told.failed(title!.name, new Error(done.why)); return done.ok; };
 </script>
 
 {#snippet first(all: Act[])}{#each all as { bare, ...one } (one.icon)}<Button material="clear" {...one} bare={bare && screen.narrow} />{/each}{/snippet}
