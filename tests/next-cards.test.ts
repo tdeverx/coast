@@ -77,7 +77,7 @@ test('an episode in the progress row is named by its series', () => {
 
 test('the page behind the progress row asks for the part it is on, and a link from the classic interface finds its own', () => {
   const filter = { type: 'series', here: true } as const;
-  expect(pathOf('later', filter, { page: '2', order: 'left' })).toBe('progress/experiment?kind=show&category=screen&view=watchlist&scope=available&page=2&order=left');
+  expect(pathOf('later', filter, { page: '2', order: 'left' })).toBe('progress/experiment?kind=show&category=screen&view=watchlist&scope=available&heard=true&page=2&order=left');
   expect(partOf(`${keyOf('paused', filter)} title`)).toBe('paused');
   expect(['all', 'movie', 'show', 'book'].map(typeOf)).toEqual(['all', 'film', 'series', 'book']);
   expect(['watching', 'up-next', 'next', 'watchlist', 'favourites'].map(named)).toEqual(['continue', 'next', 'next', 'later', 'favourites']);

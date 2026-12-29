@@ -361,7 +361,7 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
       const segments=url.searchParams.get('segments')==='true' ? url.searchParams.has('username')?'profile':'overview' : undefined;
-      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:uid,segments}));
+      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:uid,segments,heard:url.searchParams.get('heard')==='true'}));
     }
     if (path[0] === 'progress' && path.length === 1 && method === 'GET') {
       const segments=url.searchParams.get('segments');
