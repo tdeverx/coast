@@ -16,7 +16,7 @@ describe('a movie before, during and after', () => {
     expect(momentOf({ left: 40, watched: true })).toBe('seen');
   });
   test('trailers come first before you see it, and friends first after', () => {
-    expect(rowsOf.new[0]).toBe('trailers');
+    expect(rowsOf.new[0]).toBe('media');
     expect(rowsOf.halfway[0]).toBe('cast');
     expect(rowsOf.seen[0]).toBe('friends');
   });

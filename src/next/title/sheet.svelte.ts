@@ -139,7 +139,8 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   /** After a movie your stars stand at the top, so they are not further down as well. */
   const rates = $derived(hands.can.use && !own.comes && moment !== 'seen');
   const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
-  const pictures = gallery(hands, () => (visits ? undefined : item?.id), () => chosen, choose), picture = $derived(pictures.of(chosen));
+  const videos = $derived(item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : []);
+  const pictures = gallery(hands, () => (visits ? undefined : item?.id), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
   const plain = $derived.by((): Featured | undefined => {
     if (!item) return undefined;
     const one = heroOf(item), [kind, year, ...rest] = one.facts ?? [], count = seasons.filter(({ seasonNumber }) => seasonNumber > 0).length;
@@ -182,8 +183,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const same = sameStory(hands, () => (visits || item?.kind === 'collection' ? undefined : item));
   const talks = discussions(hands, () => !visits && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
   const usual = $derived<Record<Row, Spec>>({
-    pictures: pictures.row,
-    trailers: { key: 'trailers', name: 'Trailers', as: 'clips', ask: roll, here: chosen, onpick: (which) => { measure(which); choose(which); }, onlook: measure, clips: item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : [] },
+    media: pictures.row,
     // Faces of whoever made it come with what others know, unless the title says who that was.
     cast: { key: 'cast', name: 'Cast and crew', as: 'people', ask: tell, href: visits || !item ? undefined : castHref(item.id), people: people.map(({ id, name, as, art }) => ({ id, name, line: as || undefined, art: art && cardOf(art), href: visits ? undefined : personHref(id), onclick: visits ? undefined : meets({ id, name, art, line: as || undefined }) })) },
     friends: { key: 'friends', as: 'friends', ask: () => { if (item && !visits) others.show([item.id]); }, friends: item && !visits ? friendsOf(others.social[item.id], item.kind === 'movie' && moment !== 'seen') : [], art: item && picturesOf(item, true)[0] },
@@ -198,7 +198,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
       ...talks.rows,
       { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
-      ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'trailers', 'pictures', 'about'] as Row[]).flatMap((which) => (which === 'about' ? [same.row, usual.about] : [usual[which]])),
+      ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'media', 'about'] as Row[]).flatMap((which) => (which === 'about' ? [same.row, usual.about] : [usual[which]])),
       ...(visits ? [] : [under(hands, item.kind === 'show' ? 'show' : 'movie', item.id, item)]),
     ];
   });
