@@ -57,7 +57,7 @@
     {#if rest}<Stack center gap="tight"><Text role="title">{says?.name ?? one.name}</Text><Text quiet>{says ? `${says.done ? 'You have it' : 'Not yet'}. ${says.line}` : rest}</Text></Stack>{/if}
   </Stack></Section>
 {:else}
-  <Section bind:this={row} title={one.name} href={one.href} at={one.at} says={one.before || one.to || one.faces || one.list ? named : undefined} end={one.end || one.adds ? beside : undefined} size={one.as === 'large' ? 'large' : 'normal'} high={one.as === 'ranked' ? 4 : 1} foot={one.as === 'decks' || one.as === 'records'} steps>
+  <Section bind:this={row} title={one.name} href={one.href} at={one.at} says={one.before || one.to || one.faces || one.list ? named : undefined} end={one.end || one.adds ? beside : undefined} size={one.as === 'large' ? 'large' : 'normal'} high={one.as === 'ranked' ? 4 : 1} foot={one.as === 'decks' || one.as === 'records'}>
     {#if one.as === 'slices'}{#each one.slices! as it (it.id)}{#if it.season}<Rank {...it.season}>{@render slice(it)}</Rank>{:else}{@render slice(it)}{/if}{/each}
     {:else if one.as === 'clips'}{#each one.clips! as { id, name, art } (id)}<Card shape="wide" caption {name} {art} badges={one.here === id ? [{ id: 'here', icon: 'eye', bare: true, label: 'Shown at the top' }] : []} corners={{ 'top-right': ['here'] }} action={{ icon: 'play', label: `Play ${name}`, onclick: () => one.onpick?.(id) }} onclick={() => one.onpick?.(id)} />{/each}
     {:else if one.as === 'people'}{#each one.decks! as deck (deck.id)}<Card shape="circle" caption name={deck.name} line={deck.line} art={deck.arts[0]} onclick={press(deck)} />{/each}

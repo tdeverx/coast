@@ -44,6 +44,6 @@
 {/snippet}
 {#snippet marked(one: One, [first, ...rest]: Before[])}{#if first}<Rank {...first}>{@render marked(one, rest)}</Rank>{:else}{@render slice(one)}{/if}{/snippet}
 
-<Section title="Episodes" bind:this={row} at={from} steps {onnear} instead={list.length ? undefined : waiting}>
+<Section title="Episodes" bind:this={row} at={from} {onnear} instead={list.length ? undefined : waiting}>
   {#each list as one (one.item.id)}{@render marked(one, [one.season, one.day].filter((before) => before !== undefined))}{/each}
 </Section>

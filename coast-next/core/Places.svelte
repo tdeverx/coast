@@ -8,7 +8,7 @@
   const said: Record<string, string> = { album: 'albums' };
 </script>
 
-<Section title="Library" steps>
+<Section title="Library">
   {#each types as { value, label, many, arts } (value)}<World as="wall" name={label} line={`${many} ${said[value] ?? label.toLowerCase()}`} {arts} onclick={() => core.find(value)} />{/each}
   {#each names as list (list)}{@const { label, all, arts } = lists[list]}<World as="wall" name={label} line={`${all.length} ${label.toLowerCase()}`} {arts} onclick={() => core.find(list)} />{/each}
 </Section>

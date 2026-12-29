@@ -186,6 +186,9 @@
 
   /** The kind of card that is being set up, over the page. Its options stand in the hub, and closing that is the way back. */
   let dressed = $state<Kind>(), dressing = $state(false);
+  /** Its options are still in the hub while that closes, when the card itself has gone. */
+  let worn: Kind = 'film';
+  const wears = () => (worn = dressed ?? worn);
   hub.makes = (kind) => { dressed = kind; void tick().then(() => (dressing = true)); };
   $effect(() => { void page.url.pathname; untrack(() => { if (dressing) hub.close(); }); });
 
@@ -322,7 +325,7 @@
 {#snippet ears()}<Listen {listening} {playback} covered={hub.open} under={said ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet card()}<Stage open={dressing} ongone={() => (dressed = undefined)} over={dressing ? example : undefined} />{/snippet}
-{#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={() => dressed!, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
+{#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={wears, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
 {#snippet held()}<Whole {playback} {reading} {listening} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}

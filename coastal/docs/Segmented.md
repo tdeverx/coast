@@ -9,7 +9,7 @@ One of a few, side by side, on one piece of glass. A press sends clear glass ove
 | `label` | `string` | required | For a screen reader. |
 | `options` | `Choice[]` | required | With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. |
 | `value` | `string` | required |  |
-| `arrows` | `boolean` | `false` | A button at either end, for the one before and the one after. |
+| `arrows` | `boolean` | `false` | An `Arrow` at either end, for the one before and the one after. |
 | `upright` | `boolean` | `false` | Under each other, for a side of the page. It is as high as they are together, or as there is room, and they flow under the glass where that is less. A `tone` only tints them. |
 | `size` | `'control' \| 'small'` | `'control'` | One control high, or as high as what stands nested in one, with small words. |
 | `bare` | `boolean` | `false` | Only the icons, each in a circle. Its label is what a screen reader says, and what shows when a pointer rests on it. |

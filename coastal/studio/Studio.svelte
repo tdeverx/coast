@@ -1,5 +1,5 @@
 <!--
-  One thing to look at and set up: it stands in the middle of the room that is left, on a picture or a pattern to every edge, and its options go to the side of the app.
+  One thing to look at and set up: it stands in the middle of the room that is left, on a picture, a pattern or the dots of a canvas to every edge, and its options go to the side of the app.
   Where the side covers the page, the thing stands above its options there instead.
   With docs there is a segment on top of its options, and they take turns with the thing in the same place.
   It is what the docs are made with, and not in the kit's own index, so only an app that wants the same has it.
@@ -12,12 +12,14 @@
   import Segmented from '../elements/Segmented.svelte';
   import Title from '../elements/Title.svelte';
   import Stack from '../layout/Stack.svelte';
+  import Dots from '../materials/Dots.svelte';
   import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import { screen } from '../tokens/screen';
   import type { Beside } from './beside';
+  import { startGround, type Ground } from './ground';
   import { paint, type Pattern } from './pattern';
-  let { id, title, open, onbeside, onclose, art, pattern, full = false, fill = false, wide = false, width, options, words, docs, reading = $bindable(false), children }: {
+  let { id, title, open, onbeside, onclose, art, ground = startGround, full = false, fill = false, wide = false, width, options, words, docs, reading = $bindable(false), children }: {
     /** Which thing it is. */
     id: string;
     /** Names its options in the side. */
@@ -30,8 +32,8 @@
     onclose?: () => void;
     /** A picture behind it. */
     art?: string;
-    /** In place of a picture: marks on a colour, so it shows how glass bends and blurs. */
-    pattern?: Pattern;
+    /** What it stands on: that picture, or a pattern, the dots of a canvas or nothing in its place. `Background` is how someone picks it. */
+    ground?: Ground;
     /** As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. */
     full?: boolean;
     /** The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. */
@@ -61,7 +63,8 @@
     untrack(() => onbeside(beside));
   });
   $effect(() => () => untrack(() => onbeside(undefined)));
-  const painted: Attachment<HTMLCanvasElement> = (node) => { const now = pattern; if (now) return resized(() => paint(node, now), node); };
+  const painted = (pattern: Pattern): Attachment<HTMLCanvasElement> => (node) => resized(() => paint(node, pattern), node);
+  const shown = $derived(ground.on === 'art' ? art : undefined), drawn = $derived(ground.on === 'pattern' || ground.on === 'dots' ? ground : undefined);
 </script>
 
 {#snippet content(_: boolean, { id }: { id: string })}
@@ -72,8 +75,8 @@
   </Stack>{:else}{@render (options ?? last)?.(id)}{/if}
 {/snippet}
 {#snippet behind()}
-  {#if pattern && !art}<canvas data-cover="out" aria-hidden="true" {@attach painted}></canvas>{/if}
-  <Swap id={art} what={art} by="fade">{#snippet children(art)}<img data-cover="out" src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
+  <Swap id={drawn?.on} what={drawn}>{#snippet children({ on, pattern })}{#if on === 'dots'}<Dots />{:else}<canvas data-cover="out" aria-hidden="true" {@attach painted(pattern)}></canvas>{/if}{/snippet}</Swap>
+  <Swap id={shown} what={shown} by="fade">{#snippet children(art)}<img data-cover="out" src={art} alt="" draggable="false" /><Shade />{/snippet}</Swap>
 {/snippet}
 {#snippet thing(small: boolean)}<div class="thing" class:wide class:asked={width !== undefined} {@attach follow('--asked', () => width)}>{@render children(small)}</div>{/snippet}
 {#snippet preview()}<div class="preview" data-corner>{@render behind()}{#if fill}<div class="all">{@render children(true)}</div>{:else}<div class="middle">{@render thing(true)}</div>{/if}</div>{/snippet}
@@ -94,6 +97,8 @@
   .full { --high: 100svh; }
   article { --beside: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-section); min-height: 100svh; box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--reach-blur) var(--space-edge); pointer-events: auto; }
   .behind, .all { position: absolute; inset: 0; overflow: hidden; }
+  /* What is drawn and the picture lie on each other, and one shows as the other goes. */
+  :is(.behind, .preview) > :global(.swap) { position: absolute; inset: 0; }
   .fill { position: relative; min-height: var(--high); box-sizing: border-box; padding-block: var(--reach-blur); }
   /* Clear of the bar along the top, and of the side for as much of that as is there. */
   .on { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: var(--space-section); min-height: var(--high); box-sizing: border-box; padding: var(--reach-blur) calc(var(--space-edge) + var(--beside) * var(--width-side)) var(--space-edge) var(--space-edge); }

@@ -116,7 +116,7 @@
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
 {:else if filled !== 'none'}
-  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
+  <Section title={name} {says} {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}

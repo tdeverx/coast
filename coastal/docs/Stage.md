@@ -31,6 +31,8 @@ Goes in the stage layer, for a film or anything else that takes the whole screen
 <Stage art={film} />
 ```
 
+`over` is a page of its own on top of that, which scrolls, like a [Studio](Studio.md). Glass on it and over it sees what is on that page.
+
 The bar and the hub sit over it, so hide the bar along with the film's controls.
 
 What an app draws itself, like a book in 3D, starts as something on the page and goes back there. Keep it on the stage until it is back.

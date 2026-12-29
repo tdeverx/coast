@@ -11,7 +11,7 @@ A UI kit for the web, working name. Svelte 5. It knows nothing about Coast or ab
 | `elements/` | What stands in them. They take options, never styling |
 | `docs/` | How to use each piece |
 | `reference/` | All of it on one page: every piece in every size and state, alive, with its docs. See Reference |
-| `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it. The reference is made with it, so an app that brings it in has the very same |
+| `studio/` | Optional, and not in `index.ts`: `Studio`, one thing in the middle with its options beside it, and `Background`, what it stands on. The reference is made with it, so an app that brings it in has the very same |
 | `tools/` | For building. An app gets `FrameRate` only as a setting someone turns on for themselves, the rest never. `FrameRate` shows the frame rate and the longest recent pause, or every number coloured by how bad it is, `Spaces` how far everything stands from its side. `Plate`, `Screen` and `Token` are for the reference |
 | `check/` | The strict check |
 
@@ -35,7 +35,7 @@ What an app already uses, but Taylor has not approved for the system. It may sti
 
 ## Reference
 
-`reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. Every piece is there once, as it looks by itself, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar. How else it can look is one of those options. A segment on top of them swaps it for its docs. The button beside the pill changes what it stands on, how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.
+`reference/` is the documentation of the kit as a page, and the place to see drift. It is a page like For You. Every piece is there once, as it looks by itself, and the search in the corner finds any of them. Pick one and it stands alone in the middle, with its options in the sidebar. How else it can look is one of those options. A segment on top of them swaps it for its docs. The button beside the pill changes what it stands on (`Background`, the same lines an app gets), how wide it is and which ready look it has. The middle and its sidebar are `Studio`, which is part of the kit but not of its core: anything you make can be set up in the same way, with `import { Studio } from 'coastal/studio'`.
 
     bun run --bun vite --config coastal/reference/vite.config.mjs          # try it, port 4380
     bun run --bun vite build --config coastal/reference/vite.config.mjs    # static copy in coastal/reference/.preview

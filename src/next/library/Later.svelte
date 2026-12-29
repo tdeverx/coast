@@ -105,7 +105,7 @@
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" onclick={() => void load()} /></Empty>{/snippet}
 {#snippet row({ id, name, all }: { id: string; name: string; all: Kept[] })}
   {@const near = shown(id, all)}
-  <Section title={name} steps end={id === 'away' && can.request ? every : undefined} instead={cards.of(ids(near.slice(0, 1))).length || cards.has(ids(near)) ? undefined : cards.failed ? away : waiting} onend={near.length < all.length && cards.has(ids(near)) ? () => (upTo[id] = near.length + FIRST) : undefined}>
+  <Section title={name} end={id === 'away' && can.request ? every : undefined} instead={cards.of(ids(near.slice(0, 1))).length || cards.has(ids(near)) ? undefined : cards.failed ? away : waiting} onend={near.length < all.length && cards.has(ids(near)) ? () => (upTo[id] = near.length + FIRST) : undefined}>
     {#each near as kept (kept.id)}{@const item = cards.of([kept.id])[0]}{#if item}
       {#snippet card()}{@const title = shownOf(item)}<Title caption title={{ ...title, line: kept.line ?? (item.runtimeMinutes && (id === 'movies' || id === 'shows') ? long(item.runtimeMinutes) : title.line) }} {known} />{/snippet}
       {#if kept.mark}<Rank {...kept.mark} art={shownOf(item).wide}>{@render card()}</Rank>{:else}{@render card()}{/if}

@@ -14,7 +14,7 @@
   import Values from './Values.svelte';
   let { reference, entry, small }: { reference: Reference; entry: Entry; /** The side goes over the page. */ small: boolean } = $props();
   const about = $derived(aboutOf(entry)), given = $derived(reference.given(entry)), Example = $derived(examples[entry.name]?.default);
-  const behind = $derived(titles.find(({ id }) => id === reference.background)?.wide), pattern = $derived(reference.background === 'pattern' ? reference.pattern : undefined);
+  const behind = $derived(titles.find(({ id }) => id === reference.ground.art)?.wide);
   /** As wide as there is room, for a piece with a screen of its own. */
   const WHOLE = 1400;
 </script>
@@ -35,7 +35,7 @@
 {/snippet}
 
 {#if entry.knobs}
-  <Studio full id={entry.id} title={entry.name} art={behind} {pattern} open={reference.open} onbeside={(beside) => reference.hear(entry, beside)} wide={about.wide} width={reference.width ?? (about.screen ? WHOLE : undefined)} options={settable(entry) ? options : undefined} {words} {docs} bind:reading={reference.reading}>
+  <Studio full id={entry.id} title={entry.name} art={behind} ground={reference.ground} open={reference.open} onbeside={(beside) => reference.hear(entry, beside)} wide={about.wide} width={reference.width ?? (about.screen ? WHOLE : undefined)} options={settable(entry) ? options : undefined} {words} {docs} bind:reading={reference.reading}>
     {#snippet children(half)}{#key reference.again}
       {#if about.screen}<Screen fit={half} src={screenOf(entry.name, given)} label={entry.name} />{:else if Example}<Example options={given} change={(name, value) => reference.change(entry, name, value)} />{/if}
     {/key}{/snippet}
