@@ -35,3 +35,5 @@ What scrolls away in a `Side` and a `Rail`, and what is said in a `Chat`, uses t
 `blurs` puts the progressive blur on what is in it, glass included, on the same curve and as strong as the blur a `Surface` has. What is behind it is never touched, and nothing of it has to be read, so it fits where content leaves over something else that stays sharp. Use `Surface material="blur"` when what is behind has to blur too. Switch it on only while something stands in the stretch: the browser makes the blur again whenever something in it changes.
 
 With a plain material that blurs (see the README, "Three materials"), a `late` one has no mask of its own: that would keep every plain body in it from blurring what is behind it. Each part in it runs out by itself then, on the same curve and in the same place, and only the parts that stand in the stretch are touched. `blurs` does nothing there, so it only fades. With glass, or with a plain material without a blur, it is one mask as before.
+
+Only the progressive blur measures the box for its SVG filter. The ordinary mask follows the stretch in CSS, and a plain material that blurs measures its own parts.

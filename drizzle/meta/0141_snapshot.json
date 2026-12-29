@@ -1,5 +1,5 @@
 {
-  "id": "6de98702-ba30-420a-8db7-e93cbad6681c",
+  "id": "7e265def-cf14-4ae5-8653-6850781bf8f1",
   "prevId": "d575f5bb-1af0-41a5-826f-cff6b01e17e9",
   "version": "7",
   "dialect": "postgresql",
@@ -15194,7 +15194,29 @@
           "default": "now()"
         }
       },
-      "indexes": {},
+      "indexes": {
+        "social_reactions_target_idx": {
+          "name": "social_reactions_target_idx",
+          "columns": [
+            {
+              "expression": "target_kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "social_reactions_user_id_users_id_fk": {
           "name": "social_reactions_user_id_users_id_fk",
@@ -15517,7 +15539,7 @@
           "name": "body",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "created_at": {
           "name": "created_at",
@@ -15551,7 +15573,7 @@
             }
           ],
           "isUnique": true,
-          "where": "\"social_words\".\"kind\"='review'",
+          "where": "\"social_words\".\"kind\" = 'review'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15566,13 +15588,26 @@
               "nulls": "last"
             },
             {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
+          "where": "\"social_words\".\"parent_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15591,9 +15626,16 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
             }
           ],
           "isUnique": false,
+          "where": "\"social_words\".\"parent_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15606,26 +15648,22 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"social_words\".\"parent_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "social_words_place_idx": {
-          "name": "social_words_place_idx",
-          "columns": [
+            },
             {
-              "expression": "place_id",
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
           "isUnique": false,
-          "where": "\"social_words\".\"place_id\" is not null",
+          "where": "\"social_words\".\"parent_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -15670,19 +15708,6 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
-        },
-        "social_words_place_id_works_id_fk": {
-          "name": "social_words_place_id_works_id_fk",
-          "tableFrom": "social_words",
-          "tableTo": "works",
-          "columnsFrom": [
-            "place_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -15695,15 +15720,19 @@
         },
         "social_words_body": {
           "name": "social_words_body",
-          "value": "char_length(\"social_words\".\"body\") between 1 and 2000"
+          "value": "case when \"social_words\".\"body\" is null then \"social_words\".\"kind\" = 'review'\n    else char_length(\"social_words\".\"body\") between 1 and 2000 and btrim(\"social_words\".\"body\") <> '' end"
         },
         "social_words_at": {
           "name": "social_words_at",
-          "value": "\"social_words\".\"at\" is null or \"social_words\".\"at\" >= 0"
+          "value": "\"social_words\".\"at\" >= 0 and not \"social_words\".\"finished\" or \"social_words\".\"at\" is null"
+        },
+        "social_words_reply": {
+          "name": "social_words_reply",
+          "value": "\"social_words\".\"parent_id\" is null or \"social_words\".\"kind\" = 'comment' and \"social_words\".\"parent_id\" <> \"social_words\".\"id\""
         },
         "social_words_whole": {
           "name": "social_words_whole",
-          "value": "(\"social_words\".\"kind\"='comment' and \"social_words\".\"parent_id\" is null) or (\"social_words\".\"place_id\" is null and \"social_words\".\"at\" is null and not \"social_words\".\"finished\")"
+          "value": "(\"social_words\".\"kind\" = 'comment' and \"social_words\".\"parent_id\" is null)\n    or (\"social_words\".\"place_id\" is null and \"social_words\".\"at\" is null and not \"social_words\".\"finished\")"
         }
       },
       "isRLSEnabled": false

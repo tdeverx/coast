@@ -17,7 +17,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `across` | `boolean` | `false` | A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. |
-| `nest` | `Snippet` |  | What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. Not with a name `inside`, which stands there. |
+| `nest` | `Snippet<[above: boolean]>` |  | What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. It receives `above` when the two must share a column. Give it just the latest message there. |
 | `does` | `Snippet` |  | `Button`s without glass, beside the one it `leads` with, on a `large` one: what else to do with it. In place of the `action` in the middle, which would be in the way of a trailer. |
 | `aloud` | `Snippet` |  | A `Button` at the other end of that line, like the sound of its trailer. |
 | `trailer` | `{ src: string; part?: Part; play: boolean; sound?: boolean; onplay?: () => void; onend?: () => void; onfail?: () => void }` |  | Plays over its picture while `play` is on, on a `large` one. See `Trailer`. |
@@ -114,16 +114,15 @@ A badge says something that is different for this person, or now: their rating, 
 ```svelte
 <Section title="Lanterns" list="whole">
   <Card size="large" shape="wide" across name="Lanterns" {logo} art={still} leads={{ icon: 'info', label: 'Learn more' }} onclick={open}>
-    {#snippet nest()}<Group down>{#each lines as line (line.id)}<Bubble {line} onclick={read} />{/each}</Group>{/snippet}
+    {#snippet nest(above)}<Group down>{#each lines.slice(above ? -1 : -3) as line (line.id)}<Bubble {line} lines={2} onclick={read} />{/each}</Group>{/snippet}
   </Card>
 </Section>
 ```
 
 - `across` is the feature row as a card: a `large` one that takes the whole width of what it stands in, at the page's usual distance from its sides, with its corners, its lift and its menu like every card. Its picture is cut to fit. It stands alone in a `Section` with `list="whole"`.
-- `nest` stands at its far end, from the foot up, a panel wide: a few `Bubble`s of what was said about it. What is nested is pressed by itself and lifts like anywhere, so nothing cuts it off: hand it only as much as fits its height.
+- `nest` stands at its far end, from the foot up, a panel wide. When two panels cannot fit side by side, `above` is true and the latest message fits above the name and its button. Give previews a line limit and open the full message on a press.
 - On a card of the usual size `nest` stands in the foot of its picture, over its whole width: the one thing someone said about it, as the `Bubble` it is everywhere, with the name under the picture.
 
 ```svelte
 <Card shape="wide" caption name={show.name} line="Episode 4" art={show.still} onclick={open}>{#snippet nest()}<Bubble {line} onclick={read} />{/snippet}</Card>
 ```
-

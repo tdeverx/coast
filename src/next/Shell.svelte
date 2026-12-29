@@ -97,6 +97,7 @@
   $effect(() => {
     if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
+      ontalk: (topic) => hub.talk(topic),
       me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
       holds: () => (playback.whole && player.session?.mediaType !== 'audio' ? 'film' : busy() ? 'busy' : undefined) }));
     history = now; untrack(() => told.by(now));
@@ -168,7 +169,7 @@
   const listing = $derived(hub.open && hub.place === 'list');
   $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
   const rail = $derived(hub.rail && !screen.phone && hub.may().social);
-  $effect(() => { if (user) return hub.watch(() => rail); });
+  $effect(() => { if (user) return hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends'); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.

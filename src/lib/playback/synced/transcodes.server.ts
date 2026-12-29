@@ -114,8 +114,8 @@ export function seenInParty(userId: string, place: Place, joined = true) {
   }
   let room = state.rooms.get(place.id);
   if (!room) {
-    // Off unless asked for: going on to the next episode can still stop someone's picture with it on.
-    if (process.env.COAST_PARTY_TRANSCODES !== 'shared') return;
+    // The way back without a new version: everyone converts for themselves again.
+    if (process.env.COAST_PARTY_TRANSCODES === 'own') return;
     state.rooms.set(place.id, room = { place, people: new Map(), changed: new Set() });
     // The timer outlives the request that started it and must not keep that request's settings.
     state.sweep ??= withoutRequestConfig(() => { const timer = setInterval(sweep, 10_000); timer.unref(); return timer; });

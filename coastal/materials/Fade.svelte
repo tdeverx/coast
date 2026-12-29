@@ -52,7 +52,7 @@
 
 <div class="fade" class:late class:past class:flows bind:this={whole} style:mask-image={much <= 0 || parted ? undefined : late ? runsOut(edge, much) : fade(from(to), 'var(--canvas)', Math.min(1, much), lets ? '--opacity-rest' : undefined)} style:filter={on ? `url(#${id})` : undefined} {@attach stands !== undefined && follow('--last', () => stands, 'carry')}>
   {@render children()}
-  {#if blurs || late}<div class="reach" data-reach bind:this={reach} {@attach measure}></div>{/if}
+  {#if blurs || late}<div class="reach" data-reach bind:this={reach} {@attach blurs && !parted && measure}></div>{/if}
 </div>
 {#if on}
   <svg width="0" height="0" aria-hidden="true" data-lg-ignore>

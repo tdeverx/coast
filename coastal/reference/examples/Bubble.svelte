@@ -11,6 +11,7 @@
       'Felt, with who': { line: { id: 'e', text: 'Pause in ten?', from, signs: [{ sign: '👏', count: 2, by: [{ name: june.name, art: june.face }, { name: rowan.name, art: rowan.face }] }] } },
       'Still writing': { line: { id: 'f', text: '', from, writing: true } },
       'Can be deleted': { line: { id: 'g', text: 'Not for everyone', from, removes: true }, reactions },
+      'Your comment': { line: { id: 'h', text: 'Here, with snacks', removes: true }, reactions, onreply: () => {}, onedit: () => {} },
       'Long': { line: { id: 'd', text: 'If the dog doesn’t make it I’m leaving this party and never speaking to whoever picked this', from } },
     } }],
   };

@@ -1,0 +1,38 @@
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
+
+/** Dates belong to the release. Artwork and menu state belong to the reader. */
+export type ProfileRows = {
+  upcoming: { item: ShelfItem; date: string }[];
+  both: ShelfItem[];
+  apart: ShelfItem[];
+  fresh: ShelfItem[];
+};
+
+export const backgrounds = ['picture', 'wall', 'glow'] as const;
+export type ProfileLook = {
+  as: typeof backgrounds[number];
+  since: boolean;
+  friends: boolean;
+  now: boolean;
+};
+export const firstLook: ProfileLook = { as: 'picture', since: true, friends: true, now: true };
+
+/** The switches and the picture picker belong to the owner. Other people get only what is shown. */
+export type ProfileTop = { username: string; closed: true; since?: string } | {
+  username: string;
+  closed: false;
+  id: string;
+  mine: boolean;
+  name: string;
+  avatar: string | null;
+  story: string;
+  as: ProfileLook['as'];
+  picture?: ShelfItem;
+  since?: string;
+  friends?: number;
+  now: boolean;
+  friend: boolean;
+  canCompare: boolean;
+  favourites: ShelfItem[];
+  edit?: ProfileLook;
+};

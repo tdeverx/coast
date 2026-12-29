@@ -21,12 +21,10 @@ export type At = { page: PageId; id?: string };
 const typed: PageId[] = ['discover'];
 /** How the rows of each type are called in an address. */
 const homes: Record<string, Type> = { movies: 'movie', shows: 'show', music: 'album', books: 'book', comics: 'comic', games: 'game' };
-const many: PageId[] = [...typed, 'profile', 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'studio', 'library', 'automation'];
+const many: PageId[] = [...typed, 'title', 'album', 'artist', 'book', 'comic', 'game', 'prizes', 'collection', 'genre', 'studio', 'library', 'automation'];
 /** The name is large at its top. */
-const pageOfOne: PageId[] = ['profile', 'title', 'album', 'artist', 'book', 'comic', 'game', 'collection'];
+const pageOfOne: PageId[] = ['title', 'album', 'artist', 'book', 'comic', 'game', 'collection'];
 const read = (): At => {
-  // Opened without a place, it starts at what this is about.
-  if (!location.hash) return { page: 'friends' };
   const said = location.hash.slice(1).replace(/^suggestions/, 'discover');
   if (said === 'cast') return { page: 'library', id: idOf({ part: 'person', from: 'cast:avengers-age-of-ultron' }) };
   // The full page of the progress is the library too.
@@ -66,7 +64,7 @@ export class Core {
   /** Which part of a series or a collection is in view, when that is not where someone is. */
   look = $state<number>();
 
-  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'profile' ? { name: id ?? 'You' } : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'studio' ? houseOf(id).name : page === 'library' ? partOf(askedOf(id).part).label : typed.includes(page) && id ? partOf(id as Type).label : pages[page].name); };
+  nameOf = ({ page, id }: At) => { const found = page === 'title' ? titleOf(id ?? '') : page === 'album' ? albumOf(id) : page === 'artist' ? makerOf(id) : page === 'book' ? bookOf(id) : page === 'comic' ? runOf(id) : page === 'game' ? gameOf(id) : page === 'collection' ? collectionOf(id) : page === 'automation' ? this.backstage.hub.running.automations.one(id!) : undefined; return found?.name ?? (page === 'genre' && id ? id : page === 'studio' ? houseOf(id).name : page === 'library' ? partOf(askedOf(id).part).label : typed.includes(page) && id ? partOf(id as Type).label : pages[page].name); };
   readonly page = $derived(pages[this.at.page]);
   readonly title = $derived(this.at.page === 'title' && this.at.id ? titleOf(this.at.id) : undefined);
   /** It is about one thing, whose name is large at its top. */
@@ -75,12 +73,12 @@ export class Core {
   /** The two ways to see the same, at the top left: home as rows or what is upcoming, as the guide, and the library as rows or as the grid. */
   readonly ways = $derived.by(() => {
     const { page } = this.at;
-    if (page === 'for-you' || page === 'guide' || page === 'friends') return [{ value: 'for-you', label: 'For You', icon: 'sparkle' as const }, { value: 'friends', label: 'Friends', icon: 'friends' as const }, { value: 'guide', label: 'Upcoming', icon: 'calendar' as const }];
+    if (page === 'for-you' || page === 'guide') return [{ value: 'for-you', label: 'For You', icon: 'sparkle' as const }, { value: 'guide', label: 'Upcoming', icon: 'calendar' as const }];
     return this.isLibrary || (['discover', 'genre', 'studio', 'person'] as PageId[]).includes(page) ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const }, { value: 'library', label: 'Library', icon: 'grid' as const }] : [];
   });
   readonly way = $derived(this.ways.some(({ value }) => value === this.at.page) ? this.at.page : this.ways[0]?.value);
   /** Where back goes. Whatever way someone came, it ends at home, and only there is nothing before it. */
-  readonly before = $derived(this.at.page === 'for-you' || this.at.page === 'guide' || this.at.page === 'friends' ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
+  readonly before = $derived(this.at.page === 'for-you' || this.at.page === 'guide' ? undefined : this.trail.length ? this.nameOf(this.trail.at(-1)!) : pages['for-you'].name);
 
   /** Which part of your progress, the same in its row and on its page. */
   part = $state<View>('continue');
@@ -141,7 +139,7 @@ export class Core {
   /** The other way to see the same: that type, that genre, that studio. */
   turn = (to: string) => {
     const { page, id } = this.at;
-    if (to === 'for-you' || to === 'guide' || to === 'friends') return this.go({ page: to });
+    if (to === 'for-you' || to === 'guide') return this.go({ page: to });
     this.#turned = true;
     if (to === 'library') return this.library({ part: this.kindNow, ...(page === 'genre' ? { genre: id ?? 'Fantasy' } : page === 'studio' ? { from: `studio:${houseOf(id).name}` } : page === 'person' ? { from: `person:${pool.person.name}` } : {}) });
     const { part, from, genre } = this.asked, what = from.split(':')[0];
@@ -159,7 +157,7 @@ export class Core {
   away = $state(false);
   toNow = () => {};
   /** Where someone is, for what can say so. A title says its own name, large. */
-  readonly here = $derived(!this.says || this.at.page === 'for-you' || this.at.page === 'friends' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : this.day === Infinity ? 'Coming up' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
+  readonly here = $derived(!this.says || this.at.page === 'for-you' || (this.at.id && this.at.page !== 'genre' && this.at.page !== 'studio' && !this.isLibrary && !typed.includes(this.at.page)) || this.isOne ? undefined : this.at.page === 'guide' ? this.day === today ? 'Today' : this.day === Infinity ? 'Coming up' : say(this.day, { weekday: 'short', day: 'numeric', month: 'short' }) : this.at.page === 'studio' ? houseOf(this.at.id).name : this.at.page === 'person' ? pool.person.name : (this.isLibrary && this.inside && oneOf(this.inside)?.name) || this.nameOf(this.at));
   /** All there is, or a part of it. */
   library = (asked: Partial<Asked> = {}) => this.go({ page: 'library', id: idOf(asked) });
   go = (at: At) => { location.hash = hashOf(at); };

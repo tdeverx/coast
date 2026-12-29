@@ -18,8 +18,6 @@ import { albumOf, albums, bookOf, books, chapterIn, chaptersOf, collectionOf, fu
 import type { Plays } from './plays.svelte';
 import { everyWay, type Card, type Line, type Slice, type Spec } from './rows';
 import type { About, Act, Sheet } from './sheet';
-import { reviewsOf, seen as thingOf, talks } from '../together/data';
-import { social } from '../together/hooks';
 
 /** What a page is made with. `chosen` is the part of it that was brought up to the top, and `choose` does that. */
 export type With = { core: Core; plays: Plays; chosen?: string; choose: (id?: string) => void };
@@ -99,11 +97,9 @@ function screen(title: Title, { core, plays, chosen, choose }: With): Sheet {
   return {
     top: [top], about: () => aboutTitle(title),
     stars: !show && moment === 'seen' && !clip && look === undefined,
-    acts: () => ({ main: [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : again ? 'Watch again' : begun ? 'Resume' : 'Play', onclick: play }], more: [{ icon: 'send', label: 'Send to a friend', onclick: () => social.send(thingOf(title)) }] }),
+    acts: () => ({ main: [{ icon: 'play', label: look !== undefined ? `Play from ${clock(look)}` : again ? 'Watch again' : begun ? 'Resume' : 'Play', onclick: play }] }),
     rows: [
       ...(show ? [{ key: 'episodes', name: 'Episodes', as: 'slices' as const, slices, at: Math.floor(EPISODE) - 2, along: true, here: chosen, onpick: choose }] : []),
-      ...(talks.some(({ key }) => key === id) ? [{ key: 'talk', name: 'Comments', as: 'talk' as const, talk: id }] : []),
-      ...(reviewsOf(thingOf(title)).length ? [{ key: 'reviews', name: 'Reviews from friends', as: 'reviews' as const, talk: id }] : []),
       ...enough({ key: 'after', name: 'What comes next', as: 'large', cards: after.map((title) => ({ title })) }, 1),
       ...(show ? ['friends', 'cast', 'trailers', 'about'] as Usual[] : orderOf[moment]).flatMap((which) => usual[which]),
       ...enough(like(near)), ...through(title.genres[0] ?? ''),

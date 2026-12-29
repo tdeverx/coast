@@ -10,11 +10,11 @@ const revisionSource = await Bun.file(new URL('../src/lib/ui/content-revision.sv
 const revisionCode = compileModule(new Bun.Transpiler({ loader: 'ts' }).transformSync(revisionSource), { filename: 'content-revision.svelte.js', generate: 'client' }).js.code
   .replaceAll('svelte/internal/client', import.meta.resolve('svelte/internal/client'));
 const revisionUrl = moduleUrl(revisionCode);
-const { readContentRevision }: typeof import('../src/lib/ui/content-revision.svelte') = await import(revisionUrl);
+const { readContentRevision, contentRevisionKey }: typeof import('../src/lib/ui/content-revision.svelte') = await import(revisionUrl);
 const source = await Bun.file(new URL('../src/lib/ui/client.ts', import.meta.url)).text();
 const code = new Bun.Transpiler({ loader: 'ts' }).transformSync(source)
   .replaceAll('#lib/media/detail-target.js',new URL('../src/lib/media/detail-target.ts',import.meta.url).href).replaceAll('$app/state',stateUrl).replaceAll('$app/navigation', navigationUrl).replaceAll('./diagnostics', diagnosticsUrl).replaceAll('./content-revision.svelte', revisionUrl);
-const { createApiClient, refreshAfterChange, refreshRouteDependencies, capturePlaybackApi, setPlaybackApi }: typeof import('../src/lib/ui/client') = await import(moduleUrl(code));
+const { createApiClient, refreshAfterChange, refreshRouteDependencies, capturePlaybackApi, setPlaybackApi, sharedReads }: typeof import('../src/lib/ui/client') = await import(moduleUrl(code));
 const { invalidations } = await import(navigationUrl);
 const { setRelationship } = await import('../src/lib/ui/relationships');
 
@@ -33,6 +33,88 @@ test('relationship writes use the injected transport and refresh only affected r
   expect(invalidations).toEqual(['coast:notifications']);
   expect(readContentRevision('tracking')).toBe(tracking + 1);
   expect(readContentRevision('social')).toBe(social + 1);
+});
+
+test('a write refreshes each domain once, falling back to a local change for an unchanged revision', async () => {
+  const { page } = await import(stateUrl);
+  const tracking = readContentRevision('tracking'), social = readContentRevision('social');
+  const initial = { user: { id: 'viewer' }, contentRevision: { social: 's1', tracking: 't1' } };
+  page.data = initial;
+  try {
+    const saved = refreshAfterChange('social/words', { kind: 'review' });
+    page.data = { ...initial, contentRevision: { social: 's2', tracking: 't2' } };
+    await saved;
+    expect(readContentRevision('tracking')).toBe(tracking);
+    expect(readContentRevision('social')).toBe(social);
+    await refreshAfterChange('social/words', { kind: 'comment' });
+    expect(readContentRevision('tracking')).toBe(tracking);
+    expect(readContentRevision('social')).toBe(social + 1);
+  } finally {
+    delete page.data;
+  }
+});
+
+test('a partially advanced revision refreshes a combined view once and still wakes the unchanged single domain', async () => {
+  const { page } = await import(stateUrl);
+  page.data = { user: { id: 'viewer' }, contentRevision: { social: 's1', tracking: 't1' } };
+  const both = () => contentRevisionKey(page.data, ['social', 'tracking']);
+  const before = both(), tracking = contentRevisionKey(page.data, ['tracking']);
+  try {
+    const saved = refreshAfterChange('social/words', { kind: 'review' });
+    page.data = { ...page.data, contentRevision: { social: 's2', tracking: 't1' } };
+    const advanced = both();
+    expect(advanced).not.toBe(before);
+    await saved;
+    expect(both()).toBe(advanced);
+    expect(contentRevisionKey(page.data, ['tracking'])).not.toBe(tracking);
+    await refreshAfterChange('social/words', { kind: 'review' });
+    expect(both()).not.toBe(advanced);
+  } finally {
+    delete page.data;
+  }
+});
+
+test('a sheet and sidebar share a pending read only within one viewer revision and never reuse a completed answer', async () => {
+  const calls: AbortSignal[] = [];
+  const result = Promise.withResolvers<string>();
+  const read = sharedReads((_, signal) => {
+    calls.push(signal);
+    return result.promise;
+  });
+  const sheet = new AbortController(), side = new AbortController();
+  const a = read('movie', 'person-1', sheet.signal);
+  const b = read('movie', 'person-1', side.signal);
+  const other = read('movie', 'person-2', side.signal);
+  const book = read('book', 'person-1', side.signal);
+  expect(calls).toHaveLength(3);
+  sheet.abort();
+  await expect(a).rejects.toThrow();
+  expect(calls[0]?.aborted).toBe(false);
+  result.resolve('ok');
+  expect(await Promise.all([b, other, book])).toEqual(['ok', 'ok', 'ok']);
+  await read('movie', 'person-1', side.signal);
+  expect(calls).toHaveLength(4);
+});
+
+test('leaving the last reader cancels the underlying read and a cancelled result cannot retire a newer request', async () => {
+  const calls: AbortSignal[] = [];
+  const first = Promise.withResolvers<string>(), next = Promise.withResolvers<string>();
+  const read = sharedReads((_, signal) => {
+    calls.push(signal);
+    return calls.length === 1 ? first.promise : next.promise;
+  });
+  const gone = new AbortController(), here = new AbortController();
+  const a = read('movie', 'one', gone.signal);
+  gone.abort();
+  expect(calls[0]?.aborted).toBe(true);
+  await expect(a).rejects.toThrow();
+  const b = read('movie', 'one', here.signal);
+  first.resolve('old');
+  await first.promise;
+  const c = read('movie', 'one', here.signal);
+  next.resolve('new');
+  expect(await Promise.all([b, c])).toEqual(['new', 'new']);
+  expect(calls).toHaveLength(2);
 });
 
 test('a preview rejection never falls through to live delivery or route refresh', async () => {

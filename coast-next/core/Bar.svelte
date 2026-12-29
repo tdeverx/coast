@@ -11,7 +11,6 @@
   import { lists, names, types, isKind, isList, oneOf, type Inside, type Line, type List } from './places';
   import Sorts from './Sorts.svelte';
   import Ways from './Ways.svelte';
-  import { YOU, someone, names as people } from '../together/data';
   let { room }: { room?: number } = $props();
   const core = useCore();
   /** What it searches in, and whether all of that is listed before anything is typed: only when someone asked for that, not where they already are. */
@@ -28,8 +27,6 @@
   const into = (list: List): Found => { const { label, icon, all } = lists[list]; return { ...cell('for-you', { value: list, label, icon, many: all.length, art: all.find(({ art }, i) => art && i > 0)?.art }), here: false, opens: true, run: () => { within = list; listed = true; core.query = ''; cursor = 0; input?.focus({ preventScroll: true }); } }; };
   const titleCell = (title: (typeof pool.screen)[number]): Found => ({ id: `found-${title.id}`, label: title.name, line: pool.factsOf(title), icon: 'film', fit: 'row', shape: 'poster', art: title.tall ?? undefined, run: () => { hide(); core.open(title.id); } });
   const workCell = (work: Work): Found => ({ id: `found-${work.kind}-${work.id}`, label: work.name, line: work.line, icon: icons[work.kind], fit: 'row', shape: work.kind === 'album' ? 'square' : 'poster', art: work.art, run: () => { hide(); core.openWork(work.kind, work.id); } });
-  const friendsCell = (): Found => ({ ...cell('for-you', { value: 'friends', label: 'Friends', icon: 'friends', many: people.length }), here: core.at.page === 'friends', run: () => { hide(); core.go({ page: 'friends' }); } });
-  const person = (name: string): Found => { const { face, match, you } = someone(name); return { id: `person-${name}`, label: name, line: you ? 'You' : `${match}% alike`, icon: 'user', fit: 'row', shape: 'circle', art: face.art, run: () => { hide(); core.go({ page: 'profile', id: name }); } }; };
   /** by hand: more than anyone scrolls through before typing */
   const MOST = 40;
   const nameOf = (inside: Inside) => (oneOf(inside)?.name ?? (isList(inside) ? lists[inside].label : types.find(({ value }) => value === inside)!.label));
@@ -52,7 +49,6 @@
     if (!text) return [];
     return [
       ...(has(home.label) ? [cell('for-you', home)] : []), ...(has(next.label) ? [cell('guide', next)] : []),
-      ...(has('Friends') ? [friendsCell()] : []), ...[YOU, ...people].filter(has).map(person),
       ...types.filter(({ label }) => has(label)).map((one) => cell('discover', one)),
       ...names.filter((list) => has(lists[list].label)).map(into),
       ...names.flatMap((list) => lists[list].all.filter(({ label }) => has(label)).slice(0, 2).map((one) => cell(lists[list].page, one))),

@@ -51,7 +51,7 @@ export const socialSettingsSchema = v.object({
 });
 export const emojis = ['❤️','😂','😮','😢','🔥'] as const;
 export const reactionLabels:Record<typeof emojis[number],string>={'❤️':'Love','😂':'Laugh','😮':'Surprised','😢':'Sad','🔥':'Fire'};
-export type NotificationData = {actorId?:string; subjectId?:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;workIds?:never;/** How near a friend is to where you are in a show. */step?:'same'|'behind';feedback?:never}
+export type NotificationData = {actorId?:string; subjectId?:string; targetId?:string; reviewId?:string; destination:string; actions?: ('accept'|'decline'|'save'|'dismiss')[]; workId?:string;workIds?:never;/** How near a friend is to where you are in a show. */step?:'same'|'behind';feedback?:never}
  | {workIds:string[];destination:string;actorId?:never;subjectId?:never;actions?:never;workId?:never;step?:never;feedback?:never}
   /** From someone who opened a shared link, who has no account to look up. */
  | {guest:{name:string;picture?:string|null};subjectId:string;workId:string;destination:string;actorId?:never;actions?:never;workIds?:never;step?:never;feedback?:never}

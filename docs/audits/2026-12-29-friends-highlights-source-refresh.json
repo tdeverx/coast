@@ -1,0 +1,23 @@
+{
+  "epoch": "friends-highlights-2026-12-29",
+  "baseline": "a88df01e2a32ea9fb5167b40cc759cdcd6bbdf1a",
+  "blanketAcceptance": false,
+  "review": [
+    "Expose Friends highlights through the signed-in social API. Count distinct viewers under their activity and details permissions, show incoming pending recommendations from current friends and offer an unreviewed completion from the viewer's own history.",
+    "Ran the disposable PostgreSQL 19 highlights case with repeat watches, an unrelated public account, a privacy change and friendship removal. Source style and Svelte checks passed. This adds no hosted evidence."
+  ],
+  "files": {
+    "scripts/source-style.ts": {
+      "previous": "7313909454aed106262fb1849003b56e8f5d7cb792fa75cfe9ed2dcfcd894846",
+      "current": "0ec60f439f2803030362ba09c5eed86cfab91464c6d35d57a91f2fddd10b18c3"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "eb77e478112d12acaa1defa0c40cbca1919199dd1c0129effdad6b88a3afd386",
+      "current": "eebc6959242d2f3ae89afac186a4336a25b5beeeb2c26417be3f1cb74616f1ee"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4706573e3490bccaa37d52c16ac5e14dbfdb5ac2c820c3436c2548dd87863d2c",
+      "current": "62698033e4793532c3d6867cf9a3a8974a8f80e34b6d5f530fe360b64a852818"
+    }
+  }
+}

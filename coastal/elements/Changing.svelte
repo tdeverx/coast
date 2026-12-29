@@ -105,7 +105,7 @@
 </span>
 
 <style>
-  .changing { --wide: 0px; --high: 0px; position: relative; display: block; width: var(--wide); height: var(--high); }
+  .changing { --own-wide: 0px; --own-high: 0px; position: relative; display: block; width: var(--own-wide); height: var(--own-high); }
   /* Glass that gets shorter leaves nothing standing outside of it. */
   .apart { clip-path: inset(calc(-1 * var(--space-gap)) calc(-1 * var(--space-nest))); }
   /* Letters are measured one by one on the way, so they stand no closer to each other when they are still. */

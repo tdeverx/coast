@@ -48,9 +48,10 @@
 </div>
 
 <style>
-  .media { position: relative; height: var(--outer-card, var(--size-card)); aspect-ratio: var(--shape-poster); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
-  [data-shape='wide'] { aspect-ratio: var(--shape-wide); }
-  [data-shape='square'], [data-shape='circle'] { aspect-ratio: var(--shape-square); }
+  .media { position: relative; height: var(--outer-card, var(--size-card)); --corner: var(--outer-corner, var(--radius)); --side: var(--outer-card, var(--size-card)); background: var(--fill-quiet); overflow: hidden; }
+  [data-shape='poster']:not([data-across]) { aspect-ratio: var(--shape-poster); }
+  [data-shape='wide']:not([data-across]) { aspect-ratio: var(--shape-wide); }
+  :is([data-shape='square'], [data-shape='circle']):not([data-across]) { aspect-ratio: var(--shape-square); }
   /* A letter stands on the same quiet disc as an icon in a row beside it. Faces that overlap are cut out round each other, so none shows through the next. */
   [data-shape='circle'] { display: grid; place-items: center; border-radius: var(--radius-round); }
   /* Where the picture would be, in the middle of the quiet fill. */

@@ -268,7 +268,7 @@
   {@const own = it.kind === 2 ? last : undefined}
   {#if own || it.made}<div class="says" data-lg-live {@attach follow('--x', () => it.x, 'push')} {@attach follow('--y', () => it.y, 'push')} {@attach share('--out', () => !!own || it.here, 'push', { gone: it.gone, hear: (share) => { it.seen = share > 0.02; } })}><Group>
     {#if it.made && it.shown}<div class="box" bind:this={it.box} role={page ? 'dialog' : undefined} tabindex="-1" aria-label={it.now?.page?.title} aria-hidden={!it.now?.page && !it.shown.note?.actions} inert={!it.here} {@attach it.begin} {@attach holds}>
-    <Surface material="glass" size="panel" shape="pill" nest fit connected={own && !it.here} onjoin={it.gone}>{#if it.art}<div class="end foot" data-corner data-body><Scene within art={it.art} out={it.here && !!it.now?.page?.art} onback={() => { if (!it.now?.page?.art) it.art = undefined; }} /></div>{/if}<div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--grown', () => !!own || (it.here && !!it.now?.page), 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={own || it.here ? it.shown.id : 'nothing'} what={own || it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
+    <Surface material="glass" size="panel" shape="pill" nest fit connected={own && !it.here} onjoin={it.gone}>{#if it.art}<div class="end foot" data-corner data-body><Scene within art={it.art} out={it.here && !!it.now?.page?.art} onback={() => { if (!it.now?.page?.art) it.art = undefined; }} /></div>{/if}<div class="sheet" data-ends="all" data-moves={it.moves || undefined} {@attach share('--own-grown', () => !!own || (it.here && !!it.now?.page), 'push', { hear: (share) => { it.moves = share > 0 && share < 1; } })}><Swap id={own || it.here ? it.shown.id : 'nothing'} what={own || it.here ? it.shown : { id: 'nothing' }} fit stands={it.shown.page ? undefined : 'beside'}>{#snippet children({ note, page, deep }, here)}
       {#if note}<div class="words" {@attach follow('--tall', () => it.tall, 'push')}><Note short turned {note} /></div>
       {:else if page}<div class="page" {@attach here && it.measure} {@attach lands}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (it scrolls, so the keyboard has to reach it) -->
@@ -326,7 +326,8 @@
   .close, .own { --at: 0px; position: absolute; top: calc(100% / 2 + var(--at) - var(--y) - var(--size-control) / 2); right: calc(var(--space-edge) - var(--right)); }
   /* Held at its foot, so it only ever grows up. */
   .own { top: calc(100% / 2 + var(--at) - var(--y)); display: grid; align-content: end; width: var(--size-control); height: 0; }
-  .box { outline: none; }
+  /* Where it stands is no news to what is in it, or all of that would be worked out again with every step. */
+  .box { --x: 0px; --y: 0px; --out: 0; --right: 0px; outline: none; }
   /* As wide as a panel. What is more than fits on the screen scrolls. */
   .page { position: relative; display: flex; flex-direction: column; width: calc(min(var(--size-panel), 100vw - var(--reach-blur) - var(--space-edge)) - 2 * var(--space-nest)); max-height: calc(100svh - max(var(--space-edge), var(--held) + var(--space-gap)) - var(--space-edge) - 2 * var(--space-nest)); }
   .title { display: flex; align-items: center; gap: var(--space-nest); min-height: var(--size-control); }
@@ -346,8 +347,8 @@
   /* The canvas of a glass in it can reach further down than the glass, and there is nothing to scroll to there. */
   .long > div { overflow: visible clip; }
   /* Halfway there is more of the page than of the glass. Then it runs out towards the ends it grows to, and is cut off nowhere. by hand: nothing at both ends and all of it halfway */
-  .sheet { --grown: 0; --out-over: calc(4 * var(--grown) * (1 - var(--grown)) * var(--size-control)); margin: calc(-1 * var(--space-nest)); padding: var(--space-nest); }
-  [data-moves] { mask: linear-gradient(to left, transparent, var(--canvas) var(--out-over)), linear-gradient(to top, transparent, var(--canvas) var(--out-over)); mask-composite: intersect; }
+  .sheet { --own-grown: 0; --own-out-over: calc(4 * var(--own-grown) * (1 - var(--own-grown)) * var(--size-control)); margin: calc(-1 * var(--space-nest)); padding: var(--space-nest); }
+  [data-moves] { mask: linear-gradient(to left, transparent, var(--canvas) var(--own-out-over)), linear-gradient(to top, transparent, var(--canvas) var(--own-out-over)); mask-composite: intersect; }
   .end { position: absolute; inset: calc(-1 * var(--space-nest)); overflow: clip; --side: var(--size-panel); pointer-events: none; }
   .foot { inset: 0; }
   .words { --tall: 0px; display: grid; align-items: center; width: max-content; max-width: calc(var(--size-panel) - 2 * var(--space-nest)); min-height: var(--tall); }

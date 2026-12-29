@@ -63,3 +63,5 @@ A [Player](Player.md) that stays open stands where the strip begins, so the stri
 `there` is for the page to decide: not on a phone, where the strip would take too much of the width, not over a film, and not for someone who does not want it. While it is there a `Section` and a `Hero` keep what they say and their buttons clear of it. Pictures and rows go on under it.
 
 Its blur and its glass follow a trailer on the page, unlike those of a side, because the page goes on while the strip is there.
+
+The strip moves the box around an open panel. The panel keeps its own position and size inside that box, so the browser can leave its contents alone as the strip moves.

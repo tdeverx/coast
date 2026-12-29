@@ -9,8 +9,6 @@
   import Listings from './Listings.svelte';
   import { usePlays } from './plays.svelte';
   import Sheet from './Sheet.svelte';
-  import Friends from '../together/Friends.svelte';
-  import Profile from '../together/Profile.svelte';
   let { at }: { at: At } = $props();
   const core = useCore(), plays = usePlays(), { page } = $derived(at);
   /** What was brought up to the top. It is of this page only, and the bar going somewhere puts it back. */
@@ -22,9 +20,7 @@
   const look = $derived(core.title?.kind === 'movie' ? undefined : core.look);
 </script>
 
-{#if page === 'friends'}<Friends />
-{:else if page === 'profile'}<Profile name={at.id} />
-{:else if sheet}<Sheet bind:this={rows} {sheet} {look} />
+{#if sheet}<Sheet bind:this={rows} {sheet} {look} />
 {:else if page === 'guide'}<Listings />
 {:else if page === 'automation'}{@const { hub } = core.backstage}{@const one = hub.running.automations.one(at.id!)}{#if one}<Automation {hub} {one} drawn automations={hub.running.automations} onback={core.back} onopen={(id) => core.go({ page, id })} />{/if}
 {:else}<Page><Grid /></Page>{/if}

@@ -5,6 +5,7 @@ import type { NoticeKind } from '#lib/notifications/calm.js';
 import type { FriendEntry } from '#lib/social/model.js';
 import { largeOf, picturedAs, type Standing } from '../pictures';
 import { says } from '../planning/moments';
+import type { Talk } from '../together/model';
 
 /** Yours and your friends', or for whoever runs the server. */
 export type Side = 'activity' | 'backstage';
@@ -24,6 +25,8 @@ export type Told = {
   answers?: Answer[];
   /** Where pressing it leads. */
   open?: string;
+  /** A reply opens the same side as the conversation on its title. */
+  talk?: Talk;
   /** Those with the same one are one note, like everyone who loved the same rating. */
   same?: string;
   /** The sign someone gave, and what for. */
@@ -238,6 +241,15 @@ export function noteOf(entry: NotificationEntry, can: Can = {}): Told {
     // Someone who opened a link you shared. They may have no account, so the server says who it was in its own words.
     case 'shared-link': return told({ faces, icon: 'link', art, title: entry.title, line: entry.body || title || undefined });
     case 'reaction': return reaction(entry);
+    case 'word-reply': {
+      const topic = media && { id: media.id, name: media.title, href: media.href, wide: media.artwork ?? '' };
+      const what = entry.replyTo === 'review' ? 'your review' : 'your comment';
+      return told({ faces, art, icon: 'chat', title: `${who} answered ${what}`, line: title || undefined }, {
+        from: fromOf(entry, 'reactions'),
+        talk: topic ? entry.reviewId ? { view: 'review', title: topic, reviewId: entry.reviewId }
+          : { view: 'comments', title: topic } : undefined,
+      });
+    }
     case 'planning': return plan(entry, can);
     case 'request': return request(entry, can);
     case 'availability': {

@@ -66,7 +66,7 @@ Messages are kept in `synced_messages` for good, with the title and the second i
 
 ## One transcode for people at the same quality
 
-**Off by default.** Everyone in a party has a transcode of their own, unless `COAST_PARTY_TRANSCODES=shared` is set in the server's environment. Going on to the next episode with it on stopped the host's picture in Chrome until the rest of a cut segment came from its own transcode (below). Only the clock below is always on.
+**On by default.** With `COAST_PARTY_TRANSCODES=own` in the server's environment and a restart, everyone in a party has a transcode of their own again. Only the clock below is always on.
 
 With it on, people in a party whose video is converted the same way read one Jellyfin transcode. `src/lib/playback/synced/transcodes.server.ts` decides for every segment whether it comes from the party's transcode or from the person's own.
 

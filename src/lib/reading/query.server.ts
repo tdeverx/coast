@@ -1,4 +1,4 @@
-import { heardBy } from '#lib/audiobooks/access.server.js';
+import { booksHeardBy } from '#lib/audiobooks/access.server.js';
 import {librarySegmentCondition} from '#lib/server/queries/library-segments.js';
 import {librarySortValues,librarySegmentValues} from '#lib/library.js';
 import {libraryOrder} from '#lib/server/queries/library-order.js';
@@ -130,7 +130,7 @@ export async function readingCards(ownerId: string, viewerId: string | null, ite
     .limit(PAGE_SIZE);
   const available=await getDb().execute<{id:string}>(sql`select distinct a.media_id as id from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id where a.media_id in (${sql.join(items.map(item=>sql`${item.id}::uuid`),sql`,`)}) and a.user_id=${viewerId} and a.state='available' and c.status='connected' and i.enabled`);
   const accessible=new Set(Array.from(available).map(row=>row.id));
-  const heard=viewerId?new Set(Array.from(await getDb().execute<{id:string}>(sql`select distinct work_id as id from audiobooks where work_id in (${sql.join(items.map(item=>sql`${item.id}::uuid`),sql`,`)}) and id in (${heardBy(viewerId)})`)).map(row=>row.id)):new Set<string>();
+  const heard=viewerId?new Set(Array.from(await getDb().execute<{id:string}>(sql`select distinct work_id as id from (${booksHeardBy(viewerId)}) heard where work_id in (${sql.join(items.map(item=>sql`${item.id}::uuid`),sql`,`)})`)).map(row=>row.id)):new Set<string>();
   const byId = new Map(progress.map(row => [row.progress.workId,row]));
   return personaliseWorkCards(viewerId,items.map(item => {
     const state=byId.get(item.id);

@@ -10,6 +10,15 @@ const entry = (kind: string, title: string, more: Partial<NotificationEntry> = {
   id: 'n1', kind, title, body: null, createdAt: '2026-01-02T10:00:00.000Z', readAt: null, locked: false, actor: null, media: null, sourceLabel: null, destination: null, requestState: null, sessionState: null, actions: [], subjectId: 's1', ...more,
 });
 const about = { media: film, actor: wren };
+test('an answer opens its original conversation without quoting any words', () => {
+  const comment = noteOf(entry('word-reply', 'A friend answered your comment', { ...about, body: 'Never a preview' }));
+  expect(comment.words).toMatchObject({ title: 'wren answered your comment', line: film.title });
+  expect(comment.talk).toMatchObject({ view: 'comments', title: { id: film.id } });
+  expect(JSON.stringify(comment)).not.toContain('Never a preview');
+  const review = noteOf(entry('word-reply', 'A friend answered your review', { ...about, reviewId: 'r1', replyTo: 'review' }));
+  expect(review.words.title).toBe('wren answered your review');
+  expect(review.talk).toMatchObject({ view: 'review', reviewId: 'r1', title: { id: film.id } });
+});
 const job = entry('external-action', 'Home · Shared library needs review', { body: 'The service is unavailable.', destination: '/settings/jobs' });
 
 type Row = [what: string, entry: NotificationEntry, title: string, line: string | undefined, is?: Partial<Pick<Told, 'side' | 'waits' | 'caption' | 'out'>>];

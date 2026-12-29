@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { page } from '$app/state';
-  import { Button, Cutout, Empty, Lazy, Page, Section, Waiting, Week, screen } from 'coastal';
+  import { Button, Empty, Lazy, Page, Section, Waiting, Week, screen } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
@@ -10,9 +10,11 @@
   import { cardOn, dayAt, monthIn, only } from './dates';
   import { kinds, type Of } from '../narrow';
   import { keptOn, narrows } from '../narrows.svelte';
+  import { useBar } from '../search/bar.svelte';
   import NoneLike from './NoneLike.svelte';
   import Nothing from './Nothing.svelte';
   let { known }: { known?: Known } = $props();
+  const bar = useBar();
   const set = untrack(() => keptOn<{ kind: Of }>('calendar', page.data.user?.id ?? '', { kind: '' })), of = $derived(set.said.kind);
   narrows(() => ({ settings: [{ key: 'kind', label: 'Kind', icon: 'film', value: set.said.kind, choices: kinds, set: set.set('kind') }], clear: set.clear }));
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), ahead = $derived.by(() => { const of = revision; return untrack(() => aheadOf(of)); });
@@ -34,23 +36,24 @@
     return at > 0 && own(weeks[at - 1]!).getMonth() === date.getMonth() ? undefined : { name: date.toLocaleDateString('en-GB', { month: 'long' }), day: week * 7 };
   };
   const daysOf = (week: number) => Array.from({ length: 7 }, (_, i) => { const day = week * 7 + i, date = dayAt(ahead.first, day), all = days.get(day); return { id: String(day), name: day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', { weekday: few ? 'short' : 'long' }), number: date.getDate(), art: all?.find(({ art }) => art)?.art, free: !all?.length }; });
-  /** The month it begins with is the title of the page. */
-  const top = $derived(weeks.length ? monthOf(weeks[0]!) : undefined);
+  /** The week at the top of the screen. The page has no title: the search says its month. Today's for the first week, and further on the one it ends in, which is also where a month's name stands. */
+  let at = $state(0);
+  const month = $derived.by(() => { const date = dayAt(ahead.first, at && at * 7 + 6); return date.toLocaleDateString('en-GB', { month: 'long', ...(date.getFullYear() !== ahead.first.getFullYear() && { year: 'numeric' }) }); });
+  $effect(() => { bar.spot = month; });
   const none = $derived(few && ahead.over && !of && !weeks.length);
 </script>
 
 {#snippet nothing()}<Nothing id="calendar" name="Nothing coming up" story="What you follow shows here on the day it comes out." />{/snippet}
-{#snippet says()}{#if top}<Cutout large text={top.name} art={artOn(top.day, 31)} />{/if}{/snippet}
 {#snippet waiting()}<Waiting shape="wide" caption />{/snippet}
 {#snippet unlike()}<NoneLike onclear={set.clear} />{/snippet}
 {#snippet away()}<Empty sky="fog" title="This didn’t load" line="Coast did not answer."><Button material="clear" icon="retry" label="Try again" busy={ahead.busy} onclick={ahead.more} /></Empty>{/snippet}
 
 <Page hero={none ? nothing : undefined}>
   {#if !none}
-    <Section title={top?.name ?? 'Calendar'} says={top ? says : undefined} list="whole" instead={ahead.failed && !ahead.known ? away : !ahead.known ? waiting : few && of && ahead.over && !weeks.length ? unlike : undefined}>
-      {#key ahead}<Lazy label="Weeks" gap="section" items={weeks} key={String} kind={(week) => (monthOf(week) ? 'month' : 'week')} heights={ahead.heights.days} onend={further}>{#snippet children(week)}
-        {@const month = week === weeks[0] ? undefined : monthOf(week)}
-        <Week month={month?.name} art={month && artOn(month.day, 31)} days={daysOf(week)}>{#snippet children(day)}{#each days.get(Number(day)) ?? [] as out (out.id)}<Title wide caption still title={cardOn(out)} {known} />{/each}{/snippet}</Week>
+    <Section title="Calendar" alone list="whole" instead={ahead.failed && !ahead.known ? away : !ahead.known ? waiting : few && of && ahead.over && !weeks.length ? unlike : undefined}>
+      {#key ahead}<Lazy label="Weeks" gap="section" items={weeks} key={String} kind={(week) => (monthOf(week) ? 'month' : 'week')} heights={ahead.heights.days} onend={further} onat={(week) => (at = Number(week))}>{#snippet children(week)}
+        {@const begins = week === weeks[0] ? undefined : monthOf(week)}
+        <Week month={begins?.name} art={begins && artOn(begins.day, 31)} days={daysOf(week)}>{#snippet children(day)}{#each days.get(Number(day)) ?? [] as out (out.id)}<Title wide caption still title={cardOn(out)} {known} />{/each}{/snippet}</Week>
       {/snippet}</Lazy>{/key}
     </Section>
   {/if}

@@ -152,12 +152,17 @@ export class Going {
     } catch (cause) { told.failed('Joining', cause); }
     void this.read();
   };
+  /** The same party whether someone starts by choosing a friend or a title. */
+  start = async () => {
+    if (!syncedPlayer.room) await startSynced();
+    if (!syncedPlayer.room) throw new Error(syncedPlayer.notice || 'Could not create a party.');
+    return syncedPlayer.room;
+  };
   /** Asks a friend to what plays here. Without a party yet, that makes one. */
   invite = async (friendId: string) => {
     try {
-      if (!syncedPlayer.room) await startSynced();
-      if (!syncedPlayer.room) throw new Error(syncedPlayer.notice || 'Could not create a party.');
-      await api(`synced/${syncedPlayer.room.id}/invite`, { friendId });
+      const room = await this.start();
+      await api(`synced/${room.id}/invite`, { friendId });
     } catch (cause) { told.failed('Inviting', cause); }
     void this.read();
   };

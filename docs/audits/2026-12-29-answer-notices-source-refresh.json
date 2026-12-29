@@ -1,0 +1,39 @@
+{
+  "epoch": "answer-notices-2026-12-29",
+  "baseline": "c146f80d1e25378d1e8668a84442bdc01edfaf22",
+  "blanketAcceptance": false,
+  "review": [
+    "A reply and the notification for the author of the selected line are written together. The notice uses the existing reaction preferences and contains no comment or review text.",
+    "The notification policy rechecks the answer, target, original audience and current ratings. Database tests cover the inbox, unread count and toasts after removal. Activity opens the corresponding conversation."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "0f19a6e9c3cb8354a0e99febdb9c75e0f0fb99d5acbe595517659fb06b35000d",
+      "current": "abee17f72c1c9992cd7be90dfa9b95dfe3584b336f7c246ca465300585a065ae"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "67a80cda84a1a19a174143ed47301c9af9aef6b5fe849109d928195473088b7c",
+      "current": "367305b80282bd1546513d7e085042822c80a9cb65136609155abf7d8db761c0"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "9ea94141fd30583101bf5ba0a0b6afc45c14b0f9ddc1a97300086a4713ce10a5",
+      "current": "8b578888133fb35048a1568d2f01d7f7aaac1a2ba4ed67ebedf91e768bde3fcd"
+    },
+    "src/lib/social/model.ts": {
+      "previous": "b286190f6074078d549e603d6d3d648964fafb24fcaafa5316d4bf35e6190544",
+      "current": "56a6e160240dd6dd7c1dc6dbf93bd17b28a177ee65e9cf08b475d7867758f205"
+    },
+    "src/next/notes/history.svelte.ts": {
+      "previous": "4735d8115eda73d4d1fad987948b6bf3f64980ac44f92691dccb48330aab829a",
+      "current": "db8da948d5032ad0fd20be25843cc5ecca06f5ec1869bbb4342a823054f231c9"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "a68598c88fd4bb9cda22b91bd5544c549b12c0cfffca180c9876b24d6b7c99b5",
+      "current": "cf1f5fab31348701b5edc2d4f67b4d8e4f5411f3b1bcf3df0e9379b0f6027a33"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "94d913b59c980a665627a113502e08d924d82aea78866a6a4023f7b65f274273",
+      "current": "29107df286c63b647fc933f01853fedaafabd2595ed5d7914f3c97414029cb71"
+    }
+  }
+}
