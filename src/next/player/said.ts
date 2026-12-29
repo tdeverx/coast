@@ -26,3 +26,6 @@ const LYRICS = 'coast:lyrics';
 /** Whether a song shows its words. It does until somebody turns them off here. */
 export function lyricsKept(): boolean { try { return localStorage.getItem(LYRICS) !== 'off'; } catch { return true; } }
 export function keepLyrics(on: boolean) { try { if (on) localStorage.removeItem(LYRICS); else localStorage.setItem(LYRICS, 'off'); } catch { /* It holds until the page is left. */ } }
+
+/** Said by nobody, to see how subtitles look. */
+export const SAMPLE = 'This is how subtitles look';

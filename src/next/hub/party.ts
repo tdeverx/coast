@@ -31,16 +31,3 @@ export const aheadSays = (seconds: number) => (seconds ? `${Math.abs(seconds).to
 export const aheadShort = (seconds: number) => `${seconds > 0 ? '+' : seconds < 0 ? '−' : ''}${Math.abs(seconds).toFixed(1)} s`;
 /** Asks whoever has not said so yet, over the film as well. */
 export const readyNote = (id: string, run: () => void): NoteContent => ({ id: `ready-${id}`, icon: 'party', title: 'Ready?', line: 'It starts once everyone is', actions: [{ text: 'I’m ready', icon: 'check', tone: 'success', run }] });
-
-/** The songs of a party after one was moved or taken out. The one that plays stays the one that plays, also when it is in there twice. */
-export function requeued(queue: readonly string[], queueIndex: number, at: number, to: 'up' | 'down' | 'out'): { queue: string[]; queueIndex: number } | undefined {
-  const next = [...queue], other = at + (to === 'up' ? -1 : 1);
-  if (to === 'out') {
-    if (at === queueIndex || !(at in next)) return;
-    next.splice(at, 1);
-    return { queue: next, queueIndex: at < queueIndex ? queueIndex - 1 : queueIndex };
-  }
-  if (!(at in next) || !(other in next)) return;
-  [next[at], next[other]] = [next[other]!, next[at]!];
-  return { queue: next, queueIndex: queueIndex === at ? other : queueIndex === other ? at : queueIndex };
-}

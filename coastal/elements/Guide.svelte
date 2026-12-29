@@ -64,7 +64,7 @@
     ...(channel.later ?? []).map((one, i) => ({ ...one, at: start + hours + APART + i * HOUR, minutes: HOUR })),
   ] })) : channels);
   const most = $derived(whole ? Math.max(0, ...channels.map(({ later }) => later?.length ?? 0)) : 0), long = $derived(hours + (most && APART + most * HOUR));
-  let view = $state<HTMLElement>(), plane = $state<HTMLElement>(), names = $state<HTMLElement>();
+  let view = $state<HTMLElement>(), ruler = $state<HTMLElement>(), names = $state<HTMLElement>();
   /** With `whole`: the part that is drawn, as far on as the screen and half of it on either side. The rest only has its place. */
   let from = $state(0), to = $state(0);
   const drawn = (at: number, minutes: number) => !whole || (at < to && at + minutes > from);
@@ -77,7 +77,7 @@
     for (const one of awaits ? all.toSorted((a, b) => a.at - b.at) : []) { const says = one.at - end >= HALF ? awaits?.(one, end) : undefined; if (says) out.push({ from: end, next: one, says }); end = Math.max(end, one.at + one.minutes); }
     return out;
   };
-  const lead = () => names?.offsetWidth ?? 0, minute = () => (plane ? (plane.offsetWidth - lead()) / long : 1);
+  const lead = () => names?.offsetWidth ?? 0, minute = () => (ruler ? ruler.offsetWidth / long : 1);
   const look = () => {
     if (!view) return;
     const px = minute(), at = start + view.scrollLeft / px, wide = view.clientWidth / px;
@@ -122,13 +122,14 @@
   {#if goes}<Blurred {art} hides />{/if}
   <span class="along"><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} /><span class="foot"><Shade edge="bottom" /></span></span>
 </span>{/snippet}
-{#snippet guide()}<div class="guide" class:whole bind:this={plane} {@attach put({ '--long': long, '--step': step })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
+{#snippet guide()}<div class="guide" class:whole {@attach put({ '--long': long, '--step': step, '--hours': most && hours })} {@attach follow('--now', () => (now ?? start) - start, 'push', '')}>
   {#if !whole}<div class="hours">{@render clock()}</div>{/if}
   {#each lines as { name, art, href, all }, line (idOf(line))}
     <div class="channel">{#if !whole}<span class="name">{@render named(name, art, href)}</span>{/if}{#each all.filter((one) => drawn(one.at, one.minutes)) as one (one.id)}<div class="one" {@attach put({ '--begins': since(one.at), '--minutes': one.minutes })}>{#snippet picture()}{#if whole}{@render uncut(one)}{:else}<span class="picture" data-corner><img data-cover="out" src={one.art} alt="" draggable="false" onerror={gone} /></span>{/if}{/snippet}{@render children(one, picture)}{#if whole}<span class="words"><Plane><span class="said"><Named name={one.name} line={one.line} /></span></Plane></span>{:else}<span class="says"><Named name={one.name} line={one.line} /></span>{/if}</div>{/each}{#if whole}{#each free(all).filter(({ from, next }) => drawn(from, next.at - from)) as { from, next, says } (next.id)}<div class="one free" {@attach put({ '--begins': since(from), '--minutes': next.at - from })}><span class="words"><Plane><span class="said"><Text quiet lines={1}>{next.name}</Text><Text role="small" quiet lines={1}>{says}</Text></span></Plane></span></div>{/each}{/if}{#if now !== undefined}<span class="line" class:short={whole && free(all).some(({ from, next }) => from <= now && now < next.at)}></span>{/if}{#if whole}<div class="stays" {@attach line ? undefined : (node) => { names = node; }}><span class="name">{@render named(name, arts[idOf(line)], href)}</span></div>{/if}</div>
   {/each}
   <!-- After the channels, so it lies over them. -->
   {#if whole}<div class="floats">
+    <span class="ruler" bind:this={ruler}></span>
     <div class="strip"><Edge at="top" sliver {stands} /></div>
     <div class="head"><div class="hours" {@attach measure}>{@render clock()}</div></div>
   </div>{/if}
@@ -141,7 +142,7 @@
 
 <style>
   /* by hand: how wide a step is, so that half of one still has room for a name */
-  .guide { --now: 0; --long: 60; --step: 60; --minute: calc(var(--size-control) * 20 / 3 / var(--step)); --names: calc(3 * var(--size-control)); --high: calc(var(--outer-card, var(--size-card)) / 2); position: relative; display: grid; gap: var(--space-gap); width: calc(var(--names) + var(--long) * var(--minute)); }
+  .guide { --now: 0; --long: 60; --hours: 0; --step: 60; --minute: calc(var(--size-control) * 20 / 3 / var(--step)); --names: calc(3 * var(--size-control)); --high: calc(var(--outer-card, var(--size-card)) / 2); position: relative; display: grid; gap: var(--space-gap); width: calc(var(--names) + var(--long) * var(--minute)); }
   .hours { position: relative; height: var(--size-icon); }
   .hour { --begins: 0; position: absolute; left: calc(var(--names) + var(--begins) * var(--minute)); }
   .now { left: calc(var(--names) + var(--now) * var(--minute)); translate: calc(-100% / 2); }
@@ -156,6 +157,8 @@
   .view { --head: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); --foot: calc(var(--space-edge) + var(--size-control) + var(--space-gap)); height: 100svh; overflow: auto; overscroll-behavior: none; scrollbar-width: none; outline: none; }
   /* by hand: two thirds of a card high, so an hour is one whole wide picture and three lines and a bit are on the screen */
   .whole { --names: var(--space-edge); --high: calc(var(--outer-card, var(--size-card)) * 0.67); --minute: calc((var(--high) * var(--shape-wide) + var(--space-nest)) / 60); --above: calc(var(--size-icon-large) + var(--space-nest)); padding-block: calc(var(--head) + var(--size-icon) + var(--space-section)) var(--foot); }
+  /* However little comes after the hours, it can stand at the edge like everything else. */
+  .whole { min-width: calc(var(--hours) * var(--minute) + 100vw); }
   .whole .channel { height: calc(var(--above) + var(--high)); }
   .whole .one, .whole .line { top: var(--above); }
   .whole .line { margin-top: calc(-1 * var(--space-tight)); }
@@ -165,6 +168,7 @@
   .stays { position: sticky; left: 0; width: var(--names); height: 100%; pointer-events: none; }
   .stays .name { left: var(--space-edge); width: max-content; height: var(--size-icon-large); pointer-events: auto; }
   .floats { position: absolute; inset: 0; pointer-events: none; }
+  .ruler { position: absolute; width: calc(var(--long) * var(--minute)); }
   .head { position: sticky; top: 0; height: calc(var(--head) + var(--size-icon)); }
   .head .hours { position: absolute; inset: var(--head) 0 auto; }
   /* What scrolls up goes on under the header, and the hours stand on that. */

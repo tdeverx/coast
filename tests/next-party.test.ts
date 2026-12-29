@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { PartyMessage } from '../src/lib/playback/synced/model';
 import { defaultPartySettings } from '../src/lib/playback/synced/model';
-import { aheadSays, aheadShort, apartSays, doingOf, feltBy, lineOf, requeued, unready } from '../src/next/hub/party';
+import { aheadSays, aheadShort, apartSays, doingOf, feltBy, lineOf, unready } from '../src/next/hub/party';
 
 const said = (userId: string | null, body: string, more: Partial<PartyMessage> = {}) => ({ id: `${userId}-${body}`, number: 1, kind: 'reaction', userId, username: userId, body, target: null, ...more }) as PartyMessage;
 
@@ -32,14 +32,4 @@ test('how someone is doing says the worst of it first', () => {
   expect([apartSays(null), apartSays(0.2), apartSays(1.24)]).toEqual(['Not playing here', 'Together', '1.2 s apart']);
   expect([aheadSays(0), aheadSays(0.5), aheadSays(-1)]).toEqual(['With everyone', '0.5 s ahead', '1.0 s behind']);
   expect([aheadShort(0), aheadShort(0.5), aheadShort(-1)]).toEqual(['0.0 s', '+0.5 s', '−1.0 s']);
-});
-
-test('changing the songs of a party never changes which one plays', () => {
-  const queue = ['a', 'b', 'a', 'c'], playing = (next?: { queue: string[]; queueIndex: number }) => next && [next.queue.join(''), next.queueIndex];
-  expect(playing(requeued(queue, 2, 0, 'out'))).toEqual(['bac', 1]);
-  expect(playing(requeued(queue, 2, 3, 'out'))).toEqual(['aba', 2]);
-  expect(playing(requeued(queue, 2, 2, 'up'))).toEqual(['aabc', 1]);
-  expect(playing(requeued(queue, 2, 3, 'up'))).toEqual(['abca', 3]);
-  expect(playing(requeued(queue, 2, 0, 'down'))).toEqual(['baac', 2]);
-  expect([requeued(queue, 2, 2, 'out'), requeued(queue, 2, 0, 'up'), requeued(queue, 2, 3, 'down')]).toEqual([undefined, undefined, undefined]);
 });

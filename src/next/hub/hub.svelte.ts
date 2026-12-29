@@ -52,6 +52,8 @@ export class Hub {
   #was = $state.raw<{ open: boolean; place?: HubPlace; at: string[] }>();
   /** Shows a kind of card in place of the page while it is set up. Its options stand here. */
   makes?: (kind: Kind) => void;
+  /** Shows how subtitles look, on what plays or on an example, while that is set up here. */
+  says?: () => void;
   /** What the account keeps, and what was changed here since. */
   #kept = $state.raw<Kept>({});
   #last: Promise<unknown> = Promise.resolve();
@@ -184,7 +186,7 @@ export class Hub {
   /** The list that is being made or changed. */
   list = () => { this.open = true; this.who = false; this.place = 'list'; this.at = []; };
   /** One step out: what is open in its page, the page, then the hub. */
-  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.return) this.return(); else this.close(); };
+  out = () => { if (this.at.length > (this.place === 'party' || this.place === 'person' || this.place === 'requests' || this.place === 'reports' || this.place === 'planning' || this.place === 'taste' ? 1 : 0) && (this.place !== 'friends' || this.#through)) this.at = this.at.slice(0, -1); else if (this.under === 'backstage' && this.place !== 'backstage') { this.home(); this.place = 'backstage'; this.at = this.#trail; } else if (this.place) this.home(); else if (this.#beside?.further) this.#beside.further.back(); else if (this.return) this.return(); else this.close(); };
   /** Reads what is going on for as long as the hub or its strip can be seen. `strip` says whether that is there. Gives back how to stop. */
   #looked = 0;
   /** The side opens: what it shows is read again, unless it just was. Closed, nothing reads it, so it can be half a minute and more behind. */

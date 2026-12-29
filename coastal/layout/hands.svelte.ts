@@ -43,8 +43,10 @@ export type Held = {
   playing: Playing | Going;
   /** Who has the controls, when that is someone else. */
   host?: string;
+  /** It goes on beside the open side, which only sets something in it, so its controls stay. */
+  beside?: boolean;
   /** What opens in the pill, each with a button of its own, like the subtitles or the episodes. */
-  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet; /** Or what a press does right away. */ onclick?: () => void; pressed?: boolean; disabled?: boolean }[];
+  pages?: { id: string; icon: IconName; label: string; /** What it opens over the pill. */ content?: Snippet; /** Or what the pill itself becomes, a row like a `Strip`. Its way back is `hands.page = undefined`. */ row?: Snippet; /** Or the lines of a menu it opens instead. */ menu?: Snippet; /** Or what a press does right away. */ onclick?: () => void; pressed?: boolean; disabled?: boolean }[];
   /** From 0 to 100. Without it there is no volume. */
   volume?: number;
   muted?: boolean;

@@ -39,7 +39,7 @@ export async function makerData(userId: string, path: string[], url: URL, signal
   if (what === 'here') return { ids: (await owned(asked)).map(({ id }) => id) };
   if (what === 'airing' && of === 'networks') {
     const from = v.parse(momentSchema, get('from')), to = v.parse(momentSchema, get('to'));
-    return withReadCancellation(signal, () => tonight(userId, from, to, asked.name));
+    return withReadCancellation(signal, () => tonight(userId, from, to, { network: asked.name }));
   }
   throw new AppError(404, 'This page was not found.');
 }
