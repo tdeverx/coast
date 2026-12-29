@@ -58,7 +58,7 @@
       {#if all}
         <span class="pick" role="group" aria-label="React to this">
           {#if onreply}<Button bare icon="chat" label="Reply" onclick={onreply} />{/if}
-          {#if onedit}<Button material="none" label="Edit" onclick={onedit} />{/if}
+          {#if onedit}<Button bare icon="pencil" label="Edit" onclick={onedit} />{/if}
           {#if what.removes && onremove}<Button bare icon="trash" tinted danger label="Delete this message" onclick={onremove} />{/if}
           <span class="feel">
             {#each all as { sign, label } (sign)}<Button bare material="none" {sign} {label} onclick={() => onreact?.(sign)} />{/each}

@@ -117,7 +117,7 @@ These rows are approved as they stand here. What stands under a card is its name
 <Section title="On tonight"><Guide {channels} start={1140} now={1222} says={clock}>…</Guide></Section>
 ```
 
-While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls.
+While there is a [Rail](Rail.md), the title, a list and the end of a row keep clear of it. A row goes on under it as it scrolls. With no blur at all (`blurs.none`) it runs out into the page there, so nothing on a card stands behind an icon of the rail.
 
 Where a side stays open next to the page, `aside` keeps a list or a whole one clear of it. A sheet that goes on under the side, like a [Flow](Flow.md), does without.
 
