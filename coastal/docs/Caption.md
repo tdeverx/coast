@@ -25,6 +25,8 @@ For what is worth interrupting: an invite for right now, a plan that is about to
 {#snippet toast()}<Caption notes={notes} above={playing} aside={hub} onleave={remove} bind:saying={said} bind:stands />{/snippet}
 ```
 
+On a phone a [Side](Side.md) covers the blur layer. While it is open there, give it an `Edge` of its own through `over`, and `above` to the caption, so the foot of the side stays free.
+
 With `by="focus"` the blur, the dark and the picture come and go together with the words: the page goes out of focus as the words come into it.
 
 The words have no glass, so they stand still under a hand. Only the buttons on them lift, give and spring back.
