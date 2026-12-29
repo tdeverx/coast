@@ -107,11 +107,22 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    return {trait:one.trait,how:one.how,left:(1-(but?.strength??0))*(doubted.get(one.trait)??1)};
   }).sort((a,b)=>PULL[b.how].hard*b.left-PULL[a.how].hard*a.left);
   if(!counts.length)return {score:base,hidden:false,against:false,said:[]};
-  let score=base??50;
+  let score = base ?? 50;
   // The strongest counts whole and every next one half of the one before, so ten small likes are not one love.
-  for(const {to,hard} of counts.map(({how,left},i)=>({to:PULL[how].to,hard:PULL[how].hard*left/2**i})).reverse())score=score*(1-hard)+to*hard;
-  // What makes it an exception says more about this title than everything else they rated.
-  if(exception?.stars!==undefined)score=score*(1-exception.strength/2)+(50+50*leans(exception.stars))*exception.strength/2;
+  for (let i = counts.length - 1; i >= 0; i--) {
+    const { trait, how, left } = counts[i]!;
+    const { to, hard } = PULL[how];
+    let next = score + (to - score) * hard * left / 2 ** i;
+    // With no learned match yet, a rated exception can supply the first prediction.
+    if (exception?.from === trait && exception.stars !== undefined) {
+      next += (50 + 50 * leans(exception.stars) - next) * exception.strength / 2;
+      if (base === null) {
+        score = next;
+        continue;
+      }
+    }
+    score = how > 0 ? Math.max(score, next) : Math.min(score, next);
+  }
   return {score:Math.round(score),hidden:counts.some(({how,left})=>how===-2&&left>.5),against:counts.some(({how,left})=>how<0&&left>WEAK),said:counts,exception};
  }
  /** Whether Coast may suggest it: nothing they hate, and nothing that what they dislike brings under the middle. */

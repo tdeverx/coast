@@ -9,6 +9,31 @@ const said=(...all:[Trait,Said,boolean?][]):Statement[]=>all.map(([trait,how,sur
 const taste=(statements:Statement[],rated:Rated[])=>tasteOf(statements,rated,trait=>names.get(trait)??trait);
 const ghibli=[['Spirited Away',5],['My Neighbor Totoro',5],['Princess Mononoke',4.5]].map(([id,stars])=>({...anime(id as string,'Studio Ghibli','Hayao Miyazaki'),stars:stars as number}));
 
+test('likes and loves never lower a match, dislikes and hates never raise one', () => {
+  const work = about('Sky', 'Cloud', ['Drama', 'History']);
+  const likes = taste(said(['genre:drama', 1], ['genre:history', 1]), []);
+  expect(likes.matchOf(work, 95).score).toBe(95);
+  for (const how of [1, 2, -1, -2] as const) {
+    const one = taste(said(['genre:drama', how]), []);
+    for (let base = 0; base <= 100; base++) {
+      const { score } = one.matchOf(work, base);
+      expect(score).not.toBeNull();
+      if (how > 0) expect(score!).toBeGreaterThanOrEqual(base);
+      else expect(score!).toBeLessThanOrEqual(base);
+    }
+  }
+  expect(likes.matchOf(work, 50).score).toBeGreaterThan(50);
+});
+
+test('a narrow exception can temper a statement without reversing its direction', () => {
+  const work = about('Sky', 'Cloud', ['Drama']);
+  const rated = ['Rain', 'Sun'].map(id => ({ ...about(id, 'Cloud', ['Drama']), stars: 1 }));
+  expect(taste(said(['genre:drama', 1]), rated).matchOf(work, 95).score).toBe(95);
+  const exception = taste(said(['genre:drama', -1]), rated.map(r => ({ ...r, stars: 5 })));
+  expect(exception.matchOf(work, 5).score).toBe(5);
+  expect(exception.matchOf(work, null).score!).toBeGreaterThan(50);
+});
+
 test('disliking anime while rating Studio Ghibli high makes Ghibli an exception',()=>{
  const one=taste(said(['tag:anime',-1]),ghibli);
  const ponyo=one.matchOf(anime('Ponyo','Studio Ghibli','Hayao Miyazaki'),80),your=one.matchOf(anime('Your Name','CoMix Wave Films'),80);
