@@ -1,6 +1,6 @@
 {
   "epoch": "lists-on-profiles-2026-12-29",
-  "baseline": "c14ba3af656dad5ba9c6ca74f09f0e4fc18048d5",
+  "baseline": "7e3d5a5e2907a70e74a2db20f61aa09acb9f2dac",
   "blanketAcceptance": false,
   "review": [
     "For You in new Coast no longer shows the lists someone made. Their own profile already has them, and still nobody else sees them there. Nothing about who may read a list changes.",
@@ -17,8 +17,8 @@
       "current": "5203f15d65afa34552cabcd15b38544235f251a39c89559f5e2a0a7ca966bb5b"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "4a3256cd1aaa9da26009616d806444c8316a41a6b02eb587086d8e206f57e1f1",
-      "current": "279388fd2f86fd13300897954c5d5581571404156177c33e14f1ea890b4bc526"
+      "previous": "5489c6f5b0d9e7df72185d3673ed650e4c051b328302a3146ae6e95a2a8ba1fc",
+      "current": "97e81e60e4eb3fbe901db6548f36e8c6ec0b2b529a0d28e8d5a1c3333e0e9ba8"
     }
   }
 }

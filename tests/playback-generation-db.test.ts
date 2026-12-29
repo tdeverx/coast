@@ -154,7 +154,7 @@ for(const operation of ['identity','playbackInfo'] as const) {
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({code:'provider_queue_busy'});
    }
-   await expect(startPlayback(user,{mediaId:movie,browser},{id:crypto.randomUUID(),viewerId:user,connectionId:connection,expiresAt:new Date(Date.now()+60000),maxBitrate:2_000_000})).rejects.toBeInstanceOf(ProviderQueueBusyError);
+   await expect(startPlayback(user,{mediaId:movie,browser},{id:crypto.randomUUID(),viewerId:user,connectionId:connection,linkEnds:new Date(Date.now()+60000),maxBitrate:2_000_000})).rejects.toBeInstanceOf(ProviderQueueBusyError);
    expect(await sessionRows()).toEqual([]);
   } finally {
    abort.abort();release.resolve();await Promise.all([active,...waiting]);

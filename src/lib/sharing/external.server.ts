@@ -43,7 +43,8 @@ export async function openPublicShare(token:string,request:Request,address:strin
   const playback=await prepareShared(context,{mediaId:share.work_id,fromStart:true,browser:{containers:[],videoCodecs:[share.video_codec],audioCodecs:['aac'],nativeHls:true,hlsJs:false}},request.signal);
   context.playback_id=playback.id;
  }
- const access=await encryptCredential(JSON.stringify({viewerId:viewer.id,shareId:share.id,expiresAt:new Date(share.expires_at).getTime()}));
+ const [{expires_at:ends}]=await db`select expires_at from playback_sessions where id=${context.playback_id}`;
+ const access=await encryptCredential(JSON.stringify({viewerId:viewer.id,shareId:share.id,expiresAt:new Date(ends).getTime()}));
  const target=new URL(`/api/share/external/${context.playback_id}/stream`,request.url);
  target.searchParams.set('access',access);
  return streamForViewer(context,context.playback_id,new Request(target,{headers:request.headers,signal:request.signal}),access);

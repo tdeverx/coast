@@ -7,7 +7,7 @@ import {namedEdition} from '#lib/media/editions.js';
 import { requireEnabledCategory } from '#lib/server/experimental.js';
 import { lockFeaturePolicyInTransaction, requireFeature, requireFeatureInTransaction } from '#lib/server/features.js';
 import { ProviderQueueBusyError, requestPriority } from '#lib/server/security/request-priority.js';
-import { playbackLimits, sharedResourcePath, minimumSharedBitrate } from '#lib/sharing/policy.js';
+import { playbackLimits, sharedResourcePath, minimumSharedBitrate, finishBy } from '#lib/sharing/policy.js';
 import {h264Level,hevcLevel,vrchatMaximumBitrate,type VrchatVideoCodec} from '#lib/sharing/vrchat-profile.js';
 import {playbackArtwork} from '#lib/media/artwork.js';
 import { acceptedPlayedTime, listenReached, videoPlaybackMinimum, videoCompletionReached } from './listening';
@@ -215,7 +215,7 @@ export async function playbackResourceUrl(sessionId: string, path: string, expir
   );
   return `/api/v1/playback/${sessionId}/stream?resource=${encodeURIComponent(token)}`;
 }
-type PlaybackShare = {id:string;viewerId:string;connectionId:string;expiresAt:Date;sourceId?:string;maxBitrate:number;vrchatCodec?:VrchatVideoCodec};
+type PlaybackShare = {id:string;viewerId:string;connectionId:string;linkEnds:Date;sourceId?:string;maxBitrate:number;vrchatCodec?:VrchatVideoCodec};
 function managedPlaybackFence(userId:string,workId:string,connectionId?:string,itemId?:string|null) {
   return sql`exists(select 1 from coast_managed_catalogue(${userId}::uuid) c
     join availability a on a.connection_id=c.connection_id and a.user_id=${userId}
@@ -623,7 +623,7 @@ async function preparePlayback(
       (!savedDuration || savedPosition / savedDuration < (mediaType === 'audio' ? 1 : 0.9))
         ? savedPosition : 0;
   }
-  const expiresAt = share?.expiresAt ?? new Date(Date.now() + 24 * 3600000);
+  const expiresAt = share ? finishBy(share.linkEnds, duration) : new Date(Date.now() + 24 * 3600000);
   const sessionId=crypto.randomUUID();
   const subtitles = [];
   for (const subtitle of source.streams.filter(textSubtitle)) {
