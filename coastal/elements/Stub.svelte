@@ -43,8 +43,8 @@
 <style>
   /* Its stub hangs lower at the far end when it comes loose, further than a row leaves free, so the ticket keeps that room itself. */
   .ticket { --near: 0; --aside: 0; --main: 0px; --foot: 0px; width: max-content; padding-block-end: var(--space-gap); text-align: start; }
-  /* The card is as high as its shape is at that width. */
-  .wide { --outer-card: calc((var(--size-panel) - 2 * var(--space-nest)) / (var(--shape-wide))); width: auto; }
+  /* The card is as high as its shape is at that width: a panel, or the whole page on a phone that is narrower. */
+  .wide { --outer-card: calc((min(var(--size-panel), var(--width-page)) - 2 * var(--space-nest)) / (var(--shape-wide))); width: auto; }
   .part { position: relative; }
   /* The card has the nested gap round it, so the corner of the paper runs along with its own. */
   .main { padding: var(--space-nest) 0; }
