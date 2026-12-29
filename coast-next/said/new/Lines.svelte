@@ -7,7 +7,7 @@
   const here = useNearby();
 </script>
 
-<button type="button" data-corner class:aside={here.aside} {onclick} {@attach here.watch}>
+<button type="button" data-corner class:short={!art} class:aside={here.aside} {onclick} {@attach here.watch}>
   <Avatar {...from} /><span class="words"><Text lines={3}>{text}</Text><Text quiet lines={1}>{place}</Text></span>{#if art}<img src={art} alt="" draggable="false" />{/if}
 </button>
 
@@ -17,5 +17,5 @@
   .aside { opacity: var(--opacity-rest); }
   .words { flex: 1; min-width: 0; display: grid; gap: var(--space-tight); }
   img { height: 100%; aspect-ratio: var(--shape-wide); object-fit: cover; border-radius: calc(var(--radius) - var(--space-nest)); }
-  button:not(:has(img)) { --side: var(--height-row); height: auto; min-height: var(--height-row); padding: var(--space-gap); }
+  .short { --side: var(--height-row); height: auto; min-height: var(--height-row); padding: var(--space-gap); }
 </style>
