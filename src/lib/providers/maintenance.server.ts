@@ -377,6 +377,9 @@ async function maintenanceTick() {
     void logDiagnostic('warn','job.failed',{stage:'notice-rounds',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
   });
   await scheduleProviderMaintenance();
+  await (await import('./seerr/follows.server')).askAhead().catch(cause => {
+    void logDiagnostic('warn','job.failed',{stage:'requests-ahead',failure:classifyFailure(cause),errorCode:diagnosticErrorCode(cause)});
+  });
   await (await import('#lib/server/automations/engine.server.js')).round();
   if (Date.now() < retentionDue) return;
   const result = await pruneTransientRecords();

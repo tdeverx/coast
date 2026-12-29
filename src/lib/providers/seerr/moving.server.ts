@@ -1,27 +1,18 @@
 // How far requests are, straight from Seerr, for a page someone looks at. Only reads. What changed meanwhile is left to the scan, which is asked to look sooner.
-import * as v from 'valibot';
 import { getSql } from '#lib/server/db/index.js';
 import { getFeatureConfig } from '#lib/server/features.js';
 import { classifyFailure, diagnosticErrorCode, logDiagnostic } from '#lib/server/diagnostics/index.js';
 import { enqueueAction } from '#lib/server/queue/index.js';
-import { decryptCredential } from '#lib/server/security/credentials.js';
-import { getInstance, instanceTransport } from '#lib/providers/instances.server.js';
 import { movesOf, type RequestMoves, type RequestRoom } from '#lib/media/request-pages.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { sizeOf } from '#lib/server/queries/request-pages.js';
-import { SeerrAdapter } from './adapter.server';
+import type { SeerrAdapter } from './adapter.server';
+import { readerOf } from './reader.server';
 
 // by hand: Seerr looks at its queues once a minute, so asking more often tells nothing new; and as many as anyone waits for at once
 const fresh = 15_000, scan = 60_000, most = 12;
 type Known = { at: number; moves: Promise<RequestMoves | undefined> };
 const known = new Map<string, Known>(), looked = new Map<string, number>();
-/** Reads with the server's own key. Whose requests are asked for was settled before, by the rows Coast has of them. */
-async function readerOf(instanceId: string) {
-  const instance = await getInstance(instanceId, 'seerr');
-  if (!instance.credentials) throw new AppError(409, 'Seerr is not configured.');
-  const { apiKey } = v.parse(v.object({ apiKey: v.string() }), JSON.parse(await decryptCredential(instance.credentials)));
-  return new SeerrAdapter(instanceTransport(instance), apiKey);
-}
 type Row = { id: string; external: string; instance: string; connection: string | null; seasons: number[]; state: string; has: number };
 
 /** For each of your requests that was let through how far its download is, for those that have one. */

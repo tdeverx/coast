@@ -1,6 +1,6 @@
 // What the pages about requests make of what Coast says: which seasons there are to ask for, how far a request is, and how that is said. Nothing is asked from here, and nothing is a look.
 import type { Step } from 'coastal';
-import type { RequestAbout, RequestEntry, RequestMoves } from '#lib/media/request-pages.js';
+import { bumpHours, lastOut, type FollowMode, type RequestAbout, type RequestEntry, type RequestMoves, type RequestPerson } from '#lib/media/request-pages.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import { seasonsOf, serversFor, startOf, stateOf } from '../card/menu/request';
 import { day } from '../title/pages';
@@ -59,6 +59,21 @@ export const placeOf = (one: Known, moves?: RequestMoves) => { const at = stageO
 /** One line for a list. */
 export const lineOf = (one: RequestEntry, moves?: RequestMoves) => (one.state === 'failed' ? 'It never arrived' : isOut(one) ? one.answer?.reason ?? whatOf(one) : [whatOf(one), stageOf(one, moves) === 2 && moves ? percent(moves.done) : ''].filter(Boolean).join(', '));
 
+/** Whether it can be bumped now, or from when on. Nothing while it comes in, or once it is there. */
+export function bumpOf(one: RequestEntry, moves?: RequestMoves, now = new Date()): { can: boolean; line?: string } | undefined {
+  if (!one.bumps || one.person || moves || isOut(one) || one.state === 'available') return;
+  const from = new Date(one.bumps);
+  if (from <= now) return { can: true, line: `Says you still want it, once every ${bumpHours} hours` };
+  return { can: false, line: `${one.bumped ? `Bumped ${low(when(one.bumped, now))}` : 'It’s new'}. You can bump it ${one.bumped ? 'again ' : ''}${dayOf(from) === dayOf(now) ? 'today' : 'tomorrow'} at ${clock(from)}` };
+}
+const low = (text: string) => (/^\d/.test(text) ? `on ${text}` : text.charAt(0).toLowerCase() + text.slice(1));
+/** Ann. Ann and Ben. Ann and 3 others. */
+export const everyone = (first: string, also: readonly RequestPerson[] = []) => (!also.length ? first : also.length === 1 ? `${first} and ${also[0]!.name}` : `${first} and ${also.length} others`);
+/** How a show asks by itself. */
+export const followed: Record<FollowMode, { title: string; line: string }> = {
+  new: { title: 'Only new seasons', line: 'Each new one asks for itself' }, auto: { title: 'Automatic', line: 'The next season, when you’re nearly there' },
+};
+
 /** Your own, by what can be done about them. What was just asked for stands on top. */
 export function groupsOf(all: readonly RequestEntry[], fresh: readonly string[], moves: Record<string, RequestMoves> = {}) {
   const now = (one: RequestEntry) => fresh.includes(one.id) && !isOut(one), rest = all.filter((one) => !now(one)), at = (...stages: number[]) => rest.filter((one) => !isOut(one) && stages.includes(stageOf(one, moves[one.id])));
@@ -70,34 +85,39 @@ export function groupsOf(all: readonly RequestEntry[], fresh: readonly string[],
 
 /** Someone's whole question about a title: where it goes, in which quality, and which seasons. */
 export type Wish = { server: string; sharp: boolean; seasons: number[] };
-/** The seasons someone can still get from one server, one by one. `own` are in the request already, so they can stay. */
-export const openSeasons = (server: RequestDestination | undefined, sharp: boolean, own: readonly number[] = []) => seasonsOf(server, sharp).filter(({ number, open }) => open || own.includes(number)).map(({ number }) => number);
+/** The seasons someone can still get from one server, one by one. `own` are in the request already, so they can stay. With `alone` without what others asked for, which can be joined but not moved into another request. */
+export const openSeasons = (server: RequestDestination | undefined, sharp: boolean, own: readonly number[] = [], alone = false) => seasonsOf(server, sharp).filter(({ number, open, joins }) => open && !(alone && joins) || own.includes(number)).map(({ number }) => number);
 /** What to answer to "How much?". */
-export type Much = { id: 'next' | 'all' | 'on' | 'one' | 'whole'; title: string; line: string; seasons: number[]; items?: string[]; art?: number };
+export type Much = { id: 'next' | 'all' | 'on' | 'new' | 'auto' | 'one' | 'whole'; title: string; line: string; seasons: number[]; items?: string[]; art?: number; /** How the rest asks for itself from then on. */ follow?: FollowMode };
+const joined = 'Asked for already, you join in';
 const numbers = ['', '', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
 export function answersOf(about: RequestAbout, server: RequestDestination | undefined, sharp: boolean): Much[] {
   const { item, seasons, collection } = about;
   if (item.kind !== 'show') {
     const open = stateOf(server, sharp, false, []).ready, missing = (collection?.items ?? []).filter(({ id, available }) => id === item.id ? open : !available), others = missing.some(({ id }) => id !== item.id);
     return [
-      ...(open ? [{ id: 'one' as const, title: others ? 'Just this one' : 'This movie', line: ['Movie', item.year].filter(Boolean).join(', '), seasons: [] }] : []),
+      ...(open ? [{ id: 'one' as const, title: others ? 'Just this one' : 'This movie', line: server?.variants[sharp ? 'fourK' : 'standard']?.joins ? joined : ['Movie', item.year].filter(Boolean).join(', '), seasons: [] }] : []),
       ...(others && missing.length > 1 ? [{ id: 'whole' as const, title: missing.length === collection!.items.length ? `All ${numbers[missing.length] ?? missing.length}` : 'All I don’t have', line: `${collection!.title}, ${many(missing.length, 'request')}`, seasons: [], items: missing.map(({ id }) => id) }] : []),
     ];
   }
   const open = openSeasons(server, sharp), episodes = (all: number[]) => all.reduce((sum, one) => sum + (seasons.find(({ number }) => number === one)?.episodes ?? 0), 0);
-  const line = (all: number[]) => [said(all), episodes(all) ? many(episodes(all), 'episode') : ''].filter(Boolean).join(', ');
+  const others = seasonsOf(server, sharp).filter(({ joins }) => joins).map(({ number }) => number), from = lastOut(seasons) + 1, first = about.needs !== undefined && open.includes(about.needs) ? about.needs : undefined;
+  const line = (all: number[]) => [said(all), all.every((one) => others.includes(one)) ? 'asked for already' : episodes(all) ? many(episodes(all), 'episode') : ''].filter(Boolean).join(', ');
   // The one after what there is already. Someone who starts at the beginning gets the first.
   const has = seasonsOf(server, sharp).filter(({ number }) => !open.includes(number)).map(({ number }) => number), next = open.find((one) => one > Math.max(0, ...has)) ?? open[0];
   return [
     ...(next !== undefined ? [{ id: 'next' as const, title: has.length ? 'Just the next one' : 'Just the first one', line: line([next]), seasons: [next], art: next }] : []),
     ...(open.length > 1 ? [{ id: 'all' as const, title: has.length ? 'All I don’t have' : 'All of it', line: line(open), seasons: open, art: open.at(-1) }] : []),
-    ...(about.follows ? [] : [{ id: 'on' as const, title: open.length ? 'All of it, from now on' : 'From now on', line: 'New seasons ask for themselves', seasons: open, art: seasons.at(-1)?.number }]),
+    ...(about.follows !== 'new' && open.length ? [{ id: 'on' as const, title: 'All of it, from now on', line: 'And new seasons ask for themselves', seasons: open, art: seasons.at(-1)?.number, follow: 'new' as const }] : []),
+    ...(about.follows !== 'new' ? [{ id: 'new' as const, title: followed.new.title, line: `From season ${from} on, each asks for itself`, seasons: [], art: seasons.at(-1)?.number, follow: 'new' as const }] : []),
+    ...(about.follows !== 'auto' ? [{ id: 'auto' as const, title: followed.auto.title, line: first ? `Season ${first} now, the next when you’re nearly there` : followed.auto.line, seasons: first ? [first] : [], art: first ?? seasons[0]?.number, follow: 'auto' as const }] : []),
   ];
 }
 export { serversFor, startOf, stateOf };
 
 /** What stands on a season, and under it. */
-export function seasonLine(season: RequestAbout['seasons'][number], why: string | undefined, own: boolean, now = new Date()): string {
+export function seasonLine(season: RequestAbout['seasons'][number], why: string | undefined, own: boolean, now = new Date(), joins = false): string {
+  if (joins && !own) return season.by ? `${season.by.name} asked` : 'Asked for already';
   if (why && !own) return season.by && why.startsWith('Requested') ? `${season.by.name} asked` : why === 'Requested by you' ? 'You asked' : why === 'Requested by someone else' ? 'Asked for' : why;
   const airs = season.airs ? new Date(season.airs) : undefined;
   return airs && airs > now ? airs.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: airs.getFullYear() === now.getFullYear() ? undefined : 'numeric' }) : season.episodes ? many(season.episodes, 'episode') : 'No date yet';
