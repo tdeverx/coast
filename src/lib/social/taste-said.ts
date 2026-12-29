@@ -11,7 +11,7 @@ export type Exception={from:Trait;because:Trait;/** 0 to 1. */strength:number;st
 export type Doubt={trait:Trait;how:Said;many:number;stars:number};
 export type SaidMatch={score:number|null;/** Never suggested by itself. */hidden:boolean;/** Something they do not like counts in it. */against:boolean;said:{trait:Trait;how:Said;left:number}[];exception?:Exception};
 /** One thing that speaks for or against a title. */
-export type Reason={trait:Trait;name:string;good:boolean;short:string;line:string;how?:Said};
+export type Reason={trait:Trait;name:string;good:boolean;short:string;line:string;how?:Said;/** The title of theirs that says so, where they did not say it themselves. */like?:string};
 
 /** The narrower it is, the more it says. A theme is inside a genre, and whoever made it is narrower than both. */
 const WIDTH:Record<TraitOf,number>={genre:0,tag:1,studio:2,by:3};
@@ -149,7 +149,7 @@ export function tasteOf(statements:readonly Statement[],rated:readonly Rated[],n
    const rare=1-.6*like.length/rated.length,as=like.filter(({stars})=>against(lean>0?-1:1,stars)).sort((a,b)=>Math.abs(b.stars-3)-Math.abs(a.stars-3)||a.title.localeCompare(b.title)).slice(0,3).sort((a,b)=>a.title.length-b.title.length)[0];
    return as?[{trait,lean,as,weight:Math.abs(lean)*rare*(1+WIDTH[ofOf(trait)]/6)}]:[];
   }).sort((a,b)=>b.weight-a.weight);
-  for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`});
+  for(const {trait,lean,as} of learned)all.push({trait,name:nameOf(trait),good:lean>0,short:`${nameOf(trait)}, like ${as.title}`,line:`You gave it ${given(as.stars)}`,like:as.title});
   return all;
  }
  return {matchOf,suggests,reasonsOf,exceptions,doubts};

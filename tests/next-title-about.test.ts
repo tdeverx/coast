@@ -52,7 +52,7 @@ describe('what others say', () => {
 test('the facts say what there is and leave the rest out', () => {
   const item = { kind: 'movie', releaseDate: '2025-03-14' } as Detail['item'], now = new Date('2026-12-27T12:00:00Z');
   const facts = detailsOf({ item, availability: [{ width: 1920 }, { width: 3840 }] }, insights({ facts: [{ label: 'Production', value: 'One, Two, Three' }, { label: 'Budget', value: '$1' }] }), now);
-  expect(facts.map(({ label, value }) => `${label}: ${value}`)).toEqual(['Released: 14 March 2025', 'Studio: One, Two', 'Your copy: 4K']);
+  expect(facts.map(({ label, value }) => `${label}: ${value}`)).toEqual(['Released: 14 March 2025', 'Studio: One', 'Studio: Two', 'Your copy: 4K']);
   expect(detailsOf({ item: { kind: 'show' } as Detail['item'] }, null, now)).toEqual([]);
 });
 

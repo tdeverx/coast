@@ -1,5 +1,6 @@
 // How what someone says about their taste is written. No looks in here.
-import type { Reason } from '#lib/social/taste-said.js';
+import type { SaidPart } from 'coastal';
+import { saidWords, wordOf, type Reason } from '#lib/social/taste-said.js';
 import type { TasteAnswer, TasteChoice, TasteLine } from '#lib/social/taste-page.js';
 import { picturesOf } from '../pictures';
 import { many } from '../when';
@@ -13,6 +14,33 @@ export const goneSays = (gone: number) => (gone ? `${many(gone, 'other suggestio
 /** by hand: as many reasons on either side as someone reads */
 const FEW = 4;
 export const sidesOf = (reasons: readonly Reason[]) => ({ good: reasons.filter(({ good }) => good).slice(0, FEW), bad: reasons.filter(({ good }) => !good).slice(0, FEW) });
+/** by hand: as many of each as one sentence holds, all of them are where it leads */
+const TOLD = 2;
+const listed = (all: SaidPart[]) => all.flatMap((one, i): SaidPart[] => (i ? [i === all.length - 1 ? ' and ' : ', ', one] : [one]));
+/** What someone said themselves, and what they gave titles that have the same. */
+function clauses(reasons: readonly Reason[], leads: (reason: Reason) => SaidPart): SaidPart[][] {
+  const own = reasons.filter(({ like }) => !like).slice(0, TOLD), learned = reasons.filter(({ like }) => like).slice(0, TOLD);
+  // The same word once: "you love A and B, and like C".
+  const words = [...Map.groupBy(own, ({ how, good }) => (how ? saidWords[how] : good ? 'rate high' : 'rate low'))].map(([word, all]): SaidPart[] => { const [verb, much] = word.split(' '); return [`${verb} `, ...listed(all.map(leads)), ...(much ? [` ${much}`] : [])]; });
+  const shared = [...Map.groupBy(learned, ({ like }) => like!)].map(([like, all]): SaidPart[] => [...listed(all.map(leads)), ' with ', { text: like }]);
+  return [
+    ...(words.length ? [['you ', ...words.flatMap((one, i) => (i ? [', and ', ...one] : one))]] : []),
+    ...(shared.length ? [['it shares ', ...shared.flatMap((one, i) => (i ? [' and ', ...one] : one)), `, which you rated ${learned[0]!.good ? 'high' : 'low'}`]] : []),
+  ];
+}
+/** Beside each other, what is only said is one string. */
+const joined = (parts: SaidPart[]) => parts.reduce<SaidPart[]>((all, part) => { const last = all.at(-1); if (typeof part === 'string' && typeof last === 'string') all[all.length - 1] = last + part; else all.push(part); return all; }, []);
+/** Why it fits someone or does not, as sentences: first what brings the number where it is, then what goes against that. `leads`: where a name goes. */
+export function whySays(score: number, reasons: readonly Reason[], leads: (reason: Reason, text: string) => SaidPart = (_, text) => ({ text })): SaidPart[] {
+  const to = (reason: Reason) => leads(reason, wordOf(reason.trait, reason.name)), fits = score >= 50, { good, bad } = sidesOf(reasons);
+  const [first, second] = clauses(fits ? good : bad, to), other = clauses(fits ? bad : good, to);
+  const capital = (parts: SaidPart[]) => parts.map((part, i) => (!i && typeof part === 'string' ? part.charAt(0).toUpperCase() + part.slice(1) : part));
+  return joined([
+    ...(first ? [fits ? 'A match because ' : 'Not much of a match, because ', ...first, '.'] : []),
+    ...(second ? [' ', ...capital(second), '.'] : []),
+    ...(other.length ? [first ? (fits ? ' Against it, ' : ' Still, ') : (fits ? 'Against it, ' : 'It still has something: '), ...other.flatMap((one, i) => (i ? [', and ', ...one] : one)), '.'] : []),
+  ]);
+}
 /** by hand: a few of each to begin with, as all of them stand further down */
 const EACH = 3;
 /** One of the groups by its place in an address, like `studios`. */

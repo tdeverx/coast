@@ -54,6 +54,8 @@ export type Line = {
 export type Group = { label: string; /** Said over them. */ title?: string; lines: Line[] };
 export type Person = { id: string | number; name: string; line?: string; art?: string | string[]; href?: string; onclick?: (event: MouseEvent) => void };
 
+/** How well a title fits someone, and the way to everything that number is made of. */
+export type Fits = { id: string; kind: string; score: number; onwhy?: () => void };
 type Named = { name: string; /** Where all of it is. */ href?: string };
 export type Spec = {
   key: string;
@@ -72,7 +74,8 @@ export type Spec = {
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
   /** `loose`: beside each other, as many as there is room for, with nothing round them. */
   | (Named & { as: 'lines'; groups: Group[]; loose?: boolean })
-  | { as: 'about'; id: string; story?: string; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
+  /** `art`: a wide picture of it. `fits`: how well it fits whoever looks, and what opens all that is behind that. */
+  | { as: 'about'; id: string; story?: string; art?: string; fits?: Fits; rates?: { title: Shown; facts: Facts }; scores?: { from: string; value: string; href?: string }[]; reviews?: Review[]; details?: Line[] }
   | { as: 'friends'; friends: Friend[]; art?: string }
   /** Everything there is to get, as one picture. `says`: what stands under it while none is looked at. */
   | (Named & { as: 'mosaic'; art?: string; pieces: { id: string; name: string; line?: string; done?: boolean }[]; here?: string; says?: { name: string; line: string }; onpick: (id: string) => void })
@@ -135,7 +138,7 @@ export type Fill = (hands: Hands) => Sheet;
 /** How well a title fits someone, said as one of its facts: after what it is and its year, so it is there on a narrow screen too. Pressed, it says why. The reason stands beside the buttons where nothing else does. */
 export const topFits = (top: Featured, score: number, why?: string, onclick?: () => void): Featured => ({ ...top, facts: [...(top.facts ?? []).slice(0, 2), onclick ? { label: `${score}% match`, onclick } : `${score}% match`, ...(top.facts ?? []).slice(2)], note: because(why, top.note) });
 /** The same with everything there is to know about it. */
-export const aboutFits = (one: Spec, score: number, why?: string): Spec => (one.as === 'about' ? { ...one, details: [{ icon: 'sparkle', label: 'Match', value: `${score}%`, line: why }, ...(one.details ?? [])] } : one);
+export const aboutFits = (one: Spec, fits: Fits): Spec => (one.as === 'about' ? { ...one, fits } : one);
 
 /** Rows that ask for themselves once they are there. */
 export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'visit';
@@ -149,7 +152,7 @@ export function there(one: Spec): boolean {
     case 'decks': case 'records': return one.decks.length > 0;
     case 'ranked': return one.songs.length > 0;
     case 'lines': return one.groups.some(({ lines }) => lines.length > 0);
-    case 'about': return !!(one.story || one.rates || one.scores?.length || one.reviews?.length || one.details?.length);
+    case 'about': return !!(one.story || one.fits || one.rates || one.scores?.length || one.reviews?.length || one.details?.length);
     case 'friends': return one.friends.length > 0;
     case 'mosaic': return one.pieces.length > 0;
     case 'guide': return one.days.length > 0;

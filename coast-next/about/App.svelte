@@ -4,7 +4,7 @@
   import { Card, Cell, Cells, Dock, Frame, Page, Section, Segmented, Text } from '../../coastal';
   import { full, little, reviews } from './facts';
   import Box from './new/Box.svelte';
-  import Joined from './new/Joined.svelte';
+  import Built from './new/Built.svelte';
   import Open from './new/Open.svelte';
   import Panel from './new/Panel.svelte';
   import Review from './new/Review.svelte';
@@ -37,7 +37,7 @@
       <Cells label="Details">{#each about.facts as { icon, label, values, line } (label)}<Cell {icon} {label} {line} value={values.slice(0, 2).join(', ')} />{/each}</Cells>
     </Section>
   {:else if n === '3'}<Section {title} {end}><Tile story={about.story} />{#each about.facts as fact (fact.label)}<Tile {fact} />{/each}</Section>
-  {:else}<Section {title} {end} list="whole">{#if n === '1'}<Open {about} />{:else if n === '2'}<Panel {about} />{:else if n === '6'}<Joined {about} art={much === 'full' ? still : ''} />{:else if n === '7'}<Joined {about} />{:else if n === '4'}<Written {about} />{:else}<Box {about} art={much === 'full' ? still : ''} />{/if}</Section>{/if}
+  {:else}<Section {title} {end} list="whole">{#if n === '1'}<Open {about} />{:else if n === '2'}<Panel {about} />{:else if n === '6'}<Built {about} art={much === 'full' ? still : ''} />{:else if n === '7'}<Built {about} />{:else if n === '4'}<Written {about} />{:else}<Box {about} art={much === 'full' ? still : ''} />{/if}</Section>{/if}
 {/snippet}
 {#snippet content()}<Page>
   {#if at === 'all'}{#each ways as { n, name, past } (n)}{@render way(n, name, past)}{/each}

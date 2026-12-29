@@ -17,7 +17,7 @@ import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
-import { picturesOf } from '../pictures';
+import { picturesOf, stillOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { friendsOf } from '../title/friends';
 import { picturedTop } from '../title/gallery';
@@ -75,7 +75,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
     pictures.row,
-    { key: 'about', as: 'about', ask: () => credits?.load(), id: on, story: top?.story, details: facts },
+    { key: 'about', as: 'about', art: stillOf(card), ask: () => credits?.load(), id: on, story: top?.story, details: facts },
     { key: 'more', name: kind === 'book' ? 'When this one is done' : 'More to read', as: 'cards', cards: more.map((one) => ({ title: shownOf(one) })) },
     under(hands, kind, id, more.length ? undefined : card),
   ]));
