@@ -7,7 +7,7 @@ What is on its way: empty shapes as large as what will stand there, with one lig
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
 | `as` | `'cards' \| 'note' \| 'tiles' \| 'words' \| 'buttons'` | `'cards'` | A row of `Card`s, a `Note`, the `Tiles` of a list, or the words and the buttons of a `Hero`. |
-| `shape` | `'poster' \| 'wide' \| 'square' \| 'circle'` | `'poster'` | Of the cards. |
+| `shape` | `'poster' \| 'wide' \| 'square' \| 'circle' \| 'wall'` | `'poster'` | Of the cards. `wall`: a `World` as a wall. |
 | `caption` | `boolean` | `false` | Cards with their name under them. |
 | `many` | `number` |  | How many cards or tiles. Without it, cards fill the widest screen and there are three tiles. |
 | `label` | `string` | `'Loading'` | What a screen reader says. |
@@ -22,7 +22,7 @@ In the place of what is loading. It is as large as what comes, so nothing moves.
 <Waiting shape="wide" caption />
 ```
 
-- **Cards**: in a [Section](Section.md), as `instead`, with the `shape` and `caption` its cards have.
+- **Cards**: in a [Section](Section.md), as `instead`, with the `shape` and `caption` its cards have. `wall` for a row of [World](World.md)s as walls.
 - **Notes**: `loading` on a `NoteContent` puts it in the row, in `Rows`, a `Timeline` or anything else that takes notes.
 - **Tiles**: `loading` on [Tiles](Tiles.md), for what is still coming from somewhere else.
 - **A hero**: `loading` on one of its titles, with `sky: 'dawn'`.
