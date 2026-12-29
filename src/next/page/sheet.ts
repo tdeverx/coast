@@ -78,10 +78,10 @@ export type Spec = {
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
   | { as: 'together'; piece: Piece }
-  /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
+  /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
   | { as: 'progress'; filter: Filter; username?: string; onfilled?: (filled: boolean) => void }
-  | { as: 'places' } | { as: 'mine' }
+  | { as: 'places' }
   /** Rows one after the other, for as long as someone scrolls or until they are through. `fixed`: the rows only this page has. `had`: someone comes back to it, so it is there at once and as long as it was. */
   | { as: 'visit'; visit: () => Visit; fixed?: (one: Fixed) => Spec | undefined; had?: boolean }
 );
@@ -130,7 +130,7 @@ export type Hands = {
 export type Fill = (hands: Hands) => Sheet;
 
 /** Rows that ask for themselves once they are there. */
-export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'mine' || as === 'visit';
+export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'visit';
 /** Whether there is anything in it. A row with nothing in it is not there, and leaves no gap. */
 export function there(one: Spec): boolean {
   switch (one.as) {

@@ -1,6 +1,7 @@
 <!-- The hub itself: who you are, what is going on, your friends, and Activity and Settings in its place. Goes in the hub layer. -->
 <script lang="ts">
   import { Button, Cell, Cells, Empty, Rows, Side, Stack, Switcher, Timeline, screen, type Person, type SidePage } from 'coastal';
+  import { profilePath } from '#lib/profile/url.js';
   import { chooseStatus, userStatus } from '#lib/social/status.svelte.js';
   import type { StatusPreference } from '#lib/social/status.js';
   import Asking from '../Asking.svelte';
@@ -20,6 +21,8 @@
     switching?: Switching;
   } = $props();
   const may = $derived(hub.may()), told = $derived(hub.told());
+  /** Whose profile it is. Without the social part there are none. */
+  const own = $derived(may.social ? hub.user()?.username : undefined);
   let feed: Timeline | undefined = $state(), ahead: number | undefined = $state();
   /** What is set up on the page stays in use beside it, where there is room for both. */
   const beside = $derived(hub.open && !hub.place ? hub.beside : undefined), stays = $derived((hub.place === 'list' || !!hub.beside) && !screen.narrow);
@@ -67,6 +70,7 @@
         </Cells>
       {/if}
       <Cells>
+        {#if own}<Cell icon="user" label="View profile" href={profilePath(own)} onclick={hub.close} />{/if}
         {#if switching}<Cell icon="fullscreen" label="Who’s watching" onclick={switching.widen} />{/if}
         {#if switching?.manages}<Cell icon="friends" label="Manage profiles" opens onclick={() => hub.set(['profile'])} />{/if}
         <Cell icon="logout" label="Log out" onclick={out} />
