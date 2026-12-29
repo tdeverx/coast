@@ -4,10 +4,11 @@ import type { MediaView } from '#lib/ui/types.js';
 import { api } from '#lib/ui/client.js';
 import { beginPlaybackGesture } from '#lib/playback/client.svelte.js';
 import { plays } from '../plays.svelte';
-import { joinSynced, leaveSynced, startSynced, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
+import { joinSynced, leaveSynced, startSynced, syncedCommand, syncedPlayer } from '#lib/playback/synced/client.svelte.js';
 import type { RoomState } from '#lib/playback/synced/model.js';
 import { told } from '../notes/told';
 import { shownOf } from '../titles';
+import { readyNote, unready } from './party';
 
 type Member = { userId: string; username: string; joined: boolean; avatar: string | null };
 /** A party as Coast lists it. */
@@ -141,6 +142,21 @@ export class Going {
     else await api(`synced/${room.id}/leave`, {}).catch(() => { this.failed = true; });
     void this.read();
   };
+  /** The party you host, for everyone. When that did not go through it plays on, and you are still in it. */
+  end = async () => {
+    const id = syncedPlayer.room?.id;
+    await syncedCommand('end');
+    if (syncedPlayer.room?.id === id && syncedPlayer.room?.ended) await leaveSynced();
+    void this.read();
+  };
+  /** Asked whether you are ready, and put away. The page of the party still has it. */
+  #later = $state<string>();
+  /** The others wait until you say you are ready. By what is on, so the next one asks again. */
+  readonly ready = $derived.by((): NoteContent[] => {
+    const { room, userId } = syncedPlayer, id = `${room?.id} ${room?.mediaId}`;
+    return room?.mediaId && this.#later !== id && unready(room, userId) ? [readyNote(id, () => void syncedCommand('ready', { ready: true }))] : [];
+  });
+  later = () => { const { room } = syncedPlayer; this.#later = `${room?.id} ${room?.mediaId}`; };
   /** They already watch with you. */
   with = (friendId: string) => !!syncedPlayer.room?.participants.some(({ userId, joined }) => userId === friendId && joined);
   /** Straight into what an Open friend watches. Coast makes a party of it, and their film goes on. */

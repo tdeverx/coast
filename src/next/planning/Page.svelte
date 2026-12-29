@@ -9,4 +9,4 @@
 </script>
 
 {#if party}<One {party} {planning} {going} />
-{:else if draft && isStep(at)}<Plan {draft} {planning} step={at} onfind={() => { if (at === 'what') draft.finding = true; else hub.at = [...hub.at.slice(0, hub.at.findIndex(isStep)), 'how', 'what']; }} />{/if}
+{:else if draft && isStep(at)}<Plan {draft} {planning} step={at} onfind={() => { if (at === 'what') draft.finding = true; else hub.at = [...hub.at.slice(0, hub.at.findIndex(isStep)), 'how', 'who', 'what']; }} />{/if}

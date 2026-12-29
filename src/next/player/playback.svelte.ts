@@ -305,9 +305,9 @@ export class Playback {
   songs = async (list: { id: string; name: string; here: boolean }[], from: number) => {
     try { await playMusicQueue({ items: list.map(({ id, name, here }) => ({ id, title: name, availability: here ? 'available' : 'unavailable' })), continueId: null }, false, from); this.#seen(); } catch (cause) { told.failed('Playing', cause); }
   };
-  /** An album, a track or all of an artist. */
+  /** An album, a track or all of an artist. `false` when it doesn't play. */
   music = async (workId: string, how: { artist?: boolean; shuffle?: boolean } = {}) => {
-    try { await (how.artist ? playMusicArtist(workId, how.shuffle) : playMusic(workId, false, how.shuffle)); this.#seen(); } catch (cause) { told.failed('Playing', cause); }
+    try { await (how.artist ? playMusicArtist(workId, how.shuffle) : playMusic(workId, false, how.shuffle)); this.#seen(); } catch (cause) { told.failed('Playing', cause); return false; }
   };
 }
 
