@@ -1,4 +1,4 @@
-// Four shapes for the cards of the library, by number, in the real grid. A concept, nothing in the app uses it.
+// Four shapes for the cards of the Library row on For You, by number. A concept, nothing in the app uses it.
 //   bun run --bun vite --config coast-next/card-shapes/vite.config.mjs          (try it, port 4431)
 //   bun run --bun vite build --config coast-next/card-shapes/vite.config.mjs    (static copy in coast-next/card-shapes/.preview)
 // COAST_LIBRARY=/path/library.json and MEDIA=/path/media.json draw it with a real library, which never goes in here. Without them the titles are made up.
