@@ -1,6 +1,6 @@
 {
   "epoch": "party-options-2026-12-29",
-  "baseline": "6d5e3c563ff2e1bc66c981df5a2b7179719e787b",
+  "baseline": "fff2782e80ff50614238d122df18a106a9e99dad",
   "blanketAcceptance": false,
   "review": [
     "What the old interface could set in a party is in the new one, under Advanced: on the party's page and, for the ready check, lagging and the host dropping out, in the planner. They use the commands the server already had. media_plans.lets holds three more keys in its jsonb, so there is no migration, and older plans get what a party does by itself.",
@@ -22,12 +22,12 @@
       "current": "4a7e0b4865ee83b0d53704f804ce82de86213ce3c37335ecd52b1b79d4524f9e"
     },
     "src/routes/(classic)/ui-preview/usage.json": {
-      "previous": "aef0cdbca875bc74ab19525fc603c80054e52d07cf0c71409724ebc3f6236b47",
-      "current": "cf38197bb576a3114593742474b626840665cc3366848bdae186bde228da06e6"
+      "previous": "7ae91ea95945a9047f91e777c79c328439dd63a17536e59921e99369784fef91",
+      "current": "0ea401f0fe0fd84eeae94647372aac6f0df5f596eb1dc883fc66da2a350a4f62"
     },
     "tests/performance-audit-register.test.ts": {
-      "previous": "b103f847442033c28a11b218b38d3423e29f8092c8525dfc9acf0f7bdb04b595",
-      "current": "ff80de19620f4e290a05d3a147f33482ffdb482da2e9117c9c5ec927c2b901c8"
+      "previous": "6251915b9bb6a7efb186e28e0d67d0240641700ec77b2d3427e6508d08b17f84",
+      "current": "91045ab731420b244e538fa173c955c0ac0b704ecfe0d2fa3a6608a07da11aa2"
     }
   }
 }
