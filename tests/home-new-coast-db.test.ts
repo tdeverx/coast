@@ -373,7 +373,7 @@ run('of what is kept about a title a profile only keeps, likes, rates and lists 
   }
   for (const action of ['watched', 'unwatched', 'collection', 'progress']) expect([action, (await call(child, 'POST', 'tracking', { mediaId: titles.kept, action, value: true })).status]).toEqual([action, 403]);
   expect((await call(child, 'POST', 'tracking', { mediaId: titles.fine, action: 'watchlist', value: true })).status).toBe(200);
-  expect(await getSql()`select value::float as value from ratings where user_id = ${child.id}`.then((all) => all.map(({ value }) => value))).toHaveLength(1);
+  expect(await getSql()`select value::float as value from ratings where user_id = ${child.id}`.then((all) => all.map((row: { value: number }) => row.value))).toHaveLength(1);
 });
 
 run('a list never says that something in it is out of sight, and keeps it', async () => {
