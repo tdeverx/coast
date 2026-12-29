@@ -1,0 +1,20 @@
+{
+  "epoch": "party-slow-jumps-2026-12-29",
+  "baseline": "51d71b4319af54c35cdc89a58e5111267dca105f",
+  "blanketAcceptance": false,
+  "review": [
+    "In a real party on 29 December an iPhone was jumped forward about 30 times in four minutes. A jump took it 2 to 4 seconds, up to 8, so it always landed more than the allowed 1.5 seconds behind and was jumped again. Four lost connections were reported while video still arrived, and two of them loaded the player anew.",
+    "A player now times its jumps and aims the next one ahead by that much, plays 12% faster for up to six seconds that are left after a jump, and holds when it landed too far ahead. A place somebody chose and one where the party stands still are taken exactly. Joining still stops nobody. The check for a stream that stopped after 8 seconds now starts over with a jump and with arriving data; in a party 25 seconds without anything new still count as failed.",
+    "Rebuilt in Chrome with a player whose every jump takes three seconds, three people, Jellyfin 12.4, one run each. Before: 19 jumps in about a minute and never in sync, also after a jump of the host. After: 3 jumps, one of them the host's, in sync 24 seconds after joining and to a tenth of a second after the host's jump. Not checked: a real iPhone, why its jumps are slow, and the false reports themselves, which the simulated player does not give."
+  ],
+  "files": {
+    "docs/synced-experiences.md": {
+      "previous": "be48e68ea374ac812eb68733a037b73d0a3bf29f667d4a1f4ff1ab6a95808080",
+      "current": "043225c162d3130609c317438e1d393de33dd7614b974467e8a52a40694df9ff"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "2a916fe33e9cbc91da712c702d5bdf44b7bd933c5476a8ff441fd642ca1b602a",
+      "current": "8535f9bcf949d2f9cbddf2e3007cb130bc73712c7924aea4035ee6d24c83c93e"
+    }
+  }
+}
