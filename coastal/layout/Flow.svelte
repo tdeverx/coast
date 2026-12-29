@@ -8,6 +8,7 @@
   import type { Attachment } from 'svelte/attachments';
   import Button from '../elements/Button.svelte';
   import Text from '../elements/Text.svelte';
+  import Dots from '../materials/Dots.svelte';
   import Fade from '../materials/Fade.svelte';
   import { useLink, useMotion } from '../materials/linked.svelte';
   import { resized } from '../materials/resized';
@@ -129,7 +130,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (it moves, so the keyboard has to reach it) -->
 <div class="view" class:within class:full class:railed={side.rail && !within} role="group" aria-label={label} tabindex="0" bind:this={view} {onfocusin} {@attach fills} {@attach follow('--above', () => above)} {@attach share('--beside', () => aside, 'push', { hear: beside })}>
-  <div class="dots" bind:this={dots}></div>
+  <Dots bind:element={dots} />
   <Fade edge="right" late stands={wide} much={wide > 0 ? much : 0}>
     <div class="sheet" role="list" bind:this={sheet}>{#if title && steps.length}<div class="title"><Text as="h1" role="title">{title}</Text></div>{/if}{#if steps.length || !start}{@render column(steps)}{:else}<div class="start">{@render start()}</div>{/if}</div>
   </Fade>
@@ -148,13 +149,6 @@
   .full { --above: 0px; height: 100svh; margin-block: calc(-1 * var(--above)) calc(-1 * var(--reach-blur)); scroll-padding-block: var(--reach-blur); }
   /* by hand: its own edges and those of the page */
   .within { --wide: min(var(--size-panel), calc(100vw - 4 * var(--space-edge))); height: 100%; }
-  /* Two steps side by side are sixteen dots apart, so the middle of each is on one, and so is the middle between them. They start one dot past the edge and never go further than that, so there is no end to them. */
-  .dots {
-    /* by hand: dots from one step to the next */
-    --x: 0px; --y: 0px; --zoom: 1; --every: 1; --tile: calc((var(--wide) + var(--space-gap)) / 16 * var(--zoom) * var(--every)); --dot: color-mix(in srgb, var(--ink) var(--opacity-off), transparent);
-    position: absolute; inset: calc(-1 * var(--tile)); translate: mod(var(--x), var(--tile)) mod(var(--y), var(--tile)); pointer-events: none;
-    background: radial-gradient(circle, var(--dot) calc(var(--size-line) / 2), transparent var(--size-line)) calc(var(--tile) / -2) calc(var(--tile) / -2) / var(--tile) var(--tile);
-  }
   .sheet { position: absolute; left: 0; top: 0; width: max-content; transform-origin: 0 0; pointer-events: auto; }
   .sheet, .way { display: flex; flex-direction: column; align-items: center; }
   .title { padding-block-end: var(--space-gap); }

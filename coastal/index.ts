@@ -101,6 +101,7 @@ export { default as Switcher } from './elements/Switcher.svelte';
 export { default as Fade } from './materials/Fade.svelte';
 export { default as Group } from './materials/Group.svelte';
 export { default as Plane } from './materials/Plane.svelte';
+export { default as Dots } from './materials/Dots.svelte';
 export { default as Shade } from './materials/Shade.svelte';
 export { default as Clearing } from './materials/Clearing.svelte';
 export { default as Blurred } from './materials/Blurred.svelte';
