@@ -1,0 +1,17 @@
+{
+  "epoch": "words-on-title-pages-2026-12-29",
+  "baseline": "7aa938e2e2600baaec348ecce74b58efd3d414c7",
+  "blanketAcceptance": false,
+  "review": [
+    "Only the count of where each kit piece is used changed, with the new piece Quote",
+    "What people outside Coast wrote comes from the addresses the page asked before; nothing new is read on the server and nothing is stored",
+    "Words are shown as text, never as markup, and a review Trakt marks as a spoiler says only that it gives something away",
+    "Checked with made-up titles, a movie, a show and a game, in Chromium only"
+  ],
+  "files": {
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "bb6dbd836c60a8dadcee94bcf7f01b21c6f5d3a7de7fa16ec86f444742a4637b",
+      "current": "a0e739c67c8e4e8e043042c8c04ecd3c35d15b84d2bf0f9d395dd433a2960bc6"
+    }
+  }
+}

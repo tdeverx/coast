@@ -28,8 +28,8 @@ export function pageOf(hub: Hub): HubPageOf | undefined {
     case 'top': return hub.editing && hub.may().social ? { id: 'top', title: 'The top of your page' } : undefined;
     case 'talk': {
       const topic = hub.topic;
-      if (!topic || !hub.may().social) return;
-      const title = { comments: 'Comments', write: 'Your review', review: 'Review' }[topic.view];
+      if (!topic || (!hub.may().social && topic.view !== 'outside')) return;
+      const title = { comments: 'Comments', write: 'Your review', review: 'Review', outside: 'Review' }[topic.view];
       return { id: talkId(topic), title, href: topic.title.href };
     }
     case 'party': { const party = hub.going.page(hub.at[0]!); return party && { id: `party/${party.room.id}`, title: 'Party', named: true, art: party.art, ...hub.going.rowOf(party.room.id) }; }

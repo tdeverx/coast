@@ -5,10 +5,12 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { screen } from 'coastal';
 import type { GameAnswer, Prize } from '#lib/games/pages.js';
-import { change } from '#lib/ui/client.js';
+import type { SteamReviews } from '#lib/providers/steam/reviews.server.js';
+import { api, change } from '#lib/ui/client.js';
 import { Asked } from '../makers/asked.svelte';
 import { told } from '../notes/told';
 import { discussions } from '../together/title.svelte';
+import { steamSaid, steamScores } from '../title/outside';
 import type { Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
 import { picturesOf } from '../pictures';
@@ -36,7 +38,10 @@ export const played = (id: string, all = false): Fill => (hands) => {
     try { await change(`games/${id}/achievements/${one.id}`, { unlocked: !one.done }); } catch (cause) { told.failed(one.name, cause); } finally { busy = false; }
   }
   const line = (one: Prize, more: Partial<Line>): Line => ({ icon: one.done ? 'trophy' : 'key', label: one.name, line: one.line, value: wonAt(one), ...more });
-  const talks = discussions(hands, () => game?.card);
+  let steam = $state.raw<SteamReviews>(), heard: Promise<unknown> | undefined;
+  /** What Steam says is kept with the game, and comes once its row is near. */
+  const hear = () => (game ? heard ??= api<SteamReviews>(`games/${id}/reviews`, undefined, 'GET', { signal: hands.gone }).then((answer) => { if (!hands.gone.aborted) steam = answer; }, () => {}) : undefined);
+  const talks = discussions(hands, () => game?.card, { ask: hear, get said() { return steamSaid(steam); }, get scores() { return steamScores(steam); } });
   const rows = $derived.by((): Spec[] => {
     if (!game) return [];
     const mine = timeIn(game);

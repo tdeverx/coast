@@ -7,7 +7,7 @@
   import { face, faces, lineOf, placeOf, waitingFor } from './words';
   let { round, onnear }: { round: Round; onnear?: () => void } = $props();
   const hub = useHub();
-  const { title, bare, words, waiting } = $derived(round);
+  const { title, words, waiting } = $derived(round);
   const preview = $derived(words.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 1));
   const places = (above: boolean) => [...Map.groupBy(above ? preview : words, word => placeOf(word.place))];
   const read = () => hub.talk({ view: 'comments', title: about(title) });
@@ -15,7 +15,7 @@
 </script>
 
 {#snippet says()}
-  {#if bare}<Text role="title">Comments</Text>{:else}<Cutout text={title.name} art={title.wide || title.tall} onclick={open} />{/if}
+  <Cutout text={title.name} art={title.wide || title.tall} onclick={open} />
   {#if words.length}<Heads faces={faces(words)} />{/if}
   {#if waiting}<Text quiet>{waitingFor(waiting)}</Text>{/if}
 {/snippet}
@@ -30,9 +30,9 @@
     {/each}
   </Stack>
 {/snippet}
-<Section title={bare ? `Comments on ${title.name}` : title.name} {says} {end} list="whole" {onnear}>
+<Section title={title.name} {says} {end} list="whole" {onnear}>
   {#if words.length}
     <Card across name={title.name} shape="wide" size="large" logo={title.item?.logo ?? undefined} art={title.wides}
-      leads={bare ? { icon: 'chat', label: 'Comments' } : { icon: 'info', label: 'Learn more' }} onclick={bare ? read : open} {nest} />
+      leads={{ icon: 'info', label: 'Learn more' }} onclick={open} {nest} />
   {/if}
 </Section>

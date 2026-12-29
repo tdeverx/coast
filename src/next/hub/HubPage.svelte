@@ -8,6 +8,7 @@
   import Planning from '../planning/Page.svelte';
   import Top from '../profile/Top.svelte';
   import Talk from '../together/Talk.svelte';
+  import Outside from '../together/Outside.svelte';
   import { talkId } from '../together/model';
   import Reports from '../reports/Page.svelte';
   import Requests from '../requests/Page.svelte';
@@ -43,7 +44,8 @@
 {:else if path[0] === 'planning'}<Planning {hub} at={path[1]!} />
 {:else if id === 'top' && hub.editing && hub.user()?.id === hub.editing.owner.id && hub.may().social}
   <Top editing={hub.editing} />
-{:else if path[0] === 'talk' && hub.may().social && hub.topic && talkId(hub.topic) === id}
+{:else if path[0] === 'talk' && hub.topic?.view === 'outside' && talkId(hub.topic) === id}<Outside topic={hub.topic} />
+{:else if path[0] === 'talk' && hub.topic?.view !== 'outside' && hub.may().social && hub.topic && talkId(hub.topic) === id}
   {#key id}<Talk topic={hub.topic} />{/key}
 {:else if path[0] === 'taste' && taste.about}{#if path[1]!.startsWith('less:')}<Less about={taste.about} />{:else}<Why about={taste.about} onless={() => (hub.at = [...hub.at, `less:${taste.about!.id}`])} />{/if}
 {:else if id === 'list'}<Beside />

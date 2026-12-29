@@ -10,6 +10,7 @@
   import { about, type EventCard, type Piece, type Topic } from './model';
   import { facesOf } from '../titles';
   import Prompt from './Prompt.svelte';
+  import Quotes from './Quotes.svelte';
   import Round from './Round.svelte';
   import Thought from './Thought.svelte';
   import Watching from './Watching.svelte';
@@ -33,11 +34,12 @@
 {:else if piece.as === 'comments'}
   <Round round={piece.round} {onnear} />
 {:else if piece.as === 'words'}
-  {@const { review, said, name, on } = piece}
-  {#snippet write()}<Button icon="star" label={said.some(one => one.word.mine) ? 'Your review' : 'Review'} onclick={() => hub.talk({ view: 'write', title: review! })} />{/snippet}
-  <Section title={name} onend={piece.more} end={review ? write : undefined} {onnear}>
+  {@const { said, name, on } = piece}
+  <Section title={name} onend={piece.more} {onnear}>
     {#each said as one (one.word.id)}<Thought {one} {on} />{/each}
   </Section>
+{:else if piece.as === 'quotes'}
+  <Quotes {piece} {onnear} />
 {:else if piece.as === 'waiting'}
   <Section title="Waiting for you" {onnear} onend={piece.more}>
     {#each piece.items as { title, count } (title.id)}
