@@ -57,7 +57,7 @@
     } catch { if (!signal?.aborted) failed = true; }
   };
   $effect(() => { revision; if (!screen) return; const gone = new AbortController(); untrack(() => void load(gone.signal)); return () => gone.abort(); });
-  $effect(() => { revision; if (screen) return untrack(() => befores.load()); });
+  $effect(() => { revision; if (screen && can.all) return untrack(() => befores.load()); });
   $effect(() => () => cards.stop());
 
   /** by hand: how many are ready to be the one for tonight, and how many of a row are there before someone goes on */
@@ -76,7 +76,7 @@
   const shown = (id: string, all: Kept[]) => all.slice(0, upTo[id] ?? FIRST), ids = (all: Kept[]) => all.map(({ id }) => id);
   $effect(() => { const need = rows.flatMap(({ id, all }) => ids(shown(id, all))); untrack(() => cards.want(need)); });
   $effect(() => known?.show(rows.flatMap(({ id, all }) => ids(shown(id, all)))));
-  const none = $derived((!screen || (!!all && !all.titles.length && befores.known && !befores.lines.length)) && bare);
+  const none = $derived((!screen || (!!all && !all.titles.length && (befores.known || !can.all) && !befores.lines.length)) && bare);
 
   const lines = $derived(befores.lines.filter(({ all }) => !of || (all?.next && isOf(all.next.kind, of))));
 

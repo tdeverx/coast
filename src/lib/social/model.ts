@@ -81,7 +81,11 @@ export function activityDateLabel(date:string,now:number,locale?:string) {
  const [value,unit]=seconds<3600?[Math.floor(seconds/60),'m']:seconds<86400?[Math.floor(seconds/3600),'h']:[Math.floor(seconds/86400),'d'];
  return `${value}${unit} ago`;
 }
+/** Someone in the same home who can be asked. */
+export type HomePerson = {userId:string;name:string;avatar:string|null};
 export type FriendEntry = {
+ /** From the same home, and one of the two has no account. There is no page, party or anything else of friends with them. */
+ home?:boolean;
  id:string;state:'pending'|'accepted';requestedBy:string;userId:string;username:string;
  avatar:string|null;canCompare:boolean;activityStatus:import('./status').ActivityStatus;
  /** They can be joined without an invite. */

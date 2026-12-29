@@ -98,8 +98,8 @@ const applicationHandle: Handle = async ({ event, resolve }) => {
   }
   if (event.locals.user?.access?.libraryOnly && event.url.pathname !== '/setup' && !signsIn && !asksWho && !claims && !homeRoute && !managedRoute(event.url.pathname,event.request.method)) {
     // More is open to a profile whose home uses the new interface. A page only as that interface has it: a browser that isn't on it yet is sent there below, and gets no data of the classic page.
-    const more = managedNextRoute(event.url.pathname,event.request.method);
-    const open = !!more && (await getFeatureConfig(event.locals.user.id)).features.newInterface &&
+    const {features,homeParts} = await getFeatureConfig(event.locals.user.id), more = managedNextRoute(event.url.pathname,event.request.method,homeParts);
+    const open = !!more && features.newInterface &&
       (more === 'api' || !!event.route.id?.startsWith('/(next)') || event.request.method === 'GET' && !event.isDataRequest);
     if (!open) {
       if (event.url.pathname.startsWith('/api/')) return Response.json({error:'This route is unavailable to Library-only accounts.'},{status:403});

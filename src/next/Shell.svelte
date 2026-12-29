@@ -116,7 +116,7 @@
   $effect(() => { Object.assign(theme, themes.theme); });
   const yours = new Yours(() => data.settingsPolicy, () => restricted, (patch) => hub.saved(patch), () => admin);
   $effect(() => yours.take(user?.settings));
-  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
+  const hub: Hub = new Hub(() => user?.id, () => ({ social: data.capabilities.social && !restricted, friends: data.capabilities.social && !restricted || !!data.homeParts?.friends, parties: data.capabilities.parties && !restricted, planning: !!data.experiments?.planning, requests: data.capabilities.requests && data.capabilities.screen, admin }), () => history, { backstage: () => hub.go('backstage') }, yours, () => user ?? undefined, themes);
   provideHub(hub);
   /** Only whoever sets up their cards needs it. */
   const exampleOf = () => import('./card/Example.svelte');
@@ -137,7 +137,7 @@
     if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
-    if (first === 'for-you' && searchParams.has('friends') && hub.may().social) { hub.meet(); return true; }
+    if (first === 'for-you' && searchParams.has('friends') && hub.may().friends) { hub.meet(); return true; }
     if (first === 'for-you' && searchParams.has('notifications')) { hub.hear('activity'); return true; }
     // Backstage has no page but the canvas of an automation. Everything else in it opens here, for whoever runs the server.
     if (first === 'backstage') { const path = pathname.split('/').slice(2).filter(Boolean).map(decodeURIComponent); if (!admin || restricted || isCanvas(path)) return false; hub.see(addressOf(path)); return true; }
@@ -171,7 +171,7 @@
   $effect(() => { making.show = hub.list; making.hide = () => { if (hub.place === 'list') hub.close(); }; return () => { making.show = making.hide = undefined; }; });
   const listing = $derived(hub.open && hub.place === 'list');
   $effect(() => { if (listing) untrack(() => { picks.stop(); making.beside(true); }); else untrack(() => making.beside(false)); });
-  const rail = $derived(hub.rail && !screen.phone && hub.may().social);
+  const rail = $derived(hub.rail && !screen.phone && hub.may().friends);
   $effect(() => { if (user) return hub.watch(() => rail || page.url.pathname.startsWith('/profile/') || page.url.searchParams.get('view') === 'friends'); });
   const you = $derived({ id: user?.id ?? 'you', name, face: user?.settings.profile?.avatar ?? '' });
 
@@ -179,7 +179,7 @@
   const switching = new Switching(() => hub.close(), () => admin || !data.activeHomeProfile), { picking } = switching;
   onMount(() => { void switching.arrive(); });
   // Whatever else there is to open is found by the search as well.
-  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, media: data }), {
+  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, lists: !restricted || !!data.homeParts?.lists, media: data }), {
     activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), plan: () => hub.planning.begin(), list: () => making.begin(),
     who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
   }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
@@ -269,7 +269,7 @@
     userStatus.quiet = user?.settings.busy ?? null;
     userStatus.sharePresence = (user?.settings.social?.sections?.presence ?? user?.settings.social?.audience ?? 'friends') !== 'private';
   });
-  const present = $derived(!!user && data.capabilities.social && data.capabilities.presence);
+  const present = $derived(!!user && (data.capabilities.social && data.capabilities.presence || !!data.homeParts?.friends));
   $effect(() => { if (present) return startPresence(() => !!player.session && !player.paused, () => false, () => !!player.session); });
 
   // The session is looked at once a minute and when the window comes back. One that ran out leads to signing in, and back here after.

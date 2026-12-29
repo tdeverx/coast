@@ -51,7 +51,7 @@ export class Line {
 export type Item = { key: string; one: Fixed; line?: undefined } | { key: string; one: Own; line: Line };
 
 /** What a page of rows is about. Without anything it is all there is, and never ends. */
-export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
+export type About = { /** Only this. */ kind?: Kind; /** Not this one: the rows stand on its own page. */ but?: string; /** No more than this many rows. */ many?: number; /** These rows first, and then right on to those about its kind, once through and without the ones a page of its own begins with. */ first?: Own[]; /** Not made for whoever looks: the server isn't asked for a plan of theirs. */ plain?: boolean; /** Only what is not out yet. That is not endless, so it goes through it once. */ ahead?: boolean; /** These rows and no others, in this order. */ own?: Own[]; /** These rows, made from what the server says someone has, and then no more. Each is asked for as it comes near. */ rows?: (plan: RowPlan | undefined) => Own[] };
 /** by hand: how many rows are asked for at once, which of those further down is a larger one, after how many others a row may come again, and how long someone can be away and find the page as it was */
 const AT_ONCE = 4, LARGE = 6, APART = 8, KEPT = 30 * 60000;
 /** by hand: how many pages of rows are held on to. Every title has some under it, and nobody goes back through all of those */
@@ -98,7 +98,7 @@ export class Visit {
 
   async start() {
     if (this.about.own) return this.#own(this.about.own);
-    await this.#ask(true);
+    if (!this.about.plain) await this.#ask(true);
     const { kind, ahead } = this.about, first: Spread[] = this.about.rows ? this.about.rows(this.plan) : ahead ? (this.plan?.releases ? [{ row: 'releases' }] : []) : spread(this.plan);
     // The rows that are only about movies and shows are on the page of either.
     this.#next = this.about.first ? [...this.about.first] : kind ? first.filter((one) => (isFixed(one) ? kind === 'movie' || kind === 'show' : this.#fits(one, kind))) : first;

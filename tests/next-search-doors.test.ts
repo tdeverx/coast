@@ -5,8 +5,8 @@ import { lines, parts } from '../src/next/settings/backstage/parts';
 import { all, yours } from '../src/next/settings/list';
 import { titleOf } from '../src/next/settings/yours/tabs';
 
-const everything: Has = { social: true, requests: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
-const little: Has = { social: false, requests: false, planning: false, screen: false, admin: false, managed: true, media: {} };
+const everything: Has = { friends: true, lists: true, requests: true, planning: true, screen: true, admin: true, managed: false, media: { experimentalBooks: true, experimentalComics: true, experimentalGaming: true } };
+const little: Has = { friends: false, lists: false, requests: false, planning: false, screen: false, admin: false, managed: true, media: {} };
 const does = new Proxy({} as Does, { get: () => () => {} });
 const ids = (list: { id: string }[]) => list.map(({ id }) => id);
 const doors = [...sides(everything, does), ...pages(everything, does), ...served(does)];

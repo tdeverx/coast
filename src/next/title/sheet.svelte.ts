@@ -124,7 +124,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     if (!known || !(wide || visits)) return;
     return told ??= Promise.all([from.insights(known, 'tmdb', gone).then((answer) => { if (!gone.aborted) tmdb = answer; }, () => {}), from.insights(known, 'trakt', gone).then((answer) => { if (!gone.aborted) trakt = answer; }, () => {})]);
   };
-  const roll = () => (known && playable && (wide || visits) ? from.clips(known).then((all) => { if (!gone.aborted) clips = all; }, () => {}) : undefined);
+  const roll = () => (known && playable && (hands.can.trailers || visits) ? from.clips(known).then((all) => { if (!gone.aborted) clips = all; }, () => {}) : undefined);
 
   const item = $derived(detail?.item), known = $derived(item && (item.kind === 'movie' || item.kind === 'show' || visits) ? item.id : undefined), playable = $derived(!!item?.available && (hands.can.play || visits));
   const seasons = $derived(detail?.seasons ?? []), many = $derived(seasons.filter(({ seasonNumber }) => seasonNumber > 0).length > 1);
@@ -140,7 +140,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
   const moment = $derived(item?.kind === 'movie' && item.available ? (visits ? 'new' : momentOf(own)) : undefined), here = $derived(item?.progress ?? 0), length = $derived(item?.duration || (item?.runtimeMinutes ?? 0) * 60);
   const halfwayIn = $derived(moment === 'halfway' ? item?.id : undefined), match = $derived(item && others.matches[item.id]);
   /** After a movie your stars stand at the top, so they are not further down as well. */
-  const rates = $derived(hands.can.use && hands.can.all && !own.comes && moment !== 'seen');
+  const rates = $derived(hands.can.rate && !own.comes && moment !== 'seen');
   const sets = $derived(item?.kind === 'movie' && !visits ? setsOf(item.id, detail?.collections) : []), set = $derived(sets[0]), after = $derived(moment === 'seen' && set && item ? afterOf(item.id, set.items) : []);
   const videos = $derived(item ? clips.map(({ id, name, picture }) => ({ id, name, art: [`${picture}&size=card`, ...picturedAs(picturesOf(item, true), {})] })) : []);
   const pictures = gallery(hands, () => (wide ? item?.id : undefined), () => chosen, choose, { ask: roll, get clips() { return { all: videos, onpick: (which: string) => { measure(which); choose(which); }, onlook: measure }; } }), picture = $derived(pictures.of(chosen));
@@ -157,7 +157,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       const place = placeAt(nameOf(item), scenes, look ?? here, here, length), art = [place.whole, ...(typeof plain.art === 'string' ? [plain.art] : plain.art ?? [])].filter((src) => src !== undefined);
       return { ...plain, art, story: look === undefined ? plain.story : undefined, note: look === undefined ? noteOf(detail) : lookNote(place, look, scenes) };
     }
-    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : wide ? 'What did you think?' : undefined) : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
+    if (!episode) return { ...plain, note: visits ? from.note : moment === 'seen' ? (own.rating ? `You gave it ${own.rating}` : hands.can.rate ? 'What did you think?' : undefined) : noteOf(detail) ?? (moment === 'new' && match ? `${match}% your taste` : undefined) };
     const out = episode.releaseDate ?? episode.firstAiredAt;
     return {
       id: episode.id, name: episode.title, art: picturedAs(episode.backdrop ?? plain.art, episode), path: [episode.showTitle ?? item.title, placeOf(episode, many || visits).toLowerCase()].filter(Boolean).join(', '), story: episode.overview ?? undefined,
@@ -222,7 +222,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     const back: Act | undefined = clip || picture || (episode && episode !== item) ? { icon: 'close', label: `Back to ${nameOf(item)}`, onclick: () => { chosen = undefined; } } : look !== undefined ? { icon: 'history', label: 'Back to where you are', onclick: () => { look = undefined; } } : undefined;
     // Someone who came by a link has the link's own buttons.
     if (visits) return { main: from.main, back };
-    return { title: shownOf(about), facts, main, part: !!episode, stars: wide && moment === 'seen' && !clip && !picture, tight: look !== undefined, back };
+    return { title: shownOf(about), facts, main, part: !!episode, stars: !visits && hands.can.rate && moment === 'seen' && !clip && !picture, tight: look !== undefined, back };
   };
   return {
     get name() { return book && reading ? book.name : item && nameOf(item); }, get lives() { return reading?.item.kind ?? item?.kind; },

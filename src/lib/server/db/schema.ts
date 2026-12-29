@@ -141,7 +141,7 @@ export const homeProfiles = pgTable('home_profiles', {
   libraries: jsonb('libraries').$type<string[]>().notNull().default([]),
   maximumRating: integer('maximum_rating'),
   hideUnrated: boolean('hide_unrated').notNull().default(false),
-  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'>>().notNull().default({jellyfin:{}}),
+  policy: jsonb('policy').$type<Pick<import('../../auth/home-profile').ManagedProfileAccess,'jellyfin'|'jellyfinTimeZone'|'parts'>>().notNull().default({jellyfin:{}}),
   adminSuspended: boolean('admin_suspended').notNull().default(false),
   claimHash: text('claim_hash'),
   claimExpiresAt: timestamp('claim_expires_at', { withTimezone: true }),

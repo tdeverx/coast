@@ -24,11 +24,14 @@ describe('the places in the menu', () => {
     expect(names(none)).toEqual(['For You', 'Later', 'Lists', 'Genres', 'Movies', 'Shows']);
     expect(names({ ...all, features: { screen: false, planning: false, book: false } as Has['features'] })).toEqual(['For You', 'Later', 'Lists', 'Music', 'Comics', 'Games']);
   });
-  test('a profile that only gets what its home allows has For You and its library, with nothing to discover', () => {
+  test('a profile that only gets what its home allows has For You, its library and what that says, and Discover only then', () => {
     const limited = { ...none, limited: true, features: { social: true }, planning: true };
     expect(names(limited)).toEqual(['For You', 'Movies', 'Shows']);
-    const thing = (has: Has) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has))?.ways.map(({ value }) => value);
-    expect([thing(none), thing(limited)]).toEqual([['discover', 'library'], ['library']]);
+    const parts = { later: true, ratings: true, lists: false, trailers: true, friends: true, discover: true };
+    expect(names({ ...limited, parts })).toEqual(['For You', 'Later', 'Movies', 'Shows']);
+    expect(names({ ...limited, parts: { ...parts, later: false, lists: true } })).toEqual(['For You', 'Lists', 'Movies', 'Shows']);
+    const thing = (has: Has, discovers: boolean) => thingAt(new URL('/library?kind=movie', 'http://coast'), placesFor(has), discovers)?.ways.map(({ value }) => value);
+    expect([thing({ ...limited, parts }, true), thing(limited, false)]).toEqual([['discover', 'library'], ['library']]);
   });
   test('each address leads back to its own place', () => {
     for (const { id, href } of [...pages, ...types]) expect(at(href)).toBe(id);

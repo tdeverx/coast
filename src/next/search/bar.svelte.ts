@@ -137,12 +137,14 @@ export class Bar {
   readonly places = $derived(placesFor({
     ...(page.data as Record<'experimentalMusic' | 'experimentalGaming' | 'experimentalBooks' | 'experimentalComics', boolean>),
     features: { ...page.data.capabilities, social: page.data.capabilities.social && !page.data.user?.access?.libraryOnly },
-    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly,
+    planning: page.data.experiments?.planning, limited: page.data.user?.access?.libraryOnly, parts: page.data.homeParts,
   }));
+  /** A profile only has Discover when its home says so. */
+  readonly #discovers = $derived(!page.data.user?.access?.libraryOnly || !!page.data.homeParts?.discover);
   /** The one this page is, if it is one. */
   readonly here = $derived(placeAt(page.url, this.places));
   /** The ways to see Home or the part of the library this page is about. */
-  readonly thing = $derived(thingAt(page.url, this.places));
+  readonly thing = $derived(thingAt(page.url, this.places, this.#discovers));
   /** What the title on the page is, said by the page once it knows. */
   kind = $state<string>();
   /** The world on the page, said by it once it knows. */
@@ -207,7 +209,7 @@ export class Bar {
   readonly page = $derived(pageOf(page.url.pathname + page.url.search, this.thing, this.here?.id));
   /** How this page comes, asked while it takes the place of the one before. */
   comes = (): Turned => {
-    const from = this.#from, was = from && thingAt(new URL(from.href, page.url.origin), this.places);
+    const from = this.#from, was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers);
     return turnOf({ was, now: this.thing, to: page.url.pathname + page.url.search, trail: this.trail, came: this.came });
   };
   /** Another page is there. What the one before said of itself is over, though that one is still in sight for a moment. */
@@ -236,7 +238,7 @@ export class Bar {
   };
   arrived = () => {
     const from = this.#from, to = page.url.pathname + page.url.search;
-    const was = from && thingAt(new URL(from.href, page.url.origin), this.places), turn = this.comes();
+    const was = from && thingAt(new URL(from.href, page.url.origin), this.places, this.#discovers), turn = this.comes();
     this.#from = undefined;
     if (this.here) this.#last = this.here;
     this.person = undefined;
@@ -422,13 +424,13 @@ export class Bar {
   // What there is to find.
   look = (title: Title, fit: Item['fit']): Item => ({ id: `look-${title.id}`, name: sourceOf(title.medium).name, icon: 'external', kind: 'outside', fit, href: lookOf(title) });
   actions = (title: Title): Item[] => {
-    const kept = this.kept(title), keeps = title.saved !== undefined, asks = this.mayAsk(title), halves = [keeps, !!title.reads, asks].filter(Boolean).length;
+    const kept = this.kept(title), keeps = title.saved !== undefined && (!this.#limited || !!page.data.homeParts?.later), asks = this.mayAsk(title), halves = [keeps, !!title.reads, asks].filter(Boolean).length;
     return [
       { id: `open-${title.id}`, name: 'Open page', note: noteOf(title), icon: iconOf[title.medium], kind: 'action', fit: 'banner', title, to: title.href },
       ...(keeps ? [{ id: `later-${title.id}`, name: kept ? 'Kept for later' : 'Keep for later', icon: kept ? 'check' : 'bookmark', kind: 'action', fit: 'half', stay: true, run: () => void this.keep(title) } satisfies Item] : []),
       ...(title.reads ? [{ id: `read-${title.id}`, name: 'Read', icon: 'book', kind: 'action', fit: 'half', run: () => plays.read({ workId: title.reads }) } satisfies Item] : []),
       ...(asks ? [this.asking(title)] : []),
-      this.look(title, halves % 2 ? 'half' : 'line'),
+      ...(this.#limited ? [] : [this.look(title, halves % 2 ? 'half' : 'line')]),
     ];
   };
   asTitle = (title: Title): Item => (title.kind === 'collection'
@@ -438,7 +440,7 @@ export class Bar {
     const base = { id: title.id, name: title.name, note: about(title), icon: 'external', kind: 'outside', fit: 'row', title } as const;
     if (/^https?:/.test(title.href)) return { ...base, href: title.href };
     const may = this.mayAsk(title), ask = this.asking(title), into = { id: `open-${title.id}`, name: 'Open page', icon: iconOf[title.medium], kind: 'action', fit: 'half', to: title.href } satisfies Item;
-    const item: Item = { ...base, icon: iconOf[title.medium], to: title.href, next: () => (may ? [this.asking(title), into, this.look(title, 'line')] : [into, this.look(title, 'half')]) };
+    const item: Item = { ...base, icon: iconOf[title.medium], to: title.href, next: () => [...(may ? [this.asking(title), into] : [into]), ...(this.#limited ? [] : [this.look(title, may ? 'line' : 'half')])] };
     return may ? { ...item, aside: { name: ask.name, icon: ask.icon, run: ask.run ?? (() => { this.into(item); this.into(ask); }) } } : item;
   };
   // Places to search in.
@@ -549,7 +551,7 @@ export class Bar {
   want = () => { for (const item of this.list) item.needs?.(); };
 
   /** Home, what is upcoming, every type and the other pages there are, each the same cell with its picture where it has one. */
-  pages = (): Item[] => [...this.#places(), ...(page.data.user ? [{ id: 'page-history', name: 'History', icon: 'history', also: 'watched seen heard listened read played activity', kind: 'page', fit: 'row', to: historyPath(page.data.user.username) } satisfies Item] : [])];
+  pages = (): Item[] => [...this.#places(), ...(page.data.user && !this.#limited ? [{ id: 'page-history', name: 'History', icon: 'history', also: 'watched seen heard listened read played activity', kind: 'page', fit: 'row', to: historyPath(page.data.user.username) } satisfies Item] : [])];
   #places = (): Item[] => this.places.filter(({ id }) => id !== 'genres').map(({ id, href, name, icon, also, type }) => { const sum = type && this.counts[type]; return { id: `page-${id}`, name, icon, also, note: sum?.total ? String(sum.total) : undefined, art: sum?.item && picturesOf(sum.item, true)[0], kind: 'page', fit: 'row', to: type ? `/discover?kind=${type}` : href }; });
   /** The lists of genres, studios and networks, a step in, and each one of them. */
   spots = (): Item[] => [

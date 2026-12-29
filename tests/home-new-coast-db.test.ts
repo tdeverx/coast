@@ -330,6 +330,141 @@ run('a show that asks for itself waits for the owner too', async () => {
   expect(await notes(parent, 'home-request')).toEqual(['Robin wants Lantern Road']);
 });
 
+/** Everything the owner of a home can give, each by a switch of its own. */
+const every = { later: true, ratings: true, lists: true, trailers: true, friends: true, discover: true };
+const giving = (parts: Partial<typeof every>) => limits({ policy: { jellyfin: {}, parts } });
+
+run('each part a home gives is open with its switch, closed without, and all are on but Discover', async () => {
+  const id = crypto.randomUUID(), kept = titles.kept!;
+  expect((await getFeatureConfig(child.id)).homeParts).toEqual({ ...every, discover: false });
+  expect((await getFeatureConfig(parent.id)).homeParts).toBeUndefined();
+  const asks: Record<keyof typeof every, [string, string, object?][]> = {
+    later: [['GET', 'lists/later'], ['GET', 'progress/experiment?view=watchlist'], ['GET', 'progress/experiment?view=favourites'], ['POST', 'tracking', { mediaId: kept, action: 'favourite', value: true }]],
+    ratings: [['POST', 'ratings', { mediaId: kept, value: 4 }]],
+    lists: [['GET', 'lists/rows'], ['GET', `lists/cards?ids=${id}`], ['GET', `collection/${kept}/lists`], ['POST', 'lists', { name: 'Mine' }]],
+    trailers: [['GET', `media/${kept}/trailer`], ['GET', `media/${kept}/trailers`]],
+    friends: [['GET', 'social/friends?state=accepted&home=true'], ['GET', 'social/friends?state=home'], ['GET', 'social/checkins']],
+    discover: [['GET', 'discover?surface=watch'], ['GET', 'discover/feed?category=screen'], ['GET', 'discover/recommendations?category=screen&kind=movie'], ['GET', 'discover/row?category=screen&genre=Drama&reason=liked&kind=movie'], ['GET', 'discover/browse?category=screen&variant=library&kind=movie']],
+  };
+  for (const part of Object.keys(every) as (keyof typeof every)[]) for (const on of [true, false]) {
+    const parts = { ...every, [part]: on };
+    await giving(parts);
+    for (const [method, address, body] of asks[part]) {
+      const path = `/api/v1/${address.split('?')[0]}`, open = address.startsWith('progress') || !!managedNextRoute(path, method, parts), { status, text } = await call(child, method, address, body);
+      expect([part, on, address, open, status === 403], text).toEqual([part, on, address, on || address.startsWith('progress'), !on]);
+      if (on) expect([address, status], text).toEqual([address, 200]);
+    }
+  }
+  const at = (path: string, parts: Partial<typeof every>) => managedNextRoute(path, 'GET', { ...every, ...parts });
+  expect([at('/lists', {}), at('/lists', { later: false }), at('/lists', { later: false, lists: false }), at('/discover', {}), at('/discover', { discover: false })]).toEqual(['page', 'page', undefined, 'page', undefined]);
+  // And with all of them on, the rest of Coast is as closed as before.
+  for (const path of ['/people', '/profile', '/worlds', '/genres', '/friends', '/planning']) expect([path, at(path, {})]).toEqual([path, undefined]);
+  for (const path of ['lists/content', 'lists', 'social/popular', 'social/reactions', 'social/words', 'experiments/feed', 'for-you/plan', 'for-you/loved', `media/${id}/insights`, `media/${id}/gallery`]) expect([path, at(`/api/v1/${path}`, {})]).toEqual([path, undefined]);
+  for (const path of ['tracking/bulk', 'history', 'social/reactions', 'social/words', 'social/recommend', `lists/${id}/playback`, `media/${id}/gallery`]) expect([path, managedNextRoute(`/api/v1/${path}`, 'POST', every)]).toEqual([path, undefined]);
+});
+
+run('of what is kept about a title a profile only keeps, likes, rates and lists what it may see', async () => {
+  await giving(every);
+  for (const key of ['mature', 'unrated', 'elsewhere', 'outMature', 'outUnrated', 'unseen', 'strange', 'outSeries']) {
+    const mediaId = titles[key];
+    for (const [address, body] of [['tracking', { mediaId, action: 'watchlist', value: true }], ['ratings', { mediaId, value: 3 }], ['lists', { name: 'No', mediaId }], ['lists', { name: 'No', mediaIds: [titles.kept, mediaId] }]] as const)
+      expect([key, address, (await call(child, 'POST', address, body)).status]).toEqual([key, address, 404]);
+    for (const address of [`media/${mediaId}/trailer`, `media/${mediaId}/trailers`, `trailer/${mediaId}`, `trailer/${mediaId}/picture`, `trailer/${mediaId}/crop`, `collection/${mediaId}/lists`]) expect([address, (await call(child, 'GET', address)).status]).toEqual([address, 404]);
+  }
+  for (const action of ['watched', 'unwatched', 'collection', 'progress']) expect([action, (await call(child, 'POST', 'tracking', { mediaId: titles.kept, action, value: true })).status]).toEqual([action, 403]);
+  expect((await call(child, 'POST', 'tracking', { mediaId: titles.fine, action: 'watchlist', value: true })).status).toBe(200);
+  expect(await getSql()`select value::float as value from ratings where user_id = ${child.id}`.then((all) => all.map(({ value }) => value))).toHaveLength(1);
+});
+
+run('a list never says that something in it is out of sight, and keeps it', async () => {
+  await giving(every);
+  const { id } = (await call(child, 'POST', 'lists', { name: 'For Friday' })).json(), all = ['mature', 'kept', 'outUnrated', 'fine'];
+  const theirs = (await call(parent, 'POST', 'lists', { name: `${marker} list` })).json().id;
+  for (const [position, key] of all.entries()) await getSql()`insert into list_items(list_id, media_id, position) values (${id}, ${titles[key]!}, ${position})`;
+  const entries = async () => (await getSql()<{ id: string; media: string }[]>`select id, media_id as media from list_items where list_id = ${id} order by position`);
+  const before = await entries(), cards = `lists/cards?ids=${before.map((one) => one.id).join(',')}`;
+  for (const address of ['lists/rows', `lists/${id}/whole`, cards, 'lists/later', `collection/${titles.kept}/lists`]) { const { status, text } = await call(child, 'GET', address); expect([address, status, text.includes(marker)], text).toEqual([address, 200, false]); }
+  const whole = (await call(child, 'GET', `lists/${id}/whole`)).json();
+  expect(whole.titles.map(({ work }: { work: string }) => work)).toEqual([titles.kept, titles.fine]);
+  expect(whole.list.many).toBe(2);
+  expect((await call(child, 'GET', 'lists/rows')).json().lists.find((one: { id: string }) => one.id === id).many).toBe(2);
+  // Put in another order, what they can't see is still in it.
+  const seen = whole.titles.map((one: { id: string }) => ({ id: one.id }));
+  const sent = await call(child, 'POST', `lists/${id}/arrange`, { chapters: [], entries: seen.toReversed() });
+  expect(sent.status, sent.text).toBe(200);
+  const after = await entries();
+  expect(after.map(({ media }) => media).sort()).toEqual(before.map(({ media }) => media).sort());
+  expect(after.filter(({ media }) => media === titles.kept || media === titles.fine).map(({ media }) => media)).toEqual([titles.fine, titles.kept]);
+  // Somebody else's list is not there.
+  for (const [method, address, body] of [['GET', `lists/${theirs}/whole`], ['PATCH', `lists/${theirs}`, { name: 'Mine' }], ['POST', `lists/${theirs}/items`, { mediaId: titles.kept }]] as const) expect([address, (await call(child, method, address, body)).status]).toEqual([address, 404]);
+  expect((await call(child, 'DELETE', `lists/${theirs}`, {})).status).toBeGreaterThanOrEqual(400);
+  expect((await call(parent, 'GET', `lists/${theirs}/whole`)).status).toBe(200);
+  expect((await call(child, 'PATCH', `lists/${id}`, { name: 'For Saturday' })).status).toBe(200);
+  expect((await call(child, 'DELETE', `lists/${id}`, {})).status).toBe(200);
+});
+
+run('Discover has only what is allowed, with every row there is', async () => {
+  await giving(every);
+  await getSql()`update metadata_snapshots set genres = '{Drama}'`;
+  await getDb().insert(s.providerInstances).values({ provider: 'tmdb', name: 'Fixture', baseUrl: 'https://fixture.invalid', credentials: 'fixture' });
+  const known: Record<string, string | null> = { 880001: 'PG', 880002: '18', 880003: '' };
+  const fake = spyOn(tmdb, 'getTmdb').mockResolvedValue(new TmdbAdapter(async (path) => {
+    const id = /\/3\/(?:movie|tv)\/(\d+)/.exec(path)?.[1], name = (one: string) => `${known[one] === 'PG' ? 'Open' : marker} beacon ${one}`;
+    if (id && id in known) return { id: Number(id), title: name(id), name: name(id), release_date: '2020-01-01', first_air_date: '2020-01-01', genres: [{ id: 18, name: 'Drama' }], release_dates: { results: [{ iso_3166_1: 'GB', release_dates: [{ certification: known[id], type: 3, release_date: '2020-01-01' }] }] }, content_ratings: { results: [{ iso_3166_1: 'GB', rating: known[id] }] } };
+    if (path.includes('/genre/')) return { genres: [{ id: 18, name: 'Drama' }] };
+    return { page: 1, total_pages: 1, total_results: 3, results: Object.keys(known).map((one) => ({ id: Number(one), title: name(one), name: name(one), release_date: '2020-01-01', first_air_date: '2020-01-01', genre_ids: [18], popularity: 90, vote_average: 8, vote_count: 900, poster_path: '/a.jpg', backdrop_path: '/b.jpg' })) };
+  }) as never);
+  try {
+    const found: string[] = [], filled: string[] = [];
+    for (const address of ['discover?surface=watch', 'discover?surface=watch&section=recent', 'discover/feed?category=screen&seed=a', ...['movie', 'show'].flatMap((kind) => [`discover/recommendations?category=screen&kind=${kind}&seed=a`, `discover/recommendations?category=screen&kind=${kind}&available=true&seed=a`, `discover/row?category=screen&kind=${kind}&genre=Drama&reason=liked&seed=a`,
+      ...['library', 'provider-popular', 'provider-rated', 'provider-genre&genre=drama', 'upcoming', 'provider-upcoming'].map((variant) => `discover/browse?category=screen&kind=${kind}&variant=${variant}&seed=a`)])]) {
+      const { status, text } = await call(child, 'GET', address);
+      // A row that isn't there for anyone says so.
+      expect([address, status < 500], text).toEqual([address, true]);
+      if (text.includes(marker)) found.push(address);
+      if (/Open beacon|Quiet Lantern|Lantern Bay|Lantern Road/.test(text)) filled.push(address);
+    }
+    expect(found).toEqual([]);
+    expect(filled.length).toBeGreaterThan(10);
+  } finally { fake.mockRestore(); await getDb().delete(s.providerInstances).where(eq(s.providerInstances.provider, 'tmdb')); }
+});
+
+run('a profile is friends with the people of its home and nobody else', async () => {
+  await updateMemberFeatures(boss, parent.id, { permissions: { social: true, presence: true }, preferences: { social: true, presence: true } } as never);
+  await giving(every);
+  const near = async (who: SessionUser) => (await call(who, 'GET', 'social/friends?state=home')).json() as { userId: string; name: string }[], of = async (who: SessionUser, state: string, home = true) => (await call(who, 'GET', `social/friends?state=${state}${home ? '&home=true' : ''}`)).json() as { id: string; userId: string; username: string; home?: boolean }[];
+  const befriend = async () => { const sent = await call(child, 'POST', 'social/friends', { userId: parent.id }); expect(sent.status, sent.text).toBe(200); const [one] = await of(parent, 'pending'); expect((await call(parent, 'POST', `social/friends/${one!.id}`, { action: 'accept' })).status).toBe(200); return one!.id; };
+  expect([(await near(child)).map(({ userId }) => userId), (await near(parent)).map(({ name }) => name), await near(boss)]).toEqual([[parent.id], ['Robin'], []]);
+  // Nobody outside, by neither name nor id, and nobody outside finds them.
+  for (const body of [{ userId: boss.id }, { username: 'home-boss' }, { username: 'home-parent' }]) expect((await call(child, 'POST', 'social/friends', body)).status).toBeGreaterThanOrEqual(400);
+  for (const body of [{ userId: child.id }, { username: child.username }]) expect((await call(boss, 'POST', 'social/friends', body)).status).toBe(404);
+  const id = await befriend();
+  for (const [who, name] of [[child, 'home-parent'], [parent, 'Robin']] as const) expect((await of(who, 'accepted')).map(({ username, home }) => [username, home])).toEqual([[name, true]]);
+  expect([await near(child), await near(parent)]).toEqual([[], []]);
+  // Classic Coast, and whatever is made for friends with an account, doesn't know them.
+  expect(await of(parent, 'accepted', false)).toEqual([]);
+  expect((await call(parent, 'GET', 'social/friends?state=all')).text).not.toMatch(/Robin|home-child/);
+  // What the owner has on is only told when the profile may see it.
+  for (const [key, told] of [['kept', true], ['mature', false]] as const) {
+    const sent = await call(parent, 'POST', 'social/checkins', { workId: titles[key] });
+    expect(sent.status, sent.text).toBe(200);
+    const said = await call(child, 'GET', 'social/checkins');
+    expect([key, said.text.includes('Quiet Lantern'), said.text.includes(marker)], said.text).toEqual([key, told, false]);
+    expect((await call(parent, 'POST', `social/checkins/${sent.json().id}`, { action: 'cancel' })).status).toBe(200);
+  }
+  // Switched off, there is nobody, for either of them. On again they still are.
+  await giving({ ...every, friends: false });
+  expect((await of(parent, 'accepted')).length + (await near(parent)).length).toBe(0);
+  await giving(every);
+  expect(await of(parent, 'accepted')).toHaveLength(1);
+  // The same when the owner has no friends of their own.
+  await updateMemberFeatures(boss, parent.id, { preferences: { social: false } } as never);
+  expect((await getFeatureConfig(child.id)).homeParts!.friends).toBe(false);
+  await updateMemberFeatures(boss, parent.id, { preferences: { social: true } } as never);
+  expect((await call(child, 'POST', `social/friends/${id}`, { action: 'remove' })).status).toBe(200);
+  expect(await of(parent, 'accepted')).toEqual([]);
+});
+
 run('a home on classic Coast keeps to its library', async () => {
   await updateMemberFeatures(boss, parent.id, { preferences: { newInterface: false } } as never);
   expect((await ask('fine')).status).toBe(404);

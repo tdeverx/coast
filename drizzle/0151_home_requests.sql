@@ -98,4 +98,30 @@ CREATE FUNCTION coast_home_library(subject_id uuid) RETURNS SETOF uuid LANGUAGE 
   SELECT media_id FROM allowed
   UNION SELECT e.show_id FROM allowed a JOIN episodes e ON e.media_id=a.media_id
   UNION SELECT s.media_id FROM allowed a JOIN episodes e ON e.media_id=a.media_id JOIN seasons s ON s.show_id=e.show_id AND s.season_number=e.season_number
+$$;--> statement-breakpoint
+-- Friends of a managed profile are people of its own home and nobody else. Social itself stays off for a profile, so nothing else of it opens:
+-- where friends count, these are asked beside it.
+CREATE FUNCTION coast_home_social(subject_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT EXISTS (SELECT 1 FROM home_profiles p JOIN users member ON member.id=p.member_id AND member.password_hash IS NULL
+    AND NOT member.disabled AND coalesce(member.membership_expires_at>now(),true) JOIN users owner ON owner.id=p.owner_id
+    WHERE p.member_id=subject_id AND coalesce((p.policy#>>'{parts,friends}')::boolean,true) AND owner.settings#>>'{features,homeProfiles}'='true'
+      AND coast_feature_enabled(p.owner_id,'homeProfiles') AND coast_feature_enabled(p.owner_id,'social'))
+$$;--> statement-breakpoint
+-- Whether two people may be friends because they live in the same home and at least one of them is a managed profile.
+CREATE FUNCTION coast_home_friends(one_id uuid,other_id uuid) RETURNS boolean LANGUAGE sql STABLE AS $$
+  SELECT one_id<>other_id AND coalesce((SELECT p.owner_id FROM home_profiles p WHERE p.member_id=one_id),one_id)=coalesce((SELECT p.owner_id FROM home_profiles p WHERE p.member_id=other_id),other_id)
+    AND CASE WHEN coast_home_social(one_id) THEN coast_home_social(other_id) OR coast_feature_enabled(other_id,'social')
+      ELSE coast_home_social(other_id) AND coast_feature_enabled(one_id,'social') END
+$$;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION social_visible(owner_id uuid, viewer_id uuid, section_name text, category_name text DEFAULT NULL)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+ SELECT (category_name IS NULL OR coast_category_enabled(owner_id,category_name) AND coast_category_enabled(viewer_id,category_name))
+ AND (section_name NOT IN ('presence','reactions') OR coast_feature_enabled(owner_id,CASE WHEN section_name='presence' THEN 'presence' ELSE 'social' END) AND coast_feature_enabled(viewer_id,CASE WHEN section_name='presence' THEN 'presence' ELSE 'social' END)
+   OR section_name='presence' AND coast_home_friends(owner_id,viewer_id))
+ AND EXISTS(SELECT 1 FROM users u WHERE u.id=owner_id AND NOT u.disabled AND
+ (u.id=viewer_id OR (COALESCE(u.settings->'social'->>'audience','friends')<>'private' AND
+ CASE COALESCE(u.settings->'social'->'sections'->>section_name,u.settings->'social'->>'audience','friends')
+ WHEN 'public' THEN true WHEN 'private' THEN false ELSE EXISTS(SELECT 1 FROM friendships f WHERE f.state='accepted' AND f.user_a=LEAST(owner_id,viewer_id) AND f.user_b=GREATEST(owner_id,viewer_id)) END AND
+ CASE COALESCE(u.settings->'social'->'categories'->>category_name,'public')
+ WHEN 'public' THEN true WHEN 'private' THEN false ELSE EXISTS(SELECT 1 FROM friendships f WHERE f.state='accepted' AND f.user_a=LEAST(owner_id,viewer_id) AND f.user_b=GREATEST(owner_id,viewer_id)) END)))
 $$;

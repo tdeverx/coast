@@ -32,7 +32,7 @@
     onfilled?: (filled: boolean) => void;
   } = $props();
   const personal = new Parts();
-  const views = $derived(viewsOf(!!username, filter.type, !!username || canOf(page.data).all));
+  const views = $derived(viewsOf(!!username, filter.type, !!username || canOf(page.data).keep));
   const parts = $derived(username ? personal : partsFor(who, filter.type));
   const filtered = $derived(!!onclear && (filter.here || filter.type !== 'all'));
   const shown = $derived(keyOf(parts.view, filter));

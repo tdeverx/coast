@@ -25,7 +25,7 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
     ...(hands.can.all ? keptFor(bar.places) : []).map((list) => ({ key: list.id, as: 'list' as const, list })),
   ]));
   return {
-    get top() { return bare ? [{ id: 'empty', name: 'Nothing here yet', story: `${hands.can.all ? 'Play, save or rate' : 'Play'} something and this page starts to fill.`, sky: 'clear' as const }] : some.top; },
+    get top() { return bare ? [{ id: 'empty', name: 'Nothing here yet', story: `${hands.can.all ? 'Play, save or rate' : hands.can.keep ? 'Play or save' : 'Play'} something and this page starts to fill.`, sky: 'clear' as const }] : some.top; },
     acts: (id) => (bare ? { main: [{ icon: 'search', label: 'Find something', onclick: () => void bar.show() }] } : some.acts(id)),
     get covered() { return some.covered; }, onturn: some.onturn, get rows() { return rows; },
   };

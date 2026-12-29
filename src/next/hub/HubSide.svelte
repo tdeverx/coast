@@ -80,7 +80,7 @@
       </Cells>
     </Switcher>
   {/snippet}
-  <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.planning.rows, ...hub.rows]} />{#if may.social}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
+  <Stack><Rows label="What’s going on" notes={[...hub.pinned, ...hub.planning.rows, ...hub.rows]} />{#if may.friends}<Rows named label="Friends" notes={hub.friends.rows} />{/if}</Stack>
 </Side>
 <Asking />
 <Proving />

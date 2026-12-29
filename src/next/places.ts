@@ -1,5 +1,6 @@
 import type { IconName } from 'coastal';
 import type { MediumFeatures } from '#lib/experimental.js';
+import type { HomeParts } from '#lib/features.js';
 import { libraryTypeEnabled, libraryTypeOf, libraryTypes, type LibraryType } from '#lib/library-types.js';
 
 /** A place the search leads to. Each keeps the address it has in the classic interface. */
@@ -30,10 +31,10 @@ export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.ma
 const all = [...pages, ...types];
 
 /** What of it someone has: a type that is switched off is not there, neither are genres without movies and shows, and neither is what is coming when nobody plans. */
-export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You and its library. */ limited?: boolean };
+export type Has = MediumFeatures & { features: { planning?: boolean; social?: boolean }; planning?: boolean; /** A profile that only gets what its home allows has For You, its library, and what `parts` says. */ limited?: boolean; parts?: HomeParts | null };
 export const placesFor = (has: Has): Place[] => [
   ...pages.filter(({ id }) => {
-    if (has.limited) return id === 'for-you';
+    if (has.limited) return id === 'for-you' || (id === 'later' || id === 'lists') && !!has.parts?.[id];
     if (id === 'friends') return !!has.features.social;
     if (id === 'upcoming' || id === 'calendar') return has.planning && has.features.planning !== false;
     return id !== 'genres' || libraryTypeEnabled(has, 'movie');
@@ -66,7 +67,7 @@ const one = /^\/(genres|studios|networks|people)\/([^/]+)$/;
  * What an address is about, however it is seen: home, a type, or one genre, studio, network or person. Nothing for a page that is one of a kind.
  * Home has For You, Friends and Upcoming. The other places have Discover and Library.
  */
-export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
+export function thingAt({ pathname, searchParams }: Address, among: readonly Place[] = all, /** Whether whoever looks has Discover. */ discovers = true): { key: string; ways: Way[]; way: string; home?: boolean } | undefined {
   const place = placeAt({ pathname, searchParams }, among);
   const home = ['for-you', 'friends', 'upcoming'];
   if (place && home.includes(place.id)) {
@@ -76,8 +77,7 @@ export function thingAt({ pathname, searchParams }: Address, among: readonly Pla
     });
     return { key: 'home', home: true, way: place.id, ways };
   }
-  // Later is there for everyone but a limited profile, which has nothing to discover either.
-  const ways = (rows: string, grid: string): Way[] => [...(among.some(({ id }) => id === 'later') ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
+  const ways = (rows: string, grid: string): Way[] => [...(discovers ? [{ value: 'discover', label: 'Discover', icon: 'discover' as const, href: rows }] : []), { value: 'library', label: 'Library', icon: 'grid', href: grid }];
   if ((pathname === '/library' || pathname === '/discover') && place?.type && !searchParams.get('username') && !searchParams.get('of')) return { key: `type ${place.type}`, way: pathname.slice(1), ways: ways(`/discover?kind=${place.type}`, place.href) };
   if (one.test(pathname)) return { key: pathname, way: searchParams.get('view') === 'library' ? 'library' : 'discover', ways: ways(pathname, `${pathname}?view=library`) };
   return undefined;

@@ -926,7 +926,7 @@ async function seerrDiscovery(userId: string, signal?: AbortSignal) {
 /** Where movies and shows are looked for outside: TMDB, or else what Seerr knows of it. */
 const screenSearch = async (userId: string) => (await getTmdb()) || (await seerrDiscovery(userId));
 /** What a listing brings has no certificate, and a managed profile only gets to see what is known to be fine. So those titles are looked up before they are shown. */
-async function judged(userId: string, ids: string[], signal?: AbortSignal) {
+export async function judged(userId: string, ids: string[], signal?: AbortSignal) {
   if (!(await getFeatureConfig(userId)).homeOwnerId) return;
   const seen = new Set(await visibleTitles(userId, ids));
   await mapConcurrent(ids.filter(id => !seen.has(id)), 4, async id => {

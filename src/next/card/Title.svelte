@@ -85,7 +85,7 @@
   const onpick = $derived(target && can.all ? () => picks.start(target) : undefined);
   // Someone stays on it. One in a row comes out of it, large, and one that is large already shows its trailer where it stands.
   const me = {}, own = untrack(() => (large && !shows ? new Showing() : undefined)), showing = $derived(shows?.showing ?? own);
-  const film = $derived(filmed(title, can.play && can.all)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
+  const film = $derived(filmed(title, can.play && can.trailers)), grows = $derived(!still && !small && !shows && !guide && !here && !onopen && !picking && !!title.item && (large ? !!film : kind !== 'collection' && isWide(title.item)));
   let rests = $state(false);
   // Someone who asked for less movement gets none that they did not start.
   const rest = (picture: HTMLElement, on?: HTMLElement) => {
@@ -104,7 +104,7 @@
   });
   /** Whether you have seen it, as something to press. What still has to come cannot have been seen. */
   const tick = (it: Screen): CardBadge => ({ id: 'watched', icon: now.watched ? 'checkCircle' : 'check', on: !!now.watched, bare: true, large: true, asks: !now.watched, tone: now.watched && places.coloured('watched') ? badges.find(({ id }) => id === 'watched')?.tone : undefined, label: now.watched ? 'Watched' : 'Mark as watched', onclick: () => { if (!it.working) void (now.watched ? it.unwatched() : it.watched('now')); } });
-  const ticks = $derived(slim !== undefined && !picking && !now.comes);
+  const ticks = $derived(slim !== undefined && can.all && !picking && !now.comes);
 </script>
 
 <svelte:window onpointermove={own && rests ? own.stir : undefined} />
@@ -117,7 +117,7 @@
       : title.away && request ? { icon: 'download' as const, label: `Request ${title.name}`, onclick: request } : undefined}
     {#snippet does()}
       {#if action}<Button bare material="none" icon={action.icon} label={action.label} onclick={action.onclick} />{/if}
-      {#if it}
+      {#if it && can.keep}
         <Button bare material="none" icon="bookmark" label="Keep for later" pressed={it.active.watchlist} whenOn={{ label: 'Kept for later' }} disabled={it.working} onclick={() => it.keep('watchlist')} />
         <Button bare material="none" icon="heart" label="Like" pressed={it.active.favourite} whenOn={{ label: 'Liked' }} disabled={it.working} onclick={() => it.keep('favourite')} />
       {/if}
