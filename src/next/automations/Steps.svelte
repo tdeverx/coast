@@ -2,7 +2,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { Button, Cell, Cells, Empty, Flow, Page, passed, screen, Segmented, Stack, type FlowPlace } from 'coastal';
-  import { Studio } from 'coastal/studio';
+  import { Studio, type Lies } from 'coastal/studio';
   import { all, blockOf, groups } from '#lib/automations/blocks.js';
   import { find, made, put, take, troubles, type Step } from '#lib/automations/steps.js';
   import { useHub } from '../hub/hub.svelte';
@@ -36,7 +36,7 @@
   let whole = $state(true);
   // Both are for as long as this is the page, and the next one may be there before this has gone.
   $effect(() => { const mine = choose; hub.corner = mine; return () => { if (hub.corner === mine) { hub.corner = hub.below = undefined; hub.canvas = false; } }; });
-  $effect(() => { if (hub.corner !== choose) return; hub.canvas = !screen.narrow; hub.below = screen.phone ? tools : undefined; });
+  $effect(() => { if (hub.corner !== choose) return; hub.canvas = !screen.narrow && kept.ground.on !== 'pattern'; hub.below = screen.phone ? tools : undefined; });
   /** The way out, along with the menu: first what is open over it, then this. */
   const onkeydown = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented && !hub.open && !(event.target instanceof Element && event.target.closest('input, textarea, [role=menu], [role=dialog]'))) onback(); };
   type Panel = { id: string; title: string; step?: Step; place?: FlowPlace };
@@ -72,8 +72,8 @@
 </Stack>{/snippet}
 
 {#snippet begin()}<Empty icon="sparkle" title="What starts it?"><Button tinted icon="plus" label="Choose" pressed={!!panel} onclick={() => look(START)} /></Empty>{/snippet}
-{#snippet flow(within: boolean)}
-  <Flow label={`${one.name}, step by step`} title={within ? undefined : one.name} bind:whole steps={one.steps} {lit} {within} full={!within} aside={hub.open} {at} onadd={still ? undefined : look} start={begin}>
+{#snippet flow(within: boolean, moves: (lies: Lies) => void)}
+  <Flow label={`${one.name}, step by step`} title={within ? undefined : one.name} bind:whole steps={one.steps} {lit} {within} full={!within} aside={hub.open} {at} dots={kept.ground.on === 'dots'} onmove={moves} onadd={still ? undefined : look} start={begin}>
     {#snippet children(step)}<Block {step} trouble={wrong.get(step.id)} open={at === step.id} onopen={() => look(step.id)} />{/snippet}
   </Flow>
 {/snippet}
@@ -91,7 +91,7 @@
   {:else}<Choosing label="What starts it" from={starts(all)} onpick={(id) => { at = change((steps) => { const first = made(id); steps.splice(0, steps.length, first); return first; }).id; }} />{/if}
 {/snippet}
 
-{#snippet hero()}<Studio fill full id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>
-  {#snippet children(small)}{@render flow(!!small)}{/snippet}
+{#snippet hero()}<Studio fill full ground={kept.ground} id={panel?.id ?? one.id} title={panel?.title ?? one.name} open={!!panel && hub.open} onbeside={(to) => (hub.beside = to)} onclose={() => (at = undefined)} options={panel && options}>
+  {#snippet children(small, moves)}{@render flow(!!small, moves)}{/snippet}
 </Studio>{/snippet}
 <Page {hero} />
