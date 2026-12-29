@@ -39,7 +39,9 @@
   import Review from './review/Review.svelte';
   import { review } from './review/state.svelte';
 
-  let { panel, at, playing = false }: {
+  let { panel, effects, at, playing = false }: {
+    /** More that goes over the page beside the weather. `shown` is false while a film or a canvas has the screen. */
+    effects?: Snippet<[shown: boolean, strength: number]>;
     /** Opens with a song that plays. */
     playing?: boolean;
     /** Opens the settings there, `you` or `server` first. */
@@ -205,7 +207,7 @@
 {#snippet player()}<PartyChat {hub} talk={chat} {party} {playback} {hands} bind:volume={search.set.volume} shown={on.stage ? controls || (on.hub && !!party) : !alone} above={lifted} keys={on.stage && !on.hub} bind:open={writes} />{/snippet}
 
 <!-- Not over a film: that has the screen to itself. Nor over a canvas, where snow would be lost among the dots. -->
-{#snippet sfx()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{/snippet}
+{#snippet sfx()}<Weather kind={review.falls} strength={falls} shown={!!hub.settings.now.weather && !on.stage && !canvas} />{@render effects?.(!on.stage && !canvas, falls)}{/snippet}
 
 {#snippet materials()}<Materials />{/snippet}
 

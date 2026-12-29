@@ -115,6 +115,7 @@ export { since, type Moment } from './elements/timeline';
 export type { IconName } from './elements/Icon.svelte';
 export { default as Shimmer } from './effects/Shimmer.svelte';
 export { default as Weather } from './effects/Weather.svelte';
+export { default as Fireworks } from './effects/Fireworks.svelte';
 export type { WeatherKind } from './effects/weather';
 export { default as Swap } from './materials/Swap.svelte';
 export type { MaterialName } from './materials/materials';
