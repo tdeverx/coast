@@ -40,6 +40,6 @@
 {/snippet}
 {#snippet end()}<Segmented label="Which media" {options} bind:value={() => part, (now) => (asked = now)} />{/snippet}
 
-<Section title={one.name} href={part === 'images' ? one.href : undefined} end={both ? end : undefined} shown={part} size={logos ? 'large' : 'normal'} steps {onnear} onend={part === 'images' && one.pictures.length > shown ? () => (shown += MANY) : undefined}>
+<Section title={one.name} href={part === 'images' ? one.href : undefined} end={both ? end : undefined} shown={part} size={logos ? 'large' : 'normal'} {onnear} onend={part === 'images' && one.pictures.length > shown ? () => (shown += MANY) : undefined}>
   {#snippet children(which)}{#if which === 'videos'}{#each videos as clip (clip.id)}{@render video(clip)}{/each}{:else}{#each one.pictures.slice(0, shown) as picture (picture.id)}{@render card(picture)}{/each}{/if}{/snippet}
 </Section>

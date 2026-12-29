@@ -7,6 +7,7 @@
 <script lang="ts">
   import { untrack, type Snippet } from 'svelte';
   import type { Attachment } from 'svelte/attachments';
+  import Arrow from '../elements/Arrow.svelte';
   import Avatar from '../elements/Avatar.svelte';
   import Button from '../elements/Button.svelte';
   import Cover from '../elements/Cover.svelte';
@@ -247,10 +248,10 @@
       <div class="note"><Swap id={title.note && title.id} what={title.note}>{#snippet children(note)}<Text lines={2}>{note}</Text>{/snippet}</Swap></div>
       {#if titles.length > 1 || any}
         <div class="turns">
-          {#if titles.length > 1}<Button bare material="none" icon="left" label="Previous" onclick={() => void step(-1)} />{/if}
+          {#if titles.length > 1}<Arrow way="back" label="Previous" onclick={() => void step(-1)} />{/if}
           <Button bare material="none" icon="pause" label="Pause" pressed={paused} whenOn={{ icon: 'play', label: 'Play' }} onclick={flip} />
           {#if any}<Button bare material="none" icon="muted" label="Sound" pressed={sound} whenOn={{ icon: 'volume', label: 'Mute' }} disabled={!trailer} onclick={() => (sound = !sound)} />{/if}
-          {#if titles.length > 1}<Button bare material="none" icon="right" label="Next" onclick={() => void step(1)} />{/if}
+          {#if titles.length > 1}<Arrow way="on" label="Next" onclick={() => void step(1)} />{/if}
         </div>
       {/if}
       </div>{/if}

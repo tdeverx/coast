@@ -10,7 +10,7 @@
   import { shownOf, type Shown } from '../titles';
   import type { List } from './lists';
   import { showing } from './pages.svelte';
-  let { list, whole = false, alone = false, quiet = false, known, end, as = shownOf, says, steps = false, none, one, onnear, onfilled }: {
+  let { list, whole = false, alone = false, quiet = false, known, end, as = shownOf, says, none, one, onnear, onfilled }: {
     list: List;
     /** All of it in view, instead of a row. */
     whole?: boolean;
@@ -22,9 +22,8 @@
     /** What chooses how it is sorted. */
     end?: Snippet;
     as?: (item: ShelfItem) => Shown;
-    /** Its title drawn in another way, and arrows beside it, as with `Section`. */
+    /** Its title drawn in another way, as with `Section`. */
     says?: Snippet;
-    steps?: boolean;
     /** What it says when there is nothing in it. Without it the list is not there then. */
     none?: string;
     /** Draws one in another way, like with what stands before it. It hears the card, which it is and the one before. */
@@ -48,7 +47,7 @@
 {#snippet nothing()}<Empty sky="clear" title={none!} />{/snippet}
 
 {#if pages.items.length || (!quiet && (pages.failed || !pages.known || none))}
-  <Section title={list.name} {alone} list={whole ? 'cards' : false} {end} {says} {steps} {onnear} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
+  <Section title={list.name} {alone} list={whole ? 'cards' : false} {end} {says} {onnear} shown={list.id} instead={pages.items.length ? undefined : pages.failed ? away : pages.known ? nothing : waiting} onend={pages.left ? pages.more : undefined}>
     {#each pages.items as item, i (item.id)}{#snippet card()}<Title title={as(item)} caption={alone || undefined} {known} />{/snippet}{#if one}{@render one(card, item, pages.items[i - 1])}{:else}{@render card()}{/if}{/each}
   </Section>
 {/if}
