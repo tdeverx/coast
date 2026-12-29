@@ -103,7 +103,7 @@
 {#snippet starsSay()}<Text role="title">You gave these</Text><Rating label="Which rating" bind:value={() => Number(choice), (value) => { if (value) line.choose(value); }} />{/snippet}
 {#snippet timeSays()}<Text role="title">Over by</Text><Button icon="clock" label={clock(Number(choice))} onclick={later} />{/snippet}
 
-{#snippet waiting()}<Waiting shape={own.row === 'tonight' || makes(own) ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
+{#snippet waiting()}<Waiting shape={makes(own) ? 'wall' : own.row === 'tonight' ? 'wide' : aboutOf(own).includes('album') ? 'square' : 'poster'} caption />{/snippet}
 {#snippet nothing()}
   {#if filled === 'failed'}<Empty caption sky="fog" title="This row didn’t load" line="Nothing of yours is lost."><Button material="clear" label="Try again" onclick={onretry} /></Empty>
   {:else}<Empty caption sky="clear" title={own.row === 'in-time' ? 'Nothing is over by then' : 'Nothing with this many stars'} />{/if}
