@@ -56,15 +56,16 @@ run('the author and current friends still need both Social permissions and the s
   }
 });
 
-async function position(work: string, at: number | null, part: string | null = null) {
+async function position(work: string, at: number | null | 'review', part: string | null = null) {
   const db = getDb();
   const titles = sql`select id, kind from works where id = ${work}`;
   const [{ kind }] = await db.execute<{ kind: string }>(titles);
   const read = (places: ReturnType<typeof wordPlaces>) => db.execute(sql`
     with ${places}
     select ${reachedPlace(sql`w`)} as reached, here.place_id as part, here.at, here.finished
-    from (values (${work}::uuid, ${part}::uuid, ${at}::int, ${at === null}::boolean, 'comment'))
-      w(work_id, place_id, at, finished, kind)
+    from (values (${work}::uuid, ${part}::uuid, ${at === 'review' ? null : at}::int, ${at === null}::boolean,
+      ${at === 'review' ? 'review' : 'comment'}::text, ${kind}::text))
+      w(work_id, place_id, at, finished, kind, medium)
     left join lateral (${currentPlace(sql`w.work_id`)}) here on true`);
   const [row] = await read(wordPlaces(reader, titles));
   const [single] = await read(wordPlaces(reader, { workId: work, kind }));
@@ -88,6 +89,7 @@ run('an episode has its own clock, including when episodes are watched out of or
   await db`update tracking_state set watched = true, last_watched_at = now() - interval '1 day' where media_id = ${next}`;
   expect((await position(show, null, next)).reached).toBe(true);
   expect((await position(show, null)).reached).toBe(false);
+  expect((await position(show, 'review')).reached).toBe(false);
   await db`insert into rewatches(user_id, media_id, started_at) values (${reader}, ${show}, now())`;
   expect(await position(show, null, next)).toMatchObject({ reached: true, part: null, at: null });
   expect((await position(show, 1, first)).reached).toBe(false);
@@ -144,6 +146,7 @@ run('games count played minutes, and a whole album needs every track', async () 
   await db`insert into music_progress(user_id, track_id, play_count) values (${reader}, ${first}, 1)`;
   expect((await position(album, null, first)).reached).toBe(true);
   expect((await position(album, null)).reached).toBe(false);
+  expect((await position(album, 'review')).reached).toBe(false);
   await db`insert into music_progress(user_id, track_id, play_count) values (${reader}, ${second}, 1)`;
   expect((await position(album, null)).reached).toBe(true);
   const last = crypto.randomUUID();

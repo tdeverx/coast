@@ -390,3 +390,40 @@ run('a notice from a review goes back to that review and disappears with its sta
   await rate(author, { mediaId: other, value: null });
   expect(await replies(author)).toHaveLength(0);
 });
+
+run('finishing a recording opens the book review and its replies, without opening other editions’ comments', async () => {
+  const db = getSql();
+  const reviewer = crypto.randomUUID();
+  await db`insert into users(id, username) values (${reviewer}, 'critic-audio')`;
+  await db`insert into friendships(user_a, user_b, requested_by, state)
+    values (least(${reviewer}::uuid, ${reader}::uuid), greatest(${reviewer}::uuid, ${reader}::uuid), ${reader}, 'accepted')`;
+  const book = crypto.randomUUID(), source = crypto.randomUUID(), audio = crypto.randomUUID(), alternate = crypto.randomUUID();
+  await db`insert into system_settings(key, value) values ('coast', '{"experimentalBooks":true}')
+    on conflict(key) do update set value = system_settings.value || excluded.value`;
+  await db`insert into works(id, category, kind) values (${book}, 'book', 'book')`;
+  await db`insert into reading_works(id, provider, external_id, kind, title, source_url)
+    values (${book}, 'openlibrary', 'OL1W', 'book', 'A novel', 'https://example.invalid')`;
+  await db`insert into provider_instances(id, provider, name, base_url) values (${source}, 'jellyfin', 'Books', 'https://example.invalid')`;
+  await db`insert into audiobooks(id, instance_id, key, title, seconds, work_id) values
+    (${audio}, ${source}, 'first', 'One recording', 500, ${book}), (${alternate}, ${source}, 'other', 'Another', 600, ${book})`;
+  await db`insert into audiobook_progress(user_id, audiobook_id, seconds) values (${reader}, ${audio}, 490)`;
+  await db`insert into social_words(user_id, work_id, kind, body, place_id, at) values
+    (${reviewer}, ${book}, 'comment', 'A page', null, 3),
+    (${reviewer}, ${book}, 'comment', 'Another reading', ${alternate}, 3),
+    (${reviewer}, ${book}, 'comment', 'This recording', ${audio}, 499)`;
+  const saved = await writeWord(reviewer, { kind: 'review', workId: book, stars: 4, body: 'The ending' });
+  const read = () => conversation(reader, book, { view: 'review', reviewId: saved.id });
+  const answer = () => writeWord(reader, { kind: 'comment', workId: book, body: 'I heard it too', parentId: saved.id });
+  expect((await read()).words[0]).toMatchObject({ sealed: true, body: null, canReply: false });
+  await expect(answer()).rejects.toThrow('unavailable');
+  await db`update audiobook_progress set seconds = 500, finished_at = now() where audiobook_id = ${audio}`;
+  expect((await read()).words[0]).toMatchObject({ body: 'The ending', canReply: true });
+  await answer();
+  await db`update audiobook_progress set seconds = 1, finished_at = null where audiobook_id = ${audio}`;
+  expect((await read()).words.map(w => w.body)).toEqual(['The ending', 'I heard it too']);
+  const cards = await wordCards(reader, { ownerId: reviewer });
+  expect(cards.words.find(w => w.id === saved.id)?.body).toBe('The ending');
+  const lines = await conversation(reader, book, { view: 'comments' });
+  expect(lines.words.map(w => w.body)).toEqual(['This recording']);
+  expect(lines.waiting[book]).toBe(2);
+});

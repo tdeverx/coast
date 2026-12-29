@@ -106,7 +106,9 @@ export function reachedPlace(word: SQL) {
     (${word}.kind = 'comment' and ${word}.place_id is null and not ${word}.finished and coalesce(${word}.at, 0) = 0)
     or exists (
       select 1 from places p where p.work_id = ${word}.work_id
-        and p.place_id is not distinct from ${word}.place_id
+        -- Finishing a linked recording completes the book for reviews. Comments stay with their edition.
+        and (p.place_id is not distinct from ${word}.place_id
+          or (${word}.kind = 'review' and ${word}.medium in ('book','comic')))
         and (p.finished or (${word}.kind = 'comment' and not ${word}.finished and p.mark >= ${word}.at))
     )
   )`;
