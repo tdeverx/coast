@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
-import { byName, letterOf, type LaterTitle, type ShelfTitle } from '#lib/screen-pages.js';
+import { lineOf } from '../src/next/history/words';
+import { inOrder, letterOf, type LaterTitle, type ShelfTitle } from '#lib/screen-pages.js';
 import type { Coming } from '#lib/recommendations/your-rows.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { byDay, dayName, dayOf, firstOf, guideOf, monthIn, weekName } from '../src/next/library/dates';
@@ -37,7 +38,7 @@ test('weeks are called by when they are, and a month by the week it begins in', 
 
 const title = (name: string, more: Partial<ShelfTitle> = {}): ShelfTitle => ({ id: name, name, added: '2025-12-01T00:00:00Z', seen: 0, genres: [], ...more }), now = new Date(2026, 0, 10);
 test('from A to Z leaves out the article, and what begins with a digit comes last', () => {
-  const all = ['The Long Dark', 'A Quiet Orbit', '1917', 'Émile', 'Lantern', 'Theo'].map((name) => title(name)).sort(byName);
+  const all = inOrder(['The Long Dark', 'A Quiet Orbit', '1917', 'Émile', 'Lantern', 'Theo'].map((name) => title(name)));
   expect(all.map(letterOf)).toEqual(['#', 'E', 'L', 'L', 'Q', 'T']);
   expect(lotsOf(all, 'title', 'movie').map(({ mark, ids }) => [mark, ids])).toEqual([['E', ['Émile']], ['L', ['Lantern', 'The Long Dark']], ['Q', ['A Quiet Orbit']], ['T', ['Theo']], ['#', ['1917']]]);
 });
@@ -50,8 +51,41 @@ test('each order has marks of its own', () => {
   expect(of('added')).toEqual([['Jan', undefined, 'a'], ['Dec', '2025', 'bc']]);
 });
 test('what is set leaves what fits it', () => {
-  const all = [title('a', { genres: [0], minutes: 80, seen: 2, stars: 5 }), title('b', { genres: [1], minutes: 140 }), title('c', { genres: [0, 1], minutes: 100, seen: 1 })], of = (more: Partial<typeof plain>) => answer(all, ['Drama', 'Comedy'], { ...plain, ...more }, 'movie').map(({ id }) => id).join('');
+  const all = [title('a', { genres: [0], minutes: 80, seen: 2, stars: 5 }), title('b', { genres: [1], minutes: 140 }), title('c', { genres: [0, 1], minutes: 100, seen: 1 })], of = (more: Partial<typeof plain>) => answer(all, { genres: ['Drama', 'Comedy'], servers: [{ id: 'one', name: 'Home' }, { id: 'two', name: 'Attic' }] }, { ...plain, ...more }, 'movie').map(({ id }) => id).join('');
   expect([of({}), of({ genre: 'Drama' }), of({ seen: 'not' }), of({ seen: 'loved' }), of({ long: 'short' }), of({ long: 'evening' }), of({ genre: 'Comedy', long: 'two' }), of({ genre: 'Western' })]).toEqual(['abc', 'ac', 'bc', 'a', 'a', 'b', 'c', '']);
+});
+test('every shelf can be chosen by what someone did with it, where it is and whether it is here', () => {
+  const all = [title('a', { seen: 1 }), title('b', { seen: 1, rest: 'paused', kept: ['liked', 'listed'], on: [0] }), title('c', { seen: 1, rest: 'dropped', here: false, stars: 2, on: [0, 1] }), title('d', { seen: 2, kept: ['later'], on: [1] })];
+  const of = (more: Partial<typeof plain>) => answer(all, { genres: [], servers: [{ id: 'one', name: 'Home' }, { id: 'two', name: 'Attic' }] }, { ...plain, ...more }, 'book').map(({ id }) => id).join('');
+  expect((['any', 'not', 'going', 'paused', 'seen', 'dropped'] as const).map((seen) => of({ seen }))).toEqual(['abcd', 'abc', 'a', 'b', 'd', 'c']);
+  expect((['liked', 'later', 'rated', 'listed'] as const).map((yours) => of({ yours }))).toEqual(['b', 'd', 'c', 'b']);
+  expect([of({ on: 'one' }), of({ on: 'two' }), of({ on: 'gone' }), of({ which: 'kept' }), of({ which: 'away' })]).toEqual(['bc', 'cd', '', 'abcd', 'c']);
+});
+test('each kind has its own words, and only what it can be set to', () => {
+  const of = (kind: Parameters<typeof settingsOf>[0]['kind'], offers: Parameters<typeof settingsOf>[1] = {}) => settingsOf({ said: plain, begins: plain, say: () => {}, kind }, offers), keys = (all: ReturnType<typeof of>) => all.map(({ key }) => key);
+  expect(keys(of('movie', { more: true, genres: ['Drama'], servers: [{ id: 'one', name: 'Home' }, { id: 'two', name: 'Attic' }] }))).toEqual(['which', 'genre', 'seen', 'yours', 'long', 'on', 'order']);
+  expect(keys(of('book', { servers: [{ id: 'one', name: 'Home' }] }))).toEqual(['seen', 'yours', 'order']);
+  const choices = (all: ReturnType<typeof of>, key: string) => all.find((one) => one.key === key)!.choices.map(({ value }) => value);
+  expect(choices(of('music'), 'seen')).toEqual(['any', 'not', 'seen', 'loved']);
+  expect(choices(of('music', { ageless: true }), 'order')).toEqual(['title', 'back', 'added', 'old', 'stars']);
+  expect(choices(of('movie', { own: true }), 'yours')).not.toContain('listed');
+  // What is set is still said where nothing of it is left.
+  expect(choices(settingsOf({ said: { ...plain, genre: 'Western' }, begins: plain, say: () => {}, kind: 'movie' }), 'genre')).toEqual(['', 'Western']);
+});
+test('backwards every letter has its place too, and what came first can come first', () => {
+  const all = inOrder([title('Lantern'), title('1917'), title('Theo', { added: '2024-03-01T12:00:00Z' }), title('Never', { added: '' })]), marks = marksOf(lotsOf(all, 'back', 'movie'), 'back');
+  expect(lotsOf(all, 'back', 'movie').map(({ mark }) => mark)).toEqual(['T', 'N', 'L', '#']);
+  expect(marks.map(({ says }) => says).join('')).toBe('ZYXWVUTSRQPONMLKJIHGFEDCBA#');
+  expect((['old', 'added'] as const).map((order) => lotsOf(all, order, 'movie', now).map(({ mark, says, ids }) => [mark, says, ids.length]))).toEqual([[['Mar', '2024', 1], ['Dec', '2025', 2], ['–', 'No day', 1]], [['Dec', '2025', 2], ['Mar', '2024', 1], ['–', 'No day', 1]]]);
+});
+test('what was seen is chosen by when, and by whether it was the first time', () => {
+  const all = [title('a', { added: '2026-01-05T12:00:00Z' }), title('b', { added: '2025-06-01T12:00:00Z', again: true } as Partial<ShelfTitle>), title('c', { added: '' })], of = (more: Partial<typeof plain>) => answer(all, { genres: [] }, { ...plain, ...more }, 'movie', now).map(({ id }) => id).join('');
+  expect([of({}), of({ when: 'month' }), of({ when: 'year' }), of({ when: '2025' }), of({ again: 'first' }), of({ again: 'again' })]).toEqual(['abc', 'a', 'a', 'b', 'ac', 'b']);
+});
+test('a card of the history says what of it that was, and when', () => {
+  const at = '2026-01-05T12:00:00Z';
+  expect([lineOf({ work: 0, at, season: 2, from: 3, to: 3 }, 'show', now), lineOf({ work: 0, at, many: 3, season: 2, from: 3, to: 5 }, 'show', now), lineOf({ work: 0, at, many: 2, season: 2, from: 3, to: 9 }, 'show', now), lineOf({ work: 0, at: '2024-02-01T12:00:00Z', many: 12, again: true }, 'album', now)]).toEqual(['5 January · S2 E3', '5 January · S2 E3 to 5', '5 January · 2 episodes', '1 February 2024 · 12 songs · again']);
+  expect([lineOf({ work: 0, at, minutes: 90, done: true }, 'game', now), lineOf({ work: 0, at }, 'movie', now), lineOf({ work: 0 }, 'book', now)]).toEqual(['5 January · Finished, 1 hr 30 min', '5 January', undefined]);
 });
 test('Later is by what someone can do with it now', () => {
   const kept = (id: string, more: Partial<LaterTitle> = {}): LaterTitle => ({ id, name: id, kind: 'movie', here: true, soon: false, ...more });

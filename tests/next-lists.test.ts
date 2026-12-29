@@ -15,7 +15,7 @@ test('chapters stand in their order, and what is in none, or in one that went, c
 test('in your order goes ten at a time, and what a sentence leaves keeps its place', () => {
   const all = Array.from({ length: 23 }, (_, i) => title(String.fromCharCode(119 - i), { place: i + 1, kind: i % 2 ? 'show' : 'movie' })).reverse();
   expect(lotsOf(all, 'place', 'movie').map(({ mark, places }) => [mark, places![0], places!.length])).toEqual([['1', 1, 10], ['11', 11, 10], ['21', 21, 3]]);
-  expect(lotsOf(answer(all, [], { ...plain, part: 'show' }, 'movie'), 'place', 'movie')[0]!.places).toEqual([2, 4, 6, 8, 10]);
+  expect(lotsOf(answer(all, { genres: [] }, { ...plain, part: 'show' }, 'movie'), 'place', 'movie')[0]!.places).toEqual([2, 4, 6, 8, 10]);
   expect(lotsOf(all, 'title', 'movie')[0]!.places).toBeUndefined();
 });
 test('a list and a chapter say how much there is', () => {
@@ -27,6 +27,8 @@ test('each list is a page of its own, so there is a way back from one to all of 
   const at = (href: string) => ({ href, name: href, top: 0 });
   expect(trailed([], at('/lists?view=all'), '/lists?view=a', []).map(({ href }) => href)).toEqual(['/lists?view=all']);
   expect(trailed([at('/lists?view=all')], at('/lists?view=a'), '/lists?view=all', ['/lists?view=all'])).toEqual([]);
+  // Someone's history is a page of its own, so its way back is their profile.
+  expect(trailed([], at('/profile/june'), '/profile/june?view=history', []).map(({ href }) => href)).toEqual(['/profile/june']);
   expect(trailed([], at('/library?kind=movie'), '/library?kind=show', [])).toEqual([]);
 });
 

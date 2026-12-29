@@ -19,7 +19,7 @@ export type Control =
   | { type: 'slider'; value: number; set: (value: number) => void };
 
 export type Title = {
-  id: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
+  id: string; /** The same thing where a service calls it something else. */ work?: string; kind: string; medium: SearchSurface; name: string; original?: string; by?: string; year?: number;
   /** In the library, or only known. */
   here: boolean;
   /** They have something with it: seen, begun, kept or liked, in the library or not. */
@@ -89,7 +89,7 @@ export function titleOf(item: ShelfItem, mine = false): Title {
   const view = whole(item) ? item : undefined, { name, tall, wide, href, facts, thing } = shownOf(item);
   const part = view && !view.watched && view.progress > 0 && view.duration > view.progress ? view.progress / view.duration : undefined;
   return {
-    id: item.id, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
+    id: item.id, work: 'workId' in item ? item.workId : undefined, kind: item.kind, medium: searchSurface(item.kind) ?? 'watch', name, original: view?.originalTitle ?? (view && name !== view.title ? view.title : undefined),
     by: view ? undefined : item.captionCredits?.map((one) => one.name).join(', ') || item.captionSubtitle, year: item.year ?? undefined,
     here: item.available === true, mine, reads: thing?.available && (thing.kind === 'book' || thing.kind === 'comic') ? thing.workId : undefined, done: part, left: view?.kind === 'movie' ? facts.left : undefined, tall, wide, href,
     saved: view && view.kind !== 'collection' ? view.watchlist : undefined, tmdb: view?.tmdbId,
@@ -197,8 +197,8 @@ export function wayOf(places: readonly RequestDestination[]): Way | 'asked' | 'c
 
 /** A page someone was on, how far down, and where it came in from. */
 export type Step = { href: string; name: string; top: number; came?: Turned['side'] };
-/** What tells one page from another. Lists have one address, and each is a page of its own. */
-export const pathOf = (href: string) => { const { pathname, searchParams } = new URL(href, 'http://coast'); return pathname === '/lists' ? `${pathname} ${searchParams.get('view') ?? 'watchlist'}` : pathname; };
+/** What tells one page from another. Lists have one address, and each is a page of its own. So is what someone did, which has the address of their profile. */
+export const pathOf = (href: string) => { const { pathname, searchParams } = new URL(href, 'http://coast'); return pathname === '/lists' ? `${pathname} ${searchParams.get('view') ?? 'watchlist'}` : pathname.startsWith('/profile/') && searchParams.get('view') === 'history' ? `${pathname} history` : pathname; };
 /** The way here after going on. Going to where you came from is going back. A page the menu leads to straight away is where every way starts, so none leads back from it. */
 export function trailed(trail: readonly Step[], from: Step, to: string, core: readonly string[]): Step[] {
   if (pathOf(from.href) === pathOf(to)) return [...trail];

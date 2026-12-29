@@ -1,6 +1,7 @@
 import * as v from 'valibot';
-import { and, eq, inArray, sql } from 'drizzle-orm';
-import { byName, type LaterAnswer, type LaterTitle, type Seen, type ShelfAnswer } from '#lib/screen-pages.js';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import type { LaterAnswer, LaterTitle, ShelfAnswer } from '#lib/screen-pages.js';
+import { collectionIds } from '#lib/collection/query.server.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { getDb } from '../db';
 import { withReadCancellation } from '../db/read-cancellation';
@@ -10,6 +11,7 @@ import { libraryGenres, libraryScreenSource, libraryTrackingCondition } from './
 import { listCandidateIds } from './lists';
 import { mediaViewsForIds } from './media';
 import { PAGE_SIZE } from './pagination';
+import { keptOf, restOf, shelfOf, type Found } from './shelf.server';
 
 const kindSchema = v.picklist(['movie', 'show']);
 const idsSchema = v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.maxLength(PAGE_SIZE));
@@ -20,6 +22,8 @@ export const minutes = sql`coalesce(${s.media.runtimeMinutes},(select round(avg(
 export const seenOf = (userId: string) => sql`case when ${libraryTrackingCondition(userId, 'watched')} then 2
           when coalesce(${s.trackingState.watched} or ${s.trackingState.dropped} or ${s.trackingState.playCount}>0 or ${s.trackingState.positionSeconds}>0 or ${s.trackingState.lastWatchedAt} is not null,false)
             or ${s.media.kind}='show' and exists(select 1 from episodes e join tracking_state part on part.media_id=e.media_id and part.user_id=${userId} where e.show_id=${s.media.id} and (part.watched or part.position_seconds>0)) then 1 else 0 end`;
+/** One of these, however many there are. */
+export const among = (id: SQL, ids: string[]) => sql`${id} in (select value::uuid from jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))`;
 export const own = (userId: string) => and(eq(s.trackingState.mediaId, s.media.id), eq(s.trackingState.userId, userId));
 
 /** The cards of these, in this order. */
@@ -29,31 +33,16 @@ export async function screenCards(userId: string, ids: string | null, signal?: A
   return withReadCancellation(signal, async () => ({ items: await mediaViewsForIds(userId, asked) }));
 }
 
-/** One genre however a source writes it, the one with most titles first, and where those of a title are among them. */
-export function genresOf(rows: { genres: string[] | null }[]) {
-  const many = new Map<string, { name: string; many: number }>();
-  for (const { genres } of rows) for (const name of new Set(genres ?? [])) { const key = name.toLowerCase(), had = many.get(key); if (had) had.many += 1; else many.set(key, { name, many: 1 }); }
-  const genres = [...many].sort(([, a], [, b]) => b.many - a.many || a.name.localeCompare(b.name)), place = new Map(genres.map(([key], i) => [key, i]));
-  return { genres: genres.map(([, { name }]) => name), at: (names: string[] | null) => [...new Set((names ?? []).map((name) => place.get(name.toLowerCase())!))] };
-}
-
-/** Every movie or show someone can play, with only what it takes to choose and to sort. */
-export async function shelfTitles(userId: string, kind: string | null, signal?: AbortSignal): Promise<ShelfAnswer> {
+/** Every movie or show someone can play, with only what it takes to choose and to sort. `kept`: all of them in their Collection instead, and whether each can be played. */
+export async function shelfTitles(userId: string, kind: string | null, signal?: AbortSignal, kept = false): Promise<ShelfAnswer> {
   const which = v.parse(kindSchema, kind), config = await requireFeature(userId, 'screen');
   return withReadCancellation(signal, async () => {
-    type Found = { id: string; name: string; year: number | null; minutes: number | null; added: Date | string; stars: number | null; seen: Seen; genres: string[] | null };
-    const rows = Array.from(await getDb().execute(sql`
+    const here = libraryScreenSource(userId, 'all', which === 'show'), ids = kept ? await collectionIds(userId, 'screen', [which]) : undefined;
+    return shelfOf(userId, Array.from(await getDb().execute(sql`
       select ${s.media.id} as id,${s.media.title} as name,${s.media.year} as year,${minutes} as minutes,${s.media.createdAt} as added,rated.value as stars,${libraryGenres(config)} as genres,
-        ${seenOf(userId)} as seen
+        ${seenOf(userId)} as seen,${restOf} as rest,${keptOf(userId, sql`${s.media.id}`)} as kept${ids ? sql`,${here} as here` : sql``}
       from ${s.media} left join ${s.trackingState} on ${own(userId)} left join ratings rated on rated.media_id=${s.media.id} and rated.user_id=${userId}
-      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), libraryScreenSource(userId, 'all', which === 'show'))}`), (row) => row as Found);
-    const { genres, at } = genresOf(rows);
-    return {
-      genres,
-      titles: rows.map(({ id, name, year, minutes, added, stars, seen, genres }) => ({
-        id, name, year: year ?? undefined, minutes: minutes || undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, seen, genres: at(genres),
-      })).sort(byName),
-    };
+      where ${and(eq(s.media.kind, which), eq(s.media.catalogueExcluded, false), ids ? among(sql`${s.media.id}`, ids) : here)}`), (row) => row as Found));
   });
 }
 
