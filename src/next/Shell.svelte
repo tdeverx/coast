@@ -32,6 +32,8 @@
   import { safe } from './settings/yours/safety.svelte';
   import { built } from './settings/yours/tabs';
   import { addressOf, isCanvas, sees } from './settings/backstage/parts';
+  import { runningOf } from './settings/backstage/running.svelte';
+  import { whole } from './whole.svelte';
   import { statuses } from './hub/statuses';
   import type { StatusPreference } from '#lib/social/status.js';
   import HubPill from './hub/HubPill.svelte';
@@ -164,7 +166,7 @@
     // Backstage is found by an admin, area by area as the owner left them open.
     reaches: (path) => (path[0] === 'you' ? built(path[1]!, yours.account.managed) !== false
       : admin && !restricted && sees(path.slice(1).join('/'), (area) => levelOf(user, user?.areas ?? openAreas, area))),
-    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see((path[1] === 'services' && path[2] ? ['services', search.house!.serviceOf(path[2]), ...path.slice(3)] : path.slice(1)).join('/')); },
+    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else if (isCanvas(path.slice(1))) { runningOf(hub).leaves(page.url); void goto(`/${['backstage', ...path.slice(1)].join('/')}`); } else hub.see((path[1] === 'services' && path[2] ? ['services', search.house!.serviceOf(path[2]), ...path.slice(3)] : path.slice(1)).join('/')); },
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
@@ -204,7 +206,7 @@
   /** What someone reads: a book, a comic or a document. */
   const side = () => yours.now('pill-side') as 'middle', reading = new Reading(side);
   /** Something has the whole screen. */
-  const full = $derived(playback.whole || listening.whole || reading.open || picking.open);
+  const full = $derived(playback.whole || listening.whole || reading.open || picking.open || !!whole.is);
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
@@ -338,6 +340,6 @@
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />
-<Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
+<Frame {content} stage={picking.there ? who : playback.there ? stage : listening.there ? ears : reading.there ? book : whole.is ? whole.is : dressed ? card : undefined} {bar} {blur} hub={beside} {pill} player={held} {sfx} {toast} />
 <!-- The debug view. Beside the frame, since the glass redraws for what changes in it, and loaded only by whoever turned it on. -->
 {#if yours.now('numbers')}{#await import('coastal/tools') then { FrameRate }}<FrameRate all />{/await}{/if}

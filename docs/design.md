@@ -198,3 +198,5 @@ Detail links now share the overlay entry point across heroes, cards, menus, brea
 ### Awards reference
 
 Awards is an admin UI reference collection. Its eight specimens share the reference canvas, searchable Browse rows and per-award Controls. Preview titles supply public TMDB artwork references. Search and Shuffle use the configured TMDB connection. Coin inscriptions, cinema ticket admission and arcade issuance are preview actions. The weekly punch card, passport and postcard save their preview watches locally in the browser. The coin and printed reliefs use the original lab’s on-demand depth model.
+
+The new interface has the same eight awards as the Award studio in Backstage, under Library (`/backstage/server/awards`). It stands on the shared canvas of the kit (`Studio`, `Stand` and `Background`), with its options in the hub, so its background is a picture, a pattern, the dot grid or nothing like everywhere else. It adds lights, sparkle, handling per material and a full screen reveal. The award, its artwork and the diary come from `src/lib/awards` in both; the page is in `src/next/awards`.

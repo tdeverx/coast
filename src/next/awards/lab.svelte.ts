@@ -1,11 +1,9 @@
-// Everything the old lab keeps for its eight awards, with the same names, the same starting values and the same rules. Only what draws the controls is new.
+// What the eight awards can be, with the same names, the same starting values and the same rules as in the classic lab.
 import { untrack } from 'svelte';
-import { dayKey, editions, startLook, ticketShapes, ticketStyles, type Art, type Design, type Face, type Look, type Maps, type Ticket } from '../../renderers/awards/index.js';
-import { startPattern, type Pattern } from '../../coastal/studio';
-import type { IconName } from '../../coastal';
-import { awardDiary } from '../../src/routes/(classic)/ui-preview/awards/diary.svelte';
-import { load, type Kind, type Slot } from './pictures';
-import { Picker, type Sample } from './picker.svelte';
+import { dayKey, editions, startLook, ticketShapes, ticketStyles, type Art, type Design, type Face, type Look, type Maps, type Ticket } from '../../../renderers/awards/index.js';
+import type { IconName } from 'coastal';
+import { awardDiary } from '#lib/awards/diary.svelte.js';
+import type { Artwork, Kind, Slot } from './artwork';
 
 export const awards = [
   { id: 'coin', name: 'Coin', icon: 'trophy' },
@@ -19,14 +17,13 @@ export const awards = [
 ] as const satisfies { id: string; name: string; icon: IconName }[];
 export type Form = (typeof awards)[number]['id'];
 
-type Reads = Parameters<ReturnType<typeof awardDiary>['travel']>[0];
-/** The diary asks only for these. */
-const asRead = (sample: Sample | undefined) => sample as unknown as Reads;
 const today = () => dayKey(new Date());
 const first = () => ({ name: 'Coast collector', date: today(), achievement: 'Opening Night' });
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
 
 export class Lab {
+  /** Set before anything reads it. */
+  readonly artwork!: Artwork;
   form = $state<Form>('coin');
   award = $derived(awards.find(({ id }) => id === this.form)!);
   edition = $state<Record<string, string>>({ ...Object.fromEntries(Object.entries(editions).map(([key, all]) => [key, Object.keys(all)[0]!])), coin: 'silver' });
@@ -62,16 +59,11 @@ export class Lab {
   alternate = $state.raw<Art>();
   altStatus = $state('');
 
-  artwork = new Picker();
   diary = awardDiary();
   /** Which of the two pictures of a ticket or a stamp someone is choosing. The others have one of their own. */
   slot = $state<Slot>('logo');
-  artworkSlot = $derived<Slot>(this.form === 'coin' ? (this.side === 'front' ? 'logo' : 'scene') : this.form === 'card' ? (this.side === 'back' ? 'logo' : 'scene') : ['arcade', 'passport', 'postcard', 'weekly'].includes(this.form) ? 'logo' : this.slot);
+  artworkSlot = $derived<Slot>(this.artwork.asks ? this.slot : this.form === 'coin' ? (this.side === 'front' ? 'logo' : 'scene') : this.form === 'card' ? (this.side === 'back' ? 'logo' : 'scene') : ['arcade', 'passport', 'postcard', 'weekly'].includes(this.form) ? 'logo' : this.slot);
   kind = $state<Kind>('logos');
-
-  /** What it stands on. */
-  pattern = $state.raw<Pattern>(startPattern);
-  rate = $state(false);
 
   isTravel = $derived(this.form === 'passport' || this.form === 'postcard');
   #tickets = new Map<string, Ticket>();
@@ -94,10 +86,10 @@ export class Lab {
   };
   dispense = () => { const { sample } = this.artwork; if (sample) this.strip = [...this.strip, { serial: ++this.issued, title: sample.title.title, art: sample.logo }].slice(-3); };
 
-  travelOptions = $derived(this.isTravel ? this.diary.pages(asRead(this.artwork.sample), this.form === 'passport') : []);
-  travel = $derived(this.isTravel ? this.diary.travel(asRead(this.artwork.sample), this.form === 'passport') : null);
-  logged = $derived(!!(this.form === 'weekly' ? this.diary.week?.days.some((day) => day.key === this.diary.day && day.title) : this.diary.logged(asRead(this.artwork.sample))));
-  log = () => this.diary.log(this.form, asRead(this.artwork.sample));
+  travelOptions = $derived(this.isTravel ? this.diary.pages(this.artwork.sample, this.form === 'passport') : []);
+  travel = $derived(this.isTravel ? this.diary.travel(this.artwork.sample, this.form === 'passport') : null);
+  logged = $derived(!!(this.form === 'weekly' ? this.diary.week?.days.some((day) => day.key === this.diary.day && day.title) : this.diary.logged(this.artwork.sample)));
+  log = () => this.diary.log(this.form, this.artwork.sample);
 
   design = $derived.by((): Design | undefined => {
     const { sample } = this.artwork, { form } = this;
@@ -109,8 +101,9 @@ export class Lab {
       week: form === 'weekly' ? this.diary.week : undefined, travel: this.travel, arcadeStrip: this.strip } as Design;
   });
 
-  constructor() {
-    void this.artwork.preview('movie/101');
+  constructor(artwork: Artwork) {
+    this.artwork = artwork;
+    untrack(() => artwork.start());
     $effect(() => { this.kind = this.artworkSlot === 'logo' ? 'logos' : 'backdrops'; });
     $effect(() => { if (this.isTravel) untrack(() => this.diary.open()); });
     $effect(() => { if (this.ticket) this.sides.ticket = this.ticket.admission ? 'back' : 'front'; });
@@ -120,11 +113,11 @@ export class Lab {
       this.alternate = undefined;
       this.altStatus = '';
       if (this.form !== 'card' || this.cardImage !== 'lenticular' || !sample) return;
-      const other = gallery?.backdrops.find(({ id }) => id !== sample.chosen.scene);
+      const other = gallery?.backdrops.find(({ id }) => id !== sample.scenePath);
       if (!other) { this.altStatus = 'One backdrop available.'; return; }
       let here = true;
       this.altStatus = 'Loading second backdrop…';
-      load(other).then((art) => { if (here) { this.alternate = art; this.altStatus = ''; } }, () => { if (here) this.altStatus = 'Second backdrop unavailable.'; });
+      this.artwork.read('backdrops', other.id).then((art) => { if (here) { this.alternate = art; this.altStatus = ''; } }, () => { if (here) this.altStatus = 'Second backdrop unavailable.'; });
       return () => { here = false; };
     });
     $effect(() => {
@@ -132,7 +125,7 @@ export class Lab {
       quiet.addEventListener('change', sync);
       addEventListener('focus', refresh);
       addEventListener('storage', refresh);
-      return () => { this.diary.close(); quiet.removeEventListener('change', sync); removeEventListener('focus', refresh); removeEventListener('storage', refresh); };
+      return () => { this.artwork.stop(); this.diary.close(); quiet.removeEventListener('change', sync); removeEventListener('focus', refresh); removeEventListener('storage', refresh); };
     });
   }
 }

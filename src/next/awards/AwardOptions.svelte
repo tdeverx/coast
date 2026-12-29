@@ -1,11 +1,11 @@
-<!-- Everything one award can be set to: every option of the old lab, in its order, as lines of the kit. -->
+<!-- Which award, and everything it can be set to: every option of the classic lab, in its order, then its light, its sparkle and what it stands on. -->
 <script lang="ts">
-  import { coinMetals, designs, editions, finishNames, layers, lightMoves, lights, milestones, sparkColours, startLook, ticketShapes, type Look } from '../../renderers/awards/index.js';
-  import { Button, Cell, Cells, Field, Picker, Slider, Stack, Swap, Switch, Text, type IconName } from '../../coastal';
-  import type { Face } from '../../renderers/awards/index.js';
-  import type { Lab } from './lab.svelte';
-  import { small, titles, type Kind, type Slot } from './pictures';
-  let { lab, onreset, onflip, onreveal, onburst }: { lab: Lab; onreset: () => void; onflip: () => void; onreveal: () => void; onburst: () => void } = $props();
+  import { coinMetals, designs, editions, finishNames, layers, lightMoves, lights, milestones, sparkColours, startLook, ticketShapes, type Face, type Look } from '../../../renderers/awards/index.js';
+  import { Button, Cell, Cells, Field, Picker, Slider, Stack, Swap, Switch, Text, type IconName } from 'coastal';
+  import { Background, type Ground } from 'coastal/studio';
+  import { small, type Kind, type Slot } from './artwork';
+  import { awards, type Form, type Lab } from './lab.svelte';
+  let { lab, ground = $bindable(), onreset, onflip, onreveal, onburst }: { lab: Lab; /** What it stands on. */ ground: Ground; onreset: () => void; onflip: () => void; onreveal: () => void; onburst: () => void } = $props();
   const { artwork, diary } = $derived(lab), form = $derived(lab.form), side = $derived(lab.side);
 
   type Entries = Record<string, string | { name: string }>;
@@ -13,13 +13,18 @@
   const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1);
   const finishes = Object.fromEntries(finishNames.map((name) => [name, capital(name)]));
   const stocks: Record<string, string> = { coin: 'Centre metal', ticket: 'Ticket stock', stamp: 'Stamp issue', weekly: 'Card stock', arcade: 'Ticket roll' };
-  const named = [...Object.values(milestones).map(({ name }) => ({ value: name, label: name })), { value: 'custom', label: 'Custom title' }];
+  const achievements = [...Object.values(milestones).map(({ name }) => ({ value: name, label: name })), { value: 'custom', label: 'Custom title' }];
   const locked = [['Relief', 'Depth 100%, luminance 30%, 0.5 px softening, 2048 px'], ['Surface', 'Hairline scratches 5%, circulation scuffs 3%'], ['Proof matte and shiny', 'Base and inscription 100 and 100, front logo 40 and 100, reverse artwork 60 and 100'], ['Rim reverse proof', 'Matte 50%, shiny 100%']] as const;
   const map = $derived(lab.maps?.[side === 'back' ? 1 : 0]);
   const looks = $derived(form === 'coin' && map && artwork.sample ? [['Source', artwork.sample[lab.artworkSlot].frame], ['Height', map.height], ['Normals', map.normal]] as const : []);
   const status = $derived(form === 'weekly' ? `${diary.week?.count ?? 0} of 7 days watched` : diary.error || (artwork.sample?.country ? `${lab.travel?.total ?? 0} titles, ${lab.travel?.country}` : 'Choose a title with a country of origin.'));
-  const pictures = $derived(artwork.gallery?.[lab.kind] ?? []), chosen = $derived(artwork.sample?.chosen[lab.artworkSlot]);
-  let file = $state('');
+  const pictures = $derived(artwork.gallery?.[lab.kind] ?? []), chosen = $derived(artwork.chosen(lab.artworkSlot));
+  // One that was searched for or shuffled to is named there too.
+  const now = $derived(artwork.sample?.title), named = $derived(now && !artwork.ready.some(({ id }) => id === now.id) ? [now, ...artwork.ready] : artwork.ready);
+  // There can be hundreds, and each is a picture to load.
+  const FEW = 18;
+  let file = $state(''), many = $state(FEW);
+  $effect(() => { void [artwork.gallery, lab.kind]; many = FEW; });
 </script>
 
 {#snippet pick(icon: IconName, label: string, all: Entries, value: string, change: (value: string) => void, disabled = false)}
@@ -31,7 +36,10 @@
 {#snippet face()}{@render pick('refresh', 'Face', { front: 'Front', back: 'Back' }, side ?? 'front', (to) => (lab.sides[form] = to as Face))}{/snippet}
 {#snippet stock()}{#if Object.hasOwn(editions, form)}{@render pick(form === 'coin' ? 'trophy' : 'file', stocks[form]!, editions[form]!, lab.edition[form]!, (to) => (lab.edition[form] = to))}{/if}{/snippet}
 
+{#snippet further()}{#if pictures.length > many}<Cell icon="down" label="Show more" keeps onclick={() => (many += FEW)} />{/if}{/snippet}
+
 <Stack>
+  <Cells label="Award"><Picker label="Award" options={awards.map(({ id, name, icon }) => ({ value: id, label: name, icon }))} value={form} onchange={(to) => (lab.form = to as Form)} /></Cells>
   <Button wide icon="trophy" label="Reveal" disabled={!lab.design} onclick={onreveal} />
   {#if form === 'coin'}
     <Cells title="Metal">
@@ -43,9 +51,9 @@
     </Cells>
     <Stack gap="nest" onsend={() => { if (lab.label !== 'custom' || lab.custom.trim()) lab.strike(); }}>
       <Cells title="Inscription">
-        <Picker icon="flag" label="Achievement" options={named} bind:value={lab.label} />
+        <Picker icon="flag" label="Achievement" options={achievements} bind:value={lab.label} />
         <Swap id={lab.label === 'custom' ? 'custom' : undefined} what={lab.label === 'custom' || undefined}>{#snippet children()}<Cell icon="uppercase" label="Title"><Field length={60} placeholder="Achievement title" bind:value={lab.custom} /></Cell>{/snippet}</Swap>
-        <Cell icon="user" label="Username"><Field length={40} bind:value={lab.username} /></Cell>
+        <Cell icon="atSign" label="Username"><Field length={40} bind:value={lab.username} /></Cell>
         <Cell icon="calendar" label="Date"><Field kind="date" bind:value={lab.date} /></Cell>
       </Cells>
       <Button wide submit icon="trophy" label="Strike coin" disabled={lab.label === 'custom' && !lab.custom.trim()} />
@@ -118,20 +126,21 @@
   <Button icon="undo" label="Reset light and sparkle" disabled={lab.look === startLook} onclick={() => (lab.look = startLook)} />
 
   <Cells title="Artwork" message={artwork.busy ? 'Loading artwork…' : artwork.notice || undefined}>
-    {#if form === 'ticket' || form === 'stamp'}{@render pick('layers', 'Artwork slot', { logo: 'Logo', scene: 'Scene' }, lab.slot, (to) => (lab.slot = to as Slot))}{/if}
-    <Picker icon="film" label="Preview title" options={titles.map(({ id, title, year }) => ({ value: id, label: title, line: year }))} value={artwork.sample?.title.id ?? ''} onchange={(to) => artwork.preview(to as string)} />
+    {#if form === 'ticket' || form === 'stamp' || artwork.asks}{@render pick('layers', 'Artwork slot', { logo: 'Logo', scene: 'Scene' }, lab.slot, (to) => (lab.slot = to as Slot))}{/if}
+    <Picker icon="film" label="Preview title" options={named.map(({ id, title, year }) => ({ value: id, label: title, line: year }))} value={now?.id ?? ''} onchange={(to) => artwork.preview(to as string)} />
     {@render pick('collection', 'Artwork type', { logos: 'Logos', backdrops: 'Backdrops', posters: 'Posters' }, lab.kind, (to) => (lab.kind = to as Kind))}
-    <Picker icon="image" label="Choose image" options={pictures.map(({ id, label, url }) => ({ value: id, label, art: url }))} value={pictures.some(({ id }) => id === chosen) ? chosen : undefined} empty={chosen === 'own' ? 'Your own' : 'Choose'} onchange={(to) => artwork.pick(lab.kind, to as string, lab.artworkSlot)} />
+    <Picker icon="image" label="Choose image" more={further} options={pictures.slice(0, many).map(({ id, label, url }) => ({ value: id, label, art: url }))} value={pictures.some(({ id }) => id === chosen) ? chosen : undefined} empty={chosen === 'own' ? 'Your own' : 'Choose'} onchange={(to) => artwork.pick(lab.kind, to as string, lab.artworkSlot)} />
     <Cell icon="upload" label={lab.artworkSlot === 'logo' ? 'Your own logo' : 'Your own scene'}><Field kind="file" accept="image/*" bind:value={file} onfiles={(files) => artwork.own(files[0], lab.artworkSlot)} /></Cell>
     <Cell icon="search" label="Search"><Field kind="search" length={180} placeholder="Movie or series" bind:value={artwork.query} onchange={artwork.search} /></Cell>
-    {#each artwork.found as { id, title, year } (id)}<Cell label={title} line={year} pressed={artwork.sample?.title.id === id} onclick={() => artwork.preview(id)} />{/each}
+    {#each artwork.found as { id, title, year } (id)}<Cell label={title} line={year} pressed={artwork.sample?.title.id === id} onclick={() => artwork.choose(id)} />{/each}
     <Cell icon="shuffle" label="Shuffle" disabled={artwork.busy} onclick={artwork.shuffle} />
   </Cells>
 
   <Cells title="Preview">
+    <Background bind:ground />
     <Cell icon="orbit" label={form === 'coin' ? 'Spin' : 'Tilt'}><Switch bind:on={lab.moving} /></Cell>
     <Cell icon="undo" label="Reset view" onclick={onreset} />
     {#if form === 'ticket' || form === 'postcard'}<Cell icon="refresh" label="Turn over" onclick={() => { if (form === 'ticket') lab.sides.ticket = side === 'front' ? 'back' : 'front'; else onflip(); }} />{/if}
   </Cells>
-  <Text quiet role="small">All titles are made up. A picture you choose stays in this browser.</Text>
+  <Text quiet role="small">A picture of your own and the watches you log here stay in this browser.</Text>
 </Stack>

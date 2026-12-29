@@ -1,12 +1,10 @@
 // The pictures of the made-up titles, each read the way the awards want it, with the depth the lab's own model saw in it.
 // The model is a download of its own, so its answers are kept here and nobody waits for it. A picture someone brings has none, and then its light and dark make the relief, as in the lab without the model.
 import { decodeArtwork, prepare, type Art } from '../../renderers/awards/index.js';
+import type { Kind, Picture } from '../../src/next/awards/artwork';
 import list from './titles.json';
 
-export type Slot = 'logo' | 'scene';
-export type Kind = 'logos' | 'backdrops' | 'posters';
 export type Named = (typeof list)[number];
-export type Picture = { id: string; label: string; url: string };
 
 const urls = (all: Record<string, unknown>) => all as Record<string, string>;
 const wides = urls(import.meta.glob('../for-you/art/*-wide.webp', { eager: true, query: '?url', import: 'default' }));
@@ -62,18 +60,3 @@ export function load({ id, url }: Picture): Promise<Art> {
 }
 /** One of their own. */
 export const bring = (file: File) => decodeArtwork(file);
-/** Anything drawn on a canvas, small enough for a line. */
-export function small(source: HTMLCanvasElement) {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 96;
-  canvas.getContext('2d')!.drawImage(source, 0, 0, 96, 96);
-  return canvas.toDataURL();
-}
-/** Only the picture itself, without the see-through room round it. */
-export function cropped({ frame, widthFraction, heightFraction }: Art) {
-  const canvas = document.createElement('canvas'), wide = frame.width * widthFraction, high = frame.height * heightFraction;
-  canvas.width = Math.round(wide);
-  canvas.height = Math.round(high);
-  canvas.getContext('2d')!.drawImage(frame, (frame.width - wide) / 2, (frame.height - high) / 2, wide, high, 0, 0, canvas.width, canvas.height);
-  return canvas;
-}
