@@ -55,6 +55,7 @@
   import { Reading } from './reading/reading.svelte';
   import { plays } from './plays.svelte';
   import { Bar, provideBar } from './search/bar.svelte';
+  import { House } from './search/house.svelte';
   import SearchBar from './search/SearchBar.svelte';
   import Face from './switching/Face.svelte';
   import { Switching } from './switching/switching.svelte';
@@ -98,7 +99,7 @@
     if (!teller) return;
     const now = untrack(() => new History({ runs: () => user?.role === 'admin', news: () => ({ unread: data.unreadNotifications, asks: data.friendRequestCount }), go,
       ontalk: (topic) => hub.talk(topic),
-      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), onjoin: (id) => hub.going.join(id), show: (side) => hub.hear(side), quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
+      me: () => user?.id ?? '', onplay: (id) => plays.media(id), onstart: async (plan) => { const on = await hub.planning.begun(plan, hub.going.invite, hub.going.with); if (on === false) go('/planning'); return on; }, onalong: (friend) => hub.going.along(friend), onjoin: (id) => hub.going.join(id), show: (side) => hub.hear(side), away: () => hub.open, quiet: () => userStatus.quiet, fewer: (from, less) => yours.fewer(from, less),
       holds: () => (playback.whole && player.session?.mediaType !== 'audio' ? 'film' : busy() ? 'busy' : undefined) }));
     history = now; untrack(() => told.by(now));
     return () => { now.stop(); told.by(); history = undefined; };
@@ -128,10 +129,12 @@
   function opens({ pathname, searchParams, hash }: { pathname: string; hash: string; searchParams: Pick<URLSearchParams, 'get' | 'has'> }) {
     const [, first, section] = pathname.split('/'), service = searchParams.get('service'), home = searchParams.get('home');
     if (first === 'requests' && hub.may().requests) {
-      const ask = searchParams.get('ask'), one = searchParams.get('one'), mine = searchParams.has('mine');
-      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else hub.ask(admin && !mine ? 'people' : 'list');
+      const ask = searchParams.get('ask'), one = searchParams.get('one'), answer = searchParams.get('answer'), mine = searchParams.has('mine');
+      if (ask) asking.open(ask); else if (one) hub.ask('list', `one:${one}`); else if (answer && admin) hub.ask('people', `answer:${answer}`); else hub.ask(admin && !mine ? 'people' : 'list');
       return true;
     }
+    // The search has no page: it opens over the one someone is on.
+    if (first === 'search') { if (page.url.pathname !== '/search') void search.seek(searchParams); return true; }
     if (first === 'planning' && hub.planning.can && searchParams.has('party')) { void hub.planning.read(); hub.plan(`party:${searchParams.get('party')}`); return true; }
     // What an email or another app leads to.
     if (first === 'for-you' && searchParams.has('friends') && hub.may().social) { hub.meet(); return true; }
@@ -150,7 +153,7 @@
   // An address of the classic settings, which signing in to Trakt or Steam comes back to, opens the same place in the sidebar.
   $effect(() => {
     const { url } = page;
-    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }); });
+    untrack(() => { if (opens(url)) void goto('/for-you', { replaceState: true }).then(() => { if (url.pathname === '/search') void search.seek(url.searchParams); }); });
   });
   // The search finds the settings too, and sets the simple ones where it stands.
   search.sets = {
@@ -158,7 +161,7 @@
     // Backstage is found by an admin, area by area as the owner left them open.
     reaches: (path) => (path[0] === 'you' ? built(path[1]!, yours.account.managed) !== false
       : admin && !restricted && sees(path.slice(1).join('/'), (area) => levelOf(user, user?.areas ?? openAreas, area))),
-    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see(path.slice(1).join('/')); },
+    leads: (path) => { search.hide(); if (path[0] === 'you') hub.set(path.slice(1)); else hub.see((path[1] === 'services' && path[2] ? ['services', search.house!.serviceOf(path[2]), ...path.slice(3)] : path.slice(1)).join('/')); },
   };
   let counted: number | undefined;
   $effect(() => { const unread = data.unreadNotifications; if (counted !== undefined && unread > counted && hub.may().parties) untrack(() => { void hub.going.read(); void hub.planning.read(); }); counted = unread; });
@@ -175,9 +178,17 @@
   // Everyone in the home, and the whole screen that asks who is watching. Whoever just came in starts on it, and it lets them go once the page is there.
   const switching = new Switching(() => hub.close(), () => admin || !data.activeHomeProfile), { picking } = switching;
   onMount(() => { void switching.arrive(); });
+  // Whatever else there is to open is found by the search as well.
+  search.house = new House(hub, () => ({ ...hub.may(), planning: hub.planning.can, screen: data.capabilities.screen === true, admin: admin && !restricted, managed: yours.account.managed, media: data }), {
+    activity: () => hub.hear('activity'), settings: () => hub.set([]), friends: () => hub.meet(), asked: () => hub.ask('list'), asking: () => hub.ask('people'), plan: () => hub.planning.begin(), list: () => making.begin(),
+    who: () => void switching.widen(), leave: () => { hub.open = hub.who = true; }, classic: () => location.assign('/classic'), backstage: () => hub.see(''), served: () => hub.hear('backstage'), card: (kind) => hub.makes?.(kind),
+  }, (address) => search.sets!.reaches(['server', ...address.split('/')]));
 
   /** The kind of card that is being set up, over the page. Its options stand in the hub, and closing that is the way back. */
   let dressed = $state<Kind>(), dressing = $state(false);
+  /** Its options are still in the hub while that closes, when the card itself has gone. */
+  let worn: Kind = 'film';
+  const wears = () => (worn = dressed ?? worn);
   hub.makes = (kind) => { dressed = kind; void tick().then(() => (dressing = true)); };
   $effect(() => { void page.url.pathname; untrack(() => { if (dressing) hub.close(); }); });
 
@@ -192,9 +203,9 @@
   // A card only grows on a page that is in view, and its trailer waits for whatever comes over it.
   $effect(() => { growing.covered = full || hub.open || search.open; });
   $effect(() => { void user?.id; return forgetAll; });
-  // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts.
-  const loud = $derived(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []));
-  const leave = (note: NoteContent, sent?: boolean) => { if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
+  // Over a film the pill is away, so what there is to say stands over the film: the next episode first, then the rest. On a page only what is for right now does, like a seat someone saved you or a plan that starts, and what you just did in the open sidebar.
+  const loud = $derived([...hub.going.ready, ...(playback.whole ? [...playback.offer, ...(history?.notes ?? [])] : (history?.notes.filter(history.loud) ?? []))]);
+  const leave = (note: NoteContent, sent?: boolean) => { if (hub.going.ready.some(({ id }) => id === note.id)) hub.going.later(); else if (playback.offer.some(({ id }) => id === note.id)) playback.stay(); history?.leave(note, sent); };
   let said: NoteContent | undefined = $state.raw(), stands = $state(0);
   // On a page the pill with the chat makes way for that, where the two would meet.
   /** The foot of the page is there for what the page has there. */
@@ -299,7 +310,7 @@
 
 {#snippet blur()}<Greys on={isGrey('side')}><Edge at="bottom" by="focus" shade shown={!!said && !playback.controls && !listening.controls} {stands} art={said?.art} /><Edge at="right" shade={!listing || screen.narrow} shown={hub.open && !hub.canvas} rail={rail && !hub.canvas && (!full || hub.open)} /></Greys>{/snippet}
 
-{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined} /></Greys>{/snippet}
+{#snippet beside()}<Greys on={isGrey('side')}><HubRail {hub} there={rail && !alone && (!full || hub.open)} /><HubSide {hub} {you} switching={data.canSwitchProfile ? switching : undefined}>{#snippet over()}{#if screen.narrow}<Edge at="bottom" by="focus" shade above shown={!!said && hub.open} {stands} />{/if}{/snippet}</HubSide></Greys>{/snippet}
 {#snippet pill()}
   <!-- In a party a book can be put away and stay open. -->
   {@const away = reading.there ? undefined : reading.playing}
@@ -314,11 +325,11 @@
 {#snippet ears()}<Listen {listening} {playback} covered={hub.open} under={said ? stands : 0} />{/snippet}
 {#snippet book()}<Book {reading} aside={hub.open && !screen.narrow} covered={hub.open && screen.narrow} />{/snippet}
 {#snippet card()}<Stage open={dressing} ongone={() => (dressed = undefined)} over={dressing ? example : undefined} />{/snippet}
-{#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={() => dressed!, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
+{#snippet example()}{#if dressed}{#await exampleOf() then { default: Example }}<Example bind:kind={wears, (kind) => (dressed = kind)} friends={hub.friends.all.slice(0, 2).map(({ note }) => note.faces?.[0]).filter((face) => !!face)} open={hub.open} onbeside={(beside) => { if (beside || dressing) hub.beside = beside; }} onclose={() => (dressing = false)} />{/await}{/if}{/snippet}
 {#snippet held()}<Whole {playback} {reading} {listening} {talk} you={{ name, art: user?.settings.profile?.avatar ?? undefined }} part="pill" along={goes} covered={hub.open} aside={hub.open} at={side()} above={lifted} shown={!alone} />{/snippet}
 
 {#snippet sfx()}{#if falling}<Weather kind={falling} strength={amount} shown={!!yours.now('weather') && !season?.mix.paused && !full && !hub.canvas} />{/if}{/snippet}
-{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : 0} aside={hub.open} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
+{#snippet toast()}<Greys on={isGrey('side')}><Caption notes={loud} above={reading.open ? reading.hands.high : playback.whole ? playback.stands : listening.whole ? listening.stands : goes ? goes.hands.high : hub.open && screen.narrow} aside={hub.open && !screen.narrow} waits={goes ? goes.hands.shows : playback.hands.shows} onleave={leave} bind:saying={said} bind:stands /></Greys><Picking /><Putting />{/snippet}
 
 <Reel bind:video={playback.engine.video} bind:audio={playback.engine.audio} bind:holder={playback.engine.host} name={playback.last?.title} tracks={playback.engine.tracks}
   film={playback.engine.listen.film} sound={playback.engine.listen.sound} ontrack={playback.engine.subtitleOutcome} oncues={playback.engine.updateCaptions} />

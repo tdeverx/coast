@@ -73,7 +73,8 @@
     {@render children?.()}
   </div>
 </div></Plane>
-{#if over || last}<div class="over" inert={!over} {@attach focus(() => !!over, 'refocus', { gone: () => { if (!over) last = undefined; } })}>{@render (over ?? last)?.()}</div>{/if}
+<!-- On a sheet of its own, or all glass over it would only see the dark under it. -->
+{#if over || last}<Plane><div class="over" inert={!over} {@attach focus(() => !!over, 'refocus', { gone: () => { if (!over) last = undefined; } })}>{@render (over ?? last)?.()}</div></Plane>{/if}
 {#if onclose}<Plane><div class="corner" inert={!up || !open || !controls} {@attach focus(() => up && open && controls)}><Button bare material="clear" icon="down" label="Back to the page" onclick={onclose} /></div></Plane>{/if}
 
 <style>

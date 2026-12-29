@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { GameAnswer } from '../src/lib/games/pages';
 import { gameHero, gotOf, timeIn, wonAt } from '../src/next/games/words';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const now = new Date('2026-06-10T20:00:00');
 const game = (more: Partial<GameAnswer> = {}): GameAnswer => ({ id: 'g', name: 'Deep Signal', card: { id: 'g', kind: 'game', title: 'Deep Signal', href: '/games/g', workId: 'g', available: true }, by: [], genres: ['Strategy', 'Simulator', 'Third'], facts: [], minutes: 0, days: 0, finished: false, prizes: [], alike: [], ...more }) as GameAnswer;

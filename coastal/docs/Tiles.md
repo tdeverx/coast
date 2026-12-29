@@ -11,6 +11,7 @@
 | `now` | `boolean` | `true` | Whether these are the ones that count, and not the ones that are leaving. |
 | `empty` | `string \| Snippet` | required | Said when there is nothing, or an `Empty` that also says what to do about it. |
 | `loading` | `number` | `0` | How many more are on their way, like from somewhere else. While there are, it does not say there is nothing. |
+| `onend` | `() => void` |  | Those on their way are about to come into sight, so they can be asked for. Said again whenever the tiles changed and that is still so. |
 | `onpick` | `(tile: T) => void` | required |  |
 | `onpoint` | `(at: number) => void` |  | The pointer is on this one, to take the keys along. |
 | `end` | `Snippet<[tile: T]>` |  | What stands at the end of a tile, for those it gives something. |
@@ -31,6 +32,6 @@ What a [Search](Search.md) opens to. A quarter, half or the whole of a line, by 
 
 They stand `tight` from each other, and the words in them line up with the words above, because `Search` hands down how far that is. For settings and menus, use [Cells](Cells.md).
 
-`empty` can also be a snippet with an [Empty](Empty.md), when there is something to do about it. `loading` is how many more are on their way: those that are there stay, and that many empty ones shimmer under them.
+`empty` can also be a snippet with an [Empty](Empty.md), when there is something to do about it. `loading` is how many more are on their way: those that are there stay, and that many empty ones shimmer under them. With `onend` they are only asked for once someone gets that far.
 
 A title is a [Card](Card.md) everywhere, so also here: `card` draws those that `carded` says are one. The keys still walk over them like over any other.

@@ -13,6 +13,7 @@ import type { Visit } from '../for-you/visit.svelte';
 import type { List } from '../library/lists';
 import type { Filter } from '../progress/views';
 import type { Said as Friend } from '../title/friends';
+import type { Clips, Picture, Sort, Uses } from '../title/gallery';
 import type { Said as Review } from '../title/about';
 import type { Piece } from '../together/model';
 import type { One as Episode } from '../title/seasons';
@@ -63,7 +64,8 @@ export type Spec = {
   | { as: 'episodes'; all: Episode[] | 'failed' | undefined; at: number; here?: string; opened?: string; onopened: (id: string | undefined) => void; onpick: (id: string) => void; onlook: (id: string) => void }
   | (Named & { as: 'best'; titles: Shown[] })
   | (Named & { as: 'people'; people: Person[] })
-  | (Named & { as: 'clips'; clips: { id: string; name: string; art: string[] }[]; here?: string; onpick: (id: string) => void; onlook?: (id: string) => void })
+  /** Pictures of one title, all of one sort, and with `clips` its videos in the same row. `href` is where all pictures are. `uses`: what someone may do with a picture. */
+  | (Named & { as: 'pictures'; clips?: Clips; sort: Sort; pictures: Picture[]; here?: string; onpick: (id: string) => void; uses?: Uses })
   | (Named & { as: 'decks' | 'records'; decks: Pick<Pile, 'id' | 'name' | 'line' | 'arts' | 'href'>[] })
   /** Songs by how often they were played. */
   | (Named & { as: 'ranked'; songs: { id: string; name: string; line?: string; art?: string[]; onclick?: () => void }[] })
@@ -76,10 +78,10 @@ export type Spec = {
   | (Named & { as: 'guide'; days: Channel[]; start: number; on: Map<string, MediaView> })
   | { as: 'across'; item: MediaView }
   | { as: 'together'; piece: Piece }
-  /** What asks for itself: a list page by page, what someone is in the middle of, the places of the library, and the lists someone made. */
+  /** What asks for itself: a list page by page, what someone is in the middle of, and the places of the library. */
   | { as: 'list'; list: List; shown?: (item: ShelfItem) => Shown; /** What stands before one, when that is another than before the last. */ mark?: (item: ShelfItem) => string | undefined; onfilled?: (items: ShelfItem[]) => void; /** It holds its place while it is asked for. */ waits?: boolean }
   | { as: 'progress'; filter: Filter; username?: string; onfilled?: (filled: boolean) => void }
-  | { as: 'places' } | { as: 'mine' }
+  | { as: 'places' }
   /** Rows one after the other, for as long as someone scrolls or until they are through. `fixed`: the rows only this page has. `had`: someone comes back to it, so it is there at once and as long as it was. */
   | { as: 'visit'; visit: () => Visit; fixed?: (one: Fixed) => Spec | undefined; had?: boolean }
 );
@@ -128,14 +130,14 @@ export type Hands = {
 export type Fill = (hands: Hands) => Sheet;
 
 /** Rows that ask for themselves once they are there. */
-export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'mine' || as === 'visit';
+export const loads = ({ as }: Spec) => as === 'list' || as === 'progress' || as === 'places' || as === 'visit';
 /** Whether there is anything in it. A row with nothing in it is not there, and leaves no gap. */
 export function there(one: Spec): boolean {
   switch (one.as) {
     case 'cards': return !!one.waits || one.cards.length > 0;
     case 'best': return one.titles.length > 0;
     case 'people': return one.people.length > 0;
-    case 'clips': return one.clips.length > 0;
+    case 'pictures': return one.pictures.length > 0 || !!one.clips?.all.length;
     case 'decks': case 'records': return one.decks.length > 0;
     case 'ranked': return one.songs.length > 0;
     case 'lines': return one.groups.some(({ lines }) => lines.length > 0);

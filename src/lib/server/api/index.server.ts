@@ -56,6 +56,7 @@ import { profileSectionData, profileInsightsData } from '#lib/server/queries/pro
 import { artworkSize } from '#lib/media/artwork-sizes.js';
 import { fallbackArtwork } from '#lib/providers/tmdb/fallback.server.js';
 import { streamTmdbArtwork } from '#lib/providers/tmdb/artwork.server.js';
+import { streamComicCover } from '#lib/providers/comic-vine/artwork.server.js';
 import {streamGameLogo} from '#lib/games/artwork.server.js';
 import { isHttpError, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
@@ -125,6 +126,7 @@ export const handler: RequestHandler = async (event) => {
     }
     if(!locals.user && method==='GET' && isPublicReadPath(url.pathname,'public-read-only') && isPublicReadPath(url.pathname,(await getConfig()).siteAccess)) {
       if(path[0]==='artwork'&&path[1]==='tmdb')return await streamTmdbArtwork(path[2],path[3],request);
+      if(path[0]==='artwork'&&path[1]==='comic-vine')return await streamComicCover(path.slice(2).join('/'),request);
       if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo')return await streamGameLogo(request);
       if(path[0]==='profile' && ['section','activity'].includes(path[1]) && url.searchParams.has('username')) {
         const owner=await profileUser(url.searchParams.get('username')!);
@@ -342,11 +344,11 @@ export const handler: RequestHandler = async (event) => {
     // The same for albums, books, comics and games.
     if (path[0] === 'library' && ['works', 'work-cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/work-shelves.server.js');
-      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
+      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal, { part: url.searchParams.get('part'), kept: url.searchParams.get('kept') === 'true' }) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
     }
     if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
-      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
+      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal, url.searchParams.get('kept') === 'true')));
     }
     // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
     if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {
@@ -359,7 +361,7 @@ export const handler: RequestHandler = async (event) => {
       return Response.json(await recentLibraryData(uid,{action:url.searchParams.get('action')??undefined,kind:url.searchParams.get('kind')??undefined,page:url.searchParams.has('page')?Number(url.searchParams.get('page')):undefined,preview:url.searchParams.get('preview')==='true'},request.signal));
     if (path[0] === 'progress' && path[1] === 'experiment' && path.length === 2 && method === 'GET') {
       const segments=url.searchParams.get('segments')==='true' ? url.searchParams.has('username')?'profile':'overview' : undefined;
-      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:uid,segments}));
+      return Response.json(await progressExperimentData(subjectId,progressExperimentParameters(url),{preview:url.searchParams.get('preview')==='true',signal:request.signal,viewerId:uid,segments,heard:url.searchParams.get('heard')==='true'}));
     }
     if (path[0] === 'progress' && path.length === 1 && method === 'GET') {
       const segments=url.searchParams.get('segments');
@@ -386,6 +388,7 @@ export const handler: RequestHandler = async (event) => {
         : await streamTrailer(uid, uuid(path[1]), request);
     if (path[0] === 'artwork' && path[1] === 'tmdb' && path.length === 4 && method === 'GET')
       return await streamTmdbArtwork(text(path[2]), text(path[3]), request);
+    if (path[0] === 'artwork' && path[1] === 'comic-vine' && method === 'GET') return await streamComicCover(path.slice(2).join('/'), request);
     if(path.length===2&&path[0]==='artwork'&&path[1]==='game-logo'&&method==='GET')return await streamGameLogo(request);
     if (path[0] === 'artwork' && path[1] === 'fallback' && path.length === 4 && method === 'GET') {
       await requireFeature(uid,'screen');

@@ -1,4 +1,4 @@
-// What For You has: only what is yours. What you are in the middle of, your library's places, what you follow and wait for, what you kept for later and the lists you made.
+// What For You has: only what is yours. What you are in the middle of, your library's places, what you follow and wait for, and what you kept for later. The lists you made are on your profile.
 // Finding something new is what Discover is for. No looks in here.
 import { untrack } from 'svelte';
 import type { MediaView } from '#lib/ui/types.js';
@@ -22,7 +22,7 @@ export const forYou = (data: () => Begins): Fill => (hands) => {
   const rows = $derived.by((): Spec[] => (bare ? [] : [
     ...(data().screen ? [{ key: 'progress', as: 'progress' as const, filter: { type: 'all' as const, here: false }, onfilled: (filled: boolean) => { going = filled; } }] : []),
     { key: 'places', as: 'places' }, { key: 'yours', as: 'visit', visit: () => visit, had },
-    ...keptFor(bar.places).map((list) => ({ key: list.id, as: 'list' as const, list })), { key: 'mine', as: 'mine' },
+    ...keptFor(bar.places).map((list) => ({ key: list.id, as: 'list' as const, list })),
   ]));
   return {
     get top() { return bare ? [{ id: 'empty', name: 'Nothing here yet', story: 'Play, save or rate something and this page starts to fill.', sky: 'clear' as const }] : some.top; },

@@ -10,7 +10,7 @@
  */
 
 import type { BitmapStore } from "./bitmaps";
-import { bitmapOf, canvasReadable, frameOnCard, videoReadable } from "./media";
+import { bitmapOf, canvasReadable, drawings, frameOnCard, videoReadable } from "./media";
 import type { Resource } from "./types";
 
 interface Binding {
@@ -19,6 +19,12 @@ interface Binding {
   /** Bitmap size the capture wants, from the element's size on screen. */
   size: { width: number; height: number } | null;
   busy: boolean;
+  /** Coast: paints it, and asks for glass if there is something new (see `paint`). */
+  paint(): void;
+  /** Coast: its picture is wanted at another size. */
+  resized(): void;
+  /** Coast: takes its picture for the glass that is being drawn, when one is due (see `take`). */
+  take(): void;
   stop(): void;
 }
 
@@ -40,21 +46,65 @@ export class Sources {
   resourceOf(element: Element, size: { width: number; height: number } | null): Resource | null {
     const binding = this.bindings.get(element);
     if (!binding) return null;
-    if (size) binding.size = size;
+    if (size) {
+      // Coast: at another size its picture is taken anew, also of a film that stands still.
+      if (binding.size?.width !== size.width || binding.size.height !== size.height) binding.resized();
+      binding.size = size;
+    }
     return binding.resource;
   }
 
-  add(element: HTMLCanvasElement | HTMLVideoElement): () => void {
+  /** Coast: brings every canvas up to date whose owner said how, before the scene decides whether there is glass to draw. */
+  paint(): void {
+    for (const binding of this.bindings.values()) binding.paint();
+  }
+
+  /**
+   * Coast: the pictures of all canvases as they are now, asked for by the scene as it draws. In a frame callback of their
+   * own they came before or after that by chance, and after it the glass showed the picture before.
+   */
+  take(): void {
+    for (const binding of this.bindings.values()) binding.take();
+  }
+
+  /** Coast: `paint` draws the canvas if it is not up to date, and says so with `drew`. It is called before each drawing of the glass. */
+  add(element: HTMLCanvasElement | HTMLVideoElement, paint?: () => void): () => void {
     const existing = this.bindings.get(element);
     if (existing) return () => this.remove(element, existing);
     const resource = this.store.owned(`source|${this.next++}`);
     let stopped = false;
+    let due = false;
+    let visible = true;
+    /** Coast: how often the canvas was drawn when its picture was last taken. */
+    let taken: number | undefined;
+    const changed = () => {
+      const count = drawings.get(element);
+      return count === undefined || count !== taken;
+    };
+    const ask = () => {
+      if (!visible || !wanted() || !changed()) return;
+      due = true;
+      this.onFrame();
+    };
     const cleanups: (() => void)[] = [];
     const binding: Binding = {
       element,
       resource,
       size: null,
       busy: false,
+      paint: () => {
+        if (!paint || !wanted()) return;
+        paint();
+        if (drawings.has(element)) ask();
+      },
+      resized: () => {
+        taken = undefined;
+      },
+      take: () => {
+        if (!due) return;
+        due = false;
+        grab();
+      },
       stop: () => {
         stopped = true;
         for (const cleanup of cleanups) cleanup();
@@ -62,10 +112,25 @@ export class Sources {
     };
     this.bindings.set(element, binding);
 
+    // Only once the element is drawn somewhere (or is waiting for its first frame).
+    const wanted = () => !stopped && !binding.busy && (resource.state !== "ready" || resource.refs > 0);
+    const landed = (image: ImageBitmap | null) => {
+      binding.busy = false;
+      if (!image) return;
+      if (stopped) {
+        image.close();
+        return;
+      }
+      const resized =
+        resource.state === "ready" &&
+        (resource.width !== image.width || resource.height !== image.height);
+      const first = resource.state !== "ready";
+      this.store.replace(resource, image);
+      if (resized || first) this.invalidate(element);
+      this.onFrame();
+    };
     const grab = () => {
-      if (stopped || binding.busy) return;
-      // Only once the element is drawn somewhere (or is waiting for its first frame).
-      if (resource.state === "ready" && resource.refs === 0) return;
+      if (!wanted()) return;
       const video = element instanceof HTMLVideoElement ? element : null;
       const natural = video
         ? { width: video.videoWidth, height: video.videoHeight }
@@ -79,27 +144,14 @@ export class Sources {
         return;
       const size = binding.size ?? natural;
       binding.busy = true;
+      taken = drawings.get(element);
       const kept = this.onCard ? frameOnCard(element, size.width, size.height) : null;
-      (kept ? Promise.resolve(kept) : bitmapOf(element, size.width, size.height)).then(
-        (image) => {
+      // Coast: at once, so that it is there for the glass being drawn.
+      if (kept) landed(kept);
+      else
+        bitmapOf(element, size.width, size.height).then(landed, () => {
           binding.busy = false;
-          if (!image) return;
-          if (stopped) {
-            image.close();
-            return;
-          }
-          const resized =
-            resource.state === "ready" &&
-            (resource.width !== image.width || resource.height !== image.height);
-          const first = resource.state !== "ready";
-          this.store.replace(resource, image);
-          if (resized || first) this.invalidate(element);
-          this.onFrame();
-        },
-        () => {
-          binding.busy = false;
-        },
-      );
+        });
     };
 
     if (element instanceof HTMLVideoElement) {
@@ -140,11 +192,10 @@ export class Sources {
       });
     } else {
       let frame = 0;
-      let visible = true;
       const loop = () => {
         frame = 0;
         if (stopped || !visible) return;
-        grab();
+        ask();
         frame = requestAnimationFrame(loop);
       };
       const observer =

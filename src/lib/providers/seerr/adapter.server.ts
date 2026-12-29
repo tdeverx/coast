@@ -457,6 +457,15 @@ export class SeerrAdapter {
       r.seasons.every(s=>seasons.includes(s.seasonNumber)), 'Expected a receipt for the submitted request.')),response);
     return {request:receipt, seasons:receipt.seasons.length ? receipt.seasons.map(s=>s.seasonNumber) : seasons};
   }
+  /** The requests of others that have any of it, each with what of it. For a show only the seasons that were asked about, and each of them once. */
+  async claims(scope: Pick<RequestScope, 'kind' | 'tmdbId' | 'is4k' | 'seasons'>, mine: number) {
+    const { mediaInfo } = await this.details(scope.kind, scope.tmdbId), left = new Set(scope.seasons);
+    return (mediaInfo?.requests ?? []).filter((one) => requestClaimsQuality(one, scope.is4k) && one.requestedBy?.id !== mine).flatMap((request) => {
+      if (scope.kind === 'movie') return [{ request, seasons: [] as number[] }];
+      const seasons = request.seasons.map((season) => season.seasonNumber).filter((season) => left.delete(season));
+      return seasons.length ? [{ request, seasons }] : [];
+    }).slice(0, scope.kind === 'movie' ? 1 : undefined);
+  }
   async requestDetails(requestId: number) {
     return v.parse(requestSchema, await this.call(`/request/${requestId}`));
   }

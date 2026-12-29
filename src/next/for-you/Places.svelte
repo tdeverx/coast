@@ -15,7 +15,7 @@
 </script>
 
 {#if types.length}
-  <Section title="Library" steps {onnear}>
+  <Section title="Library" {onnear}>
     {#each types as { place, many, arts } (place.id)}<World as="wall" name={place.name} line={`${many} ${said[place.id] ?? place.name.toLowerCase()}`} {arts} onclick={() => bar.find(`in-${place.id}`)} />{/each}
     {#each lists as { id, name, line, arts } (id)}<World as="wall" {name} {line} {arts} onclick={() => bar.find(id)} />{/each}
   </Section>

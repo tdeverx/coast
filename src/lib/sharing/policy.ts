@@ -7,6 +7,19 @@ export const shareCompletionGraceMinutes = 2;
 export const shareCompletionPercent = 90;
 export const minimumSharedBitrate = 500_000;
 export const maximumSharedViewers = 20;
+/** Whoever watches when a link runs out may see it to its end, with this much on top for pauses. A paused page stops there too. */
+export const finishPauseMinutes = 60;
+/** by hand: the length taken for what does not say how long it is */
+const unknownMinutes = 180;
+/** Nothing goes on longer than this after its link. */
+export const finishLongestHours = 23;
+/** When a playback through a link ends for good, counted from the end of the link so that starting late leaves enough. */
+export function finishBy(linkEnds: Date, durationSeconds?: number) {
+  const minutes = (durationSeconds ? durationSeconds / 60 : unknownMinutes) + finishPauseMinutes;
+  return new Date(linkEnds.getTime() + Math.min(minutes, finishLongestHours * 60) * 60000);
+}
+/** The cookie only says who someone is, and the server decides what they may still do. It outlasts finishing and answering. */
+export const shareCookieEnds = (linkEnds: Date) => new Date(linkEnds.getTime() + (finishLongestHours + 1) * 3600000);
 export const shareTokenPattern = /^[A-Za-z0-9_-]{43}$/;
 
 /** The page of the new interface that opens a shared link, beside the classic one. */

@@ -14,6 +14,7 @@ import { reserveViewer, ensureSharedEncoding, releaseViewer, stopViewerPlayback 
 import { externalDeliveryEvidence, websiteShareEvidence } from '#lib/analytics/share-capture.server.js';
 import { completeShare, recordShareSegment } from './progress.server';
 import { answerGraceMinutes, nextShare, togetherGraceMinutes } from './guest-policy';
+import { finishing, finishingPage } from './finishing.server';
 import { guestState, tellFriend } from './guests.server';
 import { readingShareSource } from '#lib/reading/sessions.server.js';
 
@@ -110,29 +111,33 @@ export async function claimShare(input:unknown,actor:SessionUser|null,previous?:
  if (grant.record) websiteShareEvidence(grant.shareId,grant.viewerId,'share_open',grant.viewerId);
  return {token:grant.token,expiresAt:grant.expiresAt};
 }
-export async function assertShare(share:Record<string,any>,db=getSql()){
- const [current]=await db`select s.owner_id,s.source_id,s.edition,s.revoked_at,s.expires_at,s.together,s.target,s.video_codec,w.category,w.kind,
+/** What still works for a viewer after their link ran out: what plays, the page around it, or only saying what they thought. */
+type AfterEnd='playing'|'page'|'answer';
+/** `after` needs the viewer in `share`. Without it, a link that ran out opens nothing. */
+export async function assertShare(share:Record<string,any>,db=getSql(),after?:Exclude<AfterEnd,'answer'>){
+ const goesOn=after?db`exists(select 1 from share_viewers v where v.id=${share.viewer_id} and v.share_id=s.id and ${after==='page'?finishingPage(db):finishing(db)})`:db`false`;
+ const [current]=await db`select ${goesOn} as goes_on,s.owner_id,s.source_id,s.edition,s.revoked_at,s.expires_at,s.together,s.target,s.video_codec,w.category,w.kind,
  c.status='connected' and c.account_generation=s.account_generation and i.enabled and not u.disabled and coast_feature_enabled(u.id,'sharing') and exists(select 1 from availability a join provider_items pi on pi.id=a.provider_item_id where a.user_id=u.id and a.connection_id=c.id and a.media_id=s.work_id and a.state='available' and (w.kind not in ('book','comic') or replace(lower(pi.external_id),'-','')=replace(lower(s.source_id),'-',''))) as accessible
  from playback_shares s join works w on w.id=s.work_id join provider_connections c on c.id=s.connection_id and c.user_id=s.owner_id join provider_instances i on i.id=c.instance_id join users u on u.id=s.owner_id where s.id=${share.id}`;
  if(!current)throw new AppError(410,'This invitation is unavailable.');
  const config=await getFeatureConfig(current.owner_id,db);
- if(current.revoked_at||new Date(current.expires_at)<=new Date())throw new AppError(410,'This playback invitation has expired or was revoked.');
+ if(current.revoked_at||new Date(current.expires_at)<=new Date()&&!current.goes_on)throw new AppError(410,'This playback invitation has expired or was revoked.');
  if(!config.allowPlaybackSharing)throw new AppError(410,'Playback sharing is no longer available for this link.');
  if(current.target==='vrchat'&&(!config.allowTranscoding||current.video_codec==='hevc'&&!config.allowVrchatHevc))throw new AppError(410,'This VRChat profile is disabled by the administrator.');
  if(!categoryEnabled(config,current.category)||current.together&&!config.experimentalParties)throw new AppError(410,'This medium is disabled.');
  if(['book','comic'].includes(current.kind)&&(!config.features.reader||current.target!=='website'||current.together||!current.source_id||!current.edition))throw new AppError(410,'This reading invitation is unavailable.');
  if(!current.accessible)throw new AppError(410,'The shared source is no longer accessible.');
 }
-export async function shareViewer(token?:string,answers=false){
+export async function shareViewer(token?:string,after?:AfterEnd){
  if(!token||!/^[A-Za-z0-9_-]{43}$/.test(token))throw new AppError(401,'Open a valid playback invitation.');
- const [row]=await getSql()`select s.*,v.id as viewer_id,v.host,v.playback_id,v.reading_session_id,w.kind,p.state as playback_state,coalesce(m.title,a.title,r.title) as title from share_viewers v join playback_shares s on s.id=v.share_id join works w on w.id=s.work_id left join media m on m.id=s.work_id left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id left join playback_sessions p on p.id=v.playback_id where v.token_hash=${await hashToken(token)}`;
+ const [row]=await getSql()`select s.*,v.id as viewer_id,v.host,v.ended_at,v.playback_id,v.reading_session_id,w.kind,p.state as playback_state,coalesce(m.title,a.title,r.title) as title from share_viewers v join playback_shares s on s.id=v.share_id join works w on w.id=s.work_id left join media m on m.id=s.work_id left join music_works a on a.id=s.work_id left join reading_works r on r.id=s.work_id left join playback_sessions p on p.id=v.playback_id where v.token_hash=${await hashToken(token)}`;
  if(!row)throw new AppError(401,'Open a valid playback invitation.');
- // What someone thought still arrives for a while after the link ran out or closed by itself at the end. It opens nothing.
- const closed=Date.now()-Math.min(Number(new Date(row.expires_at)),row.revoked_at?Number(new Date(row.revoked_at)):Infinity);
- if(!(answers&&row.page==='next'&&row.target==='website'&&closed>0&&closed<answerGraceMinutes*60000&&(!row.revoked_at||row.completed_at)))await assertShare(row);
+ // What someone thought still arrives for a while after the link ran out, they finished, or it closed by itself at the end. It opens nothing.
+ const closed=Date.now()-Math.min(Math.max(Number(new Date(row.expires_at)),Number(new Date(row.ended_at??0))),row.revoked_at?Number(new Date(row.revoked_at)):Infinity);
+ if(!(after==='answer'&&row.page==='next'&&row.target==='website'&&closed>0&&closed<answerGraceMinutes*60000&&(!row.revoked_at||row.completed_at)))await assertShare(row,undefined,after==='answer'?undefined:after);
  return row;
 }
-export async function sharedState(token?:string){const row=await shareViewer(token);if(row.reading_session_id)await reserveViewer(row.owner_id,row.viewer_id,false,row.reading_session_id);else if(row.playback_id&&row.playback_state!=='stopped')await reserveViewer(row.owner_id,row.viewer_id);return {id:row.id,workId:row.work_id,title:row.title,mediaType:['book','comic'].includes(row.kind)?'reading':row.kind==='track'?'audio':'video',host:row.host,together:row.together,positionSeconds:row.position_seconds,durationSeconds:row.duration_seconds,paused:row.paused,updatedAt:row.updated_at,serverTime:new Date().toISOString(),expiresAt:row.expires_at,...(row.page==='next'?{guest:await guestState(row)}:{})};}
+export async function sharedState(token?:string){const row=await shareViewer(token,'page');if(row.reading_session_id)await reserveViewer(row.owner_id,row.viewer_id,false,row.reading_session_id);else if(row.playback_id&&row.playback_state!=='stopped')await reserveViewer(row.owner_id,row.viewer_id);return {id:row.id,workId:row.work_id,title:row.title,mediaType:['book','comic'].includes(row.kind)?'reading':row.kind==='track'?'audio':'video',host:row.host,together:row.together,positionSeconds:row.position_seconds,durationSeconds:row.duration_seconds,paused:row.paused,updatedAt:row.updated_at,serverTime:new Date().toISOString(),expiresAt:row.expires_at,...(row.page==='next'?{guest:await guestState(row)}:{})};}
 export async function startShared(token:string|undefined,input:unknown,signal?:AbortSignal){
  signal?.throwIfAborted();
  const viewer=await shareViewer(token);
@@ -152,7 +157,7 @@ export async function prepareShared(viewer:Awaited<ReturnType<typeof shareViewer
  await stopViewerPlayback(viewer.owner_id,viewer.viewer_id);
  const [current]=await getSql()`select playback_id from share_viewers where id=${viewer.viewer_id} and preparation_token=${preparationToken} and preparing_until>now()`;
  if(!current)throw new AppError(409,'Playback preparation was superseded. Retry.');
- const playback=await startPlayback(viewer.owner_id,{...data,fromStart:true,...(viewer.together&&viewer.duration_seconds>0?{expectedDuration:viewer.duration_seconds}:{})},{id:viewer.id,viewerId:viewer.viewer_id,connectionId:viewer.connection_id,expiresAt:new Date(viewer.expires_at),maxBitrate,vrchatCodec:viewer.target==='vrchat'?viewer.video_codec:undefined,sourceId:viewer.together?viewer.source_id??undefined:undefined},signal);
+ const playback=await startPlayback(viewer.owner_id,{...data,fromStart:true,...(viewer.together&&viewer.duration_seconds>0?{expectedDuration:viewer.duration_seconds}:{})},{id:viewer.id,viewerId:viewer.viewer_id,connectionId:viewer.connection_id,linkEnds:new Date(viewer.expires_at),maxBitrate,vrchatCodec:viewer.target==='vrchat'?viewer.video_codec:undefined,sourceId:viewer.together?viewer.source_id??undefined:undefined},signal);
  preparedId=playback.id;
  const attached=await getSql()`update share_viewers set playback_id=${playback.id} where id=${viewer.viewer_id} and preparation_token=${preparationToken} returning id`;
  if(!attached.length){await getSql()`update playback_sessions set state='stopped',cleanup_pending=true where id=${playback.id}`;throw new AppError(409,'Playback preparation was superseded. Retry.');}
@@ -169,7 +174,7 @@ export async function prepareShared(viewer:Awaited<ReturnType<typeof shareViewer
  } finally {await getSql()`update share_viewers set preparing_until=null,preparation_token=null where id=${viewer.viewer_id} and preparation_token=${preparationToken}`;}
 }
 export async function sharedProgress(token:string|undefined,id:string,input:unknown){
- const viewer=await shareViewer(token);
+ const viewer=await shareViewer(token,'page');
  if(viewer.playback_id!==v.parse(uuid,id))throw new AppError(403,'This playback session belongs to another viewer.');
  const data=v.parse(v.strictObject({analyticsDisclosed:v.optional(v.boolean()),positionSeconds:v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)),durationSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000))),event:v.picklist(['start','progress','pause','stop','ended']),paused:v.optional(v.boolean()),playedSeconds:v.optional(v.pipe(v.number(),v.finite(),v.minValue(0),v.maxValue(2592000)))}),input);
  const stop=['stop','ended'].includes(data.event),paused=stop||data.event==='pause'||data.paused===true;
@@ -180,7 +185,7 @@ export async function sharedProgress(token:string|undefined,id:string,input:unkn
  ${measure&&data.event!=='start'&&data.playedSeconds!==undefined?db`,played_seconds=greatest(p.played_seconds,least(${data.playedSeconds},coalesce(p.duration_seconds,0),extract(epoch from now()-p.created_at)*1.05+2))`:db``}
  from share_viewers v join playback_shares s on s.id=v.share_id
  where p.id=${id} and p.share_id=s.id and v.id=${viewer.viewer_id} and v.playback_id=p.id and v.ended_at is null
- and s.revoked_at is null and s.expires_at>now() and p.state<>'stopped' and p.expires_at>now()
+ and s.revoked_at is null and p.state<>'stopped' and p.expires_at>now()
  returning p.duration_seconds>0 and p.played_seconds>=p.duration_seconds*${shareCompletionPercent / 100} as complete`;
  if(!changed&&!stop)throw new AppError(410,'This playback session has stopped. Open the link to play again.');
  if (changed && data.event==='start' && !viewer.host && viewer.target==='website')
@@ -191,14 +196,14 @@ export async function sharedProgress(token:string|undefined,id:string,input:unkn
  return {complete:data.event==='ended'};
 }
 export async function sharedStream(token:string|undefined,id:string,request:Request){
- const viewer=await shareViewer(token);
+ const viewer=await shareViewer(token,'playing');
  return streamForViewer(viewer,id,request,undefined,true);
 }
 export async function streamForViewer(viewer:Awaited<ReturnType<typeof shareViewer>>,id:string,request:Request,access?:string,validated=false){
  request.signal.throwIfAborted();
  return requestPriority.run(0,async()=>{
  if(viewer.playback_id!==v.parse(uuid,id))throw new AppError(403,'This session belongs to another viewer.');
- if(!validated)await assertShare(viewer);
+ if(!validated)await assertShare(viewer,undefined,'playing');
  request.signal.throwIfAborted();
  if(request.method!=='HEAD') {
   await reserveViewer(viewer.owner_id,viewer.viewer_id);

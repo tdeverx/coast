@@ -2,7 +2,7 @@
 import { lasts, type NoteContent } from 'coastal';
 import { api, change } from '#lib/ui/client.js';
 import { setRelationship } from '#lib/ui/relationships.js';
-import type { RequestAbout, RequestEntry, RequestMoves, RequestsWaiting } from '#lib/media/request-pages.js';
+import type { FollowMode, RequestAbout, RequestEntry, RequestFollow, RequestMoves, RequestsWaiting } from '#lib/media/request-pages.js';
 import type { RequestDestination } from '#lib/media/requests.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
@@ -22,13 +22,19 @@ export class Requests {
   mine = $state.raw<RequestEntry[]>();
   moves = $state.raw<Record<string, RequestMoves>>({});
   waits = $state.raw<RequestsWaiting>();
+  /** The shows whose seasons ask for themselves. */
+  follows = $state.raw<RequestFollow[]>();
   failed = $state(false);
   /** Asked for a moment ago, so it stands on top. For as long as `ends` it can be taken back. */
   fresh = $state.raw<Fresh>();
   /** The last answer. */
   last = $state.raw<Settled>();
-  /** What the page with the seasons begins with, when someone chose them before. */
-  meant = $state.raw<{ id: string; seasons?: number[]; sharp?: boolean }>();
+  /** What the page with the seasons or the movies begins with: what someone pressed before, filled in. */
+  meant = $state.raw<{ id: string; seasons?: number[]; items?: string[]; follow?: FollowMode; sharp?: boolean }>();
+  /** The title there is only one way to ask for, so its first page is already the one that sends it. */
+  only = $state.raw<string>();
+  /** The title that shouldn't go to Later with its request. */
+  passes = $state.raw<string>();
   #titles: Record<string, Promise<Choices> | undefined> = {};
   #timer?: ReturnType<typeof setTimeout>;
   #late?: ReturnType<typeof setTimeout>;
@@ -45,6 +51,7 @@ export class Requests {
     if (!this.mine?.some(({ state, sent }) => sent && (state === 'approved' || state === 'processing'))) { this.moves = {}; return; }
     try { this.moves = await api<Record<string, RequestMoves>>('requests/moving', undefined, 'GET'); } catch { /* What was known stays, and it is asked again. */ }
   };
+  readFollows = async () => { if (this.may().requests) try { this.follows = await api<RequestFollow[]>('requests/follows', undefined, 'GET'); } catch { /* What was known stays. */ } };
   readWaits = async () => {
     try { this.waits = await api<RequestsWaiting>('requests/waiting', undefined, 'GET'); this.failed = false; } catch { this.failed = true; }
   };
@@ -73,23 +80,26 @@ export class Requests {
     all.catch(() => { const { [id]: _, ...rest } = this.#titles; this.#titles = rest; });
     return all;
   };
+  /** For the switch that says whether a title goes to Later with its request. */
+  laterOf = ({ item: { id }, keeps }: RequestAbout) => (keeps ? { on: this.passes !== id, put: (on: boolean) => { this.passes = on ? undefined : id; } } : undefined);
   #forget() { this.#titles = {}; }
 
   /** Asks for it. With `items` for each of those titles, as many as can be. Says whether anything was. */
-  send = async (about: RequestAbout, { server, sharp, seasons }: Wish, more: { items?: string[]; follow?: boolean } = {}) => {
-    const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [];
+  send = async (about: RequestAbout, { server, sharp, seasons }: Wish, more: { items?: string[]; follow?: FollowMode; /** Admins hear of it once it is watched. */ leaves?: boolean } = {}) => {
+    const { item, collection } = about, all = more.items ?? (item.kind === 'show' && !seasons.length ? [] : [item.id]), ids: string[] = [], kept: string[] = [], later = this.passes !== item.id;
     let cause: unknown;
     for (const mediaId of all) try {
-      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true });
+      const { id } = await change<{ id: string }>('requests', { mediaId, instanceId: server, is4k: sharp, seasons, undo: true, watchlist: later, removeWatched: more.leaves });
       ids.push(id); changed.set(mediaId, { request: 'asked' });
-      if (!(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
+      if (later && !(mediaId === item.id ? item : collection?.items.find((one) => one.id === mediaId))?.watchlist) kept.push(mediaId);
     } catch (refused) { cause = refused; }
     if (all.length && !ids.length) { told.failed('Your request', cause); return false; }
-    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, instanceId: server, is4k: sharp }); }
+    try { if (more.follow) await api('requests/follow', { mediaId: item.id, on: true, mode: more.follow, instanceId: server, is4k: sharp, watchlist: later, removeWatched: more.leaves }); }
     catch (refused) { told.failed('Asking for new seasons', refused); if (!ids.length) return false; }
-    clearTimeout(this.#timer);
+    clearTimeout(this.#timer); this.passes = undefined;
     this.fresh = { ids, ends: ids.length ? back() : undefined, kept, follows: more.follow ? item.id : undefined };
     this.#timer = setTimeout(() => { if (this.fresh) this.fresh = { ...this.fresh, ends: undefined }; }, this.fresh.ends?.over);
+    if (more.follow) void this.readFollows();
     this.#forget(); await this.read(); this.onchange();
     return true;
   };
@@ -114,7 +124,12 @@ export class Requests {
   #gone = $state.raw<string[]>([]);
   readonly own = $derived(this.mine?.filter(({ id }) => !this.#gone.includes(id)));
   unfollow = async (mediaId: string) => {
-    try { await api('requests/follow', { mediaId, on: false }); this.#forget(); await this.read(); } catch (cause) { told.failed('That change', cause); }
+    try { await api('requests/follow', { mediaId, on: false }); this.follows = this.follows?.filter(({ item }) => item.id !== mediaId); this.#forget(); await this.read(); } catch (cause) { told.failed('That change', cause); }
+  };
+  /** Says you still want it. Once a day for each. */
+  bump = async (id: string) => {
+    try { await change(`requests/${id}/bump`, {}); } catch (cause) { told.failed('Bumping it', cause); }
+    await this.read();
   };
   /** Other seasons, or another quality, for one that waits. */
   save = async (id: string, { sharp, seasons }: Wish) => {

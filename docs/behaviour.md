@@ -42,13 +42,32 @@ Notifications are persistent per-user inbox records with silent, normal or persi
 
 ## Requests
 
-Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. Browse requests from the Requests row on For You.
+Available media has Play/Resume as primary action. Unavailable requestable media has Request; partial shows have Request More. Each destination appears once with an optional 4K variant. Season scope prevents duplicates, and only authorised owners/moderators cancel requests. The request dialog has a checked-by-default watchlist checkbox. In new Coast, How much? only sends someone on: each choice opens the page with the seasons, or with the movies of a collection, filled in to fit, and nothing is asked for until Request is pressed there. A movie on its own goes to that page right away. The page has the switch Add to Later, also for shows that ask by themselves. It is on until someone turns it off for that title, and isn't there when the title is on the watchlist already. Browse requests from the Requests row on For You.
+
+### Wanting what someone else asked for
+
+A title or season that others have in Seerr already can still be requested. Whoever does joins that request: it takes none of their quota, never waits in the queue, moves along with the original, and one answer is for everyone. Seasons nobody asked for go to Seerr as a request of their own. Whoever joined can leave, which changes nothing in Seerr, and can't change its seasons. When the first person takes it back, the others ask for it themselves. When someone who answers requests takes it back, that is for everyone. Whoever answers sees it once, with everyone who wants it.
+
+### Bump
+
+Your own request can be bumped until it is being downloaded, for the first time 24 hours after asking and then once every 24 hours. It goes to the front of your own queue in Coast and on top of what waits for an answer, and admins who answer requests get a note. Where several people want the same, a bump by any of them counts for the one request they share, and the note says how many want it. A newer bump replaces the note of the one before. Seerr itself isn't told.
+
+### Shows that ask by themselves
+
+- **Only new seasons** asks for nothing that is out already. Every season after the last one that is out asks for itself once Seerr has it. **All of it** also asks for everything there is.
+- **Automatic request** asks for one season at a time: the first, or the one you are at, and the next once three episodes or fewer are left. Coast looks every minute, and only asks Seerr when a season is needed. Without quota it tries again every hour, and a season Seerr doesn't have yet is looked for once a day. A season you took back isn't asked for again.
+
+Both go through the same queue, quota and automations as any other request. A show has one of them at a time, listed under Asks by itself in Your requests, where Stop ends it. The page with the seasons has a switch for each, next to any seasons picked there: one goes off as the other goes on, and Automatic request brings the season it begins with. Requests that were made stay.
+
+### Automatic removal
+
+Whoever asks can say that a title may go once it is watched, for the seasons they pick and for the ones that ask by themselves. It is off until someone turns it on. Coast never removes anything itself: once everyone who asked for it has watched it, admins who answer requests get one note that it can be removed, looked at every quarter of an hour. What someone had seen before they asked doesn't count, a season has to be watched in full with every episode out, and it waits while anybody else is in the middle of it, until they haven't gone on for 14 days.
 
 ### A quota people earn
 
 The automation "Quota they earn" moves what someone may ask for in Seerr by one, once a week. It is off until an admin turns it on, and starts by only writing what it would do. Watched most of what they asked for gives one more, most of it left unwatched takes one away, anything in between changes nothing. The movie limit and the season limit both move by one, each stays between the floor and the ceiling of its step, and the number of days Seerr counts over never changes.
 
-- A request counts once: as soon as it was watched, or as left unwatched 30 days after it became available. A show with at least one watched episode counts half. A week in which nothing new counts changes nothing.
+- A request counts once: as soon as it was watched, or as left unwatched 30 days after it became available. A show with at least one watched episode counts half. One that only joined someone else's doesn't count. A week in which nothing new counts changes nothing.
 - A number or a standing set by hand wins until an admin gives it back. Coast keeps the limits from before its first change and can put them back.
 - Someone without a limit in Seerr stays without one, and the floor is never below one, because Seerr reads zero as no limit.
 - A managed profile never gets more than the owner of its home.
@@ -101,7 +120,7 @@ Profile title destinations share the row presentation in wrapping-grid mode: Fav
 
 Shelf retains its last completed items while busy by default. Shared row controls remain mounted; arrow boundary measurements wait until replacement content is ready, and empty selections retain the row height. Progress follows the same replacement behaviour as Favourites and surfaces fetch failures alongside the controls without discarding its current cards.
 
-Progress segments keep their places and disable selections confirmed empty. A completely empty Progress row stays hidden. Continue reading requires a positive page or a saved position in the current bookmark cycle, including EPUB locations at zero percent. Resetting the position clears Continue eligibility while preserving reading status and history. Continue sorts reading, listening and gameplay using the latest saved position or current playthrough. Saved-title changes and edits to older playthroughs do not move a title up Continue.
+Progress segments keep their places and disable selections confirmed empty. A completely empty Progress row stays hidden. Continue reading requires a positive page or a saved position in the current bookmark cycle, including EPUB locations at zero percent. Resetting the position clears Continue eligibility while preserving reading status and history. Continue sorts reading, listening and gameplay using the latest saved position or current playthrough. Saved-title changes and edits to older playthroughs do not move a title up Continue. In new Coast an audiobook that Coast couldn't match to a book stands in Continue too, for its owner only, and its card leads to its own page.
 
 Continue and Next use the episode airtime when available, then a matching series airtime with a known time zone. Date-only episodes become eligible after the listed date passes in UTC. The shared Trakt metadata task supplies episode timestamps and zoned series schedules using the configured Trakt app credentials. Jellyfin can supply a series clock time, which requires a time zone to determine the broadcast instant. The Available toggle remains a separate filter.
 

@@ -7,6 +7,7 @@ import type { WordCards } from '#lib/social/words.js';
 import { watchArtworkColour } from '#lib/ui/artwork-colour.js';
 import { api, ApiError, change } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
+import { historyPath } from '../history/words';
 import { useHub } from '../hub/hub.svelte';
 import { listsOf } from '../lists/all.svelte';
 import { factsOf } from '../lists/words';
@@ -203,7 +204,7 @@ export const profile = (username: string): Fill => hands => {
     const rows: Spec[] = [];
     const next = !loading && !failed && pages.at(-1)?.more ? more : undefined;
     if (one.now && friend?.doing) rows.push(together('now', { as: 'watching', people: [friend], onProfile: true }));
-    if (did.length) rows.push(didRow('lately', 'Lately', did, now, 'person'));
+    if (did.length) rows.push(didRow('lately', 'Lately', did, now, 'person', away ? undefined : historyPath(one.username)));
     if (said.reviews.length) rows.push(together('reviews', { as: 'words', name: 'Reviews', said: said.reviews, on: 'person', more: next }));
     if (said.comments.length) rows.push(together('comments', { as: 'words', name: 'Comments', said: said.comments, on: 'person', more: next }));
     if (said.waiting.size) rows.push(together('waiting', { as: 'waiting', items: [...said.waiting.values()], more: next }));

@@ -7,6 +7,8 @@ import type { Spec } from '../page/sheet';
 import { picturesOf } from '../pictures';
 import { daySays } from '../planning/moments';
 import { shownOf } from '../titles';
+import { written } from 'coastal/plain';
+import { many } from '../when';
 
 export type OpenProfile = Extract<ProfileTop, { closed: false }>;
 
@@ -22,7 +24,7 @@ export const saidSeen = (page: WordCards, shares: Shares): WordCards => ({
 
 export function featured(one: ProfileTop, friend?: Known, tint?: string, score?: number | null): Featured {
   const mine = !one.closed && one.mine;
-  const since = one.since && new Date(one.since).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const since = one.since && written(new Date(one.since), { month: 'long', year: 'numeric' });
   const facts = since ? [`${mine ? 'Here' : 'Friends'} since ${since}`] : [];
   const id = `top ${one.username}`;
   if (one.closed) return {
@@ -31,7 +33,7 @@ export function featured(one: ProfileTop, friend?: Known, tint?: string, score?:
   };
 
   if (one.canCompare && score != null) facts.unshift(`${score}% alike`);
-  if (one.mine && one.friends != null) facts.push(`${one.friends} ${one.friends === 1 ? 'friend' : 'friends'}`);
+  if (one.mine && one.friends != null) facts.push(many(one.friends, 'friend'));
   const posters = one.as === 'wall' ? one.favourites.flatMap(item => picturesOf(item, false).slice(0, 1)) : [];
   return {
     id, name: one.name, story: one.story, facts,

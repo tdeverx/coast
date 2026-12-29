@@ -9,6 +9,7 @@ import {logDiagnostic,classifyFailure} from '#lib/server/diagnostics/index.js';
 import { waitSharedRequests, waitSharedRetry } from './request-leases.server';
 import { encodingBitrate, playbackLimits, shareCompletionGraceMinutes, shareIdleMinutes, viewerIdleSeconds } from './policy';
 import {allocateViewers,partyShare} from './allocation';
+import { openOrFinishing } from './finishing.server';
 import { guestAwaySeconds } from './guest-policy';
 
 // Admission and cleanup use the same cutoff for their joined playback share (s).
@@ -20,7 +21,7 @@ function viewerIdleCutoff(db:ReturnType<typeof getSql>,vrchatMinutes:number) {
 export async function reserveViewer(ownerId:string,viewerId:string,force=false,readingId?:string) {
   const db=getSql();
   if(!force){
-    const [recent]=await db`select v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id left join playback_sessions p on p.id=v.playback_id left join reading_sessions r on r.id=v.reading_session_id where v.id=${viewerId} and s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and v.ended_at is null and v.last_seen_at>now()-interval '10 seconds' and (p.state<>'stopped' or r.id is not null and r.share_id=s.id and r.share_viewer_id=v.id and r.closed_at is null and r.expires_at>now()) and (${readingId??null}::uuid is null or r.id=${readingId??null}::uuid and r.closed_at is null and r.expires_at>now())`;
+    const [recent]=await db`select v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id left join playback_sessions p on p.id=v.playback_id left join reading_sessions r on r.id=v.reading_session_id where v.id=${viewerId} and s.owner_id=${ownerId} and s.revoked_at is null and ${openOrFinishing(db)} and v.ended_at is null and v.last_seen_at>now()-interval '10 seconds' and (p.state<>'stopped' or r.id is not null and r.share_id=s.id and r.share_viewer_id=v.id and r.closed_at is null and r.expires_at>now()) and (${readingId??null}::uuid is null or r.id=${readingId??null}::uuid and r.closed_at is null and r.expires_at>now())`;
     if(recent?.desired_bitrate)return recent.desired_bitrate as number;
   }
   const config=await getConfig();
@@ -28,11 +29,11 @@ export async function reserveViewer(ownerId:string,viewerId:string,force=false,r
     await tx`select pg_advisory_xact_lock(hashtextextended(${'sharing:'+ownerId},0))`;
     const [owner]=await tx`select settings from users where id=${ownerId} and not disabled`;
     if(!owner)throw new AppError(410,'The shared account is unavailable.');
-    const [viewer]=await tx`select v.id,s.target,v.last_seen_at,v.ended_at,v.desired_bitrate,p.state as playback_state from share_viewers v join playback_shares s on s.id=v.share_id left join playback_sessions p on p.id=v.playback_id left join reading_sessions r on r.id=v.reading_session_id where v.id=${viewerId} and s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and (${readingId??null}::uuid is null or r.id=${readingId??null}::uuid and r.share_id=s.id and r.share_viewer_id=v.id and r.closed_at is null and r.expires_at>now()) for update of s,v`;
+    const [viewer]=await tx`select v.id,s.target,v.last_seen_at,v.ended_at,v.desired_bitrate,p.state as playback_state from share_viewers v join playback_shares s on s.id=v.share_id left join playback_sessions p on p.id=v.playback_id left join reading_sessions r on r.id=v.reading_session_id where v.id=${viewerId} and s.owner_id=${ownerId} and s.revoked_at is null and ${openOrFinishing(tx)} and (${readingId??null}::uuid is null or r.id=${readingId??null}::uuid and r.share_id=s.id and r.share_viewer_id=v.id and r.closed_at is null and r.expires_at>now()) for update of s,v`;
     if(!viewer||!force&&viewer.playback_state==='stopped')throw new AppError(410,'The viewer playback session has expired.');
     if(!force&&viewer.last_seen_at&&!viewer.ended_at&&Date.now()-new Date(viewer.last_seen_at).getTime()<10_000)return {bitrate:viewer.desired_bitrate as number,cleanup:[]};
     const budget=(await homePlaybackBudget(ownerId,config.maxBitrateMbps,tx)).links;
-    const active=await tx<{id:string;target:'website'|'vrchat';desired_bitrate:number|null}[]>`select v.id,s.target,v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id where s.owner_id=${ownerId} and s.revoked_at is null and s.expires_at>now() and v.ended_at is null
+    const active=await tx<{id:string;target:'website'|'vrchat';desired_bitrate:number|null}[]>`select v.id,s.target,v.desired_bitrate from share_viewers v join playback_shares s on s.id=v.share_id where s.owner_id=${ownerId} and s.revoked_at is null and ${openOrFinishing(tx)} and v.ended_at is null
       and v.last_seen_at>${viewerIdleCutoff(tx,config.vrchatViewerIdleMinutes)}
       order by v.created_at,v.id limit 21`;
     // Everyone in a party plays at the same time, so whoever presses play first leaves room for the others.
@@ -83,7 +84,7 @@ export async function ensureSharedEncoding(ownerId:string,viewerId:string,signal
       // Once the encoder is stopped, finish publishing its replacement generation even
       // if the caller departs; the next request must never reuse the stopped encoder.
       await adapter.stopEncoding(row.provider_device_id,row.provider_session_id);
-      const updated=await db`update playback_sessions p set provider_session_id=${crypto.randomUUID()},max_bitrate=${bitrate},updated_at=now() where p.id=${row.id} and p.state<>'stopped' and exists(select 1 from share_viewers v join playback_shares s on s.id=v.share_id where v.id=${viewerId} and v.playback_id=p.id and v.preparation_token=${lease.preparation_token} and s.revoked_at is null and s.expires_at>now()) returning p.id`;
+      const updated=await db`update playback_sessions p set provider_session_id=${crypto.randomUUID()},max_bitrate=${bitrate},updated_at=now() where p.id=${row.id} and p.state<>'stopped' and p.expires_at>now() and exists(select 1 from share_viewers v join playback_shares s on s.id=v.share_id where v.id=${viewerId} and v.playback_id=p.id and v.preparation_token=${lease.preparation_token} and s.revoked_at is null) returning p.id`;
       if(!updated.length)throw new AppError(410,'The shared playback session has expired.');
       signal?.throwIfAborted();
       return;
@@ -123,7 +124,7 @@ export async function releaseViewer(ownerId:string,viewerId:string,{playbackId,v
     update share_viewers v set ended_at=now() from playback_shares s where v.id=${viewerId} and s.id=v.share_id and s.owner_id=${ownerId} and v.ended_at is null
     ${playbackId?db`and v.playback_id=${playbackId}`:db``}
     ${vrchatIdleMinutes!==undefined?db`and (v.last_seen_at<=${viewerIdleCutoff(db,vrchatIdleMinutes)}
-      or s.revoked_at is not null or s.expires_at<=now())`:db``} returning v.playback_id
+      or s.revoked_at is not null or not ${openOrFinishing(db)})`:db``} returning v.playback_id
   ) update playback_sessions set state='stopped',cleanup_pending=true,updated_at=now() where id in (select playback_id from ended) and user_id=${ownerId} returning id,user_id,connection_id,provider_device_id,provider_session_id`;
   if(session)await stopReleasedSession(session);
 }
@@ -179,7 +180,7 @@ export async function expireSharedViewers() {
  await (await import('./reading.server')).expireSharedReadingViewers();
  const rows=await db`select v.id,s.owner_id from share_viewers v join playback_shares s on s.id=v.share_id where v.ended_at is null and v.playback_id is not null
    and (v.last_seen_at<=${viewerIdleCutoff(db,vrchatViewerIdleMinutes)}
-   or s.revoked_at is not null or s.expires_at<=now()) order by v.last_seen_at limit 20`;
+   or s.revoked_at is not null or not ${openOrFinishing(db)}) order by v.last_seen_at limit 20`;
  for(const row of rows) {
   try {await releaseViewer(row.owner_id,row.id,{vrchatIdleMinutes:vrchatViewerIdleMinutes});} catch { /* The durable cleanup flag is retried below. */ }
  }

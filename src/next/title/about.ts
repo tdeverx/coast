@@ -2,7 +2,8 @@
 import type { IconName } from 'coastal';
 import type { MediaInsights, Review } from '#lib/media/details.js';
 import type { CastMember } from '#lib/providers/contracts.js';
-import { day, type Detail } from './pages';
+import { type Detail } from './pages';
+import { day } from '../when';
 
 /** Who counts as a maker, the most important first. Everyone else who worked on it is on their own page. */
 const makes = [{ as: 'Creator', of: ['Creator'] }, { as: 'Director', of: ['Director'] }, { as: 'Writer', of: ['Writer', 'Screenplay', 'Teleplay', 'Author'] }];

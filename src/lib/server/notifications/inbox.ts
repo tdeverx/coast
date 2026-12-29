@@ -77,7 +77,7 @@ function visible(user:SessionUser,filters:NotificationFilters=defaultNotificatio
  ), visible as (
  select n.*,w.category
  from context n left join lateral(select id,category from works where id=n.work_id offset 0) w on true
- where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','availability') then 'requests' else 'system' end=${filters.segment})
+ where (${filters.segment}='all' or case when n.kind in ${getSql()(socialKinds)} then 'social' when n.kind in ('request','request-bump','request-remove','availability') then 'requests' else 'system' end=${filters.segment})
  and (${filters.kind}='all' or n.kind=${filters.kind}) and (${!filters.unread} or n.read_at is null)
  and (${filters.category}='all' or w.category=${filters.category} or (${filters.category}='reading' and w.category in ('book','comic')))
  and (w.id is null or coast_category_enabled(${userId}::uuid,w.category))

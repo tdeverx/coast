@@ -25,6 +25,7 @@ Not approved by itself, made for the library. One group of a long list, in a [La
 ```
 
 - Each begins on a line of its own, so a letter is always at the side.
+- Marks of as many signs are all one size, a month like a decade. A wide one, like “May”, is never made smaller: it runs on behind the first card.
 - Its cards fill the width the way those of a `Section` with `list="cards"` do.
 - `Rank`s have a number each, so they stand in one without a `mark`, ten at a time. They keep their usual size, since a number is as wide as it is.
 - `many` is all there are. The cards may come in parts, with `onend`.

@@ -1,6 +1,6 @@
-<!-- The hub while it is closed: your friends in the order the hub has them, and at the foot Settings, with Backstage's pill under it for whoever runs the server. Pressing one opens its page beside the strip, and the hub stays closed. Goes in the hub layer, before the hub. -->
+<!-- The hub while it is closed: your friends in the order the hub has them, and at the foot Backstage's pill for whoever runs the server. Settings are in the open hub. Pressing one opens its page beside the strip, and the hub stays closed. Goes in the hub layer, before the hub. -->
 <script lang="ts">
-  import { Empty, Rail, Timeline, type NoteContent, type SidePage } from 'coastal';
+  import { Empty, Rail, Timeline, type SidePage } from 'coastal';
   import type { Hub } from './hub.svelte';
   import HubPage from './HubPage.svelte';
   import { pageOf } from './pages';
@@ -10,7 +10,6 @@
     there?: boolean;
   } = $props();
   const friends = $derived(hub.may().social ? hub.friends.all.map(({ id, name, note }) => ({ ...note, actions: [hub.friends.pinned({ id }) ? { text: `Unpin ${name}`, icon: 'unpin' as const, run: () => hub.friends.pin({ id }) } : { text: `Pin ${name} to the top`, icon: 'pin' as const, run: () => hub.friends.pin({ id }) }], open: () => hub.peek('friends', [id]) })) : []);
-  const foot: NoteContent[] = [{ id: 'settings', icon: 'settings', title: 'Settings', open: () => hub.peek('settings') }];
   /** Only whoever runs the server has it. What needs them comes out of it, the rest is its number. */
   const server = $derived(hub.pinned.find(({ id }) => id === 'server')), last = $derived(server && { ...server, open: hub.serve });
   const told = $derived(hub.told());
@@ -29,4 +28,4 @@
   {:else}<Empty icon="server" title="All quiet" line="What Coast does by itself, and what needs you, shows up here." />{/if}
 {/snippet}
 
-<Rail label="Your hub, closed" {there} open={hub.open} notes={friends} {foot} {last} news={told?.said.backstage} onleave={(note, sent) => told?.leave(note, sent)} {page} {from} back={hub.at.length > (hub.place === 'party' ? 1 : 0) && !hub.friend ? hub.out : undefined} onclose={hub.home} />
+<Rail label="Your hub, closed" {there} open={hub.open} notes={friends} {last} news={told?.said.backstage} onleave={(note, sent) => told?.leave(note, sent)} {page} {from} back={hub.at.length > (hub.place === 'party' ? 1 : 0) && !hub.friend ? hub.out : undefined} onclose={hub.home} />

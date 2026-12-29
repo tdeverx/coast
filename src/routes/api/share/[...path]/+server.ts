@@ -4,6 +4,7 @@ import { readJsonBody } from '#lib/server/security/request-body.js';
 import { type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { claimShare, shareCookie, sharedState, startShared, sharedProgress, sharedStream, shareViewer } from '#lib/sharing/service.server.js';
+import { shareCookieEnds } from '#lib/sharing/policy.js';
 import { AppError } from '#lib/server/security/errors.js';
 import { logDiagnostic, classifyFailure, diagnosticErrorCode } from '#lib/server/diagnostics/index.js';
 import { requestDiagnostics } from '#lib/server/diagnostics/request.js';
@@ -36,7 +37,7 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
   }
   if (request.method === 'POST' && path.length === 1 && path[0] === 'claim') {
    const grant = await claimShare(await readJsonBody(request,65536,false), locals.user, token);
-   cookies.set(shareCookie, grant.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', expires: new Date(grant.expiresAt) });
+   cookies.set(shareCookie, grant.token, { path: '/', httpOnly: true, sameSite: 'lax', secure: url.protocol === 'https:', expires: shareCookieEnds(new Date(grant.expiresAt)) });
    return Response.json({ ok: true }, { headers });
   }
   if (request.method === 'GET' && path.join('/') === 'state') {
@@ -44,11 +45,11 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
    return Response.json(details === null ? await sharedState(token) : await sharedDetailsState(details, token), { headers });
   }
   if (path.length === 1 && ['guest','answer'].includes(path[0]) && request.method === 'POST') {
-   const viewer = await shareViewer(token, path[0] === 'answer'), input = await readJsonBody(request,65536,false);
+   const viewer = await shareViewer(token, path[0] === 'answer' ? 'answer' : undefined), input = await readJsonBody(request,65536,false);
    return Response.json(await (path[0] === 'guest' ? meetGuest : answerShare)(viewer, input), { headers });
   }
-  if (path.length === 1 && path[0] === 'sender' && request.method === 'GET') return await senderPicture(await shareViewer(token));
-  if (path.length === 1 && path[0] === 'cover' && request.method === 'GET') return await streamCover(await shareViewer(token), request);
+  if (path.length === 1 && path[0] === 'sender' && request.method === 'GET') return await senderPicture(await shareViewer(token, 'page'));
+  if (path.length === 1 && path[0] === 'cover' && request.method === 'GET') return await streamCover(await shareViewer(token, 'page'), request);
   if(path[0]==='reading'){
    if(request.method==='POST'&&path.length===1)return Response.json(await startSharedReading(token,await readJsonBody(request,65536,false),request.signal),{headers});
    if(request.method==='POST'&&path.length===3&&['heartbeat','close'].includes(path[2])){
@@ -64,7 +65,7 @@ const handler: RequestHandler = async ({ request, params, cookies, locals, url }
    if (['GET','HEAD'].includes(request.method) && path.length === 3 && path[2] === 'stream') return await sharedStream(token, path[1], request);
    if (request.method === 'POST' && path.length === 3 && path[2] === 'progress') return Response.json(await sharedProgress(token, path[1], await readJsonBody(request,65536,false)), { headers });
    if (request.method === 'POST' && path.length === 3 && path[2] === 'error') {
-    const viewer = await shareViewer(token);
+    const viewer = await shareViewer(token, 'playing');
     if (viewer.playback_id !== path[1]) throw new AppError(403, 'This session belongs to another viewer.');
     await releaseViewer(viewer.owner_id,viewer.viewer_id);
     return Response.json({ ok: true }, { headers });

@@ -17,18 +17,39 @@ export type RequestEntry = {
   held?: string;
   /** New seasons are asked for by themselves. */
   follows: boolean;
+  /** Someone else asked for it in Seerr, and this person wants it too. */
+  joined?: boolean;
+  /** When it was last bumped, and from when on it can be again. Only while it is not there yet. */
+  bumped?: string;
+  bumps?: string;
   /** Seerr has it, so it can be followed there. */
   sent: boolean;
   /** Whoever asked. Only for whoever answers. */
   person?: RequestPerson;
+  /** Who else wants it. One answer is for all of them. Only for whoever answers. */
+  also?: RequestPerson[];
 };
+/** How the seasons of a show ask for themselves: every new one, or one at a time as someone watches. */
+export type FollowMode = 'new' | 'auto';
+export type RequestFollow = { item: MediaView; mode: FollowMode };
+/** How often a request can be bumped, and how long after it was made for the first time. */
+export const bumpHours = 24;
+/** The last season that is out. One without a date isn't, unless none has one: then all that are known count as out. */
+export function lastOut(seasons: readonly { number: number; airs?: string | null }[], now = new Date()): number {
+  const dated = seasons.filter(({ airs }) => airs), out = dated.length ? dated.filter(({ airs }) => Date.parse(airs!) <= now.getTime()) : seasons;
+  return Math.max(0, ...out.map(({ number }) => number));
+}
 /** How far a download is. */
 export type RequestMoves = { done: number; ends?: string };
 export type RequestAbout = {
   item: MediaView;
-  seasons: { number: number; item?: MediaView; episodes?: number; airs?: string; /** Someone you may know of asked for it. */ by?: RequestPerson }[];
-  collection?: { id: string; title: string; items: MediaView[] };
-  follows: boolean;
+  seasons: { number: number; item?: MediaView; /** A wide picture of this season alone: its own, or one from its first episode. */ wide?: string; episodes?: number; airs?: string; /** Someone you may know of asked for it. */ by?: RequestPerson }[];
+  collection?: { id: string; title: string; items: MediaView[]; /** A wide picture of its own. */ wide?: string };
+  follows?: FollowMode;
+  /** The season "Automatic" begins with. None when it is there already. */
+  needs?: number;
+  /** It can go to Later with the request. Not when it is there already. */
+  keeps?: boolean;
 };
 export type RequestsWaiting = { may: boolean; /** Why nothing can be answered from here, if it can't. */ why?: string; people: { person: RequestPerson; watched: number; of: number; /** Whether they asked for anything else, ever. */ before: boolean; requests: RequestEntry[] }[] };
 /** In bytes, and only what Coast can know. */

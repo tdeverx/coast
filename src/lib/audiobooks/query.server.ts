@@ -1,5 +1,5 @@
 // What someone may hear, where they are in it, and the sound itself. Everything asks first whether this account may.
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 import { updateReading } from '#lib/core/reading/service.server.js';
 import { jellyfinAuthorization } from '#lib/providers/jellyfin/adapter.server.js';
@@ -60,6 +60,14 @@ export async function audiobookCards(userId: string, ids: string[]): Promise<Med
   const rows = await getDb().select({ book: audiobooks, finished: audiobookProgress.finishedAt }).from(audiobooks).leftJoin(audiobookProgress, and(eq(audiobookProgress.audiobookId, audiobooks.id), eq(audiobookProgress.userId, userId)))
     .where(and(inArray(audiobooks.id, ids), sql`${audiobooks.id} in (${heardBy(userId)})`));
   return rows.map(({ book, finished }) => ({ id: book.id, kind: 'book' as const, title: book.title, href: `/audiobooks/${book.id}`, poster: art(book), year: book.year, captionSubtitle: book.authors.join(', ') || undefined, available: true, watched: !!finished, listens: true }));
+}
+
+/** How many of those there are to hear, and the newest of them. */
+export async function audiobooksAlone(userId: string, most: number): Promise<{ total: number; items: MediaCardPresentation[] }> {
+  const mine = and(isNull(audiobooks.workId), sql`${audiobooks.id} in (${heardBy(userId)})`), db = getDb();
+  const [total, newest] = await Promise.all([db.$count(audiobooks, mine), db.select({ id: audiobooks.id }).from(audiobooks).where(mine).orderBy(desc(audiobooks.createdAt), asc(audiobooks.id)).limit(most)]);
+  const cards = new Map((await audiobookCards(userId, newest.map(({ id }) => id))).map((card) => [card.id, card]));
+  return { total, items: newest.flatMap(({ id }) => cards.get(id) ?? []) };
 }
 
 /** Where someone is now. Hearing a book is reading it, so the book itself is begun and finished along with it. */

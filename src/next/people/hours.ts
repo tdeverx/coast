@@ -1,6 +1,7 @@
 // The hours someone can play in, as Jellyfin keeps them: windows of days and hours, by the clock of one time zone.
 // Without a window it is any time. Pure, so it can be tested.
 import { scheduleDays, type JellyfinSettings } from '#lib/auth/jellyfin-preset.js';
+import { clock as written } from '../when';
 
 /** As Coast and Jellyfin keep one. */
 export type Schedule = NonNullable<JellyfinSettings['AccessSchedules']>[number];
@@ -32,8 +33,8 @@ export const fresh = (id: string): Window => ({ id, days: 'Everyday', from: 8, t
 const two = (value: number) => String(value).padStart(2, '0');
 /** In whole minutes, so 7.999 is 8:00 and never 7:60. */
 const parts = (hour: number) => { const minutes = Math.round(hour * 60); return [Math.floor(minutes / 60), minutes % 60] as const; };
-/** 7.25 as `7:15`. The end of the day is midnight. */
-export const clock = (hour: number) => { const [hours, minutes] = parts(hour); return hours === 24 ? 'midnight' : `${hours}:${two(minutes)}`; };
+/** 7.25 as `07:15`. The end of the day is midnight. */
+export const clock = (hour: number) => { const [hours, minutes] = parts(hour); return hours === 24 ? 'midnight' : written(hours * 60 + minutes); };
 /** As a `Field` of the kind `time` keeps it: `07:15`. The end of the day is `00:00` there. */
 export const asTime = (hour: number) => { const [hours, minutes] = parts(hour); return `${two(hours % 24)}:${two(minutes)}`; };
 /** Back from a `Field`. Only whole quarters count, any other the field itself marks as wrong. `00:00` as an end is the end of the day. */

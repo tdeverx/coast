@@ -12,4 +12,6 @@ export const makerParts = ['all', 'here', 'away'] as const;
 export type MakerPart = (typeof makerParts)[number];
 /** `page` is the last one that was read. It can be further than the one asked for, where a page had nothing to show. */
 export type MakerTitles = { items: MediaView[]; page: number; pages: number; total: number };
+/** What of one can be played. The library's own list has the rest of each. */
+export type MakerShelf = { ids: string[] };
 export const makerHref = (kind: MakerKind, name: string) => `/${kind}/${encodeURIComponent(name)}`;

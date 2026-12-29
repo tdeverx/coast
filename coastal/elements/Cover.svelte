@@ -20,7 +20,7 @@
 
 <div class="cover" data-as={as} aria-hidden="true" {@attach put} {@attach (node) => pointed(node, (is) => { near = is; })} {@attach share('--near', () => near, 'push')}>
   {#if as === 'record'}
-    <span class="disc"><span class="grooves"></span><span class="label"><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} /></span></span>
+    <span class="disc" data-record><span data-grooves></span><span data-label><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} /></span></span>
     <span class="sleeve" data-corner><img data-cover="out" src={art} alt="" draggable="false" onerror={gone} /></span>
   {:else}
     <span class="body">
@@ -45,7 +45,5 @@
 
   /* A third of the record is always out of its sleeve, half of it when it is pointed at. by hand: how far that is */
   .sleeve { --corner: var(--space-nest); --side: 100cqh; position: absolute; inset: 0; overflow: hidden; }
-  .disc { --out: calc(0.3 + 0.2 * var(--near)); position: absolute; inset: var(--space-nest); border-radius: var(--radius-round); background: var(--canvas); transform: translateX(calc(100cqh * var(--out))) rotate(calc(var(--near) * 0.16turn)); } /* by hand: as said above */
-  .grooves { position: absolute; inset: 0; border-radius: var(--radius-round); background: conic-gradient(var(--fill-quiet), transparent, var(--fill-quiet), transparent, var(--fill-quiet)), repeating-radial-gradient(var(--fill-quiet) 0, transparent var(--size-line), var(--fill-quiet) var(--space-tight)); }
-  .label { position: absolute; inset: 0; margin: auto; width: calc(100% / 3); height: calc(100% / 3); border-radius: var(--radius-round); overflow: hidden; } /* by hand: the label of a real one */
+  .disc { --out: calc(0.3 + 0.2 * var(--near)); position: absolute; inset: var(--space-nest); transform: translateX(calc(100cqh * var(--out))) rotate(calc(var(--near) * 0.16turn)); } /* by hand: as said above */
 </style>

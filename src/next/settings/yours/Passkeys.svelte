@@ -2,8 +2,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { Cell, Cells, Field, Stack } from 'coastal';
-  import { day, inside, moment, only } from './safe';
+  import { inside, moment, only } from './safe';
   import { safe } from './safety.svelte';
+  import { day } from '../../when';
   let { who }: { who: string } = $props();
   onMount(() => { if (!safe.view) void safe.read(who); });
   const view = $derived(safe.view), last = $derived(!!view && only(view, 'passkeys')), adds = $derived(!!view?.passkeysWork && safe.browser);

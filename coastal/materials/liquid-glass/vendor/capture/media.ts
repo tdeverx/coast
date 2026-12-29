@@ -90,6 +90,10 @@ const provenVideos = new WeakMap<HTMLVideoElement, string>();
 const ownCanvases = new WeakSet<HTMLCanvasElement>();
 /** Coast: nothing from elsewhere is ever drawn in this canvas, so its frames need no check. */
 export const vouchFor = (canvas: HTMLCanvasElement): void => void ownCanvases.add(canvas);
+/** Coast: canvases that show a film. The glass treats their pictures as those of the film itself. */
+const filmCanvases = new WeakSet<Element>();
+export const showsFilm = (canvas: HTMLCanvasElement): void => void filmCanvases.add(canvas);
+export const isFilm = (element: Element): boolean => element instanceof HTMLVideoElement || filmCanvases.has(element);
 const proven = (source: Element) =>
   source instanceof HTMLVideoElement
     ? provenVideos.get(source) === source.currentSrc

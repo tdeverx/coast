@@ -12,7 +12,7 @@
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
   import type { Slot } from '../for-you/cards';
-  import { clock } from '../for-you/cards';
+  import { clock, weekday } from '../when';
   import { picturesOf } from '../pictures';
   import { planning } from '../planning/opening';
   import { useBar } from '../search/bar.svelte';
@@ -22,6 +22,7 @@
   import { aheadOf } from './ahead.svelte';
   import { cardOn, dayAt } from './dates';
   import Nothing from './Nothing.svelte';
+  import { written } from 'coastal/plain';
   let { known }: { known?: Known } = $props();
   const bar = useBar();
   const revision = $derived(contentRevisionKey(page.data, ['tracking'])), ahead = $derived.by(() => { const of = revision; return untrack(() => aheadOf(of)); });
@@ -58,7 +59,7 @@
   $effect(() => known?.show([...items.keys(), ...[...outs.values()].map(({ out }) => out.id)]));
 
   /** Midnight says which day begins, and an hour of another day than today says which that is. */
-  const says = (minutes: number) => (minutes % DAY ? `${Math.floor(minutes / DAY) === today ? '' : `${dayAt(first, Math.floor(minutes / DAY)).toLocaleDateString('en-GB', { weekday: 'short' })} `}${clock(((minutes % DAY) + DAY) % DAY)}` : dayAt(first, minutes / DAY).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric' }));
+  const says = (minutes: number) => (minutes % DAY ? `${Math.floor(minutes / DAY) === today ? '' : `${weekday(dayAt(first, Math.floor(minutes / DAY)), 'short')} `}${clock(((minutes % DAY) + DAY) % DAY)}` : `${weekday(dayAt(first, minutes / DAY))} ${dayAt(first, minutes / DAY).getDate()}`);
   let guide = $state<ReturnType<typeof Guide>>();
   /** The first thing that is still on or comes after now, or else where the hours end. */
   const next = $derived(Math.min(ends, ...channels.flatMap(({ all }) => all.filter(({ at, minutes }) => at + minutes > now).map(({ at }) => at))));
@@ -75,7 +76,7 @@
   const small = (word: string) => (word === 'Today' || word === 'Tomorrow' ? word.toLowerCase() : word);
   const last = $derived(ends + Math.max(0, ...channels.map(({ later }) => later?.length ?? 0)) * 60);
   /** Where someone is in it, for the search button. */
-  const spotAt = (minutes: number) => { const day = Math.floor(minutes / DAY); return minutes >= ends ? 'Coming up' : day === today ? 'Today' : dayAt(first, day).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); };
+  const spotAt = (minutes: number) => { const day = Math.floor(minutes / DAY); return minutes >= ends ? 'Coming up' : day === today ? 'Today' : written(dayAt(first, day), { weekday: 'short', day: 'numeric', month: 'short' }); };
   /** Near the end of what comes it asks what comes after that. */
   const seen = (from: number, to: number) => { bar.away = now < from || now > to; bar.spot = spotAt(from); if (from >= ends && to >= last - 60) void ahead.more(); };
   /** Whether it stood where it opens once. With nothing in these hours that is what comes, so that has to be known. */

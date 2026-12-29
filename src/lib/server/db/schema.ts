@@ -1206,6 +1206,13 @@ export const mediaRequests = pgTable(
     declineReason: text('decline_reason'),
     // When it was counted towards how much its person may ask for. Each request counts once.
     countedAt: timestamp('counted_at', { withTimezone: true }),
+    // Someone else asked for it in Seerr, and this person wants it too. `externalId` is that other request.
+    joined: boolean('joined').notNull().default(false),
+    // When its person last bumped it.
+    bumpedAt: timestamp('bumped_at', { withTimezone: true }),
+    // It may go once it is watched, and when admins were told so.
+    removeWatched: boolean('remove_watched').notNull().default(false),
+    removeToldAt: timestamp('remove_told_at', { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1215,7 +1222,7 @@ export const mediaRequests = pgTable(
   ]
 );
 
-/** Shows someone asked for from now on: a season that is new is asked for by itself. */
+/** Shows whose seasons ask for themselves: every new one (`new`), or the next one as someone gets near it (`auto`). */
 export const requestFollows = pgTable(
   'request_follows',
   {
@@ -1223,6 +1230,13 @@ export const requestFollows = pgTable(
     mediaId: uuid('media_id').notNull().references(() => media.id, { onDelete: 'cascade' }),
     instanceId: uuid('instance_id').notNull().references(() => providerInstances.id, { onDelete: 'cascade' }),
     is4k: boolean('is_4k').notNull().default(false),
+    mode: text('mode').$type<'new' | 'auto'>().notNull().default('new'),
+    // For `new`: the last season that was out when it was turned on. Only what comes after it is new.
+    afterSeason: integer('after_season'),
+    // For `auto`: the season that was last looked for.
+    lookedFor: integer('looked_for'),
+    // What it asks for may go once it is watched.
+    removeWatched: boolean('remove_watched').notNull().default(false),
     checkedAt: timestamp('checked_at', { withTimezone: true }).notNull().defaultNow(),
     createdAt: createdAt(),
   },
@@ -2015,7 +2029,7 @@ export const mediaPlans = pgTable('media_plans',{
  /** Whose picture its ticket has, or its color. */
  look:text('look'),note:text('note'),
  /** What whoever comes may do. */
- lets:jsonb('lets').$type<{bring:boolean;suggest:boolean;control:boolean}>().notNull().default({bring:false,suggest:false,control:false}),
+ lets:jsonb('lets').$type<Pick<import('#lib/planning/parties.js').PartyLets,'bring'|'suggest'|'control'>&Partial<import('#lib/planning/parties.js').PartyRules>>().notNull().default({bring:false,suggest:false,control:false}),
  /** Minutes before it that everyone is reminded. */
  remind:integer('remind').notNull().default(15),
  /** By title, who would like to have it on too. */

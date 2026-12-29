@@ -39,9 +39,12 @@ import { getSeerr, assertSeerrAccount } from '#lib/providers/seerr/connection.se
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { anthologySeason, anthologyTmdb, isAnthologyRoot } from '#lib/catalogue/anthology.server.js';
 import { jobExecution, jobCheckpoint, readJobCheckpoint, saveJobCheckpoint } from '#lib/server/queue/execution.js';
+import { readerOf } from './reader.server';
 import { createRequestPlaybackCheck, requestPlaybackCandidates } from './playback-readiness.server';
 
 const uuid = v.pipe(v.string(), v.uuid());
+/** Still in the way of asking again. What admins were told may be removed isn't: whether it is still there, Seerr knows. */
+const stands = sql`(${mediaRequests.state} in ('pending','approved','processing') or ${mediaRequests.state} = 'available' and ${mediaRequests.removeToldAt} is null)`;
 const requestTimestamp = v.pipe(v.string(), v.isoTimestamp(), v.check(value => Number.isFinite(Date.parse(value))));
 type RequestState = typeof mediaRequests.$inferSelect.state;
 
@@ -139,7 +142,7 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
             and(
               eq(mediaRequests.mediaId, mediaId),
               eq(mediaRequests.instanceId, instance.id),
-              sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+              stands
             )
           ),
         homeQuotaRemaining?.(kind),
@@ -168,7 +171,8 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
         const variant = (is4k: boolean, serverId: number | undefined) => {
           if (serverId === undefined || (is4k && !destination.can4k)) return null;
           const requested = (details.mediaInfo?.requests || []).filter(r => requestClaimsQuality(r,is4k));
-          const pending = local.filter((r) => r.is4k === is4k && r.serverId === serverId);
+          // What someone else's request still waits for here takes nothing: whichever gets to Seerr first counts there, and the other joins it.
+          const pending = local.filter((r) => r.is4k === is4k && r.serverId === serverId && (r.userId === userId || r.externalId));
           const seasons = details.seasons
             .filter((s) => s.episodeCount > 0)
             .map((s) => {
@@ -180,26 +184,28 @@ export async function requestOptions(userId: string, mediaId: string, signal?: A
               const localScope = pending.filter((r) => r.seasons.includes(s.seasonNumber));
               const stored = details.mediaInfo?.seasons.find(n => n.seasonNumber === s.seasonNumber);
               const coverage = seerrSeasonCoverage(is4k ? stored?.status4k : stored?.status);
+              const asked = remote.length > 0 || localScope.length > 0;
+              const mine = remote.some((r) => r.requestedBy?.id === account.id) || localScope.some((r) => r.userId === userId);
               return {
                 number: s.seasonNumber,
-                requested: remote.length > 0 || localScope.length > 0,
-                mine:
-                  remote.some((r) => r.requestedBy?.id === account.id) ||
-                  localScope.some((r) => r.userId === userId),
+                requested: asked,
+                mine,
                 available: coverage === 'Available',
+                ...(asked && !mine && coverage !== 'Available' && coverage !== 'Blocked' ? {joins:true} : {}),
                 ...(coverage && coverage !== 'Available' ? {blockedReason:coverage}:{}),
               };
             });
+          const here = (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5;
           const requestable =
             kind === 'show'
               ? seasons.some((s) => !s.requested && !s.available && !s.blockedReason)
-              : !requested.length &&
-                !pending.length &&
-                (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) !== 5;
-          return { serverId, requestable:requestable && (remainingQuota !== 0 || queues), seasons, ...(queues ? {queues} : {}),
+              : !requested.length && !pending.length && !here;
+          const joins = kind === 'show' ? seasons.some((s) => s.joins)
+            : !requestable && !here && !requested.some((r) => r.requestedBy?.id === account.id) && !pending.some((r) => r.userId === userId);
+          return { serverId, requestable:joins || requestable && (remainingQuota !== 0 || queues), seasons, ...(queues ? {queues} : {}), ...(joins && kind !== 'show' ? {joins} : {}),
             quotaRemaining:Number.isFinite(remainingQuota) ? remainingQuota : undefined,
             available: kind === 'show' ? !!seasons.length && seasons.every(season => season.available)
-              : (is4k ? details.mediaInfo?.status4k : details.mediaInfo?.status) === 5,
+              : here,
             requested: requested.length > 0 || pending.length > 0,
           };
         };
@@ -315,6 +321,8 @@ export async function requestMedia(userId: string, input: unknown) {
       addToWatchlist: v.optional(v.boolean(), true),
       // It leaves a little later, so whoever asked can still take it back or change it before anyone sees it.
       undo: v.optional(v.boolean(), false),
+      // Admins hear of it once everyone who asked for it has watched it.
+      removeWatched: v.optional(v.boolean(), false),
     }),
     input
   );
@@ -333,7 +341,7 @@ export async function requestMedia(userId: string, input: unknown) {
           eq(mediaRequests.mediaId, data.mediaId),
           eq(mediaRequests.instanceId, data.instanceId),
           eq(mediaRequests.is4k, data.is4k),
-          sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+          stands
         )
       );
     return existing.find(matchesSelection);
@@ -380,33 +388,37 @@ export async function requestMedia(userId: string, input: unknown) {
           eq(mediaRequests.instanceId, data.instanceId),
           eq(mediaRequests.serverId, serverId),
           eq(mediaRequests.is4k, data.is4k),
-          sql`${mediaRequests.state} in ('pending','approved','processing','available')`
+          stands
         )
       );
     const remote = (destination.existing?.requests || []).filter(r => requestClaimsQuality(r,data.is4k));
+    const own = existing.filter((r) => r.userId === userId), ownRemote = remote.filter((r) => r.requestedBy?.id === destination.externalUserId);
+    // Others have these in Seerr. Whoever wants them too joins that request once this one gets there, which takes none of their quota.
+    const others = [...existing.filter((r) => r.userId !== userId && r.externalId), ...remote.filter((r) => !ownRemote.includes(r))];
+    const claimed = new Set([...others.flatMap((r) => 'userId' in r ? r.seasons : r.seasons.map((s) => s.seasonNumber))]);
     const taken = new Set([
-      ...existing.flatMap((r) => r.seasons),
-      ...remote.flatMap((r) =>
-        r.seasons.map((s) => s.seasonNumber)
-      ),
+      ...own.flatMap((r) => r.seasons),
+      ...ownRemote.flatMap((r) => r.seasons.map((s) => s.seasonNumber)),
       ...(destination.existing?.seasons || [])
-        .filter((s) => seerrSeasonCoverage(data.is4k ? s.status4k : s.status))
+        .filter((s) => { const coverage = seerrSeasonCoverage(data.is4k ? s.status4k : s.status);
+          return coverage && (coverage === 'Available' || coverage === 'Blocked' || !claimed.has(s.seasonNumber)); })
         .map((s) => s.seasonNumber),
     ]);
     const remaining = requested.filter((n) => !taken.has(n));
+    const units = item.kind === 'show' ? remaining.filter((n) => !claimed.has(n)).length : others.length ? 0 : 1;
     const quota = (data.is4k ? destination.variants.fourK : destination.variants.standard)?.quotaRemaining;
-    if (!queues && quota !== undefined && (item.kind === 'show' ? remaining.length : 1) > quota)
+    if (!queues && quota !== undefined && units > quota)
       throw new AppError(403,requestDeliveryMessages['request-quota']);
     if (
-      !existing.length &&
+      !own.length &&
       ((item.kind === 'movie' &&
-        (remote.length ||
+        (ownRemote.length ||
           (data.is4k ? destination.existing?.status4k : destination.existing?.status) === 5)) ||
         (item.kind === 'show' && !remaining.length))
     )
       throw new AppError(409,'This version or season selection is already available or requested.');
-    if (existing.length && (item.kind === 'movie' || !remaining.length)) {
-      const mine = existing.find((r) => r.userId === userId && matchesSelection(r));
+    if (own.length && (item.kind === 'movie' || !remaining.length)) {
+      const mine = own.find(matchesSelection);
       if (mine) return mine;
       throw new AppError(409,'This version or season selection has already been requested.');
     }
@@ -422,11 +434,12 @@ export async function requestMedia(userId: string, input: unknown) {
         is4k: data.is4k,
         seasons: remaining,
         serverId,
+        removeWatched: data.removeWatched,
         state: 'pending',
       })
       .returning();
-    // With an automation for requests on, the request waits here first. What lets it go queues the same job.
-    if (queues) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${request.id},'coast','new',clock_timestamp())`);
+    // With an automation for requests on, the request waits here first. What lets it go queues the same job. One that only joins others' takes nothing, so it never waits.
+    if (queues && units) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${request.id},'coast','new',clock_timestamp())`);
     else await tx.insert(outboxActions).values({
       correlationId: correlationId(context.getStore()),
       userId,
@@ -436,7 +449,7 @@ export async function requestMedia(userId: string, input: unknown) {
       ...(data.undo ? { nextAttemptAt: sql`clock_timestamp() + make_interval(secs => ${undoSeconds})` } : {}),
       createdAt: sql`clock_timestamp()`,
     });
-    made = { request: request.id, person: userId, title: data.mediaId, quota: quota ?? null, units: item.kind === 'show' ? remaining.length : 1 };
+    if (units) made = { request: request.id, person: userId, title: data.mediaId, quota: quota ?? null, units };
     if (data.addToWatchlist && !config.homeOwnerId)
       await trackInTransaction(tx, userId, {
         mediaId: data.mediaId,
@@ -455,7 +468,9 @@ const seerrCheckpointSchema=v.object({task:v.literal('seerr-sync'),scanId:uuid,
   phase:v.picklist(['scanning','missing','conflicts','complete']),offset:v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(100100)),
   next:v.pipe(v.number(),v.integer(),v.minValue(0),v.maxValue(100)),after:v.nullable(uuid)});
 type SeerrCheckpoint=v.InferOutput<typeof seerrCheckpointSchema>;
-const seerrPageSchema=v.object({task:v.literal('seerr-sync-page'),scanId:uuid,offset:v.number(),results:v.pipe(v.array(requestSchema),v.maxLength(100))});
+const seerrPageSchema=v.object({task:v.literal('seerr-sync-page'),scanId:uuid,offset:v.number(),
+  /** Of this person's own requests there are no more after it. The ones they joined come along with it. */
+  last:v.optional(v.boolean()),results:v.pipe(v.array(requestSchema),v.maxLength(200))});
 
 /** A bounded page snapshot survives slow metadata work. The scan marker is
  * separate from visible status timestamps and never proves remote deletion. */
@@ -490,7 +505,8 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
     }else{
       await guarded(async()=>{});
       const remote=await adapter.requests(point.offset,false,account);
-      page=v.parse(seerrPageSchema,{task:'seerr-sync-page',scanId:point.scanId,offset:point.offset,results:remote.results});
+      const last=remote.results.length<100,shared=last?await joinedRequests(userId,instanceId,new Set(remote.results.map(one=>String(one.id)))):[];
+      page=v.parse(seerrPageSchema,{task:'seerr-sync-page',scanId:point.scanId,offset:point.offset,last,results:[...remote.results,...shared]});
       if(execution)await guarded(async tx=>{
         await tx.insert(providerJobSnapshots).values({actionId:execution.id,connectionId:connection.id,accountGeneration:connection.accountGeneration,data:page});
         await retain(tx,point);
@@ -549,11 +565,12 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
           const remoteCreatedAt = v.is(requestTimestamp, remote.createdAt) ? new Date(remote.createdAt) : undefined;
           if(local){
             // Repair old import timestamps while retaining an earlier Coast submission time.
-            const createdAt = remoteCreatedAt && remoteCreatedAt < local.createdAt ? remoteCreatedAt : undefined;
+            const createdAt = !local.joined && remoteCreatedAt && remoteCreatedAt < local.createdAt ? remoteCreatedAt : undefined;
             const statusChanged = local.state !== state || local.playbackVerifiedSourceId !== sourceId;
             updates.push({id:local.id,state,sourceId,createdAt,changed:statusChanged});
             if (local.state!==state) notices.push({id:local.id,mediaId:local.mediaId,remoteId:remote.id,state});
-          }else if(workId)insertions.push({userId,instanceId,mediaId:workId,externalId:String(remote.id),serverId:remote.serverId,is4k:remote.is4k,seasons:entry.seasonNumbers,state,createdAt:remoteCreatedAt,observedScanId:point.scanId});
+          // One they had joined and left meanwhile is not theirs.
+          }else if(workId&&(!remote.requestedBy||remote.requestedBy.id===account.id))insertions.push({userId,instanceId,mediaId:workId,externalId:String(remote.id),serverId:remote.serverId,is4k:remote.is4k,seasons:entry.seasonNumbers,state,createdAt:remoteCreatedAt,observedScanId:point.scanId});
         }
         for (const [state, ids] of [['pending',[...pendingSourceIds].filter(id=>!readyIds.has(id))],['ready',[...readyIds]]] as const) {
           if (ids.length) await tx.update(availability).set({source:sql`${availability.source} || jsonb_build_object('coastPlaybackState', ${state}::text)`})
@@ -579,7 +596,7 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
         await notifyMany(notices.map(notice=>({userId,kind:'request',title:requestNoticeTitles[notice.state],
           body:[titles.get(notice.mediaId),notice.state==='processing'?'Coast will notify you when it is ready to watch.':undefined].filter(Boolean).join(' · ')||undefined,
           sourceKey:`seerr:${instanceId}:${notice.remoteId}:${notice.state==='available'?'playable':notice.state}`,data:{actorId:userId,subjectId:notice.id,workId:notice.mediaId,destination:`/media/${notice.mediaId}`}})),tx);
-        await retain(tx,complete?{...point,phase:page.results.length<100?'missing':'scanning',offset:point.offset+100,next:0,after:null}:{...point,next});
+        await retain(tx,complete?{...point,phase:page.last??page.results.length<100?'missing':'scanning',offset:point.offset+100,next:0,after:null}:{...point,next});
         if(complete&&execution)await tx.delete(providerJobSnapshots).where(eq(providerJobSnapshots.actionId,execution.id));
       });
       pending=[];
@@ -631,7 +648,7 @@ export async function refreshRequests(userId:string,instanceId:string,expected?:
   }
   while(point.phase==='missing'){
     const previous=await db.select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),eq(mediaRequests.instanceId,instanceId),
-      sql`${mediaRequests.externalId} is not null`,sql`${mediaRequests.state}<>'cancelled'`,sql`${mediaRequests.observedScanId} is distinct from ${point.scanId}::uuid`,
+      sql`${mediaRequests.externalId} is not null`,eq(mediaRequests.joined,false),sql`${mediaRequests.state}<>'cancelled'`,sql`${mediaRequests.observedScanId} is distinct from ${point.scanId}::uuid`,
       point.after?sql`${mediaRequests.id}>${point.after}::uuid`:undefined)).orderBy(asc(mediaRequests.id)).limit(100);
     if(!previous.length){await guarded(tx=>retain(tx,{...point,phase:'conflicts',after:null}));await jobCheckpoint();continue;}
     for(const request of previous){
@@ -759,6 +776,7 @@ export async function manageRequest(
   }
   if(action!=='cancel'&&request.state!=='pending')throw new AppError(409,action==='change'?'This request was answered already.':'Only pending requests can be approved or declined.');
   if (action === 'change' && request.userId !== userId) throw new AppError(403, 'Only whoever asked can change a request.');
+  if (request.joined && (action === 'change' || more.seasons)) throw new AppError(409, 'Someone else asked for this, so its seasons can’t be changed here.');
   const scope = action === 'change' || action === 'approve' && more.seasons ? await changedScope(userId, request, action === 'change' ? more : { seasons: more.seasons }) : undefined;
   if (action === 'change' && !scope) return;
   if (!request.externalId) {
@@ -812,6 +830,11 @@ export async function manageRequest(
       : action !== 'change' && !manager
   )
     throw new AppError(403,action==='cancel'?'Cancel your own pending request or use an account with Seerr Manage Requests permission.':'Your connected Seerr account needs Manage Requests permission.','seerr_manage_requests_required');
+  // Whoever joined someone's request only leaves it. In Seerr nothing changes.
+  if (request.joined && action === 'cancel') {
+    await getDb().update(mediaRequests).set({ state: 'cancelled', updatedAt: new Date() }).where(and(eq(mediaRequests.id, requestId), eq(mediaRequests.joined, true)));
+    return;
+  }
   await enqueueAction({
     userId,
     connectionId: connection.id,
@@ -859,23 +882,38 @@ export async function executeSeerrRequest(action: OutboxAction, resolveAccount: 
   const { adapter, account, scope, homeQuotaRemaining } = await resolveAccount(action.userId,request.instanceId,queuedSeerrAccount(action));
   if (config.homeOwnerId && (!homeQuotaRemaining || !canRequest(account.permissions,mapping.kind,request.is4k)))
     throw new PermanentActionError('This version is outside your household request permissions.');
-  const delivery = await adapter.create({kind:mapping.kind,tmdbId:mapping.id,
-    is4k:request.is4k,seasons:mapping.season===null?request.seasons:[1],serverId:request.serverId ?? undefined},
+  const scoped = {kind:mapping.kind,tmdbId:mapping.id,is4k:request.is4k,seasons:mapping.season===null?Array.from(request.seasons):[1],serverId:request.serverId ?? undefined};
+  const delivery = await adapter.create(scoped,
     homeQuotaRemaining ? async units => {
       if (units > await homeQuotaRemaining(mapping.kind,request.is4k))
         throw new ProviderActionError(requestDeliveryMessages['request-quota'],'request-quota');
     } : undefined).catch(async cause => {
       // A request that waited its turn and still finds no quota goes back to waiting. It is not lost and not failed.
       if (cause instanceof ProviderActionError && cause.code === 'request-quota' && await (await automationEngine()).refused(request.id)) return undefined;
+      // Others asked for all of it already.
+      if (cause instanceof ProviderActionError && cause.code === 'request-covered') return {covered:cause};
       throw cause;
     });
   if (!delivery) return;
+  const made = 'request' in delivery ? delivery : undefined, rest = scoped.seasons.filter(season => !made?.seasons.includes(season));
+  // What others have there is wanted by this person too: it is followed and answered with theirs, and asked for only once.
+  const joins = !made || rest.length ? await adapter.claims({...scoped,seasons:rest},account.id) : [];
+  if ('covered' in delivery && !joins.length) throw delivery.covered;
   await getDb().transaction(async tx => {
     await assertSeerrAccount(tx,scope);
-    const state=seerrRequestState(delivery.request);
-    await tx.update(mediaRequests).set({externalId:String(delivery.request.id),seasons:mapping.season===null?delivery.seasons:[mapping.season],
-      state:state==='available'?'processing':state,updatedAt:new Date()})
-      .where(eq(mediaRequests.id,request.id));
+    const here = (seasons: number[]) => mapping.season===null ? seasons : [mapping.season];
+    const parts = [...(made ? [{...made,joined:false}] : []),...joins.map(one => ({...one,joined:true}))];
+    for (const [index,part] of parts.entries()) {
+      const externalId=String(part.request.id), state=seerrRequestState(part.request);
+      // Someone who joined it before for other seasons has one entry for it. What they left, or was declined, doesn't come back with it.
+      const before = part.joined ? (await tx.delete(mediaRequests).where(and(eq(mediaRequests.userId,request.userId),eq(mediaRequests.instanceId,request.instanceId),
+        eq(mediaRequests.externalId,externalId),eq(mediaRequests.joined,true),sql`${mediaRequests.id}<>${request.id}`)).returning({seasons:mediaRequests.seasons,removeWatched:mediaRequests.removeWatched,state:mediaRequests.state}))
+        .filter(one => one.state!=='cancelled' && one.state!=='declined') : [];
+      const seasons = [...new Set([...before.flatMap(one => Array.from(one.seasons)),...here(part.seasons)])].sort((a,b) => a-b);
+      const next = {externalId,seasons,joined:part.joined,removeWatched:request.removeWatched||before.some(one => one.removeWatched),state:state==='available' ? 'processing' as const : state,updatedAt:new Date()};
+      if (!index) await tx.update(mediaRequests).set(next).where(eq(mediaRequests.id,request.id));
+      else await tx.insert(mediaRequests).values({userId:request.userId,mediaId:request.mediaId,instanceId:request.instanceId,serverId:request.serverId,is4k:request.is4k,createdAt:request.createdAt,...next});
+    }
   });
 }
 
@@ -933,7 +971,46 @@ export async function executeSeerrManagement(action: OutboxAction, resolveAccoun
       ...(data.action==='cancel' ? {} : answered(action.userId,data.action==='decline' ? data.reason : undefined))}).where(eq(mediaRequests.id,request.id));
     if (desired!=='cancelled' && request.userId!==action.userId)
       await tellAnswer(tx,request,desired,data.action==='decline' ? data.reason : undefined);
+    // The same answer is for everyone who wants it. When its own person takes it back, the others ask for it themselves.
+    const others = await tx.select().from(mediaRequests).where(and(eq(mediaRequests.instanceId,request.instanceId),eq(mediaRequests.externalId,request.externalId!),
+      sql`${mediaRequests.id}<>${request.id}`,sql`${mediaRequests.state} in ('pending','approved','processing')`));
+    for (const other of others) {
+      if (desired==='cancelled' && action.userId===request.userId) { await askInstead(tx,other.id); continue; }
+      const kept = picked && other.seasons.length ? other.seasons.filter(season => picked.includes(season)) : Array.from(other.seasons);
+      const state = picked && other.seasons.length && !kept.length ? 'declined' : desired;
+      await tx.update(mediaRequests).set({state,updatedAt:new Date(),...(kept.length ? {seasons:kept} : {}),
+        ...(state==='cancelled' ? {} : answered(action.userId,state==='declined' ? data.reason : undefined))}).where(eq(mediaRequests.id,other.id));
+      if (state!=='cancelled' && other.userId!==action.userId) await tellAnswer(tx,other,state,state==='declined' ? data.reason : undefined);
+    }
   });
+}
+
+/** A joined request whose own is gone becomes one of its own: it goes to Seerr like any other, or waits for its automations first. */
+async function askInstead(tx: Pick<Database,'execute'|'update'|'insert'>, id: string) {
+  const [mine] = await tx.update(mediaRequests).set({externalId:null,joined:false,state:'pending',observedScanId:null,answeredAt:null,answeredBy:null,updatedAt:new Date()})
+    .where(and(eq(mediaRequests.id,id),eq(mediaRequests.joined,true),sql`${mediaRequests.state} in ('pending','approved','processing')`)).returning();
+  if (!mine) return;
+  if (await (await automationEngine()).gated()) await tx.execute(sql`insert into request_holds(request_id,automation_id,why,turn) values(${id},'coast','new',clock_timestamp())
+    on conflict (request_id) do update set automation_id='coast', why='new', retry_at=now(), released_at=null`);
+  else await tx.execute(sql`insert into outbox_actions(user_id,connection_id,kind,payload,created_at)
+    select ${mine.userId}::uuid,id,'seerr.request',jsonb_build_object('requestId',${id}::text),clock_timestamp() from provider_connections
+    where user_id=${mine.userId} and instance_id=${mine.instanceId} and status='connected' order by created_at limit 1`);
+}
+
+/** How the requests of others that this person joined stand now. Seerr shows them only to whoever may see all, so the server looks itself: a hundred at a time, any of them, so that with more than that each has its turn. */
+async function joinedRequests(userId: string, instanceId: string, own: ReadonlySet<string>) {
+  const all = (await getDb().select().from(mediaRequests).where(and(eq(mediaRequests.userId,userId),eq(mediaRequests.instanceId,instanceId),eq(mediaRequests.joined,true),
+    sql`${mediaRequests.externalId} is not null`,sql`${mediaRequests.state} in ('pending','approved','processing')`)).orderBy(sql`random()`).limit(100)).filter(row => !own.has(row.externalId!));
+  if (!all.length) return [];
+  const reader = await readerOf(instanceId), found: SeerrRequest[] = [];
+  for (const row of all) {
+    const remote = await reader.requestDetails(Number(row.externalId)).catch((cause: unknown) => { if (cause instanceof ProviderHttpError && cause.status===404) return undefined; throw cause; });
+    const numbers = remote?.seasons.map(season => season.seasonNumber) ?? [], anthology = row.seasons.length ? (await requestIdentity(row.mediaId))?.season ?? null : null;
+    // It was taken back, or no longer has all this person wants of it.
+    if (!remote || (anthology===null ? row.seasons : [1]).some(season => row.seasons.length && !numbers.includes(season))) await getDb().transaction(tx => askInstead(tx,row.id));
+    else found.push(remote);
+  }
+  return found;
 }
 
 /** Whoever asked hears the answer, with what was said along with a no. The key is the one a later scan would use, so it is said once. */

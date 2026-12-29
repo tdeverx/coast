@@ -1,6 +1,7 @@
 // What stands next to each other in Activity and is of one kind is one row, until someone opens it. The order stays by time.
 import type { Face, Moment } from 'coastal';
-import { count, kinOf, names, reacted, type Kin, type Told, type Words } from './kinds';
+import { many as count } from '../when';
+import { kinOf, names, reacted, type Kin, type Told, type Words } from './kinds';
 
 /** One thing that happened, as it stands in Activity. */
 export type One = { id: string; told: Told; moment: Moment; /** What is in it, for one notice about several. */ parts?: Moment[] };

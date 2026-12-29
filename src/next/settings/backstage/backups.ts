@@ -1,7 +1,9 @@
 import type { BackupStatus } from '#lib/backups/model.js';
+import { time } from '../../when';
+import { written } from 'coastal/plain';
 
 const size = (bytes: number) => `${(bytes / 1024 ** 2).toLocaleString('en-GB', { maximumFractionDigits: 1 })} MB`;
-const when = (date: string) => new Date(date).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const when = (date: string) => `${written(new Date(date), { day: 'numeric', month: 'long' })} at ${time(date)}`;
 /** How it stands with the backups, in one line. */
 export function lines({ available, policy, state: now, error, latest }: BackupStatus) {
   if (!available) return 'Only with the database Coast brings itself';

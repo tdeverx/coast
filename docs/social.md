@@ -38,11 +38,17 @@ The faces on a title open who has it, with what each of them did, and lead to th
 
 The owner sets one picture, a poster wall or a colour from a picture. The picture picker uses the owner's enabled favourites in their saved order. A chosen picture keeps its work ID when the order changes. The top of the new profile does not follow recent activity. The owner can also change the introduction and whether to show the date, their friend count and what they are doing now. The last switch cannot override presence privacy.
 
-Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. Only the owner sees their Friends row. Profiles do not list mutual friends. A closed profile is read-only. A friend looking at it can see their existing connection, with no art, introduction or rows. They can ask to see it. That gives the owner one notice, at most one in 30 days from each friend, which leads to the privacy settings. It disappears once the profile is open or the friendship ends. Nobody hears that it was left unanswered.
+Pictures selected here respect both the favourites section and the category. Cards use the viewer's own availability. Only the owner sees their Friends row and the lists they made. For You leaves those lists out. Profiles do not list mutual friends. A closed profile is read-only. A friend looking at it can see their existing connection, with no art, introduction or rows. They can ask to see it. That gives the owner one notice, at most one in 30 days from each friend, which leads to the privacy settings. It disappears once the profile is open or the friendship ends. Nobody hears that it was left unanswered.
 
 Without a chosen picture and without favourites, the picture is the movie or show with the owner's highest rating, the oldest of those first. It follows the ratings section.
 
 The owner can see their own profile as a friend does. The server decides what is shared for the friend who uses the most kinds of media, and every card stays the owner's own. Nothing about that friend, their progress or their settings is in the answer. Progress is left out there when only part of it is shared. A home member has the same visibility rules as any other account. Managed profiles cannot take part.
+
+## Someone's history
+
+`/profile/{username}?view=history` is everything someone watched, heard, read and played, newest first and by month, in the same grid as the library. Episodes of one show, songs of one album and sessions of one game on one day are one card. The reader's own time zone decides what a day is. It can be narrowed to a type, a genre, this month, this year or a year before, and to first times or repeats.
+
+`GET /api/v1/profile/history?username&zone` answers it. The owner always sees their own. For anyone else the profile's audience, its history section and each category are checked, as on the profile itself, and it answers 404 when nothing of it is shared. Audiobooks that Coast couldn't match to a book are shown to their owner only.
 
 ## Website access and profile audience
 

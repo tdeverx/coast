@@ -13,6 +13,8 @@
   import { useBar } from '../search/bar.svelte';
   import NoneLike from './NoneLike.svelte';
   import Nothing from './Nothing.svelte';
+  import { month as named, weekday } from '../when';
+  import { written } from 'coastal/plain';
   let { known }: { known?: Known } = $props();
   const bar = useBar();
   const set = untrack(() => keptOn<{ kind: Of }>('calendar', page.data.user?.id ?? '', { kind: '' })), of = $derived(set.said.kind);
@@ -33,12 +35,12 @@
   const monthOf = (week: number) => {
     if (!few) return monthIn(ahead.first, week);
     const at = weeks.indexOf(week), own = (week: number) => dayAt(ahead.first, [...days.keys()].filter((day) => Math.floor(day / 7) === week).sort((a, b) => a - b)[0] ?? week * 7), date = own(week);
-    return at > 0 && own(weeks[at - 1]!).getMonth() === date.getMonth() ? undefined : { name: date.toLocaleDateString('en-GB', { month: 'long' }), day: week * 7 };
+    return at > 0 && own(weeks[at - 1]!).getMonth() === date.getMonth() ? undefined : { name: written(date, { month: 'long' }), day: week * 7 };
   };
-  const daysOf = (week: number) => Array.from({ length: 7 }, (_, i) => { const day = week * 7 + i, date = dayAt(ahead.first, day), all = days.get(day); return { id: String(day), name: day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : date.toLocaleDateString('en-GB', { weekday: few ? 'short' : 'long' }), number: date.getDate(), art: all?.find(({ art }) => art)?.art, free: !all?.length }; });
+  const daysOf = (week: number) => Array.from({ length: 7 }, (_, i) => { const day = week * 7 + i, date = dayAt(ahead.first, day), all = days.get(day); return { id: String(day), name: day === 0 ? 'Today' : day === 1 ? 'Tomorrow' : weekday(date, few ? 'short' : 'long'), number: date.getDate(), art: all?.find(({ art }) => art)?.art, free: !all?.length }; });
   /** The week at the top of the screen. The page has no title: the search says its month. Today's for the first week, and further on the one it ends in, which is also where a month's name stands. */
   let at = $state(0);
-  const month = $derived.by(() => { const date = dayAt(ahead.first, at && at * 7 + 6); return date.toLocaleDateString('en-GB', { month: 'long', ...(date.getFullYear() !== ahead.first.getFullYear() && { year: 'numeric' }) }); });
+  const month = $derived.by(() => { const date = dayAt(ahead.first, at && at * 7 + 6); return named(date, ahead.first); });
   $effect(() => { bar.spot = month; });
   const none = $derived(few && ahead.over && !of && !weeks.length);
 </script>

@@ -6,12 +6,12 @@ export async function presence(userId:string) {
  select user_id,media_id as work_id,'playback' as source,updated_at as observed_at,expires_at,0 as priority,position_seconds,duration_seconds from playback_sessions where share_id is null and state='active' and expires_at>now() and updated_at>now()-interval '2 minutes'
  union all select b.user_id,b.work_id,'reading',b.updated_at,b.expires_at,0,case when b.location->>'format'='epub' then (b.location->>'fraction')::real else (b.location->>'page')::real end,case when b.location->>'format'='epub' then 1 else (b.location->>'total')::real end from reading_sessions b left join provider_connections c on c.id=b.connection_id left join provider_instances i on i.id=c.instance_id where b.share_id is null and b.closed_at is null and b.expires_at>now() and b.updated_at>now()-interval '2 minutes' and (b.connection_id is null or c.status='connected' and i.enabled and c.account_generation=b.account_generation)
  union all select user_id,work_id,'checkin',created_at,expires_at,1,null,null from social_checkins where state='active' and expires_at>now()
- union all select s.owner_id,s.work_id,case when s.target='vrchat' then 'vrchat-share' else 'share' end,p.updated_at,s.expires_at,2,
+ union all select s.owner_id,s.work_id,case when s.target='vrchat' then 'vrchat-share' else 'share' end,p.updated_at,p.expires_at,2,
    case when s.target='vrchat' then nullif(p.played_seconds,0) else p.position_seconds end,p.duration_seconds
  from playback_shares s join share_viewers v on v.share_id=s.id join playback_sessions p on p.id=v.playback_id
  join provider_connections c on c.id=s.connection_id and c.user_id=s.owner_id join provider_instances i on i.id=c.instance_id
  join users owner on owner.id=s.owner_id
- where s.track_progress and s.revoked_at is null and s.expires_at>now() and p.expires_at>now() and p.state='active'
+ where s.track_progress and s.revoked_at is null and p.expires_at>now() and p.state='active'
    and p.updated_at>now()-interval '2 minutes' and v.ended_at is null and v.last_seen_at>now()-${viewerIdleSeconds}*interval '1 second'
    and coast_feature_enabled(s.owner_id,'sharing') and (not s.together or coast_feature_enabled(s.owner_id,'parties'))
    and coast_feature_enabled(owner.id,'sharing')

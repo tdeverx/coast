@@ -1,12 +1,14 @@
 <!-- `Tile`s of every size on one grid, four parts wide. The first ones come with the list. After that, each new one comes into focus by itself. -->
 <script lang="ts" generics="T extends TileContent">
   import type { Snippet } from 'svelte';
+  import type { Attachment } from 'svelte/attachments';
   import { useMotion } from '../materials/linked.svelte';
+  import { nearScreen } from '../materials/near';
   import Text from './Text.svelte';
   import Tile from './Tile.svelte';
   import Waiting from './Waiting.svelte';
   import type { TileContent } from './tile';
-  let { tiles, lit, now = true, empty, loading = 0, onpick, onpoint, end: last, under, lower, card, carded }: {
+  let { tiles, lit, now = true, empty, loading = 0, onend, onpick, onpoint, end: last, under, lower, card, carded }: {
     tiles: T[];
     /** Which one the keys are on. */
     lit?: number;
@@ -16,6 +18,8 @@
     empty: string | Snippet;
     /** How many more are on their way, like from somewhere else. While there are, it does not say there is nothing. */
     loading?: number;
+    /** Those on their way are about to come into sight, so they can be asked for. Said again whenever the tiles changed and that is still so. */
+    onend?: () => void;
     onpick: (tile: T) => void;
     /** The pointer is on this one, to take the keys along. */
     onpoint?: (at: number) => void;
@@ -33,6 +37,8 @@
   const { arrive } = useMotion();
   let there = false;
   $effect(() => { there = true; });
+  /** Looked at anew for other tiles, since what was in sight may not have moved. */
+  const ends = (_: T[]): Attachment<HTMLElement> => (node) => nearScreen(node, (near) => { if (near) onend?.(); });
 </script>
 
 <!-- A name over some of them looks like the title of `Cells`, wherever the two stand. -->
@@ -47,7 +53,7 @@
       {#snippet low()}{@render under?.(tile)}{/snippet}
     </div>
   {:else}{#if !loading}{#if typeof empty === 'string'}{@render above(empty, false)}{:else}<div class="slot" {@attach arrive(() => there)}>{@render empty()}</div>{/if}{/if}{/each}
-  {#if loading}<div class="slot"><Waiting as="tiles" many={loading} /></div>{/if}
+  {#if loading}<div class="slot" {@attach now && ends(tiles)}><Waiting as="tiles" many={loading} /></div>{/if}
 </div>
 
 <style>

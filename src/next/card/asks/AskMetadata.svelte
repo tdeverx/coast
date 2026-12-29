@@ -1,7 +1,7 @@
 <!-- What an admin writes over what the providers say about a title, for everyone. A locked line cannot be changed by anyone for themselves. -->
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { Button, Cell, Cells, Dialog, Empty, Field, Swap, Switch } from 'coastal';
+  import { Button, Cell, Cells, Dialog, Empty, Field, Swap, Switch, written as shortly } from 'coastal';
   import { api, change } from '#lib/ui/client.js';
   import { displayLabel } from '#lib/ui/labels.js';
   import { createOperation } from '#lib/ui/operation.svelte.js';
@@ -38,7 +38,7 @@
         </Cells>
         {#if now.data.snapshots?.length}
           <Cells material="fill" title="From the providers">
-            {#each now.data.snapshots as { provider, updatedAt } (provider)}<Cell icon="server" label={displayLabel(provider)} value={new Date(updatedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })} />{/each}
+            {#each now.data.snapshots as { provider, updatedAt } (provider)}<Cell icon="server" label={displayLabel(provider)} value={shortly(new Date(updatedAt), { day: 'numeric', month: 'short' })} />{/each}
           </Cells>
         {/if}
       {/if}

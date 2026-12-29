@@ -155,22 +155,22 @@ run('a change after someone answered leaves the answer, and another quality is a
 run('a show asked for from now on asks for a season that is new, once, and never for one that was refused', async () => {
   await clear();
   await ask({ seasons: [3], state: 'declined' });
-  expect(await followShow(ann.user.id, { mediaId: show, on: true })).toEqual({ follows: true });
-  expect((await requestAbout(ann.user.id, show)).follows).toBe(true);
+  expect(await followShow(ann.user.id, { mediaId: show, on: true })).toEqual({ follows: 'new' });
+  expect((await requestAbout(ann.user.id, show)).follows).toBe('new');
   const variant = { serverId: 0, requestable: true, available: false, requested: false, seasons: [1, 2, 3, 4].map((number) => ({ number, requested: false, mine: false, available: number === 2 })) };
   const asked: unknown[] = [], options = (async () => [{ instanceId: seerr.id, variants: { standard: variant, fourK: null } }]) as never, take = (async (_: string, input: unknown) => { asked.push(input); }) as never;
-  await askNewSeasons(ann.user.id, seerr.id, options, take);
-  expect(asked).toEqual([]);
-  await getSql()`update request_follows set checked_at = now() - interval '2 days'`;
+  // A season that is announced already is new too, so the first look comes right away, and the next one a day later.
   await askNewSeasons(ann.user.id, seerr.id, options, take);
   await askNewSeasons(ann.user.id, seerr.id, options, take);
-  expect(asked).toEqual([{ mediaId: show, instanceId: seerr.id, is4k: false, seasons: [4], addToWatchlist: false }]);
+  expect(asked).toEqual([{ mediaId: show, instanceId: seerr.id, is4k: false, seasons: [4], addToWatchlist: false, removeWatched: false }]);
   expect(await followShow(ann.user.id, { mediaId: show, on: false })).toEqual({ follows: false });
 });
 
 run('all there is to ask for comes with its seasons, and a size only when the library tells one', async () => {
   const about = await requestAbout(ann.user.id, show);
   expect(about.seasons.map(({ number, item }) => [number, item?.title])).toEqual([[1, 'Season 1'], [2, 'Season 2']]);
+  // Nothing here has a picture that is only of its season, and one of the show is not passed off as such.
+  expect(about.seasons.map(({ wide }) => wide)).toEqual([undefined, undefined]);
   expect(about.collection).toBeUndefined();
   expect(await sizeOf(movie, false)).toBeUndefined();
 });

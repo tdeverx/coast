@@ -12,6 +12,7 @@
   import Lock from './Lock.svelte';
   import Picture from './Picture.svelte';
   import { safe } from './safety.svelte';
+  import { written } from 'coastal/plain';
   let { path, user, homes = mine, whose, disabled = false, onopen, onback }: {
     /** Which one, and what of it. */
     path: string[];
@@ -42,7 +43,7 @@
   const made = $derived(!!one?.libraries.length && ['complete', 'applying'].includes(one?.jellyfinStatus ?? '')), giving = $derived(homes.gives ? 'Give library access' : 'Ask for library access');
   const askPromote = () => { library = false; promoting = true; };
   const promote = async () => { promoting = false; const link = await homes.promote(id, library && made); if (link) links = [link]; };
-  const day = (at: string) => new Intl.DateTimeFormat(undefined, { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at));
+  const day = (at: string) => written(new Date(at), { weekday: 'long', day: 'numeric', month: 'long' });
   const askGive = async ({ name }: Profile) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Give ${name} your home?`, message: handsOver(preview, true), yes: 'Offer it', run: () => homes.offer(id) }; };
   const askTake = async (home: string) => { const preview = await homes.handing(id); if (preview) asker.now = { title: `Take over ${home}’s home?`, message: handsOver(preview, false), yes: 'Take it over', run: () => homes.accept(id, onback) }; };
   const askOut = ({ name }: Profile) => { asker.now = { title: `Sign ${name} out everywhere?`, message: 'Whatever plays there stops.', yes: 'Sign out', run: () => void homes.signOut(id, name) }; };

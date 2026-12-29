@@ -10,7 +10,7 @@
   import { useMaterialScene } from '../materials/liquid-glass/scene-context';
   import { resized } from '../materials/resized';
   import { throws, waits } from '../tokens/hands';
-  import Button from './Button.svelte';
+  import Arrow from './Arrow.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import Text from './Text.svelte';
   type Choice = { value: string; label: string; icon?: IconName; disabled?: boolean; href?: string; tone?: 'success' | 'warning' | 'info' | 'danger' };
@@ -20,7 +20,7 @@
     /** With `href` they are links, and the whole is a way to get round the app. With a `tone` it is in that colour while it is chosen. */
     options: Choice[];
     value: string;
-    /** A button at either end, for the one before and the one after. */
+    /** An `Arrow` at either end, for the one before and the one after. */
     arrows?: boolean;
     /** Under each other, for a side of the page. It is as high as they are together, or as there is room, and they flow under the glass where that is less. A `tone` only tints them. */
     upright?: boolean;
@@ -196,7 +196,7 @@
 {#snippet inside(option: Choice)}{#if item}{@render item(option)}{:else}{#if option.icon}<Icon name={option.icon} size={size === 'small' ? 'small' : undefined} />{/if}{#if !(bare && option.icon)}<Text role={size === 'small' ? 'small' : 'body'} counts={upright}>{option.label}</Text>{/if}{/if}{/snippet}
 
 {#snippet whole()}<div class="row" class:upright data-size={size}>
-  {#if arrows}<Button bare material="none" icon="left" label="The one before" onclick={() => go(-1)} />{/if}
+  {#if arrows}<Arrow way="back" label="The one before" onclick={() => go(-1)} />{/if}
   <!-- `data-lg-segmented` tells the glass that what is written here is recoloured by what passes over it. -->
   <svelte:element this={leads ? 'nav' : 'div'} class="track" class:flowing data-body role={leads ? undefined : 'radiogroup'} aria-orientation={upright && !leads ? 'vertical' : undefined} aria-label={label} tabindex="-1" data-lg-segmented bind:this={track} onkeydown={key}>
     <!-- svelte-ignore a11y_no_static_element_interactions (a hand on it only moves it) -->
@@ -213,7 +213,7 @@
       </div>
     </div>
   </svelte:element>
-  {#if arrows}<Button bare material="none" icon="right" label="The one after" onclick={() => go(1)} />{/if}
+  {#if arrows}<Arrow way="on" label="The one after" onclick={() => go(1)} />{/if}
 </div>{/snippet}
 
 {#if connected === undefined}{@render whole()}{:else}<div data-lg-piece data-connected={connected} inert={connected} {@attach connect}>{@render whole()}</div>{/if}

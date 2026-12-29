@@ -30,6 +30,7 @@ const viewOptionsSchema = v.object({
   limit: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(500))),
   kind: v.optional(v.picklist(['movie', 'show', 'season', 'episode', 'collection'])),
   availableFirst: v.optional(v.boolean(), false),
+  yoursFirst: v.optional(v.boolean(), false),
   editionName: v.optional(v.pipe(v.string(),v.minLength(1),v.maxLength(500))),
   airedProgress: v.optional(v.boolean(), false),
   progressPresentation: v.optional(v.picklist(['continue', 'next', 'paused', 'saved'])),
@@ -145,6 +146,9 @@ export function hasPermittedWorkSource(userId: string, category?: string) {
   return category && category !== 'screen' ? source : or(hasPermittedMediaSource(userId), source);
 }
 
+/** The same, but only by what can be played or opened itself: a recording of a book is not its text. */
+export const hasPermittedCopy = (userId: string) => or(sql`${s.works.id} in (select permitted.media_id from (${permittedMediaSources(userId)}) permitted)`, workSource(userId, 'copy'))!;
+
 /** The same answer as `hasPermittedWorkSource`, for a few titles at a time: it looks from each title, not through all the viewer can play. */
 export async function permittedWorkSources(userId: string, ids: string[], category?: string): Promise<Set<string>> {
   if (!ids.length) return new Set();
@@ -202,6 +206,8 @@ export async function mediaViews(
     limit?: number;
     kind?: string;
     availableFirst?: boolean;
+    /** What they have something with counts as much as what can be played, so a limit cuts neither. */
+    yoursFirst?: boolean;
     editionName?: string;
     airedProgress?: boolean;
     progressPresentation?: ProgressPresentation;
@@ -245,7 +251,7 @@ export async function mediaViews(
       )
     )
     .orderBy(
-      ...(options.availableFirst ? [desc(hasPermittedMediaSource(viewerId))] : []),
+      ...(options.yoursFirst ? [desc(sql`(${hasPermittedMediaSource(viewerId)} or exists(select 1 from tracking_state mine where mine.user_id=${viewerId} and mine.media_id=${s.media.id}))`)] : options.availableFirst ? [desc(hasPermittedMediaSource(viewerId))] : []),
       ...(search && options.query ? [desc(sql`greatest(${search.rank},
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`ms.title`, sql`ms.original_title`)], [sql`ms.title`, sql`ms.original_title`]).rank}) from metadata_snapshots ms where ms.media_id=${s.media.id}),0),
         coalesce((select max(${searchSql(options.query, [searchDocument(sql`mo.title`, sql`mo.original_title`)], [sql`mo.title`, sql`mo.original_title`]).rank}) from metadata_overrides mo where mo.media_id=${s.media.id}),0),

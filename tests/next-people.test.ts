@@ -4,6 +4,9 @@ import { openAreas } from '../src/lib/auth/admin-areas';
 import { inviteDraftSchema } from '../src/lib/auth/invites';
 import { rightOf, rights, type Sheet } from '../src/lib/auth/rights';
 import { about, blank, bodyOf, changesLine, choices, counted, didWords, differs, endOf, held, iconOf, inside, lengths, lines, meant, member, missedWords, outside, picked, reach, reachCount, refuses, runners, said, seen, sheetOf, terms, told, underway, until, valueOf, withAccount, type Did, type Someone } from '../src/next/people/access';
+import { writeAs } from 'coastal/plain';
+
+writeAs('en-GB');
 
 const now = new Date(2026, 0, 31, 20, 15), server = '11111111-1111-4111-8111-111111111111', library = 'a'.repeat(32);
 const someone = (id: string, more: Partial<Someone> = {}): Someone => ({ id, username: id, name: null, avatar: null, role: 'user', owner: false, groupId: null, disabled: false, expiresAt: null, seenAt: null, managed: false, homeOf: null, exceptions: 0, createdAt: now.toISOString(), mayChange: true, ...more });

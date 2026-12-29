@@ -7,6 +7,7 @@ import { invitationItem } from '#lib/sharing/invitation-item.js';
 import type { MediaView } from '#lib/ui/types.js';
 import { long } from '../card/badges';
 import { placeOf, type Detail } from '../title/pages';
+import { time } from '../when';
 
 export type Card = Awaited<ReturnType<typeof sharedPresentation>>;
 export type Shared = Omit<Awaited<ReturnType<typeof sharedDetailsState>>, 'cast'>;
@@ -52,7 +53,6 @@ const skies: Record<Trouble, { name: string; sky: SkyName; story: string }> = {
 };
 export const skyOf = (trouble: Trouble): Featured => ({ id: trouble, ...skies[trouble] });
 
-const time = (at: Date) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at);
 /** by hand: from here on people call it tonight */
 const EVENING = 17;
 /** Tonight, Today, Tomorrow. A time is never further away than a day. */

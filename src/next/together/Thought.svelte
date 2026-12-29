@@ -5,10 +5,11 @@
   import { useHub } from '../hub/hub.svelte';
   import { about, type Said } from './model';
   import { face, lineOf, placeOf } from './words';
+  import { many } from '../when';
   let { one, on }: { one: Said; on?: 'person' | 'thing' } = $props();
   const hub = useHub();
   const { title, word } = $derived(one);
-  const stars = $derived(word.stars === 1 ? '1 star' : `${word.stars} stars`);
+  const stars = $derived(many(word.stars ?? 0, 'star'));
   const line = $derived(word.kind === 'comment' ? placeOf(word.place) : [
     on ? '' : word.username, word.sealed ? 'The words wait until you finish it' : word.body ? stars : `${stars}, no words`,
   ].filter(Boolean).join(' · '));

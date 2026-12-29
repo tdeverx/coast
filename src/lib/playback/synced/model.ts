@@ -31,15 +31,32 @@ export const tooFarSeconds=30;
 export function timelinePosition(room:Pick<RoomState,'positionSeconds'|'paused'|'bufferingPaused'|'updatedAt'|'durationSeconds'>,now:number) {
   return Math.min(room.durationSeconds,Math.max(0,room.positionSeconds+(!room.paused&&!room.bufferingPaused?Math.max(0,now-Date.parse(room.updatedAt))/1000:0)));
 }
+/** An iPhone takes seconds from a jump until the picture moves again, and jumping once more only puts it further behind. */
+const slowLandingSeconds=1,longestLandingSeconds=8,chaseSeconds=6,jumpCountsMs=60_000;
+type Follower={currentSeconds:number;seeking:boolean;
+  /** How long this player's last jump took until its picture moved, and how long ago that jump was. */
+  landingSeconds?:number;sinceJumpMs?:number};
+type Followed={positionSeconds:number;force?:boolean;close?:boolean;paused?:boolean};
 /**
  * What a player does to follow the party. A jump set while another is still under way can be lost by the browser's own
  * player, which then reads on from where it was and never arrives, so the party waits for it for ever. The player waits
- * for the jump it is in, and is asked again once it has landed.
+ * for the jump it is in, and is asked again once it has landed. After a jump it plays a little faster for what is left
+ * (`chase`), and where it landed too far ahead it holds until the party is there.
  */
-export function alignStep(player:{currentSeconds:number;seeking:boolean},party:{positionSeconds:number;force?:boolean;close?:boolean}):'seek'|'wait'|'stay' {
-  if(!party.force&&Math.abs(player.currentSeconds-party.positionSeconds)<=(party.close?linedUpSeconds:inSyncSeconds))return 'stay';
-  return player.seeking?'wait':'seek';
+export function alignStep(player:Follower,party:Followed):'seek'|'wait'|'stay'|'chase'|'hold' {
+  const behind=party.positionSeconds-player.currentSeconds,landing=player.landingSeconds??0;
+  if(!party.force&&Math.abs(behind)<=(party.close&&landing<slowLandingSeconds?linedUpSeconds:inSyncSeconds))return 'stay';
+  if(player.seeking)return 'wait';
+  if(party.force||party.paused||(player.sinceJumpMs??Infinity)>jumpCountsMs)return 'seek';
+  if(behind<0&&-behind<=landing+inSyncSeconds)return 'hold';
+  return behind>0&&behind<=chaseSeconds&&landing>=slowLandingSeconds?'chase':'seek';
 }
+/** Where a jump goes, so that the player stands at the party's place once its picture moves. */
+export function jumpTarget(party:Followed,landingSeconds:number){return party.positionSeconds+(party.force||party.paused?0:landingSeconds);}
+/** What a jump cost: the time until the picture moved, without what it has played since. */
+export function landingTime(elapsedMs:number,playedSeconds:number){return Math.max(0,Math.min(longestLandingSeconds,elapsedMs/1000-playedSeconds));}
+/** Small differences are played away. Nobody hears it. */
+export function followRate(behind:number,chasing=false){const far=Math.abs(behind);return far<=0.25?1:1+Math.sign(behind)*(chasing?0.12:far>0.5?0.06:0.03);}
 export function compatibleSource(room:{mediaId:string;mediaType:string;edition:string;durationSeconds:number},playback:{mediaId:string;mediaType:string;edition:string|null;durationSeconds:number|null}) {
   return room.mediaId===playback.mediaId && room.mediaType===playback.mediaType && room.edition===(playback.edition||'') && room.durationSeconds>0 && !!playback.durationSeconds && Math.abs(room.durationSeconds-playback.durationSeconds)<=2;
 }

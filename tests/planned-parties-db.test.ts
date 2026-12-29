@@ -171,6 +171,14 @@ run('whoever comes suggests, others would like that too, and the host puts it on
   await expect(partyCommand(ana, quiet.id, { action: 'like', titleId: movies[1], on: true })).rejects.toMatchObject({ status: 403 });
 });
 
+run('how it keeps together is kept, and a plan without it gets what a party has by itself', async () => {
+  const lets = { bring: false, suggest: true, control: false }, plan = { titles: [movies[0]!], friends: [ana], startsAt: at(5) };
+  expect((await planParty(host, { ...plan, lets })).lets).toEqual({ ...lets, ready: false, waits: true, drops: 'transfer' });
+  const own = { ...lets, ready: true, waits: false, drops: 'wait' as const };
+  expect((await planParty(host, { ...plan, lets: own })).lets).toEqual(own);
+  await expect(planParty(host, { ...plan, lets: { ...lets, drops: 'never' } })).rejects.toThrow();
+});
+
 run('someone who comes brings a friend of the host, only where that is allowed', async () => {
   const lets = { bring: true, suggest: false, control: false }, party = await planParty(host, { titles: [movies[0]!], friends: [ana], startsAt: at(5), lets });
   const bring = (friendId: string, id = party.id) => partyCommand(ana, id, { action: 'bring', friendId });
@@ -184,4 +192,34 @@ run('someone who comes brings a friend of the host, only where that is allowed',
   expect((await told(host)).at(-1)!.title).toMatch(/brings theo/);
   const closed = await planParty(host, { titles: [movies[0]!], friends: [ana], startsAt: at(5) });
   await expect(bring(theo, closed.id)).rejects.toMatchObject({ status: 403 });
+});
+
+run('shows, music, books and comics can be on too, as far as they are here', async () => {
+  const db = getSql(), config = await getConfig();
+  await db`update system_settings set value=${{ ...config, experimentalPlanning: true, experimentalParties: true, experimentalMusic: true, experimentalBooks: true, experimentalComics: true }}::jsonb where key='coast'`;
+  const [connection] = await db`select id,instance_id from provider_connections where user_id=${host}`, made: Record<string, string> = {};
+  const add = async (category: string, kind: string, title: string, here = true) => {
+    const [{ id }] = await db`insert into works(category,kind) values(${category},${kind}) returning id`; made[title] = id;
+    if (category === 'screen') await db`insert into media(id,kind,title) values(${id},${kind},${title})`;
+    else if (category === 'music') await db`insert into music_works(id,kind,title) values(${id},${kind},${title})`;
+    else await db`insert into reading_works(id,provider,external_id,source_url,kind,title) values(${id},'openlibrary',${title},'https://books.test',${kind},${title})`;
+    if (!here) return id;
+    const [item] = await db`insert into provider_items(instance_id,external_id,media_id,kind) values(${connection.instance_id},${title},${id},${kind}) returning id`;
+    await db`insert into availability(user_id,connection_id,media_id,provider_item_id,verified_at) values(${host},${connection.id},${id},${item.id},now())`;
+    return id;
+  };
+  const show = await add('screen', 'show', 'Quartz show', false), episode = await add('screen', 'episode', 'Quartz pilot');
+  await db`insert into shows(media_id) values(${show})`;
+  await db`insert into episodes(media_id,show_id,season_number,episode_number) values(${episode},${show},1,1)`;
+  for (const [category, kind] of [['music', 'album'], ['music', 'track'], ['book', 'book'], ['comic', 'comic']] as const) await add(category, kind, `Quartz ${kind}`);
+  await add('book', 'book', 'Quartz away', false);
+  const found = await partyChoices(host, new URL(`http://coast/?friend=${ana}&q=quartz`));
+  expect(found.titles.map(({ title }) => title)).toEqual(['Quartz album', 'Quartz book', 'Quartz comic', 'Quartz show', 'Quartz track']);
+  expect(found.titles.map(({ id }) => id)).toEqual(['album', 'book', 'comic', 'show', 'track'].map((kind) => made[`Quartz ${kind}`]!));
+  await wants(ana, show); await db`insert into reading_progress(user_id,work_id,state) values(${ana},${made['Quartz book']!},'planned')`;
+  expect((await choices(ana)).titles.map(({ title }) => title)).toEqual(expect.arrayContaining(['Quartz show', 'Quartz book']));
+  const party = await planParty(host, { titles: [made['Quartz album']!, show, made['Quartz book']!], friends: [ana], startsAt: at(5) });
+  expect(party.titles.map(({ id }) => id)).toEqual([made['Quartz album']!, show, made['Quartz book']!]);
+  await partyCommand(host, party.id, { action: 'off' });
+  await db`delete from tracking_state where media_id=${show}`; await db`delete from reading_progress where user_id=${ana}`;
 });

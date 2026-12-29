@@ -14,7 +14,7 @@ import { permittedMediaSources, mediaViewsForIds, savedCast } from '../server/qu
 import { getTraktCommunity } from '#lib/providers/trakt/connection.server.js';
 import { providerCache } from '../server/utils/provider-cache';
 import { mapConcurrent } from '../server/utils/async';
-import type { CreditedPeople, MediaInsights, PersonDetails } from '#lib/media/details.js';
+import type { CreditedPeople, MediaInsights, PersonDetails, PersonShelf } from '#lib/media/details.js';
 import { error } from '@sveltejs/kit';
 import { ProviderHttpError } from '#lib/server/security/provider-fetch.js';
 import { tmdbArtworkUrl } from '#lib/providers/tmdb/artwork.server.js';
@@ -126,21 +126,8 @@ export async function personDetails(id: number) {
 /** A talk show, the news, or a role that is the person. */
 const asThemselves = ({ role, department, metadata }: PersonDetails['credits'][number]) => department === 'acting'
   && (/^(?:self|himself|herself|themselves)\b/i.test(role.trim()) || !!metadata.genres?.some(genre => genre === 'Talk' || genre === 'News'));
-export async function personCredits(
-  userId: string,
-  id: number,
-  options: {
-    type?: string;
-    department?: string;
-    page?: number;
-    scope?: string;
-    available?: boolean;
-    /** Only what they played or made: not where they were a guest as themselves, unless that is all there is. */
-    roles?: boolean;
-  } = {}
-) {
-  const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'Credits are unavailable.','feature_disabled');
-  const person = features.features.screen&&options.type!=='game'?await personDetails(id):{credits:[] as PersonDetails['credits']};
+/** What someone played or made, each title once with everything they were in it. */
+function creditsOf(person: Pick<PersonDetails, 'credits'>, options: { type?: string; department?: string; roles?: boolean }) {
   const all = person.credits.filter(
     (c) =>
       (!options.type || options.type === 'all' || c.metadata.kind === options.type) &&
@@ -159,9 +146,11 @@ export async function personCredits(
         merged.set(key, { ...old, role: [old.role, c.role].filter(Boolean).join(' · ') });
     } else merged.set(key, { ...c });
   }
-  let credits = [...merged.values()];
-  if (options.scope === 'library' || options.available) {
-    const identities = credits.length
+  return [...merged.values()];
+}
+/** Which of these someone can play. */
+async function permittedCredits(userId: string, credits: PersonDetails['credits']) {
+  return credits.length
       ? await getDb()
           .select()
           .from(s.externalIds)
@@ -177,6 +166,38 @@ export async function personCredits(
             )
           )
       : [];
+}
+const captionOf = (roles: ReturnType<typeof creditRoles>) => [roles.preview, roles.remaining ? `+${roles.remaining} ${roles.remaining === 1 ? 'role' : 'roles'}` : '', roles.voice ? 'Voice' : ''].filter(Boolean).join(' · ');
+/** Everything of someone's that can be played, with who they are in it. The library's own list has the rest of each title. */
+export async function personShelf(userId: string, id: number): Promise<PersonShelf> {
+  const { features } = await getFeatureConfig(userId);
+  if (!features.screen && !features.game) throw new AppError(403, 'Credits are unavailable.', 'feature_disabled');
+  const credits = features.screen ? creditsOf(await personDetails(id), { roles: true }) : [];
+  const [here, games] = await Promise.all([permittedCredits(userId, credits), features.game ? gamePersonCredits(userId, id, true) : []]);
+  const roles = new Map(credits.map((one) => [`${one.metadata.kind}:${one.metadata.externalId}`, captionOf(creditRoles(one.role))]));
+  return { titles: [
+    ...here.map(({ mediaId, mediaKind, externalId }) => ({ id: mediaId, kind: mediaKind as 'movie' | 'show', as: roles.get(`${mediaKind}:${externalId}`) || undefined })),
+    ...games.map(({ id, captionSubtitle }) => ({ id, kind: 'game' as const, as: captionSubtitle || undefined })),
+  ] };
+}
+export async function personCredits(
+  userId: string,
+  id: number,
+  options: {
+    type?: string;
+    department?: string;
+    page?: number;
+    scope?: string;
+    available?: boolean;
+    /** Only what they played or made: not where they were a guest as themselves, unless that is all there is. */
+    roles?: boolean;
+  } = {}
+) {
+  const features=await getFeatureConfig(userId);if(!features.features.screen&&!features.features.game)throw new AppError(403,'Credits are unavailable.','feature_disabled');
+  const person = features.features.screen&&options.type!=='game'?await personDetails(id):{credits:[] as PersonDetails['credits']};
+  let credits = creditsOf(person, options);
+  if (options.scope === 'library' || options.available) {
+    const identities = await permittedCredits(userId, credits);
     const keys = new Set(identities.map((identity) => `${identity.mediaKind}:${identity.externalId}`));
     credits = credits.filter((c) => keys.has(`${c.metadata.kind}:${c.metadata.externalId}`));
   }
@@ -204,13 +225,7 @@ export async function personCredits(
   const screenItems=saved.map((m, index) => {
       const view = views.get(m.id);
       const roles = creditRoles(selected[index].role);
-      const caption = [
-        roles.preview,
-        roles.remaining ? `+${roles.remaining} ${roles.remaining === 1 ? 'role' : 'roles'}` : '',
-        roles.voice ? 'Voice' : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      const caption = captionOf(roles);
       return view ? { ...view, captionSubtitle: caption, creditRoles: roles } : undefined;
     });
   let screenIndex=0;

@@ -41,7 +41,7 @@ What a step can be set to, and what can come in at a place, stand in a [Side](Si
 
 `lit` is what something passed, for showing what happened that time. `passed(steps, ['check/yes'])` works it out from the ways it took. `flat(steps)` gives every step in one list.
 
-Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. Behind them is a grid of dots, and every line runs along a row of them.
+Nobody drags a step to its place: the steps find it, one panel wide and with one gap between them. Behind them is a grid of [Dots](Dots.md), and every line runs along a row of them.
 
 The canvas has no end. It opens with all of it in sight, no bigger than life, and goes where a hand takes it: drag it or use two fingers, a wheel or the arrows, and pinch, hold Control with the wheel, or press plus and minus to go nearer or further off. `whole` says whether all of it is in sight. Bind it, and give people a button that sets it once they have moved away.
 

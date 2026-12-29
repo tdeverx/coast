@@ -1,0 +1,47 @@
+{
+  "epoch": "request-removal-2026-12-29",
+  "baseline": "c95bcf37dcf62270ca1cab8173ccddcd0d1c6a1e",
+  "blanketAcceptance": false,
+  "review": [
+    "Automatic removal only marks a request; admins get a note once everyone who asked has watched it, and Coast removes nothing",
+    "Looked for with the notice rounds every quarter of an hour, and only for titles with a marked request that nobody was told of"
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "eb72690b68479c4b1f45ce7dc8918c9a331aa2893269d61ba491671025d2c267",
+      "current": "01c9e26b1daa1924859dcee4bea1dc2475ddb780ae3531093b1949688b66fffc"
+    },
+    "drizzle/meta/_journal.json": {
+      "previous": "59feb1634e9615cb8f23defd38af853487d7d891070ccc2ecad4e33546c217b8",
+      "current": "dfb925c52aeeef9bb4109b8bff4df744a4743d9dc0950cebf6ff06111ba3d0fe"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "7fb29bc61fb98a9e264ce869bdcc42cbd99ecdff1ee68083dfca83fee0247318",
+      "current": "501d5f769c94206a512e1a8bb6deb250164c31d80f0e7e6d53aeb742667a4841"
+    },
+    "src/lib/providers/seerr/requests.server.ts": {
+      "previous": "25ce363ce5f78d678c5dc8b39f09204736c980bd8fd652d40b8b9da1e122db9b",
+      "current": "59d14e040d8ffa4373c96b9da98c645a2501cb048ee0a0281bd044fe315e8c58"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "f78bbc20974827c2a2a0f71e3db1d0aa5f1d4ddce8731b721f46721d2a75c881",
+      "current": "45ed51aec6c481120e10268e1a48fedd043b604c4d47c9ee357ee56dbc2c9338"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "65ddde40b6ad54bd35260b9d27652aa11b7b71e927f6cb04a838f3265f95c8b8",
+      "current": "f1ffb6489f8332df8732eb2c013ce6ea2ef7fc871496c86e7ab966f66b955d9a"
+    },
+    "tests/fixtures/request-options-cancellation.ts": {
+      "previous": "0cbf3e62a68d674c99bdf383d9dac75e71187dc3731ebfb824cf1f3d6f2c4dfa",
+      "current": "d2130e2085d27f70529f66b9a61d4873b7d0afe0a49735dbda53ac8df9f2023f"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "4a2e9412d62600a0fa35f13a4dfacc5194e4d45f50c7a5dcb1b0bd4cc6dd95cf",
+      "current": "50697b2bd1f1901bf775fea6987b6324e3cf1f8758567003742bb20cab97970f"
+    },
+    "tests/request-availability.test.ts": {
+      "previous": "374b6c6fc54067741e521689f39d7510fa9081f72a3d0b37a4614d710d310c7b",
+      "current": "c04c65da956fe066a88cd2ae42938630cc7760109404089e58afc086e9e8bebc"
+    }
+  }
+}

@@ -7,6 +7,7 @@ import type { Schedule } from '../../people/hours';
 import { jellyfin } from '../jellyfin';
 import type { Setting, Value } from '../kinds';
 import { same } from '../sets';
+import { many as count } from '../../when';
 
 /** What `GET home-profiles` gives. `profiles` is empty while someone else's profile is open on this device, or the home is not theirs to look after. */
 export type Living = { profiles: Profile[]; own: OwnProfile[]; scope: HomeAccessScope | null; /** You give access to this server yourself, so there is nobody to ask. */ gives?: boolean; /** Who you asked in and has not answered, and the homes you were asked into. */ asked?: HomeAsked[]; invited?: HomeInvited[] };
@@ -31,7 +32,7 @@ export function about(one: Profile, now = Date.now()): string | undefined {
 const listed = (all: string[]) => (all.length > 1 ? `${all.slice(0, -1).join(', ')} and ${all.at(-1)}` : all[0] ?? '');
 /** What handing over a home does, said to whoever gives it or to whoever gets it. Nothing in it is a surprise after. */
 export function handsOver({ from, to, profiles, linked, stays, locked }: HandoverPreview, giving: boolean): string {
-  const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${linked} ${linked === 1 ? 'person' : 'people'} with an account`;
+  const less = profiles.filter(({ libraries, kept }) => kept < libraries).map(({ name }) => name), many = linked && `${count(linked, 'person', 'people')} with an account`;
   const inside = listed([...profiles.map(({ name }) => name), ...(many ? [many] : [])]);
   return [
     inside ? `${giving ? `${to} looks` : 'You look'} after ${inside} from then on.` : `${giving ? `${to} looks` : 'You look'} after the home from then on.`,

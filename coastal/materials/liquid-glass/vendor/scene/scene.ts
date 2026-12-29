@@ -245,8 +245,11 @@ export interface GlassScene {
     callback: (now: number, dt: number) => boolean,
     options?: { readonly movesLayout?: boolean },
   ): () => void;
-  /** Feed a canvas or video element's frames live. Returns a stop function. */
-  addSource(element: HTMLCanvasElement | HTMLVideoElement): () => void;
+  /**
+   * Feed a canvas or video element's frames live. Returns a stop function.
+   * Coast: `paint` brings a canvas up to date. It is called before each drawing of the glass, and says with `drew` when it drew.
+   */
+  addSource(element: HTMLCanvasElement | HTMLVideoElement, paint?: () => void): () => void;
   /** Recapture an element's subtree (or everything) before the next frame. */
   invalidate(element?: Element): void;
   /** Draw a frame soon (something changed that the scene can't see). */
@@ -984,6 +987,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
   /** Sources added before the capture exists, and the stop function each one gets from it. */
   const pendingSources = new Set<{
     element: HTMLCanvasElement | HTMLVideoElement;
+    paint?: () => void;
     stop: (() => void) | null;
   }>();
   let unsubscribePresented: (() => void) | null = null;
@@ -1137,7 +1141,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // The first capture walks the whole root, so invalidations made before it need no replay.
     capturedBackdrop = backdrop();
     capture = createCapture(root, host, { backdrop: capturedBackdrop, hoverStyles: options.hoverStyles, onCard });
-    for (const source of pendingSources) source.stop = capture.addSource(source.element);
+    for (const source of pendingSources) source.stop = capture.addSource(source.element, source.paint);
     dirty = true;
     measureAll = true;
     ranksDirty = true;
@@ -1252,6 +1256,7 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     telemetry,
     sample() {
       for (const read of samplers) read();
+      if (client) capture?.paintSources();
     },
     wants(now) {
       // Input and spring motion still drive real DOM controls without a renderer.
@@ -2045,6 +2050,8 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
     // Motion first: callbacks may write styles that the measurement then reads.
     const wasLayoutMoving = layoutMoving;
     const stepped = stepMotion(now, dt);
+    // Coast: after the motion, which may have painted one of them.
+    if (client) capture?.takeSources();
     // Coast: what the motion just wrote is measured below, in this same draw. Left to the observer
     // it would ask for a draw at once, which steps the motion again, and so on: a pressed button
     // kept the page standing still, drawing a thousand times, until its spring had come to rest.
@@ -2923,9 +2930,9 @@ export function createGlassScene(options: GlassSceneOptions = {}): GlassScene {
       };
     },
     // Coast: remembered while the engine runs too, for when it has rested in between.
-    addSource(element) {
+    addSource(element, paint) {
       if (destroyed || error) return () => {};
-      const source = { element, stop: capture ? capture.addSource(element) : null as (() => void) | null };
+      const source = { element, paint, stop: capture ? capture.addSource(element, paint) : null as (() => void) | null };
       pendingSources.add(source);
       return () => {
         pendingSources.delete(source);

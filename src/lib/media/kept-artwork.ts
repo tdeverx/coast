@@ -12,10 +12,10 @@ export const keptArtwork = `private, max-age=${keptArtworkSeconds}, immutable`;
 export const forgetKept = '"cache"';
 
 const account = /^\/api\/v1\/artwork\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[^/]+\/[^/]+$/;
-const tmdb = /^\/api\/v1\/artwork\/tmdb\/[^/]+\/[^/]+$/;
+const catalogue = /^\/api\/v1\/artwork\/(?:tmdb\/[^/]+\/[^/]+|comic-vine\/.+)$/;
 
-/** TMDB names a picture by its file, and a media server by the tag it gives each version. */
-export const keepable = (path: string, search: URLSearchParams) => tmdb.test(path) || account.test(path) && !!search.get('tag');
+/** TMDB and Comic Vine name a picture by its file, and a media server by the tag it gives each version. */
+export const keepable = (path: string, search: URLSearchParams) => catalogue.test(path) || account.test(path) && !!search.get('tag');
 export function keepsArtwork(request: { method: string; secure: boolean; signedIn: boolean; path: string; search: URLSearchParams }, response: { status: number; type: string | null }) {
   if (request.method !== 'GET' || !request.secure || !request.signedIn || response.status !== 200 || !response.type?.startsWith('image/')) return false;
   return keepable(request.path, request.search);

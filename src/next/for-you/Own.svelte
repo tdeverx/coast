@@ -12,11 +12,13 @@
   import { picturesOf } from '../pictures';
   import { nameOf, shownOf, type Shown } from '../titles';
   import { long } from '../card/badges';
-  import { and, clock, doingsOf, minuteOf, untilOf, type One } from './cards';
+  import { and, doingsOf, minuteOf, untilOf, type One } from './cards';
   import type { DynamicMedium } from '#lib/recommendations/model.js';
   import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { aboutOf, makes, type Kind } from './spread';
   import type { Line } from './visit.svelte';
+  import { clock } from '../when';
+  import { written } from 'coastal/plain';
   let { line, known, keeps, onretry }: {
     line: Line;
     /** Whether one shows, once someone wants to see only some of them. */
@@ -112,7 +114,7 @@
     {#snippet actions({ id })}<Button material="clear" icon="info" label="Learn more" onclick={() => open(id)} />{/snippet}
   </Hero>
 {:else if filled !== 'none'}
-  <Section title={name} {says} steps {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
+  <Section title={name} {says} {at} shown={String(choice)} end={all?.next ? beforeEnd : undefined} size={own.row === 'miss' || own.row === 'worlds' || line.large ? 'large' : 'normal'} foot={!!all?.piles && !circles}
     instead={filled === 'failed' ? nothing : !all ? waiting : chooses && choice && !cards.length ? nothing : undefined}>
     {#if all?.piles && makes(own)}
       {#each all.piles as { id, href, ...wall } (id)}<World as="wall" {...wall} onclick={() => void goto(href)} />{/each}
@@ -129,7 +131,7 @@
     {:else if own.row === 'before' && all?.next && all.on}
       {@const next = shownOf(all.next)}
       {#each cards as it (it.title.id)}{#if it.title.kind === 'episode'}<Title guide wide caption title={it.title} {known} />{:else}{@render one(it)}{/if}{/each}
-      <Rank place={all.on.getDate()} label={all.on.toLocaleDateString('en-GB', { month: 'long' })} art={next.wide}><Title title={{ ...next, line: all.next.kind === 'show' ? 'New season' : 'Comes out' }} caption {known} /></Rank>
+      <Rank place={all.on.getDate()} label={written(all.on, { month: 'long' })} art={next.wide}><Title title={{ ...next, line: all.next.kind === 'show' ? 'New season' : 'Comes out' }} caption {known} /></Rank>
     {:else}
       {#each cards as it (it.title.id)}{#if it.place !== undefined}<Rank place={it.place} label={it.label} art={it.title.wide}>{@render one(it)}</Rank>{:else}{@render one(it)}{/if}{/each}
     {/if}

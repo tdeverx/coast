@@ -20,7 +20,7 @@ import {
   mediaRelationships,
   users,
 } from '#lib/server/db/schema.js';
-import { mediaViews } from '#lib/server/queries/media.js';
+import { mediaViews, mediaViewsForIds } from '#lib/server/queries/media.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { screenListings } from '#lib/providers/screen-discovery.server.js';
 import { screenListingIds } from '#lib/recommendations/screen-ranking.js';
@@ -920,15 +920,25 @@ async function seerrDiscovery(userId: string, signal?: AbortSignal) {
     } catch { signal?.throwIfAborted(); }
   return null;
 }
+/** Where movies and shows are looked for outside: TMDB, or else what Seerr knows of it. */
+const screenSearch = async (userId: string) => (await getTmdb()) || (await seerrDiscovery(userId));
+/** The next page of what is known outside by that name. The first one is `searchMedia`, which also looks through what Coast has. */
+export async function searchMediaFurther(userId: string, query: string, page: number, signal?: AbortSignal) {
+  const adapter = await screenSearch(userId);
+  const found = adapter ? await adapter.search(query, page) : [];
+  signal?.throwIfAborted();
+  return { items: await mediaViewsForIds(userId, await persistScreenListings(found, signal)), more: found.length > 0 };
+}
 export async function searchMedia(userId: string, query: string, initial?: Awaited<ReturnType<typeof mediaViews>>) {
   const needle = query.trim().slice(0, 200);
-  if (!needle || !(await getFeatureConfig(userId)).features.screen) return { items: [], providerUnavailable: false, truncated: false };
+  if (!needle || !(await getFeatureConfig(userId)).features.screen) return { items: [], providerUnavailable: false, truncated: false, more: false };
   let providerUnavailable = false;
-  let attemptedImport = false;
+  let attemptedImport = false, more = false;
   try {
-    const adapter = (await getTmdb()) || (await seerrDiscovery(userId));
+    const adapter = await screenSearch(userId);
     if (adapter) {
       let found = await adapter.search(needle);
+      more = found.length > 0;
       const fallback = searchFallback(needle);
       if (!found.length && fallback)
         found = (await adapter.search(fallback)).filter(item => searchScore(needle, item) >= 550);
@@ -944,7 +954,7 @@ export async function searchMedia(userId: string, query: string, initial?: Await
   // Availability is ranked in PostgreSQL before the limit, including a show's permitted episodes.
   // An interrupted batch can still have committed titles, so refresh after any attempted import.
   const items = !attemptedImport && initial ? initial : await mediaViews(userId, { query: needle, availableFirst: true, limit: 101 });
-  return { items: items.slice(0, 100), providerUnavailable, truncated: items.length > 100 };
+  return { items: items.slice(0, 100), providerUnavailable, truncated: items.length > 100, more };
 }
 const importListing = providerSingleFlight<string>('screen-discovery-import');
 /** Resolve the whole provider page by verified aliases before importing. Normal

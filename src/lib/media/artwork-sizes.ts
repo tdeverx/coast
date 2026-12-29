@@ -12,7 +12,7 @@ export type ArtworkSize = keyof typeof artworkSizes;
 export const artworkSize = (value: string | null): ArtworkSize | undefined => (value && Object.hasOwn(artworkSizes, value) ? value as ArtworkSize : undefined);
 
 /** Only what Coast hands out itself has sizes. A logo keeps its clear edges and a picture from elsewhere its own address. */
-const own = /^\/api\/v1\/artwork\/(?:tmdb\/[^/?]+\/[^/?]+|(?:fallback\/)?[0-9a-f-]{36}\/(?:[^/?]+\/)?(?:primary|backdrop|thumb|banner|screenshot|chapter|menu))(?:\?|$)/;
+const own = /^\/api\/v1\/artwork\/(?:tmdb\/[^/?]+\/[^/?]+|comic-vine\/[^?]+|(?:fallback\/)?[0-9a-f-]{36}\/(?:[^/?]+\/)?(?:primary|backdrop|thumb|banner|screenshot|chapter|menu))(?:\?|$)/;
 export function sizedArtwork(url: string, size: ArtworkSize): string | undefined {
   if (!own.test(url) || /[?&](?:variant|size)=/.test(url)) return;
   return `${url}${url.includes('?') ? '&' : '?'}size=${size}`;

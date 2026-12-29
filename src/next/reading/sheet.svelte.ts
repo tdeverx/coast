@@ -21,6 +21,8 @@ import { under } from '../page/under';
 import { picturesOf } from '../pictures';
 import { plays } from '../plays.svelte';
 import { friendsOf } from '../title/friends';
+import { picturedTop } from '../title/gallery';
+import { gallery } from '../title/gallery.svelte';
 import { wholeLine } from '../title/lines';
 import { shownOf } from '../titles';
 import { begun, cardFrom, issueName, placeIn, reachedIn, readingHero, runLine, type Reads, type Sort } from './words';
@@ -51,6 +53,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     finally { busy = false; }
   }
 
+  const pictures = gallery(hands, () => id || undefined, () => chosen, (which) => { chosen = chosen === which ? undefined : which; looked = undefined; hands.up(); }), picture = $derived(pictures.of(chosen));
   const hero = $derived.by(() => {
     if (!top || !own || !card) return undefined;
     const written = readingHero(kind, top.id === id ? own : { ...top, by: own.by }, run && { name: run.name, all: issues.length, read: issues.filter(({ card }) => card.watched).length });
@@ -73,6 +76,7 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     ...(heard ? [{ key: 'chapters', name: 'To listen to', as: 'lines' as const, groups: chaptersOf(heard, hands.can.play) }] : []),
     ...talks.rows,
     { key: 'friends', as: 'friends', ask: () => { known.show([on]); }, friends: friendsOf(known.social[on], !card.watched), art: picturesOf(card, false)[0] },
+    pictures.row,
     same.row,
     { key: 'about', as: 'about', ask: () => credits?.load(), id: on, story: top?.story, details: facts },
     { key: 'more', name: kind === 'book' ? 'When this one is done' : 'More to read', as: 'cards', cards: more.map((one) => ({ title: shownOf(one) })) },
@@ -89,8 +93,8 @@ export const reads = (of: () => ReadingDetailData | undefined): Fill => (hands) 
     return runLine({ id, name: run.name, kind, issues, look: look < 0 || look === Math.floor(reachedIn(issues)) ? undefined : look, onlook: (to) => { looked = issues[to]?.id; hands.show('run', to); } });
   };
   const acts = (): Acts => ({
-    title: card && shownOf(card), stars: !!card?.watched, back: chosen ? { icon: 'close', label: `Back to ${detail?.item.title}`, onclick: () => { chosen = looked = undefined; } } : undefined,
+    title: card && shownOf(card), stars: !!card?.watched && !picture, back: chosen ? { icon: 'close', label: `Back to ${detail?.item.title}`, onclick: () => { chosen = looked = undefined; } } : undefined,
     main: [...(may ? [{ icon: 'book' as const, label, bare: ears, onclick: open }] : []), ...(heard && hands.can.play ? [{ ...hears(heard, playing), bare: may && !ears }] : [])],
   });
-  return { get name() { return detail?.item.title; }, get lives() { return detail?.item.kind; }, get top() { return hero && [hero]; }, acts, along, get rows() { return rows; } };
+  return { get name() { return detail?.item.title; }, get lives() { return detail?.item.kind; }, get top() { return hero && [picture ? picturedTop(hero, picture) : hero]; }, acts, along, get rows() { return rows; } };
 };

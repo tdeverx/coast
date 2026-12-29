@@ -6,9 +6,10 @@
   import { createOperation } from '#lib/ui/operation.svelte.js';
   import { told } from '../../notes/told';
   import { Finding } from '../../finding.svelte';
+  import { many as count } from '../../when';
   let { ondone }: { ondone: () => void } = $props();
   let title = $state(''), body = $state(''), email = $state(true), picks = $state.raw<string[]>([]), get = $state.raw<number | null>();
-  const sending = createOperation(), titles = new Finding(), people = (many: number) => (many === 1 ? '1 person gets' : `${many} people get`);
+  const sending = createOperation(), titles = new Finding(), people = (many: number) => count(many, 'person gets', 'people get');
   onMount(() => { void api<{ mailed: number | null }>('notifications/broadcast', undefined, 'GET').then(({ mailed }) => { get = mailed; }, () => { get = null; }); });
   const mails = $derived(typeof get === 'number'), good = $derived(!!title.trim() && !sending.busy);
   const send = () => { if (good) void sending.run(async () => {

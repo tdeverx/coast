@@ -1,0 +1,20 @@
+{
+  "epoch": "requests-interest-2026-12-29",
+  "baseline": "5dba76e979dca2ef179281613314872d2ffe6878",
+  "blanketAcceptance": false,
+  "review": [
+    "A bump by someone who joined a request counts for the one request in Seerr that everyone shares: one note, which opens it and says how many want it. Read in the transaction of the bump, from the rows that point at the same request.",
+    "Following a show can put it on the watchlist with the ordinary tracking command, only when asked to and never for a managed profile, which matches requests.",
+    "Checked with new database tests and by hand in the running app. A real Seerr was not used."
+  ],
+  "files": {
+    "docs/behaviour.md": {
+      "previous": "3bd75e74768b47ef570b627168f7495f683be2b749f84a2eae2b290ddedd7118",
+      "current": "33951e05e9367c160429b7fde2a1ca975d4ec6fbcf0abab55fe3b305d9154a89"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "3a3e7e1ef9c1e60c5f2585cd394ec0cf6b3a068d8580caa7c4aa9b92f8c4fa26",
+      "current": "84f8cf8c6e82fa044fe7ac7a00a4483eb0a95e2941a6aaf887960251e197b6ae"
+    }
+  }
+}

@@ -37,6 +37,7 @@ import {
   bitmapSize,
   canvasReadable,
   drawings,
+  isFilm,
   fitObject,
   imageReadable,
   loadImage,
@@ -1671,7 +1672,7 @@ export class Walker {
     const key = this.key(el, partContent(0));
     // Coast: a film is copied many times a second, and what glass shows of it is bent and frosted. One pixel for
     // each px it is shown at is all that can be told apart, and a good third less to copy on a screen with two.
-    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, video ? 1 : this.dpr, false);
+    const size = bitmapSize(natural, objectAtRest(style, content, natural, zoom) ?? place.object, isFilm(el) ? 1 : this.dpr, false);
     if (blur && !video && canvasReadable(el as HTMLCanvasElement)) {
       const version = this.versionOf(el);
       if (this.softly(record, key, el, `still|${key}|${version}`, natural, place, base, blur)) return;

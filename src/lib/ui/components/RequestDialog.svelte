@@ -8,7 +8,7 @@
   import { useClient } from '#lib/ui/client-context.js';
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
-  import { canRequestSeason, requestQualityStatus, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
+  import { canRequestSeason, requestCost, requestQualityStatus, requestSeasonStatus, type RequestDestination } from '#lib/media/requests.js';
   import { createRequestOptions } from '#lib/ui/controls/request-options.svelte.js';
 
   const { api, change } = useClient();
@@ -50,7 +50,7 @@
   const variant = $derived(is4k ? active?.variants.fourK : active?.variants.standard);
   const seasons = $derived((variant?.seasons ?? []).filter(season => season.number > 0));
   const selectable = $derived(new Set(seasons.filter(season => canRequestSeason(variant, season)).map(season => season.number)));
-  const canSubmit = $derived(!!variant?.requestable && (item.kind !== 'show' || (selected.length > 0 && selected.every(number => selectable.has(number)) && selected.length <= (variant.quotaRemaining ?? Infinity))));
+  const canSubmit = $derived(!!variant?.requestable && (item.kind !== 'show' || (selected.length > 0 && selected.every(number => selectable.has(number)) && requestCost(variant, selected, true) <= (variant.quotaRemaining ?? Infinity))));
   function chooseSeasons() {
     const initial = initialSeasons && is4k === initial4k ? initialSeasons : seasonNumber === undefined ? [] : [seasonNumber];
     selected = initial.filter(number => selectable.has(number));

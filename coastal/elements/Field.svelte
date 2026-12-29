@@ -117,7 +117,7 @@
   $effect(() => { line?.works(now === 'busy'); });
   const signs = { info: 'info', busy: 'refresh', good: 'checkCircle', wrong: 'closeCircle' } as const, tones = { info: undefined, busy: undefined, good: 'success', wrong: 'danger' } as const;
   const shared = $derived({
-    disabled: off, readonly, required, placeholder: placeholder ?? (time && shape[time]), 'aria-label': label, 'aria-labelledby': label ? undefined : line?.id,
+    disabled: off, readonly, required, placeholder: placeholder ?? (time && shape(time)), 'aria-label': label, 'aria-labelledby': label ? undefined : line?.id,
     'aria-invalid': now === 'wrong' || undefined, 'aria-busy': now === 'busy' || undefined, 'aria-describedby': [note && `${id}-note`, says && `${id}-says`].filter(Boolean).join(' ') || undefined, oninvalid: () => { found = element?.validationMessage ?? ''; }, maxlength: length,
   });
 </script>

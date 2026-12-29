@@ -20,7 +20,7 @@ Something someone keeps up, like nights in a row, as the large number of a list:
 Approved, for a profile. Stands in a [Section](Section.md) with `foot`, one for each thing someone keeps up. Its number is the one a [Rank](Rank.md) has, and it steps back with its row in the same way.
 
 ```svelte
-<Section title="What you keep up" foot steps>{#each kept as one}<Kept {...one} />{/each}</Section>
+<Section title="What you keep up" foot>{#each kept as one}<Kept {...one} />{/each}</Section>
 ```
 
 - `many` is the longest there was. A missed night starts a new run, and the number stays until that one is longer.

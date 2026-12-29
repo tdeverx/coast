@@ -1,7 +1,7 @@
 import entries from 'virtual:coastal';
 import { examples } from './examples';
 import type { IconName } from '../index';
-import { startPattern, type Beside, type Pattern } from '../studio';
+import { startGround, type Beside, type Ground } from '../studio';
 import type { Entry, Knob } from './read';
 
 type Given = Record<string, unknown>;
@@ -40,6 +40,9 @@ export function written(entry: Entry, given: Given): string {
 /** The page that draws one piece on a screen of its own. */
 export const screenOf = (name: string, options: Given) => `./screen.html#${name}:${encodeURIComponent(JSON.stringify(options))}`;
 
+/** A piece has no picture of its own, so it starts on the pattern. */
+export const plain: Ground = { ...startGround, on: 'pattern' };
+
 export type Panel = 'options' | 'canvas';
 export class Reference {
   at = $state.raw<Entry>();
@@ -56,9 +59,8 @@ export class Reference {
   width = $state<number>();
   /** One more each time it has to come in anew. */
   again = $state(0);
-  /** A title, whose picture is behind it. Without one it is the pattern, or black. */
-  background = $state('pattern');
-  pattern = $state.raw<Pattern>(startPattern);
+  /** What the one in the middle stands on. */
+  ground = $state.raw<Ground>(plain);
   highlight = $state('');
   spaces = $state(false);
   rate = $state(false);

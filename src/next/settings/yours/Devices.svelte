@@ -3,8 +3,9 @@
   import { onMount } from 'svelte';
   import { Cell, Cells, Rows, Stack } from 'coastal';
   import { asker } from '../../ask.svelte';
-  import { day, how, moment, pictured, type Device } from './safe';
+  import { how, moment, pictured, type Device } from './safe';
   import { safe } from './safety.svelte';
+  import { day } from '../../when';
   let { who }: { who: string } = $props();
   onMount(() => { void safe.read(who); });
   const all = $derived(safe.view?.devices ?? []), live = $derived(all.filter((one) => one.live)), over = $derived(all.filter((one) => !one.live)), notes = $derived(safe.notes());

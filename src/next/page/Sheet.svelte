@@ -6,11 +6,12 @@
   import { onDestroy, untrack } from 'svelte';
   import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { page } from '$app/state';
-  import { Hero, Lazy, Page, Waiting, type Featured } from 'coastal';
+  import { Hero, Lazy, Page, type Featured } from 'coastal';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import { Known } from '../card/known.svelte';
   import { canOf } from '../card/menu/can';
   import { useAlong } from '../foot.svelte';
+  import Lost from '../Lost.svelte';
   import { useBar } from '../search/bar.svelte';
   import { earlyActs, earlyHero } from './early';
   import { cardAt } from './kept';
@@ -58,10 +59,8 @@
 {#snippet actions({ id }: Featured)}<Top acts={early ? earlyActs(early, { can }) : sheet.acts?.(id) ?? {}} />{/snippet}
 {#snippet hero()}
   {#if lost}
-    <Hero full titles={[{ id: lost.stage, name: lost.stage === 'gone' ? `This ${lost.what} isn’t here` : 'This page can’t be reached', story: lost.stage === 'gone' ? 'It may have been removed, or the link is not right.' : 'Coast did not answer. Try again in a moment.', sky: 'dusk' }]}>
-      {#snippet actions()}<Top acts={{ main: [...(lost.stage === 'failed' ? [{ icon: 'retry' as const, label: 'Try again', onclick: lost.again }] : []), { icon: 'home', label: 'For You', href: '/for-you' }] }} />{/snippet}
-    </Hero>
-  {:else if !top}<Hero full={!sheet.rows.length} titles={[{ id: 'loading', name: '', sky: 'dusk' }]}>{#snippet actions()}<Waiting as="buttons" />{/snippet}</Hero>
+    <Lost stage={lost.stage} what={lost.what} onretry={lost.again} />
+  {:else if !top}<Lost stage="loading" full={!sheet.rows.length} />
   {:else}<Hero full={!early && !rows.length} titles={top} covered={sheet.covered} hold={sheet.hold} bind:shown={() => turn, (at) => { turn = at; sheet.onturn?.(at); }} {actions} />{/if}
 {/snippet}
 

@@ -7,6 +7,7 @@ import {getFeatureConfig} from '#lib/server/features.js';
 import {AppError} from '#lib/server/security/errors.js';
 import {readingWork,readingProviderCards} from './query.server';
 import {readingGroupIssues,readingProviderDetails,readingEditions} from '#lib/providers/reading.server.js';
+import {comicCoverUrl} from './cover';
 import {importReading} from '#lib/catalogue/reading.server.js';
 import {pageNumberSchema} from '#lib/server/queries/pagination.js';
 
@@ -54,7 +55,7 @@ export async function readingGroupDetail(userId:string,id:string){
  const [cover]=await getDb().select({url:readingWorks.coverUrl}).from(readingGroupMembers)
   .innerJoin(readingWorks,eq(readingWorks.id,readingGroupMembers.workId))
   .where(and(eq(readingGroupMembers.groupId,id),eq(readingWorks.kind,group.kind))).orderBy(readingWorks.id).limit(1);
- return {group,cover:cover?.url??null,statistics:await readingGroupStatistics(userId,id)};
+ return {group,cover:comicCoverUrl(cover?.url)??null,statistics:await readingGroupStatistics(userId,id)};
 }
 export async function editionsForReading(userId:string,workId:string,requested=1){
  const item=await readingWork(userId,workId),page=v.parse(pageNumberSchema,requested);

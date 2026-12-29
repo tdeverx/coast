@@ -2,7 +2,7 @@
 
 <!-- options: written by `bun run docs`, from the piece itself -->
 
-One thing to look at and set up: it stands in the middle of the room that is left, on a picture or a pattern to every edge, and its options go to the side of the app. Where the side covers the page, the thing stands above its options there instead. With docs there is a segment on top of its options, and they take turns with the thing in the same place. It is what the docs are made with, and not in the kit's own index, so only an app that wants the same has it.
+One thing to look at and set up: it stands in the middle of the room that is left, on a picture, a pattern or the dots of a canvas to every edge, and its options go to the side of the app. Where the side covers the page, the thing stands above its options there instead. With docs there is a segment on top of its options, and they take turns with the thing in the same place. It is what the docs are made with, and not in the kit's own index, so only an app that wants the same has it.
 
 | Option | Takes | Default | |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@ One thing to look at and set up: it stands in the middle of the room that is lef
 | `onbeside` | `(beside: Beside \| undefined) => void` | required | Hears what goes in the side, and `undefined` once there is nothing to set. |
 | `onclose` | `() => void` |  | Someone is done with it. |
 | `art` | `string` |  | A picture behind it. |
-| `pattern` | `Pattern` |  | In place of a picture: marks on a colour, so it shows how glass bends and blurs. |
+| `ground` | `Ground` | `startGround` | What it stands on: that picture, or a pattern, the dots of a canvas or nothing in its place. `Background` is how someone picks it. |
 | `full` | `boolean` | `false` | As high as the screen, for when nothing comes under it. Without this the page goes on below, and it lets on that there is more. |
 | `fill` | `boolean` | `false` | The thing takes all of it, from edge to edge and under the side too, like a canvas. It says itself what stands where, and the page scrolls when it is higher than the screen. |
 | `wide` | `boolean` | `false` | The thing is a line, and gets the width of one. |
@@ -49,4 +49,5 @@ For anything someone sets up while they look at it: a card and what stands on it
 - With other `options`, or none, only the side changes. `id` says when it is about something else.
 - `full` for a page of its own. Without it, put it in the `hero` of a [Page](Page.md), with sections under it.
 - `fill` hands the whole of it to the thing, also what is under the side. That is for a canvas, like a [Flow](Flow.md), which keeps what it is about in sight itself.
-- Glass shows little on black, so give it a picture (`art`) or a `pattern`.
+- What it stands on is its `ground`: its picture (`art`), a pattern, the dots of a canvas, or nothing. [Background](Background.md) is how people pick that, so put it with the options and nobody makes another. Glass shows little on black.
+- The thing is alive, so give it what it answers with everywhere else, like the `action` and `menu` of a [Card](Card.md). What someone does with it there stays there.

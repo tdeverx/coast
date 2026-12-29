@@ -11,6 +11,7 @@ import { shownOf } from '../titles';
 import { episodeOf } from './words';
 import { together, type Ask, type EventCard, type Said } from './model';
 import { momentOf, nearYou, type Around } from './moments';
+import { many, time } from '../when';
 
 export function people(all: Known[], name = 'Friends'): Spec {
   return {
@@ -70,7 +71,7 @@ export function starred(items: ShelfItem[]): ShelfItem[] {
     if (given === undefined) return [one];
     if (rated(one)) return [];
     if (!did || !done.has(did.kind)) return [one];
-    return [{ ...one, captionSubtitle: `${one.captionSubtitle} · ${given === 1 ? '1 star' : `${given} stars`}`, captionActivity: { ...did, rating: given } }];
+    return [{ ...one, captionSubtitle: `${one.captionSubtitle} · ${many(given, 'star')}`, captionActivity: { ...did, rating: given } }];
   });
 }
 const done = new Set(['watch', 'reading-completed', 'game-completed', 'played', 'session']);
@@ -89,7 +90,7 @@ function subjectOf({ item, line }: EventCard['title']) {
 }
 
 /** What was done as a row. The first of each day has that day before it. `on`: all of it is one person's, so nobody has to be named. */
-export function didRow(key: string, name: string, items: ShelfItem[], now: number, on?: 'person'): Spec {
+export function didRow(key: string, name: string, items: ShelfItem[], now: number, on?: 'person', href?: string): Spec {
   let last = '';
   const cards = items.map((item): EventCard => {
     const { captionActor: actor, captionActivity: event } = item;
@@ -102,12 +103,12 @@ export function didRow(key: string, name: string, items: ShelfItem[], now: numbe
       id: event!.id, title,
       ...(!on && { by: {
         name: actor!.username, art: actor!.avatar ?? undefined, href: profilePath(actor!.username),
-        did: [item.captionSubtitle, date?.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · '),
+        did: [item.captionSubtitle, date && time(date)].filter(Boolean).join(' · '),
       } }),
       ...(fresh && { day: { place: date.getDate(), label: overDay(new Date(date.getFullYear(), date.getMonth(), date.getDate()), new Date(now)) } }),
     };
   });
-  return together(key, { as: 'events', name, items: cards });
+  return together(key, { as: 'events', name, href, items: cards });
 }
 export const weekRow = ({ name, items }: Week, now: number) => didRow(`did ${name}`, name, items, now);
 

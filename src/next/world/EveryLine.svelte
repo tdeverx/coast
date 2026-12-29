@@ -5,15 +5,16 @@
   import type { WorldTitle } from '#lib/worlds/model.js';
   import Actions from './Actions.svelte';
   import Ahead from './Ahead.svelte';
-  import { plural, yearOf } from './lines';
+  import { yearOf } from './lines';
   import { rowsOf } from './rows';
   import { featuredOf } from './shown';
   import Titled from './Titled.svelte';
   import type { Trip } from './trip.svelte';
   import type { Verse } from './verse.svelte';
+  import { many } from '../when';
   let { verse, trip }: { verse: Verse; trip: Trip } = $props();
   const rows = $derived(rowsOf({ list: verse.choice.list, line: verse.line, parts: verse.parts, next: verse.next, name: (strand) => (verse.main.length === 1 && verse.main[0]!.id === strand ? undefined : verse.strand(strand)?.name) }));
-  const said = (list: readonly WorldTitle[]) => { const seen = verse.seen(list); return seen && seen === list.length ? 'All seen' : seen ? `${seen} of ${list.length} seen` : plural(list.length, 'title'); };
+  const said = (list: readonly WorldTitle[]) => { const seen = verse.seen(list); return seen && seen === list.length ? 'All seen' : seen ? `${seen} of ${list.length} seen` : many(list.length, 'title'); };
   const then = (title: WorldTitle) => { const next = verse.after(title); return next && `Then ${next.name}`; };
 </script>
 

@@ -53,6 +53,8 @@ export function checkStyles(css: string, tokens: Set<string>, file = 'x', offset
     const says = (prop: string, value: RegExp) => rule.nodes.some((one) => one.type === 'decl' && one.prop === prop && value.test(one.value)), line = rule.source!.start!.line;
     if (/data-(tone|tinted|danger)/.test(rule.selector) && /var\(--(success|warning|info|danger)\)/.test(rule.toString())) add(line, `${rule.selector} picks the colour of a tone by hand, use var(--tone)`);
     if (says('position', /^absolute$/) && says('inset', /^0$/) && says('border', /^0$/) && says('cursor', /^pointer$/)) add(line, `${rule.selector} is what a whole piece is pressed by, put data-hit on it`);
+    if (!file.startsWith('tokens/') && says('background', /repeating-radial-gradient/)) add(line, `${rule.selector} draws the grooves of a record, put data-grooves on it`);
+    if (!/^tokens\/|elements\/Field\.svelte$/.test(file) && says('field-sizing', /^content$/)) add(line, `${rule.selector} is a line that grows with what is written, put data-line on it`);
   });
   root.walkDecls((decl): void => {
     const line = decl.source!.start!.line, { prop, value } = decl;

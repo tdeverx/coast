@@ -7,7 +7,7 @@ import {encryptCredential} from '../src/lib/server/security/credentials';
 import {defaultConfig} from '../src/lib/server/config';
 import {updateConfig} from '../src/lib/application/configuration.server';
 import {changeAnalyticsPolicy} from '../src/lib/analytics/policy.server';
-import {createShare,claimShare,startShared,sharedStream,sharedProgress,revokeShare,shareViewer,prepareShared} from '../src/lib/sharing/service.server';
+import {createShare,claimShare,startShared,sharedStream,sharedProgress,revokeShare,shareViewer,sharedState,prepareShared} from '../src/lib/sharing/service.server';
 import {openPublicShare,externalStream} from '../src/lib/sharing/external.server';
 import {publicSharePath} from '../src/lib/sharing/policy';
 import {releaseViewer,expireSharedViewers} from '../src/lib/sharing/leases.server';
@@ -15,6 +15,7 @@ import {answerShare,guestState,meetGuest,senderPicture} from '../src/lib/sharing
 import {streamCover} from '../src/lib/sharing/cover.server';
 import {feltSigns} from '../src/lib/sharing/guest-policy';
 import {avatarPacks} from '../src/lib/auth/home-profile';
+import {activeShareExpiry,copySharePath,listActiveShares} from '../src/lib/sharing/links.server';
 import {sharedStreamRows} from '../src/lib/sharing/streams.server';
 import {activeStreams,streamCount} from '../src/lib/application/streams.server';
 import {POST as shareApiPost,GET as shareApiGet} from '../src/routes/api/share/[...path]/+server';
@@ -457,7 +458,12 @@ run('expiry and account replacement invalidate existing cookie-free resource gra
  const variant=await child(await openPublicShare(link.token,request(url),'fixture-address'));
  const id=variant.split('/')[4];
  await getSql()`update playback_shares set expires_at=now()-interval '1 second' where id=${link.id}`;
+ // Whoever watches goes on until the limit of that one playback. Opening the link again does not work any more.
+ expect((await externalStream(id,request(variant))).status).toBe(200);
+ await expect(openPublicShare(link.token,request(url),'fixture-address')).rejects.toMatchObject({status:410});
+ await getSql()`update playback_sessions set expires_at=now()-interval '1 second' where id=${id}`;
  await expect(externalStream(id,request(variant))).rejects.toThrow('expired');
+ await getSql()`update playback_sessions set expires_at=now()+interval '1 hour' where id=${id}`;
  await getSql()`update playback_shares set expires_at=now()+interval '1 hour' where id=${link.id}`;
  await getSql()`update provider_connections set account_generation=${crypto.randomUUID()} where id=${connection}`;
  await expect(externalStream(id,request(variant))).rejects.toThrow('no longer accessible');
@@ -734,7 +740,7 @@ run('a guest of the new page says who they are and answers once, and the sender 
  expect(told[0].data.destination).toBe('/next/share?id='+link.id);
  await revokeShare(actor,link.id);
  // Taken back is closed, also for an answer.
- await expect(shareViewer(grant.token,true)).rejects.toMatchObject({status:410});
+ await expect(shareViewer(grant.token,'answer')).rejects.toMatchObject({status:410});
 });
 run('an answer still arrives for an hour after a link ran out, and nothing else opens',async()=>{
  const link=await createShare(actor,{workId:work,connectionId:connection,page:'next',signed:false}),grant=await claimShare({token:link.token},null);
@@ -743,9 +749,9 @@ run('an answer still arrives for an hour after a link ran out, and nothing else 
  await expect(streamCover(await shareViewer(grant.token),new Request('http://coast.test'))).rejects.toMatchObject({status:404});
  await getSql()`update playback_shares set expires_at=now()-interval '20 minutes' where id=${link.id}`;
  await expect(shareViewer(grant.token)).rejects.toMatchObject({status:410});
- expect((await answerShare(await shareViewer(grant.token,true),{stars:3})).theirs).toBeUndefined();
+ expect((await answerShare(await shareViewer(grant.token,'answer'),{stars:3})).theirs).toBeUndefined();
  await getSql()`update playback_shares set expires_at=now()-interval '61 minutes' where id=${link.id}`;
- await expect(shareViewer(grant.token,true)).rejects.toMatchObject({status:410});
+ await expect(shareViewer(grant.token,'answer')).rejects.toMatchObject({status:410});
 });
 run('a friend who opens it signed in, or signs in after, hears of it once, and a stranger never',async()=>{
  const db=getSql();await db`delete from notifications`;await allow();
@@ -782,4 +788,80 @@ run('only the new page takes what is new, and a time needs everyone together',as
  expect((await openPublicShare(classic.token,request('/share/x'),'1.1.1.1')).headers.get('location')).toStartWith('/share#invite=');
  const next=await create({page:'next'});
  expect((await openPublicShare(next.token,request('/share/x'),'1.1.1.1')).headers.get('location')).toStartWith('/next/share#invite=');
+});
+const runOut=(id:string,ago='1 second')=>getSql()`update playback_shares set expires_at=now()-${ago}::interval where id=${id}`;
+run('whoever is watching when a link runs out gets to finish, and nobody starts after it',async()=>{
+ const db=getSql(),link=await createShare(actor,{workId:work,connectionId:connection,page:'next',trackProgress:true});
+ const watching=await claimShare({token:link.token},null),looking=await claimShare({token:link.token},null);
+ const playback=await startShared(watching.token,{mediaId:work,browser});
+ const variant=await child(await sharedStream(watching.token,playback.id,request(playback.url)));
+ await sharedProgress(watching.token,playback.id,{event:'start',positionSeconds:0});
+ // The movie is ten minutes long: that, and an hour for pauses, is the most it goes on.
+ const [{limit}]=await db`select extract(epoch from p.expires_at-s.expires_at)::int as limit from playback_sessions p join playback_shares s on s.id=p.share_id where p.id=${playback.id}`;
+ expect(limit).toBe(70*60);
+ await runOut(link.id);
+ await expireSharedViewers();
+ expect(stops).toHaveLength(0);
+ // It goes on: the page, the picture, the place, and the note of who watches.
+ expect(await sharedState(watching.token)).toMatchObject({id:link.id});
+ const segment=await child(await sharedStream(watching.token,playback.id,request(variant)));
+ expect((await sharedStream(watching.token,playback.id,request(segment))).status).toBe(200);
+ await db`update share_viewers set last_seen_at=now()-interval '30 seconds' where playback_id=${playback.id}`;
+ expect((await sharedStream(watching.token,playback.id,request(segment))).status).toBe(200);
+ await sharedProgress(watching.token,playback.id,{event:'progress',positionSeconds:300});
+ expect(await sharedStreamRows('now')).toHaveLength(1);
+ expect((await presence(owner)).map(row=>row.source)).toEqual(['share']);
+ // Nothing begins any more, for them or for anyone else.
+ for(const again of [()=>startShared(watching.token,{mediaId:work,browser}),()=>startShared(looking.token,{mediaId:work,browser}),
+  ()=>sharedState(looking.token),()=>claimShare({token:link.token},null),()=>claimShare({token:link.token},null,watching.token),
+  ()=>sharedPresentation({token:link.token},null),()=>sharedPresentation({},null,watching.token),
+  ()=>sharedHero(link.id,watching.token,new AbortController().signal),()=>sharedInsights(link.id,watching.token,'tmdb',1)])
+  await expect(again()).rejects.toMatchObject({status:410});
+ await expect(sharedStream(looking.token,playback.id,request(segment))).rejects.toMatchObject({status:410});
+ expect((await sharedStream(watching.token,playback.id,request(segment))).status).toBe(200);
+ // The end counts for the owner, what they thought still arrives, and it does not play again.
+ await db`update playback_sessions set created_at=now()-interval '11 minutes' where id=${playback.id}`;
+ await sharedProgress(watching.token,playback.id,{event:'ended',positionSeconds:600,playedSeconds:600});
+ expect((await db`select completed_at from playback_shares where id=${link.id}`)[0].completed_at).toBeInstanceOf(Date);
+ await expect(sharedStream(watching.token,playback.id,request(segment))).rejects.toMatchObject({status:410});
+ await expect(startShared(watching.token,{mediaId:work,browser})).rejects.toMatchObject({status:410});
+ // The page stays for the moment it needs to show the end.
+ expect(await sharedState(watching.token)).toMatchObject({id:link.id});
+ await db`update share_viewers set ended_at=now()-interval '31 seconds' where playback_id=${playback.id}`;
+ await expect(sharedState(watching.token)).rejects.toMatchObject({status:410});
+ await runOut(link.id,'2 hours');
+ expect((await answerShare(await shareViewer(watching.token,'answer'),{stars:4})).answer).toMatchObject({stars:4});
+ await expect(shareViewer(looking.token,'answer')).rejects.toMatchObject({status:410});
+});
+run('after a link ran out its owner still sees who is watching and can stop them right away',async()=>{
+ const link=await createShare(actor,{workId:work,connectionId:connection}),grant=await claimShare({token:link.token},null);
+ const playback=await startShared(grant.token,{mediaId:work,browser});
+ await runOut(link.id);
+ expect(await listActiveShares(actor)).toEqual([expect.objectContaining({id:link.id,ended:true,viewers:1,canCopy:false})]);
+ expect(Date.parse((await activeShareExpiry(actor))!)).toBeGreaterThan(Date.now());
+ await expect(copySharePath(actor,link.id)).rejects.toMatchObject({status:410});
+ await revokeShare(actor,link.id);
+ expect(stops).toHaveLength(1);
+ await expect(sharedStream(grant.token,playback.id,request(playback.url))).rejects.toMatchObject({status:410});
+ await expect(sharedState(grant.token)).rejects.toMatchObject({status:410});
+ expect(await listActiveShares(actor)).toHaveLength(0);
+ expect(await activeShareExpiry(actor)).toBeNull();
+});
+run('a paused page does not keep a link that ran out open for good, and neither does one that went away',async()=>{
+ const db=getSql(),link=await createShare(actor,{workId:work,connectionId:connection});
+ await db`update users set settings=${{sharedBitrateMbps:20}} where id=${owner}`;
+ const open=async()=>{const grant=await claimShare({token:link.token},null);return {token:grant.token,...await startShared(grant.token,{mediaId:work,browser})};};
+ const paused=await open(),gone=await open();
+ await sharedProgress(paused.token,paused.id,{event:'pause',positionSeconds:60});
+ await runOut(link.id);
+ await db`update share_viewers set last_seen_at=now()-interval '2 minutes' where playback_id=${gone.id}`;
+ await expireSharedViewers();
+ await expect(sharedStream(gone.token,gone.id,request(gone.url))).rejects.toMatchObject({status:410});
+ await expect(startShared(gone.token,{mediaId:work,browser})).rejects.toMatchObject({status:410});
+ expect(await sharedState(paused.token)).toMatchObject({id:link.id});
+ await db`update playback_sessions set expires_at=now()-interval '1 second' where id=${paused.id}`;
+ await expect(sharedState(paused.token)).rejects.toMatchObject({status:410});
+ await expireSharedViewers();
+ expect(stops).toHaveLength(2);
+ expect(await db`select id from playback_sessions where state<>'stopped'`).toHaveLength(0);
 });
