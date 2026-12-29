@@ -44,7 +44,12 @@ export const profile = (username: string): Fill => hands => {
   const again = () => { revision++; };
   /** The owner looks at it as a friend does. */
   let away = $state(false);
-  const seeAs = (as: boolean) => { away = as; answer = undefined; pages = []; again(); };
+  const seeAs = (as: boolean) => {
+    away = as;
+    answer = undefined;
+    pages = [];
+    again();
+  };
   let asking = $state(false);
   async function ask() {
     asking = true;
@@ -101,7 +106,10 @@ export const profile = (username: string): Fill => hands => {
       answer = top;
       if (top.closed || !top.mine && !top.friend) pages = [];
       if (top.closed || !top.canCompare) score = undefined;
-      further = undefined; did = []; keeps = []; been = [];
+      further = undefined;
+      did = [];
+      keeps = [];
+      been = [];
       if (top.closed) return;
       if (top.mine) void lists.load();
       if (top.mine || top.friend) void words(top.id, true);

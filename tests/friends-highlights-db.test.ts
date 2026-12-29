@@ -50,7 +50,10 @@ run('a friend near you in a show, a night that was a while ago and everyone who 
     await db`insert into episodes(media_id, show_id, season_number, episode_number) values (${id}, ${show}, 1, ${i + 1})`;
   }
   const seen = (who: string, id: string) => db`insert into tracking_state(user_id, media_id, watched, last_watched_at) values (${who}, ${id}, true, now())`;
-  await seen(me, episodes[0]!); await seen(friend, episodes[0]!); await seen(friend, episodes[1]!); await seen(stranger, episodes[0]!);
+  await seen(me, episodes[0]!);
+  await seen(friend, episodes[0]!);
+  await seen(friend, episodes[1]!);
+  await seen(stranger, episodes[0]!);
   const room = crypto.randomUUID();
   for (const who of [me, friend]) await db`insert into party_nights(room_id, user_id, media_id, started_at) values (${room}, ${who}, ${movie}, now() - interval '30 days')`;
   const open = await friendHighlights(me);
