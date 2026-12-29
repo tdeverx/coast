@@ -48,3 +48,5 @@ export interface PersonDetails {
     popularity: number;
   }[];
 }
+/** What of someone's is in the library, and who they are in it. */
+export type PersonShelf = { titles: { id: string; kind: 'movie' | 'show' | 'game'; as?: string }[] };

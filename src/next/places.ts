@@ -23,7 +23,7 @@ export const pages: readonly Place[] = [
   { id: 'calendar', href: '/planning?view=calendar', name: 'Calendar', icon: 'calendar', core: true, also: 'releases month' },
 ];
 const called: Record<LibraryType, Pick<Place, 'name' | 'icon' | 'also'>> = {
-  movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums' },
+  movie: { name: 'Movies', icon: 'film', also: 'library films' }, show: { name: 'Shows', icon: 'tv', also: 'library series tv' }, music: { name: 'Music', icon: 'music', also: 'library albums artists songs tracks' },
   book: { name: 'Books', icon: 'book', also: 'library' }, comic: { name: 'Comics', icon: 'comic', also: 'library' }, game: { name: 'Games', icon: 'gamepad', also: 'library' },
 };
 export const types: readonly (Place & { type: LibraryType })[] = libraryTypes.map((type) => ({ id: type, type, href: `/library?kind=${type}`, ...called[type] }));

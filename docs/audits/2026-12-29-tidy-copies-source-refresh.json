@@ -1,0 +1,28 @@
+{
+  "epoch": "tidy-copies-2026-12-29",
+  "baseline": "a48c4f4f95d71e0a1d34f80f865b528ea96e1469",
+  "blanketAcceptance": false,
+  "review": [
+    "Days and times in the new interface are written in one place, in the order and on the clock of the browser. The words stay English, and nothing about what is stored or sent to the server changed.",
+    "The two friend pickers, the page tops for loading, gone and failed, and the counts are each one piece. In the kit the record and the line of a chat are drawn once. Fold is gone, only old concept pages used it.",
+    "Compared before and after in Chromium at Mac and phone size: the same boxes and colours on everything that was merged. Not checked in Safari or on a real phone. The classic interface did not change, only its usage counts."
+  ],
+  "files": {
+    "src/next/notes/gather.ts": {
+      "previous": "9e3a8a3a88ddbc861c9da12e6d1338a478655ddf64922fca8e16688311d34a5d",
+      "current": "1cd098431329d1bf7868aa645fa6585dc5856473cf49b243bcba46900551ccdf"
+    },
+    "src/next/notes/kinds.ts": {
+      "previous": "cf1f5fab31348701b5edc2d4f67b4d8e4f5411f3b1bcf3df0e9379b0f6027a33",
+      "current": "3ce3267908df31b79ee74d5935de7b0a34963a3bdd14211117a1c799bf3b62c9"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "0ea401f0fe0fd84eeae94647372aac6f0df5f596eb1dc883fc66da2a350a4f62",
+      "current": "7cca364c409360d25cc28296f2249c85df993ca0ad5fb92f2179022ee2cc0be1"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "91045ab731420b244e538fa173c955c0ac0b704ecfe0d2fa3a6608a07da11aa2",
+      "current": "bf83e5d47cfb3b9d4ec555d8dbb3b581cf6877e59f0e88f38a2547518b1a5122"
+    }
+  }
+}

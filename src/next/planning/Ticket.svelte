@@ -1,7 +1,8 @@
-<!-- A planned party as a ticket: what is on, when, and who comes. Empty it is the way to something to watch. -->
+<!-- A planned party as a ticket: what is on, when, and who comes. Empty it is the way to what is on. -->
 <script lang="ts">
   import { Card, Stub, type Face } from 'coastal';
   import { lasts, type PlannedParty } from '#lib/planning/parties.js';
+  import { iconOf } from '../pictures';
   import { shownOf } from '../titles';
   import { spoken } from './moments';
   import { coverOf, whatOf } from './planning.svelte';
@@ -11,5 +12,5 @@
 </script>
 
 <Stub {wide} day={when} line={!shown ? undefined : startsAt ? `Over at ${time(new Date(new Date(startsAt).getTime() + long * 60_000))}` : spoken(long)} art={shown?.wide || undefined} faces={faces.slice(0, 5)} {onclick}>
-  <Card shape="wide" caption="inside" art={shown?.wides} icon={shown ? 'film' : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something to watch')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
+  <Card shape="wide" caption="inside" art={shown?.wides} icon={cover ? iconOf(cover.kind) : 'plus'} name={called || (shown ? whatOf(party) : 'Pick something')} line={called && shown ? whatOf(party) : shown?.line} {onclick} />
 </Stub>

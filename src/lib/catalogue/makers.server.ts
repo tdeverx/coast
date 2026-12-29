@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { and, eq, sql } from 'drizzle-orm';
-import { makerParts, type MakerAnswer, type MakerKind, type MakerPart, type MakerTitles } from '#lib/media/makers.js';
+import { makerParts, type MakerAnswer, type MakerKind, type MakerPart, type MakerShelf, type MakerTitles } from '#lib/media/makers.js';
 import type { Metadata } from '#lib/providers/contracts.js';
 import { getTmdb } from '#lib/providers/tmdb/connection.server.js';
 import { providerRowCache } from '#lib/recommendations/provider-read.server.js';
@@ -29,13 +29,14 @@ const listings = providerRowCache<Listing>(200);
 type Asked = { userId: string; of: MakerKind; name: string; signal: AbortSignal };
 
 /** A network or a studio by its name: the top of its page, everything of it page by page, and what it shows between two moments. */
-export async function makerData(userId: string, path: string[], url: URL, signal: AbortSignal): Promise<MakerAnswer | MakerTitles | TonightAnswer> {
+export async function makerData(userId: string, path: string[], url: URL, signal: AbortSignal): Promise<MakerAnswer | MakerTitles | MakerShelf | TonightAnswer> {
   await requireFeature(userId, 'screen');
   const [of, what] = path, get = (key: string) => url.searchParams.get(key);
   if ((of !== 'networks' && of !== 'studios') || path.length > 2) throw new AppError(404, 'This page was not found.');
   const asked: Asked = { userId, of, name: v.parse(nameSchema, get('name')), signal };
   if (!what) return about(asked);
   if (what === 'titles') return titles(asked, v.parse(v.picklist(makerParts), get('which') ?? 'all'), v.parse(pageSchema, Number(get('page') ?? 1)));
+  if (what === 'here') return { ids: (await owned(asked)).map(({ id }) => id) };
   if (what === 'airing' && of === 'networks') {
     const from = v.parse(momentSchema, get('from')), to = v.parse(momentSchema, get('to'));
     return withReadCancellation(signal, () => tonight(userId, from, to, asked.name));

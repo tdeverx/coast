@@ -45,7 +45,7 @@
     {/each}
   </Section>
 {:else if piece.as === 'events'}
-  <Section title={piece.name} steps {onnear}>
+  <Section title={piece.name} href={piece.href} steps {onnear}>
     {#each piece.items as one (one.id)}
       {@const first = one.rank ? { place: one.rank } : one.day}
       {#if first}<Rank {...first} art={one.title.wide || one.title.tall}>{@render event(one)}</Rank>

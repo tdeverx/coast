@@ -90,7 +90,7 @@ function subjectOf({ item, line }: EventCard['title']) {
 }
 
 /** What was done as a row. The first of each day has that day before it. `on`: all of it is one person's, so nobody has to be named. */
-export function didRow(key: string, name: string, items: ShelfItem[], now: number, on?: 'person'): Spec {
+export function didRow(key: string, name: string, items: ShelfItem[], now: number, on?: 'person', href?: string): Spec {
   let last = '';
   const cards = items.map((item): EventCard => {
     const { captionActor: actor, captionActivity: event } = item;
@@ -108,7 +108,7 @@ export function didRow(key: string, name: string, items: ShelfItem[], now: numbe
       ...(fresh && { day: { place: date.getDate(), label: overDay(new Date(date.getFullYear(), date.getMonth(), date.getDate()), new Date(now)) } }),
     };
   });
-  return together(key, { as: 'events', name, items: cards });
+  return together(key, { as: 'events', name, href, items: cards });
 }
 export const weekRow = ({ name, items }: Week, now: number) => didRow(`did ${name}`, name, items, now);
 

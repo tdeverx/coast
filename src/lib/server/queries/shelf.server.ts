@@ -1,0 +1,54 @@
+import { sql, type SQL } from 'drizzle-orm';
+import { inOrder, type Kept, type Seen, type ShelfAnswer, type ShelfTitle } from '#lib/screen-pages.js';
+import { heardBy } from '#lib/audiobooks/access.server.js';
+import { getDb } from '../db';
+
+/** What every shelf reads of a title, whatever it is. */
+export type Found = {
+  id: string; name: string; year: number | null; minutes?: number | null; added: Date | string; stars: number | null; seen: Seen | string;
+  rest: ShelfTitle['rest'] | null; kept: Kept[]; here?: boolean | null; genres: string[] | null;
+};
+
+/** Whether someone put a movie or a show away. */
+export const restOf = sql`case when tracking_state.dropped then 'dropped' when tracking_state.paused then 'paused' end`;
+/** What someone did with it. It reads the row `tracking_state` joined for them. */
+export const keptOf = (userId: string, id: SQL) => sql`array_remove(array[case when tracking_state.favourite then 'liked' end,case when tracking_state.watchlist then 'later' end,
+  case when ${id} in (select entry.media_id from list_items entry join lists mine on mine.id=entry.list_id where mine.user_id=${userId}) then 'listed' end],null)`;
+
+/** One genre however a source writes it, the one with most titles first, and where those of a title are among them. */
+export function genresOf(rows: { genres: string[] | null }[]) {
+  const many = new Map<string, { name: string; many: number }>();
+  for (const { genres } of rows) for (const name of new Set(genres ?? [])) { const key = name.toLowerCase(), had = many.get(key); if (had) had.many += 1; else many.set(key, { name, many: 1 }); }
+  const genres = [...many].sort(([, a], [, b]) => b.many - a.many || a.name.localeCompare(b.name)), place = new Map(genres.map(([key], i) => [key, i]));
+  return { genres: genres.map(([, { name }]) => name), at: (names: string[] | null) => [...new Set((names ?? []).map((name) => place.get(name.toLowerCase())!))] };
+}
+export const titleOf = ({ id, name, year, minutes, added, stars, seen, rest, kept, here }: Found): Omit<ShelfTitle, 'genres' | 'on'> => ({
+  id, name, year: year ?? undefined, minutes: minutes || undefined, added: new Date(added).toISOString(), stars: stars ?? undefined, seen: Number(seen) as Seen,
+  rest: rest ?? undefined, kept: kept.length ? kept : undefined, here: here ?? undefined,
+});
+
+/** Which servers each title is on. Nobody has to choose while there is only one, so then this is not asked. */
+async function serversOf(userId: string) {
+  const db = getDb(), servers = Array.from(await db.execute<{ id: string; name: string }>(sql`select distinct i.id,i.name from provider_connections c join provider_instances i on i.id=c.instance_id
+    where c.user_id=${userId} and c.status='connected' and i.enabled and i.provider in ('jellyfin','steam') order by i.name,i.id`));
+  if (servers.length < 2) return undefined;
+  const rows = await db.execute<{ id: string; server: string }>(sql`
+    select distinct coalesce(e.show_id,coast_game_root(a.media_id)) as id,c.instance_id as server from availability a join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id left join episodes e on e.media_id=a.media_id
+    where a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled
+    union select coalesce(b.work_id,b.id),b.instance_id from audiobooks b where b.id in (${heardBy(userId)})
+    union select credit.artist_id,c.instance_id from music_credits credit join availability a on a.media_id=credit.work_id join provider_connections c on c.id=a.connection_id join provider_instances i on i.id=c.instance_id
+    where credit.role='album-artist' and a.user_id=${userId} and c.user_id=${userId} and a.state='available' and c.status='connected' and i.enabled`);
+  const on = new Map<string, string[]>();
+  for (const { id, server } of rows) { const had = on.get(id); if (had) had.push(server); else on.set(id, [server]); }
+  return { servers, on };
+}
+
+/** From A to Z, with the genres and the servers there are to choose from. */
+export async function shelfOf(userId: string, rows: Found[]): Promise<ShelfAnswer> {
+  const { genres, at } = genresOf(rows), all = await serversOf(userId);
+  const servers = all?.servers.filter(({ id }) => rows.some((row) => all.on.get(row.id)?.includes(id))) ?? [], many = servers.length > 1, place = new Map(servers.map(({ id }, i) => [id, i]));
+  return {
+    genres, ...(many && { servers: servers.map(({ id, name }) => ({ id, name })) }),
+    titles: inOrder(rows.map((row) => ({ ...titleOf(row), ...(many && { on: (all!.on.get(row.id) ?? []).flatMap((id) => place.get(id) ?? []) }), genres: at(row.genres) }))),
+  };
+}

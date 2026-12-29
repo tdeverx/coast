@@ -342,11 +342,11 @@ export const handler: RequestHandler = async (event) => {
     // The same for albums, books, comics and games.
     if (path[0] === 'library' && ['works', 'work-cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/work-shelves.server.js');
-      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
+      return Response.json(await (path[1] === 'works' ? pages.workShelf(uid, url.searchParams.get('type'), request.signal, { part: url.searchParams.get('part'), kept: url.searchParams.get('kept') === 'true' }) : pages.worksCards(uid, url.searchParams.get('ids'), request.signal)));
     }
     if (path[0] === 'library' && ['shelf', 'cards'].includes(path[1]!) && path.length === 2 && method === 'GET') {
       const pages = await import('#lib/server/queries/screen-pages.server.js');
-      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal)));
+      return Response.json(await (path[1] === 'cards' ? pages.screenCards(uid, url.searchParams.get('ids'), request.signal) : pages.shelfTitles(uid, url.searchParams.get('kind'), request.signal, url.searchParams.get('kept') === 'true')));
     }
     // The pages of the new interface for lists: all of them with their start, one whole, and the cards of what comes into view.
     if (path[0] === 'lists' && method === 'GET' && (['rows', 'cards'].includes(path[1]!) && path.length === 2 || path[2] === 'whole' && path.length === 3)) {

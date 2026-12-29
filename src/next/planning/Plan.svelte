@@ -1,15 +1,16 @@
-<!-- A new party, or one that changes, one page at a time: how it goes, what is on, when, and who comes. From the second on its ticket stands over that. The way back is the sidebar's own. -->
+<!-- A new party, or one that changes, one page at a time: how it goes, who comes, what is on, and when. From what is on its ticket stands over that. The way back is the sidebar's own. -->
 <script lang="ts">
   import { Card, Cell, Cells, Crowd, Empty, Field, Section, Stack, Switch, Waiting, Weeks } from 'coastal';
-  import type { MediaView } from '#lib/ui/types.js';
-  import { most, reminders } from '#lib/planning/parties.js';
+  import type { ShelfItem } from '#lib/ui/shelves/types.js';
+  import { heard, most, reminders } from '#lib/planning/parties.js';
   import { shownOf } from '../titles';
   import type { Draft, Step } from './draft.svelte';
   import { ahead, FAR, isOver, isoOf, startsAt, times, WEEK } from './moments';
   import Night from './Night.svelte';
+  import Rules from './Rules.svelte';
   import { coverOf, faceOf, whenOf, type Planning } from './planning.svelte';
   import Ticket from './Ticket.svelte';
-  let { draft, planning, step, onfind }: { draft: Draft; planning: Planning; step: Step; /** The ticket is pressed, for something to watch. */ onfind: () => void } = $props();
+  let { draft, planning, step, onfind }: { draft: Draft; planning: Planning; step: Step; /** The ticket is pressed, for something to put on. */ onfind: () => void } = $props();
 
   const who = $derived(draft.who.join());
   // Someone more, or someone less: another list.
@@ -24,21 +25,22 @@
   /** What is picked stays in sight, also when it is on nobody's list. */
   const all = $derived(!given ? [] : [...draft.titles.filter(({ id }) => !given.titles.some((one) => one.id === id)), ...given.titles]);
   const label = $derived(!picked.length ? 'On your list' : picked.length === 1 ? `On ${picked[0]!.name}’s list` : 'On their lists');
-  /** Nobody is picked yet, so what their friends want helps too. by hand: a few to choose from, the search has the rest */
-  const theirs = $derived(draft.who.length ? [] : (planning.theirs?.titles ?? []).filter((one) => !all.some(({ id }) => id === one.id)).slice(0, 8));
-  const wants = (id: string) => ((draft.who.length ? given : planning.theirs)?.wants[id] ?? []).flatMap((one) => planning.named(one) ?? []);
+  /** What only you want helps too. */
+  const yours = $derived(draft.who.length ? planning.yours.filter((one) => !all.some(({ id }) => id === one.id)) : []);
+  $effect(() => { if (step !== 'what') return; const gone = new AbortController(); void planning.mines(gone.signal); return () => gone.abort(); });
+  const wants = (id: string) => (given?.wants[id] ?? []).flatMap((one) => planning.named(one) ?? []);
 
   const open = $derived(draft.picked.filter((one) => !isOver(one)).map(isoOf).sort()), one = $derived(open.length === 1 ? open[0]! : null), art = $derived(draft.titles[0] && (shownOf(draft.titles[0], true).wide || undefined));
   const before: Record<(typeof reminders)[number], string> = { 5: '5 min before', 15: '15 min before', 30: '30 min before', 60: '1 hr before', 1440: '1 day before' };
 </script>
 
-{#snippet card(title: MediaView)}
+{#snippet card(title: ShelfItem)}
   {@const shown = shownOf(title)}{@const by = wants(title.id)}
-  <Card name={shown.name} caption art={shown.talls} picked={draft.titles.length ? draft.titles.some(({ id }) => id === title.id) : undefined} badges={by.length ? [{ id: 'wants', label: `On the list of ${by.map(({ name }) => name).join(', ')}`, faces: by.map(faceOf) }] : []} corners={{ 'top-left': ['wants'] }} onclick={() => draft.shows(title)} />
+  <Card name={shown.name} caption shape={heard(title) ? 'square' : 'poster'} art={shown.talls} picked={draft.titles.length ? draft.titles.some(({ id }) => id === title.id) : undefined} badges={by.length ? [{ id: 'wants', label: `On the list of ${by.map(({ name }) => name).join(', ')}`, faces: by.map(faceOf) }] : []} corners={{ 'top-left': ['wants'] }} onclick={() => draft.shows(title)} />
 {/snippet}
 {#snippet nothing()}
   {#if planning.failed}<Empty icon="warning" title="Coast can’t be reached" line="It asks again when you change something." />
-  {:else}<Empty icon="bookmark" title="Nothing you can watch here" line="Search for something instead." />{/if}
+  {:else}<Empty icon="bookmark" title="Nothing here yet" line="Search for something instead." />{/if}
 {/snippet}
 {#snippet comes()}<Waiting as="tiles" many={2} />{/snippet}
 {#snippet looks()}
@@ -60,17 +62,18 @@
       <Cell icon="friends" label="Friends can bring someone"><Switch label="Friends can bring someone" bind:on={draft.lets.bring} /></Cell>
       <Cell icon="bookmark" label="Friends can suggest more"><Switch label="Friends can suggest more" bind:on={draft.lets.suggest} /></Cell>
       <Cell icon="play" label="Everyone can pause and skip"><Switch label="Everyone can pause and skip" bind:on={draft.lets.control} /></Cell>
+      <Cell icon="settings" label="Advanced">{#snippet details()}<Rules rules={draft.lets} onchange={(changed) => (draft.lets = { ...draft.lets, ...changed })} />{/snippet}</Cell>
     </Cells>
   </Stack>
 {:else if step === 'what'}
   {@render ticket()}
   {#if draft.titles.length > 1}<Section title="Your night" alone list="whole"><Night titles={draft.titles} pause={draft.pause} startsAt={one} onpause={(pause) => (draft.pause = pause)} onmove={draft.shifts} onout={(id) => draft.shows(draft.titles.find((one) => one.id === id)!)} /></Section>{/if}
   <Section title={label} list="cards" size="large" instead={all.length ? undefined : given || planning.failed ? nothing : comes}>{#each all as title (title.id)}{@render card(title)}{/each}</Section>
-  {#if theirs.length}<Section title="On your friends’ lists" list="cards" size="large">{#each theirs as title (title.id)}{@render card(title)}{/each}</Section>{/if}
+  {#if yours.length}<Section title="On your list" list="cards" size="large">{#each yours as title (title.id)}{@render card(title)}{/each}</Section>{/if}
 {:else}
   <Stack>
-    {@render ticket()}
     {#if step === 'when'}
+      {@render ticket()}
       <Weeks label="When" days={ahead(draft.days)} {times} {art} from={draft.picked[0]?.split(' ')[1] ?? startsAt(draft.titles.length)} picked={draft.picked} past={isOver} onpick={draft.picks} />
       {#if draft.days < FAR}<Cells><Cell icon="down" label="More days" onclick={() => (draft.days += WEEK)} /></Cells>{/if}
     {:else if people.length}<Crowd label="Who comes" {people} />
