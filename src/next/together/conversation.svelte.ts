@@ -1,11 +1,13 @@
 import { untrack } from 'svelte';
 import { page } from '$app/state';
+import { RETAINED_PAGE_LIMIT } from '#lib/page-window.js';
 import type { Conversation, Word, WordInput } from '#lib/social/words.js';
 import { api, ApiError, change } from '#lib/ui/client.js';
 import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
 import { changed } from '../card/menu/changed.svelte';
 import { told } from '../notes/told';
 import type { Talk } from './model';
+import { preview } from './title.svelte';
 
 /** Kept only while the side is open. Every refresh uses this reader's current access and progress. */
 export function conversation(topic: Talk) {
@@ -30,19 +32,28 @@ export function conversation(topic: Talk) {
     } else if (loading || failed || !data?.more || topic.view === 'write') return;
     const signal = reading?.signal;
     if (!signal || signal.aborted) return;
-    const at = first ? 1 : number + 1;
     loading = true;
     failed = false;
     try {
-      const path = `social/words?${query}${at > 1 ? '&page=' + at : ''}`;
-      const result = await api<Conversation>(path, undefined, 'GET', { signal });
-      if (signal.aborted) return;
-      number = at;
-      if (!first && data) {
-        const seen = new Set(data.words.map(word => word.id));
-        result.words = [...data.words, ...result.words.filter(word => !seen.has(word.id))];
+      // Replace all the pages the reader reached together. Publishing page one
+      // mid-refresh collapses the list and loses the place of a late reply.
+      const through = first ? Math.max(1, number) : number + 1;
+      const words = new Map(first ? [] : data?.words.map(word => [word.id, word] as const));
+      for (let start = first ? 1 : through; start <= through; start += RETAINED_PAGE_LIMIT) {
+        const at = Math.min(through, start + RETAINED_PAGE_LIMIT - 1);
+        const params = new URLSearchParams(query);
+        if (at > 1) params.set('page', String(at));
+        if (start < at) params.set('firstPage', String(start));
+        const result = await (topic.view === 'write' ? preview(topic.title.id, revision, signal)
+          : api<Conversation>(`social/words?${params}`, undefined, 'GET', { signal }));
+        if (signal.aborted) return;
+        for (const word of result.words) words.set(word.id, word);
+        if (at === through || !result.more) {
+          number = at;
+          data = { ...result, words: [...words.values()] };
+          break;
+        }
       }
-      data = result;
       missing = false;
     } catch (error) {
       if (signal.aborted) return;

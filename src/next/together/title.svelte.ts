@@ -1,9 +1,13 @@
 import type { Conversation } from '#lib/social/words.js';
-import { api, ApiError } from '#lib/ui/client.js';
+import { api, ApiError, sharedReads } from '#lib/ui/client.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Hands, Spec } from '../page/sheet';
 import { shownOf } from '../titles';
 import { about, together } from './model';
+
+/** The title sheet and the review editor both use this preview. */
+export const preview = sharedReads((id, signal) =>
+  api<Conversation>(`social/words?view=title&workId=${id}`, undefined, 'GET', { signal }));
 
 /** One short read for both rows, once the page comes near them. A different issue has its own conversation. */
 export function discussions(hands: Hands, of: () => ShelfItem | undefined) {
@@ -15,14 +19,14 @@ export function discussions(hands: Hands, of: () => ShelfItem | undefined) {
   let missing = $state(false);
 
   $effect(() => {
-    void hands.socialRevision;
+    const revision = hands.socialRevision;
     const work = id;
     answer = undefined;
     missing = false;
     if (!wanted || !work) return;
     const reading = new AbortController();
     const { signal } = reading;
-    void api<Conversation>(`social/words?view=title&workId=${work}`, undefined, 'GET', { signal }).then(result => {
+    void preview(work, revision, signal).then(result => {
       if (!signal.aborted) answer = result;
     }, cause => {
       if (!signal.aborted && cause instanceof ApiError && [403, 404].includes(cause.status)) missing = true;
