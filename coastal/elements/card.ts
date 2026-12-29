@@ -26,6 +26,8 @@ export type CardBadge = {
   tone?: 'success' | 'warning' | 'info' | 'danger';
   /** Who it is about, in place of the icon and the words. The first two are shown, the rest are counted. */
   faces?: Face[];
+  /** How many they are in all, where not everyone has a face here. */
+  of?: number;
   /** While the card is `slim` it is as large as anything else to press, for the one that is a button before it is a badge, like whether you have seen this episode. Open, it is as small as every badge. */
   large?: boolean;
   /** Only there while the card is pointed at: what could be done, and says nothing about it now. */

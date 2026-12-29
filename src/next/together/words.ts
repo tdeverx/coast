@@ -12,8 +12,10 @@ function clock(at: number) {
   return [hours || undefined, digits(Math.floor(at / 60) % 60), digits(at % 60)].filter(Boolean).join(':');
 }
 
+export const episodeOf = (season: number | null | undefined, episode: number) => `S${digits(season ?? 0)}E${digits(episode)}`;
+
 export function placeOf(place: WordPlace) {
-  const part = place.episode != null ? `S${digits(place.season ?? 0)}E${digits(place.episode)}`
+  const part = place.episode != null ? episodeOf(place.season, place.episode)
     : place.track != null ? `Track ${place.track}` : '';
   const at = place.at;
   const label = place.finished ? 'The end' : !at ? 'The beginning'

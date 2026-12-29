@@ -12,6 +12,7 @@ import { asker } from '../../ask.svelte';
 import type { Words } from '../../notes/kinds';
 import type { How } from '../../plays.svelte';
 import { factsOf } from '../../titles';
+import { mayUnrate } from '../../together/unrate';
 import { changed } from './changed.svelte';
 import { saidOf, type Did } from './said';
 
@@ -204,9 +205,11 @@ export class Screen {
     const said: Did = was ? 'off' : what === 'watchlist' ? 'saved' : what === 'favourite' ? 'liked' : 'collected';
     return this.#run('Your list', () => write(!was), said, what === 'collected' ? undefined : () => write(was));
   }
-  rate(value: number | null) {
+  /** `sure` once someone said yes to losing the words of their review. */
+  rate(value: number | null, sure = false): Promise<boolean> {
     const { id } = this.active;
     return this.#run('Your rating', async () => {
+      if (!value && !sure && !await mayUnrate(id, () => this.rate(null, true))) return false;
       await change('ratings', { mediaId: id, value });
       if (this.data) this.data = { ...this.data, item: { ...this.data.item, rating: value } };
       changed.set(id, { rating: value ?? undefined });

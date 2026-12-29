@@ -59,7 +59,7 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
  if (path[0] === 'profile' && (path[1] === 'top' || path[1] === 'rows') && path.length === 2 && method === 'GET') {
    const read = path[1] === 'top' ? (await import('#lib/profile/top.server.js')).profileTop
      : (await import('#lib/profile/rows.server.js')).profileRows;
-   const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal);
+   const data = await read(uid, url.searchParams.get('username') ?? '', context.request.signal, url.searchParams.get('as') === 'friend');
    return Response.json(data, { headers: { 'Cache-Control': 'private, no-store' } });
  }
  let result: unknown;
@@ -125,6 +125,8 @@ export async function handleProfile(context: ApiContext): Promise<Response | und
       return itemTasteResponse(context);
  } else if (path[0] === 'profile' && path[1] === 'card-taste' && path.length === 2 && method === 'GET') {
       return cardTasteResponse(context);
+ } else if (path[0] === 'profile' && path[1] === 'ask' && path.length === 2 && method === 'POST') {
+      result = await (await import('#lib/profile/ask.server.js')).askProfile(uid, body);
  } else if (path[0] === 'profile' && path.length === 1 && method === 'POST') result = await updateProfile(uid, body); else return undefined;
  return Response.json(result ?? { ok: true });
 }

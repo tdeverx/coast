@@ -30,6 +30,8 @@ let directSource=false;
 let virtualSource=false;
 let noPlayableStream=false;
 let nativeTimeline=false;
+// Lists this many segments, each line as long as Jellyfin writes it.
+let longTimeline=0;
 let playbackRequests:any[]=[];
 let playbackInfoBarrier:{entered:()=>void;ready:Promise<void>}|undefined;
 let manifestBarrier:{entered:()=>void;ready:Promise<void>}|undefined;
@@ -54,6 +56,11 @@ beforeAll(async()=>{
   if(p==='/Videos/ActiveEncodings') {if(failStop)return new Response('Synthetic stop failure',{status:400});stops.push({device:url.searchParams.get('DeviceId'),session:url.searchParams.get('PlaySessionId')});return new Response(null,{status:204});}
   if(p.endsWith('master.m3u8')){const barrier=manifestBarrier;manifestBarrier=undefined;if(barrier){barrier.entered();await barrier.ready;}return new Response('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1000000\nmain.m3u8?api_key=fixture-upstream-secret\n',{headers:{'content-type':'application/vnd.apple.mpegurl'}});}
   if(p.endsWith('main.m3u8')){
+   if(longTimeline){
+    const query=`api_key=fixture-upstream-secret&TranscodeReasons=${'x'.repeat(640)}`;
+    const lines=Array.from({length:longTimeline},(_,index)=>`#EXTINF:3.000000, nodesc\nsegment.ts?runtimeTicks=${index*30_000_000}&actualSegmentLengthTicks=30000000&${query}`);
+    return new Response(['#EXTM3U','#EXT-X-TARGETDURATION:3',...lines,'#EXT-X-ENDLIST',''].join('\n'),{headers:{'content-type':'application/vnd.apple.mpegurl'}});
+   }
    const entries=nativeTimeline?Array.from({length:10},(_,index)=>`#EXTINF:60,\nsegment.ts?runtimeTicks=${index*600_000_000}&actualSegmentLengthTicks=600000000`):['#EXTINF:3,\nsegment.ts?runtimeTicks=300000000&api_key=fixture-upstream-secret'];
    return new Response(['#EXTM3U',`#EXT-X-TARGETDURATION:${nativeTimeline?60:3}`,...entries,'#EXT-X-ENDLIST',''].join('\n'),{headers:{'content-type':'application/vnd.apple.mpegurl'}});
   }
@@ -326,6 +333,24 @@ run('native link probes do not allocate viewers; media URLs are cookie-free and 
  await openPublicShare(entry,request(url,'AVProMobileVideo (Linux;Android 14) ExoPlayerLib/1.8.0'),'fixture-address');expect((await getSql()`select count(*)::int as n from share_viewers`)[0].n).toBe(1);
  await expect(externalStream(id,request(leaf.replace(/access=[^&]+/,'access=invalid')))).rejects.toThrow('Invalid viewer');
  await revokeShare(actor,link.id);await expect(externalStream(id,request(leaf))).rejects.toThrow('revoked');
+});
+run('a five-hour film that needs converting gets its whole playlist, and one no film needs is refused',async()=>{
+ const link=await make(),grant=await claimShare({token:link.token},null),session=await startShared(grant.token,{mediaId:work,browser});
+ const variant=await child(await sharedStream(grant.token,session.id,request(session.url)));
+ try{
+  longTimeline=5*3600/3;
+  const response=await sharedStream(grant.token,session.id,request(variant));
+  expect(response.status).toBe(200);
+  const playlist=await response.text();
+  expect(playlist).not.toContain('fixture-upstream-secret');
+  const parts=playlist.split('\n').filter(line=>line&&!line.startsWith('#'));
+  expect(parts).toHaveLength(longTimeline);
+  const last=await sharedStream(grant.token,session.id,request(parts.at(-1)!));
+  expect(last.status).toBe(200);
+  await last.text();
+  longTimeline=30_000;
+  await expect(sharedStream(grant.token,session.id,request(variant))).rejects.toThrow('too large');
+ }finally{longTimeline=0;}
 });
 run('VRChat viewers use the normal personal target inside an independently larger sharing budget',async()=>{
  await getSql()`update users set settings=${{personalBitrateMbps:1,sharedBitrateMbps:40}} where id=${owner}`;

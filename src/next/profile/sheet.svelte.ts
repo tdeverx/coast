@@ -1,18 +1,27 @@
 import { onDestroy, untrack } from 'svelte';
 import { unmarked } from 'coastal/plain';
+import type { KeptAnswer } from '#lib/profile/kept.js';
 import type { ProfileRows, ProfileTop } from '#lib/profile/top.js';
+import type { NightsAnswer } from '#lib/recommendations/your-rows.js';
 import type { WordCards } from '#lib/social/words.js';
 import { watchArtworkColour } from '#lib/ui/artwork-colour.js';
-import { api, ApiError } from '#lib/ui/client.js';
+import { api, ApiError, change } from '#lib/ui/client.js';
+import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import { useHub } from '../hub/hub.svelte';
 import { listsOf } from '../lists/all.svelte';
 import { factsOf } from '../lists/words';
 import type { Acts, Fill, Sheet, Spec } from '../page/sheet';
 import { picturesOf } from '../pictures';
-import { people, saidOn } from '../together/feed';
-import { together } from '../together/model';
+import { told } from '../notes/told';
+import { nightOf, type One } from '../for-you/cards';
+import { didRow, people, saidOn, starred } from '../together/feed';
+import { together, type Feed } from '../together/model';
 import { Editing } from './edit.svelte';
-import { bestOf, featured, moreFrom, type OpenProfile } from './rows';
+import { keepsOf, type Keeps } from './kept';
+import { bestOf, didSeen, featured, moreFrom, saidSeen, type OpenProfile } from './rows';
+
+/** by hand: as many of the last things someone did as a row takes */
+const LATELY = 30;
 
 /** One fixed top. Only open profiles ask for rows, and the owner alone asks for lists. */
 export const profile = (username: string): Fill => hands => {
@@ -22,13 +31,37 @@ export const profile = (username: string): Fill => hands => {
   let answer = $state.raw<ProfileTop>();
   let stage = $state<'loading' | 'gone' | 'failed'>('loading');
   let revision = $state(0);
+  const now = Date.now();
   let pages = $state.raw<WordCards[]>([]);
   let further = $state.raw<ProfileRows>();
+  let did = $state.raw<ShelfItem[]>([]);
+  let keeps = $state.raw<Keeps[]>([]);
+  let been = $state.raw<One[]>([]);
   let score = $state<number | null>();
   let failed = $state(false);
   let loading = $state(false);
   let reading: AbortController | undefined;
   const again = () => { revision++; };
+  /** The owner looks at it as a friend does. */
+  let away = $state(false);
+  const seeAs = (as: boolean) => {
+    away = as;
+    answer = undefined;
+    pages = [];
+    again();
+  };
+  let asking = $state(false);
+  async function ask() {
+    asking = true;
+    try {
+      await change('profile/ask', { username });
+      if (answer?.closed) answer = { ...answer, asked: true };
+    } catch (cause) {
+      told.failed(username, cause);
+    } finally {
+      asking = false;
+    }
+  }
   const one = $derived(answer && !answer.closed ? answer : undefined);
   const friend = $derived(one?.friend && hub.friends.all.find(person => person.id === one?.id) || undefined);
   // The first roster and the profile arrive independently. Only a later change in membership needs a new read.
@@ -67,12 +100,16 @@ export const profile = (username: string): Fill => hands => {
     failed = false;
     try {
       const get = <T>(path: string) => api<T>(path, undefined, 'GET', { signal });
-      const top = await get<ProfileTop>(`profile/top?username=${name}`);
+      const as = away ? '&as=friend' : '';
+      const top = await get<ProfileTop>(`profile/top?username=${name}${as}`);
       if (signal.aborted) return;
       answer = top;
       if (top.closed || !top.mine && !top.friend) pages = [];
       if (top.closed || !top.canCompare) score = undefined;
       further = undefined;
+      did = [];
+      keeps = [];
+      been = [];
       if (top.closed) return;
       if (top.mine) void lists.load();
       if (top.mine || top.friend) void words(top.id, true);
@@ -81,7 +118,17 @@ export const profile = (username: string): Fill => hands => {
           .then(value => { if (!signal.aborted) score = value.score; })
           .catch(() => { if (!signal.aborted) score = undefined; });
       }
-      const rows = await get<ProfileRows>(`profile/rows?username=${name}`);
+      // Each of these only adds a row. What they don't share is refused, and then there is none.
+      const maybe = <T>(path: string, take: (value: T) => void) => void get<T>(path).then(value => { if (!signal.aborted) take(value); }, () => {});
+      maybe<Feed>(`social/feed?profileId=${top.id}`, ({ items }) => {
+        const done = items.filter(item => item.captionActivity);
+        did = starred(top.shares ? didSeen(done, top.shares) : done).slice(0, LATELY);
+      });
+      if (!top.shares || top.shares.activity.includes('screen') && top.shares.insights.includes('screen')) maybe<KeptAnswer>(`profile/kept?username=${name}`, ({ kept }) => { keeps = keepsOf(kept); });
+      if (hub.planning.can && !top.shares && (top.mine || top.friend)) maybe<NightsAnswer>('for-you/nights', ({ nights }) => {
+        been = nights.filter(night => night.with.length && (top.mine || night.with.some(who => who.username === top.username))).map(nightOf);
+      });
+      const rows = await get<ProfileRows>(`profile/rows?username=${name}${as}`);
       if (!signal.aborted) further = rows;
     } catch (cause) {
       if (signal.aborted) return;
@@ -131,7 +178,14 @@ export const profile = (username: string): Fill => hands => {
   });
   const top = $derived(painting && [featured(painting, friend, tint, score)]);
   const acts = (): Acts => {
-    if (one?.edit) return { main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }] };
+    if (away) return { main: [{ icon: 'eye', label: 'Back to yours', onclick: () => seeAs(false) }] };
+    if (one?.edit) return {
+      main: [{ icon: 'settings', label: 'Make it yours', onclick: () => edit(one!) }],
+      more: hub.friends.all.length ? [{ icon: 'eye', label: 'See it as a friend does', onclick: () => seeAs(true) }] : [],
+    };
+    if (answer?.closed) return { main: [{
+      icon: 'eye', label: answer.asked ? 'Asked' : 'Ask to see it', disabled: answer.asked, busy: asking, whenBusy: { label: 'Asking' }, onclick: () => void ask(),
+    }] };
     const who = friend;
     if (!who) return {};
     const join = () => who.joins ? void hub.going.along(who.id) : hub.meet(who.id);
@@ -141,20 +195,22 @@ export const profile = (username: string): Fill => hands => {
     };
   };
 
-  const said = $derived(saidOn(pages));
+  const said = $derived(saidOn(one?.shares ? pages.map(page => saidSeen(page, one!.shares!)) : pages));
   const more = () => { if (one) void words(one.id); };
-  const favourites = $derived(one && bestOf(one.favourites));
+  const favourites = $derived(one && bestOf(one.favourites, further?.best));
   const rows = $derived.by((): Spec[] => {
     if (!one) return [];
     const rows: Spec[] = [];
     const next = !loading && !failed && pages.at(-1)?.more ? more : undefined;
     if (one.now && friend?.doing) rows.push(together('now', { as: 'watching', people: [friend], onProfile: true }));
+    if (did.length) rows.push(didRow('lately', 'Lately', did, now, 'person'));
     if (said.reviews.length) rows.push(together('reviews', { as: 'words', name: 'Reviews', said: said.reviews, on: 'person', more: next }));
     if (said.comments.length) rows.push(together('comments', { as: 'words', name: 'Comments', said: said.comments, on: 'person', more: next }));
     if (said.waiting.size) rows.push(together('waiting', { as: 'waiting', items: [...said.waiting.values()], more: next }));
     if (failed) rows.push(together('retry', { as: 'more', again }));
-    rows.push({ key: 'progress', as: 'progress', username: one.username, filter: { type: 'all', here: false } });
+    if (!one.shares || one.shares.whole) rows.push({ key: 'progress', as: 'progress', username: one.username, filter: { type: 'all', here: false } });
     rows.push(...favourites ?? []);
+    if (keeps.length) rows.push(together('keeps', { as: 'keeps', name: one.mine ? 'What you keep up' : `What ${one.name} keeps up`, keeps }));
     if (one.mine && lists.all) {
       const decks = lists.all.map(({ id, name, many, seen, ids }) => {
         const arts = lists.cards.of(ids.slice(0, 4)).flatMap(item => picturesOf(item, false).slice(0, 1));
@@ -164,9 +220,10 @@ export const profile = (username: string): Fill => hands => {
         ask: () => lists.cards.want(lists.all!.flatMap(list => list.ids.slice(0, 4))) });
     }
     if (further) rows.push(...moreFrom(one.name, further));
-    const nights = hub.planning.can ? hub.planning.parties.filter(party =>
+    const nights = hub.planning.can && !one.shares ? hub.planning.parties.filter(party =>
       one!.mine || party.host.id === one!.id || party.asked.some(person => person.id === one!.id && person.answer !== 'no')) : [];
-    if (nights.length) rows.push(together('plans', { as: 'nights', name: one.mine ? 'Nights with friends' : 'Nights together', nights }));
+    if (nights.length) rows.push(together('plans', { as: 'nights', name: 'Planned together', nights }));
+    if (been.length) rows.push(together('been', { as: 'been', name: one.mine ? 'Nights with friends' : 'Nights together', nights: been }));
     if (one.mine) rows.push(people(hub.friends.all));
     return rows;
   });

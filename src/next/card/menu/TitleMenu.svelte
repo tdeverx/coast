@@ -22,6 +22,7 @@
   import { long, type BadgeId, type Facts } from '../badges';
   import type { Can } from './can';
   import Opens from './Opens.svelte';
+  import SeenBy from './SeenBy.svelte';
   import { Screen, type Asked } from './screen.svelte';
   import TitleAsk, { type Ask } from './TitleAsk.svelte';
   let { title, now, can, entry, onpick, ahead = false, children }: {
@@ -37,7 +38,7 @@
     /** Starts picking several, with this one. Only where the cards round it can be picked too. */
     onpick?: () => void;
     /** Gets the whole menu, for each badge the part of it that the badge is about, and how to ask for it right away, for a whole movie or show. Without `can.use` there is no menu. */
-    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined]>;
+    children: Snippet<[menu: Snippet | undefined, behind: Partial<Record<BadgeId, Snippet>>, request: (() => void) | undefined, it: Screen | undefined, /** Asks who to send it to. */ send: (() => void) | undefined]>;
   } = $props();
   const settings = $derived(page.data.user?.settings);
   /** Films, series and their parts. Other kinds get theirs from the catalogue. */
@@ -229,7 +230,7 @@
   {/snippet}
   {#snippet share()}
     {#if linked}<Cell icon="link" label="Create a link" line="No sign-in, and it expires" menu={links} />{#if can.social || can.plan}<Divider />{/if}{/if}
-    {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
     {@render plan()}
   {/snippet}
   {#snippet admin()}
@@ -245,8 +246,7 @@
   {#snippet rated()}<Opens onopen={it.open} onclose={it.close} />{@render stars()}{/snippet}
   {#snippet taste()}<Opens onopen={it.open} onclose={it.close} /><Cell icon="sparkle" label="Matches your taste" value={`${now.match}%`} opens onclick={() => open('match')} />{@render stars()}{/snippet}
   {#snippet seenBy()}
-    {#each now.friends ?? [] as { name: friend, art } (friend)}<Cell {art} label={friend} />{/each}
-    {#if can.social}<Cell icon="user" label="Recommend to a friend" opens onclick={() => open('recommend')} />{/if}
+    {#if can.social}<SeenBy id={title.thing?.workId ?? title.id} kind={title.kind} faces={now.friends} /><Divider /><Cell icon="user" label="Send to a friend" opens onclick={() => open('recommend')} />{/if}
   {/snippet}
   {#snippet ahead()}<Opens onopen={it.open} onclose={it.close} />{@render plan()}{@render keeps()}{/snippet}
   {#snippet behindYou()}
@@ -297,6 +297,6 @@
 
   {@render children(can.use ? menu : undefined,
     can.use ? { rating: rated, match: taste, friends: seenBy, left: plays, behind: plays, seen: plays, new: plays, ends: plays, stopped: plays, playing: plays, finale: plays, subtitles: plays, notes: plays, gaps: can.request ? requests : undefined, planned: ahead, ahead: seenBy, wanted: seenBy, popular: seenBy, soon: ahead, back: ahead, request: now.request === 'ready' ? plays : can.request ? requests : undefined, comes: ahead, watched: behindYou, saved: kept } : {},
-    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined)}
+    can.use && can.request && ['film', 'series'].includes(title.kind) && !now.request ? wants : undefined, can.use ? it : undefined, can.use && can.social ? () => open('recommend') : undefined)}
   {#if ask}<TitleAsk {it} {ask} {now} {subs} onclose={() => (ask = undefined)} />{/if}
-{:else}{@render children(undefined, {}, undefined, undefined)}{/if}
+{:else}{@render children(undefined, {}, undefined, undefined, undefined)}{/if}

@@ -1699,8 +1699,9 @@ export const socialWords = pgTable('social_words', {
 export const socialRecommendations = pgTable('social_recommendations', {
   id:uuid('id').primaryKey().defaultRandom(), senderId:uuid('sender_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   recipientId:uuid('recipient_id').notNull().references(()=>users.id,{onDelete:'cascade'}),workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),
-  state:text('state').notNull().default('pending'),createdAt:createdAt(),updatedAt:updatedAt(),
-},t=>[uniqueIndex('social_recommendation_pending_unique').on(t.senderId,t.recipientId,t.workId).where(sql`${t.state}='pending'`),check('social_recommendation_state',sql`${t.state} in ('pending','saved','dismissed')`)]);
+  state:text('state').notNull().default('pending'),/** What they say about it, for the one who gets it. */ note:text('note'),createdAt:createdAt(),updatedAt:updatedAt(),
+},t=>[uniqueIndex('social_recommendation_pending_unique').on(t.senderId,t.recipientId,t.workId).where(sql`${t.state}='pending'`),check('social_recommendation_state',sql`${t.state} in ('pending','saved','dismissed')`),
+  check('social_recommendation_note',sql`char_length(${t.note}) between 1 and 200`)]);
 export const socialCheckins = pgTable('social_checkins',{
   id:uuid('id').primaryKey().defaultRandom(),userId:uuid('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
   workId:uuid('work_id').notNull().references(()=>works.id,{onDelete:'cascade'}),state:text('state').notNull().default('active'),

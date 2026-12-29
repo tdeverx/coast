@@ -1,0 +1,56 @@
+{
+  "epoch": "friends-moments-2026-12-29",
+  "baseline": "f4cef268175351fe522bd65a277f075fb09b806f",
+  "blanketAcceptance": false,
+  "review": [
+    "Friends keeps its week rows and gains prompts, dates and people behind the faces. Profiles gain rows that each read by themselves and are refused by the same section and category checks as before.",
+    "0147 adds an optional note to social_recommendations. 0148 repeats coast_notification_visible from 0146 with one more kind, for a friend asking to see a closed profile. No rows are rewritten and no existing kind changes.",
+    "The owner's look as a friend decides sharing with a friend's account and hydrates every card with the owner's. The new database tests confirm nothing of that friend is in the answer."
+  ],
+  "files": {
+    "drizzle/meta/_journal.json": {
+      "previous": "abee17f72c1c9992cd7be90dfa9b95dfe3584b336f7c246ca465300585a065ae",
+      "current": "6c565822f7339c6d24900e4830905db2b04ad1bb94135323b07eadd84a796564"
+    },
+    "src/lib/notifications/model.ts": {
+      "previous": "367305b80282bd1546513d7e085042822c80a9cb65136609155abf7d8db761c0",
+      "current": "7125341fa3b8c1fb7959e1dfc19ea5bda5250ed204c89f92ed5dae6122f7da47"
+    },
+    "src/lib/server/api/index.server.ts": {
+      "previous": "360337419387dbf6d69e7bf3b02c5510d5a2458be606e58fcf5f49922221ecfd",
+      "current": "dd0c3a7003614e2ee783400e03bf2429f16a55e58c432c4880ccebfb3aa6ae68"
+    },
+    "src/lib/server/api/profile.server.ts": {
+      "previous": "ff9e4099c759ce333adf3f4236d6caf132f73fc9b4fdd5652558d53b2f109727",
+      "current": "acaf2bf82d98de760303fb4fdb7239b998c2327c60b40368d1a03c314c2a8cde"
+    },
+    "src/lib/server/db/schema.ts": {
+      "previous": "5c223d02d23b32f2a4d5aa61be7cba84eb5e4179e18e9e6b3657715870c32874",
+      "current": "faa75b5ab8299e7e12120ed9d97fa8a5cab796134b2058bd6f4bed70347b2b9d"
+    },
+    "src/lib/server/notifications/inbox.ts": {
+      "previous": "dea04f4216545ddf09af121514c9bc2739f365af94387a0852f20be8381af9a6",
+      "current": "1849fd3c60ef5d2df5deb7826af78b69c2284441acf652a60c9a70497019baaa"
+    },
+    "src/lib/social/queries.server.ts": {
+      "previous": "cb9626155b9ad61e526bcadcd2222fb689e16b50df885228ac4444fa81d262a0",
+      "current": "275c6007dde34c859d4646489ce09269ce8b92e5464f8f722c1009ae4707c077"
+    },
+    "src/lib/ui/types.ts": {
+      "previous": "bd9a5bb90082779bcc21310adb691443bd410376da81f39f08986f7ab53073ac",
+      "current": "0cbfcc2b246e5de03bc630f096d3396de45730795e99d5c60de2aeb118707fb6"
+    },
+    "src/routes/(classic)/ui-preview/usage.json": {
+      "previous": "4a48ab5d4ccdd43d96809a7ed6377bebecccc313dc225b33a6b43b6616713431",
+      "current": "2275ee0b9994a5e029c13e2e05895c394fba9aa91f0e3417aeaa95310a51ce80"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "545dd7ecb8ac5cfe6b18222544a96b2355e886d84068bb172c53f271d77cd248",
+      "current": "7e19ebe84cb07c027e2e0ae43bf04a14b7b68bde5a732406165df3a472b61fbc"
+    },
+    "tests/social-db.test.ts": {
+      "previous": "7b7c1710c667880f5b53e33001eac6e51055c02ef04fa1072582097c79d42d71",
+      "current": "ce446327fe848c0d3890a8259876bfe9c16a3c6aaeb2a35e9270f5e5051df007"
+    }
+  }
+}

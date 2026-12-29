@@ -11,6 +11,8 @@ export type Facts = {
   match?: number;
   /** Friends who watched, played or read it. */
   friends?: Face[];
+  /** How many those are in all. Only the first few come with a face. */
+  friendly?: number;
   /** Minutes left, once you have started. */
   left?: number;
   /** How far you are in it, from 0 to 1. */
@@ -109,6 +111,8 @@ const requests: Record<NonNullable<Facts['request']>, Omit<CardBadge, 'id'>> = {
   declined: { label: 'Declined', icon: 'closeCircle', tone: 'danger' },
 };
 export const long = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ''}`);
+/** All of them by name, or the first few and how many more. */
+const andMore = (names: string[], all = names.length) => (all > names.length ? `${names.join(', ')} and ${all - names.length} more` : and(names));
 const and = (names: string[]) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 /** It is in the library: it is out, and not something that still has to come. */
@@ -127,7 +131,7 @@ const planOf = (at: Date, now: Date) => { const away = nights(now, at); return `
 const back = (at: Date, now: Date) => `Back ${nights(now, at) < 31 ? dayOf(at, now) : `in ${month(at, now)}`}`;
 
 /** Everything there is to say about it, whether or not it has a corner. `coloured` says which of them someone wants in colour. */
-export function badgesOf({ rating, match = 0, friends, left, share = 0, takes, behind, seen, request, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
+export function badgesOf({ rating, match = 0, friends, friendly, left, share = 0, takes, behind, seen, request, comes, watched, saved, colour, playing, party, told = {} }: Facts, now = new Date(), coloured: (id: BadgeId) => boolean = colouredAtFirst): (CardBadge & { id: BadgeId })[] {
   const { trophies, page, fresh, ahead, planned, notes, wanted, popular, silent, finale, gaps, stopped, back: next, repeat, unheard } = told;
   const away = comes && comes > now ? nights(now, comes) : 0, ends = takes ? new Date(+now + takes * 60_000) : undefined, plan = planned ? new Date(planned) : undefined, open = trophies ? trophies.of - trophies.got : 0;
   const all: (CardBadge & { id: BadgeId } | false | undefined)[] = [
@@ -137,7 +141,7 @@ export function badgesOf({ rating, match = 0, friends, left, share = 0, takes, b
     !!behind && { id: 'behind', sign: seen && { as: 'parts', value: seen.done, of: seen.of }, label: `${behind} to go` },
     !!rating && { id: 'rating', sign: { as: 'fill', icon: 'star', value: rating / 5 }, label: String(rating) }, // by hand: out of five stars
     match >= MATCH.some && { id: 'match', sign: { as: 'fill', icon: 'heart', value: match / 100 }, ...(match >= MATCH.yours ? { label: 'For you', bare: 'tight' as const, lit: true, colour } : { label: `${match}%` }) }, // by hand: a share
-    !!friends?.length && { id: 'friends', label: and(friends.map(({ name }) => name)), faces: friends },
+    !!friends?.length && { id: 'friends', label: andMore(friends.map(({ name }) => name), friendly), faces: friends, of: friendly },
     watched && { id: 'watched', icon: 'check', label: 'Watched', bare: true },
     saved && { id: 'saved', icon: 'bookmark', on: true, label: 'Kept for later', bare: true },
     !!seen?.done && { id: 'seen', sign: { as: 'parts', value: seen.done, of: seen.of }, label: `${seen.done} of ${seen.of}` },

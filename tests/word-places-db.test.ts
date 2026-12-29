@@ -56,7 +56,7 @@ run('the author and current friends still need both Social permissions and the s
   }
 });
 
-async function position(work: string, at: number | null | 'review', part: string | null = null) {
+async function position(work: string, at: number | null | 'review', part: string | null = null, said = '2020-01-01') {
   const db = getDb();
   const titles = sql`select id, kind from works where id = ${work}`;
   const [{ kind }] = await db.execute<{ kind: string }>(titles);
@@ -64,8 +64,8 @@ async function position(work: string, at: number | null | 'review', part: string
     with ${places}
     select ${reachedPlace(sql`w`)} as reached, here.place_id as part, here.at, here.finished
     from (values (${work}::uuid, ${part}::uuid, ${at === 'review' ? null : at}::int, ${at === null}::boolean,
-      ${at === 'review' ? 'review' : 'comment'}::text, ${kind}::text))
-      w(work_id, place_id, at, finished, kind, medium)
+      ${at === 'review' ? 'review' : 'comment'}::text, ${kind}::text, ${said}::timestamp))
+      w(work_id, place_id, at, finished, kind, medium, said_at)
     left join lateral (${currentPlace(sql`w.work_id`)}) here on true`);
   const [row] = await read(wordPlaces(reader, titles));
   const [single] = await read(wordPlaces(reader, { workId: work, kind }));
@@ -100,6 +100,29 @@ run('an episode has its own clock, including when episodes are watched out of or
   await db`insert into tracking_state(user_id, media_id, position_seconds) values (${reader}, ${first}, 12)`;
   expect(await position(show, 64, first)).toMatchObject({ reached: true, part: first, at: 12 });
   expect((await position(show, 65, first)).reached).toBe(false);
+});
+
+run('the end of a show opens only for whoever has seen what was out when it was said', async () => {
+  const db = getSql();
+  const show = crypto.randomUUID(), first = crypto.randomUUID(), next = crypto.randomUUID();
+  await db`insert into media(id, kind, title, release_date) values
+    (${show}, 'show', 'It came back', '2021-01-01'), (${first}, 'episode', 'One', '2021-01-01'), (${next}, 'episode', 'Two', '2023-03-01')`;
+  await db`insert into shows(media_id) values (${show})`;
+  await db`insert into episodes(media_id, show_id, season_number, episode_number) values (${first}, ${show}, 1, 1)`;
+  const reached = async (said: string) => [(await position(show, null, null, said)).reached, (await position(show, 'review', null, said)).reached];
+  expect(await reached('2021-02-01')).toEqual([false, false]);
+  await db`insert into tracking_state(user_id, media_id, watched, play_count, last_watched_at) values
+    (${reader}, ${show}, true, 1, '2021-01-02'), (${reader}, ${first}, true, 1, '2021-01-02')`;
+  expect(await reached('2023-04-01')).toEqual([true, true]);
+  // A second season arrives. Its plays stay on the show, but it is no longer finished.
+  await db`insert into episodes(media_id, show_id, season_number, episode_number) values (${next}, ${show}, 2, 1)`;
+  await db`update tracking_state set watched = false where media_id = ${show}`;
+  expect(await reached('2021-02-01')).toEqual([true, true]);
+  expect(await reached('2023-03-01T20:00:00')).toEqual([false, false]);
+  await db`update media set release_date = null where id = ${next}`;
+  expect(await reached('2021-02-01')).toEqual([false, false]);
+  await db`insert into tracking_state(user_id, media_id, watched, play_count) values (${reader}, ${next}, true, 1)`;
+  expect(await reached('2023-04-01')).toEqual([true, true]);
 });
 
 run('seconds in a recording never unlock pages or a different recording', async () => {

@@ -1,5 +1,6 @@
 import type { Featured } from 'coastal';
-import type { ProfileRows, ProfileTop } from '#lib/profile/top.js';
+import type { ProfileRows, ProfileTop, Shares } from '#lib/profile/top.js';
+import type { WordCards } from '#lib/social/words.js';
 import type { ShelfItem } from '#lib/ui/shelves/types.js';
 import type { Known } from '../hub/friends.svelte';
 import type { Spec } from '../page/sheet';
@@ -8,6 +9,16 @@ import { daySays } from '../planning/moments';
 import { shownOf } from '../titles';
 
 export type OpenProfile = Extract<ProfileTop, { closed: false }>;
+
+const categories: Partial<Record<ShelfItem['kind'], string>> = { album: 'music', artist: 'music', track: 'music', book: 'book', comic: 'comic', game: 'game' };
+/** Which kind of media it is, as sharing names them. */
+const categoryOf = ({ kind }: ShelfItem) => categories[kind] ?? 'screen';
+/** What someone did, as their friends see it. Stars are shared by themselves. */
+export const didSeen = (items: ShelfItem[], shares: Shares) => items.filter(item => shares[item.captionActivity?.kind === 'rating' ? 'ratings' : 'activity'].includes(categoryOf(item)));
+/** What someone said, as their friends see it: comments go with what they do, reviews with their stars. */
+export const saidSeen = (page: WordCards, shares: Shares): WordCards => ({
+  ...page, waiting: {}, words: page.words.filter(({ kind, workId }) => page.titles[workId] && shares[kind === 'review' ? 'ratings' : 'activity'].includes(categoryOf(page.titles[workId]))),
+});
 
 export function featured(one: ProfileTop, friend?: Known, tint?: string, score?: number | null): Featured {
   const mine = !one.closed && one.mine;
@@ -36,9 +47,9 @@ const cards = (key: string, name: string, items: ShelfItem[]): Spec => ({
   key, name, as: 'cards', cards: items.map(item => ({ title: shownOf(item, true) })),
 });
 
-/** A person's first favourite of each kind leads. The server already honoured their order and pins. */
-export function bestOf(items: ShelfItem[]): Spec[] {
-  const favourites = [...new Map(items.map(item => [item.id, item])).values()];
+/** A person's favourites of each kind lead, in the order they put them. What they are most into fills each row up, so nobody has to mark anything first. */
+export function bestOf(items: ShelfItem[], more: ShelfItem[] = []): Spec[] {
+  const favourites = [...new Map([...items, ...more].map(item => [item.id, item])).values()];
   const best = (key: string, name: string): Spec => ({
     key, name, as: 'best', titles: favourites.filter(item => item.kind === key).map(item => shownOf(item)),
   });

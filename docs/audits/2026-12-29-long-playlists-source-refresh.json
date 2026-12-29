@@ -1,0 +1,23 @@
+{
+  "epoch": "long-playlists-2026-12-29",
+  "baseline": "d00a6bf1aaea984247d5b1a54a62b73b73bb043f",
+  "blanketAcceptance": false,
+  "review": [
+    "A converted film's playlist may be 16 MB instead of 2 MB, in the one place that reads it from Jellyfin and the one that checks it after. Everything else about a session, its access checks and what each address may reach is unchanged.",
+    "The new database test reads a five-hour playlist over real HTTP: refused before, whole now, no upstream key in it, its last segment plays, and a playlist past the limit is still refused."
+  ],
+  "files": {
+    "src/lib/playback/service.server.ts": {
+      "previous": "fd93a0cd9383f66259e4e95fc476db7edf4bd57eecc5a4db4c27992280445d0e",
+      "current": "44d3225fe0db17ac03d81ccc2a8e27ed5176ffec0724bdd0a5cc29042b76a05c"
+    },
+    "tests/performance-audit-register.test.ts": {
+      "previous": "7e19ebe84cb07c027e2e0ae43bf04a14b7b68bde5a732406165df3a472b61fbc",
+      "current": "2a916fe33e9cbc91da712c702d5bdf44b7bd933c5476a8ff441fd642ca1b602a"
+    },
+    "tests/sharing-db.test.ts": {
+      "previous": "8fd21c9aac8bea4d229e329dd640b73e7b26bcbcb1875981aa630a63070c4d44",
+      "current": "a36f87155c5cb96f874297ed699e65253e3d35799424878c339924d7f11e25b6"
+    }
+  }
+}

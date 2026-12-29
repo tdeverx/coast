@@ -3,6 +3,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { Card, Cell, Cells, Deck, Guide, Hero, Mosaic, Rank, Rows, Section, Stack, Text, Waiting } from 'coastal';
+  import { profilePath } from '#lib/profile/url.js';
   import { contentRevisionKey } from '#lib/ui/content-revision.svelte.js';
   import type { Known } from '../card/known.svelte';
   import Title from '../card/Title.svelte';
@@ -34,7 +35,7 @@
   }
   const near = () => { close = true; onnear?.(); };
   // As one plain word: what is known of them changes the row too, and that must not ask for it all over again.
-  const ids = $derived((one.as === 'cards' ? one.cards.map(({ title }) => title.id) : one.as === 'best' ? one.titles.map(it => it.id) : one.as === 'guide' ? [...one.on.keys()] : []).join());
+  const ids = $derived((one.as === 'cards' ? one.cards.map(({ title }) => title.id) : one.as === 'best' ? one.titles.map(it => it.id) : one.as === 'guide' ? [...one.on.keys()] : one.as === 'together' && one.piece.as === 'events' ? one.piece.items.map(({ title }) => title.id) : []).join());
   $effect(() => (close && ids ? known.show(ids.split(',')) : undefined));
   const wide = $derived(one.as === 'list' && /^(?:later )?music/.test(one.list.id));
   const open = (to: string) => void goto(to);
@@ -69,10 +70,10 @@
   <Section title={one.name} href={one.href} high={4} steps onnear={near}>{#each one.songs as { id, ...song }, i (id)}<Rank as="line" place={i + 1}><Card place="side" shape="square" caption icon="music" {...song} /></Rank>{/each}</Section>
 {:else if one.as === 'lines'}
   <Section title={one.name} href={one.href} list onnear={near}>{#each one.groups as { label, title, lines } (label)}{#if one.loose}{#each lines as line, i (i)}<Cell {...line} />{/each}{:else if lines.length}<Cells {title} label={title ? undefined : label}>{#each lines as line, i (i)}<Cell {...line} />{/each}</Cells>{/if}{/each}</Section>
-{:else if one.as === 'together'}<Together piece={one.piece} onnear={near} />
+{:else if one.as === 'together'}<Together piece={one.piece} {known} onnear={near} />
 {:else if one.as === 'about'}<About {one} onnear={near} />
 {:else if one.as === 'friends'}{@const { art } = one}
-  <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art }]} />{/each}</Section>
+  <Section title="Friends" list onnear={near}>{#each one.friends as { id, says, face } (id)}<Rows label={says} notes={[{ id, title: says, faces: [face], art, open: () => open(profilePath(id)) }]} />{/each}</Section>
 {:else if one.as === 'mosaic'}{@const { pieces, art, says, here, onpick } = one}{@const now = pieces[looked ?? -1] ?? pieces.find(({ id }) => id === here)}
   <Section title={one.name} href={one.href} list="whole" onnear={near}><Stack>
     {#if art}<Mosaic {art} {pieces} bind:at={looked} onpick={(at) => onpick(pieces[at]!.id)} />{:else if one.href}<Cell icon="trophy" label="All of them" href={one.href} />{/if}

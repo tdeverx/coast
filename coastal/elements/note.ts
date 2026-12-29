@@ -3,6 +3,8 @@ import type { IconName } from './Icon.svelte';
 
 /** Someone, or something, with a picture. Without one the first letter of the name stands there. `status` is how they are, as the dot on their picture: a screen reader hears its label. `pinned` is whether they are kept at the top, for whoever can be: a pin across from the dot. */
 export type Face = { name: string; art?: string; status?: { label: string; tone?: 'success' | 'warning' | 'danger' | 'info' }; pinned?: boolean };
+/** Someone who did something, in a line of small text. `href`: where they are. `did`: what it was. */
+export type By = Face & { href?: string; did?: string };
 /** One thing you can do about it, right where it is said. */
 export type NoteAction = {
   text: string;

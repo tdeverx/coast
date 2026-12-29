@@ -18,7 +18,8 @@
   import { useSided } from './sided';
   import Fade from '../materials/Fade.svelte';
   import { useMotion } from '../materials/linked.svelte';
-  import { runsOutBlurred } from '../materials/materials';
+  import { blurs, runsOutBlurred } from '../materials/materials';
+  import Shade from '../materials/Shade.svelte';
   import Swap from '../materials/Swap.svelte';
   import { pointed } from '../materials/pointed';
   import { nearScreen } from '../materials/near';
@@ -131,7 +132,7 @@
   <Swap id={instead ? idOf(instead) : `content ${shown}`} what={{ instead, shown }}>{#snippet children(now)}
   {#if now.instead}<div class="instead">{@render now.instead()}</div>
   {:else if list}<div class="list" class:whole={list === 'whole'} class:cards={list === 'cards'} data-cards={list === 'cards' ? '' : undefined} {@attach fit(list === 'cards', '', size === 'large')}>{@render content(now.shown)}</div>{#if onend}<i {@attach last(onend)}></i>{/if}{:else}
-  {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render across(now.shown)}</Fade></div>{:else}{@render across(now.shown)}{/if}
+  {#if sided}<div class="leads"><i class="lead" {@attach reach}></i><Fade edge="left" late flows stands={lead} much={lead && gone ? 1 : 0} blurs={!!lead && gone && runsOutBlurred()}>{@render across(now.shown)}</Fade></div>{:else}<div class="under">{@render across(now.shown)}{#if side.rail && blurs.none}<!-- With no blur under a `Rail`, what is on a card would stand right behind its icons. So the row runs out into the page there. --><div class="out"><Shade edge="right" solid /></div>{/if}</div>{/if}
   {/if}{/snippet}</Swap>
 </section>
 
@@ -187,5 +188,7 @@
   /* In a side it goes on past that, and what runs out takes the room for the glass along. */
   .leads { position: relative; min-width: 0; margin-block: calc(-1 * var(--space-gap)); margin-inline-start: calc(-1 * var(--lead, 0px)); }
   .leads .row { margin-block: 0; }
+  .under { position: relative; min-width: 0; }
+  .out { position: absolute; inset: 0 0 0 auto; width: var(--reach-blur); pointer-events: none; }
   .lead { position: absolute; width: var(--lead, 0px); height: 0; }
 </style>

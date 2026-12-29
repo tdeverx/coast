@@ -15,6 +15,7 @@ The one card for a title, whatever it is. The shape sets the width, and each cor
 | `logo` | `string` |  | Its name as a picture, see-through round it. Only on a large one, a smaller one has no room for it. |
 | `caption` | `boolean \| 'inside'` |  | The name under the picture, for a picture that does not say it itself, or `inside` it, in its foot. |
 | `line` | `string` |  | One line under the name, like which episode. Only with `caption`. |
+| `by` | `By` |  | Whose doing this card is about, on a line under that. Their name leads to them, the rest of the card to the title. Only with the name under it. |
 | `leads` | `{ icon: IconName; label: string }` |  | What a press on it does, said on a button in the foot of a `large` one, like Learn more. It is always there, and does the same as the card. |
 | `across` | `boolean` | `false` | A `large` one takes the whole width of what it stands in, at the page's usual distance from its sides: the feature row as a card. For one thing a `Section` is about, with `list="whole"`. |
 | `nest` | `Snippet<[above: boolean]>` |  | What was said about it, standing in its foot: a `Bubble` or a few. In one that goes `across` they stand at its far end, as wide as a panel. It is pressed by itself, the rest of the card opens the card. It receives `above` when the two must share a column. Give it just the latest message there. |
@@ -90,6 +91,7 @@ Every title someone can open, whatever it is. A new kind of artwork is a new `sh
 - A circle has no corners, so it has two places: one in the middle on top, one in the middle of its foot. The lists of left and right become one there, left first (`poles`), so the same `corners` work for every shape. When the menu button comes up, the badge on top moves over and the two stand in the middle together.
 - A number in a badge turns like a counter when it changes, like 38 min to 37 min. Any other words go out of focus. See [Changing](Changing.md).
 - `picked` is only there while someone picks several.
+- `by` stands under the caption, for what somebody did with it or sent. See [Named](Named.md).
 - `caption="inside"` stands the name in the foot of the picture, on every shape. What someone put in the corners at the foot goes up there, after what is above it.
 
 ### Badges
@@ -106,6 +108,7 @@ A badge says something that is different for this person, or now: their rating, 
 - `moved(corners, 'top-left', ids)` gives a corner its badges and takes them out of the others, for a page where someone sets this. One [Picker](Picker.md) for each corner does it.
 - Two badges beside each other that do not fit, like on a small poster or once the menu button comes up, drop their words step by step: first those with `bare: 'tight'`, whose icon says enough, then the one on the right, then both. One by itself that is wider than its card does the same. The words are still said to who points at it or listens.
 - A badge with a `menu` answers like every button: it lifts under a pointer, gives when it is held down, and opens what is behind it, like the stars behind a rating. A finger has no pointing, so a tap opens the same. One with nothing behind it only says something, stays still, and what is under it is pressed.
+- A badge with `faces` shows the first two and counts the rest. `of` says how many there are when not everyone has a face here. As a line in the `side` its faces stand last and still open their `menu`, while the rest of the line opens the title.
 - The badge at the top right makes room when the menu button comes up.
 - Badges only exist on and near the screen, because glass costs for as long as it is there.
 

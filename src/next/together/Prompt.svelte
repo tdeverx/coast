@@ -1,51 +1,48 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { Button, Hero } from 'coastal';
-  import type { ShelfItem } from '#lib/ui/shelves/types.js';
   import { change } from '#lib/ui/client.js';
   import Reactions from '../card/menu/Reactions.svelte';
-  import type { Known } from '../hub/friends.svelte';
   import { useHub } from '../hub/hub.svelte';
   import { told } from '../notes/told';
   import { heroOf, shownOf, workHero } from '../titles';
-  import { about } from './model';
-  let { item, friend }: { item: ShelfItem; friend?: Known } = $props();
+  import { about, type Ask } from './model';
+  let { ask }: { ask: Ask } = $props();
   const hub = useHub();
-  const title = $derived(shownOf(item));
-  const event = $derived(item.captionActivity);
+  const title = $derived(shownOf(ask.item));
   const open = () => void goto(title.href);
   const one = $derived({
-    ...('href' in item ? workHero(item) : heroOf(item)),
-    note: event ? [item.captionActor?.username, item.captionSubtitle].filter(Boolean).join(' · ')
-      : friend ? `${friend.name} sent you this` : item.kind === 'movie' ? 'You watched it' : 'You finished it',
-    story: event ? undefined : friend ? 'It could be a night together.' : 'Your friends see your stars at once, and your words once they have finished it.',
+    ...('href' in ask.item ? workHero(ask.item) : heroOf(ask.item)),
+    note: ask.note, story: ask.story,
   });
   let busy = $state(false);
   async function react(sign: string) {
+    const { event } = ask;
     if (!event || busy) return;
     busy = true;
     try {
-      await change('social/reactions', { targetKind: 'activity', targetId: event.id, emoji: event.myReaction === sign ? null : sign });
+      await change('social/reactions', { targetKind: 'activity', targetId: event.id, emoji: event.felt === sign ? null : sign });
     } catch (cause) {
       told.failed('Your reaction', cause);
     } finally {
       busy = false;
     }
   }
-  function ask() {
-    if (friend && title.item) hub.planning.begin({ friends: [friend.id], titles: [title.item] });
-    else hub.talk({ view: 'write', title: about(title) });
+  function run() {
+    if (ask.does === 'plan') hub.planning.begin({ friends: ask.with?.map(({ id }) => id), titles: title.item && !ask.another ? [title.item] : [] });
+    else hub.talk({ view: ask.does === 'review' ? 'write' : 'comments', title: about(title) });
   }
+  const does = { review: { icon: 'star', label: 'Review' }, comment: { icon: 'chat', label: 'Comment' }, plan: { icon: 'calendar', label: 'Plan a night' } } as const;
 </script>
 
 <Hero place="across" titles={[one]} onopen={open}>
   {#snippet actions()}
-    {#if event}
-      <Button material="clear" icon="smile" label="React" pressed={!!event.myReaction} {busy}>
-        {#snippet menu()}<Reactions value={event.myReaction} disabled={busy} onpick={react} />{/snippet}
+    {#if ask.does === 'react'}
+      <Button material="clear" icon="smile" label="React" pressed={!!ask.event?.felt} {busy}>
+        {#snippet menu()}<Reactions value={ask.event?.felt} disabled={busy} onpick={react} />{/snippet}
       </Button>
     {:else}
-      <Button material="clear" icon={friend ? 'calendar' : 'star'} label={friend ? 'Plan a night' : 'Review'} onclick={ask} />
+      <Button material="clear" {...does[ask.does]} onclick={run} />
     {/if}
     <Button bare material="none" icon="info" label="Learn more" onclick={open} />
   {/snippet}
