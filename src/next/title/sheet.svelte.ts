@@ -16,7 +16,6 @@ import type { Along } from '../foot.svelte';
 import { meets } from '../makers/leads.svelte';
 import { castHref, personHref } from '../makers/makers';
 import { keep, kept } from '../page/kept';
-import { sameStory } from '../page/same.svelte';
 import { discussions } from '../together/title.svelte';
 import type { Act, Acts, Fill, Line, Spec } from '../page/sheet';
 import { under } from '../page/under';
@@ -185,7 +184,6 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
     return [...detailsOf(visits ? { ...detail, availability: [] } : detail, tmdb).map(({ value, ...one }) => ({ ...one, value, href: wide ? to[one.label]?.(value.split(', ')[0]!) : undefined })), ...(genre && !visits ? [{ icon: 'layers' as const, label: 'Genre', value: genre, href: wide ? genreHref(genre) : undefined }] : [])];
   });
   const people = $derived(detail ? peopleOf(detail, tmdb?.crew) : []), story = $derived(episode ? episode.overview : plain?.story);
-  const same = sameStory(hands, () => (!wide || item?.kind === 'collection' ? undefined : item));
   const talks = discussions(hands, () => wide && (item?.kind === 'movie' || item?.kind === 'show') ? item : undefined);
   const usual = $derived<Record<Row, Spec>>({
     media: pictures.row,
@@ -203,7 +201,7 @@ export const titled = (id: string, from: Source = coast): Fill => (hands) => {
       ...(show ? [] : [{ key: 'members', name: 'In order', as: 'cards' as const, at: Math.min(members.length - 1, Math.floor(reach)), still: true, guide: true, onlook: (which: string) => { watched = which; }, cards: members.map((one, i) => ({ title: shownOf(one), place: i + 1 })) }]),
       ...talks.rows,
       { key: 'after', name: 'What comes next', as: 'cards', large: true, cards: after.map((one) => ({ title: shownOf(one) })) },
-      ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'media', 'about'] as Row[]).flatMap((which) => (which === 'about' ? [same.row, usual.about] : [usual[which]])),
+      ...(item.kind === 'movie' ? rowsOf[moment ?? 'new'] : ['friends', 'cast', 'media', 'about'] as Row[]).map((which) => usual[which]),
       ...(!wide ? [] : [under(hands, item.kind === 'show' ? 'show' : 'movie', item.id, item)]),
     ];
   });
